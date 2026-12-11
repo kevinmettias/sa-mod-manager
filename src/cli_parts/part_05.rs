@@ -2870,99 +2870,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             let name = positional
                 .first()
                 .ok_or_else(|| usage_error("saves set show needs a name"))?;
-            let index = read_save_set_index(&game_root, name)?;
-            if json
-            {
-                print_json_report(&index)?;
-                return Ok(());
-            }
-            println!("save set: {}", index.name);
-            println!("active: {}", index.active.as_deref().unwrap_or("(none)"));
-            for revision in &index.revisions
-            {
-                let provider = revision
-                    .capture_provider
-                    .as_deref()
-                    .filter(|provider| *provider != "save-file")
-                    .map(|provider| {
-                        format!(
-                            " via {provider}{}",
-                            revision
-                                .capture_format
-                                .as_deref()
-                                .map(|format| format!(" ({format})"))
-                                .unwrap_or_default()
-                        )
-                    })
-                    .unwrap_or_default();
-                println!(
-                    "  {} {} [{}] {} file(s) {}{}{}{}{}",
-                    revision.id,
-                    revision.reason,
-                    revision.source,
-                    revision.file_count,
-                    human_bytes(revision.total_bytes),
-                    revision
-                        .label
-                        .as_deref()
-                        .map(|label| format!(" — {label}"))
-                        .unwrap_or_default(),
-                    if revision.tags.is_empty()
-                    {
-                        String::new()
-                    }
-                    else
-                    {
-                        format!(" [{}]", revision.tags.join(", "))
-                    },
-                    provider,
-                    revision
-                        .parent
-                        .as_deref()
-                        .map(|parent| format!(" parent {parent}"))
-                        .unwrap_or_default()
-                );
-                if !revision.linked_artifacts.is_empty()
-                {
-                    println!(
-                        "    artifacts: {}",
-                        revision
-                            .linked_artifacts
-                            .iter()
-                            .map(|artifact| format!(
-                                "{} ({})",
-                                artifact.provider, artifact.sha256
-                            ))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    );
-                }
-                if let Some(metadata) = &revision.save_metadata
-                {
-                    println!(
-                        "    save: {}{}{}{}",
-                        metadata
-                            .name
-                            .as_deref()
-                            .map(|name| format!("{name}, "))
-                            .unwrap_or_default(),
-                        metadata
-                            .money
-                            .map(|money| format!("${money}, "))
-                            .unwrap_or_default(),
-                        metadata
-                            .missions
-                            .map(|missions| format!("{missions} mission(s)"))
-                            .unwrap_or_default(),
-                        if metadata.checksum_ok {
-                            ""
-                        } else {
-                            " (checksum mismatch)"
-                        }
-                    );
-                }
-            }
-            Ok(())
+            return show_save_set(&game_root, name, json);
         }
         "link" => {
             if positional.len() != 2
@@ -3310,6 +3218,101 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             "unknown saves set subcommand `{other}`; expected list, create, show, capture, import, branch, label, bind, unbind, or gc"
         ))),
     };
+}
+
+/// Print one save set's revisions, as JSON or as the human report.
+fn show_save_set(game_root: &std::path::Path, name: &str, json: bool) -> Result<(), AppError>
+{
+    let index = read_save_set_index(game_root, name)?;
+    if json
+    {
+        print_json_report(&index)?;
+        return Ok(());
+    }
+    println!("save set: {}", index.name);
+    println!("active: {}", index.active.as_deref().unwrap_or("(none)"));
+    for revision in &index.revisions
+    {
+        let provider = revision
+            .capture_provider
+            .as_deref()
+            .filter(|provider| *provider != "save-file")
+            .map(|provider| {
+                format!(
+                    " via {provider}{}",
+                    revision
+                        .capture_format
+                        .as_deref()
+                        .map(|format| format!(" ({format})"))
+                        .unwrap_or_default()
+                )
+            })
+            .unwrap_or_default();
+        println!(
+            "  {} {} [{}] {} file(s) {}{}{}{}{}",
+            revision.id,
+            revision.reason,
+            revision.source,
+            revision.file_count,
+            human_bytes(revision.total_bytes),
+            revision
+                .label
+                .as_deref()
+                .map(|label| format!(" — {label}"))
+                .unwrap_or_default(),
+            if revision.tags.is_empty()
+            {
+                String::new()
+            }
+            else
+            {
+                format!(" [{}]", revision.tags.join(", "))
+            },
+            provider,
+            revision
+                .parent
+                .as_deref()
+                .map(|parent| format!(" parent {parent}"))
+                .unwrap_or_default()
+        );
+        if !revision.linked_artifacts.is_empty()
+        {
+            println!(
+                "    artifacts: {}",
+                revision
+                    .linked_artifacts
+                    .iter()
+                    .map(|artifact| format!("{} ({})", artifact.provider, artifact.sha256))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+        if let Some(metadata) = &revision.save_metadata
+        {
+            println!(
+                "    save: {}{}{}{}",
+                metadata
+                    .name
+                    .as_deref()
+                    .map(|name| format!("{name}, "))
+                    .unwrap_or_default(),
+                metadata
+                    .money
+                    .map(|money| format!("${money}, "))
+                    .unwrap_or_default(),
+                metadata
+                    .missions
+                    .map(|missions| format!("{missions} mission(s)"))
+                    .unwrap_or_default(),
+                if metadata.checksum_ok {
+                    ""
+                } else {
+                    " (checksum mismatch)"
+                }
+            );
+        }
+    }
+    return Ok(());
 }
 
 fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
