@@ -8,8 +8,8 @@ use super::content::{
 };
 use super::copy_journal::{
     DIRECTORIES_JOURNALED, winner_destination_key,
-    CopyPolicy, apply_copy_tree_with_journal_and_policy, apply_generated_bytes_with_journal,
-    apply_generated_file_with_journal, sync_journal,
+    CopyPolicy, WinnerFiles, WinnerProvides, apply_copy_tree_with_journal_and_policy,
+    apply_generated_bytes_with_journal, apply_generated_file_with_journal, sync_journal,
 };
 use super::rollback::rollback_journal;
 use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
@@ -664,13 +664,15 @@ fn apply_profile_mods_for_run(
 /// mirrors what a run copies: a disabled or needs-review mod provides nothing,
 /// and bootstrap roots, runtime-layer and save files, and `skip_files` are
 /// left out. A winner whose files cannot be listed without extracting an
-/// archive is omitted, so its claims apply as written.
+/// archive (or whose config cannot be read) is [`WinnerFiles::Unlisted`], so
+/// its claims apply as written. `entries` are the mods the run deploys; a
+/// winner not among them is absent and provides nothing.
 pub(crate) fn winner_provided_destinations(
     entries: &[ProfileModEntry],
     game_root: &Path,
     winners: &BTreeMap<String, String>,
     skip_files: &[String],
-) -> BTreeMap<String, BTreeSet<String>>
+) -> WinnerProvides
 {
     let named: BTreeSet<String> = winners.values().map(|id| id.to_lowercase()).collect();
     let mut provided = BTreeMap::new();
@@ -682,18 +684,22 @@ pub(crate) fn winner_provided_destinations(
             continue;
         }
         let Ok(config) = read_mod_config_json(&entry.config) else {
+            provided.insert(id, WinnerFiles::Unlisted);
             continue;
         };
         if !entry.enabled || !config.enabled || config.review.as_deref() == Some("needs-review")
         {
-            provided.insert(id, BTreeSet::new());
+            provided.insert(id, WinnerFiles::Known(BTreeSet::new()));
             continue;
         }
         let source_root = match &config.source_root
         {
             Some(root) => root.clone(),
             None if config.package.is_dir() => config.package.clone(),
-            None => continue,
+            None => {
+                provided.insert(id, WinnerFiles::Unlisted);
+                continue;
+            }
         };
         let mut destinations = BTreeSet::new();
         for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
@@ -733,7 +739,7 @@ pub(crate) fn winner_provided_destinations(
                 destinations.insert(winner_destination_key(&destination, game_root));
             }
         }
-        provided.insert(id, destinations);
+        provided.insert(id, WinnerFiles::Known(destinations));
     }
     return provided;
 }
@@ -742,7 +748,7 @@ pub(crate) fn winner_provided_destinations(
 struct WinnerRules<'a>
 {
     claims: &'a BTreeMap<String, String>,
-    provides: &'a BTreeMap<String, BTreeSet<String>>,
+    provides: &'a WinnerProvides,
 }
 
 /// Profile `winners` map: destination pattern → mod id that should win.

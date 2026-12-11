@@ -50,12 +50,11 @@ pub(crate) struct CopyPolicy<'a>
     pub(crate) skip: &'a [String],
     /// Destination-path glob → mod id that should win that file.
     pub(crate) winners: Option<&'a BTreeMap<String, String>>,
-    /// For winners whose files are known: the destinations each provides
-    /// (lowercased mod id → [`winner_destination_key`]s). A claim decides only
-    /// among a destination's providers, so it never suppresses a file its
-    /// winner does not have. A winner missing here (its files could not be
-    /// listed) keeps its claims as written.
-    pub(crate) winner_provides: Option<&'a BTreeMap<String, BTreeSet<String>>>,
+    /// What each claimed winner the run deploys provides (lowercased mod id →
+    /// [`WinnerFiles`]). A claim decides only among a destination's providers,
+    /// so it never suppresses a file its winner does not have. A winner missing
+    /// here is one the run leaves out, and provides nothing.
+    pub(crate) winner_provides: Option<&'a WinnerProvides>,
     /// The mod currently being copied.
     pub(crate) mod_id: &'a str,
 }
@@ -378,6 +377,22 @@ pub(crate) fn winner_claims(winners: &BTreeMap<String, String>, relative: &str) 
         .collect();
 }
 
+/// What a claimed winner the run deploys provides, as far as the run can tell
+/// before copying.
+#[derive(Clone, Debug)]
+pub(crate) enum WinnerFiles
+{
+    /// Its destinations ([`winner_destination_key`]s); empty when the run
+    /// copies nothing of it (disabled in its mod.json, awaiting review).
+    Known(BTreeSet<String>),
+    /// Its files are only known once its archive is extracted during the
+    /// copy, so its claims apply as written.
+    Unlisted,
+}
+
+/// Lowercased mod id → what that claimed winner provides.
+pub(crate) type WinnerProvides = BTreeMap<String, WinnerFiles>;
+
 /// Whether the currently copied mod is allowed to write `dest`: a matching
 /// `winners` pattern naming another mod that provides `dest` suppresses this
 /// copy. A claim by a mod that does not provide `dest` decides nothing, so the
@@ -404,13 +419,17 @@ pub(crate) fn destination_winner_allows(
         }
         // Without the winners' files the claim stands. With them, a winner the
         // run does not deploy (disabled, awaiting review, removed from the
-        // profile) is absent and provides nothing, so load order decides.
+        // profile) provides nothing, so load order decides; one whose files
+        // are only known once extracted keeps its claim as written.
         let provides = match policy.winner_provides
         {
             None => true,
-            Some(provides) => provides
-                .get(&winner.to_lowercase())
-                .is_some_and(|destinations| destinations.contains(&key)),
+            Some(provides) => match provides.get(&winner.to_lowercase())
+            {
+                None => false,
+                Some(WinnerFiles::Known(destinations)) => destinations.contains(&key),
+                Some(WinnerFiles::Unlisted) => true,
+            },
         };
         return !provides;
     });

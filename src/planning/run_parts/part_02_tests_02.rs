@@ -587,6 +587,78 @@
     }
 
     #[test]
+    fn a_winner_whose_files_are_only_known_once_extracted_still_wins()
+    {
+        // `b` has no library copy: its package is an archive the run extracts
+        // as it copies, so its files cannot be listed beforehand. The rule
+        // naming it must still decide the file it provides; treating an
+        // unlisted winner as providing nothing let `a` (later in load order)
+        // overwrite b's copy.
+        use std::io::Write;
+        let game_root = test_root("run_winner_archive_package");
+        let a_source = game_root.join("sources").join("a");
+        fs::create_dir_all(a_source.join("payload")).expect("create fixture");
+        fs::write(a_source.join("payload").join("x.dat"), "from a").expect("write fixture");
+        let a_config = game_root.join(".sa-mod-manager").join("mods").join("a").join("mod.json");
+        write_test_mod_config(
+            &a_config,
+            "a",
+            &a_source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/shared",
+            },
+        );
+        let archive = game_root.join("downloads").join("b.zip");
+        fs::create_dir_all(archive.parent().expect("downloads")).expect("create fixture");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&archive).expect("create archive"));
+        zip.start_file("payload/x.dat", zip::write::SimpleFileOptions::default())
+            .expect("start entry");
+        zip.write_all(b"from b").expect("write entry");
+        zip.finish().expect("finish archive");
+        let b_config = game_root.join(".sa-mod-manager").join("mods").join("b").join("mod.json");
+        fs::create_dir_all(b_config.parent().expect("config dir")).expect("create fixture");
+        fs::write(
+            &b_config,
+            serde_json::json!({
+                "version": 1,
+                "id": "b",
+                "package": archive,
+                "enabled": true,
+                "install_roots": [{"source": "payload", "target": "modloader/shared", "kind": "modloader", "enabled": true}]
+            })
+            .to_string(),
+        )
+        .expect("write fixture");
+        let mut extra = BTreeMap::new();
+        extra.insert("winners".to_string(), serde_json::json!({"modloader/shared/*.dat": "b"}));
+        let profile = ProfileJson {
+            name: "default".to_string(),
+            mods: vec![
+                test_profile_entry("b", TestModState::Enabled, 100, &b_config),
+                test_profile_entry("a", TestModState::Enabled, 200, &a_config),
+            ],
+            extra,
+            ..Default::default()
+        };
+        write_profile_json_file(
+            &game_root.join(".sa-mod-manager").join("profiles").join("default.json"),
+            &game_root,
+            &profile,
+        )
+        .expect("write profile");
+
+        materialize_profile_for_run(&game_root, "default").expect("run");
+
+        assert_eq!(
+            fs::read_to_string(game_root.join("modloader").join("shared").join("x.dat"))
+                .expect("x.dat is installed"),
+            "from b"
+        );
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_failure_after_the_mods_are_copied_rolls_the_run_back()
     {
         // Steps after the copies (journaling preflight overrides, the final
