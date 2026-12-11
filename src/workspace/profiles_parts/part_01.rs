@@ -261,7 +261,17 @@ pub(crate) fn add_mod_to_profile_json(
         }
     };
     let config = read_mod_config_json(config_path)?;
-    profile.mods.retain(|entry| entry.id != config.id);
+    // A mod the profile already has keeps its place in the load order and its
+    // root overrides; adding it again only puts it in the active set.
+    if let Some(entry) = profile
+        .mods
+        .iter_mut()
+        .find(|entry| entry.id.eq_ignore_ascii_case(&config.id))
+    {
+        entry.enabled = true;
+        entry.config = config_path.to_path_buf();
+        return write_profile_json(game_root, &profile);
+    }
     let next_order = profile
         .mods
         .iter()
