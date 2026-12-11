@@ -433,6 +433,19 @@ fn free_space_bytes(_path: &Path) -> Option<u64>
     return None;
 }
 
+/// Payload used to probe whether the volume supports a block clone.
+const CLONE_PROBE_BYTES: usize = 64 * 1024;
+/// Only assets at least this large are hardlinked into an environment.
+const HARDLINK_MIN_BYTES: u64 = 1_048_576;
+/// Progress is reported once per this many completed files.
+const PROGRESS_ENTRY_BATCH: usize = 16;
+/// `sha256:` plus a 64-character hex digest.
+const SHA256_LABELED_HEX_BYTES: usize = 71;
+/// How many unexpected entries a verification report names.
+const UNEXPECTED_ENTRY_LIMIT: usize = 200;
+/// How many example paths an error message lists.
+const ERROR_SAMPLE_LIMIT: usize = 8;
+
 /// Whether this volume supports a block clone, probed with two small files in
 /// the build destination. False means large assets will be copied, so the
 /// disk-space preflight must reserve their full size.
@@ -440,7 +453,7 @@ fn clone_supported(directory: &Path) -> bool
 {
     let source = directory.join(".clone-probe-source");
     let destination = directory.join(".clone-probe-destination");
-    let payload = vec![0u8; 64 * 1024];
+    let payload = vec![0u8; CLONE_PROBE_BYTES];
     if fs::write(&source, &payload).is_err() || fs::write(&destination, &payload).is_err()
     {
         let _ = fs::remove_file(&source);
@@ -473,7 +486,7 @@ fn should_link(relative: &Path, bytes: u64) -> bool
     {
         return false;
     }
-    if bytes >= 1_048_576
+    if bytes >= HARDLINK_MIN_BYTES
     {
         return true;
     }
@@ -1082,7 +1095,7 @@ fn build_environment_with_options_and_progress_locked(
             manifest.stats.copied_bytes += bytes;
         }
         done_files += 1;
-        if done_files.is_multiple_of(16)
+        if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
         {
             report_progress("base", done_files);
         }
@@ -1107,7 +1120,7 @@ fn build_environment_with_options_and_progress_locked(
                 mod_id: Some(placement.mod_id.clone()),
             });
             done_files += 1;
-            if done_files.is_multiple_of(16)
+            if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
             {
                 report_progress("overlay", done_files);
             }
@@ -1131,7 +1144,7 @@ fn build_environment_with_options_and_progress_locked(
                 mod_id: Some(placement.mod_id.clone()),
             });
             done_files += 1;
-            if done_files.is_multiple_of(16)
+            if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
             {
                 report_progress("overlay", done_files);
             }
@@ -1152,7 +1165,7 @@ fn build_environment_with_options_and_progress_locked(
         });
         overlay_paths.insert(entry_key(&relative_string(relative)));
         done_files += 1;
-        if done_files.is_multiple_of(16)
+        if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
         {
             report_progress("overlay", done_files);
         }
@@ -1240,7 +1253,7 @@ fn recipe_digest(
         hasher.update(row.as_bytes());
         hasher.update(b"\n");
     }
-    let mut hex = String::with_capacity(71);
+    let mut hex = String::with_capacity(SHA256_LABELED_HEX_BYTES);
     hex.push_str("sha256:");
     for byte in hasher.finalize()
     {
@@ -1664,7 +1677,7 @@ fn verify_environment_with(
                 continue;
             };
             let relative = relative_string(relative);
-            if !expected.contains(&entry_key(&relative)) && report.unexpected.len() < 200 // literal: allow report cap is a local tuning constant
+            if !expected.contains(&entry_key(&relative)) && report.unexpected.len() < UNEXPECTED_ENTRY_LIMIT
             {
                 if is_unsafe_runtime_file(&relative)
                 {
@@ -1730,8 +1743,8 @@ fn describe_verify(report: &CowVerifyReport) -> String
         {
             return;
         }
-        let shown = items.iter().take(8).cloned().collect::<Vec<_>>().join(", ");
-        let remainder = items.len().saturating_sub(8);
+        let shown = items.iter().take(ERROR_SAMPLE_LIMIT).cloned().collect::<Vec<_>>().join(", ");
+        let remainder = items.len().saturating_sub(ERROR_SAMPLE_LIMIT);
         if remainder == 0
         {
             parts.push(format!("{label}: {shown}"));
@@ -1990,6 +2003,22 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the environment under judgment is what these name.
+    const SAMPLE_PAGE_BYTES: usize = 4096;
+    const SAMPLE_LOAD_ORDER: i32 = 100;
+    const SAMPLE_SECOND_LOAD_ORDER: i32 = 200;
+    const SAMPLE_OVERLAY_COUNT: usize = 3;
+    const SAMPLE_OVERLAY_MIN: usize = 2;
+    const SAMPLE_FILE_BYTES: u64 = 4;
+    const SAMPLE_RECORD_SECS: u64 = 2;
+    const SAMPLE_DISK_NEEDED: u64 = 256 * 1024 * 1024;
+    const SAMPLE_DISK_AVAILABLE: u64 = 10 * 1024 * 1024;
+    const SAMPLE_DISK_SHORTFALL_INPUT: u64 = 300 * 1024 * 1024;
+    const SAMPLE_MTIME_SKEW_SECS: u64 = 5;
+    const SAMPLE_TAMPER_XOR: u8 = 0xff;
+    const SAMPLE_SEVEN_BYTE: u8 = 7;
+    const SAMPLE_NINE_BYTE: u8 = 9;
+
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
 
@@ -2011,7 +2040,7 @@ mod tests
         )
         .expect("write modloader ini");
         fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
-        fs::write(root.join("models").join("bar.img"), vec![7u8; 4096])
+        fs::write(root.join("models").join("bar.img"), vec![SAMPLE_SEVEN_BYTE; SAMPLE_PAGE_BYTES])
             .expect("write img");
         fs::write(root.join("data").join("base.dat"), b"base").expect("write base");
         let source = state_directory(&root).join("library").join("m").join("source");
@@ -2035,7 +2064,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "m".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: config_path,
             root_overrides: BTreeMap::new(),
         });
@@ -2050,7 +2079,7 @@ mod tests
         let base_before = sha256_file(&root.join("data").join("base.dat")).expect("hash base");
         let report = build_environment(&root, "p").expect("build");
         // Two payload files plus the activated modloader.ini.
-        assert_eq!(report.stats.overlay_files, 3);
+        assert_eq!(report.stats.overlay_files, SAMPLE_OVERLAY_COUNT);
         let env = environment_root(&root, "p");
         assert_eq!(
             fs::read_to_string(env.join("data").join("mod.dat")).expect("read overlay"),
@@ -2112,7 +2141,7 @@ mod tests
         let entry = |path: &str, sha: &str| CowEntry {
             path: path.to_string(),
             kind: "overlay".to_string(),
-            bytes: 4,
+            bytes: SAMPLE_FILE_BYTES,
             modified_unix: 1,
             nlink: None,
             sha256: Some(sha.to_string()),
@@ -2172,7 +2201,7 @@ mod tests
         build_environment(&root, "p").expect("build");
         assert!(!environment_status(&root, "p").expect("status").stale);
 
-        fs::write(&path, record("gta_sa.exe:2:2", 2)).expect("record the update");
+        fs::write(&path, record("gta_sa.exe:2:2", SAMPLE_RECORD_SECS)).expect("record the update");
 
         let status = environment_status(&root, "p").expect("status after update");
         assert!(status.game_version_changed, "the game was updated");
@@ -2336,7 +2365,7 @@ mod tests
         assert!(!environment_status(&root, "p").expect("status").stale);
         let path = state_directory(&root).join("profiles").join("p.json");
         let mut profile = read_profile_json(&path).expect("read profile");
-        profile.mods[0].load_order = 200; // literal: allow test fixture value is the specimen under judgment
+        profile.mods[0].load_order = SAMPLE_SECOND_LOAD_ORDER;
         write_profile_json(&root, &profile).expect("write profile");
         let status = environment_status(&root, "p").expect("status");
         assert!(status.stale);
@@ -2478,7 +2507,7 @@ mod tests
             .join("bar.img");
         assert!(environment_file.is_file());
         // Writing through the environment must not reach the base file.
-        fs::write(&environment_file, vec![9u8; 4096]).expect("write through environment");
+        fs::write(&environment_file, vec![SAMPLE_NINE_BYTE; SAMPLE_PAGE_BYTES]).expect("write through environment");
         assert_eq!(fs::read(&base).expect("read base"), original);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -2515,7 +2544,7 @@ mod tests
         // An in-place write through the environment reaches the shared inode.
         fs::write(
             environment_root(&root, "p").join("models").join("bar.img"),
-            vec![9u8; 4096],
+            vec![SAMPLE_NINE_BYTE; SAMPLE_PAGE_BYTES],
         )
         .expect("tamper link");
         let verify = verify_environment(&root, "p").expect("verify");
@@ -2527,11 +2556,11 @@ mod tests
     #[test]
     fn disk_space_shortfall_reserves_room_and_reports_both_sides()
     {
-        assert!(disk_space_shortfall(0, 300 * 1024 * 1024).is_none());
-        let (needed, available) = disk_space_shortfall(0, 10 * 1024 * 1024)
+        assert!(disk_space_shortfall(0, SAMPLE_DISK_SHORTFALL_INPUT).is_none());
+        let (needed, available) = disk_space_shortfall(0, SAMPLE_DISK_AVAILABLE)
             .expect("the reserve alone can fail");
-        assert_eq!(needed, 256 * 1024 * 1024);
-        assert_eq!(available, 10 * 1024 * 1024);
+        assert_eq!(needed, SAMPLE_DISK_NEEDED);
+        assert_eq!(available, SAMPLE_DISK_AVAILABLE);
         assert!(
             disk_space_shortfall(u64::MAX, 0).is_some(),
             "saturating arithmetic does not wrap to a false pass"
@@ -2630,7 +2659,7 @@ mod tests
         let root = fixture();
         build_environment(&root, "p").expect("build");
         let report = rebuild_environment(&root, "p").expect("rebuild");
-        assert!(report.stats.overlay_files >= 2);
+        assert!(report.stats.overlay_files >= SAMPLE_OVERLAY_MIN);
         assert!(verify_environment(&root, "p").expect("verify").ok);
         let trash = state_directory(&root).join("trash");
         assert!(trash.is_dir());
@@ -2800,7 +2829,7 @@ mod tests
             .write(true)
             .open(&path)
             .expect("open overlay");
-        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5))
+        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(SAMPLE_MTIME_SKEW_SECS))
             .expect("touch overlay");
         let report = verify_environment_fast(&root, "p").expect("fast verify");
         assert!(report.ok, "changed: {:?}", report.changed);
@@ -2814,13 +2843,13 @@ mod tests
         build_environment(&root, "p").expect("build");
         let path = environment_root(&root, "p").join("data").join("mod.dat");
         let mut tampered = fs::read(&path).expect("read overlay");
-        tampered[0] ^= 0xff;
+        tampered[0] ^= SAMPLE_TAMPER_XOR;
         fs::write(&path, &tampered).expect("tamper same size");
         let file = fs::OpenOptions::new()
             .write(true)
             .open(&path)
             .expect("open overlay");
-        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5))
+        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(SAMPLE_MTIME_SKEW_SECS))
             .expect("touch overlay");
         let report = verify_environment_fast(&root, "p").expect("fast verify");
         assert!(!report.ok);
