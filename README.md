@@ -116,6 +116,8 @@ cargo run -- saves snapshot
 cargo run -- saves history
 cargo run -- saves record
 cargo run -- saves restore <snapshot-id> --yes
+cargo run -- saves artifact inspect trace.toml --provider input-lab
+cargo run -- saves replay trace.toml --output trace.jsonl --check <sha256>
 cargo run -- profile-for-save GTASAsf2.b
 cargo run -- reconstruct --save "<save path>" --mod-roots "E:\Mods\GTa Sa"
 

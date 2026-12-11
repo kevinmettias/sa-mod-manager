@@ -179,6 +179,7 @@ mod prelude
         inspect_img_archive, extract_img_entry, remove_img_entry, replace_img_entry,
         verify_img_archive,
         inspect_artifact,
+        read_replay_trace, replay_report, write_replay_jsonl,
         inspect_save_file, open_save_document, import_save_revision,
         label_save_revision,
         link_save_artifact,

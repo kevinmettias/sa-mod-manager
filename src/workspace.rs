@@ -22,6 +22,7 @@ mod display_fetch;
 mod display_meta;
 mod thumbnail;
 mod vortex;
+mod replay;
 mod dev_link;
 mod doctor;
 mod engine_inspect;
@@ -107,6 +108,7 @@ pub(crate) use asset_inspect::{
     verify_img_archive,
 };
 pub(crate) use artifact_inspect::inspect_artifact;
+pub(crate) use replay::{read_replay_trace, replay_report, write_replay_jsonl};
 pub(crate) use profile_patch::{
     AddProfilePatch, PatchPreview, add_profile_patch, clear_profile_patches,
     export_profile_patches, import_profile_patches, list_profile_patches, merge_patch_document,

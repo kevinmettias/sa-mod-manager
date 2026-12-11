@@ -67,6 +67,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  saves inspect <save-file> [--json]   Read-only GTA SA save metadata (size/checksum, version, name, money, missions)",
     "  saves edit <save-file> --output <new-file> [--name TEXT] [--money N] [--json]   Write a checksum-recalculated derived GTA SA save; the original is never modified",
     "  saves artifact inspect <path> [--provider KIND] [--format NAME] [--json]   Validate an InputTrace (TOML/JSON) or emulator state before linking it as experiment evidence",
+    "  saves replay <trace> [--output <jsonl>] [--check <sha256>] [--json]   Consume a validated InputTrace as an ordered replay stream and verify its digest",
     "  saves runtime status [--profile name] [--json]   Inspect the game runtime bridge heartbeat, process identity and capabilities",
     "  saves runtime request <save-set> [--profile name] [--reason TEXT] [--active] [--json]   Ask an active runtime bridge to capture into a manager-owned staging directory",
     "  saves runtime ingest <request-id> [--json]   Validate a bridge response, hash its staging tree and import a runtime revision",

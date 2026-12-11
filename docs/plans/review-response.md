@@ -18,7 +18,7 @@ what is unimplemented versus owner-dependent.
 | Mod development environment | `dev-link` status/drift, UI link/refresh/unlink, source folders never copied or removed |
 | Semantic asset and save editors | Derived-only GTA SA save editor (strict block framing, bounded name/money, checksum recomputation, independent reopen) and VER2 IMG extract/replace/add/remove/verify; originals are never written |
 | Game Research Harness | Environment vs experiment specification, operator design, execution session, results/evidence, content-derived save identity and retained `experiment bundle` manifests |
-| Input Lab integration | Canonical InputTrace wire-shape validation (including XVPE’s nanosecond-string `Duration`), linked-artifact hashing and experiment association |
+| Input Lab integration | Canonical InputTrace wire-shape validation (including XVPE’s nanosecond-string `Duration`), linked-artifact hashing and experiment association; `saves replay` turns a validated trace into a deterministic ordered event stream with a stable replay digest, without injecting input into a game |
 | Emulator integration | PCSX2 `.p2s` ZIP/version-marker validation, recorded state version, memory-entry inventory and manager-derived layout hash, single-file machine-state import, and core/image/config context sidecar; no core interpretation or restore |
 | XVPE-native runtime mods | Manager-side runtime bridge protocol (PID+creation time, heartbeat, manager-owned staging, response path/hash checks); per-game hooks remain unimplemented |
 | Engine modernization | Research scope plus read-only `engine inspect` capability report (bitness/LAA/subsystem/renderer/loader evidence); no renderer replacement claim |
@@ -105,8 +105,10 @@ Specific open items:
 - Actual canonical XVPE dependency adoption: the local primitives are renamed and
   documented in `docs/plans/xvpe-integration.md`, but the canonical contracts are
   workspace-only and changing content-identity semantics is a data migration.
-- Input Lab/XVPE-native runtime execution needs those projects to expose a stable
-  import surface; the manager validates the canonical InputTrace wire shape.
+- Input trace replay is now a manager-side deterministic event stream consumer
+  (`saves replay`), but injecting that stream into a live game or Input Lab host
+  still needs a stable XVPE execution surface. The manager does not claim game
+  input injection.
 - Engine modernization is research-scoped in `docs/plans/engine-modernization.md`;
   no renderer/engine replacement is claimed.
 

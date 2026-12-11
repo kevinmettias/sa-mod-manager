@@ -193,7 +193,7 @@ fn trace_format(format: Option<&str>) -> bool
     );
 }
 
-fn duration_nanos(value: &serde_json::Value) -> Option<u128>
+pub(crate) fn duration_nanos(value: &serde_json::Value) -> Option<u128>
 {
     if let Some(text) = value.as_str()
     {
@@ -259,7 +259,54 @@ fn check_trace_stamp(
     return true;
 }
 
-fn validate_trace_value(
+pub(crate) fn trace_value_from_bytes(
+    text: &[u8],
+    notes: &mut Vec<String>,
+) -> Option<serde_json::Value>
+{
+    let text = text.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(text);
+    let trimmed = text
+        .iter()
+        .copied()
+        .skip_while(u8::is_ascii_whitespace)
+        .collect::<Vec<_>>();
+    return if trimmed.first() == Some(&b'{')
+    {
+        serde_json::from_slice(text)
+            .map_err(|err| {
+                notes.push(format!("trace JSON does not parse: {err}"));
+            })
+            .ok()
+    }
+    else
+    {
+        let text = match std::str::from_utf8(text)
+        {
+            Ok(text) => text,
+            Err(err) =>
+            {
+                notes.push(format!("trace TOML is not UTF-8: {err}"));
+                return None;
+            }
+        };
+        let value: toml::Value = match toml::from_str(text)
+        {
+            Ok(value) => value,
+            Err(err) =>
+            {
+                notes.push(format!("trace TOML does not parse: {err}"));
+                return None;
+            }
+        };
+        serde_json::to_value(value)
+            .map_err(|err| {
+                notes.push(format!("trace TOML cannot be inspected: {err}"));
+            })
+            .ok()
+    };
+}
+
+pub(crate) fn validate_trace_value(
     value: &serde_json::Value,
     notes: &mut Vec<String>,
 ) -> Option<InputTraceSummary>
@@ -464,40 +511,7 @@ fn parse_trace(
     notes: &mut Vec<String>,
 ) -> (Option<InputTraceSummary>, bool)
 {
-    let trimmed = text
-        .iter()
-        .copied()
-        .skip_while(u8::is_ascii_whitespace)
-        .collect::<Vec<_>>();
-    let parsed = (|| -> Option<serde_json::Value> {
-        return if trimmed.first() == Some(&b'{')
-        {
-            serde_json::from_slice(text)
-                .map_err(|err| {
-                    notes.push(format!("trace JSON does not parse: {err}"));
-                })
-                .ok()
-        }
-        else
-        {
-            let text = std::str::from_utf8(text)
-                .map_err(|err| {
-                    notes.push(format!("trace TOML is not UTF-8: {err}"));
-                })
-                .ok()?;
-            let value: toml::Value = toml::from_str(text)
-                .map_err(|err| {
-                    notes.push(format!("trace TOML does not parse: {err}"));
-                })
-                .ok()?;
-            serde_json::to_value(value)
-                .map_err(|err| {
-                    notes.push(format!("trace TOML cannot be inspected: {err}"));
-                })
-                .ok()
-        };
-    })();
-    let Some(value) = parsed
+    let Some(value) = trace_value_from_bytes(text, notes)
     else
     {
         return (None, false);
