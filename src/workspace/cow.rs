@@ -595,6 +595,66 @@ fn force_default_profile(text: &str) -> String
     return result;
 }
 
+/// Apply the profile's line patches inside the environment, as a run applies
+/// them to the game. A patched file is written through a staging file, never
+/// in place through a link into the install, and becomes an overlay entry the
+/// launch check verifies.
+fn apply_environment_patches(
+    root: &Path,
+    game_root: &Path,
+    profile_name: &str,
+    manifest: &mut CowManifest,
+    overlay_paths: &mut std::collections::BTreeSet<String>,
+) -> Result<(), AppError>
+{
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{}.json", safe_name(profile_name)));
+    let profile = read_profile_json(&profile_path)?;
+    for (target, operations) in crate::planning::parse_profile_patches(&profile.extra)?
+    {
+        let relative = path_from_package_root(&target)?;
+        let dest = root.join(&relative);
+        if !dest.is_file()
+        {
+            log_warn!("patch target missing in the environment, skipped: {target}");
+            continue;
+        }
+        let rendered = crate::planning::render_profile_patch(&dest, &target, &operations)?;
+        for unmatched in &rendered.unmatched
+        {
+            log_warn!("patch matched nothing in {target}: {unmatched}");
+        }
+        let Some(content) = rendered.content else {
+            continue;
+        };
+        write_bytes_atomic(&dest, &content)?;
+        let metadata = fs::metadata(&dest).with_context(|| format!("read metadata {}", dest.display()))?;
+        let path = relative_string(&relative);
+        let key = entry_key(&path);
+        // The last overlay written to this path is the file the patch edited.
+        let mod_id = manifest
+            .overlay
+            .iter()
+            .rev()
+            .find(|entry| entry_key(&entry.path) == key)
+            .and_then(|entry| entry.mod_id.clone());
+        manifest.overlay.retain(|entry| entry_key(&entry.path) != key);
+        manifest.overlay.push(CowEntry {
+            path,
+            kind: "overlay".to_string(),
+            bytes: metadata.len(),
+            modified_unix: modified_unix(&metadata),
+            nlink: None,
+            sha256: Some(sha256_file(&dest)?),
+            mod_id,
+        });
+        overlay_paths.insert(key);
+        log_info!("patched {target} in the environment: {} line edit(s)", rendered.applied);
+    }
+    return Ok(());
+}
+
 /// Render the profile as a native ModLoader profile inside the environment and
 /// activate it, so per-folder priorities and load order apply exactly as in a
 /// base-install run. Falls back to `Default` if the profile is unreadable.
@@ -1089,6 +1149,8 @@ fn build_environment_with_options_and_progress_locked(
             report_progress("overlay", done_files);
         }
     }
+    // A run patches after every mod copy and before ModLoader's priorities.
+    apply_environment_patches(&staging, game_root, profile_name, &mut manifest, &mut overlay_paths)?;
     if let Some(entry) =
         activate_environment_modloader(&staging, game_root, profile_name)?
     {
@@ -2095,6 +2157,46 @@ mod tests
             "a game update invalidates the environment even with the same profile"
         );
         assert_eq!(report.profile, "p");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_environment_carries_the_profiles_line_patches()
+    {
+        // A run applies the profile's line patches after every mod copy. The
+        // environment build never did, so playing through the environment
+        // ran the unpatched files.
+        let root = fixture();
+        let path = state_directory(&root).join("profiles").join("p.json");
+        let mut profile = read_profile_json(&path).expect("read profile");
+        profile.extra.insert(
+            "patches".to_string(),
+            serde_json::json!({
+                "data/base.dat": [{"op": "replace-line", "match": "base", "line": "patched"}],
+                "data/mod.dat": [{"op": "replace-line", "match": "modded", "line": "patched mod"}],
+            }),
+        );
+        write_profile_json(&root, &profile).expect("write profile");
+
+        build_environment(&root, "p").expect("build");
+
+        let environment = environment_root(&root, "p");
+        assert_eq!(
+            fs::read_to_string(environment.join("data").join("base.dat")).expect("read base"),
+            "patched",
+            "a patched base file"
+        );
+        assert_eq!(
+            fs::read_to_string(environment.join("data").join("mod.dat")).expect("read mod"),
+            "patched mod",
+            "a patched mod file"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("data").join("base.dat")).expect("read game base"),
+            "base",
+            "the game's own file is untouched"
+        );
+        assert!(verify_environment_fast(&root, "p").expect("verify").ok, "the patched files verify");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

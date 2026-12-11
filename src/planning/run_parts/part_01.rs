@@ -514,13 +514,8 @@ fn apply_profile_patches_for_run(
             log_warn!("patch target missing, skipped: {target}");
             continue;
         }
-        let bytes = fs::read(&dest)
-            .with_context(|| format!("read patch target {}", dest.display()))?;
-        let decoded = decode_text_with_encoding(&bytes);
-        let text = decoded.text;
-        let encoding = decoded.encoding;
-        let outcome = apply_line_patches(&text, &operations);
-        for unmatched in &outcome.unmatched
+        let rendered = render_profile_patch(&dest, &target, &operations)?;
+        for unmatched in &rendered.unmatched
         {
             writeln!(
                 journal,
@@ -530,13 +525,9 @@ fn apply_profile_patches_for_run(
             )?;
             log_warn!("patch matched nothing in {target}: {unmatched}");
         }
-        if outcome.text == text
-        {
+        let Some(content) = rendered.content else {
             continue;
-        }
-        let content = encode_text_strict(&outcome.text, encoding).map_err(|detail| {
-            AppError::Usage(format!("cannot apply profile patch to {target}: {detail}"))
-        })?;
+        };
         let mut context = CopyJournalContext {
             game_root,
             backup_root,
@@ -547,11 +538,47 @@ fn apply_profile_patches_for_run(
             journal,
             "patch_applied={}|{}",
             escape_value(&target),
-            outcome.applied
+            rendered.applied
         )?;
-        log_info!("patched {target}: {} line edit(s)", outcome.applied);
+        log_info!("patched {target}: {} line edit(s)", rendered.applied);
     }
     return Ok(());
+}
+
+/// One profile patch rendered against the file now at `dest`: the bytes to
+/// write when it changed anything, in the file's own encoding. A run and an
+/// environment build both render through here, so both deploy the same file.
+pub(crate) struct RenderedProfilePatch
+{
+    pub(crate) content: Option<Vec<u8>>,
+    pub(crate) applied: usize,
+    pub(crate) unmatched: Vec<String>,
+}
+
+pub(crate) fn render_profile_patch(
+    dest: &Path,
+    target: &str,
+    operations: &[LinePatch],
+) -> Result<RenderedProfilePatch, AppError>
+{
+    let bytes = fs::read(dest).with_context(|| format!("read patch target {}", dest.display()))?;
+    let decoded = decode_text_with_encoding(&bytes);
+    let outcome = apply_line_patches(&decoded.text, operations);
+    let content = if outcome.text == decoded.text
+    {
+        None
+    }
+    else
+    {
+        Some(encode_text_strict(&outcome.text, decoded.encoding).map_err(|detail| {
+            AppError::Usage(format!("cannot apply profile patch to {target}: {detail}"))
+        })?)
+    };
+    return Ok(RenderedProfilePatch {
+        content,
+        applied: outcome.applied,
+        unmatched: outcome.unmatched,
+    });
 }
 
 fn read_enabled_profile(game_root: &Path, profile_name: &str) -> Result<ProfileJson, AppError>
