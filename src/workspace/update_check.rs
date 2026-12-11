@@ -194,12 +194,18 @@ struct ProviderResolution
 {
     latest: String,
     page_url: Option<String>,
-    download_url: Option<String>,
-    download_name: Option<String>,
-    download_sha256: Option<String>,
-    download_size: Option<u64>,
+    download: DownloadTarget,
     evidence: Option<String>,
     confidence: Option<f32>,
+}
+
+/// The download a resolved provider version points at, when it has one.
+struct DownloadTarget
+{
+    url: Option<String>,
+    name: Option<String>,
+    sha256: Option<String>,
+    size: Option<u64>,
 }
 
 /// The outcome of asking one provider for a version.
@@ -226,7 +232,14 @@ let Some(latest) = source
                         ));
                     };
     return SourceLookup::Resolved(ProviderResolution {
-        latest: latest.to_string(), page_url: source.page_url.clone(), download_url: None, download_name: None, download_sha256: None, download_size: None,
+        latest: latest.to_string(),
+        page_url: source.page_url.clone(),
+        download: DownloadTarget {
+            url: None,
+            name: None,
+            sha256: None,
+            size: None,
+        },
         evidence: None,
         confidence: None,
     });
@@ -280,7 +293,14 @@ let owner = source
                         source.asset_pattern.as_deref(),
                     );
     return SourceLookup::Resolved(ProviderResolution {
-        latest: release.tag.clone(), page_url: release.page_url.clone().or_else(|| source.page_url.clone()), download_url: asset.map(|asset| asset.url.clone()), download_name: asset.map(|asset| asset.name.clone()), download_sha256: asset.and_then(|asset| asset.sha256.clone()), download_size: asset.and_then(|asset| asset.size),
+        latest: release.tag.clone(),
+        page_url: release.page_url.clone().or_else(|| source.page_url.clone()),
+        download: DownloadTarget {
+            url: asset.map(|asset| asset.url.clone()),
+            name: asset.map(|asset| asset.name.clone()),
+            sha256: asset.and_then(|asset| asset.sha256.clone()),
+            size: asset.and_then(|asset| asset.size),
+        },
         evidence: None,
         confidence: None,
     });
@@ -338,7 +358,14 @@ let Some(mod_id) = source.nexus_mod_id else {
                         release.manual
                     );
     return SourceLookup::Resolved(ProviderResolution {
-        latest: release.version.clone(), page_url: Some(release.page_url.clone()), download_url: release.download_url.clone(), download_name: release.file.as_ref().map(|file| file.name.clone()), download_sha256: None, download_size: release.file.as_ref().and_then(|file| file.size),
+        latest: release.version.clone(),
+        page_url: Some(release.page_url.clone()),
+        download: DownloadTarget {
+            url: release.download_url.clone(),
+            name: release.file.as_ref().map(|file| file.name.clone()),
+            sha256: None,
+            size: release.file.as_ref().and_then(|file| file.size),
+        },
         evidence: None,
         confidence: None,
     });
@@ -390,7 +417,14 @@ let Some(url) = source
                     
                     
     return SourceLookup::Resolved(ProviderResolution {
-        latest: page.version, page_url: Some(url.to_string()), download_url: None, download_name: None, download_sha256: None, download_size: None,
+        latest: page.version,
+        page_url: Some(url.to_string()),
+        download: DownloadTarget {
+            url: None,
+            name: None,
+            sha256: None,
+            size: None,
+        },
         evidence: Some(page.evidence.clone()),
         confidence: Some(NAME_MATCH_CONFIDENCE),
     });
@@ -535,10 +569,10 @@ report.skipped.push(format!(
         }
         let latest = resolution.latest;
         let page_url = resolution.page_url;
-        let download_url = resolution.download_url;
-        let download_name = resolution.download_name;
-        let download_sha256 = resolution.download_sha256;
-        let download_size = resolution.download_size;
+        let download_url = resolution.download.url;
+        let download_name = resolution.download.name;
+        let download_sha256 = resolution.download.sha256;
+        let download_size = resolution.download.size;
         let latest = latest.as_str();
         let current = config
             .release_version

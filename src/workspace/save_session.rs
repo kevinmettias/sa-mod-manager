@@ -1287,14 +1287,24 @@ fn finish_materialization(
 
 /// Leave the session recoverable when restoring the pre-session live saves
 /// fails after the progress revision was captured.
+struct SessionRestoreFailure<'a>
+{
+    game_root: &'a Path,
+    session_id: &'a str,
+    session: &'a mut SaveSession,
+    captured: &'a SaveSetRevision,
+    error: AppError,
+}
+
 fn record_restore_failure(
-    game_root: &Path,
-    session_id: &str,
-    session: &mut SaveSession,
-    captured: &SaveSetRevision,
-    err: AppError,
+    failure: SessionRestoreFailure<'_>,
 ) -> Result<SaveSessionEnd, AppError>
 {
+    let game_root = failure.game_root;
+    let session_id = failure.session_id;
+    let session = failure.session;
+    let captured = failure.captured;
+    let err = failure.error;
             session.transition(SessionState::RestoreFailed)?;
             session
                 .notes
@@ -1564,13 +1574,13 @@ pub(crate) fn end_save_session(
             )
             {
                 Ok(files) => restored_files += files,
-                Err(err) => return record_restore_failure(
+                Err(err) => return record_restore_failure(SessionRestoreFailure {
                     game_root,
-                    &session_id,
-                    &mut session,
-                    &captured,
-                    err,
-                ),
+                    session_id: &session_id,
+                    session: &mut session,
+                    captured: &captured,
+                    error: err,
+                }),
             }
         }
         session.notes.push(format!(
