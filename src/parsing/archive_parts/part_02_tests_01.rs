@@ -1,4 +1,18 @@
-﻿    use super::{ArchiveBackend, ExtractBudget, PARALLEL_ZIP_TEST_DIRECTORY_MODULUS, PARALLEL_ZIP_TEST_FILE_COUNT, archive_backend, ensure_contained_entry, entry_name_hazard, extract_archive_to_directory, extract_zip_to_directory, is_symlink_mode, list_archive_entries_native, missing_7zip_error_for_package, read_package_text_file, seven_zip_extract_error};
+/// Fixture values: the archive under judgment is what these name.
+const SAMPLE_READ_LIMIT: usize = 1024;
+const SAMPLE_PAYLOAD_BYTES: usize = 64;
+const SAMPLE_BUDGET_BYTES: u64 = 16;
+const SAMPLE_BUDGET_ENTRIES: usize = 100;
+const SAMPLE_LARGE_BUDGET_BYTES: u64 = 1 << 20;
+const MODE_SYMLINK: u32 = 0o120777;
+const MODE_REGULAR: u32 = 0o100644;
+const MODE_DIRECTORY: u32 = 0o040755;
+const SAMPLE_ZIP_METHOD: u16 = 9;
+const ZIP_LOCAL_HEADER_SIGNATURE: u32 = 0x0403_4b50;
+const ZIP_CENTRAL_HEADER_SIGNATURE: u32 = 0x0201_4b50;
+const ZIP_END_SIGNATURE: u32 = 0x0605_4b50;
+const ZIP_VERSION: u16 = 20;
+    use super::{ArchiveBackend, ExtractBudget, PARALLEL_ZIP_TEST_DIRECTORY_MODULUS, PARALLEL_ZIP_TEST_FILE_COUNT, archive_backend, ensure_contained_entry, entry_name_hazard, extract_archive_to_directory, extract_zip_to_directory, is_symlink_mode, list_archive_entries_native, missing_7zip_error_for_package, read_package_text_file, seven_zip_extract_error};
     use crate::prelude::*;
     use zip::write::SimpleFileOptions;
 
@@ -68,7 +82,7 @@
         );
 
         let entries = list_archive_entries_native(&package).expect("the test fixture is created before this assertion reads it").expect("the test fixture is created before this assertion reads it");
-        let readme = read_package_text_file(&package, "README.txt", 1024) // literal: allow test fixture value is the specimen under judgment
+        let readme = read_package_text_file(&package, "README.txt", SAMPLE_READ_LIMIT)
             .expect("the test fixture is created before this assertion reads it")
             .expect("the test fixture is created before this assertion reads it");
         let target = root.join("extract");
@@ -96,7 +110,7 @@
 
         let entries = list_archive_entries_native(&package).expect("list").expect("native zip");
         assert!(entries.iter().any(|entry| entry.path == "Mod/README.txt"));
-        let readme = read_package_text_file(&package, "Mod/README.txt", 1024)
+        let readme = read_package_text_file(&package, "Mod/README.txt", SAMPLE_READ_LIMIT)
             .expect("read")
             .expect("the listed entry is readable");
         assert!(readme.contains("Mod Loader"));
@@ -127,7 +141,7 @@
             .expect("run 7-Zip");
         assert!(status.success(), "build the fixture archive");
 
-        let readme = read_package_text_file(&package, "-=README=-.txt", 1024)
+        let readme = read_package_text_file(&package, "-=README=-.txt", SAMPLE_READ_LIMIT)
             .expect("read")
             .expect("a dash-named entry is read, not parsed as a switch");
         assert!(readme.contains("Mod Loader"));
@@ -139,10 +153,10 @@
     {
         let root = test_root("zip_byte_budget");
         let package = root.join("big.zip");
-        let payload = "x".repeat(64); // literal: allow test fixture value is the specimen under judgment
+        let payload = "x".repeat(SAMPLE_PAYLOAD_BYTES);
         write_zip_package(&package, &[("data/file.bin", payload.as_str())]);
 
-        let budget = ExtractBudget::with_limits(16, 100); // literal: allow test fixture value is the specimen under judgment
+        let budget = ExtractBudget::with_limits(SAMPLE_BUDGET_BYTES, SAMPLE_BUDGET_ENTRIES);
         let err = extract_zip_to_directory(&package, &root.join("out"), &budget)
             .unwrap_err()
             .to_string();
@@ -158,7 +172,7 @@
         let package = root.join("many.zip");
         write_zip_package(&package, &[("left.txt", "a"), ("right.txt", "b")]);
 
-        let budget = ExtractBudget::with_limits(1 << 20, 1); // literal: allow test fixture value is the specimen under judgment
+        let budget = ExtractBudget::with_limits(SAMPLE_LARGE_BUDGET_BYTES, 1);
         let err = extract_zip_to_directory(&package, &root.join("out"), &budget)
             .unwrap_err()
             .to_string();
@@ -172,9 +186,9 @@
     {
         // Extraction skips any entry whose unix mode marks it a symlink (S_IFLNK),
         // the bits real unix archivers set on link entries.
-        assert!(is_symlink_mode(Some(0o120777))); // literal: allow test fixture value is the specimen under judgment
-        assert!(!is_symlink_mode(Some(0o100644))); // regular file // literal: allow test fixture value is the specimen under judgment
-        assert!(!is_symlink_mode(Some(0o040755))); // directory // literal: allow test fixture value is the specimen under judgment
+        assert!(is_symlink_mode(Some(MODE_SYMLINK)));
+        assert!(!is_symlink_mode(Some(MODE_REGULAR))); // regular file
+        assert!(!is_symlink_mode(Some(MODE_DIRECTORY))); // directory
         assert!(!is_symlink_mode(None)); // no unix mode recorded
     }
 
@@ -344,7 +358,7 @@
         let entries: Vec<(String, String)> = (0..PARALLEL_ZIP_TEST_FILE_COUNT)
             .map(|idx| {
                 let name = if idx % PARALLEL_ZIP_TEST_DIRECTORY_MODULUS == 0 {
-                    // literal: allow test fixture value is the specimen under judgment
+                   
                     format!("data/file-{idx:02}.txt")
                 } else {
                     format!("cleo/nested/file-{idx:02}.txt")
@@ -386,7 +400,7 @@
     {
         let root = test_root("zip_method_fallback");
         let package = root.join("deflate64.zip");
-        write_zip_with_method(&package, 9);
+        write_zip_with_method(&package, SAMPLE_ZIP_METHOD);
         assert_eq!(archive_backend(&package), ArchiveBackend::SevenZip);
         assert!(
             list_archive_entries_native(&package)
@@ -414,8 +428,8 @@
         }
         let name = b"a";
         let mut bytes: Vec<u8> = Vec::new();
-        push_u32(&mut bytes, 0x0403_4b50);
-        push_u16(&mut bytes, 20);
+        push_u32(&mut bytes, ZIP_LOCAL_HEADER_SIGNATURE);
+        push_u16(&mut bytes, ZIP_VERSION);
         push_u16(&mut bytes, 0);
         push_u16(&mut bytes, method);
         push_u16(&mut bytes, 0);
@@ -427,9 +441,9 @@
         push_u16(&mut bytes, 0);
         bytes.extend_from_slice(name);
         let central_offset = bytes.len() as u32;
-        push_u32(&mut bytes, 0x0201_4b50);
-        push_u16(&mut bytes, 20);
-        push_u16(&mut bytes, 20);
+        push_u32(&mut bytes, ZIP_CENTRAL_HEADER_SIGNATURE);
+        push_u16(&mut bytes, ZIP_VERSION);
+        push_u16(&mut bytes, ZIP_VERSION);
         push_u16(&mut bytes, 0);
         push_u16(&mut bytes, method);
         push_u16(&mut bytes, 0);
@@ -446,7 +460,7 @@
         push_u32(&mut bytes, 0);
         bytes.extend_from_slice(name);
         let central_size = bytes.len() as u32 - central_offset;
-        push_u32(&mut bytes, 0x0605_4b50);
+        push_u32(&mut bytes, ZIP_END_SIGNATURE);
         push_u16(&mut bytes, 0);
         push_u16(&mut bytes, 0);
         push_u16(&mut bytes, 1);
