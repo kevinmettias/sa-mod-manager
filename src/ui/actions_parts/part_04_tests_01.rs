@@ -1,10 +1,3 @@
-/// Fixture values: the UI state under judgment is what these name.
-const STALE_WATCH_SECS: u64 = 3;
-const SAMPLE_LOAD_ORDER: i32 = 100;
-const CONFIDENCE_HIGH: f32 = 0.90;
-const CONFIDENCE_MEDIUM: f32 = 0.72;
-const CONFIDENCE_LOW: f32 = 0.40;
-const SAMPLE_LINE: usize = 8;
     use super::{OTHER_TEST_PID, TEST_PENDING_PID, TEST_PID, forget_pending_run, load_pending_run_records, is_pending_run_match_for_current_session, is_child_program_running, readme_proposal_from_instruction, readme_copy_install_root, remember_pending_run, validate_install_root};
     use crate::prelude::*;
     use crate::ui::actions::{PendingRunRecord, PendingRunStatus, ReadmeCopyInstallRoot, ReadmeProposalState};
