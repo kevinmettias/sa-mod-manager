@@ -8,6 +8,28 @@ const MAX_CHIPS: usize = 4;
 
 impl SanAndreasModUi
 {
+    /// Presentation (name, summary, thumbnail) for every mod row, resolved
+    /// before the list borrows the content caches immutably.
+    fn mod_row_presentations(
+        &mut self,
+        ctx: &egui::Context,
+        entries: &[ProfileModEntry],
+    ) -> BTreeMap<String, (EffectiveDisplay, Option<egui::TextureId>, Option<PathBuf>)>
+    {
+        return entries
+            .iter()
+            .map(|entry| {
+                let display = self.mod_display(&entry.id);
+                let path = display.thumbnail_path.clone();
+                let texture = path
+                    .as_deref()
+                    .and_then(|path| self.thumbnails.get_or_load(ctx, path))
+                    .map(|texture| texture.id());
+                (entry.id.clone(), (display, texture, path))
+            })
+            .collect();
+    }
+
     pub(super) fn profile_mod_order_list(
         &mut self,
         ui: &mut egui::Ui,
@@ -20,19 +42,7 @@ impl SanAndreasModUi
         // Resolve presentation and textures before borrowing the content caches:
         // the thumbnail cache needs `&mut self`, while the caches below are held
         // immutably for the duration of the list.
-        let presentations: BTreeMap<String, (EffectiveDisplay, Option<egui::TextureId>, Option<PathBuf>)> =
-            entries
-                .iter()
-                .map(|entry| {
-                    let display = self.mod_display(&entry.id);
-                    let path = display.thumbnail_path.clone();
-                    let texture = path
-                        .as_deref()
-                        .and_then(|path| self.thumbnails.get_or_load(ui.ctx(), path))
-                        .map(|texture| texture.id());
-                    (entry.id.clone(), (display, texture, path))
-                })
-                .collect();
+        let presentations = self.mod_row_presentations(ui.ctx(), entries);
         // Per-mod content flags come from the last content scan (if any). Cheap
         // to derive from the cached index; absent until the user analyzes.
         let flags_map = self.content.index.as_ref().map(per_mod_flags);
