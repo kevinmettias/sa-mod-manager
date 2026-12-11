@@ -64,7 +64,9 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
     let known_ids = manager_mod_ids(game_root);
     let mut candidates = modloader_candidates(game_root, &known_folders, &known_ids)?;
     candidates.sort_by(|left, right| left.folder.cmp(&right.folder));
-    let (bootstrap, root_asis) = bootstrap_and_root_asis(game_root);
+    let inventory = bootstrap_and_root_asis(game_root);
+    let bootstrap = inventory.bootstrap;
+    let root_asis = inventory.root_asis;
     let cleo_files = count_files(&game_root.join("CLEO"));
     let direct_changes = direct_changes(game_root);
     let mut warnings = Vec::new();
@@ -467,7 +469,13 @@ fn single(mut matches: Vec<String>) -> Option<String>
     return matches.pop();
 }
 
-fn bootstrap_and_root_asis(game_root: &Path) -> (Vec<String>, Vec<String>)
+struct BootstrapInventory
+{
+    bootstrap: Vec<String>,
+    root_asis: Vec<String>,
+}
+
+fn bootstrap_and_root_asis(game_root: &Path) -> BootstrapInventory
 {
     let mut bootstrap = Vec::new();
     for item in inspect_infrastructure(game_root)
@@ -500,7 +508,7 @@ fn bootstrap_and_root_asis(game_root: &Path) -> (Vec<String>, Vec<String>)
         }
     }
     root_asis.sort();
-    return (bootstrap, root_asis);
+    return BootstrapInventory { bootstrap, root_asis };
 }
 
 fn count_files(root: &Path) -> usize
