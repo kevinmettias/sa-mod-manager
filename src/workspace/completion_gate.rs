@@ -7,6 +7,12 @@ use crate::prelude::{
     read_mod_config_json, read_run_outcome_for_journal, resolve_save_policy,
     state_directory, unix_now,
 };
+
+/// How many sample entries a gate finding's evidence lists.
+const EVIDENCE_LIMIT: usize = 5;
+/// How many leading characters a collision sample shows.
+const EVIDENCE_TEXT_CHARS: usize = 12;
+
 use crate::prelude::{
     DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
     DECLARED_STATUS_VERSION_MISMATCH,
@@ -173,13 +179,13 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
         ),
         evidence: pending
             .iter()
-            .take(5)
+            .take(EVIDENCE_LIMIT)
             .map(|(id, shape, roots, steps)| {
                 format!("awaiting review: {id} ({shape}, {roots} root(s), {steps} step(s))")
             })
             .chain(
-                (pending.len() > 5).then(|| {
-                    format!("… {} more awaiting review", pending.len() - 5)
+                (pending.len() > EVIDENCE_LIMIT).then(|| {
+                    format!("… {} more awaiting review", pending.len() - EVIDENCE_LIMIT)
                 }),
             )
             .collect(),
@@ -206,7 +212,7 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
                     );
                 })
                 .collect(),
-            5,
+            EVIDENCE_LIMIT,
             "package(s) with manual steps; `mod info <id>` shows each package's steps",
         ),
     });
@@ -271,11 +277,11 @@ fn collect_corpus_item(
         GateStatus::Ok
     };
     let mut evidence = Vec::new();
-    for id in missing.iter().take(5)
+    for id in missing.iter().take(EVIDENCE_LIMIT)
     {
         evidence.push(format!("missing source: {id}"));
     }
-    for line in drifted.iter().take(5)
+    for line in drifted.iter().take(EVIDENCE_LIMIT)
     {
         evidence.push(line.clone());
     }
@@ -351,7 +357,7 @@ fn collect_runtime_item(game_root: &Path, profile_name: &str, items: &mut Vec<Ga
                     return format!("missing: {} ({})", file.destination, file.mod_id);
                 })
                 .collect(),
-            5,
+            EVIDENCE_LIMIT,
             "missing file(s); run `bootstrap-plan` for the full list",
         ),
     });
@@ -451,7 +457,7 @@ fn collect_preflight_item(game_root: &Path, profile_name: &str, items: &mut Vec<
         ),
         evidence: capped_evidence(
             preflight.blockers,
-            5,
+            EVIDENCE_LIMIT,
             "blocker(s); run `preflight` for the full list",
         ),
     });
@@ -534,7 +540,7 @@ fn collect_dependency_item(
                     )
                 })
                 .collect(),
-            5,
+            EVIDENCE_LIMIT,
             "requirement(s); run `deps` for the full list",
         ),
     });
@@ -621,11 +627,11 @@ fn collect_conflict_item(
             .iter()
             .map(|conflict| conflict.target.clone())
             .collect(),
-        5,
+        EVIDENCE_LIMIT,
         "conflicting target(s); run `conflicts` for the full list",
     );
-    evidence.extend(step_suggestion_evidence(&steps.suggestions, 5));
-    evidence.extend(cross_kind_evidence(&cross_kind, 5));
+    evidence.extend(step_suggestion_evidence(&steps.suggestions, EVIDENCE_LIMIT));
+    evidence.extend(cross_kind_evidence(&cross_kind, EVIDENCE_LIMIT));
     evidence.extend(capped_evidence(
         report
             .shadowed
@@ -637,7 +643,7 @@ fn collect_conflict_item(
                 )
             })
             .collect(),
-        5,
+        EVIDENCE_LIMIT,
         "shadowed package(s); run `conflicts --by-mod` for the full list",
     ));
     items.push(GateItem {
@@ -1084,7 +1090,7 @@ fn journal_name(journal: &str) -> &str
 fn short_revision(hash: &str) -> &str
 {
     let text = hash.strip_prefix("sha256:").unwrap_or(hash);
-    return &text[..text.len().min(12)];
+    return &text[..text.len().min(EVIDENCE_TEXT_CHARS)];
 }
 
 fn retained_journals(game_root: &Path) -> usize
@@ -1247,6 +1253,14 @@ pub(crate) fn render_completion_gate_markdown(report: &CompletionGateReport) -> 
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the profile under judgment is what these name.
+    const SAMPLE_LOAD_ORDER: i32 = 100;
+    const SAMPLE_SECOND_LOAD_ORDER: i32 = 200;
+    const SAMPLE_RETENTION: usize = 10;
+    const SAMPLE_ITEM_COUNT: usize = 14;
+    const SAMPLE_MANUAL_COUNT: usize = 3;
+    const SAMPLE_ENTRY_COUNT: usize = 7;
     use crate::prelude::{ProfileJson, ProfileModEntry, record_deploy_event, write_profile_json};
     use std::collections::BTreeMap;
     use std::env;
@@ -1269,7 +1283,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "m".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: root.join("missing-mod.json"),
             root_overrides: BTreeMap::new(),
         });
@@ -1348,7 +1362,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "m".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: config_path,
             root_overrides: BTreeMap::new(),
         });
@@ -1428,7 +1442,7 @@ mod tests
             profile.mods.push(ProfileModEntry {
                 id: id.to_string(),
                 enabled: true,
-                load_order: 100 + index as i32,
+                load_order: SAMPLE_LOAD_ORDER + index as i32,
                 config: config.clone(),
                 root_overrides: BTreeMap::new(),
             });
@@ -1496,7 +1510,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "m".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: config_path,
             root_overrides: BTreeMap::new(),
         });
@@ -1509,14 +1523,14 @@ mod tests
             "save_policy".to_string(),
             serde_json::json!({
                 "mode": "snapshot",
-                "retention": 10,
+                "retention": SAMPLE_RETENTION,
                 "save_root": save_root.display().to_string()
             }),
         );
         write_profile_json(&root, &profile).expect("write profile");
 
         let report = collect_completion_gate(&root, "p").expect("gate");
-        assert_eq!(report.items.len(), 14);
+        assert_eq!(report.items.len(), SAMPLE_ITEM_COUNT);
         let item = |id: &str| {
             report
                 .items
@@ -1579,7 +1593,7 @@ mod tests
         assert_eq!(item("conflicts").status, GateStatus::Ok);
         assert_eq!(item("deploy").status, GateStatus::Unknown);
         assert_eq!(item("saves").status, GateStatus::Ok);
-        assert_eq!(report.summary.manual, 3);
+        assert_eq!(report.summary.manual, SAMPLE_MANUAL_COUNT);
         assert!(render_completion_gate_markdown(&report).contains("[blocked]"));
 
         record_deploy_event(&root, "prepared", "p", Path::new("a.journal"))
@@ -1622,7 +1636,7 @@ mod tests
             deploy.detail
         );
 
-        profile.mods[0].load_order = 200;
+        profile.mods[0].load_order = SAMPLE_SECOND_LOAD_ORDER;
         write_profile_json(&root, &profile).expect("change profile");
         let report = collect_completion_gate(&root, "p").expect("gate after change");
         let deploy = report
@@ -1665,7 +1679,7 @@ mod tests
             providers: vec!["a".to_string(), "b".to_string()],
             suggested: "b".to_string(),
         };
-        let evidence = step_suggestion_evidence(&[suggestion], 5);
+        let evidence = step_suggestion_evidence(&[suggestion], EVIDENCE_LIMIT);
         assert_eq!(evidence.len(), 1);
         assert!(
             evidence[0].contains("vehicles.rpf::common/data/vehicles.ide"),
@@ -1676,7 +1690,7 @@ mod tests
             "the providers and the load-order suggestion are named: {evidence:?}"
         );
         assert_eq!(
-            step_suggestion_evidence(&[], 5),
+            step_suggestion_evidence(&[], EVIDENCE_LIMIT),
             Vec::<String>::new(),
             "a decided profile adds no external-step lines"
         );
@@ -1691,7 +1705,7 @@ mod tests
             steps: vec!["quantv".to_string()],
             chosen: None,
         };
-        let evidence = cross_kind_evidence(&[collision], 5);
+        let evidence = cross_kind_evidence(&[collision], EVIDENCE_LIMIT);
         assert_eq!(evidence.len(), 1);
         assert!(evidence[0].contains("enbseries.ini"), "{evidence:?}");
         assert!(evidence[0].contains("copied: presets"), "{evidence:?}");
@@ -1821,13 +1835,13 @@ mod tests
     #[test]
     fn capped_evidence_counts_what_it_leaves_out()
     {
-        let entries = (1..=7).map(|n| format!("entry {n}")).collect();
-        let capped = capped_evidence(entries, 5, "entry(s)");
-        assert_eq!(capped.len(), 6);
-        assert_eq!(capped[4], "entry 5");
-        assert_eq!(capped[5], "… 2 more entry(s)");
+        let entries = (1..=SAMPLE_ENTRY_COUNT).map(|n| format!("entry {n}")).collect();
+        let capped = capped_evidence(entries, EVIDENCE_LIMIT, "entry(s)");
+        assert_eq!(capped.len(), EVIDENCE_LIMIT + 1);
+        assert_eq!(capped[EVIDENCE_LIMIT - 1], "entry 5");
+        assert_eq!(capped[EVIDENCE_LIMIT], "… 2 more entry(s)");
         assert_eq!(
-            capped_evidence(vec!["only".to_string()], 5, "entry(s)"),
+            capped_evidence(vec!["only".to_string()], EVIDENCE_LIMIT, "entry(s)"),
             vec!["only".to_string()],
             "a list shorter than the limit gains no note"
         );
