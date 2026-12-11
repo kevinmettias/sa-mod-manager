@@ -1,4 +1,13 @@
 use crate::prelude::*;
+
+/// Adopt confidence by evidence strength, strongest first.
+const CONFIDENCE_EXACT_ID: f32 = 0.9;
+const CONFIDENCE_MANAGER_TARGET: f32 = 0.95;
+const CONFIDENCE_NAME_MATCH: f32 = 0.6;
+/// Adopted entries follow existing profile entries at ModLoader priority 100.
+const BASE_LOAD_ORDER: i32 = 100;
+/// A clashing profile name is first suffixed with this number.
+const FIRST_SUFFIX: usize = 2;
 use crate::game::AdoptStyle;
 
 /// One installed `modloader/<folder>` the manager can describe without copying.
@@ -163,7 +172,7 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
                 files: files.len(),
                 bytes,
                 matched_mod: matched.clone(),
-                confidence: if matched.is_some() { 0.9 } else { 0.0 },
+                confidence: if matched.is_some() { CONFIDENCE_EXACT_ID } else { 0.0 },
                 evidence: vec![format!("{prefix}/{name}/ tree")],
             });
         }
@@ -360,7 +369,7 @@ fn modloader_candidates(
         {
             Some((mod_id, target)) => (
                 Some(mod_id.clone()),
-                0.95,
+                CONFIDENCE_MANAGER_TARGET,
                 vec![format!("manager target: {target}")],
             ),
             None => (None, 0.0, vec!["no manager mod target matched".to_string()]),
@@ -411,7 +420,7 @@ fn modloader_candidates(
             continue;
         }
         candidate.matched_mod = Some(mod_id.clone());
-        candidate.confidence = 0.6;
+        candidate.confidence = CONFIDENCE_NAME_MATCH;
         candidate.evidence = vec![format!("folder name matched manager mod id: {mod_id}")];
     }
     return Ok(candidates);
@@ -790,7 +799,7 @@ pub(crate) fn apply_adopt(
         let load_order = priorities
             .as_ref()
             .map(|priorities| priorities.for_folder(&candidate.folder))
-            .unwrap_or((100 + index) as i32);
+            .unwrap_or((BASE_LOAD_ORDER + index as i32) as i32);
         let mut root_overrides = BTreeMap::new();
         if !is_local
         {
@@ -897,7 +906,7 @@ fn create_local_package(
     let state = state_directory(game_root);
     let base = safe_name(&format!("local_{}", candidate.folder));
     let mut id = base.clone();
-    let mut suffix = 2;
+    let mut suffix = FIRST_SUFFIX;
     while state.join("mods").join(&id).exists()
         || state.join("local-packages").join(&id).exists()
     {
@@ -966,6 +975,10 @@ fn config_id(path: &Path) -> Option<String>
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the adopted profile under judgment is what these name.
+    const SAMPLE_TWO: usize = 2;
+    const SAMPLE_THREE: usize = 3;
 
     #[test]
     fn mods_folder_matches_imported_mod_by_id()
@@ -1059,7 +1072,7 @@ mod tests
             .find(|candidate| candidate.folder == "KnownMod")
             .expect("KnownMod is listed");
         assert_eq!(known.matched_mod.as_deref(), Some("known"));
-        assert!(known.confidence > 0.9);
+        assert!(known.confidence > CONFIDENCE_EXACT_ID);
         let unknown = report
             .candidates
             .iter()
@@ -1109,7 +1122,7 @@ mod tests
                 .join("adopted.json"),
         )
         .expect("read adopted profile");
-        assert_eq!(profile.mods.len(), 2);
+        assert_eq!(profile.mods.len(), SAMPLE_TWO);
         assert!(!game_root.join(".sa-mod-manager").join("library").exists());
         assert!(game_root
             .join(".sa-mod-manager")
@@ -1134,7 +1147,7 @@ mod tests
         )
         .expect("write fixture");
         let merged = apply_adopt(&game_root, "adopted", false, true).expect("merge");
-        assert_eq!(merged.skipped_existing, 2);
+        assert_eq!(merged.skipped_existing, SAMPLE_TWO);
         assert_eq!(merged.local, 1);
         let profile = read_profile_json(
             &game_root
@@ -1143,12 +1156,12 @@ mod tests
                 .join("adopted.json"),
         )
         .expect("read merged profile");
-        assert_eq!(profile.mods.len(), 3);
+        assert_eq!(profile.mods.len(), SAMPLE_THREE);
 
         let again = apply_adopt(&game_root, "adopted", false, true).expect("merge again");
         assert_eq!(again.local, 0);
         assert_eq!(again.matched, 0);
-        assert_eq!(again.skipped_existing, 3);
+        assert_eq!(again.skipped_existing, SAMPLE_THREE);
         fs::remove_dir_all(&game_root).expect("remove fixture");
     }
 
@@ -1188,7 +1201,7 @@ mod tests
         let result = apply_adopt(&game_root, "adopted", false, false).expect("adopt");
 
         assert_eq!(result.matched, 1);
-        assert_eq!(result.local, 2);
+        assert_eq!(result.local, SAMPLE_TWO);
         let profile = read_profile_json(&profile_path).expect("read profile");
         let mut ids: Vec<&str> = profile.mods.iter().map(|entry| entry.id.as_str()).collect();
         ids.sort_unstable();
