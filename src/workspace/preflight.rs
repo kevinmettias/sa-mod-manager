@@ -1,4 +1,10 @@
 use crate::prelude::*;
+
+/// How many sample entries a preflight finding lists.
+const EVIDENCE_LIMIT: usize = 3;
+const PROBLEM_SAMPLE_LIMIT: usize = 2;
+/// A distinctive readme token is at least this long.
+const MIN_TOKEN_CHARS: usize = 4;
 use crate::game::ContentHazardKind;
 use crate::workspace::declared_preflight::push_declared_findings;
 
@@ -399,7 +405,7 @@ pub(crate) fn preflight_profile_verified(
         Ok(collisions) if !collisions.is_empty() => {
             let sample: Vec<String> = collisions
                 .iter()
-                .take(3)
+                .take(EVIDENCE_LIMIT)
                 .map(|collision| {
                     format!("{} ({})", collision.path, collision.providers.join(", "))
                 })
@@ -439,7 +445,7 @@ pub(crate) fn preflight_profile_verified(
             {
                 let sample: Vec<String> = undecided
                     .iter()
-                    .take(3)
+                    .take(EVIDENCE_LIMIT)
                     .map(|collision| {
                         format!(
                             "{} (copied: {}; step: {})",
@@ -475,7 +481,7 @@ pub(crate) fn preflight_profile_verified(
             {
                 let sample: Vec<String> = undecided
                     .iter()
-                    .take(3)
+                    .take(EVIDENCE_LIMIT)
                     .map(|collision| {
                         format!(
                             "{} ({})",
@@ -657,7 +663,7 @@ fn push_shared_step_warning(outcome: &mut PreflightOutcome, report: &ManualStepT
     {
         let sample: Vec<String> = undecided
             .iter()
-            .take(3)
+            .take(EVIDENCE_LIMIT)
             .map(|target| format!("{} ({})", target.target, target.providers.join(", ")))
             .collect();
         outcome.warnings.push(format!(
@@ -743,7 +749,7 @@ fn push_stale_step_choice_warning(
     {
         return;
     }
-    let sample: Vec<String> = problems.iter().take(2).cloned().collect();
+    let sample: Vec<String> = problems.iter().take(PROBLEM_SAMPLE_LIMIT).cloned().collect();
     outcome.warnings.push(format!(
         "{} recorded step choice(s) no longer match profile content; re-record with `step-choice` or clear with `step-unchoice`. Examples: {}",
         problems.len(),
@@ -875,7 +881,7 @@ fn distinctive_tokens(facts: &EnabledModFacts) -> BTreeSet<String>
             .to_ascii_lowercase()
             .split(|character: char| !character.is_ascii_alphanumeric())
         {
-            let distinctive = token.len() >= 4
+            let distinctive = token.len() >= MIN_TOKEN_CHARS
                 && !token.chars().all(|character| character.is_ascii_digit())
                 && !GENERIC_README_CONFLICT_WORDS.contains(&token);
             if distinctive
@@ -899,7 +905,7 @@ fn tokens_mentioned_in_line(line: &str, haystack: &str, subject_tokens: &BTreeSe
     return lower
         .split(|character: char| !character.is_alphanumeric())
         .any(|token| {
-            token.len() >= 4
+            token.len() >= MIN_TOKEN_CHARS
                 && !token.chars().all(|character| character.is_ascii_digit())
                 && !GENERIC_README_CONFLICT_WORDS.contains(&token)
                 && !subject_tokens.contains(token)
@@ -923,7 +929,7 @@ fn push_no_content_warning(outcome: &mut PreflightOutcome, config: &ModConfigJso
     let listed: Vec<String> = config
         .available_options
         .iter()
-        .take(3)
+        .take(EVIDENCE_LIMIT)
         .map(|option| format!("\"{option}\""))
         .collect();
     let hidden = config.available_options.len().saturating_sub(listed.len());
@@ -998,6 +1004,9 @@ fn payload_inside_unselected_option(config: &ModConfigJson, payload: &ManualPayl
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the preflight report under judgment is what these name.
+    const SAMPLE_LOAD_ORDER: i32 = 100;
 
     #[test]
     fn readme_conflict_names_match_whole_distinctive_tokens()
@@ -1504,7 +1513,7 @@ mod tests
             "mods": [{
                 "id": "choices",
                 "enabled": true,
-                "load_order": 100,
+                "load_order": SAMPLE_LOAD_ORDER,
                 "config": config_path.display().to_string()
             }]
         });
@@ -1596,7 +1605,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "m".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: config_path,
             root_overrides: std::collections::BTreeMap::new(),
         });
@@ -1644,7 +1653,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "moved".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: config_path,
             root_overrides: std::collections::BTreeMap::new(),
         });
