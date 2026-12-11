@@ -1,0 +1,286 @@
+
+/// A loose override file the adapter's game loads from its install folder
+/// (Saints Row's `.xtbl`/`.str2_pc`/`.asm_pc`). The file itself is the source
+/// at the package's top level; inside a payload folder the folder is, so the
+/// planner copies just that content and sibling delivery folders stay
+/// mutually exclusive options.
+fn detect_loose_content_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    let adapter = detection.adapter?;
+    let extensions = adapter.loose_content_extensions();
+    if extensions.is_empty()
+    {
+        return None;
+    }
+    let extension = detection.lower.rsplit_once('.')?.1;
+    if !extensions.contains(&extension)
+    {
+        return None;
+    }
+    let source_root = loose_content_source_root(detection.original_parts);
+    let component_paths = BTreeSet::new();
+    let mut notes = BTreeSet::new();
+    notes.insert(format!(
+        "Loose .{extension} override; the game loads it from the install folder"
+    ));
+    let metadata = CandidateMetadata { component_paths, notes };
+    return Some(install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root: &source_root,
+            target: "loose content",
+        },
+        detection.size,
+        metadata,
+    ));
+}
+
+/// The file for a top-level loose override (beside the package wrapper or at
+/// the package root), or the containing folder for nested payloads.
+fn loose_content_source_root(parts: &[&str]) -> String
+{
+    if parts.len() <= MIN_PATH_PARTS
+    {
+        return parts.join("/");
+    }
+    return parts[..parts.len() - 1].join("/");
+}
+
+fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    let path = detection.path;
+    let parts = detection.parts;
+    let size = detection.size;
+    let mut component_paths = BTreeSet::new();
+    let notes = BTreeSet::new();
+    if has_known_game_directory(parts, detection.adapter)
+    {
+        component_paths.insert(Component::ModLoaderContent);
+        let source_root = root_before_known_game_directory(path, detection.adapter);
+        let metadata = CandidateMetadata { component_paths, notes };
+        return Some(install_candidate_from_detection(
+            DetectedInstallTarget {
+                source_root: &source_root,
+                target: "modloader/<mod>",
+            },
+            size,
+            metadata,
+        ));
+    }
+    return None;
+}
+
+/// Whether a path segment names a known game directory. These names are SA
+/// vocabulary; GTA IV/V game trees start with `common`/`pc`/`update`/`x64`, so
+/// a top-level `Data/` there is tool data, not a mod tree. Nested segments
+/// (`update/common/data/…`) still count for every adapter.
+fn has_known_game_directory(parts: &[&str], adapter: Option<GameAdapterId>) -> bool
+{
+    let gta_iv_or_v = adapter
+        .map(|adapter| adapter.game_directories_only_below_root())
+        .unwrap_or(false);
+    return parts.iter().enumerate().any(|(index, part)| {
+        if gta_iv_or_v && index == 0
+        {
+            return false;
+        }
+        matches!(
+            *part,
+            "data" | "models" | "text" | "anim" | "audio" | "movies" | "scripts" | "txd"
+        )
+    });
+}
+
+fn root_before_known_game_directory(path: &str, adapter: Option<GameAdapterId>) -> String
+{
+    let gta_iv_or_v = adapter
+        .map(|adapter| adapter.game_directories_only_below_root())
+        .unwrap_or(false);
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    for (idx, part) in parts.iter().enumerate()
+    {
+        let lower = part.to_ascii_lowercase();
+        if gta_iv_or_v && idx == 0
+        {
+            continue;
+        }
+        if matches!(
+            lower.as_str(),
+            "data" | "models" | "text" | "anim" | "audio" | "movies" | "scripts" | "txd"
+        )
+        {
+            if idx == 0
+            {
+                return ".".to_string();
+            }
+            return parts[..idx].join("/");
+        }
+    }
+    return top_install_root(path).to_string();
+}
+
+fn detect_img_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    let path = detection.path;
+    let lower = detection.lower;
+    let size = detection.size;
+    let mut component_paths = BTreeSet::new();
+    let mut notes = BTreeSet::new();
+    if lower.contains("gta3.img/") || lower.ends_with(".dff") || lower.ends_with(".txd")
+    {
+        component_paths.insert(Component::ImgReplacement);
+        // Mod Loader's std.stream injects loose DFF/TXD from the mod folder into
+        // the correct archive automatically, so the default is the sandbox root;
+        // a `gta3.img/` subfolder is only needed to pin a specific archive.
+        let note = "Loose DFF/TXD load from the Mod Loader mod folder — std.stream routes them into the right archive; no gta3.img subfolder needed".to_string();
+        notes.insert(note);
+        let source_root = top_install_root(path);
+        let metadata = CandidateMetadata { component_paths, notes };
+        return Some(install_candidate_from_detection(
+            DetectedInstallTarget {
+                source_root,
+                target: "modloader/<mod>",
+            },
+            size,
+            metadata,
+        ));
+    }
+    return None;
+}
+
+fn detect_script_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    let path = detection.path;
+    let lower = detection.lower;
+    let size = detection.size;
+    let mut component_paths = BTreeSet::new();
+    let mut notes = BTreeSet::new();
+    if lower.ends_with(".scm") || lower.ends_with("script.img")
+    {
+        component_paths.insert(Component::ScriptData);
+        let note = "Main script replacements conflict heavily with mission/story mods".to_string();
+        notes.insert(note);
+        let source_root = top_install_root(path);
+        let metadata = CandidateMetadata { component_paths, notes };
+        return Some(install_candidate_from_detection(
+            DetectedInstallTarget {
+                source_root,
+                target: "modloader/<mod>/data/script",
+            },
+            size,
+            metadata,
+        ));
+    }
+
+    return None;
+}
+
+/// Sentence-style conditional folders ("If you also use X add this ->") ship
+/// content that applies only with another mod; it must never install by
+/// default, and it is not an alternative to the main payload.
+pub(crate) fn is_conditional_folder_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return lower.starts_with("if ")
+        || lower.contains("add this if")
+        || lower.contains("only if");
+}
+
+/// Whether a lowercased folder name speaks of extras (`Extras`, `ExtraFiles`,
+/// `[Extra]`). "Extract to GTA SA folder" is the payload's wrapper, not an
+/// extra, though it contains the word.
+fn names_extras(lower: &str) -> bool
+{
+    return lower
+        .match_indices("extra")
+        .any(|(index, word)| !lower[index + word.len()..].starts_with("ct"));
+}
+
+pub(crate) fn detect_option_group(path: &str) -> Option<String>
+{
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    for (idx, part) in parts.iter().enumerate()
+    {
+        let lower = part.to_ascii_lowercase();
+        let is_option = is_conditional_folder_name(&lower)
+            || is_superseded_folder_name(&lower)
+            || is_translation_folder_name(&lower)
+            || lower.contains("option")
+            || lower.contains("settings")
+            || lower.contains("recommended")
+            || lower.contains("bonus")
+            || lower.contains("compatibility")
+            || names_extras(&lower)
+            || lower == "en"
+            || lower == "pt";
+
+        if is_option
+        {
+            let part_count = parts.len();
+            let depth =
+                if lower == "optionals" || lower == "(optionals)" || lower == "en" || lower == "pt"
+                {
+                    (idx + DETECTION_OFFSET).min(part_count)
+                }
+                else
+                {
+                    (idx + 1).min(part_count)
+                };
+            if depth > 0
+            {
+                let option_group = parts[..depth].join("/");
+                return Some(option_group);
+            }
+        }
+    }
+    return None;
+}
+
+struct DetectedInstallTarget<'a>
+{
+    source_root: &'a str,
+    target: &'a str,
+}
+
+fn install_candidate_from_detection(
+    install_target: DetectedInstallTarget<'_>,
+    size: u64,
+    metadata: CandidateMetadata,
+) -> InstallCandidate
+{
+    let source_root = install_target.source_root;
+    let target = install_target.target;
+    return InstallCandidate {
+        source_root: source_root.trim_matches('/').to_string(),
+        target_strategy: target.to_string(),
+        file_count: 1,
+        total_bytes: size,
+        component_paths: metadata.component_paths,
+        notes: metadata.notes,
+        file_paths: Vec::new(),
+    };
+}
+
+fn top_install_root(path: &str) -> &str
+{
+    return path.split('/').find(|part| !part.is_empty()).unwrap_or(path);
+}
+
+fn component_root(path: &str) -> &str
+{
+    let trimmed = path.trim_matches('/');
+    if let Some((parent, _name)) = trimmed.rsplit_once('/')
+    {
+        if parent.is_empty()
+        {
+            return trimmed;
+        }
+        return parent;
+    }
+    return trimmed;
+}
+
+#[cfg(test)]
+include!("../detect_tests_01.rs");
+#[cfg(test)]
+#[path = "../detect_conditional_tests.rs"]
+mod detect_conditional_tests;

@@ -1,0 +1,392 @@
+
+    #[test]
+    fn rollback_skips_backup_when_original_is_already_in_place()
+    {
+        // Reproduces the Improved Streaming 0a/default pair: an intermediate
+        // copy overwrote the backup file, then the final copy restored the
+        // original. The destination already holds the original, so rollback
+        // must not fail on the intermediate backup hash or restore those bytes.
+        let game_root = test_root("rollback_skip_original_in_place");
+        let dest = game_root
+            .join("modloader")
+            .join("Improved Streaming")
+            .join("ImprovedStreaming.ini");
+        let backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("modloader")
+            .join("Improved Streaming")
+            .join("ImprovedStreaming.ini");
+        let source = game_root.join("source").join("ImprovedStreaming.ini");
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("tx.journal");
+        write_file(&dest, "default");
+        write_file(&backup, "intermediate");
+        write_file(&source, "default");
+        let original_hash = file_hash(&dest).expect("the test fixture is created before this assertion reads it");
+        let first_backup = format!(
+            "backup={}|{}|{}",
+            escape_value(&dest.display().to_string()),
+            escape_value(&backup.display().to_string()),
+            original_hash
+        );
+        write_journal(
+            &journal,
+            &[
+                first_backup,
+                copy_line(&source, &dest),
+                backup_line(&dest, &backup),
+            ],
+        );
+
+        rollback_journal(&journal, &game_root)
+            .expect("the original is already in place, so rollback must succeed");
+
+        assert_eq!(
+            fs::read_to_string(&dest).expect("the test fixture is created before this assertion reads it"),
+            "default"
+        );
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn rollback_allows_a_single_backup_already_in_place()
+    {
+        // The run copied over the original, then something restored the
+        // original bytes before cleanup. There is one backup entry whose hash
+        // matches the destination, while the recorded post-copy hash does not.
+        // The rollback is a safe no-op and must not abort on the copy hash.
+        let game_root = test_root("rollback_single_backup_in_place");
+        let dest = game_root
+            .join("modloader")
+            .join("MixSets")
+            .join("MixSets.ini");
+        let backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("modloader")
+            .join("MixSets")
+            .join("MixSets.ini");
+        let source = game_root.join("source").join("MixSets.ini");
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("tx.journal");
+        write_file(&dest, "original");
+        write_file(&backup, "original");
+        write_file(&source, "updated");
+        let original_hash =
+            file_hash(&dest).expect("the test fixture is created before this assertion reads it");
+        write_journal(
+            &journal,
+            &[
+                format!(
+                    "backup={}|{}|{}",
+                    escape_value(&dest.display().to_string()),
+                    escape_value(&backup.display().to_string()),
+                    original_hash
+                ),
+                copy_line(&source, &dest),
+            ],
+        );
+
+        rollback_journal(&journal, &game_root)
+            .expect("the original is already in place, so rollback must succeed");
+
+        assert_eq!(
+            fs::read_to_string(&dest).expect("the test fixture is created before this assertion reads it"),
+            "original"
+        );
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn keep_ini_leaves_a_rewritten_modloader_ini_in_place()
+    {
+        let game_root = test_root("rollback_keep_ini");
+        let ini = game_root.join("modloader").join("modloader.ini");
+        let ini_backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("modloader")
+            .join("modloader.ini");
+        let data = game_root.join("data").join("foo.dat");
+        let data_backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("data")
+            .join("foo.dat");
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("tx.journal");
+        // The ini was rewritten after the run, so its current hash no longer
+        // matches the journal's final copy hash. `--keep-ini` must skip it and
+        // still restore the other file.
+        write_file(&ini, "changed after the run");
+        write_file(&ini_backup, "original ini");
+        write_file(&data, "modded");
+        write_file(&data_backup, "vanilla");
+        write_journal(
+            &journal,
+            &[
+                backup_line(&ini, &ini_backup),
+                copy_line(&game_root.join("source").join("modloader.ini"), &ini),
+                backup_line(&data, &data_backup),
+                copy_line(&game_root.join("source").join("foo.dat"), &data),
+            ],
+        );
+
+        rollback_journal_with_options(
+            &journal,
+            &game_root,
+            RollbackOptions {
+                keep_modloader_ini: true,
+            },
+        )
+        .expect("keep-ini must not abort on the rewritten ini");
+
+        assert_eq!(
+            fs::read_to_string(&ini).expect("the test fixture is created before this assertion reads it"),
+            "changed after the run"
+        );
+        assert_eq!(
+            fs::read_to_string(&data).expect("the test fixture is created before this assertion reads it"),
+            "vanilla"
+        );
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn keep_ini_leaves_the_ini_however_the_journal_spells_its_path()
+    {
+        // A mod that ships `ModLoader/modloader.ini` is journaled under its
+        // own spelling, and a cleanup can be given the game root in another
+        // case. Windows resolves every spelling to the one ini, but
+        // `--keep-ini` matched only the exact path, so it restored the ini
+        // anyway or aborted on the user's later edit.
+        let game_root = test_root("rollback_keep_ini_spelling");
+        let ini = game_root.join("modloader").join("modloader.ini");
+        let journaled_ini = game_root.join("ModLoader").join("modloader.ini");
+        let ini_backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("modloader")
+            .join("modloader.ini");
+        let data = game_root.join("data").join("foo.dat");
+        let data_backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("data")
+            .join("foo.dat");
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("tx.journal");
+        write_file(&ini, "ini the run wrote");
+        write_file(&ini_backup, "original ini");
+        write_file(&data, "modded");
+        write_file(&data_backup, "vanilla");
+        write_journal(
+            &journal,
+            &[
+                backup_line(&journaled_ini, &ini_backup),
+                copy_line(&game_root.join("source").join("modloader.ini"), &journaled_ini),
+                backup_line(&data, &data_backup),
+                copy_line(&game_root.join("source").join("foo.dat"), &data),
+            ],
+        );
+        write_file(&ini, "changed after the run");
+
+        rollback_journal_with_options(
+            &journal,
+            &game_root,
+            RollbackOptions {
+                keep_modloader_ini: true,
+            },
+        )
+        .expect("keep-ini must not abort on the rewritten ini");
+
+        assert_eq!(
+            fs::read_to_string(&ini).expect("the test fixture is created before this assertion reads it"),
+            "changed after the run"
+        );
+        assert_eq!(
+            fs::read_to_string(&data).expect("the test fixture is created before this assertion reads it"),
+            "vanilla"
+        );
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    /// Termination can land on any durable journal prefix, and a copy can
+    /// complete before its `copy=` line is written. Every combination must
+    /// roll back to the pre-transaction tree: an overwritten file restored,
+    /// a created file removed.
+    #[test]
+    fn every_durable_prefix_and_copy_gap_rolls_back_to_the_original()
+    {
+        // Lines: 1 backup(existing), 2 copy(existing), 3 new(created),
+        // 4 copy(created).
+        for written in 0..=TOTAL_FILES
+        {
+            for (copy_existing, copy_created) in [(false, false), (true, false), (true, true)]
+            {
+                // A copy cannot happen before the line that preserves its
+                // destination is durable, and a copy line implies its copy.
+                    if copy_existing && written < 1
+                    {
+                        continue;
+                    }
+                    if copy_created && written < PARTIAL_THREE
+                    {
+                        continue;
+                    }
+                    if written >= PARTIAL_TWO && !copy_existing
+                    {
+                        continue;
+                    }
+                    if written >= TOTAL_FILES && !copy_created
+                    {
+                        continue;
+                    }
+                    let case = format!(
+                        "rollback_matrix_{written}_{}_{}",
+                        u8::from(copy_existing),
+                        u8::from(copy_created)
+                    );
+                    let game_root = test_root(&case);
+                    let existing = game_root.join("data").join("handling.cfg");
+                    let created = game_root.join("data").join("new.asi");
+                    let backup = game_root
+                        .join(".sa-mod-manager")
+                        .join("backups")
+                        .join("tx")
+                        .join("data")
+                        .join("handling.cfg");
+                    write_file(&backup, "vanilla");
+                    write_file(
+                        &existing,
+                        if copy_existing { "modded" } else { "vanilla" },
+                    );
+                    if copy_created
+                    {
+                        write_file(&created, "created");
+                    }
+                    let journal = game_root
+                        .join(".sa-mod-manager")
+                        .join("journals")
+                        .join("tx.journal");
+                    let source = game_root.join("source").join("payload");
+                    let mut lines = Vec::new();
+                    if written >= 1
+                    {
+                        let backup_line_value = backup_line(&existing, &backup);
+                        lines.push(backup_line_value);
+                    }
+                    if written >= PARTIAL_TWO
+                    {
+                        let copy_line_value_2 = copy_line(&source, &existing);
+                        lines.push(copy_line_value_2);
+                    }
+                    if written >= PARTIAL_THREE
+                    {
+                        lines.push(new_line(&created));
+                    }
+                    if written >= TOTAL_FILES
+                    {
+                        let copy_line_value = copy_line(&source, &created);
+                        lines.push(copy_line_value);
+                    }
+                    write_journal(&journal, &lines);
+
+                    rollback_journal(&journal, &game_root).expect("rollback");
+
+                    assert_eq!(
+                        fs::read_to_string(&existing).expect("existing file"),
+                        "vanilla",
+                        "case {case}: the overwritten file is restored"
+                    );
+                    assert!(
+                        !created.exists(),
+                        "case {case}: the created file is removed"
+                    );
+                    remove_directory_if_exists(&game_root).expect("remove fixture");
+            }
+        }
+    }
+
+    fn backup_line(dest: &Path, backup: &Path) -> String
+    {
+        return format!(
+            "backup={}|{}|{}",
+            escape_value(&dest.display().to_string()),
+            escape_value(&backup.display().to_string()),
+            file_hash(backup).expect("the test fixture is created before this assertion reads it")
+        );
+    }
+
+    fn new_line(dest: &Path) -> String
+    {
+        return format!("new={}", escape_value(&dest.display().to_string()));
+    }
+
+    fn copy_line(source: &Path, dest: &Path) -> String
+    {
+        return format!(
+            "copy={}|{}|{}",
+            escape_value(&source.display().to_string()),
+            escape_value(&dest.display().to_string()),
+            file_hash(dest).expect("the test fixture is created before this assertion reads it")
+        );
+    }
+
+    fn write_journal(path: &Path, lines: &[String])
+    {
+        let mut text = "version=1\nmode=ephemeral-run\n".to_string();
+        for line in lines
+        {
+            text.push_str(line);
+            text.push('\n');
+        }
+        write_file(path, &text);
+    }
+
+    fn write_file(path: &Path, text: &str)
+    {
+        if let Some(parent) = path.parent()
+        {
+            fs::create_dir_all(parent).expect("the test fixture is created before this assertion reads it");
+        }
+        fs::write(path, text).expect("the test fixture is created before this assertion reads it");
+    }
+
+    fn test_root(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(root.join(".sa-mod-manager").join("journals")).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(root.join(".sa-mod-manager").join("backups")).expect("the test fixture is created before this assertion reads it");
+        return root;
+    }
+
+    fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
+    {
+        if path.exists()
+        {
+            fs::remove_dir_all(path)?;
+        }
+        return Ok(());
+    }

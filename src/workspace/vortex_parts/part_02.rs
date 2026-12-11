@@ -1,0 +1,460 @@
+
+fn import_vortex_downloads_from(
+    downloads_root: &Path,
+    game_root: &Path,
+    options: &VortexImportOptions,
+) -> Result<VortexImportReport, AppError>
+{
+    ensure_gta_install(game_root)?;
+    let mapped_game = vortex_game_for_root(game_root);
+    let wanted_game = options
+        .vortex_game
+        .clone()
+        .or_else(|| mapped_game.map(str::to_string))
+        .ok_or_else(|| {
+            AppError::Usage(
+                "this install has no known Vortex game id; pass --vortex-game <id>"
+                    .to_string(),
+            )
+        })?;
+    let downloads: Vec<VortexDownload> =
+        list_vortex_downloads_from(
+            downloads_root,
+            if options.include_extensions
+            {
+                ExtensionFilter::Include
+            }
+            else
+            {
+                ExtensionFilter::Exclude
+            },
+        )?
+        .into_iter()
+        .filter(|download| vortex_game_matches(&download.game_id, &wanted_game))
+        .filter(|download| {
+            options.match_text.as_deref().is_none_or(|needle| {
+                download
+                    .file_name
+                    .to_ascii_lowercase()
+                    .contains(&needle.to_ascii_lowercase())
+            })
+        })
+        .collect();
+    let mut report = VortexImportReport::default();
+    if downloads.is_empty()
+    {
+        return Ok(report);
+    }
+    let _run_lock = if options.dry_run {
+        None
+    }
+    else
+    {
+        Some(acquire_run_lock(game_root)?)
+    };
+    let existing = existing_package_paths(game_root);
+    let domain = super::update_check::default_nexus_domain(game_root).map(str::to_string);
+    for download in downloads
+    {
+        let normalized = normalize_path(&download.path).to_ascii_lowercase();
+        let target_id = package_id(Path::new(&download.path));
+        let already_imported = existing.contains(&normalized)
+            || state_directory(game_root)
+                .join("mods")
+                .join(&target_id)
+                .join("mod.json")
+                .is_file();
+        if already_imported
+        {
+            report.skipped += 1;
+            report.entries.push(VortexImportEntry {
+                file: download.file_name,
+                game_id: download.game_id,
+                display_name: download.display_name,
+                status: "already imported".to_string(),
+                mod_id: Some(target_id),
+                error: None,
+            });
+            continue;
+        }
+        if options.dry_run
+        {
+            report.entries.push(VortexImportEntry {
+                file: download.file_name,
+                game_id: download.game_id,
+                display_name: download.display_name,
+                status: "would import".to_string(),
+                mod_id: Some(target_id),
+                error: None,
+            });
+            report.imported += 1;
+            continue;
+        }
+        let options_for_import = CommandOptions {
+            game_root: game_root.to_path_buf(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let package = PathBuf::from(&download.path);
+        match import_package_with_options(
+            &package,
+            &options_for_import,
+            OptionSelection::DeclaredOnly,
+            RootRefresh::Keep,
+        )
+        {
+            Ok(()) => record_vortex_import(
+                VortexImportRecord {
+                    game_root,
+                    mod_id: &target_id,
+                    download,
+                    domain: domain.as_deref(),
+                    fetch_metadata: options.fetch_metadata,
+                },
+                &mut report,
+            ),
+            Err(err) =>
+            {
+                report.failed += 1;
+                report.entries.push(VortexImportEntry {
+                    file: download.file_name,
+                    game_id: download.game_id,
+                    display_name: download.display_name,
+                    status: "failed".to_string(),
+                    mod_id: Some(target_id),
+                    error: Some(err.to_string()),
+                });
+            }
+        }
+    }
+    return Ok(report);
+}
+
+/// One successfully imported Vortex download and where its display comes from.
+struct VortexImportRecord<'a>
+{
+    game_root: &'a Path,
+    mod_id: &'a str,
+    download: VortexDownload,
+    domain: Option<&'a str>,
+    fetch_metadata: bool,
+}
+
+fn record_vortex_import(record: VortexImportRecord<'_>, report: &mut VortexImportReport)
+{
+    let display_result = apply_vortex_display(VortexDisplayRequest {
+        game_root: record.game_root,
+        mod_id: record.mod_id,
+        download: &record.download,
+        domain: record.domain,
+        fetch_metadata: record.fetch_metadata,
+    });
+    report.entries.push(VortexImportEntry {
+        file: record.download.file_name,
+        game_id: record.download.game_id,
+        display_name: record.download.display_name,
+        status: "imported".to_string(),
+        mod_id: Some(record.mod_id.to_string()),
+        error: display_result.err().map(|err| err.to_string()),
+    });
+    report.imported += 1;
+}
+
+fn existing_package_paths(game_root: &Path) -> BTreeSet<String>
+{
+    let mut paths = BTreeSet::new();
+    let mods_root = state_directory(game_root).join("mods");
+    let Ok(entries) = fs::read_dir(&mods_root)
+    else
+    {
+        return paths;
+    };
+    for entry in entries.flatten()
+    {
+        let path = entry.path().join("mod.json");
+        if let Ok(config) = read_mod_config_json(&path)
+        {
+            paths.insert(normalize_path(&config.package.display().to_string()).to_ascii_lowercase());
+        }
+    }
+    return paths;
+}
+
+/// A Vortex download whose hosted presentation should be filled in.
+struct VortexDisplayRequest<'a>
+{
+    game_root: &'a Path,
+    mod_id: &'a str,
+    download: &'a VortexDownload,
+    domain: Option<&'a str>,
+    fetch_metadata: bool,
+}
+
+fn apply_vortex_display(
+    request: VortexDisplayRequest<'_>,
+) -> Result<(), AppError>
+{
+    let VortexDisplayRequest {
+        game_root,
+        mod_id,
+        download,
+        domain,
+        fetch_metadata,
+    } = request;
+    let state_root = state_directory(game_root);
+    let config_path = state_root.join("mods").join(mod_id).join("mod.json");
+    let config = read_mod_config_json(&config_path)?;
+    let mut records = read_display_meta(&state_root);
+    let current = records.get(mod_id).cloned().unwrap_or_default();
+    let mut record = super::display_meta::local_record(&state_root, &config, Some(&current));
+    record.title = Some(download.display_name.clone());
+    record.version = download.version.clone().or(record.version);
+    record.nexus_domain = domain.map(str::to_string);
+    record.nexus_mod_id = download.nexus_mod_id;
+    record.page_url = domain
+        .zip(download.nexus_mod_id)
+        .map(|(domain, id)| format!("https://www.nexusmods.com/{domain}/mods/{id}"));
+    if fetch_metadata
+        && let (Some(domain), Some(nexus_id)) = (domain, download.nexus_mod_id)
+        && super::credentials::nexus_api_key().value.is_some()
+    {
+        match super::display_fetch::fetch_nexus_record(
+            super::display_fetch::NexusRecordFetch {
+                state_root: &state_root,
+                config: &config,
+                domain,
+                mod_id: nexus_id,
+                current: &record,
+                force: true,
+            },
+        )
+        {
+            Ok(Some(hosted)) =>
+            {
+                // The Nexus id came from a filename heuristic. Only accept the
+                // hosted record when its title still resembles the download's
+                // title, so a numeric version misread as a mod id cannot replace
+                // the mod with an unrelated page.
+                if names_match(hosted.title.as_deref(), &download.display_name)
+                {
+                    record = hosted;
+                }
+                else
+                {
+                    log_warn!(
+                        "Vortex metadata for {mod_id} did not match `{}`; keeping the local name",
+                        download.display_name
+                    );
+                }
+            }
+            Ok(None) => {}
+            Err(err) => log_warn!("Vortex metadata not fetched for {mod_id}: {err}"),
+        }
+    }
+    records.insert(mod_id.to_string(), record);
+    return write_display_meta(&state_root, &records);
+}
+
+fn names_match(hosted: Option<&str>, local: &str) -> bool
+{
+    let Some(hosted) = hosted
+    else
+    {
+        return false;
+    };
+    let normalize = |value: &str| -> String {
+        value
+            .chars()
+            .filter(|character| character.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    let hosted = normalize(hosted);
+    let local = normalize(local);
+    if hosted.is_empty() || local.is_empty()
+    {
+        return false;
+    }
+    if hosted == local || hosted.contains(&local) || local.contains(&hosted)
+    {
+        return true;
+    }
+    // Multi-word names often differ by one word ("UE4SS" vs "Prepackaged UE4SS").
+    return local
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| word.len() >= MIN_WORD_CHARS)
+        .any(|word| hosted.contains(word));
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    /// Fixture values: the download filenames under judgment are what these name.
+    const SAMPLE_FILE_ID: u64 = 2760;
+    const SAMPLE_SECOND_ID: u64 = 18;
+    const SAMPLE_THIRD_ID: u64 = 14;
+    const SAMPLE_DOWNLOAD_ID: u64 = 10;
+    const SAMPLE_RECORD_ID: u64 = 123;
+    const SAMPLE_DOWNLOAD_COUNT: usize = 2;
+
+    #[test]
+    fn parses_common_vortex_download_names()
+    {
+        let parsed = parse_vortex_file_name("REFramework-2760-v-1595-1699057950.zip");
+        assert_eq!(parsed.display_name, "RE Framework");
+        assert_eq!(parsed.nexus_mod_id, Some(SAMPLE_FILE_ID));
+        assert_eq!(parsed.version.as_deref(), Some("1595"));
+
+        let parsed =
+            parse_vortex_file_name("Ninja Gaiden 2 Black - Mod Loader v1.3.1-18-v-1-3-1-1739338465.zip");
+        assert_eq!(parsed.display_name, "Ninja Gaiden 2 Black Mod Loader");
+        assert_eq!(parsed.nexus_mod_id, Some(SAMPLE_SECOND_ID));
+        assert_eq!(parsed.version.as_deref(), Some("1.3.1"));
+
+        let parsed = parse_vortex_file_name("Prepackaged UE4SS-14-1-0-1738032254.zip");
+        assert_eq!(parsed.display_name, "Prepackaged UE4SS");
+        assert_eq!(parsed.nexus_mod_id, Some(SAMPLE_THIRD_ID));
+        assert_eq!(parsed.version.as_deref(), Some("1.0"));
+
+        let parsed = parse_vortex_file_name("eternalmodinjector_df86c.zip");
+        assert_eq!(parsed.nexus_mod_id, None);
+        assert!(parsed.display_name.to_ascii_lowercase().contains("eternalmodinjector"));
+    }
+
+    #[test]
+    fn hosted_names_are_only_accepted_when_they_resemble_the_download()
+    {
+        assert!(names_match(Some("RE Framework"), "RE Framework"));
+        assert!(names_match(Some("REFramework"), "RE Framework"));
+        assert!(names_match(Some("Prop Vehicles Project"), "Prop Vehicles Project"));
+        assert!(!names_match(Some("Some Unrelated Mod"), "Prop Vehicles Project"));
+        assert!(!names_match(None, "Prop Vehicles Project"));
+    }
+
+    #[test]
+    fn lists_only_game_buckets_not_extensions_by_default()
+    {
+        let root = fixture("list");
+        fs::create_dir_all(root.join("downloads").join("gta4")).expect("create bucket");
+        fs::create_dir_all(root.join("downloads").join("site")).expect("create site");
+        fs::write(root.join("downloads").join("gta4").join("Fix-10-1-1700000000.zip"), b"zip")
+            .expect("write download");
+        fs::write(root.join("downloads").join("site").join("Extension 12 1 2026.zip"), b"zip")
+            .expect("write extension");
+        let downloads =
+            list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Exclude).expect("list");
+        assert_eq!(downloads.len(), 1);
+        assert_eq!(downloads[0].game_id, "gta4");
+        assert_eq!(downloads[0].nexus_mod_id, Some(SAMPLE_DOWNLOAD_ID));
+        let with_extensions =
+            list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Include).expect("list extensions");
+        assert_eq!(with_extensions.len(), SAMPLE_DOWNLOAD_COUNT);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn dry_run_selects_the_game_bucket_and_reports_the_filename_identity()
+    {
+        let root = fixture("dry_run");
+        let downloads = root.join("downloads");
+        fs::create_dir_all(downloads.join("gta4")).expect("create bucket");
+        fs::write(
+            downloads
+                .join("gta4")
+                .join("Prop Vehicles Project-233008-1.4-1700000000.zip"),
+            b"placeholder",
+        )
+        .expect("write download");
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write exe");
+        let report = import_vortex_downloads_from(
+            &downloads,
+            &game_root,
+            &VortexImportOptions {
+                vortex_game: Some("gta4".to_string()),
+                dry_run: true,
+                fetch_metadata: false,
+                ..Default::default()
+            },
+        )
+        .expect("dry run");
+        assert_eq!(report.imported, 1);
+        assert_eq!(report.entries[0].status, "would import");
+        assert_eq!(report.entries[0].display_name, "Prop Vehicles Project");
+        assert_eq!(
+            report.entries[0].mod_id.as_deref(),
+            Some("prop_vehicles_project-233008-1.4-1700000000")
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn imports_a_vortex_archive_and_seeds_its_display_name()
+    {
+        use std::io::Write;
+        let root = fixture("import");
+        let downloads = root.join("downloads");
+        fs::create_dir_all(downloads.join("gta4")).expect("create bucket");
+        let archive = downloads
+            .join("gta4")
+            .join("Test Mod-123-1.0-1700000000.zip");
+        let file = fs::File::create(&archive).expect("create zip");
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file("modloader/TestMod/readme.txt", options)
+            .expect("start zip entry");
+        zip.write_all(b"A test mod.").expect("write zip entry");
+        zip.start_file("modloader/TestMod/model.dff", options)
+            .expect("start zip model");
+        zip.write_all(b"model").expect("write zip model");
+        zip.finish().expect("finish zip");
+
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write exe");
+        let report = import_vortex_downloads_from(
+            &downloads,
+            &game_root,
+            &VortexImportOptions {
+                vortex_game: Some("gta4".to_string()),
+                dry_run: false,
+                fetch_metadata: false,
+                ..Default::default()
+            },
+        )
+        .expect("import");
+        assert_eq!(report.imported, 1, "{:?}", report.entries);
+        assert_eq!(report.entries[0].display_name, "Test Mod");
+        let state = state_directory(&game_root);
+        let config_path = state.join("mods").join("test_mod-123-1.0-1700000000").join("mod.json");
+        assert!(config_path.is_file(), "mod config written");
+        let display = read_display_meta(&state);
+        let record = display
+            .get("test_mod-123-1.0-1700000000")
+            .expect("display record");
+        assert_eq!(record.title.as_deref(), Some("Test Mod"));
+        assert_eq!(record.version.as_deref(), Some("1.0"));
+        assert_eq!(record.nexus_mod_id, Some(SAMPLE_RECORD_ID));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-vortex-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        if root.exists()
+        {
+            fs::remove_dir_all(&root).expect("remove old fixture");
+        }
+        fs::create_dir_all(&root).expect("create fixture");
+        return root;
+    }
+}

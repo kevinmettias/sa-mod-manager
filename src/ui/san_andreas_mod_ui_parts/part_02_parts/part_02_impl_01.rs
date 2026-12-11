@@ -1,0 +1,264 @@
+
+impl SanAndreasModUi
+{
+
+    pub(super) fn new(game_root: PathBuf, preferences: UiPreferences) -> Self
+    {
+        let selected_profile = if preferences.profile.trim().is_empty() {
+            "default".to_string()
+        } else {
+            preferences.profile.trim().to_string()
+        };
+        let mut ui = Self {
+            inputs: UiInputs {
+                game_root: game_root.display().to_string(),
+                variant: String::new(),
+                import_path: String::new(),
+                deep_inspect: false,
+                archive_password: String::new(),
+                include_all_options: false,
+                profiles: ProfileInputs {
+                    new: String::new(),
+                    copy: String::new(),
+                    rename: String::new(),
+                    variant: String::new(),
+                    adopt: String::new(),
+                },
+                launch_args: String::new(),
+                launch_executable: String::new(),
+                save: SaveInputs {
+                    query: String::new(),
+                    mode: String::new(),
+                    root_input: String::new(),
+                    backup_dir_input: String::new(),
+                    retention_input: String::new(),
+                    new_set: String::new(),
+                },
+                adopt_activate: false,
+                adopt_merge: false,
+                skip_pattern: String::new(),
+                ignore_pattern: String::new(),
+                dev_link_target: String::new(),
+                artifact_provider: "input-lab".to_string(),
+                artifact_format: String::new(),
+                winner_pattern: String::new(),
+                winner_mod: String::new(),
+                patch: ProfilePatchInputs {
+                    target: String::new(),
+                    operation: "set-key".to_string(),
+                    match_text: String::new(),
+                    line: String::new(),
+                    key: String::new(),
+                    value: String::new(),
+                    section: String::new(),
+                },
+                preset: PresetInputs {
+                    target: String::new(),
+                    from: String::new(),
+                    only: String::new(),
+                    plan: String::new(),
+                },
+                oiv: OivInputs {
+                    mod_id: String::new(),
+                    archive: "update/update.rpf".to_string(),
+                    destination: String::new(),
+                    all_files: false,
+                },
+            },
+            selected_profile,
+            status: String::new(),
+            state: UiState::default(),
+            tab: preferences.tab(),
+            pending_journal: None,
+            pending_runs: Vec::new(),
+            game_child: None,
+            active_run: None,
+            recovery_focus_applied: false,
+            last_pending_watch: Instant::now(),
+            readme_proposals: Vec::new(),
+            summaries: PanelSummaries {
+                analysis: None,
+                steam_intercept: None,
+                environment_verify: None,
+                preflight: None,
+                reconstruction: None,
+                baseline: None,
+                run_plan: None,
+            },
+            mod_root_edits: BTreeMap::new(),
+            telemetry: TelemetrySummary::default(),
+            telemetry_search: String::new(),
+            filters: UiFilters {
+                telemetry_kind: "all".to_string(),
+                mod_text: String::new(),
+                mod_status: ModStatusFilter::default(),
+                mod_category: None,
+                mod_conflicts: false,
+                mod_user_category: None,
+            },
+            last_error: None,
+            pending_confirm: None,
+            update: UpdatePanelState {
+                plan: None,
+                plan_title: String::new(),
+                keep_versions: DEFAULT_KEEP_VERSIONS,
+                scope: crate::settings::update_check_scope().to_string(),
+                on_start: crate::settings::update_check_on_start(),
+                interval_minutes: crate::settings::update_check_interval()
+                    .map(|interval| interval.as_secs() / SECS_PER_MINUTE)
+                    .unwrap_or(0),
+                stop_on_error: crate::settings::update_stop_on_error(),
+                progress: None,
+                status: None,
+                last_batch: None,
+                batches: Vec::new(),
+                last_check: None,
+                auto_check_started: false,
+            },
+            environment: None,
+            environment_progress: None,
+            nexus_key_input: String::new(),
+            launch: LaunchState {
+                pending_managed: None,
+                managed: None,
+                vfs: None,
+                last_outcome: None,
+            },
+            pending_vault_choice: None,
+            save_panel: SavePanelState {
+                launch: LaunchSaveSet::default(),
+                sessions: Vec::new(),
+                sets: Vec::new(),
+                detail: None,
+                diff_from: None,
+                diff_to: None,
+                diff_report: None,
+                sessions_checked: false,
+                policy: None,
+                files: Vec::new(),
+                snapshots: Vec::new(),
+                force_restore: false,
+                provenance: Vec::new(),
+                last_pref_save: Instant::now(),
+            },
+            vfs_accept_writes: false,
+            allow_cloud: false,
+            completion_gate: None,
+            task: None,
+            dark_mode: preferences.dark_mode,
+            profile_panel: ProfilePanelState {
+                root_target_edits: BTreeMap::new(),
+                configs: None,
+                activate: false,
+                title_edit: String::new(),
+                description_edit: String::new(),
+                display_loaded_for: String::new(),
+            },
+            content: UiContentView {
+                index: None,
+                overwrite: None,
+                game_compat: None,
+                updates: None,
+                category: None,
+                search: String::new(),
+                conflicts_only: false,
+            },
+            modloader_priorities: None,
+            overwrite_files: Vec::new(),
+            modloader_log: None,
+            cleo_diagnostics: None,
+            doctor: None,
+            doctor_show_suppressed: false,
+            pending_fetch: None,
+            preflight_blocked: false,
+            preset_diff: None,
+            conflict_report: None,
+            force_preflight: false,
+            adopt_report: None,
+            bootstrap_report: None,
+            trash_batches: Vec::new(),
+            trash_checked: false,
+            force_trash_restore: false,
+            state_backups: Vec::new(),
+            state_backups_checked: false,
+            state_backup_selected: String::new(),
+            mod_meta: BTreeMap::new(),
+            display_records: BTreeMap::new(),
+            thumbnails: ThumbnailCache::default(),
+            modloader_overrides: BTreeMap::new(),
+            separators: Vec::new(),
+            collapsed_separators: BTreeSet::new(),
+            separator_edit: None,
+            executables: Vec::new(),
+            selected_run_target: 0,
+            new_tool_name: String::new(),
+            new_tool_path: String::new(),
+            new_tool_args: String::new(),
+            mod_info: None,
+            window_size: preferences.window_size(),
+            prefs_signature: String::new(),
+        };
+        ui.refresh();
+        // A changed game version re-evaluates every mod's compatibility now,
+        // instead of waiting for the next manual content scan.
+        if let Ok(refresh) = refresh_game_version(&ui.game_root())
+            && refresh.changed
+        {
+            let evaluated = evaluate_all_game_compat(&ui.game_root(), &refresh.info);
+            let count = evaluated.len();
+            if count > 0
+            {
+                ui.content.game_compat = Some(evaluated.into_iter().collect());
+            }
+            ui.status = match refresh.previous_display
+            {
+                Some(previous) => format!(
+                    "game updated from {previous} to {}; compatibility re-evaluated for \
+                     {count} mod(s)",
+                    refresh.info.display
+                ),
+                None =>
+                {
+                    format!(
+                        "game version {} recorded; compatibility evaluated for {count} mod(s)",
+                        refresh.info.display
+                    )
+                }
+            };
+            ui.persist_badge_cache();
+        }
+        if crate::settings::save_auto_recover()
+        {
+            match recover_save_sessions(&ui.game_root())
+            {
+                Ok(reports) if !reports.is_empty() =>
+                {
+                    ui.status = format!(
+                        "recovered {} interrupted save session(s)",
+                        reports.len()
+                    );
+                }
+                Ok(_) => {}
+                Err(err) =>
+                {
+                    ui.last_error = Some(format!(
+                        "automatic save-session recovery failed: {err}"
+                    ));
+                }
+            }
+        }
+        if let Some(session) = active_session(&ui.game_root())
+        {
+            ui.status = format!(
+                "interrupted save session {} is pending; run `saves session recover`",
+                session.session_id
+            );
+        }
+        // Baseline the signature against the state that survived `refresh` (which
+        // may have replaced a stale saved profile), so the first frame does not
+        // rewrite an unchanged file.
+        ui.prefs_signature = ui.current_preferences().signature();
+        return ui;
+    }
+}
+

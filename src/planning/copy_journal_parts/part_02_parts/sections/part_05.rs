@@ -1,0 +1,1 @@
+    const FNV_OFFSET_BASIS: u64 = 0xcbf29ce484222325;

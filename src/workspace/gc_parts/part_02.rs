@@ -1,0 +1,415 @@
+
+/// Find `*.staging-*` debris files under the manager state, outside the
+/// `skip` folders. Directory entries are walked without following links, so a
+/// junction cannot pull the sweep out of the state tree.
+/// Record the revisions named by a journal file's `journal=` lines.
+fn protect_journal_entries(text: &str, protected: &mut BTreeSet<String>)
+{
+    for line in text.lines()
+    {
+        let Some(value) = line.strip_prefix("journal=") else {
+            continue;
+        };
+        let Some(stem) = Path::new(value).file_stem().and_then(OsStr::to_str) else {
+            continue;
+        };
+        protected.insert(stem.to_string());
+    }
+}
+
+fn collect_stale_staging_files(
+    directory: &Path,
+    skip: &[PathBuf],
+    age: Duration,
+    report: &mut GcReport,
+)
+{
+    let Ok(entries) = fs::read_dir(directory)
+    else
+    {
+        return;
+    };
+    for entry in entries.flatten()
+    {
+        let Ok(file_type) = entry.file_type()
+        else
+        {
+            continue;
+        };
+        let path = entry.path();
+        if file_type.is_dir()
+        {
+            if !skip.contains(&path)
+            {
+                collect_stale_staging_files(&path, skip, age, report);
+            }
+            continue;
+        }
+        if !file_type.is_file()
+        {
+            continue;
+        }
+        if entry.file_name().to_string_lossy().contains(".staging-")
+            && is_older_than(&path, age)
+        {
+            report.freed_bytes += path_size(&path);
+            report.staging.push(path);
+        }
+    }
+}
+
+fn is_older_than(path: &Path, age: Duration) -> bool
+{
+    let Ok(modified) = fs::metadata(path).and_then(|metadata| metadata.modified()) else {
+        return false;
+    };
+    let Ok(elapsed) = SystemTime::now().duration_since(modified) else {
+        return false;
+    };
+    return elapsed >= age;
+}
+
+fn path_size(path: &Path) -> u64
+{
+    return if path.is_file() {
+        fs::metadata(path).map(|metadata| metadata.len()).unwrap_or(0)
+    } else {
+        collect_files_recursive(path)
+            .map(|files| {
+                files
+                    .iter()
+                    .filter_map(|file| fs::metadata(file).ok())
+                    .map(|metadata| metadata.len())
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+}
+
+fn remove_path(path: &Path) -> Result<(), AppError>
+{
+    if path.is_dir()
+    {
+        return fs::remove_dir_all(path)
+            .with_context(|| format!("remove {}", path.display()));
+    }
+    return fs::remove_file(path).with_context(|| format!("remove {}", path.display()));
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    /// Fixture values: the GC report under judgment is what these name.
+    const SAMPLE_OLD_AGE_DAYS: u64 = 30;
+    const SAMPLE_MIDDLE_AGE_DAYS: u64 = 20;
+    const SAMPLE_NEW_AGE_DAYS: u64 = 10;
+    const SAMPLE_JOURNAL_KEEP: usize = 2;
+    const SAMPLE_STAMP_AGE_SECS: u64 = 60;
+    const SAMPLE_FILE_BYTES: usize = 64;
+    const SAMPLE_KEEP: usize = 10;
+    const SAMPLE_MAX_BYTES: u64 = 100;
+    const SAMPLE_TWO_DAYS_SECS: u64 = 2 * SECONDS_PER_DAY;
+    const WIN32_GENERIC_READ: u32 = 0x100;
+    const WIN32_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const SAMPLE_KEEP_TWENTY: usize = 20;
+    const SAMPLE_TRASH_RETENTION_DAYS: u64 = 7;
+
+    #[test]
+    fn keeps_newest_transactions_and_moves_older_to_trash()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let journals = state.join("journals");
+        let backups = state.join("backups");
+        fs::create_dir_all(&journals).expect("create fixture");
+        fs::create_dir_all(&backups).expect("create fixture");
+        for (age, txid) in [(SAMPLE_OLD_AGE_DAYS, "old"), (SAMPLE_MIDDLE_AGE_DAYS, "middle"), (SAMPLE_NEW_AGE_DAYS, "new")]
+        {
+            let journal = journals.join(format!("{txid}.journal"));
+            fs::write(&journal, "version=1\n").expect("write fixture");
+            fs::File::options()
+                .write(true)
+                .open(&journal)
+                .expect("open fixture")
+                .set_modified(
+                    SystemTime::now() - Duration::from_secs(age),
+                )
+                .expect("set fixture mtime");
+            fs::create_dir_all(backups.join(txid)).expect("create fixture");
+            fs::write(backups.join(txid).join("file.bin"), b"data").expect("write fixture");
+        }
+
+        let report = collect_gc(&root, 1).expect("collect");
+        assert_eq!(report.journals.len(), SAMPLE_JOURNAL_KEEP, "only the newest is kept");
+
+        let applied = run_gc(&root, 1, DryRun::Apply).expect("run gc");
+        assert!(journals.join("new.journal").exists());
+        assert!(!journals.join("old.journal").exists());
+        assert!(backups.join("new").exists());
+        assert!(!backups.join("old").exists());
+        assert!(!applied.trash_batches.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn equal_timestamps_use_the_transaction_id_as_a_deterministic_tiebreak()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-ties-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let journals = state.join("journals");
+        fs::create_dir_all(&journals).expect("create fixture");
+        let stamp = SystemTime::now() - Duration::from_secs(SAMPLE_STAMP_AGE_SECS);
+        for txid in ["a-old", "b-middle", "c-new"]
+        {
+            let path = journals.join(format!("{txid}.journal"));
+            fs::write(&path, "version=1\n").expect("write fixture");
+            fs::File::options()
+                .write(true)
+                .open(&path)
+                .expect("open fixture")
+                .set_modified(stamp)
+                .expect("set fixture mtime");
+        }
+        let report = collect_gc(&root, 1).expect("collect");
+        assert_eq!(report.journals.len(), SAMPLE_JOURNAL_KEEP);
+        assert!(
+            !report.journals.iter().any(|path| path.ends_with("c-new.journal")),
+            "the lexicographically latest txid is kept: {:?}",
+            report.journals
+        );
+        assert!(
+            report.journals.iter().any(|path| path.ends_with("a-old.journal")),
+            "{:?}",
+            report.journals
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn size_cap_removes_oldest_remaining_backups()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-size-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("journals")).expect("create fixture");
+        for txid in ["a", "b"]
+        {
+            fs::write(state.join("journals").join(format!("{txid}.journal")), "version=1\n")
+                .expect("write fixture");
+            let backup = state.join("backups").join(txid);
+            fs::create_dir_all(&backup).expect("create fixture");
+            fs::write(backup.join("file.bin"), vec![0u8; SAMPLE_FILE_BYTES]).expect("write fixture");
+        }
+        let options = GcOptions {
+            keep: SAMPLE_KEEP,
+            max_bytes: Some(SAMPLE_MAX_BYTES),
+            ..Default::default()
+        };
+        let report = collect_gc_with(&root, &options).expect("collect");
+        assert_eq!(report.backups.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn collects_only_old_atomic_staging_files()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-debris-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        let stale = profiles.join("p.json.staging-1-0");
+        let fresh = profiles.join("q.json.staging-2-0");
+        fs::write(&stale, b"partial").expect("write stale");
+        fs::write(&fresh, b"live").expect("write fresh");
+        fs::File::options()
+            .write(true)
+            .open(&stale)
+            .expect("open stale")
+            .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
+            .expect("age stale");
+        let report = collect_gc(&root, DEFAULT_GC_KEEP).expect("collect");
+        assert!(
+            report.staging.iter().any(|path| path == &stale),
+            "old debris is collected"
+        );
+        assert!(
+            !report.staging.iter().any(|path| path == &fresh),
+            "a fresh staging file may belong to a live writer"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    /// Make a file or folder look two days old.
+    fn backdate(path: &Path)
+    {
+        let mut options = fs::File::options();
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_WRITE_ATTRIBUTES, with backup semantics so a folder opens.
+            options
+                .access_mode(WIN32_GENERIC_READ)
+                .custom_flags(WIN32_FLAG_BACKUP_SEMANTICS);
+        }
+        #[cfg(not(windows))]
+        {
+            options.read(true);
+        }
+        options
+            .open(path)
+            .expect("open for backdating")
+            .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
+            .expect("backdate");
+    }
+
+    #[test]
+    fn debris_inside_a_stale_staging_folder_is_collected_with_the_folder()
+    {
+        // The debris walk also descended into staging/, so a stale folder and
+        // a stale `*.staging-*` file inside it were both listed. Trashing the
+        // folder moved the file with it, the file's own move then failed, and
+        // gc stopped half-way with a batch recording a file it never moved.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-staging-nested-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let folder = state_directory(&root).join("staging").join("old-import");
+        fs::create_dir_all(&folder).expect("create fixture");
+        let debris = folder.join("x.json.staging-1-0");
+        fs::write(&debris, b"partial").expect("write fixture");
+        backdate(&debris);
+        backdate(&folder);
+
+        let report = run_gc_with(&root, &GcOptions::default()).expect("gc completes");
+
+        assert_eq!(report.staging, vec![folder.clone()]);
+        assert!(!folder.exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn trashed_debris_is_not_collected_again()
+    {
+        // Debris already in trash/ still matched `*.staging-*` and was old, so
+        // every gc moved it into a fresh batch: it never expired, and the
+        // batch it left could no longer restore it.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-staging-trash-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        let debris = profiles.join("p.json.staging-1-0");
+        fs::write(&debris, b"partial").expect("write fixture");
+        backdate(&debris);
+        let first = run_gc_with(&root, &GcOptions::default()).expect("first gc");
+        assert_eq!(first.staging, vec![debris]);
+
+        let second = run_gc_with(&root, &GcOptions::default()).expect("second gc");
+
+        assert!(second.staging.is_empty(), "{:?}", second.staging);
+        assert!(second.trash_batches.is_empty(), "{:?}", second.trash_batches);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn pending_runs_are_protected()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-protect-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("journals")).expect("create fixture");
+        fs::create_dir_all(state.join("pending-runs")).expect("create fixture");
+        fs::write(state.join("journals").join("active.journal"), "version=1\n")
+            .expect("write fixture");
+        fs::write(
+            state.join("pending-runs").join("active.pending"),
+            "journal=/game/.sa-mod-manager/journals/active.journal\n",
+        )
+        .expect("write fixture");
+        let report = collect_gc(&root, 0).expect("collect");
+        assert!(!report.journals.iter().any(|path| path.ends_with("active.journal")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn the_backups_of_a_transaction_awaiting_recovery_are_kept()
+    {
+        // A pending run or an interrupted install keeps its journal, but the
+        // size and age caps chose backups without checking protection: the
+        // originals were trashed (or deleted with --permanent) and recovery
+        // then failed with "missing backup", leaving the folder modded.
+        for (marker, contents) in [
+            ("pending-runs/active.pending", "journal=/g/.sa-mod-manager/journals/active.journal\n"),
+            ("install.lock", "version=1\ntxid=active\n"),
+        ]
+        {
+            let root = env::temp_dir().join(format!(
+                "sa-mod-manager-gc-protect-backups-{}-{}-{}",
+                std::process::id(),
+                unix_now(),
+                marker.len()
+            ));
+            let state = state_directory(&root);
+            fs::create_dir_all(state.join("journals")).expect("create fixture");
+            fs::create_dir_all(state.join("backups").join("active")).expect("create fixture");
+            fs::write(state.join("journals").join("active.journal"), "version=1\n")
+                .expect("write fixture");
+            fs::write(state.join("backups").join("active").join("original.dat"), b"original")
+                .expect("write fixture");
+            let marker_path = state.join(marker);
+            fs::create_dir_all(marker_path.parent().expect("parent")).expect("create fixture");
+            fs::write(&marker_path, contents).expect("write marker");
+
+            for options in [
+                GcOptions {
+                    keep: SAMPLE_KEEP_TWENTY,
+                    max_bytes: Some(0),
+                    max_age_days: None,
+                    trash_retention_days: SAMPLE_TRASH_RETENTION_DAYS,
+                    trash: true,
+                    dry_run: true,
+                },
+                GcOptions {
+                    keep: SAMPLE_KEEP_TWENTY,
+                    max_bytes: None,
+                    max_age_days: Some(0),
+                    trash_retention_days: SAMPLE_TRASH_RETENTION_DAYS,
+                    trash: true,
+                    dry_run: true,
+                },
+            ]
+            {
+                let report = collect_gc_with(&root, &options).expect("collect");
+                assert!(
+                    !report.backups.iter().any(|path| path.ends_with("active")),
+                    "{marker}: the protected transaction keeps its backups: {:?}",
+                    report.backups
+                );
+            }
+            fs::remove_dir_all(&root).expect("remove fixture");
+        }
+    }
+}
