@@ -90,17 +90,29 @@ pub(crate) struct DoctorReport
     pub(crate) last_run: Option<RunOutcome>,
 }
 
+/// The inputs a doctor report is built from.
+struct DoctorReportSeed<'a>
+{
+    game_root: &'a Path,
+    profile: String,
+    activated_profile: Option<String>,
+    findings: Vec<Finding>,
+    latest_journal: Option<String>,
+    last_run: Option<RunOutcome>,
+}
+
 impl DoctorReport
 {
-    fn new(
-        game_root: &Path,
-        profile: String,
-        activated_profile: Option<String>,
-        findings: Vec<Finding>,
-        latest_journal: Option<String>,
-        last_run: Option<RunOutcome>,
-    ) -> Self
+    fn new(seed: DoctorReportSeed<'_>) -> Self
     {
+        let DoctorReportSeed {
+            game_root,
+            profile,
+            activated_profile,
+            findings,
+            latest_journal,
+            last_run,
+        } = seed;
         return Self {
             version: 1,
             game_root: game_root.display().to_string(),
@@ -1053,14 +1065,14 @@ fn collect_adapter_doctor_report(game_root: &Path) -> Result<DoctorReport, AppEr
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
-    return Ok(DoctorReport::new(
-        game_root,
-        profile,
-        activated_profile,
-        findings,
-        latest_journal,
-        last_run,
-    ));
+    return Ok(DoctorReport::new(DoctorReportSeed {
+            game_root,
+            profile,
+            activated_profile,
+            findings,
+            latest_journal,
+            last_run,
+        }));
 }
 
 fn summarize_findings(findings: &[Finding]) -> DoctorSummary
@@ -1656,14 +1668,14 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     collect_launch_target_findings(game_root, &mut findings);
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
-    return DoctorReport::new(
-        game_root,
-        read_active_profile(game_root),
-        None,
-        findings,
-        latest_journal,
-        last_run,
-    );
+    return DoctorReport::new(DoctorReportSeed {
+            game_root,
+            profile: read_active_profile(game_root),
+            activated_profile: None,
+            findings,
+            latest_journal,
+            last_run,
+        });
 }
 
 fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorReport
@@ -1899,14 +1911,14 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
     collect_scripthook_log_findings(game_root, &script_hook_logs, "gta-v", &mut findings);
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
-    return DoctorReport::new(
-        game_root,
-        read_active_profile(game_root),
-        None,
-        findings,
-        latest_journal,
-        last_run,
-    );
+    return DoctorReport::new(DoctorReportSeed {
+            game_root,
+            profile: read_active_profile(game_root),
+            activated_profile: None,
+            findings,
+            latest_journal,
+            last_run,
+        });
 }
 
 fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
@@ -2087,14 +2099,14 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
     let last_run = run.last_run;
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
-    return DoctorReport::new(
-        game_root,
-        read_active_profile(game_root),
-        None,
-        findings,
-        latest_journal,
-        last_run,
-    );
+    return DoctorReport::new(DoctorReportSeed {
+            game_root,
+            profile: read_active_profile(game_root),
+            activated_profile: None,
+            findings,
+            latest_journal,
+            last_run,
+        });
 }
 
 fn count_files(root: &Path) -> usize
@@ -4146,42 +4158,42 @@ mod tests
     #[test]
     fn exit_code_is_healthy_warnings_or_errors()
     {
-        let healthy = DoctorReport::new(
-            Path::new("game"),
-            "default".to_string(),
-            None,
-            Vec::new(),
-            None,
-            None,
-        );
+        let healthy = DoctorReport::new(DoctorReportSeed {
+            game_root: Path::new("game"),
+            profile: "default".to_string(),
+            activated_profile: None,
+            findings: Vec::new(),
+            latest_journal: None,
+            last_run: None,
+        });
         assert_eq!(healthy.exit_code(false), 0);
         assert_eq!(healthy.exit_code(true), 0);
 
         let mut findings = Vec::new();
         FindingDraft::new("test", "test.warning", Severity::Warning, "warn")
             .push(&mut findings);
-        let warning = DoctorReport::new(
-            Path::new("game"),
-            "default".to_string(),
-            None,
+        let warning = DoctorReport::new(DoctorReportSeed {
+            game_root: Path::new("game"),
+            profile: "default".to_string(),
+            activated_profile: None,
             findings,
-            None,
-            None,
-        );
+            latest_journal: None,
+            last_run: None,
+        });
         assert_eq!(warning.exit_code(false), WARNING_EXIT_CODE);
         assert_eq!(warning.exit_code(true), 1);
 
         let mut findings = Vec::new();
         FindingDraft::new("test", "test.error", Severity::Error, "error")
             .push(&mut findings);
-        let error = DoctorReport::new(
-            Path::new("game"),
-            "default".to_string(),
-            None,
+        let error = DoctorReport::new(DoctorReportSeed {
+            game_root: Path::new("game"),
+            profile: "default".to_string(),
+            activated_profile: None,
             findings,
-            None,
-            None,
-        );
+            latest_journal: None,
+            last_run: None,
+        });
         assert_eq!(error.exit_code(false), 1);
     }
 
@@ -4192,14 +4204,14 @@ mod tests
         FindingDraft::new("test", "test.info", Severity::Error, "noise")
             .suppressed(true)
             .push(&mut findings);
-        let report = DoctorReport::new(
-            Path::new("game"),
-            "default".to_string(),
-            None,
+        let report = DoctorReport::new(DoctorReportSeed {
+            game_root: Path::new("game"),
+            profile: "default".to_string(),
+            activated_profile: None,
             findings,
-            None,
-            None,
-        );
+            latest_journal: None,
+            last_run: None,
+        });
         assert_eq!(report.summary.errors, 0);
         assert_eq!(report.exit_code(false), 0);
     }

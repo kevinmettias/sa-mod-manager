@@ -268,14 +268,28 @@ pub(crate) fn update_plan_digest(plan: &UpdatePlan) -> Result<String, AppError>
     return Ok(sha256_bytes(canonical.as_bytes()));
 }
 
+/// What an authorization digest binds: the operation kind and target, the
+/// profile, and the target's identity and digest.
+struct AuthorizationTarget<'a>
+{
+    kind: &'a str,
+    target: &'a str,
+    profile: &'a str,
+    target_id: &'a str,
+    target_digest: &'a str,
+}
+
 fn authorization_digest(
-    kind: &str,
-    target: &str,
-    profile: &str,
-    target_id: &str,
-    target_digest: &str,
+    request: AuthorizationTarget<'_>,
 ) -> Result<String, AppError>
 {
+    let AuthorizationTarget {
+        kind,
+        target,
+        profile,
+        target_id,
+        target_digest,
+    } = request;
     let canonical = serde_json::json!({
         "kind": kind,
         "target": target,
@@ -369,13 +383,13 @@ pub(crate) fn propose_update_operation(
         })
         .map(|item| item.mod_id.clone())
         .collect::<Vec<_>>();
-    let authorization_digest = authorization_digest(
-        "propose-update",
-        "update-plan",
-        &plan.profile,
-        plan_id,
-        &plan_digest,
-    )?;
+    let authorization_digest = authorization_digest(AuthorizationTarget {
+        kind: "propose-update",
+        target: "update-plan",
+        profile: &plan.profile,
+        target_id: plan_id,
+        target_digest: &plan_digest,
+    })?;
     let proposal = OperationProposal {
         plan_digest: plan_digest.clone(),
         authorization_digest: authorization_digest.clone(),
@@ -547,13 +561,13 @@ pub(crate) fn propose_rollback_operation(
         )));
     }
     let batch_digest = update_batch_digest(&batch)?;
-    let authorization = authorization_digest(
-        "propose-rollback",
-        "update-batch",
-        &batch.profile,
-        batch_id,
-        &batch_digest,
-    )?;
+    let authorization = authorization_digest(AuthorizationTarget {
+        kind: "propose-rollback",
+        target: "update-batch",
+        profile: &batch.profile,
+        target_id: batch_id,
+        target_digest: &batch_digest,
+    })?;
     let proposal = OperationProposal {
         plan_digest: batch_digest.clone(),
         authorization_digest: authorization.clone(),
@@ -667,13 +681,13 @@ pub(crate) fn propose_import_operation(
         as_id,
     )?;
     let profile = read_active_profile(game_root);
-    let authorization = authorization_digest(
-        "propose-import",
-        "import-package",
-        &profile,
-        &preview.package_identity,
-        &preview.plan_digest,
-    )?;
+    let authorization = authorization_digest(AuthorizationTarget {
+        kind: "propose-import",
+        target: "import-package",
+        profile: &profile,
+        target_id: &preview.package_identity,
+        target_digest: &preview.plan_digest,
+    })?;
     let proposal = OperationProposal {
         plan_digest: preview.plan_digest.clone(),
         authorization_digest: authorization.clone(),
@@ -915,13 +929,13 @@ pub(crate) fn propose_patch_operation(
     let parsed = validate_patch_operations(&target, &operations)?;
     let profile_digest = profile_document_digest(game_root, profile_name)?;
     let plan_digest = patch_plan_digest(&profile_digest, &target, &operations)?;
-    let authorization = authorization_digest(
-        "propose-patch",
-        "profile-patch",
-        profile_name,
-        &target,
-        &plan_digest,
-    )?;
+    let authorization = authorization_digest(AuthorizationTarget {
+        kind: "propose-patch",
+        target: "profile-patch",
+        profile: profile_name,
+        target_id: &target,
+        target_digest: &plan_digest,
+    })?;
     let mut preview_evidence = Vec::new();
     let target_path = game_root.join(&target);
     if target_path.is_file()
@@ -1142,13 +1156,13 @@ pub(crate) fn propose_deploy_operation(
         None,
     )?;
     let profile = read_active_profile(game_root);
-    let authorization = authorization_digest(
-        "propose-deploy",
-        "deployment-package",
-        &profile,
-        &preview.package_identity,
-        &preview.plan_digest,
-    )?;
+    let authorization = authorization_digest(AuthorizationTarget {
+        kind: "propose-deploy",
+        target: "deployment-package",
+        profile: &profile,
+        target_id: &preview.package_identity,
+        target_digest: &preview.plan_digest,
+    })?;
     let proposal = OperationProposal {
         plan_digest: preview.plan_digest.clone(),
         authorization_digest: authorization.clone(),
