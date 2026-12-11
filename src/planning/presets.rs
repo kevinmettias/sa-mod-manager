@@ -765,8 +765,10 @@ mod diff_tests
         let overlay = parse_preset(
             "[ENBBLOOM.FX]\nBloom - Size=0.25\nCC: Gamma=1.1\nMF mode=true\n",
         );
-        let (patches, unmatched) =
+        let mix =
             selected_mix_patches(base, &overlay, &["ENBBLOOM.FX/Bloom - Size".to_string()]);
+        let patches = mix.patches;
+        let unmatched = mix.unmatched_selectors;
         assert_eq!(patches.len(), 1);
         assert_eq!(patches[0].key.as_deref(), Some("Bloom - Size"));
         assert_eq!(patches[0].value.as_deref(), Some("0.25"));
