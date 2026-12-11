@@ -299,15 +299,27 @@ pub(crate) fn write_catalog_template(path: &Path) -> Result<(), AppError>
 /// Explicit opt-in fetch. `confirmed` must be true (the CLI requires `--yes`);
 /// the URL must be HTTPS and the result must match the catalog hash unless the
 /// caller passed `allow_unverified` for a catalog entry without a hash.
+/// The opt-ins and overrides one dependency fetch runs under.
+pub(crate) struct DependencyFetch<'a>
+{
+    pub(crate) confirmed: bool,
+    pub(crate) allow_unverified: bool,
+    pub(crate) url_override: Option<&'a str>,
+    pub(crate) sha_override: Option<&'a str>,
+}
+
 pub(crate) fn fetch_dependency(
     game_root: &Path,
     id: &str,
-    confirmed: bool,
-    allow_unverified: bool,
-    url_override: Option<&str>,
-    sha_override: Option<&str>,
+    fetch: DependencyFetch<'_>,
 ) -> Result<PathBuf, AppError>
 {
+    let DependencyFetch {
+        confirmed,
+        allow_unverified,
+        url_override,
+        sha_override,
+    } = fetch;
     let Some(dependency) = dependency_catalog().into_iter().find(|item| item.id == safe_name(id))
     else {
         return Err(AppError::Usage(format!(
@@ -675,31 +687,32 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
 
-        let non_https = fetch_dependency(&root, "pedfuncs", true, false, Some("http://x/y.zip"), None)
+        let non_https = fetch_dependency(&root, "pedfuncs", DependencyFetch {
+        confirmed: true,
+        allow_unverified: false,
+        url_override: Some("http://x/y.zip"),
+        sha_override: None,
+    })
             .expect_err("http refused")
             .to_string();
         assert!(non_https.contains("non-HTTPS"));
 
-        let unpinned = fetch_dependency(
-            &root,
-            "pedfuncs",
-            true,
-            false,
-            Some("https://example.invalid/y.zip"),
-            None,
-        )
+        let unpinned = fetch_dependency(&root, "pedfuncs", DependencyFetch {
+        confirmed: true,
+        allow_unverified: false,
+        url_override: Some("https://example.invalid/y.zip"),
+        sha_override: None,
+    })
         .expect_err("unpinned refused")
         .to_string();
         assert!(unpinned.contains("--sha256"));
 
-        let unconfirmed = fetch_dependency(
-            &root,
-            "pedfuncs",
-            false,
-            true,
-            Some("https://example.invalid/y.zip"),
-            None,
-        )
+        let unconfirmed = fetch_dependency(&root, "pedfuncs", DependencyFetch {
+        confirmed: false,
+        allow_unverified: true,
+        url_override: Some("https://example.invalid/y.zip"),
+        sha_override: None,
+    })
         .expect_err("unconfirmed refused")
         .to_string();
         assert!(unconfirmed.contains("--yes"));

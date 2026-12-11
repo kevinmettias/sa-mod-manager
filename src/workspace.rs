@@ -182,6 +182,7 @@ pub(crate) use declared_dependencies::{
 };
 pub(crate) use dependencies::{
     collect_dependency_status, fetch_dependency, print_dependencies, write_catalog_template,
+    DependencyFetch,
 };
 pub(crate) use doctor::{DoctorReport, collect_doctor_report, print_last_run};
 pub(crate) use engine_inspect::inspect_engine;
@@ -351,6 +352,7 @@ pub(crate) use save_inspect::{inspect_save_file, open_save_document};
 pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
     begin_save_session, end_save_session, list_sessions, preflight_save_session,
+    SessionPreflight,
     recover_save_sessions, record_session_game_exit, record_session_game_pid,
     run_managed_save_session,
 };

@@ -742,14 +742,27 @@ pub(crate) struct SaveSessionPreflight
 /// Read-only checks before a managed session or a UI confirmation prompt:
 /// revision existence, an already-active session, cloud paths and changes made
 /// outside the manager. Nothing is written.
+/// The save set and live roots a preflight examines.
+pub(crate) struct SessionPreflight<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) save_set: &'a str,
+    pub(crate) revision: Option<&'a str>,
+    pub(crate) roots: &'a [SaveRootSource<'a>],
+    pub(crate) profile: Option<&'a str>,
+}
+
 pub(crate) fn preflight_save_session(
-    game_root: &Path,
-    save_set: &str,
-    revision: Option<&str>,
-    roots: &[SaveRootSource<'_>],
-    profile: Option<&str>,
+    request: SessionPreflight<'_>,
 ) -> Result<SaveSessionPreflight, AppError>
 {
+    let SessionPreflight {
+        game_root,
+        save_set,
+        revision,
+        roots,
+        profile,
+    } = request;
     let index = read_save_set_index(game_root, save_set)?;
     let Some(revision) = super::save_sets::find_revision(&index, revision) else {
         return Err(AppError::Usage(format!(
@@ -943,13 +956,13 @@ pub(crate) fn begin_save_session(
             )));
         }
     }
-    let preflight = preflight_save_session(
+    let preflight = preflight_save_session(SessionPreflight {
         game_root,
-        request.save_set,
-        request.revision,
-        request.roots,
-        Some(request.profile),
-    )?;
+        save_set: request.save_set,
+        revision: request.revision,
+        roots: request.roots,
+        profile: Some(request.profile),
+    })?;
     let cloud_sync = preflight.cloud_sync;
     if cloud_sync && !request.allow_cloud
     {
@@ -1749,7 +1762,13 @@ mod tests
         create_save_set(&root, "fresh", None, NewSaveSetSource::Empty(&roots))
             .expect("create an empty set over a folder holding shared saves");
 
-        let preflight = preflight_save_session(&root, "fresh", None, &roots, Some("p"))
+        let preflight = preflight_save_session(SessionPreflight {
+        game_root: &root,
+        save_set: "fresh",
+        revision: None,
+        roots: &roots,
+        profile: Some("p"),
+    })
             .expect("preflight");
         assert!(
             preflight.external_changes.is_empty(),
@@ -2002,7 +2021,13 @@ mod tests
         .expect("begin");
         end_save_session(&root, Some(&session.session_id), false).expect("end");
 
-        let unchanged = preflight_save_session(&root, "main", None, &roots, Some("p"))
+        let unchanged = preflight_save_session(SessionPreflight {
+        game_root: &root,
+        save_set: "main",
+        revision: None,
+        roots: &roots,
+        profile: Some("p"),
+    })
             .expect("preflight");
         assert!(
             unchanged
@@ -2012,7 +2037,13 @@ mod tests
         );
 
         write_profile(r#"{"version":1,"name":"p","mods":[],"launch_args":["-x"]}"#);
-        let changed = preflight_save_session(&root, "main", None, &roots, Some("p"))
+        let changed = preflight_save_session(SessionPreflight {
+        game_root: &root,
+        save_set: "main",
+        revision: None,
+        roots: &roots,
+        profile: Some("p"),
+    })
             .expect("preflight");
         assert!(
             changed
@@ -3042,12 +3073,24 @@ mod tests
         end_save_session(&root, Some(&session.session_id), false).expect("end");
 
         let same =
-            preflight_save_session(&root, "main", None, &roots, None).expect("preflight");
+            preflight_save_session(SessionPreflight {
+        game_root: &root,
+        save_set: "main",
+        revision: None,
+        roots: &roots,
+        profile: None,
+    }).expect("preflight");
         assert!(same.warnings.is_empty());
 
         write_version("gta-sa-steam-3.0", "bbb");
         let changed =
-            preflight_save_session(&root, "main", None, &roots, None).expect("preflight");
+            preflight_save_session(SessionPreflight {
+        game_root: &root,
+        save_set: "main",
+        revision: None,
+        roots: &roots,
+        profile: None,
+    }).expect("preflight");
         assert!(changed.warnings.iter().any(|warning| warning.contains("game variant")));
         assert!(changed.warnings.iter().any(|warning| warning.contains("executable")));
         fs::remove_dir_all(&root).expect("remove fixture");

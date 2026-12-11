@@ -1554,14 +1554,12 @@ fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let id = id.ok_or_else(|| usage_error("fetch needs a dependency id; run `deps` to list ids"))?;
-    let path = fetch_dependency(
-        &game_root,
-        &id,
+    let path = fetch_dependency(&game_root, &id, DependencyFetch {
         confirmed,
         allow_unverified,
-        url.as_deref(),
-        sha256.as_deref(),
-    )?;
+        url_override: url.as_deref(),
+        sha_override: sha256.as_deref(),
+    })?;
     println!("downloaded: {}", path.display());
     return Ok(());
 }

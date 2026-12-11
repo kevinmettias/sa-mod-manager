@@ -657,10 +657,12 @@ fn plan_download(
                 callback(update.received, update.total);
             };
             super::update_provider::download_asset_with_progress(
-                url,
-                &destination,
-                item.download.sha256.as_deref(),
-                DISK_RESERVE_BYTES,
+                super::update_provider::DownloadRequest {
+                    url,
+                    destination: &destination,
+                    expected_sha256: item.download.sha256.as_deref(),
+                    max_bytes: DISK_RESERVE_BYTES,
+                },
                 &mut on_bytes,
             )?;
         }

@@ -2759,7 +2759,13 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                 }
                 // Compatibility warnings are recorded in the session too; show
                 // them before the game starts.
-                let warnings = preflight_save_session(&game_root, &set, None, &sources, Some(&profile))
+                let warnings = preflight_save_session(SessionPreflight {
+        game_root: &game_root,
+        save_set: &set,
+        revision: None,
+        roots: &sources,
+        profile: Some(&profile),
+    })
                     .map(|preflight| preflight.warnings)
                     .unwrap_or_default();
                 if !json

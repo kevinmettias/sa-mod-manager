@@ -152,12 +152,14 @@ impl SanAndreasModUi
                     for sep in separators.iter().filter(|sep| sep.position == idx)
                     {
                         let outcome = render_separator_slot(
-                            ui,
-                            sep,
-                            &collapsed,
-                            &mut sep_edit,
-                            entries_len,
-                        );
+        ui,
+        sep,
+        SeparatorSlots {
+            collapsed: &collapsed,
+            sep_edit: &mut sep_edit,
+            entries_len,
+        },
+    );
                         if let Some(value) = outcome.collapse { sep_collapse = Some(value); }
                         if let Some(value) = outcome.start_edit { sep_start_edit = Some(value); }
                         if let Some(value) = outcome.rename { sep_rename = Some(value); }
@@ -586,12 +588,14 @@ impl SanAndreasModUi
                 for sep in separators.iter().filter(|sep| sep.position >= entries_len)
                 {
                     let outcome = render_separator_slot(
-                        ui,
-                        sep,
-                        &collapsed,
-                        &mut sep_edit,
-                        entries_len,
-                    );
+        ui,
+        sep,
+        SeparatorSlots {
+            collapsed: &collapsed,
+            sep_edit: &mut sep_edit,
+            entries_len,
+        },
+    );
                     if let Some(value) = outcome.collapse { sep_collapse = Some(value); }
                         if let Some(value) = outcome.start_edit { sep_start_edit = Some(value); }
                         if let Some(value) = outcome.rename { sep_rename = Some(value); }
@@ -662,14 +666,25 @@ struct SeparatorOutcome
     movement: Option<(String, usize)>,
 }
 
+/// The collapse/edit state one separator slot renders against.
+struct SeparatorSlots<'a>
+{
+    collapsed: &'a BTreeSet<String>,
+    sep_edit: &'a mut Option<(String, String)>,
+    entries_len: usize,
+}
+
 fn render_separator_slot(
     ui: &mut egui::Ui,
     sep: &Separator,
-    collapsed: &BTreeSet<String>,
-    sep_edit: &mut Option<(String, String)>,
-    entries_len: usize,
+    slots: SeparatorSlots<'_>,
 ) -> SeparatorOutcome
 {
+    let SeparatorSlots {
+        collapsed,
+        sep_edit,
+        entries_len,
+    } = slots;
     let editing = sep_edit.as_ref().is_some_and(|(id, _)| *id == sep.id);
     let mut buf = sep_edit
         .as_ref()

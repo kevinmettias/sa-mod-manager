@@ -1021,24 +1021,38 @@ pub(crate) fn download_asset(
 ) -> Result<(), AppError>
 {
     return download_asset_with_progress(
-        url,
-        destination,
-        expected_sha256,
-        max_bytes,
+        DownloadRequest {
+            url,
+            destination,
+            expected_sha256,
+            max_bytes,
+        },
         &mut |_| {},
     );
 }
 
 /// Download with a byte-progress callback. Updates are throttled to 256 KiB so
 /// a slow callback cannot dominate a large download.
+/// One asset download and its verification budget.
+pub(crate) struct DownloadRequest<'a>
+{
+    pub(crate) url: &'a str,
+    pub(crate) destination: &'a Path,
+    pub(crate) expected_sha256: Option<&'a str>,
+    pub(crate) max_bytes: u64,
+}
+
 pub(crate) fn download_asset_with_progress(
-    url: &str,
-    destination: &Path,
-    expected_sha256: Option<&str>,
-    max_bytes: u64,
+    request: DownloadRequest<'_>,
     progress: &mut dyn FnMut(DownloadProgress),
 ) -> Result<(), AppError>
 {
+    let DownloadRequest {
+        url,
+        destination,
+        expected_sha256,
+        max_bytes,
+    } = request;
     if !url.starts_with("https://")
     {
         return Err(AppError::Usage(

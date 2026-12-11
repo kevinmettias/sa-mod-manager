@@ -1122,19 +1122,21 @@ mod tests
         assert!(match_mods(&mods, "absent").is_empty());
     }
 
-    fn loot_rule(
-        name: &str,
-        after: &[&str],
-        before: &[&str],
-        required: &[&str],
-        group: Option<&str>,
-    ) -> LootPluginRule
+    /// The ordering links a fixture rule declares.
+    struct LootLinks<'a>
+    {
+        after: &'a [&'a str],
+        before: &'a [&'a str],
+        required: &'a [&'a str],
+    }
+
+    fn loot_rule(name: &str, links: LootLinks<'_>, group: Option<&str>) -> LootPluginRule
     {
         return LootPluginRule {
             name: name.to_string(),
-            after: after.iter().map(|value| value.to_string()).collect(),
-            before: before.iter().map(|value| value.to_string()).collect(),
-            required: required.iter().map(|value| value.to_string()).collect(),
+            after: links.after.iter().map(|value| value.to_string()).collect(),
+            before: links.before.iter().map(|value| value.to_string()).collect(),
+            required: links.required.iter().map(|value| value.to_string()).collect(),
             group: group.map(|value| value.to_string()),
         };
     }
@@ -1153,14 +1155,8 @@ mod tests
     {
         let rules = LootRules {
             plugins: vec![
-                loot_rule(
-                    "skyui.esp",
-                    &["skyrim.esm"],
-                    &["hudmod.esp"],
-                    &["dawnguard.esm"],
-                    Some("ui"),
-                ),
-                loot_rule("base.esp", &[], &[], &[], Some("base")),
+                loot_rule("skyui.esp", LootLinks { after: &["skyrim.esm"], before: &["hudmod.esp"], required: &["dawnguard.esm"] }, Some("ui")),
+                loot_rule("base.esp", LootLinks { after: &[], before: &[], required: &[] }, Some("base")),
             ],
             groups: vec![LootGroupRule {
                 name: "ui".to_string(),
@@ -1198,8 +1194,8 @@ mod tests
     {
         let rules = LootRules {
             plugins: vec![
-                loot_rule("absent.esp", &["target.esp"], &[], &[], None),
-                loot_rule("present.esp", &["missing.esp"], &[], &[], None),
+                loot_rule("absent.esp", LootLinks { after: &["target.esp"], before: &[], required: &[] }, None),
+                loot_rule("present.esp", LootLinks { after: &["missing.esp"], before: &[], required: &[] }, None),
             ],
             groups: Vec::new(),
         };
@@ -1216,7 +1212,7 @@ mod tests
     fn loot_default_group_reaches_plugins_without_an_entry()
     {
         let rules = LootRules {
-            plugins: vec![loot_rule("base.esp", &[], &[], &[], Some("base"))],
+            plugins: vec![loot_rule("base.esp", LootLinks { after: &[], before: &[], required: &[] }, Some("base"))],
             groups: vec![LootGroupRule {
                 name: "default".to_string(),
                 after: vec!["base".to_string()],
@@ -1235,7 +1231,7 @@ mod tests
     fn unknown_loot_groups_are_reported()
     {
         let rules = LootRules {
-            plugins: vec![loot_rule("base.esp", &[], &[], &[], Some("base"))],
+            plugins: vec![loot_rule("base.esp", LootLinks { after: &[], before: &[], required: &[] }, Some("base"))],
             groups: vec![LootGroupRule {
                 name: "ui".to_string(),
                 after: vec!["base".to_string()],
@@ -1255,8 +1251,8 @@ mod tests
     {
         let rules = LootRules {
             plugins: vec![
-                loot_rule("later.esp", &["earlier.esp"], &[], &[], None),
-                loot_rule("earlier.esp", &[], &["later.esp"], &[], None),
+                loot_rule("later.esp", LootLinks { after: &["earlier.esp"], before: &[], required: &[] }, None),
+                loot_rule("earlier.esp", LootLinks { after: &[], before: &["later.esp"], required: &[] }, None),
             ],
             groups: Vec::new(),
         };

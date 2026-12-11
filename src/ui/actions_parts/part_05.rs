@@ -1749,13 +1749,13 @@ impl SanAndreasModUi
                 path: path.as_path(),
             })
             .collect();
-        let preflight = preflight_save_session(
-            &self.game_root(),
-            &save_set,
-            None,
-            &sources,
-            Some(&profile),
-        );
+        let preflight = preflight_save_session(SessionPreflight {
+        game_root: &self.game_root(),
+        save_set: &save_set,
+        revision: None,
+        roots: &sources,
+        profile: Some(&profile),
+    });
         drop(sources);
         let preflight = match preflight
         {
