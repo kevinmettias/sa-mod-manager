@@ -18,6 +18,18 @@
 //! refused, so an artifact cannot quietly claim to be a trace it is not.
 
 use crate::prelude::*;
+
+/// Nanosecond scales used by recorded-input timestamps.
+const NANOS_PER_SECOND: u64 = 1_000_000_000;
+const NANOS_PER_MILLI: u64 = 1_000_000;
+/// File signatures the inspector recognizes.
+const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
+const MAGIC_BYTES: usize = 4;
+const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
+const ZSTD_MAGIC: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
+/// Bounds on an inspected artifact and its marker probe.
+const MAX_ARTIFACT_BYTES: usize = 100_000;
+const MARKER_BYTES: u64 = 256;
 use super::content_identity::sha256_bytes;
 use std::io::Read;
 
@@ -209,11 +221,11 @@ pub(crate) fn duration_nanos(value: &serde_json::Value) -> Option<u128>
             .get("nanos")
             .and_then(serde_json::Value::as_u64)
             .unwrap_or(0);
-        if nanos >= 1_000_000_000
+        if nanos >= NANOS_PER_SECOND
         {
             return None;
         }
-        return Some(u128::from(secs) * 1_000_000_000 + u128::from(nanos));
+        return Some(u128::from(secs) * u128::from(NANOS_PER_SECOND) + u128::from(nanos));
     }
     // A bare integer is accepted as nanoseconds; XVPE's own serializer writes
     // the `{secs, nanos}` table, and the note below records the leniency.
@@ -264,7 +276,7 @@ pub(crate) fn trace_value_from_bytes(
     notes: &mut Vec<String>,
 ) -> Option<serde_json::Value>
 {
-    let text = text.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(text);
+    let text = text.strip_prefix(&UTF8_BOM).unwrap_or(text);
     let trimmed = text
         .iter()
         .copied()
@@ -494,7 +506,7 @@ pub(crate) fn validate_trace_value(
     .into_iter()
     .flatten()
     .max();
-    let duration_millis = latest_nanos.map(|nanos| (nanos / 1_000_000) as u64);
+    let duration_millis = latest_nanos.map(|nanos| (nanos / u128::from(NANOS_PER_MILLI)) as u64);
     return Some(InputTraceSummary {
         profile,
         arrivals: arrivals.len(),
@@ -547,12 +559,12 @@ fn emulator_format_from_extension(path: &Path) -> Option<String>
 
 fn container_name(path: &Path) -> Option<String>
 {
-    let mut header = [0u8; 4];
+    let mut header = [0u8; MAGIC_BYTES];
     let mut file = fs::File::open(path).ok()?;
     use std::io::Read;
     let read = file.read(&mut header).ok()?;
     let header = &header[..read];
-    if header.starts_with(&[0x1f, 0x8b])
+    if header.starts_with(&GZIP_MAGIC)
     {
         return Some("gzip".to_string());
     }
@@ -560,7 +572,7 @@ fn container_name(path: &Path) -> Option<String>
     {
         return Some("zip".to_string());
     }
-    if header.starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
+    if header.starts_with(&ZSTD_MAGIC)
     {
         return Some("zstd".to_string());
     }
@@ -600,7 +612,7 @@ fn inspect_pcsx2_state(
             "PCSX2 `.p2s` is a ZIP container, but this file does not open as one: {err}"
         ));
     })?;
-    if archive.len() > 100_000
+    if archive.len() > MAX_ARTIFACT_BYTES
     {
         notes.push(format!(
             "PCSX2 state declares {} ZIP entries, above the inspection bound",
@@ -616,7 +628,7 @@ fn inspect_pcsx2_state(
             ));
         })?;
         let mut marker_text = String::new();
-        let _ = marker_file.take(256).read_to_string(&mut marker_text);
+        let _ = marker_file.take(MARKER_BYTES).read_to_string(&mut marker_text);
         if !marker_text.trim().is_empty()
         {
             version = Some(marker_text.trim().to_string());
@@ -925,6 +937,12 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the artifact under judgment is what these name.
+    const SAMPLE_ARRIVALS: usize = 2;
+    const SAMPLE_DURATION_MILLIS: u64 = 1000;
+    const SAMPLE_ENTRY_BYTES: u64 = 16;
+    const SAMPLE_MEMORY_BYTES: u64 = 128;
+
     fn fixture(name: &str) -> PathBuf
     {
         let root = std::env::temp_dir().join(format!(
@@ -971,9 +989,9 @@ at = "500000000"
         assert_eq!(report.kind, "input-trace", "{:?}", report.notes);
         let trace = report.trace.expect("summary");
         assert_eq!(trace.profile, "Gamepad");
-        assert_eq!(trace.arrivals, 2);
+        assert_eq!(trace.arrivals, SAMPLE_ARRIVALS);
         assert_eq!(trace.sticks, 1);
-        assert_eq!(trace.duration_millis, Some(1000));
+        assert_eq!(trace.duration_millis, Some(SAMPLE_DURATION_MILLIS));
 
         let backwards = TRACE_TOML.replace("\"1000000000\"", "\"50000000\"");
         fs::write(&path, backwards).expect("backwards");
@@ -1013,7 +1031,7 @@ at = "500000000"
         writer
             .start_file("eeMemory.bin", options)
             .expect("memory entry");
-        writer.write_all(&[0u8; 16]).expect("memory");
+        writer.write_all(&[0u8; SAMPLE_ENTRY_BYTES as usize]).expect("memory");
         writer.finish().expect("finish zip");
         let report = inspect_artifact("emulator", None, &path).expect("inspect");
         assert!(report.valid, "{:?}", report.notes);
@@ -1023,7 +1041,7 @@ at = "500000000"
         assert!(state.bytes > 0);
         assert_eq!(state.container.as_deref(), Some("zip"));
         assert_eq!(state.core.as_deref(), Some("pcsx2"));
-        assert_eq!(state.entries, Some(2));
+        assert_eq!(state.entries, Some(SAMPLE_ARRIVALS));
         assert_eq!(
             state.version_marker.as_deref(),
             Some("PCSX2 Savestate Version.id")
@@ -1039,7 +1057,7 @@ at = "500000000"
             state
                 .memory_entries
                 .iter()
-                .any(|entry| entry.name == "eeMemory.bin" && entry.bytes == 16)
+                .any(|entry| entry.name == "eeMemory.bin" && entry.bytes == SAMPLE_ENTRY_BYTES)
         );
         assert!(
             report
@@ -1074,7 +1092,7 @@ at = "500000000"
         // A renamed file is not a PCSX2 state: the marker inside the ZIP is what
         // identifies the format.
         let fake = root.join("fake.p2s");
-        fs::write(&fake, vec![0u8; 128]).expect("fake state");
+        fs::write(&fake, vec![0u8; SAMPLE_MEMORY_BYTES as usize]).expect("fake state");
         let report = inspect_artifact("emulator", None, &fake).expect("inspect");
         assert!(!report.valid);
         assert!(
