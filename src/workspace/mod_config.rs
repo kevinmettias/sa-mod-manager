@@ -91,7 +91,9 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     let final_text = match existing
     {
         Some(existing) => {
-            let (merged, notes) = merge_mod_config(&existing, generated, refresh_roots);
+            let merging = merge_mod_config(&existing, generated, refresh_roots);
+            let merged = merging.value;
+            let notes = merging.notes;
             for note in &notes
             {
                 crate::progressln!("preserved: {note}");
@@ -203,18 +205,24 @@ pub(crate) fn merge_restored_mod_config(
     captured: serde_json::Value,
 ) -> serde_json::Value
 {
-    return merge_mod_config(current, captured, true).0;
+    return merge_mod_config(current, captured, true).value;
+}
+
+struct MergedModConfig
+{
+    value: serde_json::Value,
+    notes: Vec<String>,
 }
 
 fn merge_mod_config(
     existing: &serde_json::Value,
     generated: serde_json::Value,
     refresh_roots: bool,
-) -> (serde_json::Value, Vec<String>)
+) -> MergedModConfig
 {
     let mut notes = Vec::new();
     let (Some(old), Some(new)) = (existing.as_object(), generated.as_object()) else {
-        return (generated, notes);
+        return MergedModConfig { value: generated, notes };
     };
     let mut merged = new.clone();
     let shape_changed = old.get("shape") != new.get("shape");
@@ -359,7 +367,7 @@ fn merge_mod_config(
             }
         }
     }
-    return (serde_json::Value::Object(merged), notes);
+    return MergedModConfig { value: serde_json::Value::Object(merged), notes };
 }
 
 fn write_mod_config_header(
@@ -944,7 +952,9 @@ mod tests
             }],
             "notes": ["fresh analysis"]
         });
-        let (merged, notes) = merge_mod_config(&existing, generated, false);
+        let merging = merge_mod_config(&existing, generated, false);
+        let merged = merging.value;
+        let notes = merging.notes;
         assert_eq!(merged.get("review").and_then(serde_json::Value::as_str), Some("approved"));
         assert_eq!(merged.get("enabled").and_then(serde_json::Value::as_bool), Some(false));
         assert_eq!(
@@ -973,7 +983,7 @@ mod tests
             "id": "mod",
             "notes": ["readme dry-run 97% [dry-run.readme-copy] install preview (readme.txt:5): will auto-propose: a -> b"]
         });
-        let (merged, _) = merge_mod_config(&existing, generated, false);
+        let merged = merge_mod_config(&existing, generated, false).value;
         let notes: Vec<&str> = merged["notes"]
             .as_array()
             .expect("notes")
@@ -1023,7 +1033,9 @@ mod tests
                 {"source": "models", "target": "models", "kind": "direct_managed"}
             ]
         });
-        let (merged, notes) = merge_mod_config(&existing, generated, false);
+        let merging = merge_mod_config(&existing, generated, false);
+        let merged = merging.value;
+        let notes = merging.notes;
         assert_eq!(
             merged["install_roots"][0]["target"],
             serde_json::json!("CLEO/cleo_plugins"),
@@ -1055,7 +1067,7 @@ mod tests
             "available_options": ["720p", "1080p"],
             "install_roots": []
         });
-        let (merged, _) = merge_mod_config(&existing, generated, false);
+        let merged = merge_mod_config(&existing, generated, false).value;
         let options = merged["available_options"].as_array().expect("options array");
         assert!(options.contains(&serde_json::json!("720p")));
         assert!(options.contains(&serde_json::json!("MyHandPickedOption")));
@@ -1079,7 +1091,7 @@ mod tests
             "available_options": ["New tier"],
             "install_roots": []
         });
-        let (merged, _) = merge_mod_config(&existing, generated, false);
+        let merged = merge_mod_config(&existing, generated, false).value;
         assert_eq!(
             merged["available_options"],
             serde_json::json!(["New tier"])
@@ -1099,7 +1111,7 @@ mod tests
             "available_options": ["New tier"],
             "install_roots": []
         });
-        let (merged, _) = merge_mod_config(&edited, generated, false);
+        let merged = merge_mod_config(&edited, generated, false).value;
         let options = merged["available_options"].as_array().expect("options array");
         assert!(options.contains(&serde_json::json!("New tier")));
         assert!(options.contains(&serde_json::json!("My pick")));
@@ -1120,7 +1132,7 @@ mod tests
             "notes": ["readme insight from analysis"],
             "install_roots": []
         });
-        let (merged, _) = merge_mod_config(&existing, generated, false);
+        let merged = merge_mod_config(&existing, generated, false).value;
         let notes = merged["notes"].as_array().expect("notes array");
         assert!(notes.contains(&serde_json::json!("readme insight from analysis")));
         assert!(notes.contains(&serde_json::json!("my hand-written note")));
@@ -1142,7 +1154,7 @@ mod tests
             "notes": ["fresh analysis"],
             "install_roots": []
         });
-        let (merged, _) = merge_mod_config(&existing, generated, false);
+        let merged = merge_mod_config(&existing, generated, false).value;
         let notes = merged["notes"].as_array().expect("notes array");
         assert!(notes.contains(&serde_json::json!("fresh analysis")));
         assert!(notes.contains(&serde_json::json!("my hand-written note")));
@@ -1168,7 +1180,7 @@ mod tests
             "notes": ["fresh analysis"],
             "install_roots": []
         });
-        let (merged, _) = merge_mod_config(&existing, generated, true);
+        let merged = merge_mod_config(&existing, generated, true).value;
         assert_eq!(merged["notes"], serde_json::json!(["fresh analysis"]));
     }
 
@@ -1189,7 +1201,9 @@ mod tests
             "review": "needs-review",
             "install_roots": []
         });
-        let (merged, notes) = merge_mod_config(&existing, generated, false);
+        let merging = merge_mod_config(&existing, generated, false);
+        let merged = merging.value;
+        let notes = merging.notes;
         assert_eq!(
             merged.get("review").and_then(serde_json::Value::as_str),
             Some("needs-review")
