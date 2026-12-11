@@ -624,7 +624,7 @@ pub(crate) fn required_dependency_ids(
     {
         for dependency in &metadata.dependencies
         {
-            if dependency.kind.eq_ignore_ascii_case("requires")
+            if crate::parsing::declares_requirement(&metadata.format, dependency)
             {
                 ids.insert(dependency.id.clone());
             }

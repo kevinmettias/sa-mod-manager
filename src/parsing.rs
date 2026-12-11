@@ -28,7 +28,7 @@ pub(crate) use documents::document_text;
 pub(crate) use loot::{LootRules, merge_loot_rules, parse_loot_rules};
 pub(crate) use manifest::write_package_manifest;
 pub(crate) use package_metadata::{
-    collect_package_metadata, ecosystem_platform_dependencies,
+    collect_package_metadata, declares_requirement, ecosystem_platform_dependencies,
 };
 pub(crate) use readme_markers::{has_conflict_marker, is_conditional_conflict_advice};
 pub(crate) use manual_payloads::{

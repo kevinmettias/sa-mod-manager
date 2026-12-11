@@ -21,6 +21,23 @@ pub(crate) fn ecosystem_platform_dependencies(format: &str) -> &'static [&'stati
     };
 }
 
+/// Whether a declaration needs another mod to be present, not just placed in
+/// order. `requires` always does. Forge and NeoForge fold a mandatory
+/// dependency's `ordering` into its kind, so their mandatory `after`/`before`
+/// still require the other mod. A Bethesda master is required as well, but the
+/// game's own masters are no mod the manager could provide, so masters stay
+/// ordering declarations.
+pub(crate) fn declares_requirement(format: &str, dependency: &DeclaredDependency) -> bool
+{
+    if dependency.kind.eq_ignore_ascii_case("requires")
+    {
+        return true;
+    }
+    let ordered = dependency.kind.eq_ignore_ascii_case("after")
+        || dependency.kind.eq_ignore_ascii_case("before");
+    return ordered && dependency.mandatory && matches!(format, "forge" | "neoforge");
+}
+
 /// Bethesda plugin headers declare their master files. A master must load
 /// before the plugin that needs it, so each master becomes an `after`
 /// declaration (this plugin loads after that file).
