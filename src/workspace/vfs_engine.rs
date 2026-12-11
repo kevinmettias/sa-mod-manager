@@ -1,5 +1,13 @@
 use crate::prelude::*;
 
+/// A launched game is waited on for one minute; error logs quote the last
+/// 1500 characters; a fingerprint name uses 16 leading hash characters.
+const PROCESS_WAIT_MS: u32 = 60_000;
+const LOG_TAIL_CHARS: usize = 1500;
+const FINGERPRINT_PREFIX_BYTES: usize = 16;
+#[cfg(test)]
+const SAMPLE_SEGMENT_LEN: usize = 16;
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct VfsProbeReport
 {
@@ -138,7 +146,7 @@ pub(crate) fn probe_vfs_provider(
             ),
             &fake_game,
         )?;
-        let exit_code = wait_for_process(pid, 60_000)?;
+        let exit_code = wait_for_process(pid, PROCESS_WAIT_MS)?;
         // New files are redirected by the create-target mount, so the output
         // may be in the overwrite directory rather than the game root.
         let overwrite_result = overwrite.join("probe-result.txt");
@@ -161,7 +169,7 @@ pub(crate) fn probe_vfs_provider(
                 &fake_game,
             )
             {
-                Ok(pid) => match wait_for_process(pid, 60_000)
+                Ok(pid) => match wait_for_process(pid, PROCESS_WAIT_MS)
                 {
                     Ok(code) =>
                     {
@@ -242,7 +250,7 @@ pub(crate) fn probe_vfs_provider(
             {
                 let tail: String = text
                     .chars()
-                    .skip(text.chars().count().saturating_sub(1500))
+                    .skip(text.chars().count().saturating_sub(LOG_TAIL_CHARS))
                     .collect();
                 if !tail.trim().is_empty()
                 {
@@ -354,7 +362,7 @@ fn vfs_overwrite_root(game_root: &Path, profile_name: &str) -> PathBuf
         .unwrap_or_else(std::env::temp_dir);
     return base
         .join("vfs-overwrite")
-        .join(&fingerprint[..16])
+        .join(&fingerprint[..FINGERPRINT_PREFIX_BYTES])
         .join(safe_name(profile_name));
 }
 
@@ -909,7 +917,7 @@ mod tests
             .and_then(|parent| parent.file_name())
             .and_then(|name| name.to_str())
             .unwrap_or_default();
-        assert_eq!(segment.len(), 16);
+        assert_eq!(segment.len(), SAMPLE_SEGMENT_LEN);
         assert!(segment.chars().all(|c| c.is_ascii_hexdigit()));
     }
 

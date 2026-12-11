@@ -1,5 +1,8 @@
 use crate::prelude::*;
 
+/// A wrap check compares adjacent path components.
+const PATH_PAIR_WINDOW: usize = 2;
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct ProfileBundleExport
 {
@@ -82,7 +85,7 @@ fn is_in_a_manager_library(path: &Path) -> bool
         .map(|component| component.as_os_str().to_string_lossy().to_ascii_lowercase())
         .collect();
     return names
-        .windows(2)
+        .windows(PATH_PAIR_WINDOW)
         .any(|pair| pair[0] == ".sa-mod-manager" && pair[1] == "library");
 }
 
@@ -492,6 +495,9 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the profile bundle under judgment is what this names.
+    const SAMPLE_LOAD_ORDER: i32 = 100;
+
     #[test]
     fn bundle_round_trips_profile_and_mod_config()
     {
@@ -524,7 +530,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "probe".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: state.join("mods").join("probe").join("mod.json"),
             root_overrides: BTreeMap::new(),
         });
@@ -612,7 +618,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "probe".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: state.join("mods").join("probe").join("mod.json"),
             root_overrides: BTreeMap::new(),
         });
@@ -665,7 +671,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "probe".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: state.join("mods").join("probe").join("mod.json"),
             root_overrides: BTreeMap::new(),
         });
@@ -876,7 +882,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "probe".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: config_path.clone(),
             root_overrides: BTreeMap::new(),
         });

@@ -1,3 +1,7 @@
+/// Fixture load orders: the preflight under judgment is what these name.
+const FIRST_LOAD_ORDER: i32 = 100;
+const SECOND_LOAD_ORDER: i32 = 200;
+const THIRD_LOAD_ORDER: i32 = 300;
 use super::compat_finding_line;
 use super::preflight_profile;
 use crate::prelude::{
@@ -80,7 +84,7 @@ fn a_selected_option_root_deploys_even_when_marked_optional()
     profile.mods.push(ProfileModEntry {
         id: "font".to_string(),
         enabled: true,
-        load_order: 100,
+        load_order: FIRST_LOAD_ORDER,
         config: config_path,
         root_overrides: std::collections::BTreeMap::new(),
     });
@@ -136,7 +140,7 @@ fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
     profile.mods.push(ProfileModEntry {
         id: "font".to_string(),
         enabled: true,
-        load_order: 100,
+        load_order: FIRST_LOAD_ORDER,
         config: config_path,
         root_overrides: std::collections::BTreeMap::new(),
     });
@@ -223,9 +227,9 @@ fn a_winner_rule_is_judged_like_the_run_applies_it()
             name: "p".to_string(),
             ..Default::default()
         };
-        profile.mods.push(data_mod(&root, "a", &["handling.cfg"], 100));
-        profile.mods.push(data_mod(&root, "c", &["handling.cfg"], 200));
-        profile.mods.push(data_mod(&root, "b", &["carcols.dat"], 300));
+        profile.mods.push(data_mod(&root, "a", &["handling.cfg"], FIRST_LOAD_ORDER));
+        profile.mods.push(data_mod(&root, "c", &["handling.cfg"], SECOND_LOAD_ORDER));
+        profile.mods.push(data_mod(&root, "b", &["carcols.dat"], THIRD_LOAD_ORDER));
         profile.extra.insert("winners".to_string(), winners.clone());
         write_profile_json(&root, &profile).expect("write profile");
 

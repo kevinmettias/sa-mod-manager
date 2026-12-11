@@ -994,6 +994,13 @@ fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the import manifest/plan under judgment is what these name.
+    const SAMPLE_IMPORTED_UNIX: u64 = 1234;
+    const SAMPLE_ENTRY_COUNT: usize = 9;
+    const SAMPLE_OPERATION_COUNT: usize = 7;
+    const SAMPLE_FILE_COUNT: usize = 2;
+    const SAMPLE_WIDE_FILE_COUNT: usize = 3;
     use crate::workspace::live_package::{
         package_is_live_inside_game, root_drift, root_key, suggested_includes,
     };
@@ -1067,9 +1074,9 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
 
         assert_eq!(manifest.id, "minified_mod");
-        assert_eq!(manifest.imported_unix, 1234); // literal: allow test fixture value is the specimen under judgment
-        assert_eq!(manifest.entry_count, 9); // literal: allow test fixture value is the specimen under judgment
-        assert_eq!(manifest.operation_count, 7); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(manifest.imported_unix, SAMPLE_IMPORTED_UNIX);
+        assert_eq!(manifest.entry_count, SAMPLE_ENTRY_COUNT);
+        assert_eq!(manifest.operation_count, SAMPLE_OPERATION_COUNT);
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
@@ -1257,7 +1264,7 @@ mod tests
                 .starts_with(game_root.join("modloader")),
             "the folder goes to ModLoader as the readme says"
         );
-        assert_eq!(plan.operations[0].file_count, 2);
+        assert_eq!(plan.operations[0].file_count, SAMPLE_FILE_COUNT);
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
@@ -1469,7 +1476,7 @@ mod tests
                 .starts_with(game_root.join("modloader")),
             "the folder goes to ModLoader"
         );
-        assert_eq!(plan.operations[0].file_count, 3);
+        assert_eq!(plan.operations[0].file_count, SAMPLE_WIDE_FILE_COUNT);
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
