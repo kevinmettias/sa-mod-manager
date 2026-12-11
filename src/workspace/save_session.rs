@@ -897,7 +897,14 @@ pub(crate) fn begin_save_session(
     };
     if let Some(launcher) = launcher
     {
-        let variant = profile_variant(game_root, request.profile).ok().flatten();
+        // The executable this launch will start: an explicit --variant wins.
+        let variant = launch_variant(
+            game_root,
+            request.profile,
+            crate::settings::selected_variant(),
+        )
+        .ok()
+        .flatten();
         let direct = game_executable_path_for_variant(game_root, variant.as_deref())
             .ok()
             .flatten();

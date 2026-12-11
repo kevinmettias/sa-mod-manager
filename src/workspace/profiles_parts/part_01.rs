@@ -584,6 +584,24 @@ pub(crate) fn profile_variant(game_root: &Path, profile_name: &str) -> Result<Op
     return Ok(read_profile_json(&profile_path)?.variant);
 }
 
+/// The variant a launch of `profile_name` uses: an explicit choice (the
+/// command line's `--variant`) wins, then the profile's own; `None` leaves the
+/// install's first variant. Every launch path (native, VFS, a managed save
+/// session's launcher check) resolves through this so they start the same
+/// executable.
+pub(crate) fn launch_variant(
+    game_root: &Path,
+    profile_name: &str,
+    explicit: Option<&str>,
+) -> Result<Option<String>, AppError>
+{
+    if let Some(variant) = explicit
+    {
+        return Ok(Some(variant.to_string()));
+    }
+    return profile_variant(game_root, profile_name);
+}
+
 /// Bind a profile to a launch variant (for example `eflc`); an empty value
 /// clears it so the install default applies again.
 pub(crate) fn set_profile_variant(

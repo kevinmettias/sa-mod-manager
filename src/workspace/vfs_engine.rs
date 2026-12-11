@@ -473,6 +473,29 @@ pub(crate) struct VfsLaunchOptions
     pub(crate) save_set: Option<String>,
 }
 
+/// The executable a VFS launch of `profile_name` starts. `explicit_variant` is
+/// the command line's `--variant`, which wins over the profile's as for every
+/// launch. The launcher is the profile's own: environment and VFS launches
+/// deliberately ignore the global launcher.
+#[cfg(any(windows, test))]
+fn vfs_launch_executable(
+    game_root: &Path,
+    profile_name: &str,
+    explicit_variant: Option<&str>,
+) -> Result<PathBuf, AppError>
+{
+    let variant = launch_variant(game_root, profile_name, explicit_variant)?;
+    let launcher = profile_launch_executable(game_root, profile_name)
+        .ok()
+        .flatten();
+    return game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())?
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "no launch executable was found for `{profile_name}`"
+            ))
+        });
+}
+
 /// Launch a profile through the VFS provider: mount the overlay plan, add a
 /// per-profile overwrite mount for new files, and start the game. Waits for the
 /// game process. When the profile binds a save set, the launch runs inside a
@@ -533,17 +556,11 @@ pub(crate) fn launch_profile_via_vfs(
         copy_file_atomic(Path::new(&file.source), &destination)?;
     }
 
-    let variant = profile_variant(game_root, profile_name).ok().flatten();
-    let launcher = profile_launch_executable(game_root, profile_name)
-        .ok()
-        .flatten();
-    let executable =
-        game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())?
-            .ok_or_else(|| {
-                AppError::Usage(format!(
-                    "no launch executable was found for `{profile_name}`"
-                ))
-            })?;
+    let executable = vfs_launch_executable(
+        game_root,
+        profile_name,
+        crate::settings::selected_variant(),
+    )?;
     let (mut arguments, environment) = profile_launch_settings(game_root, profile_name)?;
     let policy = profile_online_policy(game_root, profile_name)?;
     arguments.extend(online_launch_gate(game_root, profile_name, policy)?);
@@ -830,6 +847,34 @@ pub(crate) fn launch_profile_via_vfs(
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_vfs_launch_honours_an_explicit_variant()
+    {
+        // The documented precedence is: an explicit --variant, then the
+        // profile's, then the install's first. Native runs follow it; the VFS
+        // launch read only the profile's, so `--variant eflc vfs launch`
+        // started GTAIV.exe for a profile without a variant.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-variant-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(state_directory(&root).join("profiles")).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("EFLC.exe"), b"exe").expect("write fixture");
+        fs::write(
+            state_directory(&root).join("profiles").join("p.json"),
+            r#"{"version":1,"name":"p","mods":[]}"#,
+        )
+        .expect("write profile");
+
+        let explicit = vfs_launch_executable(&root, "p", Some("eflc")).expect("resolve");
+        assert_eq!(explicit.file_name().and_then(OsStr::to_str), Some("EFLC.exe"));
+        let default = vfs_launch_executable(&root, "p", None).expect("resolve");
+        assert_eq!(default.file_name().and_then(OsStr::to_str), Some("GTAIV.exe"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn save_set_precedence_is_shared_then_explicit_then_bound()

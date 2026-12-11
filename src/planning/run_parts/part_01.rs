@@ -85,9 +85,7 @@ pub(crate) fn prepare_run(
     // reused for the launch below.
     let launch_target = if options.launch
     {
-        let variant = crate::settings::selected_variant()
-            .map(str::to_string)
-            .or(profile_variant(game_root, profile_name)?);
+        let variant = launch_variant(game_root, profile_name, crate::settings::selected_variant())?;
         let launcher = crate::settings::selected_launcher()
             .map(str::to_string)
             .or(profile_launch_executable(game_root, profile_name)?);
