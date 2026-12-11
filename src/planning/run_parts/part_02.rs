@@ -9,10 +9,6 @@
     let limit = modloader_priority_limit(existing_ref);
 
     let mut folder_priorities = modloader_folder_priorities(context.entries, limit)?;
-    if folder_priorities.is_empty() && !context.activate
-    {
-        return Ok(());
-    }
     // Disabled modloader mods still sitting in `modloader/` (a persistent install)
     // are expressed as IgnoreMods so ModLoader skips them; never ignore a folder an
     // enabled mod is actively using.
@@ -68,6 +64,18 @@
     // list), mapped to ModLoader's own `[IgnoreFiles]` so one file can be hidden
     // inside a mod without editing the mod.
     let ignore_files = profile_ignore_files(context.game_root, context.profile_name)?;
+    // Nothing to express: no managed priority and nothing to ignore (ignore
+    // lists only mean something where ModLoader is installed). A profile whose
+    // ModLoader mods are all disabled still needs its IgnoreMods written.
+    let ignore_files_apply =
+        !ignore_files.is_empty() && context.game_root.join("modloader").is_dir();
+    if folder_priorities.is_empty()
+        && ignore_folders.is_empty()
+        && !ignore_files_apply
+        && !context.activate
+    {
+        return Ok(());
+    }
     let managed = modloader_managed_profile_name(context.profile_name);
     // Inherit the user's own active profile so their hand-set priorities and
     // ignore lists still apply; our section only layers the managed mods on top.
@@ -478,8 +486,15 @@ fn modloader_run_profile(game_root: &Path, profile_name: &str) -> Option<String>
 {
     let managed = modloader_managed_profile_name(profile_name);
     let ini_path = game_root.join("modloader").join("modloader.ini");
+    // Any managed content section counts: a profile whose ModLoader mods are
+    // all disabled has an IgnoreMods section and no Priority section.
     let has_section = read_capped(&ini_path, MAX_CONTROL_FILE_BYTES)
-        .map(|text| text.contains(&format!("[Profiles.{managed}.Priority]")))
+        .map(|text| {
+            ["Priority", "IgnoreMods", "IgnoreFiles"].iter().any(|section| {
+                let header = format!("[Profiles.{managed}.{section}]");
+                text.lines().any(|line| line.trim().eq_ignore_ascii_case(&header))
+            })
+        })
         .unwrap_or(false);
     return has_section.then_some(managed);
 }

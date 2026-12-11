@@ -235,6 +235,49 @@
     }
 
     #[test]
+    fn a_disabled_modloader_folder_is_ignored_when_no_modloader_mod_is_enabled()
+    {
+        // The managed section was written only when some enabled mod had a
+        // ModLoader priority, and the launch activated it only when it held a
+        // Priority section. With the profile's only ModLoader mod disabled
+        // (its folder still in modloader/, as an adopted mod's is), nothing
+        // was written and ModLoader loaded the disabled folder.
+        let game_root = test_root("ignoremods_without_priorities");
+        let off_source = game_root.join("sources").join("off");
+        fs::create_dir_all(off_source.join("payload")).expect("create fixture");
+        fs::write(off_source.join("payload").join("right.dff"), "off").expect("write fixture");
+        ensure_state(&game_root).expect("create state");
+        let off_config = game_root.join(".sa-mod-manager").join("mods").join("off").join("mod.json");
+        write_test_mod_config(
+            &off_config,
+            "off",
+            &off_source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/off_mod",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("off", TestModState::Disabled, 100, &off_config)],
+        );
+        fs::create_dir_all(game_root.join("modloader").join("off_mod")).expect("create fixture");
+
+        materialize_profile_for_run(&game_root, "default").expect("run");
+
+        let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini"))
+            .expect("the run writes the managed section");
+        assert!(ini.contains("[Profiles.SAMM_default.IgnoreMods]"), "ini was:\n{ini}");
+        assert!(ini.contains("off_mod"), "ini was:\n{ini}");
+        assert_eq!(
+            modloader_run_profile(&game_root, "default").as_deref(),
+            Some("SAMM_default"),
+            "the launch activates the section that ignores it"
+        );
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
     fn ignoremods_omits_folders_that_are_not_deployed()
     {
         let game_root = test_root("ignore_missing_folder");
