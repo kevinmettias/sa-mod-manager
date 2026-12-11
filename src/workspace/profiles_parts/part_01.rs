@@ -869,11 +869,54 @@ fn update_profile_root_override(
             selector.mod_id, selector.profile_name
         )));
     };
-    update(
-        entry
-            .root_overrides
-            .entry(selector.source.to_string())
-            .or_default(),
-    );
+    let key = resolve_root_override_key(&entry.config, selector)?;
+    update(entry.root_overrides.entry(key).or_default());
     return write_profile_json(game_root, &profile);
+}
+
+/// The key a root override is stored under. A run and every other consumer
+/// look overrides up by the root's exact `source` as mod.json stores it
+/// (forward slashes, packaged case), so a source typed as `cleo` or
+/// `Data\Maps` is resolved to the configured root it names; a source no root
+/// has is refused instead of being stored where nothing will read it. When
+/// the mod config cannot be read the source is stored with normalized
+/// separators.
+fn resolve_root_override_key(
+    config_path: &Path,
+    selector: &ProfileRootSelector<'_>,
+) -> Result<String, AppError>
+{
+    let typed = normalize_path(selector.source);
+    let Ok(config) = read_mod_config_json(config_path) else {
+        log_warn!(
+            "mod config {} is unreadable; storing root override `{typed}` unchecked",
+            config_path.display()
+        );
+        return Ok(typed);
+    };
+    if let Some(root) = config
+        .install_roots
+        .iter()
+        .find(|root| root.source == selector.source)
+    {
+        return Ok(root.source.clone());
+    }
+    if let Some(root) = config
+        .install_roots
+        .iter()
+        .find(|root| normalize_path(&root.source).eq_ignore_ascii_case(&typed))
+    {
+        return Ok(root.source.clone());
+    }
+    let known: Vec<&str> = config
+        .install_roots
+        .iter()
+        .map(|root| root.source.as_str())
+        .collect();
+    return Err(AppError::Usage(format!(
+        "mod `{}` has no install root `{}`; its roots are: {}",
+        selector.mod_id,
+        selector.source,
+        known.join(", ")
+    )));
 }
