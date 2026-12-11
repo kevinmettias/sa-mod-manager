@@ -215,11 +215,7 @@ fn apply_single_file_with_journal(
         log_debug!("kept identical: {}", dest.display());
         return Ok(());
     }
-    if let Some(parent) = dest.parent()
-    {
-        fs::create_dir_all(parent)
-            .with_context(|| format!("create directory {}", parent.display()))?;
-    }
+    prepare_contained_parent(&dest, &context.game_root.canonicalize()?)?;
     let journal: SharedJournal = Mutex::new(&mut *context.journal);
     journal_destination_state(&dest, context.game_root, context.backup_root, &journal)?;
     sync_shared_journal(&journal)?;
@@ -459,25 +455,39 @@ fn prepare_destination_dirs(
         {
             continue;
         }
-        // Validate against the nearest already-existing ancestor *before* creating
-        // anything, so a rejected (escaping) target leaves no stray directory
-        // behind outside the game root. The to-be-created segments are plain
-        // directories (never symlinks), so resolving the existing anchor is
-        // sufficient to catch an escape.
-        let anchor = nearest_existing_ancestor(parent);
-        let canonical_anchor = anchor
-            .canonicalize()
-            .with_context(|| format!("resolve {}", anchor.display()))?;
-        if !canonical_anchor.starts_with(&canonical_game_root)
-        {
-            return Err(AppError::Usage(format!(
-                "destination escapes game root: {}",
-                dest.display()
-            )));
-        }
-        fs::create_dir_all(parent)
-            .with_context(|| format!("create directory {}", parent.display()))?;
+        prepare_contained_parent(&dest, &canonical_game_root)?;
     }
+    return Ok(());
+}
+
+/// Create `dest`'s parent directory, refusing first when it resolves outside
+/// the game root. Every journaled write (a tree copy, a single-file root, a
+/// generated file) goes through this, so a junction or symlink inside the
+/// game cannot carry a write out of it; rollback re-checks the same
+/// containment and would otherwise refuse the journal forever.
+///
+/// Validation uses the nearest already-existing ancestor *before* creating
+/// anything, so a rejected target leaves no stray directory behind. The
+/// to-be-created segments are plain directories (never links), so resolving
+/// the existing anchor is sufficient to catch an escape.
+fn prepare_contained_parent(dest: &Path, canonical_game_root: &Path) -> Result<(), AppError>
+{
+    let Some(parent) = dest.parent() else {
+        return Ok(());
+    };
+    let anchor = nearest_existing_ancestor(parent);
+    let canonical_anchor = anchor
+        .canonicalize()
+        .with_context(|| format!("resolve {}", anchor.display()))?;
+    if !canonical_anchor.starts_with(canonical_game_root)
+    {
+        return Err(AppError::Usage(format!(
+            "destination escapes game root: {}",
+            dest.display()
+        )));
+    }
+    fs::create_dir_all(parent)
+        .with_context(|| format!("create directory {}", parent.display()))?;
     return Ok(());
 }
 
@@ -573,11 +583,7 @@ pub(super) fn apply_generated_bytes_with_journal(
             return Ok(());
         }
     }
-    if let Some(parent) = dest.parent()
-    {
-        fs::create_dir_all(parent)
-            .with_context(|| format!("create directory {}", parent.display()))?;
-    }
+    prepare_contained_parent(dest, &context.game_root.canonicalize()?)?;
     let game_root = context.game_root;
     let backup_root = context.backup_root;
     let journal: SharedJournal = Mutex::new(&mut *context.journal);
