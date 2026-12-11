@@ -481,6 +481,15 @@ struct SetKeyPatchResult
 
 /// Semantics match [`apply_set_key`]: every matching line in scope is replaced,
 /// and a key with no match is inserted by the normal placement rules.
+/// A key this pass has inserted but not yet written to the text.
+struct PendingInsert<'a>
+{
+    section: Option<&'a str>,
+    key: &'a str,
+    value: &'a str,
+    created_section: Option<String>,
+}
+
 fn apply_set_key_patches(
     lines: &mut Vec<String>,
     patches: &[LinePatch],
@@ -519,7 +528,7 @@ fn apply_set_key_patches(
     // end of the file, so it lands in whichever section is last there by
     // then: the file's own last section, or one an earlier insert creates.
     let mut trailing_section: Option<String> = current_section.clone();
-    let mut inserts: Vec<(Option<&str>, &str, &str, Option<String>)> = Vec::new();
+    let mut inserts: Vec<PendingInsert<'_>> = Vec::new();
     for patch in patches
     {
         let key = patch.key.as_deref().unwrap_or_default();
@@ -527,10 +536,10 @@ fn apply_set_key_patches(
         let mut matched_insert = false;
         for insert in inserts.iter_mut()
         {
-            if insert.1.eq_ignore_ascii_case(key)
-                && section_matches(patch.section.as_deref(), insert.3.as_deref())
+            if insert.key.eq_ignore_ascii_case(key)
+                && section_matches(patch.section.as_deref(), insert.created_section.as_deref())
             {
-                insert.2 = value;
+                insert.value = value;
                 matched_insert = true;
             }
         }
@@ -567,7 +576,12 @@ fn apply_set_key_patches(
                 }
                 None => trailing_section.clone(),
             };
-            inserts.push((patch.section.as_deref(), key, value, lands_in));
+            inserts.push(PendingInsert {
+                section: patch.section.as_deref(),
+                key,
+                value,
+                created_section: lands_in,
+            });
             applied += 1;
             continue;
         }
@@ -583,7 +597,7 @@ fn apply_set_key_patches(
         }
         applied += 1;
     }
-    for (section, key, value, _lands_in) in inserts
+    for PendingInsert { section, key, value, .. } in inserts
     {
         insert_key_line(
             lines,
@@ -718,6 +732,11 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the patch outcome under judgment is what these name.
+    const SAMPLE_APPLIED: usize = 2;
+    const SAMPLE_APPLIED_WIDE: usize = 4;
+    const SAMPLE_APPLIED_NARROW: usize = 3;
+
     fn patch(
         operation: PatchOperation,
         match_text: Option<&str>,
@@ -763,7 +782,7 @@ mod tests
                 key_patch(PatchOperation::SetKey, "Quality", Some("4"), Some("EPISODES")),
             ],
         );
-        assert_eq!(outcome.applied, 2);
+        assert_eq!(outcome.applied, SAMPLE_APPLIED);
         assert_eq!(outcome.text, "[GENERAL]\nQuality=3\n[Episodes]\nQuality=4\n");
 
         // The sequential path (a non-set-key patch forces it) matches the same way.
@@ -806,7 +825,7 @@ mod tests
                 patch(PatchOperation::AppendLine, None, Some("END")),
             ],
         );
-        assert_eq!(outcome.applied, 4);
+        assert_eq!(outcome.applied, SAMPLE_APPLIED_WIDE);
         assert!(outcome.unmatched.is_empty());
         assert_eq!(outcome.text, "APC 9\nPOLICE 3\nTAXI 4\nEND\n");
     }
@@ -840,7 +859,7 @@ mod tests
                 key_patch(PatchOperation::RemoveKey, "Music", None, Some("Audio")),
             ],
         );
-        assert_eq!(outcome.applied, 3);
+        assert_eq!(outcome.applied, SAMPLE_APPLIED_NARROW);
         assert!(outcome.unmatched.is_empty());
         // Only the Audio Volume changed; Video keeps its own value.
         assert_eq!(
@@ -1083,7 +1102,7 @@ mod tests
 "));
         }
         let patches: Vec<LinePatch> = (0..KEY_COUNT)
-            .step_by(2)
+            .step_by(SAMPLE_APPLIED)
             .map(|index| LinePatch {
                 operation: PatchOperation::SetKey,
                 match_text: None,
@@ -1096,7 +1115,7 @@ mod tests
         let started = std::time::Instant::now();
         let outcome = apply_line_patches(&base, &patches);
         let elapsed = started.elapsed();
-        assert_eq!(outcome.applied, KEY_COUNT / 2);
+        assert_eq!(outcome.applied, KEY_COUNT / SAMPLE_APPLIED);
         assert!(outcome.unmatched.is_empty());
         assert_eq!(outcome.text.lines().count(), base.lines().count());
         assert!(outcome.text.contains("Key0=overlay0"));
