@@ -201,7 +201,7 @@ impl SanAndreasModUi
     /// Show whether the readme compatibility heuristic stored a verdict.
     fn show_compat_heuristic_stored(&mut self, mod_id: &str, config_path: &Path)
     {
-        let stored = read_mod_config_json(&config_path)
+        let stored = read_mod_config_json(config_path)
             .map(|config| config.game_compatibility.is_some())
             .unwrap_or(false);
         self.status = if stored
