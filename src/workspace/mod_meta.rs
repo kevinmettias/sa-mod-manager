@@ -169,7 +169,7 @@ pub(crate) fn write_mod_meta(
     return Ok(());
 }
 
-fn mod_meta_path(state_root: &Path) -> PathBuf
+pub(crate) fn mod_meta_path(state_root: &Path) -> PathBuf
 {
     return state_root.join("mod_meta.json");
 }
