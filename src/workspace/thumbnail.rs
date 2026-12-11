@@ -1,4 +1,19 @@
 use crate::prelude::*;
+
+/// Candidate-filename weights, highest first, plus a directory bonus.
+const SCORE_PREVIEW: u32 = 40;
+const SCORE_THUMBNAIL: u32 = 35;
+const SCORE_SCREENSHOT: u32 = 30;
+const SCORE_SCREEN: u32 = 20;
+const SCORE_LOGO: u32 = 18;
+const SCORE_BANNER: u32 = 15;
+const SCORE_COVER: u32 = 15;
+const SCORE_IMAGE_DIRECTORY: u32 = 12;
+/// A cached name embeds this many hash characters.
+const SHORT_HASH_CHARS: usize = 8;
+const BYTES_PER_MIB: u64 = 1024 * 1024;
+/// `sha256:` plus a 64-character hex digest.
+const SHA256_LABELED_HEX_BYTES: usize = 71;
 use image::ImageFormat;
 use sha2::{Digest, Sha256};
 use std::io::Cursor;
@@ -98,13 +113,13 @@ fn image_name_score(path: &Path) -> u32
         .to_ascii_lowercase();
     let mut score = 1;
     for (needle, weight) in [
-        ("preview", 40),
-        ("thumbnail", 35),
-        ("screenshot", 30),
-        ("screen", 20),
-        ("logo", 18),
-        ("banner", 15),
-        ("cover", 15),
+        ("preview", SCORE_PREVIEW),
+        ("thumbnail", SCORE_THUMBNAIL),
+        ("screenshot", SCORE_SCREENSHOT),
+        ("screen", SCORE_SCREEN),
+        ("logo", SCORE_LOGO),
+        ("banner", SCORE_BANNER),
+        ("cover", SCORE_COVER),
     ]
     {
         if name.contains(needle)
@@ -117,7 +132,7 @@ fn image_name_score(path: &Path) -> u32
         "screenshot" | "screenshots" | "preview" | "previews" | "images" | "image"
     )
     {
-        score += 12;
+        score += SCORE_IMAGE_DIRECTORY;
     }
     return score;
 }
@@ -137,7 +152,7 @@ pub(crate) fn cache_thumbnail(
     {
         return Err(AppError::Usage(format!(
             "thumbnail for `{mod_id}` is larger than {} MiB",
-            MAX_THUMBNAIL_SOURCE_BYTES / (1024 * 1024)
+            MAX_THUMBNAIL_SOURCE_BYTES / BYTES_PER_MIB
         )));
     }
     let decoded = decode_image_bytes(bytes)?;
@@ -158,7 +173,7 @@ pub(crate) fn cache_thumbnail(
         .strip_prefix("sha256:")
         .unwrap_or(&hash)
         .chars()
-        .take(8)
+        .take(SHORT_HASH_CHARS)
         .collect::<String>();
     let relative = format!("cache/thumbnails/{}-{short}.png", safe_name(mod_id));
     let path = state_root.join(relative.replace('/', "\\"));
@@ -193,7 +208,7 @@ pub(crate) fn cache_thumbnail_from_file(
         return Err(AppError::Usage(format!(
             "thumbnail source {} is larger than {} MiB",
             source_path.display(),
-            MAX_THUMBNAIL_SOURCE_BYTES / (1024 * 1024)
+            MAX_THUMBNAIL_SOURCE_BYTES / BYTES_PER_MIB
         )));
     }
     let bytes = fs::read(source_path)
@@ -240,7 +255,7 @@ fn sha256_file_bytes(bytes: &[u8]) -> String
     let mut hasher = Sha256::new();
     hasher.update(bytes);
     let digest = hasher.finalize();
-    let mut hex = String::with_capacity(71);
+    let mut hex = String::with_capacity(SHA256_LABELED_HEX_BYTES);
     hex.push_str("sha256:");
     for byte in digest
     {
@@ -253,6 +268,11 @@ fn sha256_file_bytes(bytes: &[u8]) -> String
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the image under judgment is what these name.
+    const SAMPLE_IMAGE_EDGE: u32 = 64;
+    const SAMPLE_ALPHA: u8 = 32;
+    const SAMPLE_OPAQUE: u8 = 255;
 
     #[test]
     fn finds_a_conventional_preview_image()
@@ -275,7 +295,7 @@ mod tests
         let thumbnail = cache_thumbnail_from_file(&root, "mod one", &source, "package")
             .expect("cache thumbnail");
         assert!(thumbnail.file.starts_with("cache/thumbnails/"));
-        assert!(thumbnail.width <= 512 && thumbnail.height <= 512);
+        assert!(thumbnail.width <= MAX_THUMBNAIL_EDGE && thumbnail.height <= MAX_THUMBNAIL_EDGE);
         let decoded = decode_image_file(&thumbnail_path(&root, &thumbnail)).expect("decode");
         assert_eq!((decoded.width, decoded.height), (thumbnail.width, thumbnail.height));
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -293,8 +313,8 @@ mod tests
 
     fn write_tiny_png(path: &Path)
     {
-        let image = image::RgbaImage::from_fn(64, 64, |x, y| {
-            image::Rgba([x as u8, y as u8, 32, 255])
+        let image = image::RgbaImage::from_fn(SAMPLE_IMAGE_EDGE, SAMPLE_IMAGE_EDGE, |x, y| {
+            image::Rgba([x as u8, y as u8, SAMPLE_ALPHA, SAMPLE_OPAQUE])
         });
         image.save_with_format(path, ImageFormat::Png).expect("write png");
     }
