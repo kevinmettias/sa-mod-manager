@@ -1593,10 +1593,10 @@ fn captured_diff(
     )
     .ok()
     .map(|diff| SaveSessionDiff {
-        added: diff.added_files,
-        removed: diff.removed_files,
-        changed: diff.changed_files,
-        unchanged: diff.unchanged_files,
+        added: diff.files.added,
+        removed: diff.files.removed,
+        changed: diff.files.changed,
+        unchanged: diff.files.unchanged,
         from_save: diff.from_save,
         to_save: diff.to_save,
     });

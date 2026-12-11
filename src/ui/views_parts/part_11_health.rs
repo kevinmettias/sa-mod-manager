@@ -771,10 +771,10 @@ impl SanAndreasModUi
                         "{} → {}: +{} -{} ~{} ({} unchanged)",
                         diff.from,
                         diff.to,
-                        diff.added_files,
-                        diff.removed_files,
-                        diff.changed_files,
-                        diff.unchanged_files
+                        diff.files.added,
+                        diff.files.removed,
+                        diff.files.changed,
+                        diff.files.unchanged
                     ));
                     if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
                     {

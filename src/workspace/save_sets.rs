@@ -1523,6 +1523,15 @@ pub(crate) struct SaveRootDiff
     pub(crate) unchanged: usize,
 }
 
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct SaveDiffCounts
+{
+    pub(crate) added: usize,
+    pub(crate) removed: usize,
+    pub(crate) changed: usize,
+    pub(crate) unchanged: usize,
+}
+
 /// What changed between two save revisions. Purely manifest-based: it does not
 /// read save files or objects, and it works for imported runtime snapshots.
 #[derive(Clone, Debug, Serialize)]
@@ -1537,10 +1546,8 @@ pub(crate) struct SaveSetDiff
     pub(crate) from_save: Option<SaveMetadata>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) to_save: Option<SaveMetadata>,
-    pub(crate) added_files: usize,
-    pub(crate) removed_files: usize,
-    pub(crate) changed_files: usize,
-    pub(crate) unchanged_files: usize,
+    #[serde(flatten)]
+    pub(crate) files: SaveDiffCounts,
 }
 
 /// Pair the roots of two revisions by label when both sides have complete,
@@ -1666,10 +1673,12 @@ pub(crate) fn diff_save_revisions(
         roots,
         from_save: from.save_metadata.clone(),
         to_save: to.save_metadata.clone(),
-        added_files,
-        removed_files,
-        changed_files,
-        unchanged_files,
+        files: SaveDiffCounts {
+            added: added_files,
+            removed: removed_files,
+            changed: changed_files,
+            unchanged: unchanged_files,
+        },
     });
 }
 
@@ -3034,10 +3043,10 @@ mod tests
             capture_save_set(&root, "main", &roots, "second attempt", "session", true)
                 .expect("capture");
         let diff = diff_save_revisions(&root, "main", &first, &second.id).expect("diff");
-        assert_eq!(diff.added_files, 1);
-        assert_eq!(diff.removed_files, 1);
-        assert_eq!(diff.changed_files, 1);
-        assert_eq!(diff.unchanged_files, 0);
+        assert_eq!(diff.files.added, 1);
+        assert_eq!(diff.files.removed, 1);
+        assert_eq!(diff.files.changed, 1);
+        assert_eq!(diff.files.unchanged, 0);
         let root_diff = &diff.roots[0];
         assert_eq!(root_diff.label, "saves");
         assert_eq!(root_diff.added[0].path, "GTASAsf3.b");
@@ -3049,8 +3058,8 @@ mod tests
         );
 
         let same = diff_save_revisions(&root, "main", &second.id, &second.id).expect("self diff");
-        assert_eq!(same.added_files + same.removed_files + same.changed_files, 0);
-        assert_eq!(same.unchanged_files, 2);
+        assert_eq!(same.files.added + same.files.removed + same.files.changed, 0);
+        assert_eq!(same.files.unchanged, 2);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
