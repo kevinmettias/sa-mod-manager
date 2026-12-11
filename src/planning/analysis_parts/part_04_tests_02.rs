@@ -323,18 +323,54 @@
         assert_eq!(report.readme_instructions.len(), 1);
         let instruction = &report.readme_instructions[0];
         assert_eq!(instruction.source.as_deref(), Some("models"));
+        // The analysis names the mod's own gta3.img; the plan resolves it to
+        // the mod's ModLoader folder (the one every other root of it uses).
         assert_eq!(
             instruction.target.as_deref(),
-            Some("modloader/vehicle/gta3.img")
+            Some(crate::planning::PACKAGE_GTA3_IMG_TARGET)
         );
         assert!(instruction.confidence >= REVIEW_CONFIDENCE_ASSERTION);
         assert_eq!(plan.operations.len(), 1);
         assert_eq!(plan.operations[0].source_root, "models");
         assert_eq!(
             plan.operations[0].target_root,
-            root.join("modloader").join("vehicle").join("gta3.img")
+            root.join("modloader")
+                .join(crate::settings::modloader_folder_name(&plan.package_id))
+                .join("gta3.img")
         );
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_readme_gta3_img_copy_lands_in_the_mods_own_loader_folder()
+    {
+        // The target was fixed at analysis time from the analysed path's
+        // name. Re-analysing the library copy (an option change, a nested
+        // archive) names it `source`, so every such mod shared one
+        // modloader/source/gta3.img, apart from its own ModLoader folder.
+        let root = test_root("readme_gta3_library_copy");
+        let package = root.join("source");
+        fs::create_dir_all(package.join("models")).expect("create fixture");
+        fs::write(package.join("README.txt"), "Copy the files into gta3.img.").expect("write fixture");
+        fs::write(package.join("models").join("infernus.dff"), b"model").expect("write fixture");
+        fs::write(package.join("models").join("infernus.txd"), b"texture").expect("write fixture");
+        let report = analyze_package(&package, &root).expect("analyze");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+
+        let plan = build_install_plan_with_id(&report, &options, Some("vehicle"));
+
+        let loader = root
+            .join("modloader")
+            .join(crate::settings::modloader_folder_name("vehicle"));
+        assert_eq!(plan.operations.len(), 1, "{:#?}", describe(&plan));
+        assert_eq!(plan.operations[0].target_root, loader.join("gta3.img"));
+        remove_directory_if_exists(&root).expect("remove fixture");
     }
 
     #[test]

@@ -333,6 +333,18 @@
         // check the manual editor uses, so accept and edit stay consistent.
         let escaping = readme_copy_install_root(ReadmeCopyInstallRoot { source: "../../evil", target: "CLEO", package_id: "gravity_fix" });
         assert!(validate_install_root(&escaping).is_err());
+        // "Copy the files into gta3.img" goes into the mod's own ModLoader
+        // folder; it was classed as game-root content and installed at `.`.
+        let img = readme_copy_install_root(ReadmeCopyInstallRoot {
+            source: "models",
+            target: crate::planning::PACKAGE_GTA3_IMG_TARGET,
+            package_id: "vehicle",
+        });
+        assert_eq!(
+            img.target,
+            format!("modloader/{}/gta3.img", crate::settings::modloader_folder_name("vehicle"))
+        );
+        assert_eq!(img.kind, "modloader");
     }
 
     fn test_root(name: &str) -> PathBuf

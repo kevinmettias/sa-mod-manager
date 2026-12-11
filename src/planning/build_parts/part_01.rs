@@ -346,7 +346,16 @@ fn should_push_readme_operation(
                 // Canonical loader words resolve through the adapter so a bare
                 // "modloader" lands in the manager's own package folder, the
                 // same target the detector candidates use.
-                target_root_for(&target_kind, &context.options.game_root, context.package_id)
+                let root =
+                    target_root_for(&target_kind, &context.options.game_root, context.package_id);
+                if is_package_gta3_img_target(&target)
+                {
+                    root.join("gta3.img")
+                }
+                else
+                {
+                    root
+                }
             }
             else
             {
@@ -1420,9 +1429,18 @@ pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> Mo
     let target = request.target;
     let package_id = request.package_id;
     let kind = readme_target_kind(target);
+    let template = target_template(&kind, package_id);
+    let target = if is_package_gta3_img_target(target)
+    {
+        format!("{template}/gta3.img")
+    }
+    else
+    {
+        template
+    };
     return ModInstallRootJson {
         source: normalize_path(source),
-        target: target_template(&kind, package_id),
+        target,
         kind: kind.to_string(),
         enabled: true,
         optional: false,
@@ -1476,8 +1494,23 @@ fn include_names_source(includes: &BTreeSet<String>, source: &str) -> bool
     });
 }
 
+/// A readme target meaning "the gta3.img folder inside this mod's own
+/// ModLoader folder". Analysis cannot name that folder (it may be reading a
+/// library copy, and the mod's id is decided at plan time), so the plan
+/// resolves the token like the other canonical target words.
+pub(crate) const PACKAGE_GTA3_IMG_TARGET: &str = "modloader/gta3.img";
+
+fn is_package_gta3_img_target(target: &str) -> bool
+{
+    return normalize_path(target).eq_ignore_ascii_case(PACKAGE_GTA3_IMG_TARGET);
+}
+
 fn readme_target_kind(target: &str) -> TargetKind
 {
+    if is_package_gta3_img_target(target)
+    {
+        return TargetKind::ModLoader;
+    }
     return match normalize_path(target).to_ascii_lowercase().as_str()
     {
         "cleo" => TargetKind::Cleo,
@@ -1496,6 +1529,10 @@ fn readme_target_kind(target: &str) -> TargetKind
 /// they resolve through the adapter's placement strategy.
 fn is_canonical_readme_target(target: &str) -> bool
 {
+    if is_package_gta3_img_target(target)
+    {
+        return true;
+    }
     return matches!(
         normalize_path(target).to_ascii_lowercase().as_str(),
         "cleo"

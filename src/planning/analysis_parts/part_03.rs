@@ -287,16 +287,13 @@ struct SourceCandidateLine<'a>
 fn infer_target_from_line(
     line: &str,
     source: Option<&str>,
-    report: &PackageReport,
     game_root_aliases: &[String],
 ) -> Option<String>
 {
     if has_gta3_img_mention(line)
     {
-        return Some(format!(
-            "modloader/{}/gta3.img",
-            safe_name(&package_id(&report.package))
-        ));
+        // The mod's own ModLoader folder is decided by the plan, not here.
+        return Some(crate::planning::PACKAGE_GTA3_IMG_TARGET.to_string());
     }
     if has_cleo_mention(line)
     {

@@ -27,8 +27,8 @@ pub(crate) use analysis::{
 };
 pub(crate) use apply::apply_install_plan_with_overrides;
 pub(crate) use build::{
-    ReadmeCopyInstallRoot, build_install_plan, build_install_plan_with_id,
-    readme_copy_install_root, sort_operations_for_apply,
+    PACKAGE_GTA3_IMG_TARGET, ReadmeCopyInstallRoot, build_install_plan,
+    build_install_plan_with_id, readme_copy_install_root, sort_operations_for_apply,
 };
 pub(crate) use content::{
     ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModLoaderLogSummary,

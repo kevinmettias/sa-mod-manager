@@ -1063,7 +1063,6 @@ fn readme_instruction_from_line(
             infer_target_from_line(
                 &evidence_context,
                 source.as_deref(),
-                report,
                 inputs.game_root_aliases,
             )
             .map(|target| {
