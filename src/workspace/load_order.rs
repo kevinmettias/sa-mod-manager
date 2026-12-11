@@ -1576,7 +1576,7 @@ mod tests
         )
         .expect("write separators");
         let path = root.join("modlist.txt");
-        export_profile_order(&root, "export-sep", &path, true).expect("export MO2 list");
+        export_profile_order(&root, "export-sep", &path, ExternalOrderFormat::Mo2).expect("export MO2 list");
         assert_eq!(
             fs::read_to_string(&path).expect("read list"),
             "+high\r\n+Graphics_separator\r\n+low"
@@ -1651,7 +1651,12 @@ mod tests
         write_profile_json(&game_root, &profile).expect("write fixture profile");
 
         let mo2_path = game_root.join("modlist.txt");
-        let report = export_profile_order(&game_root, "export", &mo2_path, true)
+        let report = export_profile_order(
+            &game_root,
+            "export",
+            &mo2_path,
+            ExternalOrderFormat::Mo2,
+        )
             .expect("export MO2 list");
         assert_eq!(report.format, "mo2");
         assert_eq!(report.enabled, SAMPLE_TWO as usize);
@@ -1662,7 +1667,12 @@ mod tests
         );
 
         let plugins_path = game_root.join("plugins.txt");
-        export_profile_order(&game_root, "export", &plugins_path, false)
+        export_profile_order(
+            &game_root,
+            "export",
+            &plugins_path,
+            ExternalOrderFormat::Plain,
+        )
             .expect("export plugin list");
         assert_eq!(
             fs::read_to_string(&plugins_path).expect("read plugin list"),

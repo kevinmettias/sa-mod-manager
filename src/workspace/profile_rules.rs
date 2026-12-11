@@ -123,15 +123,32 @@ pub(crate) fn persist_loot_rules(
     return Ok(added);
 }
 
+/// Whether an order-rule update first removes every stored rule.
+#[derive(Clone, Copy)]
+pub(crate) enum RuleClear
+{
+    Clear,
+    Keep,
+}
+
+impl RuleClear
+{
+    fn clears(self) -> bool
+    {
+        return matches!(self, RuleClear::Clear);
+    }
+}
+
 /// Add to (or clear) the profile's scoped ordering rules and return the
 /// stored set. Duplicate rules are kept once, case-insensitively.
 pub(crate) fn update_profile_order_rules(
     game_root: &Path,
     profile_name: &str,
-    clear: bool,
+    clear: RuleClear,
     additions: &[(String, String)],
 ) -> Result<Vec<ProfileOrderRule>, AppError>
 {
+    let clear = clear.clears();
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
     if clear
     {

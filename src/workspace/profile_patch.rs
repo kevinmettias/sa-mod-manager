@@ -216,6 +216,22 @@ pub(crate) fn export_profile_patches(
     return Ok(patches.len());
 }
 
+/// Whether an imported patch document replaces the profile's patch map.
+#[derive(Clone, Copy)]
+pub(crate) enum PatchMerge
+{
+    Merge,
+    Replace,
+}
+
+impl PatchMerge
+{
+    fn replaces(self) -> bool
+    {
+        return matches!(self, PatchMerge::Replace);
+    }
+}
+
 /// Import a portable patch file into a profile. The default merges: every
 /// imported target's operations are appended to whatever the profile already
 /// has. `replace` swaps the profile's whole patch map for the file's.
@@ -223,7 +239,7 @@ pub(crate) fn import_profile_patches(
     game_root: &Path,
     profile_name: &str,
     path: &Path,
-    replace: bool,
+    replace: PatchMerge,
 ) -> Result<usize, AppError>
 {
     let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
@@ -250,9 +266,10 @@ pub(crate) fn merge_patch_document(
     game_root: &Path,
     profile_name: &str,
     document: &serde_json::Value,
-    replace: bool,
+    replace: PatchMerge,
 ) -> Result<usize, AppError>
 {
+    let replace = replace.replaces();
     let Some(raw) = document.get("patches").and_then(serde_json::Value::as_object) else {
         return Err(AppError::Usage(
             "patch document has no `patches` object".to_string(),
@@ -532,7 +549,7 @@ armor=100
             1
         );
         assert_eq!(
-            import_profile_patches(&root, "copy", &file, false).expect("import"),
+            import_profile_patches(&root, "copy", &file, PatchMerge::Merge).expect("import"),
             1
         );
         let imported = list_profile_patches(&root, "copy").expect("list");
@@ -544,7 +561,7 @@ armor=100
         );
 
         // The default merges (appends), and --replace swaps the map.
-        import_profile_patches(&root, "copy", &file, false).expect("merge");
+        import_profile_patches(&root, "copy", &file, PatchMerge::Merge).expect("merge");
         let merged = list_profile_patches(&root, "copy").expect("list");
         assert_eq!(
             merged["data/settings.ini"]
@@ -552,7 +569,7 @@ armor=100
                 .map(Vec::len),
             Some(SAMPLE_PATCH_COUNT)
         );
-        import_profile_patches(&root, "copy", &file, true).expect("replace");
+        import_profile_patches(&root, "copy", &file, PatchMerge::Replace).expect("replace");
         let replaced = list_profile_patches(&root, "copy").expect("list");
         assert_eq!(
             replaced["data/settings.ini"]
@@ -574,7 +591,7 @@ armor=100
             }
         });
         assert_eq!(
-            merge_patch_document(&root, "stress", &document, false).expect("merge"),
+            merge_patch_document(&root, "stress", &document, PatchMerge::Merge).expect("merge"),
             1
         );
         let listed = list_profile_patches(&root, "stress").expect("list");
@@ -584,7 +601,7 @@ armor=100
         let bad = serde_json::json!({
             "patches": {"data/x.ini": [{"op": "explode"}]}
         });
-        assert!(merge_patch_document(&root, "stress", &bad, false).is_err());
+        assert!(merge_patch_document(&root, "stress", &bad, PatchMerge::Merge).is_err());
         let listed = list_profile_patches(&root, "stress").expect("list");
         assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -602,7 +619,7 @@ armor=100
             "patches": {"../x.ini": [{"op": "set-key", "key": "a", "value": "1"}]}
         });
         assert!(
-            merge_patch_document(&root, "stress", &escaping, false).is_err(),
+            merge_patch_document(&root, "stress", &escaping, PatchMerge::Merge).is_err(),
             "a target outside the game folder is refused"
         );
 
@@ -612,7 +629,7 @@ armor=100
                 "data/x.ini": [{"op": "set-key", "key": "b", "value": "2"}]
             }
         });
-        merge_patch_document(&root, "stress", &backslashed, false).expect("merge");
+        merge_patch_document(&root, "stress", &backslashed, PatchMerge::Merge).expect("merge");
         let listed = list_profile_patches(&root, "stress").expect("list");
         let targets: Vec<&String> = listed.keys().collect();
         assert_eq!(targets, vec!["data/x.ini"], "one normalized target");

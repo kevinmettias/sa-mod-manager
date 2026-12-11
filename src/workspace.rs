@@ -103,7 +103,8 @@ mod support_bundle;
 mod trash;
 mod wrap;
 
-pub(crate) use adopt::{AdoptReport, apply_adopt, collect_adopt_report};
+pub(crate) use adopt::{
+    AdoptReport, ProfileMerge, apply_adopt, collect_adopt_report};
 pub(crate) use asset_inspect::{
     extract_img_entry, inspect_img_archive, remove_img_entry, replace_img_entry,
     verify_img_archive,
@@ -115,14 +116,14 @@ pub(crate) use emulator::{
     read_emulator_profiles, register_emulator,
 };
 pub(crate) use profile_patch::{
-    AddProfilePatch, PatchPreview, add_profile_patch, clear_profile_patches,
+    AddProfilePatch, PatchMerge, PatchPreview, add_profile_patch, clear_profile_patches,
     export_profile_patches, import_profile_patches, list_profile_patches, merge_patch_document,
     preview_profile_patch,
 };
 pub(crate) use external_order::{
-    ImportOrderOptions, export_profile_order, import_list_format, import_profile_order,
+    ExternalOrderFormat, ImportOrderOptions, export_profile_order, import_profile_order,
 };
-pub(crate) use profile_rules::update_profile_order_rules;
+pub(crate) use profile_rules::{RuleClear, update_profile_order_rules};
 pub(crate) use load_order::{
     ConstraintReport, MatchableMod, OrderedMod, apply_load_order, import_loot_order, match_mods,
     matchable_for, plan_load_order,
@@ -169,7 +170,7 @@ pub(crate) use compat::{
     losing_differences_for_mod, single_value_patch_document, clear_step_choice,
     apply_step_suggestions, suggest_step_choices,
     set_step_choice, ConflictDifferenceReport, ManualStepTarget,
-    ManualStepTargetReport, ProviderDifference, explain_target_with_diff,
+    DifferenceDetail, ManualStepTargetReport, ProviderDifference, explain_target_with_diff,
     patch_template_for_target, pick_effective_winner, profile_winner_map,
     protected_target_kind, documentation_target, is_config_conflict_target,
 };

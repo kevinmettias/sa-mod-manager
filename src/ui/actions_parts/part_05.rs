@@ -2896,7 +2896,26 @@ impl SanAndreasModUi
         let activate = self.inputs.adopt_activate;
         let merge = self.inputs.adopt_merge;
         let result = acquire_run_lock(&game_root)
-            .and_then(|_lock| apply_adopt(&game_root, &name, activate, merge));
+            .and_then(|_lock| apply_adopt(
+                &game_root,
+                &name,
+                if activate
+                {
+                    Activation::Activate
+                }
+                else
+                {
+                    Activation::LeaveInactive
+                },
+                if merge
+                {
+                    ProfileMerge::Merge
+                }
+                else
+                {
+                    ProfileMerge::RefuseExisting
+                },
+            ));
         match result
         {
             Ok(result) => {

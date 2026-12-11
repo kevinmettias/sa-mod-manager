@@ -3221,7 +3221,19 @@ fn handle_option_command(arguments: Vec<String>) -> Result<(), AppError>
     let state = cursor.required("on or off")?;
     let enabled = parse_on_off(&state)?;
     let game_root = game_root_from_cli_arguments(cursor)?;
-    let report: OptionSelectionReport = set_mod_option(&game_root, &mod_id, &option, enabled)?;
+    let report: OptionSelectionReport = set_mod_option(
+        &game_root,
+        &mod_id,
+        &option,
+        if enabled
+        {
+            ProfileModActivation::Enabled
+        }
+        else
+        {
+            ProfileModActivation::Disabled
+        },
+    )?;
     let state = if report.enabled { "selected" } else { "cleared" };
     let selected = if report.included_options.is_empty()
     {

@@ -1,5 +1,5 @@
 use crate::prelude::{
-    AppError, BTreeSet, CommandOptions, Path, analyze_package, build_install_plan_with_id, normalize_path,
+    AppError, BTreeSet, CommandOptions, Path, ProfileModActivation, RootRefresh, analyze_package, build_install_plan_with_id, normalize_path,
     read_active_profile, read_mod_config_json, safe_name, state_directory,
     write_mod_config_json_with_source_mode,
 };
@@ -60,9 +60,10 @@ pub(crate) fn set_mod_option(
     game_root: &Path,
     mod_id: &str,
     option: &str,
-    enabled: bool,
+    enabled: ProfileModActivation,
 ) -> Result<OptionSelectionReport, AppError>
 {
+    let enabled = enabled.is_enabled();
     let mod_id = safe_name(mod_id);
     let config_path = state_directory(game_root)
         .join("mods")
@@ -137,7 +138,7 @@ pub(crate) fn set_mod_option(
     {
         reject_conflicting_selection(&mod_id, &normalized_option, &report, &plan)?;
     }
-    write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), false)?;
+    write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), RootRefresh::Keep)?;
     let updated = read_mod_config_json(&config_path)?;
     return Ok(OptionSelectionReport {
         mod_id,
@@ -199,7 +200,7 @@ mod tests
         )
         .expect("import under another id");
 
-        set_mod_option(&game_root, "enb", "AsiVersion", true).expect("select option");
+        set_mod_option(&game_root, "enb", "AsiVersion", ProfileModActivation::Enabled).expect("select option");
 
         let mods = state_directory(&game_root).join("mods");
         let config = read_mod_config_json(&mods.join("enb").join("mod.json")).expect("read config");
@@ -264,8 +265,8 @@ mod tests
         };
         assert!(installs_asi(&read_mod_config_json(&config_path).expect("read config")));
 
-        set_mod_option(&game_root, "enb", "AsiVersion", true).expect("select it again");
-        set_mod_option(&game_root, "enb", "AsiVersion", false).expect("turn it off");
+        set_mod_option(&game_root, "enb", "AsiVersion", ProfileModActivation::Enabled).expect("select it again");
+        set_mod_option(&game_root, "enb", "AsiVersion", ProfileModActivation::Disabled).expect("turn it off");
 
         let config = read_mod_config_json(&config_path).expect("read config");
         assert!(config.included_options.is_empty(), "{:?}", config.included_options);

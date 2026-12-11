@@ -672,6 +672,22 @@ fn local_package_configs(game_root: &Path) -> BTreeMap<String, PathBuf>
     return map;
 }
 
+/// Whether adoption adds to an existing profile or refuses to reuse it.
+#[derive(Clone, Copy)]
+pub(crate) enum ProfileMerge
+{
+    Merge,
+    RefuseExisting,
+}
+
+impl ProfileMerge
+{
+    fn merges(self) -> bool
+    {
+        return matches!(self, ProfileMerge::Merge);
+    }
+}
+
 /// Create a profile that mirrors the installed `modloader/` folders without
 /// copying files. Matched manager mods are referenced; unmatched folders get a
 /// local-package manifest whose `source_root` is the live game folder, so a run
@@ -679,10 +695,12 @@ fn local_package_configs(game_root: &Path) -> BTreeMap<String, PathBuf>
 pub(crate) fn apply_adopt(
     game_root: &Path,
     profile_name: &str,
-    activate: bool,
-    merge: bool,
+    activate: Activation,
+    merge: ProfileMerge,
 ) -> Result<AdoptApply, AppError>
 {
+    let activate = activate.is_active();
+    let merge = merge.merges();
     let report = collect_adopt_report(game_root)?;
     if report.candidates.is_empty()
     {
@@ -712,6 +730,14 @@ pub(crate) fn apply_adopt(
     let state = state_directory(game_root);
     let local_configs = local_package_configs(game_root);
     let identity = adapter_uses_identity_roots(game_root);
+    let roots = if identity
+    {
+        AdoptRoots::Identity
+    }
+    else
+    {
+        AdoptRoots::ModLoader
+    };
     let mut entries = existing_profile
         .as_ref()
         .map(|profile| profile.mods.clone())
@@ -737,7 +763,7 @@ pub(crate) fn apply_adopt(
                 // Give this profile an identity-root override instead of a
                 // silent skip; the mod's own config is never changed.
                 let overrides =
-                    identity_root_overrides(&path, &live_folder(candidate, identity))?;
+                    identity_root_overrides(&path, &live_folder(candidate, roots))?;
                 if overrides.is_empty()
                 {
                     skipped_existing += 1;
@@ -804,7 +830,7 @@ pub(crate) fn apply_adopt(
         if !is_local
         {
             for (source, target) in
-                identity_root_overrides(&config_path, &live_folder(candidate, identity))?
+                identity_root_overrides(&config_path, &live_folder(candidate, roots))?
             {
                 identity_roots += 1;
                 root_overrides.insert(
@@ -855,11 +881,28 @@ struct LocalPackageRoot
     kind: &'static str,
 }
 
+/// Whether an adapter points adopted roots at the live folders themselves.
+#[derive(Clone, Copy)]
+enum AdoptRoots
+{
+    Identity,
+    ModLoader,
+}
+
+impl AdoptRoots
+{
+    fn is_identity(self) -> bool
+    {
+        return matches!(self, AdoptRoots::Identity);
+    }
+}
+
 /// Where an adopted live folder should materialize. It is an identity root (the
 /// source already is the destination), so a run skips identical files instead
 /// of copying them.
-fn local_package_root(candidate: &AdoptCandidate, identity: bool) -> LocalPackageRoot
+fn local_package_root(candidate: &AdoptCandidate, roots: AdoptRoots) -> LocalPackageRoot
 {
+    let identity = roots.is_identity();
     let kind = if !identity
     {
         "modloader"
@@ -873,14 +916,15 @@ fn local_package_root(candidate: &AdoptCandidate, identity: bool) -> LocalPackag
             _ => "direct_managed",
         }
     };
-    return LocalPackageRoot { target: live_folder(candidate, identity), kind };
+    return LocalPackageRoot { target: live_folder(candidate, roots), kind };
 }
 
 /// The game-relative folder an adoption candidate lives in. Identity adapters
 /// list game-relative folders (`plugins`, `Mods/<name>`); SA lists the names of
 /// folders under `modloader/`.
-fn live_folder(candidate: &AdoptCandidate, identity: bool) -> String
+fn live_folder(candidate: &AdoptCandidate, roots: AdoptRoots) -> String
 {
+    let identity = roots.is_identity();
     if identity
     {
         return candidate.folder.clone();
@@ -932,7 +976,15 @@ fn create_local_package(
     let config_dir = state.join("mods").join(&id);
     fs::create_dir_all(&config_dir)?;
     let identity = adapter_uses_identity_roots(game_root);
-    let package_root = local_package_root(candidate, identity);
+    let roots = if identity
+    {
+        AdoptRoots::Identity
+    }
+    else
+    {
+        AdoptRoots::ModLoader
+    };
+    let package_root = local_package_root(candidate, roots);
     let target = package_root.target;
     let kind = package_root.kind;
     // "modloader-folder" is an SA shape; an adopted GTA folder is a mixed tree.
@@ -1011,7 +1063,7 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
         ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
 
-        apply_adopt(&game_root, "adopted-iv", false, false).expect("adopt applies");
+        apply_adopt(&game_root, "adopted-iv", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt applies");
 
         let profile = read_profile_json(
             &state_directory(&game_root)
@@ -1112,7 +1164,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let result = apply_adopt(&game_root, "adopted", false, false).expect("apply adopt");
+        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("apply adopt");
         assert_eq!(result.matched, 1);
         assert_eq!(result.local, 1);
         let profile = read_profile_json(
@@ -1132,7 +1184,7 @@ mod tests
             .is_file());
 
         // An existing profile is only reused with merge, and merge is idempotent.
-        let refused = apply_adopt(&game_root, "adopted", false, false)
+        let refused = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting)
             .expect_err("existing profile is refused without merge");
         assert!(refused.to_string().contains("--merge"));
 
@@ -1146,7 +1198,7 @@ mod tests
             b"x",
         )
         .expect("write fixture");
-        let merged = apply_adopt(&game_root, "adopted", false, true).expect("merge");
+        let merged = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).expect("merge");
         assert_eq!(merged.skipped_existing, SAMPLE_TWO);
         assert_eq!(merged.local, 1);
         let profile = read_profile_json(
@@ -1158,7 +1210,7 @@ mod tests
         .expect("read merged profile");
         assert_eq!(profile.mods.len(), SAMPLE_THREE);
 
-        let again = apply_adopt(&game_root, "adopted", false, true).expect("merge again");
+        let again = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).expect("merge again");
         assert_eq!(again.local, 0);
         assert_eq!(again.matched, 0);
         assert_eq!(again.skipped_existing, SAMPLE_THREE);
@@ -1198,7 +1250,7 @@ mod tests
         }
         let profile_path = state_directory(&game_root).join("profiles").join("adopted.json");
 
-        let result = apply_adopt(&game_root, "adopted", false, false).expect("adopt");
+        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt");
 
         assert_eq!(result.matched, 1);
         assert_eq!(result.local, SAMPLE_TWO);
@@ -1210,7 +1262,7 @@ mod tests
         fs::create_dir_all(game_root.join("modloader").join("SkyGfx_HD")).expect("create fixture");
         fs::write(game_root.join("modloader").join("SkyGfx_HD").join("file.dff"), b"x")
             .expect("write fixture");
-        let merged = apply_adopt(&game_root, "adopted", false, true).expect("merge");
+        let merged = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).expect("merge");
 
         assert_eq!(merged.local, 1);
         let profile = read_profile_json(&profile_path).expect("read profile");
@@ -1248,7 +1300,7 @@ mod tests
         )
         .expect("write fixture");
 
-        apply_adopt(&game_root, "adopted", false, false).expect("adopt");
+        apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt");
 
         let profile = read_profile_json(
             &state_directory(&game_root).join("profiles").join("adopted.json"),
@@ -1290,7 +1342,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let result = apply_adopt(&game_root, "adopted", false, false).expect("adopt");
+        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt");
 
         assert_eq!(result.matched, 1);
         let profile = read_profile_json(
@@ -1323,7 +1375,7 @@ mod tests
         {
             let game_root = saints_row_fixture(label, executable);
 
-            let result = apply_adopt(&game_root, "adopted", false, false).expect("adopt");
+            let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt");
 
             assert_eq!(result.local, 1, "{executable}");
             let profile = read_profile_json(
@@ -1360,7 +1412,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let result = apply_adopt(&game_root, "adopted", false, false).expect("apply adopt");
+        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("apply adopt");
         assert_eq!(result.matched, 1);
         assert_eq!(result.identity_roots, 1);
         let profile = read_profile_json(
@@ -1388,7 +1440,7 @@ mod tests
             .expect("read mod config");
         assert_eq!(config.install_roots[0].target, ".");
 
-        let again = apply_adopt(&game_root, "adopted", false, true).expect("merge again");
+        let again = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).expect("merge again");
         assert_eq!(again.identity_roots, 0, "re-applying is idempotent");
         assert_eq!(again.skipped_existing, 1);
         fs::remove_dir_all(&game_root).expect("remove fixture");

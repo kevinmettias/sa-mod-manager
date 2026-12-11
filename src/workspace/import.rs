@@ -599,7 +599,19 @@ fn import_package_with_options_as_inner(
             plan: &plan,
             source_root: &source_root,
         })?;
-        write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
+        write_mod_config_json_with_source_mode(
+            &report,
+            &plan,
+            Some(&source_root),
+            if refresh_roots
+            {
+                RootRefresh::Refresh
+            }
+            else
+            {
+                RootRefresh::Keep
+            },
+        )?;
         return Ok((report, plan));
     })();
     let (report, plan) = match finished

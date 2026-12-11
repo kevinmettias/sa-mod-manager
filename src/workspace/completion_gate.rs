@@ -796,15 +796,19 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
     });
 }
 
-/// The environment's isolation and reproducibility facts, when the profile
-/// uses the environment engine. Native/VFS profiles do not need an environment.
-fn environment_gate_status(
+/// The isolation and recipe facts the environment gate judges.
+struct EnvironmentGateFacts
+{
     isolated: bool,
     stale: bool,
     has_recipe: bool,
-) -> GateStatus
+}
+
+/// The environment's isolation and reproducibility facts, when the profile
+/// uses the environment engine. Native/VFS profiles do not need an environment.
+fn environment_gate_status(facts: EnvironmentGateFacts) -> GateStatus
 {
-    if !isolated || stale || !has_recipe
+    if !facts.isolated || facts.stale || !facts.has_recipe
     {
         return GateStatus::Attention;
     }
@@ -883,11 +887,11 @@ fn collect_environment_item(
     {
         notes.push("no recipe digest (older build; rebuild to record one)");
     }
-    let gate_status = environment_gate_status(
-        !status.stale && status.write_isolated,
-        status.stale,
-        !recipe.is_empty(),
-    );
+    let gate_status = environment_gate_status(EnvironmentGateFacts {
+        isolated: !status.stale && status.write_isolated,
+        stale: status.stale,
+        has_recipe: !recipe.is_empty(),
+    });
     items.push(GateItem {
         id: "environment".to_string(),
         title: "Isolated environment is reproducible".to_string(),
@@ -1111,14 +1115,22 @@ struct SavePolicyStatus
     note: &'static str,
 }
 
+/// The install and save-root facts the save policy gate judges.
+struct SaveRootFacts
+{
+    adapter_present: bool,
+    has_save_root: bool,
+}
+
 /// A policy alone does not protect anything: with a supported install the
 /// adapter must resolve the save folder the snapshots are taken from.
 fn save_policy_status(
     mode: crate::prelude::SaveBackupMode,
-    adapter_present: bool,
-    has_save_root: bool,
+    facts: SaveRootFacts,
 ) -> SavePolicyStatus
 {
+    let adapter_present = facts.adapter_present;
+    let has_save_root = facts.has_save_root;
     if mode == crate::prelude::SaveBackupMode::Off
     {
         return SavePolicyStatus { status: GateStatus::Attention, note: "; backups are disabled" };
@@ -1150,7 +1162,13 @@ fn collect_save_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateI
     // save folder the snapshots are taken from.
     let adapter_present = crate::prelude::discover_install_at(game_root).is_some();
     let save_root = policy.save_root.as_ref();
-    let save_status = save_policy_status(policy.mode, adapter_present, save_root.is_some());
+    let save_status = save_policy_status(
+        policy.mode,
+        SaveRootFacts {
+            adapter_present,
+            has_save_root: save_root.is_some(),
+        },
+    );
     let status = save_status.status;
     let note = save_status.note;
     let mut evidence = Vec::new();
@@ -1717,21 +1735,21 @@ mod tests
     {
         use crate::prelude::SaveBackupMode;
         assert_eq!(
-            save_policy_status(SaveBackupMode::Snapshot, true, true).status,
+            save_policy_status(SaveBackupMode::Snapshot, SaveRootFacts { adapter_present: true, has_save_root: true }).status,
             GateStatus::Ok
         );
-        let save_status = save_policy_status(SaveBackupMode::Snapshot, true, false);
+        let save_status = save_policy_status(SaveBackupMode::Snapshot, SaveRootFacts { adapter_present: true, has_save_root: false });
         let status = save_status.status;
         let note = save_status.note;
         assert_eq!(status, GateStatus::Attention);
         assert!(note.contains("no save root"), "{note}");
         assert_eq!(
-            save_policy_status(SaveBackupMode::Snapshot, false, false).status,
+            save_policy_status(SaveBackupMode::Snapshot, SaveRootFacts { adapter_present: false, has_save_root: false }).status,
             GateStatus::Ok,
             "without a supported game there is no save folder to protect"
         );
         assert_eq!(
-            save_policy_status(SaveBackupMode::Off, true, true).status,
+            save_policy_status(SaveBackupMode::Off, SaveRootFacts { adapter_present: true, has_save_root: true }).status,
             GateStatus::Attention
         );
     }
@@ -1812,21 +1830,21 @@ mod tests
     fn environment_gate_requires_isolation_freshness_and_a_recipe()
     {
         assert_eq!(
-            environment_gate_status(true, false, true),
+            environment_gate_status(EnvironmentGateFacts { isolated: true, stale: false, has_recipe: true }),
             GateStatus::Ok
         );
         assert_eq!(
-            environment_gate_status(false, false, true),
+            environment_gate_status(EnvironmentGateFacts { isolated: false, stale: false, has_recipe: true }),
             GateStatus::Attention,
             "hardlinked storage is not a write barrier"
         );
         assert_eq!(
-            environment_gate_status(true, true, true),
+            environment_gate_status(EnvironmentGateFacts { isolated: true, stale: true, has_recipe: true }),
             GateStatus::Attention,
             "a stale environment is not reproducible"
         );
         assert_eq!(
-            environment_gate_status(true, false, false),
+            environment_gate_status(EnvironmentGateFacts { isolated: true, stale: false, has_recipe: false }),
             GateStatus::Attention,
             "without a recipe digest the build cannot be compared"
         );

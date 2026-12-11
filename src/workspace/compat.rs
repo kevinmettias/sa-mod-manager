@@ -862,7 +862,7 @@ pub(crate) fn prefer_conflict_copy(
     super::profile_rules::update_profile_order_rules(
         game_root,
         profile_name,
-        false,
+        RuleClear::Keep,
         &[(winner.to_string(), loser.to_string())],
     )?;
     return Ok(());
@@ -1500,7 +1500,11 @@ pub(crate) fn collect_manual_step_targets(
     profile_name: &str,
 ) -> Result<ManualStepTargetReport, AppError>
 {
-    return collect_step_targets(game_root, profile_name, false);
+    return collect_step_targets(
+        game_root,
+        profile_name,
+        SingleProviderFilter::SharedOnly,
+    );
 }
 
 /// Every game file an enabled mod's external steps declare they write, whether
@@ -1510,13 +1514,33 @@ pub(crate) fn collect_manual_step_inventory(
     profile_name: &str,
 ) -> Result<ManualStepTargetReport, AppError>
 {
-    return collect_step_targets(game_root, profile_name, true);
+    return collect_step_targets(
+        game_root,
+        profile_name,
+        SingleProviderFilter::Include,
+    );
+}
+
+/// Whether a step-target inventory keeps targets with a single provider.
+#[derive(Clone, Copy)]
+enum SingleProviderFilter
+{
+    Include,
+    SharedOnly,
+}
+
+impl SingleProviderFilter
+{
+    fn includes_single(self) -> bool
+    {
+        return matches!(self, SingleProviderFilter::Include);
+    }
 }
 
 fn collect_step_targets(
     game_root: &Path,
     profile_name: &str,
-    include_single_provider: bool,
+    single_providers: SingleProviderFilter,
 ) -> Result<ManualStepTargetReport, AppError>
 {
     let path = state_directory(game_root)
@@ -1557,7 +1581,7 @@ fn collect_step_targets(
         }
         per_mod.push((config.id, targets));
     }
-    let mut targets = manual_step_targets_from(&per_mod, include_single_provider);
+    let mut targets = manual_step_targets_from(&per_mod, single_providers);
     apply_step_choices(&mut targets, &step_choices_from_profile(&profile));
     return Ok(ManualStepTargetReport {
         targets,
@@ -1567,9 +1591,10 @@ fn collect_step_targets(
 
 fn manual_step_targets_from(
     per_mod: &[(String, Vec<String>)],
-    include_single_provider: bool,
+    single_providers: SingleProviderFilter,
 ) -> Vec<ManualStepTarget>
 {
+    let include_single_provider = single_providers.includes_single();
     let mut owners: BTreeMap<String, (String, BTreeSet<String>)> = BTreeMap::new();
     for (id, targets) in per_mod
     {
@@ -3781,6 +3806,22 @@ mod tests
     }
 }
 
+/// Whether an explanation includes the per-provider difference detail.
+#[derive(Clone, Copy)]
+pub(crate) enum DifferenceDetail
+{
+    Include,
+    Omit,
+}
+
+impl DifferenceDetail
+{
+    fn includes(self) -> bool
+    {
+        return matches!(self, DifferenceDetail::Include);
+    }
+}
+
 /// Explain every content target that matches `query`, in load order, including
 /// the ModLoader priority for sandboxed folders.
 ///
@@ -3791,9 +3832,10 @@ pub(crate) fn explain_target_with_diff(
     game_root: &Path,
     profile_name: &str,
     query: &str,
-    include_differences: bool,
+    differences: DifferenceDetail,
 ) -> Result<Explanation, AppError>
 {
+    let include_differences = differences.includes();
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
     let priorities = crate::planning::read_modloader_priorities_for_profile(game_root, profile_name);
@@ -4497,9 +4539,9 @@ mod manual_step_target_tests
                 ],
             ),
         ];
-        let shared = manual_step_targets_from(&per_mod, false);
+        let shared = manual_step_targets_from(&per_mod, SingleProviderFilter::SharedOnly);
         assert_eq!(shared.len(), 1);
-        let everything = manual_step_targets_from(&per_mod, true);
+        let everything = manual_step_targets_from(&per_mod, SingleProviderFilter::Include);
         assert_eq!(everything.len(), SAMPLE_FILE_COUNT);
         assert_eq!(shared.len(), 1);
         assert_eq!(

@@ -469,7 +469,7 @@ mod tests
         )
         .expect("write profile");
 
-        set_profile_ignore_file(&game_root, "p", "weapon.dat", true).expect("ignore");
+        set_profile_ignore_file(&game_root, "p", "weapon.dat", ProfileModActivation::Enabled).expect("ignore");
         let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
         assert!(profile
             .extra
@@ -478,11 +478,11 @@ mod tests
             .map(|items| items.iter().any(|value| value.as_str() == Some("weapon.dat")))
             .unwrap_or(false));
 
-        set_profile_ignore_file(&game_root, "p", "WEAPON.DAT", false).expect("unignore");
+        set_profile_ignore_file(&game_root, "p", "WEAPON.DAT", ProfileModActivation::Disabled).expect("unignore");
         let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
         assert!(!profile.extra.contains_key("ignore_files"));
 
-        set_profile_skip_file(&game_root, "p", "*.cs", true).expect("skip");
+        set_profile_skip_file(&game_root, "p", "*.cs", ProfileModActivation::Enabled).expect("skip");
         let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
         assert_eq!(
             profile
@@ -492,7 +492,7 @@ mod tests
                 .map(Vec::len),
             Some(1)
         );
-        set_profile_skip_file(&game_root, "p", "*.cs", false).expect("unskip");
+        set_profile_skip_file(&game_root, "p", "*.cs", ProfileModActivation::Disabled).expect("unskip");
         assert!(!load_profile_for_edit(&game_root, "p")
             .expect("read profile")
             .extra

@@ -371,6 +371,18 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             "--mo2 and --bethesda describe different list formats; pass one",
         ));
     }
+    let import_format = if mo2
+    {
+        ExternalOrderFormat::Mo2
+    }
+    else if bethesda
+    {
+        ExternalOrderFormat::Bethesda
+    }
+    else
+    {
+        ExternalOrderFormat::Plain
+    };
     let list_operations = usize::from(import_list.is_some())
         + usize::from(!import_loot.is_empty())
         + usize::from(export_list.is_some())
@@ -390,7 +402,19 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if edits_rules
     {
-        update_profile_order_rules(&game_root, &profile, clear_rules, &rules)?;
+        update_profile_order_rules(
+            &game_root,
+            &profile,
+            if clear_rules
+            {
+                RuleClear::Clear
+            }
+            else
+            {
+                RuleClear::Keep
+            },
+            &rules,
+        )?;
     }
     let exports_only = export_list.is_some() || export_loot.is_some();
     if exports_only && apply
@@ -419,7 +443,19 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if let Some(path) = export_list
     {
-        let report = export_profile_order(&game_root, &profile, &path, mo2)?;
+        let report = export_profile_order(
+            &game_root,
+            &profile,
+            &path,
+            if mo2
+            {
+                ExternalOrderFormat::Mo2
+            }
+            else
+            {
+                ExternalOrderFormat::Plain
+            },
+        )?;
         if json
         {
             let text = serde_json::to_string_pretty(&report)
@@ -502,7 +538,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             &profile,
             &path,
             ImportOrderOptions {
-                format: import_list_format(mo2, bethesda),
+                format: import_format,
                 apply_activation,
                 dry_run,
             },

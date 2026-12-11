@@ -1120,7 +1120,19 @@ fn handle_profile_import_patches_command(arguments: Vec<String>) -> Result<(), A
         .ok_or_else(|| usage_error("profile-import-patches needs a profile name"))?;
     let path =
         path.ok_or_else(|| usage_error("profile-import-patches needs a patch file"))?;
-    let count = import_profile_patches(&game_root, &profile, &path, replace)?;
+    let count = import_profile_patches(
+        &game_root,
+        &profile,
+        &path,
+        if replace
+        {
+            PatchMerge::Replace
+        }
+        else
+        {
+            PatchMerge::Merge
+        },
+    )?;
     println!(
         "imported {count} patch target(s) into profile `{profile}`{}",
         if replace { " (replaced)" } else { "" }

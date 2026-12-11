@@ -2395,7 +2395,7 @@ mod tests
             (
                 "skip a file",
                 Box::new(|root: &Path| {
-                    crate::workspace::set_profile_skip_file(root, "p", "mod.dat", true).expect("skip");
+                    crate::workspace::set_profile_skip_file(root, "p", "mod.dat", ProfileModActivation::Enabled).expect("skip");
                 }),
             ),
             (
@@ -2809,7 +2809,7 @@ mod tests
         fs::create_dir_all(root.join("modloader").join("Adopted")).expect("create live mod");
         fs::write(root.join("modloader").join("Adopted").join("x.dff"), b"adopted")
             .expect("write live mod");
-        crate::workspace::adopt::apply_adopt(&root, "p", false, true).expect("adopt");
+        crate::workspace::adopt::apply_adopt(&root, "p", Activation::LeaveInactive, ProfileMerge::Merge).expect("adopt");
 
         build_environment(&root, "p").expect("build");
 

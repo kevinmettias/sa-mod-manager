@@ -547,7 +547,19 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let game_root = game_root.unwrap_or_else(default_game_root_path);
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    let explanation = explain_target_with_diff(&game_root, &profile, &query, diff)?;
+    let explanation = explain_target_with_diff(
+        &game_root,
+        &profile,
+        &query,
+        if diff
+        {
+            DifferenceDetail::Include
+        }
+        else
+        {
+            DifferenceDetail::Omit
+        },
+    )?;
     if patch_template
     {
         // A portable patch document that keeps each losing provider's values;

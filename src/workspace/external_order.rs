@@ -327,9 +327,10 @@ pub(crate) fn export_profile_order(
     game_root: &Path,
     profile_name: &str,
     path: &Path,
-    mo2: bool,
+    format: ExternalOrderFormat,
 ) -> Result<ExportOrderReport, AppError>
 {
+    let mo2 = format == ExternalOrderFormat::Mo2;
     let profile = load_profile_for_edit(game_root, profile_name)?;
     // A higher `load_order` loads later and wins; MO2 lists the winner first.
     let mut entries: Vec<&ProfileModEntry> = profile.mods.iter().collect();
@@ -392,25 +393,6 @@ pub(crate) fn export_profile_order(
         enabled,
         disabled,
     });
-}
-
-/// The format an `--import-list` selects. Naming it here keeps the CLI from
-/// spelling out the same three-way choice, and makes the marker semantics one
-/// explicit decision.
-pub(crate) fn import_list_format(mo2: bool, bethesda: bool) -> ExternalOrderFormat
-{
-    return if mo2
-    {
-        ExternalOrderFormat::Mo2
-    }
-    else if bethesda
-    {
-        ExternalOrderFormat::Bethesda
-    }
-    else
-    {
-        ExternalOrderFormat::Plain
-    };
 }
 
 #[cfg(test)]

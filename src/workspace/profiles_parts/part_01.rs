@@ -306,9 +306,10 @@ pub(crate) fn set_profile_ignore_file(
     game_root: &Path,
     profile_name: &str,
     file: &str,
-    ignore: bool,
+    ignore: ProfileModActivation,
 ) -> Result<(), AppError>
 {
+    let ignore = ignore.is_enabled();
     let file = file.trim();
     if file.is_empty()
     {
@@ -355,9 +356,10 @@ pub(crate) fn set_profile_skip_file(
     game_root: &Path,
     profile_name: &str,
     file: &str,
-    skip: bool,
+    skip: ProfileModActivation,
 ) -> Result<(), AppError>
 {
+    let skip = skip.is_enabled();
     let file = file.trim();
     if file.is_empty()
     {

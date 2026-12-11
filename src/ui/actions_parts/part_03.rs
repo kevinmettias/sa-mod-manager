@@ -800,7 +800,7 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        let explanation = match explain_target_with_diff(&game_root, &profile, target, true)
+        let explanation = match explain_target_with_diff(&game_root, &profile, target, DifferenceDetail::Include)
         {
             Ok(explanation) => explanation,
             Err(err) =>
@@ -829,7 +829,7 @@ impl SanAndreasModUi
             );
             return;
         }
-        match merge_patch_document(&game_root, &profile, &document, false)
+        match merge_patch_document(&game_root, &profile, &document, PatchMerge::Merge)
         {
             Ok(_) =>
             {
@@ -848,7 +848,7 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        let explanation = match explain_target_with_diff(&game_root, &profile, target, true)
+        let explanation = match explain_target_with_diff(&game_root, &profile, target, DifferenceDetail::Include)
         {
             Ok(explanation) => explanation,
             Err(err) =>
@@ -1105,7 +1105,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
         let document = single_value_patch_document(target, &key, &value, section);
-        match merge_patch_document(&game_root, &profile, &document, false)
+        match merge_patch_document(&game_root, &profile, &document, PatchMerge::Merge)
         {
             Ok(_) =>
             {
@@ -1212,7 +1212,7 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match set_profile_ignore_file(&game_root, &profile, &pattern, true)
+        match set_profile_ignore_file(&game_root, &profile, &pattern, ProfileModActivation::Enabled)
         {
             Ok(()) => {
                 self.inputs.ignore_pattern.clear();
@@ -1228,7 +1228,7 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match set_profile_ignore_file(&game_root, &profile, pattern, false)
+        match set_profile_ignore_file(&game_root, &profile, pattern, ProfileModActivation::Disabled)
         {
             Ok(()) => {
                 self.last_error = None;
@@ -1249,7 +1249,7 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match set_profile_skip_file(&game_root, &profile, &pattern, true)
+        match set_profile_skip_file(&game_root, &profile, &pattern, ProfileModActivation::Enabled)
         {
             Ok(()) => {
                 self.inputs.skip_pattern.clear();
@@ -1265,7 +1265,7 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match set_profile_skip_file(&game_root, &profile, pattern, false)
+        match set_profile_skip_file(&game_root, &profile, pattern, ProfileModActivation::Disabled)
         {
             Ok(()) => {
                 self.last_error = None;

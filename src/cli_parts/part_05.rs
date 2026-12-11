@@ -1789,7 +1789,26 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
             format!("adopted-{}", human_datetime(unix_now()).replace([':', ' '], "-"))
         });
         let _lock = acquire_run_lock(&game_root)?;
-        let result = apply_adopt(&game_root, &name, activate, merge)?;
+        let result = apply_adopt(
+            &game_root,
+            &name,
+            if activate
+            {
+                Activation::Activate
+            }
+            else
+            {
+                Activation::LeaveInactive
+            },
+            if merge
+            {
+                ProfileMerge::Merge
+            }
+            else
+            {
+                ProfileMerge::RefuseExisting
+            },
+        )?;
         println!("adopted profile: {}", result.profile);
         println!(
             "matched: {}, local packages: {}, bootstrap skipped: {}, direct changes skipped: {}",
