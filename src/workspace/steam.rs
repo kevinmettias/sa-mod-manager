@@ -1,3 +1,7 @@
+/// A VDF key/value pair is two tokens; Steam's state flag 4 means the app
+/// still needs an update.
+const KEY_VALUE_TOKENS: usize = 2;
+const STEAM_STATE_UPDATE_REQUIRED: u64 = 4;
 use crate::prelude::{AppError, Path, PathBuf, Serialize};
 use std::collections::BTreeMap;
 use std::env;
@@ -488,7 +492,7 @@ fn parse_workshop_items(text: &str) -> Vec<WorkshopItem>
             });
             continue;
         }
-        if depth == installed_depth + 1 && tokens.len() >= 2
+        if depth == installed_depth + 1 && tokens.len() >= KEY_VALUE_TOKENS
         {
             apply_workshop_field(current.as_mut(), &tokens);
         }
@@ -569,7 +573,7 @@ fn parse_app_state(text: &str) -> BTreeMap<String, String>
             continue;
         }
         let tokens = quoted_tokens(line);
-        if tokens.len() < 2
+        if tokens.len() < KEY_VALUE_TOKENS
         {
             continue;
         }
@@ -614,7 +618,7 @@ fn quoted_tokens(line: &str) -> Vec<String>
             }
         }
         tokens.push(token);
-        if tokens.len() == 2
+        if tokens.len() == KEY_VALUE_TOKENS
         {
             break;
         }
@@ -639,7 +643,7 @@ pub(crate) fn steam_status_line(status: &SteamGameStatus) -> String
     let name = status.name.as_deref().unwrap_or("unnamed app");
     let installed = match status.state_flags
     {
-        Some(flags) if flags & 4 != 0 => "installed",
+        Some(flags) if flags & STEAM_STATE_UPDATE_REQUIRED != 0 => "installed",
         Some(_) => "not fully installed",
         None => "state unknown",
     };
@@ -691,6 +695,18 @@ pub(crate) fn render_workshop_inventory(inventory: &WorkshopInventory) -> String
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the Steam status under judgment is what these name.
+    const SAMPLE_STATE_FLAGS: u64 = 4;
+    const SAMPLE_BUILD_ID: u64 = 9001;
+    const SAMPLE_UPDATED_UNIX: u64 = 1_766_000_000;
+    const SAMPLE_COUNT: usize = 2;
+    const SAMPLE_SMALL_BYTES: u64 = 10;
+    const SAMPLE_ITEM_UPDATED_UNIX: u64 = 5;
+    const SAMPLE_LARGE_BYTES: u64 = 20;
+    const SAMPLE_TOTAL_BYTES: u64 = 30;
+    const BACKSLASH_BYTE: u8 = 92;
+    const QUOTE_BYTE: u8 = 34;
     use std::env;
 
     #[test]
@@ -741,9 +757,9 @@ mod tests
         let status = &statuses[0];
         assert_eq!(status.app_id.as_deref(), Some("42"));
         assert_eq!(status.name.as_deref(), Some("Probe Game"));
-        assert_eq!(status.state_flags, Some(4));
-        assert_eq!(status.build_id, Some(9001));
-        assert_eq!(status.last_updated, Some(1_766_000_000)); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(status.state_flags, Some(SAMPLE_STATE_FLAGS));
+        assert_eq!(status.build_id, Some(SAMPLE_BUILD_ID));
+        assert_eq!(status.last_updated, Some(SAMPLE_UPDATED_UNIX));
         assert_eq!(status.workshop_items, 1);
         assert!(status.library.is_some());
         fs::remove_dir_all(&library).expect("remove fixture");
@@ -773,13 +789,13 @@ mod tests
     {
         let text = "\"AppWorkshop\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"WorkshopItemsInstalled\"\n\t{\n\t\t\"111\"\n\t\t{\n\t\t\t\"size\"\t\t\"10\"\n\t\t\t\"timeupdated\"\t\t\"5\"\n\t\t\t\"manifest\"\t\t\"m1\"\n\t\t}\n\t\t\"222\"\n\t\t{\n\t\t\t\"size\"\t\t\"20\"\n\t\t}\n\t}\n\t\"WorkshopItemDetails\"\n\t{\n\t\t\"999\"\n\t\t{\n\t\t\t\"size\"\t\t\"30\"\n\t\t}\n\t}\n}\n";
         let items = parse_workshop_items(text);
-        assert_eq!(items.len(), 2);
+        assert_eq!(items.len(), SAMPLE_COUNT);
         assert_eq!(items[0].id, "111");
-        assert_eq!(items[0].bytes, 10);
-        assert_eq!(items[0].updated_unix, 5);
+        assert_eq!(items[0].bytes, SAMPLE_SMALL_BYTES);
+        assert_eq!(items[0].updated_unix, SAMPLE_ITEM_UPDATED_UNIX);
         assert_eq!(items[0].manifest.as_deref(), Some("m1"));
         assert_eq!(items[1].id, "222");
-        assert_eq!(items[1].bytes, 20);
+        assert_eq!(items[1].bytes, SAMPLE_LARGE_BYTES);
     }
 
     #[test]
@@ -803,8 +819,8 @@ mod tests
         fs::create_dir_all(workshop.join("content").join("42").join("111"))
             .expect("create content");
         let inventory = collect_workshop_inventory(&library, "42").expect("inventory");
-        assert_eq!(inventory.items.len(), 2);
-        assert_eq!(inventory.total_bytes, 30);
+        assert_eq!(inventory.items.len(), SAMPLE_COUNT);
+        assert_eq!(inventory.total_bytes, SAMPLE_TOTAL_BYTES);
         assert!(inventory.items[0].content_folder.is_some());
         assert!(inventory.items[1].content_folder.is_none());
         assert!(workshop_item_line(&inventory.items[0]).contains("downloaded"));
@@ -814,15 +830,15 @@ mod tests
     #[test]
     fn library_folders_manifest_paths_are_unescaped()
     {
-        let backslash = char::from(92u8);
-        let quote = char::from(34u8);
+        let backslash = char::from(BACKSLASH_BYTE);
+        let quote = char::from(QUOTE_BYTE);
         let text = format!(
             "{quote}path{quote} {quote}C:{backslash}{backslash}Program Files (x86){backslash}{backslash}Steam{quote}
 {quote}path{quote} {quote}G:{backslash}{backslash}SteamLibrary{quote}
 "
         );
         let paths = parse_library_paths(&text);
-        assert_eq!(paths.len(), 2);
+        assert_eq!(paths.len(), SAMPLE_COUNT);
         assert_eq!(
             paths[0],
             PathBuf::from(format!("C:{backslash}Program Files (x86){backslash}Steam"))
