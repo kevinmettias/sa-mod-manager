@@ -1,3 +1,5 @@
+/// A clashing linked-folder name is first suffixed with this number.
+const FIRST_SUFFIX: usize = 2;
 use crate::prelude::{
     AppError, BTreeMap, ProfileJson, add_mod_to_profile_json, collect_files_recursive,
     normalize_path, read_profile_json, safe_name, state_directory, unix_now, write_text_atomic,
@@ -90,7 +92,7 @@ pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkRepo
             || state.join("local-packages").join(candidate).exists()
     };
     let mut id = base.clone();
-    let mut suffix = 2;
+    let mut suffix = FIRST_SUFFIX;
     while taken(&id)
     {
         id = format!("{base}_{suffix}");
@@ -583,6 +585,12 @@ pub(crate) fn unlink_dev_package(
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the linked folder under judgment is what these name.
+    const SAMPLE_LOAD_ORDER: i32 = 10;
+    const SAMPLE_BYTES: u64 = 3;
+    const SAMPLE_FILE_COUNT: usize = 2;
+    const SAMPLE_TOTAL_BYTES: u64 = 6;
     use std::env;
     use std::path::PathBuf;
 
@@ -688,7 +696,7 @@ mod tests
         profile.mods.push(crate::prelude::ProfileModEntry {
             id: "plain".to_string(),
             enabled: true,
-            load_order: 10,
+            load_order: SAMPLE_LOAD_ORDER,
             config: state.join("mods").join("plain").join("mod.json"),
             ..Default::default()
         });
@@ -766,7 +774,7 @@ mod tests
                 "target": "modloader/MyDevMod",
                 "kind": "dev",
                 "files": 1,
-                "bytes": 3,
+                "bytes": SAMPLE_BYTES,
                 "created_unix": 1,
             })
             .to_string(),
@@ -818,14 +826,14 @@ mod tests
         .expect("write profile");
 
         let statuses = collect_local_packages(&root, "p").expect("collect local packages");
-        assert_eq!(statuses.len(), 2);
+        assert_eq!(statuses.len(), SAMPLE_FILE_COUNT);
         let linked = statuses.iter().find(|status| status.id == "mymod").expect("linked");
         assert_eq!(linked.kind, "dev");
         assert_eq!(linked.target.as_deref(), Some("modloader/MyDevMod"));
         assert!(linked.source_exists);
         assert_eq!(linked.recorded_files, 1);
-        assert_eq!(linked.current_files, 2);
-        assert_eq!(linked.current_bytes, 6);
+        assert_eq!(linked.current_files, SAMPLE_FILE_COUNT);
+        assert_eq!(linked.current_bytes, SAMPLE_TOTAL_BYTES);
         assert!(linked.in_profile);
         assert!(linked.enabled);
 
@@ -846,7 +854,7 @@ mod tests
             .iter()
             .find(|status| status.id == "mymod")
             .expect("linked");
-        assert_eq!(linked.recorded_files, 2, "refresh records the current counts");
+        assert_eq!(linked.recorded_files, SAMPLE_FILE_COUNT, "refresh records the current counts");
         assert!(
             linked
                 .drift
@@ -919,7 +927,7 @@ mod tests
             source_subpath: None,
         })
         .expect("link dev folder");
-        assert_eq!(report.files, 2);
+        assert_eq!(report.files, SAMPLE_FILE_COUNT);
 
         let statuses = collect_local_packages(&root, "dev").expect("collect");
         let status = statuses
