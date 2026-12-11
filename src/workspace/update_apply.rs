@@ -62,6 +62,12 @@ pub(crate) struct UpdateBatchItem
     pub(crate) status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) error: Option<String>,
+    /// Whether the item reached its import, the step that changes the mod.
+    /// `Some(false)` proves it changed nothing (it failed earlier, on its
+    /// archive say), so a rollback leaves it alone. Absent in batches written
+    /// before this was recorded, which are rolled back as if it had.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) reached_import: Option<bool>,
 }
 
 /// Durable batch states. `rolled-back` is terminal; every other forward
@@ -785,6 +791,7 @@ pub(crate) fn apply_update_plan(
             archive_sha256: None,
             status: "pending".to_string(),
             error: None,
+            reached_import: Some(false),
         })
         .collect();
     write_batch(game_root, &batch)?;
@@ -1036,6 +1043,7 @@ pub(crate) fn apply_update_plan(
             .find(|entry| entry.mod_id == item.mod_id)
         {
             entry.archive_sha256 = Some(authorized_sha256);
+            entry.reached_import = Some(true);
         }
         write_batch(game_root, &batch)?;
         match import_package_with_options_as_preserving_capture(
@@ -1201,6 +1209,8 @@ pub(crate) fn rollback_update_batch(
         // Every status that may have changed the library source is rolled back,
         // including a failed version write, an import interrupted while
         // `applying`, and a previous rollback that failed (retried).
+        // An item proven never to reach its import changed nothing, whatever
+        // its status says.
         let mutated = matches!(
             batch.items[index].status.as_str(),
             "applying"
@@ -1209,7 +1219,7 @@ pub(crate) fn rollback_update_batch(
                 | "failed"
                 | "rollback-failed"
                 | "rollback-unavailable"
-        );
+        ) && batch.items[index].reached_import != Some(false);
         if !mutated
         {
             continue;
@@ -1624,6 +1634,7 @@ mod tests
                     archive_sha256: None,
                     status: "rolled-back".to_string(),
                     error: None,
+                    reached_import: None,
                 },
                 UpdateBatchItem {
                     mod_id: "n".to_string(),
@@ -1633,6 +1644,7 @@ mod tests
                     archive_sha256: None,
                     status: "pending".to_string(),
                     error: None,
+                    reached_import: None,
                 },
             ],
             status: "rollback-running".to_string(),
@@ -1700,6 +1712,7 @@ mod tests
                     archive_sha256: None,
                     status: "applied".to_string(),
                     error: None,
+                    reached_import: None,
                 },
                 UpdateBatchItem {
                     mod_id: "n".to_string(),
@@ -1709,6 +1722,7 @@ mod tests
                     archive_sha256: None,
                     status: "pending".to_string(),
                     error: None,
+                    reached_import: None,
                 },
             ],
             status: "running".to_string(),
@@ -1783,6 +1797,7 @@ mod tests
                     archive_sha256: None,
                     status: "applied-version-write-failed".to_string(),
                     error: None,
+                    reached_import: None,
                 },
                 UpdateBatchItem {
                     mod_id: "m".to_string(),
@@ -1792,6 +1807,7 @@ mod tests
                     archive_sha256: None,
                     status: "rollback-failed".to_string(),
                     error: Some("previous failure".to_string()),
+                    reached_import: None,
                 },
             ],
             status: "partially-applied".to_string(),
@@ -1854,6 +1870,7 @@ mod tests
                 archive_sha256: None,
                 status: "applied".to_string(),
                 error: None,
+                reached_import: None,
             }],
             status: "applied".to_string(),
             snapshot: None,
@@ -2085,6 +2102,36 @@ mod tests
                 .any(|note| note.contains("results:") && note.contains("2 failed")),
             "the batch distinguishes outcome kinds: {:?}",
             applied.batch.notes
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_batch_whose_items_failed_before_importing_rolls_back_cleanly()
+    {
+        // Both archives were missing, so nothing was captured or imported.
+        // The rollback still counted the `failed` items as changed and with
+        // no captured version called them unrestorable: the batch could
+        // never become `rolled-back`, on any re-run.
+        let (root, game) = two_mods_with_pending_updates();
+        let plan = build_update_plan(&game, "default", None, true, false).expect("plan");
+        let mut archives = BTreeMap::new();
+        archives.insert("a".to_string(), root.join("missing-a.zip"));
+        archives.insert("b".to_string(), root.join("missing-b.zip"));
+        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
+            .expect("apply");
+
+        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, false).expect("rollback");
+
+        assert_eq!(rolled.batch.status, "rolled-back", "{:?}", rolled.batch.items);
+        assert!(
+            rolled
+                .batch
+                .items
+                .iter()
+                .all(|item| item.status != "rollback-unavailable"),
+            "{:?}",
+            rolled.batch.items
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
