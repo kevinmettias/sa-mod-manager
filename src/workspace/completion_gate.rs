@@ -657,6 +657,13 @@ fn collect_conflict_item(
     return Ok(());
 }
 
+struct DeployItemStatus
+{
+    status: GateStatus,
+    detail: String,
+    evidence: Vec<String>,
+}
+
 /// A deploy that was rolled back is good evidence only for the profile revision
 /// that was deployed: a profile edited since is not validated by it.
 fn rolled_back_deploy_item(
@@ -664,7 +671,7 @@ fn rolled_back_deploy_item(
     current_hash: Option<&str>,
     last_run: &str,
     journals: usize,
-) -> (GateStatus, String, Vec<String>)
+) -> DeployItemStatus
 {
     let name = journal_name(&evidence.journal);
     let recorded = evidence.manifest_hash.as_deref();
@@ -696,13 +703,13 @@ fn rolled_back_deploy_item(
     {
         " (profile revision not recorded)".to_string()
     };
-    return (
+    return DeployItemStatus {
         status,
-        format!(
+        detail: format!(
             "deploy and restore recorded for {name}{note}; last run: {last_run}; {journals} retained journal(s)"
         ),
-        vec![evidence.journal.clone()],
-    );
+        evidence: vec![evidence.journal.clone()],
+    };
 }
 
 fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
@@ -724,32 +731,35 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
         })
         .map(|run| run.result)
         .unwrap_or_else(|| "none recorded".to_string());
-    let (status, detail, evidence_list) = match evidence
+    let deploy_status = match evidence
     {
         Some(evidence) if evidence.rolled_back =>
             rolled_back_deploy_item(&evidence, current_hash.as_deref(), &last_run, journals),
         Some(evidence) =>
         {
             let name = journal_name(&evidence.journal);
-            (
-                GateStatus::Attention,
-                format!(
+            DeployItemStatus {
+                status: GateStatus::Attention,
+                detail: format!(
                     "deployment {name} is still materialized; last run: {last_run}; {journals} retained journal(s)"
                 ),
-                vec![evidence.journal],
-            )
+                evidence: vec![evidence.journal],
+            }
         }
         None =>
         {
-            (
-                GateStatus::Unknown,
-                format!(
+            DeployItemStatus {
+                status: GateStatus::Unknown,
+                detail: format!(
                     "no deploy/restore history yet; last run: {last_run}; {journals} retained journal(s)"
                 ),
-                Vec::new(),
-            )
+                evidence: Vec::new(),
+            }
         }
     };
+    let status = deploy_status.status;
+    let detail = deploy_status.detail;
+    let evidence_list = deploy_status.evidence;
     // History outlives the journal it names (GC prunes old runs), so say when
     // the referenced journal is gone instead of printing a path that looks
     // actionable. The evidence still comes from the deploy history and keeps
