@@ -199,6 +199,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "config-new" => handle_config_new_command(arguments),
         "import" => handle_import_command(arguments),
         "vortex" => handle_vortex_command(arguments),
+        "emulator" => handle_emulator_command(arguments),
         "import-batch" => handle_import_batch_command(arguments),
         "profile-json" => handle_profile_json_command(arguments),
         "profile-display" => handle_profile_display_command(arguments),

@@ -570,6 +570,187 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("emulator needs status, register or launch"))?;
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut id: Option<String> = None;
+    let mut core_id: Option<String> = None;
+    let mut executable: Option<String> = None;
+    let mut launch_arguments: Vec<String> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    let mut profile: Option<String> = None;
+    let mut dry_run = false;
+    let mut state: Option<PathBuf> = None;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--dry-run" => dry_run = true,
+            "--id" =>
+            {
+                id = Some(iter.next().ok_or_else(|| usage_error("--id needs a value"))?);
+            }
+            "--core" =>
+            {
+                core_id = Some(iter.next().ok_or_else(|| usage_error("--core needs a value"))?);
+            }
+            "--executable" =>
+            {
+                executable =
+                    Some(iter.next().ok_or_else(|| usage_error("--executable needs a path"))?);
+            }
+            "--arg" =>
+            {
+                launch_arguments
+                    .push(iter.next().ok_or_else(|| usage_error("--arg needs a value"))?);
+            }
+            "--note" =>
+            {
+                notes.push(iter.next().ok_or_else(|| usage_error("--note needs text"))?);
+            }
+            "--profile" =>
+            {
+                profile =
+                    Some(iter.next().ok_or_else(|| usage_error("--profile needs an id"))?);
+            }
+            GAME_FLAG =>
+            {
+                game_root = PathBuf::from(
+                    iter.next().ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                if state.is_some()
+                {
+                    return Err(usage_error("emulator takes one positional argument"));
+                }
+                state = Some(PathBuf::from(other));
+            }
+        }
+    }
+    return match subcommand.as_str()
+    {
+        "status" =>
+        {
+            let profiles = read_emulator_profiles(&state_directory(&game_root));
+            let detected = detect_emulators();
+            if json
+            {
+                print_json_report(&serde_json::json!({
+                    "profiles": profiles,
+                    "detected": detected,
+                }))?;
+            }
+            else
+            {
+                if profiles.is_empty()
+                {
+                    println!("emulator profiles: none registered");
+                }
+                for profile in profiles
+                {
+                    println!(
+                        "{}  core={} executable={}{}",
+                        profile.id,
+                        profile.core_id,
+                        profile.executable,
+                        if profile.passes_state() { " (passes {state})" } else { "" }
+                    );
+                }
+                if detected.is_empty()
+                {
+                    println!("detected emulators: none in common paths");
+                }
+                for candidate in detected
+                {
+                    println!(
+                        "detected: {} {} ({})",
+                        candidate.core_id, candidate.executable, candidate.source
+                    );
+                }
+            }
+            Ok(())
+        }
+        "register" =>
+        {
+            let profile = register_emulator(
+                &game_root,
+                EmulatorProfile {
+                    id: id.ok_or_else(|| usage_error("emulator register needs --id"))?,
+                    core_id: core_id
+                        .ok_or_else(|| usage_error("emulator register needs --core"))?,
+                    executable: executable
+                        .ok_or_else(|| usage_error("emulator register needs --executable"))?,
+                    arguments: launch_arguments,
+                    notes,
+                },
+            )?;
+            if json
+            {
+                print_json_report(&profile)?;
+            }
+            else
+            {
+                println!(
+                    "registered emulator profile {} (core {})",
+                    profile.id, profile.core_id
+                );
+            }
+            Ok(())
+        }
+        "launch" =>
+        {
+            let state =
+                state.ok_or_else(|| usage_error("emulator launch needs a state path"))?;
+            let report =
+                launch_emulator_state(&game_root, &state, profile.as_deref(), dry_run)?;
+            if json
+            {
+                print_json_report(&report)?;
+            }
+            else
+            {
+                println!("emulator: {}", report.executable);
+                println!("profile : {}", report.profile);
+                println!("core    : {}", report.core_id);
+                println!("state   : {}", report.state);
+                println!("sha256  : {}", report.state_sha256);
+                println!("state loaded: {}", report.state_loaded);
+                if let Some(pid) = report.pid
+                {
+                    println!("pid     : {pid}");
+                }
+                if let Some(session) = report.session.as_deref()
+                {
+                    println!("session : {session}");
+                }
+                for note in report.notes
+                {
+                    println!("note: {note}");
+                }
+            }
+            Ok(())
+        }
+        other =>
+        {
+            Err(usage_error(&format!(
+                "unknown emulator subcommand `{other}`; expected status, register or launch"
+            )))
+        }
+    };
+}
+
 fn handle_vortex_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();

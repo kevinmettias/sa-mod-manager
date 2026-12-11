@@ -16,6 +16,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  mod list [--json]                List imported mods, shapes, reviews and profile membership",
     "  mod info <id> [--json]           Show one imported mod's config, roots and import size",
     "  vortex status|list|import [--game path] [--vortex-game ID] [--match TEXT] [--extensions] [--dry-run] [--no-metadata] [--json]   List Vortex downloads and import their archives, using the filename's name/version/Nexus id",
+    "  emulator status|register|launch [--id ID] [--core CORE] [--executable PATH] [--arg ARG]... [--profile ID] [--dry-run] [--json]   Register a validated emulator state launcher and start it for a PCSX2/other state",
     "  mod display show <id>|set <id>|backfill [--network] [--json]   Show, override or backfill hosted/local names, summaries, descriptions and thumbnails",
     "  mod refresh-metadata <id>|--all [--no-network] [--force] [--json]   Refresh presentation metadata from the package/readme and confirmed hosted sources",
     "  mod version <id> [--set VERSION] [--scheme numeric|semver|calver|build-id|manual|unknown] [--json]   Show or set the release version used by update checks",
