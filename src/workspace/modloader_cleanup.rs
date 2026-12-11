@@ -15,6 +15,42 @@ pub(crate) struct ModloaderPrune
     pub(crate) reset_active_profile: bool,
 }
 
+/// The profile a managed `[Profiles.samm_<name>...]` section names.
+fn managed_section(line: &str) -> Option<&str>
+{
+    if !(line.starts_with('[') && line.ends_with(']'))
+    {
+        return None;
+    }
+    let inner = &line[1..line.len() - 1];
+    let mut parts = inner.split('.');
+    let root = parts.next()?;
+    let profile = parts.next()?;
+    if !root.eq_ignore_ascii_case("Profiles")
+        || !profile.to_ascii_lowercase().starts_with("samm_")
+    {
+        return None;
+    }
+    return Some(&profile[MANAGED_PREFIX_BYTES..]);
+}
+
+/// The profile a `Profile = samm_<name>` line activates.
+fn managed_active_profile(line: &str) -> Option<&str>
+{
+    let (key, value) = line.split_once('=')?;
+    if !key.trim().eq_ignore_ascii_case("Profile")
+    {
+        return None;
+    }
+    // ModLoader writes inline `; comments` after values.
+    let value = value.split(';').next().unwrap_or(value).trim();
+    if !value.to_ascii_lowercase().starts_with("samm_")
+    {
+        return None;
+    }
+    return Some(&value[MANAGED_PREFIX_BYTES..]);
+}
+
 pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<ModloaderPrune, AppError>
 {
     let mut result = ModloaderPrune::default();
@@ -40,41 +76,26 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
     for line in text.lines()
     {
         let trimmed = line.trim();
-        if trimmed.starts_with('[') && trimmed.ends_with(']')
+        if let Some(profile) = managed_section(trimmed)
         {
-            let inner = &trimmed[1..trimmed.len() - 1];
-            let parts: Vec<&str> = inner.split('.').collect();
-            if parts.len() >= MIN_PROFILE_PARTS
-                && parts[0].eq_ignore_ascii_case("Profiles")
-                && parts[1].to_ascii_lowercase().starts_with("samm_")
+            if !existing.contains(profile)
             {
-                let profile = parts[1][MANAGED_PREFIX_BYTES..].to_string();
-                if !existing.contains(&profile)
-                {
-                    removed.insert(parts[1].to_string());
-                    skipping = true;
-                    continue;
-                }
+                removed.insert(profile.to_string());
+                skipping = true;
+                continue;
             }
         }
         if skipping
         {
             continue;
         }
-        if let Some((key, value)) = trimmed.split_once('=')
-            && key.trim().eq_ignore_ascii_case("Profile")
+        if let Some(profile) = managed_active_profile(trimmed)
         {
-            // ModLoader writes inline `; comments` after values.
-            let value = value.split(';').next().unwrap_or(value).trim();
-            if value.to_ascii_lowercase().starts_with("samm_")
+            if !existing.contains(profile)
             {
-                let profile = &value[MANAGED_PREFIX_BYTES..];
-                if !existing.contains(profile)
-                {
-                    out.push("Profile = Default".to_string());
-                    result.reset_active_profile = true;
-                    continue;
-                }
+                out.push("Profile = Default".to_string());
+                result.reset_active_profile = true;
+                continue;
             }
         }
         out.push(line.to_string());

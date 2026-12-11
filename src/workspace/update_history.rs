@@ -444,6 +444,33 @@ fn protected_captured_keys(game_root: &Path, mod_id: &str) -> BTreeSet<String>
 
 /// Keep the newest `keep` captured versions per mod; older version directories
 /// go to the manager trash (never deleted outright). `dry_run` reports only.
+/// A version directory with no index entry is an orphan after one day.
+const ORPHAN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Version directories the index no longer names and that have gone stale.
+fn orphan_version_dirs(versions: &Path, indexed: &BTreeSet<String>) -> Vec<PathBuf>
+{
+    let Ok(entries) = fs::read_dir(versions) else {
+        return Vec::new();
+    };
+    let mut orphans = Vec::new();
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if !path.is_dir()
+        {
+            continue;
+        }
+        let key = entry.file_name().to_string_lossy().to_string();
+        if indexed.contains(&key) || !tree_is_stale(&path, ORPHAN_AGE)
+        {
+            continue;
+        }
+        orphans.push(path);
+    }
+    return orphans;
+}
+
 pub(crate) fn prune_versions(
     game_root: &Path,
     keep: usize,
@@ -484,30 +511,15 @@ pub(crate) fn prune_versions(
         }
         // Directories with no index entry are captures interrupted before the
         // index update. Keep fresh ones for a live writer; trash old ones.
-        const ORPHAN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
         let indexed: BTreeSet<String> = index
             .entries
             .iter()
             .map(|entry| entry.key.clone())
             .collect();
-        let mut orphan_dirs = Vec::new();
-        if let Ok(version_dirs) = fs::read_dir(&versions)
+        let orphan_dirs = orphan_version_dirs(&versions, &indexed);
+        for path in &orphan_dirs
         {
-            for version_dir in version_dirs.flatten()
-            {
-                let path = version_dir.path();
-                if !path.is_dir()
-                {
-                    continue;
-                }
-                let key = version_dir.file_name().to_string_lossy().to_string();
-                if indexed.contains(&key) || !tree_is_stale(&path, ORPHAN_AGE)
-                {
-                    continue;
-                }
-                bytes += tree_bytes(&path);
-                orphan_dirs.push(path);
-            }
+            bytes += tree_bytes(path);
         }
         if dry_run
         {

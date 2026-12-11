@@ -32,6 +32,15 @@ pub(crate) struct ModOverwriteState
 
 const MAX_EXAMPLES: usize = 10;
 
+/// Record one example target, keeping the list bounded.
+fn push_example(examples: &mut Vec<String>, target: &str)
+{
+    if examples.len() < MAX_EXAMPLES
+    {
+        examples.push(target.to_string());
+    }
+}
+
 pub(crate) fn collect_overwrite_states(
     game_root: &Path,
     profile_name: &str,
@@ -65,18 +74,12 @@ pub(crate) fn collect_overwrite_states(
             if provider.as_str() == winner
             {
                 state.wins += 1;
-                if state.win_examples.len() < MAX_EXAMPLES
-                {
-                    state.win_examples.push(conflict.target.clone());
-                }
+                push_example(&mut state.win_examples, &conflict.target);
             }
             else
             {
                 state.losses += 1;
-                if state.loss_examples.len() < MAX_EXAMPLES
-                {
-                    state.loss_examples.push(conflict.target.clone());
-                }
+                push_example(&mut state.loss_examples, &conflict.target);
             }
         }
     }
