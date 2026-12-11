@@ -9,6 +9,19 @@
 
 use std::cmp::Ordering;
 
+/// A `major.minor` version has two components; a Maven range has two brackets.
+const MAJOR_MINOR_COMPONENTS: usize = 2;
+const RANGE_BRACKETS_BYTES: usize = 2;
+/// Prerelease ranks: higher is newer, a release outranks every suffix.
+const RANK_DEV: u64 = 0;
+const RANK_ALPHA: u64 = 1;
+const RANK_BETA: u64 = 2;
+const RANK_PRE: u64 = 3;
+const RANK_RELEASE: u64 = 4;
+/// A calendar version starts at this year and names three components.
+const MIN_CALENDAR_YEAR: u64 = 2000;
+const CALVER_COMPONENTS: usize = 3;
+
 /// Whether `version` satisfies the dependency predicate `requirement`.
 ///
 /// Returns `None` when the predicate or the version cannot be compared
@@ -140,9 +153,9 @@ fn caret_upper_index(lower: &[u64]) -> usize
     {
         return 1;
     }
-    if lower.len() > 2
+    if lower.len() > MAJOR_MINOR_COMPONENTS
     {
-        return 2;
+        return MAJOR_MINOR_COMPONENTS;
     }
     return lower.len().saturating_sub(1);
 }
@@ -152,11 +165,11 @@ fn caret_upper_index(lower: &[u64]) -> usize
 fn tilde_satisfied(bound: &str, version: &[u64]) -> Option<bool>
 {
     let lower = parse_version(bound)?;
-    let names_minor = bound.split('.').count() >= 2;
+    let names_minor = bound.split('.').count() >= MAJOR_MINOR_COMPONENTS;
     let mut upper = lower.clone();
     if names_minor
     {
-        upper.truncate(2);
+        upper.truncate(MAJOR_MINOR_COMPONENTS);
         upper[1] = upper[1].saturating_add(1);
     }
     else
@@ -222,7 +235,7 @@ fn is_maven_range(expression: &str) -> bool
 /// its bound; an empty bound leaves that side unbounded.
 fn maven_range_satisfied(range: &str, version: &[u64]) -> Option<bool>
 {
-    if range.len() < 2
+    if range.len() < RANGE_BRACKETS_BYTES
     {
         return None;
     }
@@ -375,15 +388,15 @@ fn split_main_prerelease(text: &str) -> MainAndPrerelease<'_>
 fn prerelease_rank(prerelease: Option<&str>) -> Option<u64>
 {
     let Some(prerelease) = prerelease else {
-        return Some(4);
+        return Some(RANK_RELEASE);
     };
     let lower = prerelease.to_ascii_lowercase();
     for (prefix, rank) in [
-        ("dev", 0),
-        ("alpha", 1),
-        ("beta", 2),
-        ("pre", 3),
-        ("rc", 3),
+        ("dev", RANK_DEV),
+        ("alpha", RANK_ALPHA),
+        ("beta", RANK_BETA),
+        ("pre", RANK_PRE),
+        ("rc", RANK_PRE),
     ]
     {
         if lower.starts_with(prefix)
@@ -465,10 +478,10 @@ pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
     }
     if let (Some(left_parts), Some(right_parts)) = (parse_version(left), parse_version(right))
     {
-        let calendar = left_parts.first().copied().unwrap_or(0) >= 2000
-            && right_parts.first().copied().unwrap_or(0) >= 2000
-            && left_parts.len() >= 3
-            && right_parts.len() >= 3;
+        let calendar = left_parts.first().copied().unwrap_or(0) >= MIN_CALENDAR_YEAR
+            && right_parts.first().copied().unwrap_or(0) >= MIN_CALENDAR_YEAR
+            && left_parts.len() >= CALVER_COMPONENTS
+            && right_parts.len() >= CALVER_COMPONENTS;
         return if calendar
         {
             VersionScheme::Calver
