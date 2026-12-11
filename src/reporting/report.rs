@@ -1,4 +1,7 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// Confidence is rendered as a percentage.
+const PERCENT: f32 = 100.0;
 
 const MAX_README_DOCUMENTS_PRINTED: usize = 6;
 const MAX_README_EXCERPT_LINES: usize = 6;
@@ -33,7 +36,7 @@ fn print_report_readme_insights(report: &PackageReport)
             insight.title,
             insight.source_readme,
             insight.line_number,
-            insight.confidence * 100.0, // literal: allow domain threshold is documented by the surrounding code
+            insight.confidence * PERCENT,
         );
         println!("    {}", insight.detail);
     }
@@ -230,7 +233,7 @@ fn print_readme_instructions(instructions: &[ReadmeInstruction])
             println!(
                 "  {} {:.0}% {}:{}",
                 instruction.action,
-                instruction.confidence * 100.0, // literal: allow external format or runtime boundary value means itself here
+                instruction.confidence * PERCENT,
                 instruction.source_readme,
                 instruction.line_number
             );

@@ -1,4 +1,6 @@
-﻿use crate::prelude::*;
+/// A window size is a width and a height.
+const WINDOW_DIMENSIONS: usize = 2;
+use crate::prelude::*;
 use eframe::egui;
 
 use super::preferences::UiPreferences;
@@ -457,7 +459,7 @@ pub(super) struct SanAndreasModUi
     pub(super) new_tool_args: String,
     /// The per-mod info window, when open (MO2's Mod Info dialog).
     pub(super) mod_info: Option<ModDetailsView>,
-    window_size: [f32; 2], // literal: allow UI tuning threshold is local to this control
+    window_size: [f32; WINDOW_DIMENSIONS],
     prefs_signature: String,
 }
 

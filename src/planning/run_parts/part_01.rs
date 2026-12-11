@@ -1,4 +1,7 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// Milliseconds per second for a duration display.
+const MILLIS_PER_SECOND: u64 = 1000;
 
 use super::content::{
     ModLoaderManagedProfileRender, effective_install_roots, modloader_active_profile,
@@ -285,7 +288,7 @@ fn record_run_outcome(
         duration_ms: Some(
             finished_unix
                 .saturating_sub(context.started_unix)
-                .saturating_mul(1000), // literal: allow domain threshold is documented by the surrounding code
+                .saturating_mul(MILLIS_PER_SECOND),
         ),
         launch_args: context.launch_args.to_vec(),
         started_unix: context.started_unix,

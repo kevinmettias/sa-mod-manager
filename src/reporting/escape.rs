@@ -1,4 +1,7 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// ASCII control characters end just below space.
+const CONTROL_MAX: u32 = 0x20;
 
 pub(crate) fn escape_value(value: &str) -> String
 {
@@ -22,7 +25,7 @@ pub(crate) fn json_escape(value: &str) -> String
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             // JSON forbids every other control character raw in a string.
-            control if u32::from(control) < 0x20 => {
+            control if u32::from(control) < CONTROL_MAX => {
                 out.push_str(&format!("\\u{:04x}", u32::from(control)));
             }
             other => out.push(other),

@@ -1,4 +1,7 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// A content root needs at least two indexed files to be a directory candidate.
+const MIN_INDEXED_FILES: usize = 2;
 const TARGET_ORDER_CLEO: u8 = 2;
 const TARGET_ORDER_CLEO_MODULES: u8 = 3;
 const TARGET_ORDER_CLEO_PLUGIN: u8 = 4;
@@ -255,7 +258,7 @@ fn readme_folder_roots(context: &PlanReadmeContext<'_>) -> Vec<ReadmeFolderRoot>
         {
             continue;
         }
-        if context.index.stats(&source).file_count < 2
+        if context.index.stats(&source).file_count < MIN_INDEXED_FILES
         {
             continue;
         }

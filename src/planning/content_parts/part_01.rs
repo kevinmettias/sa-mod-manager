@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 const CONTENT_CATEGORY_COUNT: usize = 11;
 const MODLOADER_BUILTIN_DEFAULT_PRIORITY: i32 = 50;
 const MODLOADER_PRIORITY_MIN: i32 = 1;
@@ -530,7 +530,8 @@ fn index_content_file(
     let entry = by_target
         .entry(identity)
         .or_insert_with(|| (target.clone(), category, Vec::new()));
-    push_provider(&mut entry.2, &context.indexed.id);
+    let (_, _, providers) = entry;
+    push_provider(providers, &context.indexed.id);
 }
 
 /// The materialized target for one source file: `target_root` joined with the

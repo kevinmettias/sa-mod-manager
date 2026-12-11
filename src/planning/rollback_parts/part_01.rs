@@ -1,4 +1,8 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// A journal line's third field carries the backup hash; previews cap at 120.
+const HASH_FIELD_INDEX: usize = 2;
+const PREVIEW_CHARS: usize = 120;
 
 use super::copy_journal::{DIRECTORIES_JOURNALED, file_hash};
 
@@ -253,7 +257,7 @@ fn parse_rollback_line(
         journal.backups.push(BackupEntry {
             dest,
             backup: PathBuf::from(unescape_value(&fields[1])),
-            backup_hash: fields.get(2).map(|value| unescape_value(value)), // literal: allow domain threshold is documented by the surrounding code
+            backup_hash: fields.get(HASH_FIELD_INDEX).map(|value| unescape_value(value)),
             copied_hash: None,
         });
         journal.actions.push(RollbackAction::Backup(index));
@@ -292,7 +296,7 @@ fn parse_rollback_line(
             return Err(malformed_journal_line_error(MalformedJournalLine { kind: "copy", line }));
         }
         let dest = PathBuf::from(unescape_value(&fields[1]));
-        let hash = unescape_value(&fields[2]); // literal: allow domain threshold is documented by the surrounding code
+        let hash = unescape_value(&fields[HASH_FIELD_INDEX]);
         // The last write wins: a transaction may write the same physical file
         // twice under different spellings, and rollback compares against what
         // the transaction actually left.
@@ -353,7 +357,7 @@ fn malformed_journal_line_error(entry: MalformedJournalLine<'_>) -> AppError
 {
     let kind = entry.kind;
     let line = entry.line;
-    let preview: String = line.chars().take(120).collect(); // literal: allow domain threshold is documented by the surrounding code
+    let preview: String = line.chars().take(PREVIEW_CHARS).collect();
     return AppError::Usage(format!(
         "rollback journal is corrupt: malformed `{kind}` entry `{preview}`; refusing to roll back a partially recorded transaction"
     ));

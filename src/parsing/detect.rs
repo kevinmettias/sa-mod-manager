@@ -1,4 +1,8 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// A detection drops two wrapper path parts.
+const DETECTION_OFFSET: usize = 2;
+const MIN_PATH_PARTS: usize = 2;
 
 pub(crate) fn detect_install_candidate(
     path: &str,
@@ -109,7 +113,7 @@ fn nested_modloader_content_candidate(
     // Keep the mod folder immediately under `modloader` when there is one; the
     // planner prefixes its own package folder, so the mod lands as
     // modloader/<package>/<contents>.
-    let end = (index + 2).min(detection.original_parts.len());
+    let end = (index + DETECTION_OFFSET).min(detection.original_parts.len());
     let source_root = detection.original_parts[..end].join("/");
     let metadata = CandidateMetadata { component_paths, notes };
     return install_candidate_from_detection(
@@ -493,7 +497,7 @@ fn detect_loose_content_candidate(detection: &CandidateDetection) -> Option<Inst
 /// the package root), or the containing folder for nested payloads.
 fn loose_content_source_root(parts: &[&str]) -> String
 {
-    if parts.len() <= 2
+    if parts.len() <= MIN_PATH_PARTS
     {
         return parts.join("/");
     }
@@ -674,7 +678,7 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
             let depth =
                 if lower == "optionals" || lower == "(optionals)" || lower == "en" || lower == "pt"
                 {
-                    (idx + 2).min(part_count) // literal: allow domain threshold is documented by the surrounding code
+                    (idx + DETECTION_OFFSET).min(part_count)
                 }
                 else
                 {

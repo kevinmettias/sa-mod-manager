@@ -1,4 +1,7 @@
 use crate::prelude::*;
+
+/// Seconds per minute for the update interval.
+const SECONDS_PER_MINUTE: u64 = 60;
 use std::sync::OnceLock;
 
 /// User-overridable settings, resolved once per process from (in precedence
@@ -288,7 +291,7 @@ pub(crate) fn update_check_interval() -> Option<Duration>
     {
         return None;
     }
-    return Some(Duration::from_secs(minutes.saturating_mul(60)));
+    return Some(Duration::from_secs(minutes.saturating_mul(SECONDS_PER_MINUTE)));
 }
 
 /// The pair of readme-confidence thresholds, resolved together so plan-building

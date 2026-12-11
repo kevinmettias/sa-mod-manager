@@ -1,4 +1,7 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// A lock file is small; 64 KiB is a generous read cap.
+const MAX_LOCK_BYTES: u64 = 64 * 1024;
 
 use super::rollback::rollback_journal;
 
@@ -27,7 +30,7 @@ pub(crate) fn read_install_lock(game_root: &Path) -> Result<Option<InstallLock>,
     }
     // The lock is a handful of `key=value` lines; cap the read so a corrupt or
     // oversized file fails cleanly instead of being slurped whole.
-    let text = read_capped(&path, 64 * 1024) // literal: allow external format or runtime boundary value means itself here
+    let text = read_capped(&path, MAX_LOCK_BYTES)
         .with_context(|| format!("read install lock {}", path.display()))?;
     return parse_install_lock(&text);
 }

@@ -1,4 +1,7 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// How many sample paths an error message lists.
+const SAMPLE_LIMIT: usize = 5;
 
 pub(crate) fn path_from_package_root(source_root: &str) -> Result<PathBuf, AppError>
 {
@@ -99,7 +102,7 @@ pub(crate) fn ensure_no_reparse_points(root: &Path) -> Result<(), AppError>
         found.len(),
         found
             .iter()
-            .take(5)
+            .take(SAMPLE_LIMIT)
             .map(|path| path.display().to_string())
             .collect::<Vec<_>>()
             .join(", ")

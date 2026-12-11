@@ -1,4 +1,6 @@
-﻿use crate::workspace::ProfileRenameRequest;
+/// How many trailing log lines a report quotes.
+const LOG_TAIL_LINES: usize = 40;
+use crate::workspace::ProfileRenameRequest;
 
 fn handle_profile_ignore_command(arguments: Vec<String>, ignore: bool) -> Result<(), AppError>
 {
@@ -894,7 +896,7 @@ fn handle_logs_command(arguments: Vec<String>) -> Result<(), AppError>
 fn print_log_tail(text: &str)
 {
     let lines: Vec<&str> = text.lines().collect();
-    let start = lines.len().saturating_sub(40); // literal: allow domain threshold is documented by the surrounding code
+    let start = lines.len().saturating_sub(LOG_TAIL_LINES);
     if start > 0
     {
         println!("... ({} earlier lines)", start);

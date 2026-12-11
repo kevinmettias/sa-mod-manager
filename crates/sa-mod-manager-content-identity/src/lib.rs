@@ -6,6 +6,11 @@
 //! caller, so the same identity rules can be used against any tree.
 
 use sha2::{Digest, Sha256};
+
+/// One byte becomes two hex characters.
+const HEX_CHARS_PER_BYTE: usize = 2;
+#[cfg(test)]
+const SAMPLE_SIZE: usize = 4;
 use std::io::Read;
 use std::path::Path;
 
@@ -67,7 +72,7 @@ pub fn tree_digest(entries: &mut [TreeFile]) -> String
 fn format_hash(digest: impl AsRef<[u8]>) -> String
 {
     let bytes = digest.as_ref();
-    let mut out = String::with_capacity("sha256:".len() + bytes.len() * 2);
+    let mut out = String::with_capacity("sha256:".len() + bytes.len() * HEX_CHARS_PER_BYTE);
     out.push_str("sha256:");
     for byte in bytes
     {
@@ -86,7 +91,7 @@ mod tests
     {
         let entry = |path: &str, sha: &str| TreeFile {
             path: path.to_string(),
-            size: 4,
+            size: SAMPLE_SIZE,
             sha256: sha.to_string(),
         };
         let mut first = vec![entry("b.dat", "sha256:bb"), entry("a.dat", "sha256:aa")];

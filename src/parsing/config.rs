@@ -1,4 +1,7 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// ModLoader's default folder priority when a config omits one.
+const DEFAULT_LOAD_ORDER: i32 = 100;
 
 /// Highest profile-format version this manager can read. A profile stamped with
 /// a higher version is rejected rather than silently misinterpreted.
@@ -147,7 +150,7 @@ fn profile_mod_entry_from_json(entry: ProfileModEntryFile, game_root: &Path) -> 
 {
     let id = entry.id.unwrap_or_else(|| "unnamed".to_string());
     let enabled = entry.enabled.unwrap_or(true);
-    let load_order = entry.load_order.unwrap_or(100); // literal: allow domain threshold is documented by the surrounding code
+    let load_order = entry.load_order.unwrap_or(DEFAULT_LOAD_ORDER);
     let config = entry
         .config
         .unwrap_or_else(|| default_mod_config_path(game_root, &id));

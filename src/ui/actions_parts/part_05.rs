@@ -1,3 +1,6 @@
+/// Browsing an IMG samples twenty entries; pruning edits fifty records.
+const SAMPLE_BROWSE_LIMIT: usize = 20;
+const PRUNE_RECORD_LIMIT: usize = 50;
 type UiSaveRoots = (Vec<(String, PathBuf)>, Option<String>);
 
 /// Which managed launch a request describes.
@@ -1161,7 +1164,7 @@ impl SanAndreasModUi
         else {
             return;
         };
-        match inspect_img_archive(&path, 20, None)
+        match inspect_img_archive(&path, SAMPLE_BROWSE_LIMIT, None)
         {
             Ok(info) =>
             {
@@ -2545,7 +2548,7 @@ impl SanAndreasModUi
         match prune_update_state(
             &self.game_root(),
             self.update.keep_versions,
-            50,
+            PRUNE_RECORD_LIMIT,
             dry_run,
         )
         {

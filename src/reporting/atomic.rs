@@ -1,5 +1,9 @@
 use crate::prelude::*;
 
+/// Fixture values: the written bytes under judgment are what these name.
+#[cfg(test)]
+const SAMPLE_NON_ASCII: u8 = 0xE7;
+
 /// Write `text` to `path` via a sibling staging file, fsync, then an atomic
 /// replace. A crash leaves either the old file or the new one, never a
 /// truncated control file (profile, mod config, import manifest). The
@@ -50,7 +54,7 @@ mod tests
         fs::create_dir_all(&root).expect("create fixture");
         let path = root.join("enbseries.ini");
         // 0xE7 is "ç" in Windows-1252 and invalid on its own as UTF-8.
-        let bytes = [b'[', b'a', b']', b'\r', b'\n', b'k', b'=', 0xE7_u8];
+        let bytes = [b'[', b'a', b']', b'\r', b'\n', b'k', b'=', SAMPLE_NON_ASCII];
         write_bytes_atomic(&path, &bytes).expect("write bytes");
         assert_eq!(fs::read(&path).expect("read back"), bytes);
         fs::remove_dir_all(&root).expect("remove fixture");
