@@ -1,5 +1,38 @@
 use crate::prelude::*;
 
+/// UTF-16 code units are two bytes; its BOM is one code unit.
+const CODE_UNIT_BYTES: usize = 2;
+const UTF16_BOM_BYTES: usize = 2;
+/// UTF-32's BOM is one code point.
+const UTF32_BOM_BYTES: usize = 4;
+const UTF16LE_BOM_FIRST: u8 = 0xFF;
+const UTF16LE_BOM_SECOND: u8 = 0xFE;
+const UTF16BE_BOM_FIRST: u8 = 0xFE;
+const UTF16BE_BOM_SECOND: u8 = 0xFF;
+
+/// How many unrepresentable characters an encoding error names.
+const UNSUPPORTED_SAMPLE_LIMIT: usize = 5;
+/// Fixture values shared by the test modules: the encoded text under judgment
+/// is what these name.
+#[cfg(test)]
+const SAMPLE_ENCODED_BYTES: [u8; 2] = [0xE7, 0xE3];
+#[cfg(test)]
+const SAMPLE_CAP_BYTES: u64 = 4096;
+#[cfg(test)]
+const SAMPLE_SMALL_CAP_BYTES: u64 = 4;
+#[cfg(test)]
+const SAMPLE_LCG_SEED: u64 = 7;
+#[cfg(test)]
+const SAMPLE_ITERATIONS: usize = 100;
+#[cfg(test)]
+const LCG_MULTIPLIER: u64 = 6364136223846793005;
+#[cfg(test)]
+const LCG_INCREMENT: u64 = 1442695040888963407;
+#[cfg(test)]
+const SAMPLE_MAX_LENGTH: u64 = 24;
+#[cfg(test)]
+const SAMPLE_BYTE_SHIFT: u32 = 33;
+
 /// How a text file was encoded, so an edit can be written back the same way.
 /// A game config that is UTF-16 must not silently become UTF-8.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,10 +60,12 @@ pub(crate) struct DecodedText
 /// [`encode_text`].
 pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
 {
-    if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE
+    if bytes.len() >= UTF16_BOM_BYTES
+        && bytes[0] == UTF16LE_BOM_FIRST
+        && bytes[1] == UTF16LE_BOM_SECOND
     {
-        let units: Vec<u16> = bytes[2..]
-            .as_chunks::<2>()
+        let units: Vec<u16> = bytes[UTF16_BOM_BYTES..]
+            .as_chunks::<CODE_UNIT_BYTES>()
             .0
             .iter()
             .map(|pair| u16::from_le_bytes(*pair))
@@ -40,10 +75,12 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
             encoding: TextEncoding::Utf16LeBom,
         };
     }
-    if bytes.len() >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF
+    if bytes.len() >= UTF16_BOM_BYTES
+        && bytes[0] == UTF16BE_BOM_FIRST
+        && bytes[1] == UTF16BE_BOM_SECOND
     {
-        let units: Vec<u16> = bytes[2..]
-            .as_chunks::<2>()
+        let units: Vec<u16> = bytes[UTF16_BOM_BYTES..]
+            .as_chunks::<CODE_UNIT_BYTES>()
             .0
             .iter()
             .map(|pair| u16::from_be_bytes(*pair))
@@ -53,13 +90,14 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
             encoding: TextEncoding::Utf16BeBom,
         };
     }
-    if bytes.len() >= 4
-        && bytes.iter().skip(1).step_by(2).filter(|byte| **byte == 0).count() * 2
-            > bytes.len() / 2
+    if bytes.len() >= UTF32_BOM_BYTES
+        && bytes.iter().skip(1).step_by(CODE_UNIT_BYTES).filter(|byte| **byte == 0).count()
+            * CODE_UNIT_BYTES
+            > bytes.len() / CODE_UNIT_BYTES
     {
         // UTF-16LE without a BOM.
         let units: Vec<u16> = bytes
-            .as_chunks::<2>()
+            .as_chunks::<CODE_UNIT_BYTES>()
             .0
             .iter()
             .map(|pair| u16::from_le_bytes(*pair))
@@ -145,7 +183,7 @@ pub(crate) fn encode_text(text: &str, encoding: TextEncoding) -> Vec<u8>
     {
         TextEncoding::Utf8 => text.as_bytes().to_vec(),
         TextEncoding::Utf16LeBom => {
-            let mut bytes = vec![0xFF, 0xFE];
+            let mut bytes = vec![UTF16LE_BOM_FIRST, UTF16LE_BOM_SECOND];
             for unit in text.encode_utf16()
             {
                 bytes.extend_from_slice(&unit.to_le_bytes());
@@ -153,7 +191,7 @@ pub(crate) fn encode_text(text: &str, encoding: TextEncoding) -> Vec<u8>
             bytes
         }
         TextEncoding::Utf16BeBom => {
-            let mut bytes = vec![0xFE, 0xFF];
+            let mut bytes = vec![UTF16BE_BOM_FIRST, UTF16BE_BOM_SECOND];
             for unit in text.encode_utf16()
             {
                 bytes.extend_from_slice(&unit.to_be_bytes());
@@ -214,7 +252,7 @@ pub(crate) fn encode_text_strict(
     }
     let listed: String = unsupported
         .iter()
-        .take(5)
+        .take(UNSUPPORTED_SAMPLE_LIMIT)
         .map(|character| format!("U+{:04X} `{character}`", u32::from(*character)))
         .collect::<Vec<_>>()
         .join(", ");
@@ -298,6 +336,7 @@ mod tests
 {
     use super::*;
 
+
     fn utf16le_bom(text: &str) -> Vec<u8>
     {
         encode_text(text, TextEncoding::Utf16LeBom)
@@ -343,14 +382,14 @@ mod tests
         fs::create_dir_all(&dir).expect("create fixture");
         let path = dir.join("enbseries.ini");
         let mut bytes = b"[GENERAL]\r\nName=Animac".to_vec();
-        bytes.extend_from_slice(&[0xE7, 0xE3]);
+        bytes.extend_from_slice(&SAMPLE_ENCODED_BYTES);
         bytes.extend_from_slice(b"o\r\n");
         fs::write(&path, &bytes).expect("write fixture");
         let (text, encoding) =
-            read_text_any_encoding_capped(&path, 4096).expect("read capped text");
+            read_text_any_encoding_capped(&path, SAMPLE_CAP_BYTES).expect("read capped text");
         assert_eq!(encoding, TextEncoding::Windows1252);
         assert!(text.contains("Animacção"), "{text}");
-        let error = read_text_any_encoding_capped(&path, 4).expect_err("over the cap");
+        let error = read_text_any_encoding_capped(&path, SAMPLE_SMALL_CAP_BYTES).expect_err("over the cap");
         assert!(format!("{error}").contains("refusing to read"), "{error}");
         fs::remove_dir_all(&dir).expect("remove fixture");
     }
@@ -388,20 +427,20 @@ mod tests
     #[test]
     fn every_non_nul_byte_sequence_round_trips_through_its_detected_encoding()
     {
-        let mut state: u64 = 7;
-        for _ in 0..100
+        let mut state: u64 = SAMPLE_LCG_SEED;
+        for _ in 0..SAMPLE_ITERATIONS
         {
             state = state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let length = 1 + (state % 24) as usize;
+                .wrapping_mul(LCG_MULTIPLIER)
+                .wrapping_add(LCG_INCREMENT);
+            let length = 1 + (state % SAMPLE_MAX_LENGTH) as usize;
             let mut bytes = Vec::with_capacity(length);
             for _ in 0..length
             {
                 state = state
-                    .wrapping_mul(6364136223846793005)
-                    .wrapping_add(1442695040888963407);
-                let byte = (state >> 33) as u8;
+                    .wrapping_mul(LCG_MULTIPLIER)
+                    .wrapping_add(LCG_INCREMENT);
+                let byte = (state >> SAMPLE_BYTE_SHIFT) as u8;
                 // NUL bytes trip the BOM-less UTF-16 heuristic, which is a
                 // different (and deliberately lossy) path.
                 bytes.push(if byte == 0 { 1 } else { byte });
