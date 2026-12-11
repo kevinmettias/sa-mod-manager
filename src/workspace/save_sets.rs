@@ -604,12 +604,46 @@ fn store_revision(
     let directory = revision_directory(game_root, set, &revision.id);
     if directory.exists()
     {
-        return Err(AppError::Tool(format!(
-            "save revision directory already exists: {}",
+        // A revision exists once the index records it. A directory the index
+        // does not name is what a failed or interrupted store left behind;
+        // keeping it would block every retry with this id (a session's capture
+        // id is fixed), so it is cleared and the revision written in full.
+        let indexed = read_save_set_index(game_root, set)
+            .map(|index| index.revisions.iter().any(|existing| existing.id == revision.id))
+            .unwrap_or(false);
+        if indexed
+        {
+            return Err(AppError::Tool(format!(
+                "save revision directory already exists: {}",
+                directory.display()
+            )));
+        }
+        log_warn!(
+            "clearing an incomplete save revision left by an interrupted capture: {}",
             directory.display()
-        )));
+        );
+        fs::remove_dir_all(&directory)
+            .with_context(|| format!("clear incomplete revision {}", directory.display()))?;
     }
     fs::create_dir_all(&directory)?;
+    let stored = store_revision_contents(game_root, &directory, revision, manifests, sources, copy_from);
+    if stored.is_err()
+    {
+        // Leave no partial revision behind for a retry to trip over.
+        let _ = fs::remove_dir_all(&directory);
+    }
+    return stored;
+}
+
+fn store_revision_contents(
+    game_root: &Path,
+    directory: &Path,
+    revision: &SaveSetRevision,
+    manifests: &[SaveRootManifest],
+    sources: Option<&[SaveRootSource<'_>]>,
+    copy_from: Option<&Path>,
+) -> Result<(), AppError>
+{
     if let Some(copy_from) = copy_from
     {
         // Branches share the object store. Legacy revisions keep their files
@@ -2804,6 +2838,47 @@ mod tests
             diff.to_save.as_ref().and_then(|save| save.missions),
             Some(6)
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_capture_interrupted_before_its_index_entry_can_be_retried()
+    {
+        // A session's capture id is fixed (`pending_capture_id`). A capture
+        // that failed or was interrupted after creating its revision directory
+        // but before the index recorded it left the directory behind, and
+        // every retry with that id failed "save revision directory already
+        // exists", so ending or recovering the session was blocked until gc
+        // swept the orphan a day later.
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let orphan = revision_directory(&root, "main", "session-main-1");
+        fs::create_dir_all(&orphan).expect("leave an interrupted capture's directory");
+        write_save(&live, "GTASAsf1.b", b"progress");
+
+        let revision = capture_save_set_with_options(
+            &root,
+            "main",
+            &roots,
+            "managed session end",
+            "session",
+            true,
+            CaptureOptions {
+                parent_override: None,
+                revision_id: Some("session-main-1"),
+            },
+        )
+        .expect("the retried capture succeeds");
+        assert_eq!(revision.id, "session-main-1");
+        assert!(orphan.join("revision.json").is_file(), "the revision is written in full");
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert_eq!(index.active.as_deref(), Some("session-main-1"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
