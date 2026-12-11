@@ -112,17 +112,11 @@ pub(crate) fn export_profile_bundle(
         object.insert("name".to_string(), serde_json::Value::String(profile_name.clone()));
     }
     let mut mods = Vec::new();
-    let entries = profile
-        .get("mods")
-        .and_then(serde_json::Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    for entry in entries
+    // Entries as the profile reader resolves them, as a run reads them: one
+    // without `config` names its default mods/<id>/mod.json.
+    for entry in read_profile_json(&profile_path)?.mods
     {
-        let Some(config_path) = entry.get("config").and_then(serde_json::Value::as_str) else {
-            continue;
-        };
-        let path = absolute_config_path(game_root, Path::new(config_path));
+        let path = absolute_config_path(game_root, &entry.config);
         let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
             .with_context(|| format!("read mod config {}", path.display()))?;
         let config: serde_json::Value = serde_json::from_str(&text)
@@ -416,14 +410,23 @@ fn import_bundle(
         config_paths.insert(id, config_path);
     }
 
+    // A profile entry can name its mod in another case than the mod's own id
+    // (the run deploys it through its config either way); match it the same.
+    let config_for = |entry_id: &str| {
+        let entry_id = safe_name(entry_id);
+        return config_paths
+            .iter()
+            .find(|(id, _)| id.eq_ignore_ascii_case(&entry_id))
+            .map(|(_, path)| path.clone());
+    };
     for entry in &mut profile.mods
     {
-        if let Some(path) = config_paths.get(&entry.id)
+        if let Some(path) = config_for(&entry.id)
         {
-            entry.config = path.clone();
+            entry.config = path;
         }
     }
-    profile.mods.retain(|entry| config_paths.contains_key(&entry.id));
+    profile.mods.retain(|entry| config_for(&entry.id).is_some());
     profile.name = name.clone();
     profile.game_root_override = None;
     if origin == BundleOrigin::Shared
@@ -944,6 +947,56 @@ mod tests
             r#"{"version":1,"name":"original","mods":[]}"#,
             "the original is untouched"
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_bundle_keeps_every_entry_the_profile_deploys()
+    {
+        // The profile reader gives an entry without `config` its default
+        // mods/<id>/mod.json and the run deploys an entry whose id differs in
+        // case from its config's. The bundle dropped both, and an update
+        // rollback restores the profile through a bundle, so it deleted them.
+        let root = bundle_root("entries");
+        let state = state_directory(&root);
+        for id in ["probe", "skygfx"]
+        {
+            let config = state.join("mods").join(id).join("mod.json");
+            fs::create_dir_all(config.parent().expect("config dir")).expect("create fixture");
+            fs::write(
+                &config,
+                format!(r#"{{"version":1,"id":"{id}","package":"x","enabled":true,"install_roots":[]}}"#),
+            )
+            .expect("write config");
+        }
+        fs::create_dir_all(state.join("profiles")).expect("create profiles");
+        fs::write(
+            state.join("profiles").join("portable.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "portable",
+                "mods": [
+                    {"id": "probe", "enabled": true, "load_order": 0},
+                    {
+                        "id": "SkyGfx",
+                        "enabled": true,
+                        "load_order": 1,
+                        "config": state.join("mods").join("skygfx").join("mod.json"),
+                    },
+                ],
+            })
+            .to_string(),
+        )
+        .expect("write profile");
+
+        let export = export_profile_bundle(&root, "portable", None).expect("export");
+        import_profile_bundle(&root, Path::new(&export.path), Some("restored"), false, false)
+            .expect("import");
+
+        let restored = load_profile_for_edit(&root, "restored").expect("read profile");
+        let mut ids: Vec<String> = restored.mods.iter().map(|entry| entry.id.to_ascii_lowercase()).collect();
+        ids.sort();
+        assert_eq!(ids, vec!["probe".to_string(), "skygfx".to_string()]);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
