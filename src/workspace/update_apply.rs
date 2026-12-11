@@ -205,10 +205,36 @@ fn batch_path(game_root: &Path, batch_id: &str) -> PathBuf
     return batches_root(game_root).join(format!("{}.json", safe_name(batch_id)));
 }
 
-fn next_plan_id() -> String
+/// Reserve a `<prefix>-<seconds>-<n>` id by creating its record file in
+/// `directory`, so no other process (whose counter also starts at zero) can
+/// take it: two plans or batches within one second would otherwise share a
+/// file, and the second would overwrite the first (a batch's rollback
+/// snapshot included). The record is written over the empty reservation; a
+/// reservation left empty by a crash is skipped by every reader.
+fn claim_record_id(directory: &Path, prefix: &str) -> Result<String, AppError>
 {
-    let sequence = NEXT_PLAN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    return format!("update-{}-{}", unix_now(), sequence);
+    fs::create_dir_all(directory)
+        .with_context(|| format!("create {}", directory.display()))?;
+    let seconds = unix_now();
+    // literal: allow bounded search for a free id within one second
+    for _ in 0..10_000
+    {
+        let sequence = NEXT_PLAN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let id = format!("{prefix}-{seconds}-{sequence}");
+        let path = directory.join(format!("{}.json", safe_name(&id)));
+        match fs::OpenOptions::new().write(true).create_new(true).open(&path)
+        {
+            Ok(_) => return Ok(id),
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(err) => {
+                return Err(AppError::from(err).context(format!("reserve {}", path.display())));
+            }
+        }
+    }
+    return Err(AppError::Tool(format!(
+        "could not reserve a unique {prefix} id in {}",
+        directory.display()
+    )));
 }
 
 fn active_profile(game_root: &Path) -> String
@@ -396,7 +422,7 @@ pub(crate) fn build_update_plan(
     {
         notes.push("no confirmed updates are available".to_string());
     }
-    let plan_id = next_plan_id();
+    let plan_id = claim_record_id(&plans_root(game_root), "update")?;
     let plan = UpdatePlan {
         version: 1,
         plan_id,
@@ -666,7 +692,7 @@ pub(crate) fn apply_update_plan(
     let plan = read_plan(game_root, plan_id)?;
     let mut batch = UpdateBatch {
         version: 1,
-        batch_id: format!("update-batch-{}-{}", unix_now(), NEXT_PLAN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)),
+        batch_id: claim_record_id(&batches_root(game_root), "update-batch")?,
         plan_id: plan.plan_id.clone(),
         created_unix: unix_now(),
         profile: plan.profile.clone(),
@@ -2047,6 +2073,46 @@ mod tests
                 .any(|note| note.contains("results:") && note.contains("2 failed")),
             "the batch distinguishes outcome kinds: {:?}",
             applied.batch.notes
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_plan_never_overwrites_another_process_plan_made_in_the_same_second()
+    {
+        // Plan ids were `update-<seconds>-<counter>`, and every process's
+        // counter starts at zero: two `update plan` commands within a second
+        // wrote the same file, so applying the first reviewed plan id
+        // installed the second plan. The plan below would get exactly the id
+        // another process's plan already has.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-update-plan-id-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game = root.join("game");
+        fs::create_dir_all(state_directory(&game).join("profiles")).expect("create fixture");
+        fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::write(
+            state_directory(&game).join("profiles").join("default.json"),
+            r#"{"version":1,"name":"default","mods":[]}"#,
+        )
+        .expect("write profile");
+        let taken = format!(
+            "update-{}-{}",
+            unix_now(),
+            NEXT_PLAN.load(std::sync::atomic::Ordering::Relaxed)
+        );
+        fs::create_dir_all(plans_root(&game)).expect("create plans");
+        fs::write(plan_path(&game, &taken), "another process's plan").expect("write plan");
+
+        let plan = build_update_plan(&game, "default", None, false, false).expect("plan");
+
+        assert_ne!(plan.plan_id, taken, "a fresh id is chosen");
+        assert_eq!(
+            fs::read_to_string(plan_path(&game, &taken)).expect("read"),
+            "another process's plan",
+            "the other plan is untouched"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
