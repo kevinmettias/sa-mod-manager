@@ -249,11 +249,38 @@ pub(crate) fn merge_patch_document(
     replace: bool,
 ) -> Result<usize, AppError>
 {
-    let Some(imported) = document.get("patches").and_then(serde_json::Value::as_object) else {
+    let Some(raw) = document.get("patches").and_then(serde_json::Value::as_object) else {
         return Err(AppError::Usage(
             "patch document has no `patches` object".to_string(),
         ));
     };
+    // Targets are normalized and contained exactly as `patch add` does it: a
+    // backslashed target must be the same key clear/preview look up, and one
+    // that leaves the game folder would fail every run. Targets that
+    // normalize to the same path keep their operations in document order.
+    let mut normalized = serde_json::Map::new();
+    for (target, operations) in raw
+    {
+        let key = normalize_path(target);
+        if key.is_empty()
+        {
+            return Err(AppError::Usage("patch target must not be empty".to_string()));
+        }
+        path_from_package_root(&key)?;
+        let Some(operations) = operations.as_array() else {
+            return Err(AppError::Usage(format!(
+                "patch target `{target}` must be an array of operations"
+            )));
+        };
+        let entry = normalized
+            .entry(key)
+            .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+        if let Some(existing) = entry.as_array_mut()
+        {
+            existing.extend(operations.iter().cloned());
+        }
+    }
+    let imported = &normalized;
     // Validate exactly as the runner will read them: the parser expects the
     // profile's `extra` map, whose `patches` key holds target → operations.
     let mut validation: BTreeMap<String, serde_json::Value> = BTreeMap::new();
@@ -556,6 +583,36 @@ armor=100
         assert!(merge_patch_document(&root, "stress", &bad, false).is_err());
         let listed = list_profile_patches(&root, "stress").expect("list");
         assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn imported_patch_targets_are_validated_and_normalized_like_added_ones()
+    {
+        // `patch add` normalizes a target and refuses one that leaves the
+        // game folder; import did neither. `../x.ini` was stored and then
+        // failed every run; `data\x.ini` became a second key that clear and
+        // preview (which look up `data/x.ini`) could not find.
+        let root = fixture("merge-targets");
+        let escaping = serde_json::json!({
+            "patches": {"../x.ini": [{"op": "set-key", "key": "a", "value": "1"}]}
+        });
+        assert!(
+            merge_patch_document(&root, "stress", &escaping, false).is_err(),
+            "a target outside the game folder is refused"
+        );
+
+        let backslashed = serde_json::json!({
+            "patches": {
+                "data\\x.ini": [{"op": "set-key", "key": "a", "value": "1"}],
+                "data/x.ini": [{"op": "set-key", "key": "b", "value": "2"}]
+            }
+        });
+        merge_patch_document(&root, "stress", &backslashed, false).expect("merge");
+        let listed = list_profile_patches(&root, "stress").expect("list");
+        let targets: Vec<&String> = listed.keys().collect();
+        assert_eq!(targets, vec!["data/x.ini"], "one normalized target");
+        assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(2));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
