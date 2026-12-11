@@ -145,7 +145,13 @@ impl SanAndreasModUi
             return;
         };
         let package_id = package_id(&PathBuf::from(self.inputs.import_path.trim()));
-        let root = readme_copy_install_root(ReadmeCopyInstallRoot { source, target, package_id: &package_id });
+        let game_root = self.game_root();
+        let root = readme_copy_install_root(ReadmeCopyInstallRoot {
+            source,
+            target,
+            package_id: &package_id,
+            game_root: &game_root,
+        });
         // Gate the one-click accept through the same containment check the manual
         // editor uses, so a garbled readme source cannot land an escaping path in
         // the config that only fails much later at install time.

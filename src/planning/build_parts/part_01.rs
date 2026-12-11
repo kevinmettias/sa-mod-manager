@@ -202,6 +202,8 @@ pub(crate) struct ReadmeCopyInstallRoot<'a>
     pub(crate) source: &'a str,
     pub(crate) target: &'a str,
     pub(crate) package_id: &'a str,
+    /// The install the root is for: placement is the game's own strategy.
+    pub(crate) game_root: &'a Path,
 }
 
 fn add_readme_operations(
@@ -339,29 +341,9 @@ fn should_push_readme_operation(
             return false;
         }
     }
-    let target_root = match path_from_package_root(&target) {
-        Ok(path) => {
-            if is_canonical_readme_target(&target)
-            {
-                // Canonical loader words resolve through the adapter so a bare
-                // "modloader" lands in the manager's own package folder, the
-                // same target the detector candidates use.
-                let root =
-                    target_root_for(&target_kind, &context.options.game_root, context.package_id);
-                if is_package_gta3_img_target(&target)
-                {
-                    root.join("gta3.img")
-                }
-                else
-                {
-                    root
-                }
-            }
-            else
-            {
-                context.options.game_root.join(path)
-            }
-        }
+    let readme_target = match resolve_readme_target(&context.options.game_root, context.package_id, &target)
+    {
+        Ok(readme_target) => readme_target,
         Err(err) => {
             collections
                 .warnings
@@ -369,7 +351,6 @@ fn should_push_readme_operation(
             return false;
         }
     };
-    let readme_target = overlay_readme_target(context, &target, target_kind, target_root);
     let target_kind = readme_target.kind;
     let target_root = readme_target.root;
     // A runtime distribution's tree lives at the loader's own root; the
@@ -1426,28 +1407,65 @@ fn skipped_options(report: &PackageReport, options: &CommandOptions) -> Vec<Stri
         .collect();
 }
 
+/// The install root an accepted readme proposal adds: resolved exactly as the
+/// automatic import resolves the same instruction, so the two cannot differ.
 pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> ModInstallRootJson
 {
-    let source = request.source;
-    let target = request.target;
-    let package_id = request.package_id;
-    let kind = readme_target_kind(target);
-    let template = target_template(&kind, package_id);
-    let target = if is_package_gta3_img_target(target)
+    let source = normalize_path(request.source);
+    let target = normalize_path(request.target);
+    let Ok(resolved) = resolve_readme_target(request.game_root, request.package_id, &target) else
     {
-        format!("{template}/gta3.img")
-    }
-    else
+        // A target that leaves the game: kept as written, so the install-root
+        // validation the caller runs refuses it.
+        return ModInstallRootJson {
+            source,
+            kind: readme_target_kind(&target).to_string(),
+            target,
+            enabled: true,
+            optional: false,
+        };
+    };
+    let target = match resolved.root.strip_prefix(request.game_root)
     {
-        template
+        Ok(relative) if relative.as_os_str().is_empty() => ".".to_string(),
+        Ok(relative) => normalize_path(&relative.display().to_string()),
+        Err(_) => target_template(&resolved.kind, request.package_id),
     };
     return ModInstallRootJson {
-        source: normalize_path(source),
+        source,
         target,
-        kind: kind.to_string(),
+        kind: resolved.kind.to_string(),
         enabled: true,
         optional: false,
     };
+}
+
+/// Where a readme copy to `target` lands. A canonical loader word resolves
+/// through the game's placement strategy, so a bare "modloader" is the
+/// manager's own package folder, the same target the detector candidates use;
+/// a literal path stays under the game root; and on a ModLoader game a game
+/// asset folder goes into the package's own ModLoader folder.
+fn resolve_readme_target(game_root: &Path, package_id: &str, target: &str) -> Result<ReadmeTarget, AppError>
+{
+    let target_kind = readme_target_kind(target);
+    let path = path_from_package_root(target)?;
+    let target_root = if is_canonical_readme_target(target)
+    {
+        let root = target_root_for(&target_kind, game_root, package_id);
+        if is_package_gta3_img_target(target)
+        {
+            root.join("gta3.img")
+        }
+        else
+        {
+            root
+        }
+    }
+    else
+    {
+        game_root.join(path)
+    };
+    return Ok(overlay_readme_target(game_root, package_id, target, target_kind, target_root));
 }
 /// Order a plan for apply: required operations before optional ones, then by
 /// target kind. The sort is stable and has no further key, so operations that
@@ -1473,13 +1491,14 @@ struct ReadmeTarget
 /// virtual tree: `models/` becomes `modloader/<package>/models/`, never a copy
 /// over the vanilla game files.
 fn overlay_readme_target(
-    context: &PlanReadmeContext<'_>,
+    game_root: &Path,
+    package_id: &str,
     target: &str,
     target_kind: TargetKind,
     target_root: PathBuf,
 ) -> ReadmeTarget
 {
-    let adapter = plan_adapter(&context.options.game_root);
+    let adapter = plan_adapter(game_root);
     if target_kind != TargetKind::DirectManaged || !adapter.modloader_overlay_target(target)
     {
         return ReadmeTarget { kind: target_kind, root: target_root };
@@ -1488,7 +1507,7 @@ fn overlay_readme_target(
     {
         return ReadmeTarget { kind: target_kind, root: target_root };
     };
-    let loader = target_root_for(&TargetKind::ModLoader, &context.options.game_root, context.package_id);
+    let loader = target_root_for(&TargetKind::ModLoader, game_root, package_id);
     return ReadmeTarget { kind: TargetKind::ModLoader, root: loader.join(relative) };
 }
 
