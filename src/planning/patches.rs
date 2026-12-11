@@ -258,7 +258,7 @@ fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> Pat
     {
         let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
         let default_separator = inferred_separator(text);
-        let (applied, unmatched) = apply_set_key_patches(&mut lines, patches, default_separator);
+        let applied = apply_set_key_patches(&mut lines, patches, default_separator);
         let mut result = lines.join(line_ending);
         if ended_with_newline && !result.is_empty()
         {
@@ -266,8 +266,8 @@ fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> Pat
         }
         return PatchOutcome {
             text: result,
-            applied,
-            unmatched,
+            applied: applied.applied,
+            unmatched: applied.unmatched,
         };
     }
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
@@ -473,13 +473,19 @@ fn split_key_parts<'a>(
 /// Replace every matching key line (within the requested section) or append the
 /// key when none matched. Returns whether the file was changed.
 /// Apply a whole run of `set-key` patches with one index of the key lines.
+struct SetKeyPatchResult
+{
+    applied: usize,
+    unmatched: Vec<String>,
+}
+
 /// Semantics match [`apply_set_key`]: every matching line in scope is replaced,
 /// and a key with no match is inserted by the normal placement rules.
 fn apply_set_key_patches(
     lines: &mut Vec<String>,
     patches: &[LinePatch],
     default_separator: &str,
-) -> (usize, Vec<String>)
+) -> SetKeyPatchResult
 {
     let mut by_key: BTreeMap<(Option<String>, String), Vec<usize>> = BTreeMap::new();
     let mut current_section: Option<String> = None;
@@ -569,7 +575,7 @@ fn apply_set_key_patches(
             },
         );
     }
-    return (applied, Vec::new());
+    return SetKeyPatchResult { applied, unmatched: Vec::new() };
 }
 
 fn apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: &str) -> bool
