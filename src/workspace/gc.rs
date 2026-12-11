@@ -1,4 +1,7 @@
 use crate::prelude::*;
+
+/// A retention window is expressed in days.
+const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 use std::time::{Duration, SystemTime};
 
 /// Default number of recent transaction journals (and their backups) to keep.
@@ -100,7 +103,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
     let protected = protected_txids(&state)?;
     let age_cutoff = options
         .max_age_days
-        .map(|days| unix_now().saturating_sub(days * 24 * 60 * 60));
+        .map(|days| unix_now().saturating_sub(days * SECONDS_PER_DAY));
 
     // Journals: keep the newest `keep` unprotected transactions unless they are
     // older than the age cap.
@@ -266,9 +269,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             .max_age_days
             .unwrap_or(BACKUP_STORE_RETENTION_DAYS)
             .max(1)
-            * 24
-            * 60
-            * 60,
+            * SECONDS_PER_DAY,
     );
     if let Ok(entries) = fs::read_dir(&store_root)
     {
@@ -284,7 +285,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
     }
 
     // Trash older than the retention window is permanently removed.
-    let trash_cutoff = unix_now().saturating_sub(options.trash_retention_days * 24 * 60 * 60);
+    let trash_cutoff = unix_now().saturating_sub(options.trash_retention_days * SECONDS_PER_DAY);
     if let Ok(batches) = super::trash::list_trash(game_root)
     {
         for batch in batches
@@ -378,11 +379,8 @@ fn journals_by_age(state: &Path) -> Result<Vec<(PathBuf, String, u64)>, AppError
     }
     // Equal filesystem timestamps are possible on coarse-resolution or fast
     // filesystems; the transaction id is the deterministic tie-break.
-    journals.sort_by_key(|entry| {
-        (
-            std::cmp::Reverse(entry.0),
-            std::cmp::Reverse(entry.2.clone()),
-        )
+    journals.sort_by_key(|(modified, _, txid)| {
+        (std::cmp::Reverse(*modified), std::cmp::Reverse(txid.clone()))
     });
     return Ok(journals
         .into_iter()
@@ -538,6 +536,21 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the GC report under judgment is what these name.
+    const SAMPLE_OLD_AGE_DAYS: u64 = 30;
+    const SAMPLE_MIDDLE_AGE_DAYS: u64 = 20;
+    const SAMPLE_NEW_AGE_DAYS: u64 = 10;
+    const SAMPLE_JOURNAL_KEEP: usize = 2;
+    const SAMPLE_STAMP_AGE_SECS: u64 = 60;
+    const SAMPLE_FILE_BYTES: usize = 64;
+    const SAMPLE_KEEP: usize = 10;
+    const SAMPLE_MAX_BYTES: u64 = 100;
+    const SAMPLE_TWO_DAYS_SECS: u64 = 2 * SECONDS_PER_DAY;
+    const WIN32_GENERIC_READ: u32 = 0x100;
+    const WIN32_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const SAMPLE_KEEP_TWENTY: usize = 20;
+    const SAMPLE_TRASH_RETENTION_DAYS: u64 = 7;
+
     #[test]
     fn keeps_newest_transactions_and_moves_older_to_trash()
     {
@@ -551,7 +564,7 @@ mod tests
         let backups = state.join("backups");
         fs::create_dir_all(&journals).expect("create fixture");
         fs::create_dir_all(&backups).expect("create fixture");
-        for (age, txid) in [(30u64, "old"), (20, "middle"), (10, "new")]
+        for (age, txid) in [(SAMPLE_OLD_AGE_DAYS, "old"), (SAMPLE_MIDDLE_AGE_DAYS, "middle"), (SAMPLE_NEW_AGE_DAYS, "new")]
         {
             let journal = journals.join(format!("{txid}.journal"));
             fs::write(&journal, "version=1\n").expect("write fixture");
@@ -568,7 +581,7 @@ mod tests
         }
 
         let report = collect_gc(&root, 1).expect("collect");
-        assert_eq!(report.journals.len(), 2, "only the newest is kept");
+        assert_eq!(report.journals.len(), SAMPLE_JOURNAL_KEEP, "only the newest is kept");
 
         let applied = run_gc(&root, 1, false).expect("run gc");
         assert!(journals.join("new.journal").exists());
@@ -590,7 +603,7 @@ mod tests
         let state = state_directory(&root);
         let journals = state.join("journals");
         fs::create_dir_all(&journals).expect("create fixture");
-        let stamp = SystemTime::now() - Duration::from_secs(60);
+        let stamp = SystemTime::now() - Duration::from_secs(SAMPLE_STAMP_AGE_SECS);
         for txid in ["a-old", "b-middle", "c-new"]
         {
             let path = journals.join(format!("{txid}.journal"));
@@ -603,7 +616,7 @@ mod tests
                 .expect("set fixture mtime");
         }
         let report = collect_gc(&root, 1).expect("collect");
-        assert_eq!(report.journals.len(), 2);
+        assert_eq!(report.journals.len(), SAMPLE_JOURNAL_KEEP);
         assert!(
             !report.journals.iter().any(|path| path.ends_with("c-new.journal")),
             "the lexicographically latest txid is kept: {:?}",
@@ -633,11 +646,11 @@ mod tests
                 .expect("write fixture");
             let backup = state.join("backups").join(txid);
             fs::create_dir_all(&backup).expect("create fixture");
-            fs::write(backup.join("file.bin"), vec![0u8; 64]).expect("write fixture");
+            fs::write(backup.join("file.bin"), vec![0u8; SAMPLE_FILE_BYTES]).expect("write fixture");
         }
         let options = GcOptions {
-            keep: 10,
-            max_bytes: Some(100),
+            keep: SAMPLE_KEEP,
+            max_bytes: Some(SAMPLE_MAX_BYTES),
             ..Default::default()
         };
         let report = collect_gc_with(&root, &options).expect("collect");
@@ -664,7 +677,7 @@ mod tests
             .write(true)
             .open(&stale)
             .expect("open stale")
-            .set_modified(SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
             .expect("age stale");
         let report = collect_gc(&root, DEFAULT_GC_KEEP).expect("collect");
         assert!(
@@ -686,7 +699,9 @@ mod tests
         {
             use std::os::windows::fs::OpenOptionsExt;
             // FILE_WRITE_ATTRIBUTES, with backup semantics so a folder opens.
-            options.access_mode(0x100).custom_flags(0x0200_0000); // literal: allow Win32 access and flag bits
+            options
+                .access_mode(WIN32_GENERIC_READ)
+                .custom_flags(WIN32_FLAG_BACKUP_SEMANTICS);
         }
         #[cfg(not(windows))]
         {
@@ -695,7 +710,7 @@ mod tests
         options
             .open(path)
             .expect("open for backdating")
-            .set_modified(SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
             .expect("backdate");
     }
 
@@ -805,18 +820,18 @@ mod tests
 
             for options in [
                 GcOptions {
-                    keep: 20,
+                    keep: SAMPLE_KEEP_TWENTY,
                     max_bytes: Some(0),
                     max_age_days: None,
-                    trash_retention_days: 7,
+                    trash_retention_days: SAMPLE_TRASH_RETENTION_DAYS,
                     trash: true,
                     dry_run: true,
                 },
                 GcOptions {
-                    keep: 20,
+                    keep: SAMPLE_KEEP_TWENTY,
                     max_bytes: None,
                     max_age_days: Some(0),
-                    trash_retention_days: 7,
+                    trash_retention_days: SAMPLE_TRASH_RETENTION_DAYS,
                     trash: true,
                     dry_run: true,
                 },
