@@ -1,4 +1,26 @@
 ﻿use crate::prelude::*;
+
+/// How much fetched prose is kept for a summary and for a description.
+const SUMMARY_CHARS: usize = 180;
+const DESCRIPTION_CHARS: usize = 4000;
+/// Prose-detection heuristics for a readme's first paragraphs.
+const README_LINE_LIMIT: usize = 50;
+const MIN_PROSE_CHARS: usize = 20;
+const MIN_PARAGRAPH_LINES: usize = 6;
+const MIN_DESCRIPTION_CHARS: usize = 30;
+const MIN_WORD_CHARS: usize = 3;
+const MIN_LONG_WORD_CHARS: usize = 4;
+const MIN_PROSE_LINE_CHARS: usize = 3;
+const MAX_PROSE_LINE_CHARS: usize = 90;
+const MAX_TITLE_WORDS: usize = 12;
+const MIN_PROSE_WORDS: usize = 4;
+const PROSE_LETTER_PERCENT: usize = 75;
+const ALPHANUMERIC_PERCENT: usize = 65;
+const PERCENT_DENOMINATOR: usize = 100;
+const MAX_DESCRIPTION_CHARS: usize = 400;
+const SUSPICIOUS_CHAR_MULTIPLIER: usize = 4;
+const LATIN1_EXTENDED_FIRST: u32 = 0xC0;
+const LATIN1_EXTENDED_LAST: u32 = 0xFF;
 use super::readme_scan;
 
 #[derive(Serialize, Deserialize)]
@@ -148,7 +170,7 @@ pub(crate) fn effective_display(
         .or_else(|| {
             description
                 .as_deref()
-                .map(|value| summarize_text(value, 180))
+                .map(|value| summarize_text(value, SUMMARY_CHARS))
                 .filter(|value| !value.is_empty())
         });
     let author = meta
@@ -309,7 +331,7 @@ pub(crate) fn local_record(
         record.description = metadata_description
             .clone()
             .or(readme_paragraph)
-            .map(|description| summarize_text(&description, 4000))
+            .map(|description| summarize_text(&description, DESCRIPTION_CHARS))
             .filter(|description| {
                 !description.is_empty()
                     && !looks_like_instruction(&description.to_lowercase())
@@ -329,7 +351,7 @@ pub(crate) fn local_record(
         record.summary = record
             .description
             .as_deref()
-            .map(|description| summarize_text(description, 180))
+            .map(|description| summarize_text(description, SUMMARY_CHARS))
             .filter(|summary| !summary.is_empty());
     }
     if record.page_url.is_none()
@@ -354,7 +376,7 @@ pub(crate) fn local_record(
 
 fn first_readme_title(text: &str) -> Option<String>
 {
-    for line in text.lines().take(50)
+    for line in text.lines().take(README_LINE_LIMIT)
     {
         let line = line.trim().trim_start_matches('#').trim();
         if !looks_like_readme_title(line)
@@ -380,7 +402,7 @@ fn first_readme_paragraph(text: &str) -> Option<String>
             }
             continue;
         }
-        if !looks_like_prose(trimmed, 20)
+        if !looks_like_prose(trimmed, MIN_PROSE_CHARS)
         {
             if !paragraph.is_empty()
             {
@@ -407,13 +429,13 @@ fn first_readme_paragraph(text: &str) -> Option<String>
             break;
         }
         paragraph.push(trimmed);
-        if paragraph.len() >= 6
+        if paragraph.len() >= MIN_PARAGRAPH_LINES
         {
             break;
         }
     }
     let text = paragraph.join(" ");
-    return if text.chars().count() >= 30 {
+    return if text.chars().count() >= MIN_DESCRIPTION_CHARS {
         Some(text)
     } else {
         None
@@ -430,24 +452,24 @@ fn title_matches_mod_id(title: &str, mod_id: &str) -> bool
     let title = title.to_lowercase();
     return title
         .split(|character: char| !character.is_alphanumeric())
-        .filter(|word| word.len() >= 3)
+        .filter(|word| word.len() >= MIN_WORD_CHARS)
         .any(|word| id.contains(word))
         || id
             .split_whitespace()
-            .filter(|word| word.len() >= 4)
+            .filter(|word| word.len() >= MIN_LONG_WORD_CHARS)
             .any(|word| title.contains(word));
 }
 
 fn looks_like_readme_title(line: &str) -> bool
 {
     let count = line.chars().count();
-    if !(3..=90).contains(&count)
+    if !(MIN_PROSE_LINE_CHARS..=MAX_PROSE_LINE_CHARS).contains(&count)
         || line.chars().next().is_none_or(|first| !first.is_uppercase())
     {
         return false;
     }
     let words: Vec<&str> = line.split_whitespace().collect();
-    if !(1..=12).contains(&words.len())
+    if !(1..=MAX_TITLE_WORDS).contains(&words.len())
     {
         return false;
     }
@@ -456,7 +478,7 @@ fn looks_like_readme_title(line: &str) -> bool
         .filter(|character| character.is_alphanumeric())
         .count();
     if alphanumeric + line.chars().filter(|character| character.is_whitespace()).count()
-        < (count * 75) / 100
+        < (count * PROSE_LETTER_PERCENT) / PERCENT_DENOMINATOR
     {
         return false;
     }
@@ -518,7 +540,7 @@ fn looks_like_readme_title(line: &str) -> bool
         .iter()
         .filter(|word| word.chars().all(|character| character.is_ascii_digit()))
         .count()
-        >= 3
+        >= MIN_PROSE_LINE_CHARS
     {
         return false;
     }
@@ -536,9 +558,9 @@ fn looks_like_mojibake(line: &str) -> bool
     }
     let suspicious = line
         .chars()
-        .filter(|character| matches!(*character as u32, 0xC0..=0xFF))
+        .filter(|character| matches!(*character as u32, LATIN1_EXTENDED_FIRST..=LATIN1_EXTENDED_LAST))
         .count();
-    return suspicious * 4 > count;
+    return suspicious * SUSPICIOUS_CHAR_MULTIPLIER > count;
 }
 
 fn looks_like_instruction(lower: &str) -> bool
@@ -580,7 +602,7 @@ fn looks_like_instruction(lower: &str) -> bool
 fn looks_like_prose(line: &str, minimum_chars: usize) -> bool
 {
     let count = line.chars().count();
-    if count < minimum_chars || count > 400
+    if count < minimum_chars || count > MAX_DESCRIPTION_CHARS
     {
         return false;
     }
@@ -589,12 +611,12 @@ fn looks_like_prose(line: &str, minimum_chars: usize) -> bool
         .filter(|character| character.is_alphanumeric())
         .count();
     let whitespace = line.chars().filter(|character| character.is_whitespace()).count();
-    if alphanumeric + whitespace < (count * 65) / 100
+    if alphanumeric + whitespace < (count * ALPHANUMERIC_PERCENT) / PERCENT_DENOMINATOR
     {
         return false;
     }
     let words = line.split_whitespace().count();
-    if words < 4
+    if words < MIN_PROSE_WORDS
     {
         return false;
     }
@@ -677,6 +699,9 @@ pub(crate) fn backfill_display_metadata(
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the display record set under judgment is what these name.
+    const SAMPLE_RECORD_COUNT: usize = 1200;
 
     #[test]
     fn effective_display_prefers_manual_then_provider_then_config()
@@ -769,8 +794,8 @@ mod tests
         // it read as no records at all.
         let root = state_root_fixture("large");
         let state = root.join(".sa-mod-manager");
-        let description = "d".repeat(4000);
-        let records: BTreeMap<String, ModDisplayRecord> = (0..1200)
+        let description = "d".repeat(DESCRIPTION_CHARS);
+        let records: BTreeMap<String, ModDisplayRecord> = (0..SAMPLE_RECORD_COUNT)
             .map(|index| {
                 (
                     format!("mod{index:04}"),
@@ -788,7 +813,7 @@ mod tests
             "the fixture is past the control-file cap"
         );
 
-        assert_eq!(read_display_meta(&state).len(), 1200);
+        assert_eq!(read_display_meta(&state).len(), SAMPLE_RECORD_COUNT);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
