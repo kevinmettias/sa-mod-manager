@@ -76,11 +76,16 @@ pub(crate) fn set_mod_option(
         )));
     }
     let config = read_mod_config_json(&config_path)?;
-    let normalized_option = normalize_path(option);
+    // The planner selects an option whatever case it was named in, so this
+    // command matches names the same way: an option included as
+    // `optionals/hd` is `Optionals/HD`, and turning one off clears both.
+    let same_option = |left: &str, right: &str| {
+        return normalize_path(left).eq_ignore_ascii_case(&normalize_path(right));
+    };
     let Some(stored_option) = config
         .available_options
         .iter()
-        .find(|candidate| normalize_path(candidate) == normalized_option)
+        .find(|candidate| same_option(candidate, option))
         .cloned()
     else
     {
@@ -95,16 +100,19 @@ pub(crate) fn set_mod_option(
             "`{mod_id}` has no library source recorded; re-import the package to select an option"
         )));
     };
+    let normalized_option = normalize_path(&stored_option);
     let mut includes: BTreeSet<String> = config
         .included_options
         .iter()
         .map(|option| normalize_path(option))
         .collect();
+    let was_selected = includes.iter().any(|included| same_option(included, &stored_option));
+    includes.retain(|included| !same_option(included, &stored_option));
     if enabled
     {
         includes.insert(normalized_option.clone());
     }
-    else if !includes.remove(&normalized_option)
+    else if !was_selected
     {
         return Err(AppError::Usage(format!(
             "`{stored_option}` is not selected for `{mod_id}`"
@@ -195,6 +203,59 @@ mod tests
             .filter(|name| name != "enb")
             .collect();
         assert!(stray.is_empty(), "no other mod config: {stray:?}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_option_chosen_in_another_case_can_be_turned_off()
+    {
+        // `--include asiversion` installs `AsiVersion` (selection ignores
+        // case) and is stored as typed. `option enb AsiVersion off` then found
+        // nothing selected, and turning it on and off left the first spelling
+        // selected, still installed, while reporting it cleared.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-option-case-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let package = root.join("enbseries-shaped");
+        for (folder, file) in [("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")]
+        {
+            fs::create_dir_all(package.join(folder)).expect("create option");
+            fs::write(package.join(folder).join(file), b"x").expect("write option");
+        }
+        fs::write(
+            package.join("readme.txt"),
+            "Copy the contents of the AsiVersion folder or the WrapperVersion folder to your game folder.\n",
+        )
+        .expect("write readme");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::from(["asiversion".to_string()]),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        crate::workspace::import_package_with_options_as(&package, &options, false, false, Some("enb"))
+            .expect("import with a lowercase include");
+        let config_path = state_directory(&game_root).join("mods").join("enb").join("mod.json");
+        let installs_asi = |config: &crate::prelude::ModConfigJson| {
+            return config
+                .install_roots
+                .iter()
+                .any(|install_root| install_root.source.eq_ignore_ascii_case("AsiVersion"));
+        };
+        assert!(installs_asi(&read_mod_config_json(&config_path).expect("read config")));
+
+        set_mod_option(&game_root, "enb", "AsiVersion", true).expect("select it again");
+        set_mod_option(&game_root, "enb", "AsiVersion", false).expect("turn it off");
+
+        let config = read_mod_config_json(&config_path).expect("read config");
+        assert!(config.included_options.is_empty(), "{:?}", config.included_options);
+        assert!(!installs_asi(&config), "the option is no longer installed");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
