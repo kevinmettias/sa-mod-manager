@@ -956,6 +956,10 @@ pub(crate) fn begin_save_session(
     {
         let manifest = manifest_for_root(root.path, root.label)?;
         let pre = pre_root_directory(game_root, &session_id, index);
+        // Created even for an empty root: recovery reads the snapshot
+        // directory's existence as "a pre-session snapshot was taken", and an
+        // empty shared folder is a real (empty) snapshot to restore.
+        fs::create_dir_all(&pre)?;
         super::save_sets::copy_manifest_files(root.path, &manifest, &pre)?;
         // Verify the snapshot before touching live saves; a corrupt or partial
         // backup must never become the restore source.
@@ -1379,6 +1383,17 @@ pub(crate) fn recover_save_sessions(
             live_restored: false,
             notes: Vec::new(),
         };
+        // A session that began over empty roots recorded empty manifests and
+        // (before begin always created it) no snapshot directory. That is an
+        // empty snapshot to restore, not a missing one.
+        let snapshot_was_empty = pre_manifests.iter().all(|manifest| manifest.files.is_empty());
+        if !pre_directory.is_dir() && snapshot_was_empty
+        {
+            for index in 0..session.roots.len()
+            {
+                fs::create_dir_all(pre_root_directory(game_root, &session.session_id, index))?;
+            }
+        }
         if !pre_directory.is_dir()
         {
             session.pending_capture_id = None;
@@ -1734,6 +1749,85 @@ mod tests
             .any(|revision| revision.id == reports[0].recovered_revision.clone().unwrap()));
         let recovered = read_session(&root, &session.session_id).expect("session");
         assert_eq!(recovered.state, "finalized");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn recovery_captures_progress_when_the_shared_folder_started_empty()
+    {
+        // A fresh install (or a player who only plays managed) has an empty
+        // shared save folder. Its pre-session snapshot holds no files, so no
+        // snapshot directory was created and recovery took "no snapshot" to
+        // mean "nothing to do": the session's progress never reached the
+        // set, and the set's saves stayed live in the shared folder.
+        let (root, live) = fixture();
+        fs::remove_file(live.join("GTASAsf1.b")).expect("empty the shared folder");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Empty(&roots))
+            .expect("create an empty set");
+        begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: None,
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        fs::write(live.join("GTASAsf3.b"), b"progress").expect("write progress");
+
+        let reports = recover_save_sessions(&root).expect("recover");
+        assert_eq!(reports.len(), 1);
+        assert!(
+            reports[0].recovered_revision.is_some(),
+            "the session's progress is captured: {:?}",
+            reports[0].notes
+        );
+        assert!(reports[0].live_restored, "the shared folder is restored");
+        let remaining: Vec<_> = fs::read_dir(&live).expect("read live").flatten().collect();
+        assert!(remaining.is_empty(), "the shared folder is empty again: {remaining:?}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn recovery_of_an_older_empty_session_without_a_snapshot_directory_still_captures()
+    {
+        // A session an earlier version began over an empty folder has no
+        // snapshot directory at all; its recorded manifests say it was empty.
+        let (root, live) = fixture();
+        fs::remove_file(live.join("GTASAsf1.b")).expect("empty the shared folder");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Empty(&roots))
+            .expect("create an empty set");
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: None,
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        fs::remove_dir_all(session_directory(&root, &session.session_id).join("pre"))
+            .expect("drop the snapshot directory an older version never wrote");
+        fs::write(live.join("GTASAsf3.b"), b"progress").expect("write progress");
+
+        let reports = recover_save_sessions(&root).expect("recover");
+        assert!(reports[0].recovered_revision.is_some(), "{:?}", reports[0].notes);
+        assert!(reports[0].live_restored);
+        assert!(!live.join("GTASAsf3.b").exists());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
