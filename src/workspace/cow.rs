@@ -536,7 +536,15 @@ fn skip_base_modloader(relative: &Path) -> bool
 /// unified and case folded.
 fn base_relative_key(relative: &Path) -> String
 {
-    return relative.to_string_lossy().replace('\\', "/").to_lowercase();
+    return entry_key(&relative.to_string_lossy());
+}
+
+/// The identity of a manifest path. The environment lives on a
+/// case-insensitive file system, so `data/Mod.dat` and `data/mod.dat` are one
+/// file: whichever entry wrote it last owns it.
+fn entry_key(path: &str) -> String
+{
+    return path.replace('\\', "/").to_lowercase();
 }
 
 fn force_default_profile(text: &str) -> String
@@ -674,7 +682,9 @@ pub(crate) fn refresh_environment_modloader(
             "environment manifest is missing for `{profile_name}`"
         ))
     })?;
-    manifest.overlay.retain(|existing| existing.path != entry.path);
+    manifest
+        .overlay
+        .retain(|existing| entry_key(&existing.path) != entry_key(&entry.path));
     manifest.overlay.push(entry.clone());
     finalize_stats(&mut manifest);
     manifest.recipe_sha256 = recipe_digest(
@@ -1052,7 +1062,7 @@ fn build_environment_with_options_and_progress_locked(
             sha256: Some(sha256_file(&destination)?),
             mod_id: Some(placement.mod_id.clone()),
         });
-        overlay_paths.insert(relative_string(relative));
+        overlay_paths.insert(entry_key(&relative_string(relative)));
         done_files += 1;
         if done_files.is_multiple_of(16)
         {
@@ -1062,7 +1072,7 @@ fn build_environment_with_options_and_progress_locked(
     if let Some(entry) =
         activate_environment_modloader(&staging, game_root, profile_name)?
     {
-        overlay_paths.insert(entry.path.clone());
+        overlay_paths.insert(entry_key(&entry.path));
         manifest.overlay.push(entry);
         done_files += 1;
     }
@@ -1071,7 +1081,7 @@ fn build_environment_with_options_and_progress_locked(
     // link that the copy intentionally broke. The overlay entry owns the path.
     manifest
         .base
-        .retain(|entry| !overlay_paths.contains(&entry.path));
+        .retain(|entry| !overlay_paths.contains(&entry_key(&entry.path)));
     finalize_stats(&mut manifest);
     manifest.recipe_sha256 = recipe_digest(
         manifest.profile_hash.as_deref(),
@@ -1440,15 +1450,16 @@ fn verify_environment_with(
     // is the one that landed. Earlier providers lost the conflict; verifying
     // their hashes against the winner reports a permanent false mismatch. An
     // overlay also retires the base entry for the same path.
-    let winners: std::collections::BTreeMap<&str, &CowEntry> = manifest
+    // Paths are one file whatever their spelling (see `entry_key`).
+    let winners: std::collections::BTreeMap<String, &CowEntry> = manifest
         .overlay
         .iter()
         .filter(|entry| entry.kind == "overlay")
-        .map(|entry| (entry.path.as_str(), entry))
+        .map(|entry| (entry_key(&entry.path), entry))
         .collect();
     for entry in &manifest.base
     {
-        if winners.contains_key(entry.path.as_str())
+        if winners.contains_key(&entry_key(&entry.path))
         {
             continue;
         }
@@ -1551,7 +1562,7 @@ fn verify_environment_with(
         .base
         .iter()
         .chain(manifest.overlay.iter())
-        .map(|entry| entry.path.clone())
+        .map(|entry| entry_key(&entry.path))
         .collect();
     if let Ok(files) = collect_files_recursive(&root)
     {
@@ -1561,7 +1572,7 @@ fn verify_environment_with(
                 continue;
             };
             let relative = relative_string(relative);
-            if !expected.contains(&relative) && report.unexpected.len() < 200 // literal: allow report cap is a local tuning constant
+            if !expected.contains(&entry_key(&relative)) && report.unexpected.len() < 200 // literal: allow report cap is a local tuning constant
             {
                 if is_unsafe_runtime_file(&relative)
                 {
@@ -2304,6 +2315,33 @@ mod tests
             .expect("read trash")
             .next()
             .is_some());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_overlay_replaces_a_base_file_spelled_in_another_case()
+    {
+        // The game ships data/Mod.dat; the mod places data/mod.dat. On a
+        // case-insensitive file system that is one file, and the overlay
+        // replaced it, but the manifest kept the base entry beside the
+        // overlay, so every verify reported the file as changed.
+        let root = fixture();
+        fs::write(root.join("data").join("Mod.dat"), b"vanilla").expect("write base");
+
+        build_environment(&root, "p").expect("build");
+        let report = verify_environment(&root, "p").expect("verify");
+
+        assert!(report.changed.is_empty(), "changed: {:?}", report.changed);
+        assert!(report.unexpected.is_empty(), "unexpected: {:?}", report.unexpected);
+        assert!(report.ok, "{report:?}");
+        let manifest = read_manifest(&root, "p").expect("read").expect("manifest");
+        assert!(
+            manifest
+                .base
+                .iter()
+                .all(|entry| !entry.path.eq_ignore_ascii_case("data/mod.dat")),
+            "the overlay owns the path"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
