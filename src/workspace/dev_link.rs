@@ -472,6 +472,15 @@ pub(crate) fn unlink_dev_package(
     let state = state_directory(game_root);
     let package_dir = state.join("local-packages").join(&id);
     let config_dir = state.join("mods").join(&id);
+    // Only a linked local package (a dev link or an adopted folder) is
+    // unlinked. Any other id is an imported mod, whose removal is `mod remove`;
+    // unlinking it would drop it from every profile and orphan its library copy.
+    if !package_dir.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "`{id}` is not a linked local package; remove an imported mod with `mod remove {id}`"
+        )));
+    }
     let mut profiles = Vec::new();
     if let Some(name) = profile
     {
@@ -635,6 +644,46 @@ mod tests
                 .mods
                 .is_empty()
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn unlink_refuses_an_imported_mod_that_is_not_a_local_package()
+    {
+        // Nothing checked the id named a linked local package, so
+        // `dev-unlink plain` dropped an ordinary imported mod from every
+        // profile and trashed its config, orphaning its library copy.
+        let (root, _source) = unlink_fixture("imported");
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("plain")).expect("config dir");
+        fs::write(
+            state.join("mods").join("plain").join("mod.json"),
+            r#"{"version":1,"id":"plain","package":"plain.zip","enabled":true,"install_roots":[]}"#,
+        )
+        .expect("write config");
+        let mut profile = load_profile_for_edit(&root, "p1").expect("read p1");
+        profile.mods.push(crate::prelude::ProfileModEntry {
+            id: "plain".to_string(),
+            enabled: true,
+            load_order: 10,
+            config: state.join("mods").join("plain").join("mod.json"),
+            ..Default::default()
+        });
+        write_profile_json(&root, &profile).expect("write p1");
+
+        let refused = unlink_dev_package(&root, "plain", None);
+
+        assert!(refused.is_err(), "an imported mod is not unlinked");
+        assert!(state.join("mods").join("plain").join("mod.json").is_file());
+        assert!(
+            load_profile_for_edit(&root, "p1")
+                .expect("read p1")
+                .mods
+                .iter()
+                .any(|entry| entry.id == "plain"),
+            "its profile membership stays"
+        );
+        assert!(unlink_dev_package(&root, "plain", Some("p1")).is_err());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
