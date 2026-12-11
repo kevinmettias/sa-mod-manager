@@ -486,12 +486,20 @@ mod tests
         assert!(session.is_file(), "the emulator session record exists");
         let session_text = fs::read_to_string(&session).expect("read the session record");
         assert!(session_text.contains(&report.state_sha256));
+        // `echo …>` creates the marker before it writes to it, so wait for
+        // the content, not just the file: reading on first sight raced the
+        // write and saw an empty file.
         let deadline = Instant::now() + Duration::from_secs(5);
-        while !marker.exists() && Instant::now() < deadline
+        let mut landed = String::new();
+        while Instant::now() < deadline
         {
+            landed = fs::read_to_string(&marker).unwrap_or_default();
+            if !landed.trim().is_empty()
+            {
+                break;
+            }
             std::thread::sleep(Duration::from_millis(20));
         }
-        let landed = fs::read_to_string(&marker).expect("the started process received the state argument");
         assert!(
             landed.to_ascii_lowercase().contains("slot.p2s"),
             "the process was started with the validated state: {landed}"
