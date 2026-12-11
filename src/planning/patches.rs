@@ -232,6 +232,21 @@ fn all_set_key_patches(patches: &[LinePatch]) -> bool
 
 pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutcome
 {
+    // Decoding keeps a UTF-8 byte-order mark so the file round-trips, but it is
+    // not whitespace: left in place it hides the first line from header, key
+    // and exact-line matching (`\u{feff}[PROXY]` is no header, so set-key would
+    // append a duplicate section). Patch the text without it, then restore it.
+    if let Some(body) = text.strip_prefix('\u{feff}')
+    {
+        let mut outcome = apply_line_patches_to_unmarked_text(body, patches);
+        outcome.text.insert(0, '\u{feff}');
+        return outcome;
+    }
+    return apply_line_patches_to_unmarked_text(text, patches);
+}
+
+fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> PatchOutcome
+{
     let ended_with_newline = text.ends_with('\n');
     // `str::lines` strips a trailing `\r`, so patched output would otherwise
     // silently convert a CRLF config to LF. Preserve the file's convention.
@@ -850,6 +865,40 @@ mod tests
         )
         .expect("parse extra");
         assert!(parse_profile_patches(&bad).is_err());
+    }
+
+    #[test]
+    fn a_utf8_byte_order_mark_does_not_hide_the_first_section_or_key()
+    {
+        // Notepad saves UTF-8 with a BOM, which decoding keeps. It is not
+        // whitespace, so `\u{feff}[PROXY]` was not read as a header: set-key
+        // appended a duplicate [PROXY] section and left the real one alone.
+        let text = "\u{feff}[PROXY]\r\nEnableProxyLibrary=false\r\n";
+        let set = key_patch(PatchOperation::SetKey, "EnableProxyLibrary", Some("true"), Some("PROXY"));
+        let fast = apply_line_patches(text, std::slice::from_ref(&set));
+        assert_eq!(fast.text, "\u{feff}[PROXY]\r\nEnableProxyLibrary=true\r\n");
+
+        // A mixed batch takes the sequential path; it must agree.
+        let append = LinePatch {
+            operation: PatchOperation::AppendLine,
+            match_text: None,
+            line: Some("; patched".to_string()),
+            key: None,
+            value: None,
+            section: None,
+        };
+        let sequential = apply_line_patches(text, &[set, append]);
+        assert_eq!(
+            sequential.text,
+            "\u{feff}[PROXY]\r\nEnableProxyLibrary=true\r\n; patched\r\n"
+        );
+
+        // The first key of a section-less file is found too.
+        let first_key = apply_line_patches(
+            "\u{feff}Key=1\nOther=2\n",
+            &[key_patch(PatchOperation::SetKey, "Key", Some("9"), None)],
+        );
+        assert_eq!(first_key.text, "\u{feff}Key=9\nOther=2\n");
     }
 
     #[test]
