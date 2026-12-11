@@ -342,6 +342,26 @@ fn read_zip_text_file(
     return Ok(Some(text_from_bytes(&bytes, max_bytes)));
 }
 
+/// The index of the zip entry the listing reports as `listed_path`. Listings
+/// normalize separators to `/`, but some writers (Windows PowerShell 5.1
+/// `Compress-Archive`) store `\`, and `ZipArchive::by_name` matches the raw
+/// stored name exactly; without this a listed file could not be read.
+fn zip_entry_index<R: std::io::Read + std::io::Seek>(
+    archive: &zip::ZipArchive<R>,
+    listed_path: &str,
+) -> Option<usize>
+{
+    if let Some(index) = archive.index_for_name(listed_path)
+    {
+        return Some(index);
+    }
+    return (0..archive.len()).find(|&index| {
+        archive
+            .name_for_index(index)
+            .is_some_and(|name| name.replace('\\', "/") == listed_path)
+    });
+}
+
 fn read_zip_bytes_file(
     package: &Path,
     entry_path: &str,
@@ -352,7 +372,10 @@ fn read_zip_bytes_file(
     let mut archive = zip::ZipArchive::new(file).map_err(|err| {
         AppError::Tool(format!("failed to read zip {}: {err}", package.display()))
     })?;
-    let mut entry = match archive.by_name(entry_path) {
+    let Some(index) = zip_entry_index(&archive, entry_path) else {
+        return Ok(None);
+    };
+    let mut entry = match archive.by_index(index) {
         Ok(entry) => entry,
         Err(_) => return Ok(None),
     };

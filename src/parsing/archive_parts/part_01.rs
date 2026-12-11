@@ -105,8 +105,10 @@ pub(crate) fn extract_archive_entry_to_file(
     if is_native_zip_supported(package)
     {
         let mut archive = open_zip(package)?;
+        let index = zip_entry_index(&archive, entry_path)
+            .ok_or_else(|| zip_entry_error(package, &zip::result::ZipError::FileNotFound))?;
         let mut entry = archive
-            .by_name(entry_path)
+            .by_index(index)
             .map_err(|err| zip_entry_error(package, &err))?;
         let mut out = fs::File::create(destination)?;
         let limit = budget.remaining_bytes().saturating_add(1);

@@ -58,6 +58,26 @@
     }
 
     #[test]
+    fn a_zip_with_backslash_separators_can_be_read_by_its_listed_path()
+    {
+        // Windows PowerShell 5.1 Compress-Archive stores `Mod\README.txt`.
+        // The listing normalizes that to `Mod/README.txt`; reading the file
+        // by its listed path must find the entry, or install instructions and
+        // plugin headers in subfolders are silently skipped.
+        let root = test_root("zip_backslash_names");
+        let package = root.join("package.zip");
+        write_zip_package(&package, &[("Mod\\README.txt", "Install with Mod Loader.")]);
+
+        let entries = list_archive_entries_native(&package).expect("list").expect("native zip");
+        assert!(entries.iter().any(|entry| entry.path == "Mod/README.txt"));
+        let readme = read_package_text_file(&package, "Mod/README.txt", 1024)
+            .expect("read")
+            .expect("the listed entry is readable");
+        assert!(readme.contains("Mod Loader"));
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn extraction_enforces_total_byte_budget()
     {
         let root = test_root("zip_byte_budget");
