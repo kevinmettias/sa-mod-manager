@@ -680,11 +680,18 @@ fn inspect_pcsx2_state(
     });
 }
 
+struct EmulatorInspection
+{
+    format: Option<String>,
+    valid: bool,
+    summary: Option<EmulatorStateSummary>,
+}
+
 fn inspect_emulator(
     path: &Path,
     declared: Option<&str>,
     notes: &mut Vec<String>,
-) -> (Option<String>, bool, Option<EmulatorStateSummary>)
+) -> EmulatorInspection
 {
     let metadata = match fs::metadata(path)
     {
@@ -692,26 +699,26 @@ fn inspect_emulator(
         Err(err) =>
         {
             notes.push(format!("cannot read emulator state metadata: {err}"));
-            return (None, false, None);
+            return EmulatorInspection { format: None, valid: false, summary: None };
         }
     };
     if !metadata.is_file()
     {
         notes.push("emulator state is not a regular file".to_string());
-        return (None, false, None);
+        return EmulatorInspection { format: None, valid: false, summary: None };
     }
     let bytes = metadata.len();
     if bytes == 0
     {
         notes.push("emulator state is empty".to_string());
-        return (None, false, None);
+        return EmulatorInspection { format: None, valid: false, summary: None };
     }
     if bytes > MAX_EMULATOR_STATE_BYTES
     {
         notes.push(format!(
             "emulator state is {bytes} bytes, above the {MAX_EMULATOR_STATE_BYTES}-byte inspection bound"
         ));
-        return (None, false, None);
+        return EmulatorInspection { format: None, valid: false, summary: None };
     }
     let inferred = emulator_format_from_extension(path);
     let format = declared
@@ -758,10 +765,10 @@ fn inspect_emulator(
         "emulator state is opaque machine state; the manager records its identity and format but does not interpret or restore it"
             .to_string(),
     );
-    return (
+    return EmulatorInspection {
         format,
         valid,
-        Some(EmulatorStateSummary {
+        summary: Some(EmulatorStateSummary {
             bytes,
             container,
             core,
@@ -771,7 +778,7 @@ fn inspect_emulator(
             layout_sha256,
             memory_entries,
         }),
-    );
+    };
 }
 
 /// Validate an artifact without modifying or copying it.
@@ -799,11 +806,10 @@ pub(crate) fn inspect_artifact(
     else if provider == "emulator"
     {
         kind = "emulator-state".to_string();
-        let (format_used, state_valid, summary) =
-            inspect_emulator(path, declared.as_deref(), &mut notes);
-        format = format_used;
-        valid &= state_valid;
-        emulator = summary;
+        let inspection = inspect_emulator(path, declared.as_deref(), &mut notes);
+        format = inspection.format;
+        valid &= inspection.valid;
+        emulator = inspection.summary;
         match read_emulator_context(path, &mut notes)
         {
             Ok(Some(context)) => emulator_context = Some(context),
