@@ -369,8 +369,9 @@ fn should_push_readme_operation(
             return false;
         }
     };
-    let (target_kind, target_root) =
-        overlay_readme_target(context, &target, target_kind, target_root);
+    let readme_target = overlay_readme_target(context, &target, target_kind, target_root);
+    let target_kind = readme_target.kind;
+    let target_root = readme_target.root;
     // A runtime distribution's tree lives at the loader's own root; the
     // author's "into modloader" names that layer, not a package sandbox, so
     // the sentence confirms the bootstrap root instead of re-homing it.
@@ -1460,6 +1461,12 @@ pub(crate) fn sort_operations_for_apply(plan: &mut InstallPlan)
     });
 }
 
+struct ReadmeTarget
+{
+    kind: TargetKind,
+    root: PathBuf,
+}
+
 /// A ModLoader game keeps a readme's copy of a game asset folder in its
 /// virtual tree: `models/` becomes `modloader/<package>/models/`, never a copy
 /// over the vanilla game files.
@@ -1468,19 +1475,19 @@ fn overlay_readme_target(
     target: &str,
     target_kind: TargetKind,
     target_root: PathBuf,
-) -> (TargetKind, PathBuf)
+) -> ReadmeTarget
 {
     let adapter = plan_adapter(&context.options.game_root);
     if target_kind != TargetKind::DirectManaged || !adapter.modloader_overlay_target(target)
     {
-        return (target_kind, target_root);
+        return ReadmeTarget { kind: target_kind, root: target_root };
     }
     let Ok(relative) = path_from_package_root(target) else
     {
-        return (target_kind, target_root);
+        return ReadmeTarget { kind: target_kind, root: target_root };
     };
     let loader = target_root_for(&TargetKind::ModLoader, &context.options.game_root, context.package_id);
-    return (TargetKind::ModLoader, loader.join(relative));
+    return ReadmeTarget { kind: TargetKind::ModLoader, root: loader.join(relative) };
 }
 
 /// Whether a caller's include selection names this source (an exact path or a
