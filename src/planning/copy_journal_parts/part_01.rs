@@ -50,6 +50,12 @@ pub(crate) struct CopyPolicy<'a>
     pub(crate) skip: &'a [String],
     /// Destination-path glob → mod id that should win that file.
     pub(crate) winners: Option<&'a BTreeMap<String, String>>,
+    /// For winners whose files are known: the destinations each provides
+    /// (lowercased mod id → [`winner_destination_key`]s). A claim decides only
+    /// among a destination's providers, so it never suppresses a file its
+    /// winner does not have. A winner missing here (its files could not be
+    /// listed) keeps its claims as written.
+    pub(crate) winner_provides: Option<&'a BTreeMap<String, BTreeSet<String>>>,
     /// The mod currently being copied.
     pub(crate) mod_id: &'a str,
 }
@@ -373,7 +379,9 @@ pub(crate) fn winner_claims(winners: &BTreeMap<String, String>, relative: &str) 
 }
 
 /// Whether the currently copied mod is allowed to write `dest`: a matching
-/// `winners` pattern naming another mod suppresses this copy.
+/// `winners` pattern naming another mod that provides `dest` suppresses this
+/// copy. A claim by a mod that does not provide `dest` decides nothing, so the
+/// file is not left without any provider.
 pub(crate) fn destination_winner_allows(
     policy: &CopyPolicy<'_>,
     dest: &Path,
@@ -388,9 +396,32 @@ pub(crate) fn destination_winner_allows(
         .unwrap_or(dest)
         .to_string_lossy()
         .replace('\\', "/");
-    return winner_claims(winners, &relative)
-        .iter()
-        .all(|winner| winner.eq_ignore_ascii_case(policy.mod_id));
+    let key = winner_destination_key(dest, game_root);
+    return winner_claims(winners, &relative).iter().all(|winner| {
+        if winner.eq_ignore_ascii_case(policy.mod_id)
+        {
+            return true;
+        }
+        let provides = policy
+            .winner_provides
+            .and_then(|provides| provides.get(&winner.to_lowercase()))
+            .map(|destinations| destinations.contains(&key))
+            .unwrap_or(true);
+        return !provides;
+    });
+}
+
+/// How a destination is keyed when matching winners to the files they
+/// provide: relative to the game root, `/`-separated, lowercased (the game
+/// folders are case-insensitive).
+pub(crate) fn winner_destination_key(dest: &Path, game_root: &Path) -> String
+{
+    return dest
+        .strip_prefix(game_root)
+        .unwrap_or(dest)
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_lowercase();
 }
 
 fn wildcard_match(pattern: &str, text: &str) -> bool

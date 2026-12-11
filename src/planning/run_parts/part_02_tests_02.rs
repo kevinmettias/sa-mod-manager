@@ -450,6 +450,74 @@
     }
 
     #[test]
+    fn a_winner_rule_never_drops_a_file_its_winner_does_not_provide()
+    {
+        // `modloader/shared/*.dat -> b` decides which copy of a .dat both
+        // mods provide. It suppressed every other mod's copy of any matching
+        // file, so `only_a.dat`, which `b` does not have, was installed by
+        // nobody.
+        let game_root = test_root("run_winner_scope");
+        let mut entries = Vec::new();
+        for (id, load_order, files) in [
+            ("a", 100, vec![("x.dat", "from a"), ("only_a.dat", "only a")]),
+            ("b", 200, vec![("x.dat", "from b")]),
+        ]
+        {
+            let source = game_root.join("sources").join(id);
+            for (name, text) in files
+            {
+                fs::create_dir_all(source.join("payload")).expect("create fixture");
+                fs::write(source.join("payload").join(name), text).expect("write fixture");
+            }
+            let config = game_root
+                .join(".sa-mod-manager")
+                .join("mods")
+                .join(id)
+                .join("mod.json");
+            write_test_mod_config(
+                &config,
+                id,
+                &source,
+                TestModConfigRoot {
+                    source: "payload",
+                    target: "modloader/shared",
+                },
+            );
+            entries.push(test_profile_entry(id, TestModState::Enabled, load_order, &config));
+        }
+        // b loads last, so load order alone would also pick b for x.dat; put
+        // a last to show the rule, not the order, decides the shared file.
+        entries[0].load_order = 300;
+        let mut extra = BTreeMap::new();
+        extra.insert(
+            "winners".to_string(),
+            serde_json::json!({"modloader/shared/*.dat": "b"}),
+        );
+        let profile = ProfileJson {
+            name: "default".to_string(),
+            mods: entries,
+            extra,
+            ..Default::default()
+        };
+        write_profile_json_file(
+            &game_root.join(".sa-mod-manager").join("profiles").join("default.json"),
+            &game_root,
+            &profile,
+        )
+        .expect("write profile");
+
+        materialize_profile_for_run(&game_root, "default").expect("run");
+
+        let shared = game_root.join("modloader").join("shared");
+        assert_eq!(fs::read_to_string(shared.join("x.dat")).expect("read"), "from b");
+        assert_eq!(
+            fs::read_to_string(shared.join("only_a.dat")).expect("a's file its winner lacks is installed"),
+            "only a"
+        );
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_failure_after_the_mods_are_copied_rolls_the_run_back()
     {
         // Steps after the copies (journaling preflight overrides, the final

@@ -110,17 +110,42 @@ mod tests
         let losing = CopyPolicy {
             skip: &[],
             winners: Some(&winners),
+            winner_provides: None,
             mod_id: "loser",
         };
         assert!(!destination_winner_allows(&losing, &dest, &root));
         let winning = CopyPolicy {
             skip: &[],
             winners: Some(&winners),
+            winner_provides: None,
             mod_id: "winner",
         };
         assert!(destination_winner_allows(&winning, &dest, &root));
         let unrelated = root.join("CLEO").join("other.cs");
         assert!(destination_winner_allows(&losing, &unrelated, &root));
+        // When the winner's files are known, its claim decides only the files
+        // it provides: one it lacks stays with the mod that has it.
+        let provides = BTreeMap::from([(
+            "winner".to_string(),
+            BTreeSet::from(["cleo/other-file.cs".to_string()]),
+        )]);
+        let known = CopyPolicy {
+            winner_provides: Some(&provides),
+            ..losing
+        };
+        assert!(
+            destination_winner_allows(&known, &dest, &root),
+            "a winner that does not provide the file suppresses nothing"
+        );
+        let provides = BTreeMap::from([(
+            "winner".to_string(),
+            BTreeSet::from(["cleo/shared.cs".to_string()]),
+        )]);
+        let known = CopyPolicy {
+            winner_provides: Some(&provides),
+            ..losing
+        };
+        assert!(!destination_winner_allows(&known, &dest, &root));
         // Claims name every matching override; reporters and preflight use them
         // to decide the effective winner without re-implementing matching.
         assert_eq!(

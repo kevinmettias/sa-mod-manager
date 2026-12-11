@@ -136,6 +136,13 @@ fn collect_run_plan_with_options(
                 .collect()
         })
         .unwrap_or_default();
+    // The preview decides winners exactly as the run does.
+    let winner_provides = crate::planning::winner_provided_destinations(
+        &profile.mods,
+        game_root,
+        &winners,
+        &skip_files,
+    );
     let mut plan = RunPlan {
         profile: profile_name.to_string(),
         roots: Vec::new(),
@@ -194,6 +201,7 @@ fn collect_run_plan_with_options(
                 } else {
                     Some(&winners)
                 },
+                winner_provides: Some(&winner_provides),
                 mod_id: &entry.id,
             };
             let mut planned_files: Vec<PathBuf> = if source_exists

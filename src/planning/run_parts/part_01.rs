@@ -7,7 +7,7 @@ use super::content::{
     set_folder_config_profile, spread_priority,
 };
 use super::copy_journal::{
-    DIRECTORIES_JOURNALED,
+    DIRECTORIES_JOURNALED, winner_destination_key,
     CopyPolicy, apply_copy_tree_with_journal_and_policy, apply_generated_bytes_with_journal,
     apply_generated_file_with_journal, sync_journal,
 };
@@ -394,13 +394,19 @@ fn materialize_profile_for_run_inner(
 
     let skip_files = extract_profile_list(&profile.extra, "skip_files");
     let winners = extract_profile_winners(&profile.extra);
+    let winner_provides =
+        winner_provided_destinations(&profile.mods, game_root, &winners, &skip_files);
+    let winner_rules = WinnerRules {
+        claims: &winners,
+        provides: &winner_provides,
+    };
     let materialize_result = apply_profile_mods_for_run(
         &profile.mods,
         game_root,
         &run_state.backup_root,
         &mut journal,
         &skip_files,
-        &winners,
+        &winner_rules,
     );
     if let Err(err) = materialize_result
     {
@@ -623,7 +629,7 @@ fn apply_profile_mods_for_run(
     backup_root: &Path,
     journal: &mut fs::File,
     skip_files: &[String],
-    winners: &BTreeMap<String, String>,
+    winners: &WinnerRules<'_>,
 ) -> Result<(), AppError>
 {
     for entry in entries
@@ -639,6 +645,94 @@ fn apply_profile_mods_for_run(
         )?;
     }
     return Ok(());
+}
+
+/// For each enabled mod a `winners` rule names, the destinations its run would
+/// write ([`winner_destination_key`]s). A winner claim decides only among a
+/// destination's providers: `data/*.dat -> b` must not suppress another mod's
+/// copy of a file `b` does not have, which no mod would then install. This
+/// mirrors what a run copies: a disabled or needs-review mod provides nothing,
+/// and bootstrap roots, runtime-layer and save files, and `skip_files` are
+/// left out. A winner whose files cannot be listed without extracting an
+/// archive is omitted, so its claims apply as written.
+pub(crate) fn winner_provided_destinations(
+    entries: &[ProfileModEntry],
+    game_root: &Path,
+    winners: &BTreeMap<String, String>,
+    skip_files: &[String],
+) -> BTreeMap<String, BTreeSet<String>>
+{
+    let named: BTreeSet<String> = winners.values().map(|id| id.to_lowercase()).collect();
+    let mut provided = BTreeMap::new();
+    for entry in entries
+    {
+        let id = entry.id.to_lowercase();
+        if !named.contains(&id)
+        {
+            continue;
+        }
+        let Ok(config) = read_mod_config_json(&entry.config) else {
+            continue;
+        };
+        if !entry.enabled || !config.enabled || config.review.as_deref() == Some("needs-review")
+        {
+            provided.insert(id, BTreeSet::new());
+            continue;
+        }
+        let source_root = match &config.source_root
+        {
+            Some(root) => root.clone(),
+            None if config.package.is_dir() => config.package.clone(),
+            None => continue,
+        };
+        let mut destinations = BTreeSet::new();
+        for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
+        {
+            if root.kind.eq_ignore_ascii_case("bootstrap")
+            {
+                continue;
+            }
+            let (Ok(source), Ok(target)) = (
+                path_from_package_root(&root.source),
+                path_from_package_root(&root.target),
+            ) else {
+                continue;
+            };
+            let source = source_root.join(source);
+            let target_root = game_root.join(target);
+            let single_file = source.is_file();
+            let files = if single_file
+            {
+                vec![source.clone()]
+            }
+            else
+            {
+                collect_files_recursive(&source).unwrap_or_default()
+            };
+            for file in files
+            {
+                if is_runtime_layer_file(&file) || is_save_file(&file, game_root)
+                {
+                    continue;
+                }
+                if should_skip_file(skip_files, &install_root_relative(&file, &source, single_file))
+                {
+                    continue;
+                }
+                let destination = install_root_destination(&file, &source, &target_root, single_file);
+                destinations.insert(winner_destination_key(&destination, game_root));
+            }
+        }
+        provided.insert(id, destinations);
+    }
+    return provided;
+}
+
+/// A profile's winner claims with the destinations each named winner provides.
+struct WinnerRules<'a>
+{
+    claims: &'a BTreeMap<String, String>,
+    provides: &'a BTreeMap<String, BTreeSet<String>>,
 }
 
 /// Profile `winners` map: destination pattern → mod id that should win.
@@ -709,7 +803,7 @@ fn apply_profile_mod_for_run(
     backup_root: &Path,
     journal: &mut fs::File,
     skip_files: &[String],
-    winners: &BTreeMap<String, String>,
+    winners: &WinnerRules<'_>,
 ) -> Result<(), AppError>
 {
     let config = read_mod_config_json(&entry.config)?;
@@ -780,7 +874,7 @@ fn apply_run_install_root(
     staging_root: &Path,
     context: &mut RunInstallContext,
     skip_files: &[String],
-    winners: &BTreeMap<String, String>,
+    winners: &WinnerRules<'_>,
     mod_id: &str,
 ) -> Result<(), AppError>
 {
@@ -806,11 +900,12 @@ fn apply_run_install_root(
     };
     let policy = CopyPolicy {
         skip: skip_files,
-        winners: if winners.is_empty() {
+        winners: if winners.claims.is_empty() {
             None
         } else {
-            Some(winners)
+            Some(winners.claims)
         },
+        winner_provides: Some(winners.provides),
         mod_id,
     };
     return apply_copy_tree_with_journal_and_policy(
