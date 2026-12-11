@@ -52,7 +52,9 @@ Move/port the remaining project-local crates plus the now-manager-local `Tool`:
   XVPE exposes equivalent surfaces.
 - **record log:** reimplement whole-record `Journal` over canonical file system;
   do not replace state journals with append-only records. Use canonical
-  `FileRecordLog` only for append-only JSONL provenance.
+  `FileRecordLog` only for append-only JSONL provenance. XVPE side landed
+  2026-12-10 as `crates/mechanisms/storage/xvpe-record-journal`; this
+  repository keeps calling its local crate until the dependency edge exists.
 - **content identity:** canonical derivation; retain raw SHA-256 where it is an
   external byte identity (provider hashes, per-file manifests, content-store
   names, path fingerprints, cache keys).
@@ -149,7 +151,10 @@ downgrade.
    `cdee2b3a8cc3016308ac772bdf413cadd417f79e`; later doc-only commits do not
    change the contract.
 4. Canonical subprocess lacks no-window/raw-streaming surfaces.
-5. Canonical record-log is append-only; state journals must not be converted.
+5. Resolved 2026-12-10: canonical record-log is append-only, so the XVPE side
+   gained a separate whole-record mechanism,
+   `crates/mechanisms/storage/xvpe-record-journal`; state journals must not be
+   converted to append-only records.
 6. The now-unreferenced `crates/sa-mod-manager-subprocess-execution` directory
    still needs owner-approved deletion.
 

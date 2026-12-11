@@ -15,14 +15,22 @@ the manager-side counterpart.
 
 ## Progress 2026-12-10
 
-XVPE now has the first contract increment:
-`crates/domains/game/xvpe-game-adapter` with `GameAdapter`, `GameDescriptor`,
-`GameVariant`, `DetectedInstall`, `SaveRoot`, `OnlineIntent`, `InstallProbe` and
-`AdapterError`, plus a fake-adapter/fake-file-system conformance suite. Its
-`cargo test -p xvpe-game-adapter` (4 tests), `cargo clippy -p
-xvpe-game-adapter --all-targets --no-deps -- -D warnings` and `cargo doc -p
-xvpe-game-adapter --no-deps` pass. These are uncommitted local changes; no pin
-or dependency edge exists yet.
+XVPE now has three pushed increments:
+
+- `crates/domains/game/xvpe-game-adapter` with `GameAdapter`, `GameDescriptor`,
+  `GameVariant`, `DetectedInstall`, `SaveRoot`, `OnlineIntent`, `InstallProbe`
+  and `AdapterError`, plus a fake-adapter/fake-file-system conformance suite.
+- `crates/apps/xvpe-mod-manager` with the adapter registry, duplicate-id
+  refusal and detection fan-out that keeps per-adapter errors beside successes.
+- `crates/mechanisms/storage/xvpe-record-journal` with the whole-record journal
+  the manager's `Journal` becomes: one typed JSON record, `None` for a journal
+  never written, a read bounded at `cap + 1` bytes, atomic replace, and a
+  refused write that leaves the previous record intact.
+
+The latest XVPE commit is `96f6a2590c3139e9e78440187b04f814ff4ad0d8`. `cargo
+test -p xvpe-game-adapter -p xvpe-mod-manager -p xvpe-record-journal` (17 tests)
+and the matching clippy gate pass. No pin or dependency edge exists in this
+repository yet.
 
 ## Current gate evidence (measured 2026-12-10)
 
@@ -41,16 +49,21 @@ or dependency edge exists yet.
 ### XVPE
 
 1. Land the game-adapter contract (`crates/domains/game/xvpe-game-adapter`
-   proposed) and its conformance kit.
+   proposed) and its conformance kit. **Done.**
 2. Port the manager's file-system implementation behind the canonical
    `xvpe-file-system` backend, preserving the retry envelope and copy
-   permissions.
+   permissions. **Started**: extended-length paths and a transient-refusal
+   retry are already in `SystemFileSystem`; the 500 ms envelope and copy
+   permission carry still need parity tests.
 3. Reimplement the whole-record journal over the canonical file-system
    contract; keep canonical append-only `FileRecordLog` for JSONL provenance
-   only.
+   only. **Done** in XVPE (`xvpe-record-journal`); the manager still calls its
+   local crate until the dependency edge exists.
 4. Adopt canonical content identity where this repository duplicates it; keep
    raw SHA-256 for external byte identities and content-store addresses.
+   **Not started.**
 5. Build the host with a fake adapter before any real adapter is wired.
+   **Started**: registry and detection fan-out; CLI/UI remain.
 
 ### This repository
 
