@@ -1,4 +1,11 @@
-﻿    use super::{OTHER_TEST_PID, TEST_PENDING_PID, TEST_PID, forget_pending_run, load_pending_run_records, is_pending_run_match_for_current_session, is_child_program_running, readme_proposal_from_instruction, readme_copy_install_root, remember_pending_run, validate_install_root};
+/// Fixture values: the UI state under judgment is what these name.
+const STALE_WATCH_SECS: u64 = 3;
+const SAMPLE_LOAD_ORDER: i32 = 100;
+const CONFIDENCE_HIGH: f32 = 0.90;
+const CONFIDENCE_MEDIUM: f32 = 0.72;
+const CONFIDENCE_LOW: f32 = 0.40;
+const SAMPLE_LINE: usize = 8;
+    use super::{OTHER_TEST_PID, TEST_PENDING_PID, TEST_PID, forget_pending_run, load_pending_run_records, is_pending_run_match_for_current_session, is_child_program_running, readme_proposal_from_instruction, readme_copy_install_root, remember_pending_run, validate_install_root};
     use crate::prelude::*;
     use crate::ui::actions::{PendingRunRecord, PendingRunStatus, ReadmeCopyInstallRoot, ReadmeProposalState};
     use crate::ui::san_andreas_mod_ui::SanAndreasModUi;
@@ -92,7 +99,7 @@
         remember_pending_run(&game_root, &journal, Some(u32::MAX)).expect("the test fixture is created before this assertion reads it");
 
         let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
-        ui.last_pending_watch = Instant::now() - Duration::from_secs(3); // literal: allow test fixture value is the specimen under judgment
+        ui.last_pending_watch = Instant::now() - Duration::from_secs(STALE_WATCH_SECS);
         ui.tick_pending_run_watcher();
 
         assert!(!materialized.exists());
@@ -143,7 +150,7 @@
         fs::write(&config, mod_json.to_string()).expect("write config");
         let profile = serde_json::json!({
             "version": 1, "name": "default",
-            "mods": [{"id": "m", "enabled": true, "load_order": 100, "config": config.display().to_string()}]
+            "mods": [{"id": "m", "enabled": true, "load_order": SAMPLE_LOAD_ORDER, "config": config.display().to_string()}]
         });
         let profiles = game_root.join(".sa-mod-manager").join("profiles");
         fs::create_dir_all(&profiles).expect("create profiles");
@@ -172,7 +179,7 @@
         let other_process = acquire_run_lock(&game_root).expect("another run holds the lock");
 
         let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
-        ui.last_pending_watch = Instant::now() - Duration::from_secs(3);
+        ui.last_pending_watch = Instant::now() - Duration::from_secs(STALE_WATCH_SECS);
         ui.tick_pending_run_watcher();
 
         assert!(materialized.exists(), "nothing is rolled back under another run's lock");
@@ -201,7 +208,7 @@
             _run_lock: Some(acquire_run_lock(&game_root).expect("the session's lock")),
         });
 
-        ui.last_pending_watch = Instant::now() - Duration::from_secs(3);
+        ui.last_pending_watch = Instant::now() - Duration::from_secs(STALE_WATCH_SECS);
         ui.tick_pending_run_watcher();
 
         assert!(!materialized.exists(), "the retry cleaned the run");
@@ -216,9 +223,9 @@
         // Explicit thresholds keep the classification independent of any local
         // config the developer may have set.
         let thresholds = crate::settings::ReadmeThresholds::default();
-        let high = test_readme_instruction(ReadmeAction::Copy, 0.90); // literal: allow test fixture value is the specimen under judgment
-        let medium = test_readme_instruction(ReadmeAction::Copy, 0.72); // literal: allow test fixture value is the specimen under judgment
-        let low = test_readme_instruction(ReadmeAction::Copy, 0.40); // literal: allow test fixture value is the specimen under judgment
+        let high = test_readme_instruction(ReadmeAction::Copy, CONFIDENCE_HIGH);
+        let medium = test_readme_instruction(ReadmeAction::Copy, CONFIDENCE_MEDIUM);
+        let low = test_readme_instruction(ReadmeAction::Copy, CONFIDENCE_LOW);
 
         assert_eq!(
             readme_proposal_from_instruction(&high, thresholds).review_state,
@@ -238,7 +245,7 @@
     {
         return ReadmeInstruction {
             source_readme: "README.txt".to_string(),
-            line_number: 8, // literal: allow test fixture value is the specimen under judgment
+            line_number: SAMPLE_LINE,
             action,
             source: Some("CLEO".to_string()),
             target: Some("CLEO".to_string()),
