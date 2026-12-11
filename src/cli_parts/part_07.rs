@@ -183,64 +183,26 @@ fn handle_overwrites_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
+/// The parsed options one operation subcommand runs on.
+struct OperationCommandOptions
 {
-    let mut iter = arguments.into_iter();
-    let subcommand = iter.next().ok_or_else(|| {
-        usage_error(
-            "operation needs a subcommand: propose-update, propose-rollback, propose-import, propose-deploy, propose-patch, apply-patch, list, authorize or show",
-        )
-    })?;
-    let mut game_root = default_game_root_path();
-    let mut json = false;
-    let mut digest: Option<String> = None;
-    let mut as_id: Option<String> = None;
-    let mut patch_file: Option<PathBuf> = None;
-    let mut include_all_options = OptionSelection::DeclaredOnly;
-    let mut positional = Vec::new();
-    while let Some(argument) = iter.next()
-    {
-        match argument.as_str()
-        {
-            "--json" => json = true,
-            "--all-options" => include_all_options = OptionSelection::IncludeAll,
-            "--file" => {
-                let Some(value) = iter.next() else {
-                    return Err(usage_error("--file requires a path"));
-                };
-                patch_file = Some(PathBuf::from(value));
-            }
-            "--as-id" => {
-                let Some(value) = iter.next() else {
-                    return Err(usage_error("--as-id requires a mod id"));
-                };
-                as_id = Some(value);
-            }
-            "--digest" => {
-                let Some(value) = iter.next() else {
-                    return Err(usage_error("--digest requires a value"));
-                };
-                digest = Some(value);
-            }
-            GAME_FLAG => {
-                let Some(value) = iter.next() else {
-                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
-                };
-                game_root = PathBuf::from(value);
-            }
-            other if other.starts_with('-') =>
-            {
-                return Err(AppError::Usage(format!(
-                    "unexpected argument `{other}`"
-                )));
-            }
-            other => positional.push(other.to_string()),
-        }
-    }
-    match subcommand.as_str()
-    {
-        "list" =>
-        {
+    digest: Option<String>,
+    as_id: Option<String>,
+    patch_file: Option<PathBuf>,
+    game_root: PathBuf,
+    json: bool,
+    include_all_options: OptionSelection,
+    positional: Vec<String>,
+}
+
+/// One `operation list` invocation.
+fn operation_list(options: OperationCommandOptions) -> Result<(), AppError>
+{
+    let _digest = options.digest;
+    let game_root = options.game_root;
+    let json = options.json;
+    let positional = options.positional;
+
             if !positional.is_empty()
             {
                 return Err(usage_error("operation list takes no positional argument"));
@@ -277,8 +239,18 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 }
             }
             Ok(())
-        }
-        "propose-patch" => {
+        
+}
+
+/// One `operation propose-patch` invocation.
+fn operation_propose_patch(options: OperationCommandOptions) -> Result<(), AppError>
+{
+    let _digest = options.digest;
+    let patch_file = options.patch_file;
+    let game_root = options.game_root;
+    let json = options.json;
+    let positional = options.positional;
+
             if positional.len() != SAVE_SET_ARGUMENTS
             {
                 return Err(usage_error(
@@ -338,8 +310,16 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 operation.id
             );
             Ok(())
-        }
-        "apply-patch" => {
+        
+}
+
+/// One `operation apply-patch` invocation.
+fn operation_apply_patch(options: OperationCommandOptions) -> Result<(), AppError>
+{
+    let game_root = options.game_root;
+    let json = options.json;
+    let positional = options.positional;
+
             if positional.len() != 1
             {
                 return Err(usage_error("operation apply-patch needs one operation id"));
@@ -411,8 +391,18 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                     Err(err)
                 }
             }
-        }
-        "propose-deploy" => {
+        
+}
+
+/// One `operation propose-deploy` invocation.
+fn operation_propose_deploy(options: OperationCommandOptions) -> Result<(), AppError>
+{
+    let _digest = options.digest;
+    let game_root = options.game_root;
+    let json = options.json;
+    let include_all_options = options.include_all_options;
+    let positional = options.positional;
+
             if positional.len() != 1
             {
                 return Err(usage_error(
@@ -443,8 +433,19 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 operation.id
             );
             Ok(())
-        }
-        "propose-import" => {
+        
+}
+
+/// One `operation propose-import` invocation.
+fn operation_propose_import(options: OperationCommandOptions) -> Result<(), AppError>
+{
+    let _digest = options.digest;
+    let as_id = options.as_id;
+    let game_root = options.game_root;
+    let json = options.json;
+    let include_all_options = options.include_all_options;
+    let positional = options.positional;
+
             if positional.len() != 1
             {
                 return Err(usage_error(
@@ -485,8 +486,17 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 operation.id
             );
             Ok(())
-        }
-        "propose-rollback" => {
+        
+}
+
+/// One `operation propose-rollback` invocation.
+fn operation_propose_rollback(options: OperationCommandOptions) -> Result<(), AppError>
+{
+    let _digest = options.digest;
+    let game_root = options.game_root;
+    let json = options.json;
+    let positional = options.positional;
+
             if positional.len() != 1
             {
                 return Err(usage_error(
@@ -526,8 +536,17 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 operation.id
             );
             Ok(())
-        }
-        "propose-update" => {
+        
+}
+
+/// One `operation propose-update` invocation.
+fn operation_propose_update(options: OperationCommandOptions) -> Result<(), AppError>
+{
+    let _digest = options.digest;
+    let game_root = options.game_root;
+    let json = options.json;
+    let positional = options.positional;
+
             if positional.len() != 1
             {
                 return Err(usage_error(
@@ -567,8 +586,17 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 operation.id
             );
             Ok(())
-        }
-        "authorize" => {
+        
+}
+
+/// One `operation authorize` invocation.
+fn operation_authorize(options: OperationCommandOptions) -> Result<(), AppError>
+{
+    let digest = options.digest;
+    let game_root = options.game_root;
+    let json = options.json;
+    let positional = options.positional;
+
             if positional.len() != 1
             {
                 return Err(usage_error("operation authorize needs one operation id"));
@@ -588,8 +616,16 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
             );
             println!("record: {}", report.path);
             Ok(())
-        }
-        "show" => {
+        
+}
+
+/// One `operation show` invocation.
+fn operation_show(options: OperationCommandOptions) -> Result<(), AppError>
+{
+    let game_root = options.game_root;
+    let json = options.json;
+    let positional = options.positional;
+
             if positional.len() != 1
             {
                 return Err(usage_error("operation show needs one operation id"));
@@ -617,7 +653,83 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 }
             }
             Ok(())
+        
+}
+
+fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter.next().ok_or_else(|| {
+        usage_error(
+            "operation needs a subcommand: propose-update, propose-rollback, propose-import, propose-deploy, propose-patch, apply-patch, list, authorize or show",
+        )
+    })?;
+    let mut game_root = default_game_root_path();
+    let mut json = false;
+    let mut digest: Option<String> = None;
+    let mut as_id: Option<String> = None;
+    let mut patch_file: Option<PathBuf> = None;
+    let mut include_all_options = OptionSelection::DeclaredOnly;
+    let mut positional = Vec::new();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--all-options" => include_all_options = OptionSelection::IncludeAll,
+            "--file" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--file requires a path"));
+                };
+                patch_file = Some(PathBuf::from(value));
+            }
+            "--as-id" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--as-id requires a mod id"));
+                };
+                as_id = Some(value);
+            }
+            "--digest" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--digest requires a value"));
+                };
+                digest = Some(value);
+            }
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other => positional.push(other.to_string()),
         }
+    }
+    match subcommand.as_str()
+    {
+        "list" => operation_list(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
+
+        "propose-patch" => operation_propose_patch(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
+
+        "apply-patch" => operation_apply_patch(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
+
+        "propose-deploy" => operation_propose_deploy(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
+
+        "propose-import" => operation_propose_import(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
+
+        "propose-rollback" => operation_propose_rollback(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
+
+        "propose-update" => operation_propose_update(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
+
+        "authorize" => operation_authorize(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
+
+        "show" => operation_show(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
+
         other =>
         {
             Err(usage_error(&format!(
