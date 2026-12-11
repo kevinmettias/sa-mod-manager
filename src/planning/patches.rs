@@ -504,11 +504,23 @@ fn apply_set_key_patches(
             .push(index);
     }
     let mut applied = 0usize;
-    let mut missing: Vec<&LinePatch> = Vec::new();
+    // Keys queued for insertion, in patch order: (section, key, value). Like
+    // the sequential path, a later patch sees what an earlier one inserted, so
+    // `K=1 [A]` then `K=2 [A]` yields one `K=2`, not a stale first `K=1`.
+    let mut inserts: Vec<(Option<&str>, &str, &str)> = Vec::new();
     for patch in patches
     {
         let key = patch.key.as_deref().unwrap_or_default();
         let value = patch.value.as_deref().unwrap_or_default();
+        let mut matched_insert = false;
+        for insert in inserts.iter_mut()
+        {
+            if insert.1.eq_ignore_ascii_case(key) && section_matches(patch.section.as_deref(), insert.0)
+            {
+                insert.2 = value;
+                matched_insert = true;
+            }
+        }
         let indices: Vec<usize> = match patch.section.as_deref()
         {
             Some(section) =>
@@ -527,9 +539,10 @@ fn apply_set_key_patches(
                 .flat_map(|(_, indices)| indices.iter().copied())
                 .collect(),
         };
-        if indices.is_empty()
+        if indices.is_empty() && !matched_insert
         {
-            missing.push(patch);
+            inserts.push((patch.section.as_deref(), key, value));
+            applied += 1;
             continue;
         }
         for index in indices
@@ -544,18 +557,17 @@ fn apply_set_key_patches(
         }
         applied += 1;
     }
-    for patch in missing
+    for (section, key, value) in inserts
     {
         insert_key_line(
             lines,
             InsertedKey {
-                key: patch.key.as_deref().unwrap_or_default(),
-                value: patch.value.as_deref().unwrap_or_default(),
-                section: patch.section.as_deref(),
+                key,
+                value,
+                section,
                 separator: default_separator,
             },
         );
-        applied += 1;
     }
     return (applied, Vec::new());
 }
@@ -865,6 +877,49 @@ mod tests
         )
         .expect("parse extra");
         assert!(parse_profile_patches(&bad).is_err());
+    }
+
+    #[test]
+    fn a_later_set_key_replaces_a_key_an_earlier_one_inserted()
+    {
+        // `set-key K=1 [A]` then `set-key K=2 [A]` on a file without K: the
+        // sequential path inserts K=1 and then replaces it. The all-set-key
+        // fast path resolved both against the original file, inserted both,
+        // and INI readers take the first value, so the stale K=1 won.
+        let set = |value: &str, section: Option<&str>| {
+            return key_patch(PatchOperation::SetKey, "K", Some(value), section);
+        };
+        let text = "[A]\nX=0\n";
+        let fast = apply_line_patches(text, &[set("1", Some("A")), set("2", Some("A"))]);
+        assert_eq!(fast.text, "[A]\nX=0\nK=2\n");
+
+        // The fast path must agree with the sequential one (forced here by a
+        // trailing append) for every mix, including a section-less set-key
+        // that also matches a key inserted into a section.
+        let append = LinePatch {
+            operation: PatchOperation::AppendLine,
+            match_text: None,
+            line: Some("; end".to_string()),
+            key: None,
+            value: None,
+            section: None,
+        };
+        for patches in [
+            vec![set("1", Some("A")), set("2", Some("A"))],
+            vec![set("1", Some("A")), set("2", None)],
+            vec![set("1", None), set("2", None)],
+        ]
+        {
+            let fast = apply_line_patches(text, &patches);
+            let mut with_append = patches.clone();
+            with_append.push(append.clone());
+            let sequential = apply_line_patches(text, &with_append);
+            assert_eq!(
+                format!("{}; end\n", fast.text),
+                sequential.text,
+                "fast and sequential paths agree for {patches:?}"
+            );
+        }
     }
 
     #[test]
