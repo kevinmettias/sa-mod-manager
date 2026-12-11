@@ -56,7 +56,8 @@ pub(crate) fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem
         .collect();
     for (label, relative) in crate::settings::extra_infrastructure_checks()
     {
-        items.push(infrastructure_item(game_root, label, relative));
+        let infrastructure_item_value = infrastructure_item(game_root, label, relative);
+        items.push(infrastructure_item_value);
     }
     return items;
 }

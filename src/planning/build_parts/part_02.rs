@@ -337,7 +337,8 @@ fn decomposed_option_sources(
         let contains_option = options.iter().any(|option| option.starts_with(&format!("{lower}/")));
         if contains_option
         {
-            roots.extend(decomposed_option_sources(report, &child, includes, option_groups));
+            let decomposed_option_sources_value = decomposed_option_sources(report, &child, includes, option_groups);
+            roots.extend(decomposed_option_sources_value);
             continue;
         }
         let listed_file = report

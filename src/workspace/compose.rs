@@ -83,7 +83,8 @@ pub(crate) fn read_compose_plan(path: &Path) -> Result<Vec<ComposePick>, AppErro
     let mut picks = Vec::new();
     for (index, pick) in plan.picks.into_iter().enumerate()
     {
-        picks.push(plan_pick_to_compose(index, pick)?);
+        let plan_pick_to_compose_value = plan_pick_to_compose(index, pick);
+        picks.push(plan_pick_to_compose_value?);
     }
     return Ok(picks);
 }

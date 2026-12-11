@@ -664,12 +664,14 @@ mod tests
         let mut data = Vec::new();
         let mut hedr = SAMPLE_HEIGHT.to_le_bytes().to_vec();
         hedr.extend_from_slice(&[0u8; SAMPLE_HEDR_PADDING_BYTES]);
-        data.extend(subrecord(b"HEDR", &hedr));
+        let subrecord_value_2 = subrecord(b"HEDR", &hedr);
+        data.extend(subrecord_value_2);
         for master in masters
         {
             let mut name = master.as_bytes().to_vec();
             name.push(0);
-            data.extend(subrecord(b"MAST", &name));
+            let subrecord_value = subrecord(b"MAST", &name);
+            data.extend(subrecord_value);
         }
         let mut header = b"TES4".to_vec();
         header.extend_from_slice(&(data.len() as u32).to_le_bytes());

@@ -259,7 +259,8 @@ fn materialize_and_launch_profile(
     // verified offline launch, which the adapter either supplies or the gate
     // refuses.
     let online_policy = profile_online_policy(game_root, profile)?;
-    launch_args.extend(online_launch_gate(game_root, profile, online_policy)?);
+    let online_launch_gate_value = online_launch_gate(game_root, profile, online_policy);
+    launch_args.extend(online_launch_gate_value?);
     let variant = variant
         .map(str::to_string)
         .or(profile_variant(game_root, profile)?);

@@ -316,7 +316,8 @@ mod tests
             .expect("cache thumbnail");
         assert!(thumbnail.file.starts_with("cache/thumbnails/"));
         assert!(thumbnail.width <= MAX_THUMBNAIL_EDGE && thumbnail.height <= MAX_THUMBNAIL_EDGE);
-        let decoded = decode_image_file(&thumbnail_path(&root, &thumbnail)).expect("decode");
+        let thumbnail_path_value = thumbnail_path(&root, &thumbnail);
+        let decoded = decode_image_file(&thumbnail_path_value).expect("decode");
         assert_eq!((decoded.width, decoded.height), (thumbnail.width, thumbnail.height));
         fs::remove_dir_all(&root).expect("remove fixture");
     }

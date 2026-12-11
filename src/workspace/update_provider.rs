@@ -199,7 +199,8 @@ pub(crate) fn fetch_github_release(
     repo: &str,
 ) -> Result<GitHubRelease, AppError>
 {
-    return parse_github_release(&github_get_json(owner, repo, "releases/latest")?);
+    let github_get_json_value_2 = github_get_json(owner, repo, "releases/latest");
+    return parse_github_release(&github_get_json_value_2?);
 }
 
 /// Parse the releases list endpoint, skipping any entry without a tag.
@@ -272,7 +273,8 @@ pub(crate) fn fetch_github_release_matching(
     {
         return fetch_github_release(owner, repo);
     }
-    let releases = parse_github_releases(&github_get_json(owner, repo, "releases?per_page=30")?);
+    let github_get_json_value = github_get_json(owner, repo, "releases?per_page=30");
+    let releases = parse_github_releases(&github_get_json_value?);
     return select_github_release(&releases, tag_pattern, prerelease)
         .cloned()
         .ok_or_else(|| {
@@ -650,11 +652,13 @@ pub(crate) fn fetch_nexus_release(
         .https_only(true)
         .build();
     let mod_url = format!("https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}.json");
-    let (version, name) = parse_nexus_mod(&nexus_get_json(&agent, &mod_url, api_key)?)?;
+    let nexus_get_json_value_2 = nexus_get_json(&agent, &mod_url, api_key);
+    let (version, name) = parse_nexus_mod(&nexus_get_json_value_2?)?;
     let files_url = format!(
         "https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}/files.json"
     );
-    let files = parse_nexus_files(&nexus_get_json(&agent, &files_url, api_key)?);
+    let nexus_get_json_value = nexus_get_json(&agent, &files_url, api_key);
+    let files = parse_nexus_files(&nexus_get_json_value?);
     let file = select_nexus_main_file(&files).cloned();
     let mut download_url = None;
     let mut manual = file.is_none();

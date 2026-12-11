@@ -587,7 +587,8 @@ const PAIR_WINDOW: usize = 2;
                     target: "modloader/shared",
                 },
             );
-            entries.push(test_profile_entry(id, TestModState::Enabled, load_order, &config));
+            let test_profile_entry_value_2 = test_profile_entry(id, TestModState::Enabled, load_order, &config);
+            entries.push(test_profile_entry_value_2);
         }
         // b loads last, so load order alone would also pick b for x.dat; put
         // a last to show the rule, not the order, decides the shared file.
@@ -657,7 +658,8 @@ const PAIR_WINDOW: usize = 2;
                 );
                 if let Some(state) = state
                 {
-                    entries.push(test_profile_entry(id, state, load_order, &config));
+                    let test_profile_entry_value = test_profile_entry(id, state, load_order, &config);
+                    entries.push(test_profile_entry_value);
                 }
             }
             let mut extra = BTreeMap::new();

@@ -717,11 +717,13 @@ const PARTIAL_TWO: u32 = 2;
                     let mut lines = Vec::new();
                     if written >= 1
                     {
-                        lines.push(backup_line(&existing, &backup));
+                        let backup_line_value = backup_line(&existing, &backup);
+                        lines.push(backup_line_value);
                     }
                     if written >= PARTIAL_TWO
                     {
-                        lines.push(copy_line(&source, &existing));
+                        let copy_line_value_2 = copy_line(&source, &existing);
+                        lines.push(copy_line_value_2);
                     }
                     if written >= PARTIAL_THREE
                     {
@@ -729,7 +731,8 @@ const PARTIAL_TWO: u32 = 2;
                     }
                     if written >= TOTAL_FILES
                     {
-                        lines.push(copy_line(&source, &created));
+                        let copy_line_value = copy_line(&source, &created);
+                        lines.push(copy_line_value);
                     }
                     write_journal(&journal, &lines);
 

@@ -220,7 +220,8 @@ pub(crate) fn collect_local_packages(
         let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&text) else {
             continue;
         };
-        statuses.push(local_package_status(&manifest, &state, &profile));
+        let local_package_status_value = local_package_status(&manifest, &state, &profile);
+        statuses.push(local_package_status_value);
     }
     statuses.sort_by(|left, right| left.id.cmp(&right.id));
     return Ok(statuses);

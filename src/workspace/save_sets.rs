@@ -388,7 +388,8 @@ pub(crate) fn manifest_for_roots(
     let mut manifests = Vec::new();
     for root in roots
     {
-        manifests.push(manifest_for_root(root.path, root.label)?);
+        let manifest_for_root_value = manifest_for_root(root.path, root.label);
+        manifests.push(manifest_for_root_value?);
     }
     return Ok(manifests);
 }

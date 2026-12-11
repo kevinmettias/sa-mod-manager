@@ -40,7 +40,8 @@ pub(crate) fn install_root_destination(
     single_file: RootShape,
 ) -> PathBuf
 {
-    return target_root.join(install_root_relative(file, source, single_file));
+    let install_root_relative_value = install_root_relative(file, source, single_file);
+    return target_root.join(install_root_relative_value);
 }
 
 #[derive(Clone, Copy)]

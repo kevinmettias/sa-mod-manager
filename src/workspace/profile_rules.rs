@@ -74,7 +74,8 @@ pub(crate) fn add_profile_rule_constraints(
                     source: source.clone(),
                 };
                 let status = same_mod_status(before_id, after_id);
-                reports.push(report_for_constraint(&constraint, status));
+                let report_for_constraint_value_3 = report_for_constraint(&constraint, status);
+                reports.push(report_for_constraint_value_3);
                 constraints.push(constraint);
             }
         }

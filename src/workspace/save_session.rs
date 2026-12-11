@@ -832,7 +832,8 @@ pub(crate) fn preflight_save_session(
         .map(|expected| manifest_differences(expected, &actual_manifests))
         .unwrap_or_default();
     let mut warnings = game_version_warnings(game_root, save_set);
-    warnings.extend(mod_configuration_warnings(game_root, save_set, profile));
+    let mod_configuration_warnings_value = mod_configuration_warnings(game_root, save_set, profile);
+    warnings.extend(mod_configuration_warnings_value);
     return Ok(SaveSessionPreflight {
         revision: revision.id.clone(),
         cloud_sync,

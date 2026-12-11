@@ -828,7 +828,8 @@ fn root_winner_destinations(
             continue;
         }
         let destination = install_root_destination(&file, &source, &target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
-        destinations.insert(winner_destination_key(&destination, game_root));
+        let winner_destination_key_value = winner_destination_key(&destination, game_root);
+        destinations.insert(winner_destination_key_value);
     }
     return destinations;
 }

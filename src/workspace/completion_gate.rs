@@ -630,8 +630,10 @@ fn collect_conflict_item(
         EVIDENCE_LIMIT,
         "conflicting target(s); run `conflicts` for the full list",
     );
-    evidence.extend(step_suggestion_evidence(&steps.suggestions, EVIDENCE_LIMIT));
-    evidence.extend(cross_kind_evidence(&cross_kind, EVIDENCE_LIMIT));
+    let step_suggestion_evidence_value = step_suggestion_evidence(&steps.suggestions, EVIDENCE_LIMIT);
+    evidence.extend(step_suggestion_evidence_value);
+    let cross_kind_evidence_value = cross_kind_evidence(&cross_kind, EVIDENCE_LIMIT);
+    evidence.extend(cross_kind_evidence_value);
     evidence.extend(capped_evidence(
         report
             .shadowed

@@ -863,7 +863,8 @@ fn add_declared_metadata_constraints(
                     evidence: metadata.source.clone(),
                     source: "mod-metadata".to_string(),
                 };
-                reports.push(report_for_constraint(&constraint, ""));
+                let report_for_constraint_value_2 = report_for_constraint(&constraint, "");
+                reports.push(report_for_constraint_value_2);
                 constraints.push(constraint);
             }
         }
@@ -943,7 +944,8 @@ fn add_catalog_constraints(
                     evidence: rule.id.clone(),
                     source: LOAD_ORDER_CONSTRAINT_CATALOG.to_string(),
                 };
-                reports.push(report_for_constraint(&constraint, ""));
+                let report_for_constraint_value = report_for_constraint(&constraint, "");
+                reports.push(report_for_constraint_value);
                 constraints.push(constraint);
             }
         }

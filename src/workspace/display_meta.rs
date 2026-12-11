@@ -303,7 +303,8 @@ pub(crate) fn local_record(
             .or_else(|| documents.first());
         if let Some((name, text)) = chosen
         {
-            let text = repair_mojibake(&document_text(name, text));
+            let document_text_value = document_text(name, text);
+            let text = repair_mojibake(&document_text_value);
             readme_title = first_readme_title(&text);
             readme_paragraph = first_readme_paragraph(&text);
         }

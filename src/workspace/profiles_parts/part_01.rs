@@ -813,7 +813,8 @@ pub(crate) fn read_profile_display(
     profile_name: &str,
 ) -> Result<ProfileDisplay, AppError>
 {
-    let profile = read_profile_json(&profile_json_path(game_root, &safe_name(profile_name)))?;
+    let profile_json_path_value = profile_json_path(game_root, &safe_name(profile_name));
+    let profile = read_profile_json(&profile_json_path_value)?;
     return Ok(profile_display(&profile));
 }
 

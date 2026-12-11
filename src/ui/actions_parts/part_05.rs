@@ -323,7 +323,8 @@ impl SanAndreasModUi
                     journal.display()
                 ));
             }
-            notes.extend(apply_compat_fixes(&game_root, &profile)?);
+            let apply_compat_fixes_value = apply_compat_fixes(&game_root, &profile);
+            notes.extend(apply_compat_fixes_value?);
             return Ok(notes);
         })();
         match result

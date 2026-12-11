@@ -117,7 +117,8 @@ fn resolve_loot_anchors(text: &str) -> String
                 anchors.insert(name, value.to_string());
             }
         }
-        resolved.push_str(&expand_aliases(&line, &anchors));
+        let expand_aliases_value = expand_aliases(&line, &anchors);
+        resolved.push_str(&expand_aliases_value);
         resolved.push('\n');
     }
     return resolved;

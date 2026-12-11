@@ -1889,7 +1889,8 @@ pub(crate) fn launch_environment_with_pid_hook(
     let profile = read_profile_json(&profile_path)?;
     let mut launch_args = profile.launch_args.clone();
     let policy = profile_online_policy(game_root, profile_name)?;
-    launch_args.extend(online_launch_gate(game_root, profile_name, policy)?);
+    let online_launch_gate_value_2 = online_launch_gate(game_root, profile_name, policy);
+    launch_args.extend(online_launch_gate_value_2?);
     let mut child = launch_game_executable_with_launcher(GameLaunch {
         game_root: &root,
         variant: profile.variant.as_deref(),

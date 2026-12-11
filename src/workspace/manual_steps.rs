@@ -106,7 +106,8 @@ pub(crate) fn final_manual_payloads(
         .collect();
     // A refined readme root can leave part of a coarse package root out of the
     // plan; record those files as manual steps rather than dropping them.
-    payloads.extend(recovered_manual_payloads(report, &payloads, plan));
+    let recovered_manual_payloads_value = recovered_manual_payloads(report, &payloads, plan);
+    payloads.extend(recovered_manual_payloads_value);
     payloads.retain(|payload| !payload_in_unselected_option(report, plan, payload));
     return payloads;
 }

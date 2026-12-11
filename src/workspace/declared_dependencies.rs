@@ -159,7 +159,8 @@ fn requirements_with_enabled(
         let Some(config) = library.iter().find(|config| config.id == dependent) else {
             continue;
         };
-        requirements.extend(declared_for_mod(dependent, config, &scope));
+        let declared_for_mod_value = declared_for_mod(dependent, config, &scope);
+        requirements.extend(declared_for_mod_value);
     }
     requirements.sort_by(|left, right| {
         left.dependent
@@ -344,7 +345,8 @@ fn library_matchable(profile: &ProfileJson, library: &[ModConfigJson]) -> Vec<Ma
     {
         if !matchable.iter().any(|candidate| candidate.id == entry.id)
         {
-            matchable.push(matchable_for(&entry.id, None));
+            let matchable_for_value = matchable_for(&entry.id, None);
+            matchable.push(matchable_for_value);
         }
     }
     return matchable;

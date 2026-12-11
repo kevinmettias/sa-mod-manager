@@ -33,18 +33,22 @@ pub(crate) fn write_support_bundle(
     let mut files = Vec::new();
 
     let state = collect_state_report(game_root)?;
-    files.push(write_json(output, "state.json", &state)?);
+    let write_json_value_6 = write_json(output, "state.json", &state);
+    files.push(write_json_value_6?);
 
     let doctor = collect_doctor_report(game_root)?;
-    files.push(write_json(output, "doctor.json", &doctor)?);
+    let write_json_value_5 = write_json(output, "doctor.json", &doctor);
+    files.push(write_json_value_5?);
 
     let profile = read_active_profile(game_root);
     let gate = collect_completion_gate(game_root, &profile)?;
-    files.push(write_json(output, "gate.json", &gate)?);
+    let write_json_value_4 = write_json(output, "gate.json", &gate);
+    files.push(write_json_value_4?);
 
     if let Ok(provenance) = super::provenance::collect_provenance_report(game_root)
     {
-        files.push(write_json(output, "provenance.json", &provenance)?);
+        let write_json_value_3 = write_json(output, "provenance.json", &provenance);
+        files.push(write_json_value_3?);
     }
 
     // The experiment record is best-effort: a bundle is still useful when the
@@ -52,13 +56,16 @@ pub(crate) fn write_support_bundle(
     if let Ok(experiment) =
         super::experiment::collect_experiment_record(game_root, &profile)
     {
-        files.push(write_json(output, "experiment.json", &experiment)?);
+        let write_json_value_2 = write_json(output, "experiment.json", &experiment);
+        files.push(write_json_value_2?);
     }
 
     let environment = collect_environment(game_root);
-    files.push(write_json(output, "environment.json", &environment)?);
+    let write_json_value = write_json(output, "environment.json", &environment);
+    files.push(write_json_value?);
 
-    files.push(write_log_tail(game_root, output)?);
+    let write_log_tail_value = write_log_tail(game_root, output);
+    files.push(write_log_tail_value?);
     files.push(write_readme(output)?);
 
     return Ok(SupportBundleReport {

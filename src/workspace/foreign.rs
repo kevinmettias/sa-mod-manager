@@ -43,7 +43,8 @@ pub(crate) fn scan_foreign_archives(directory: &Path) -> Result<Vec<ForeignArchi
         {
             continue;
         }
-        archives.push(describe_archive(&path, directory));
+        let describe_archive_value = describe_archive(&path, directory);
+        archives.push(describe_archive_value);
     }
     archives.sort_by(|left, right| left.path.cmp(&right.path));
     return Ok(archives);

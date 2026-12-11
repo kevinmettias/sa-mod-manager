@@ -162,10 +162,12 @@ fn check_profile_compat_with(
         match rule.kind.as_str()
         {
             "conflict" => {
-                findings.push(rule_finding(&rule, rule_evidence(&rule, &ids)));
+                let rule_finding_value_5 = rule_finding(&rule, rule_evidence(&rule, &ids));
+                findings.push(rule_finding_value_5);
             }
             "warning" => {
-                findings.push(rule_finding(&rule, rule_evidence(&rule, &ids)));
+                let rule_finding_value_4 = rule_finding(&rule, rule_evidence(&rule, &ids));
+                findings.push(rule_finding_value_4);
             }
             "ignore_file" => {
                 let Some(file) = rule.file.as_deref() else {
@@ -183,7 +185,8 @@ fn check_profile_compat_with(
                 {
                     let mut evidence = rule_evidence(&rule, &ids);
                     evidence.push(format!("{} is not in IgnoreFiles for this profile", file));
-                    findings.push(rule_finding(&rule, evidence));
+                    let rule_finding_value_3 = rule_finding(&rule, evidence);
+                    findings.push(rule_finding_value_3);
                 }
             }
             "requires" => {
@@ -198,13 +201,15 @@ fn check_profile_compat_with(
                 {
                     let mut evidence = rule.evidence.clone();
                     evidence.push(format!("missing dependency: {required}"));
-                    findings.push(rule_finding(&rule, evidence));
+                    let rule_finding_value_2 = rule_finding(&rule, evidence);
+                    findings.push(rule_finding_value_2);
                 }
             }
             "priority_above" => {
                 if let Some(evidence) = priority_order_evidence(&rule, game_root, profile_name)
                 {
-                    findings.push(rule_finding(&rule, evidence));
+                    let rule_finding_value = rule_finding(&rule, evidence);
+                    findings.push(rule_finding_value);
                 }
             }
             _ => {}
@@ -1166,7 +1171,8 @@ fn indexed_bootstrap_targets(indexed: &crate::planning::IndexedMod) -> Vec<Strin
             {
                 relative_file.to_string_lossy().replace('\\', "/")
             };
-            targets.push(bootstrap_target_path(&root.target, &name));
+            let bootstrap_target_path_value = bootstrap_target_path(&root.target, &name);
+            targets.push(bootstrap_target_path_value);
         }
     }
     return targets;

@@ -398,7 +398,8 @@ fn solve_folder_order_with(
     let mut edges: Vec<(usize, usize)> = Vec::new();
     for constraint in constraints
     {
-        edges.extend(constraint_edges(constraint, &original));
+        let constraint_edges_value = constraint_edges(constraint, &original);
+        edges.extend(constraint_edges_value);
     }
     if edges.is_empty()
     {

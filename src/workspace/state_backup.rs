@@ -284,7 +284,8 @@ pub(crate) fn verify_state_backup(
     id: &str,
 ) -> Result<StateBackupVerifyReport, AppError>
 {
-    let manifest = read_manifest(&snapshot_directory(target, id))?;
+    let snapshot_directory_value_2 = snapshot_directory(target, id);
+    let manifest = read_manifest(&snapshot_directory_value_2)?;
     let mut missing = Vec::new();
     let mut corrupt = Vec::new();
     for file in &manifest.files
@@ -315,7 +316,8 @@ pub(crate) fn restore_state_backup(
     id: &str,
 ) -> Result<StateBackupRestoreReport, AppError>
 {
-    let manifest = read_manifest(&snapshot_directory(target, id))?;
+    let snapshot_directory_value = snapshot_directory(target, id);
+    let manifest = read_manifest(&snapshot_directory_value)?;
     if manifest.in_progress
     {
         return Err(AppError::Usage(format!(

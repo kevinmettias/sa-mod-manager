@@ -90,7 +90,8 @@ pub(crate) fn load_badge_cache(
     revision: &str,
 ) -> Option<BadgeCacheFile>
 {
-    let text = read_capped(&badge_cache_path(game_root, profile), MAX_CONTROL_FILE_BYTES).ok()?;
+    let badge_cache_path_value = badge_cache_path(game_root, profile);
+    let text = read_capped(&badge_cache_path_value, MAX_CONTROL_FILE_BYTES).ok()?;
     let cache: BadgeCacheFile = serde_json::from_str(&text).ok()?;
     if cache.version != 1 || cache.revision != revision
     {

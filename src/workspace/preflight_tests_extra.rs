@@ -228,9 +228,12 @@ fn a_winner_rule_is_judged_like_the_run_applies_it()
             name: "p".to_string(),
             ..Default::default()
         };
-        profile.mods.push(data_mod(&root, "a", &["handling.cfg"], FIRST_LOAD_ORDER));
-        profile.mods.push(data_mod(&root, "c", &["handling.cfg"], SECOND_LOAD_ORDER));
-        profile.mods.push(data_mod(&root, "b", &["carcols.dat"], THIRD_LOAD_ORDER));
+        let data_mod_value_3 = data_mod(&root, "a", &["handling.cfg"], FIRST_LOAD_ORDER);
+        profile.mods.push(data_mod_value_3);
+        let data_mod_value_2 = data_mod(&root, "c", &["handling.cfg"], SECOND_LOAD_ORDER);
+        profile.mods.push(data_mod_value_2);
+        let data_mod_value = data_mod(&root, "b", &["carcols.dat"], THIRD_LOAD_ORDER);
+        profile.mods.push(data_mod_value);
         profile.extra.insert("winners".to_string(), winners.clone());
         write_profile_json(&root, &profile).expect("write profile");
 

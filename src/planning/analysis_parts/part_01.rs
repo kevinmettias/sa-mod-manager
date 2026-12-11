@@ -464,7 +464,8 @@ fn add_readme_install_options(report: &mut PackageReport)
     {
         for raw in document.text.lines()
         {
-            options.extend(readme_install_option_paths(raw, &report.entries, &known));
+            let readme_install_option_paths_value = readme_install_option_paths(raw, &report.entries, &known);
+            options.extend(readme_install_option_paths_value);
         }
     }
     // A readme "choice" that names a parent of the package's own install
