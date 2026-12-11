@@ -1311,7 +1311,7 @@ impl SanAndreasModUi
                 ui.label("Adopt profile name");
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.adopt_profile)
+                    egui::TextEdit::singleline(&mut self.inputs.profiles.adopt)
                         .hint_text("adopted"),
                 );
                 ui.checkbox(&mut self.inputs.adopt_activate, "Activate");

@@ -2905,13 +2905,13 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("profile: {}", report.profile);
             println!(
                 "base files: {} ({} linked, {} copied)",
-                report.stats.base_files,
-                report.stats.linked_base_files,
-                report.stats.copied_base_files
+                report.stats.base.files,
+                report.stats.base.linked,
+                report.stats.base.copied
             );
             println!(
                 "write isolation: {}",
-                report.stats.linked_base_files == 0
+                report.stats.base.linked == 0
             );
             println!("overlay files: {}", report.stats.overlay_files);
             println!("copied bytes: {}", human_bytes(report.stats.copied_bytes));
@@ -2938,9 +2938,9 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             {
                 println!(
                     "base files: {} ({} linked, {} copied)",
-                    manifest.stats.base_files,
-                    manifest.stats.linked_base_files,
-                    manifest.stats.copied_base_files
+                    manifest.stats.base.files,
+                    manifest.stats.base.linked,
+                    manifest.stats.base.copied
                 );
                 println!("overlay files: {}", manifest.stats.overlay_files);
                 println!(

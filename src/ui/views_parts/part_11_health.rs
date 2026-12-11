@@ -570,7 +570,7 @@ impl SanAndreasModUi
                     refresh = true;
                 }
                 ui.add(
-                    egui::TextEdit::singleline(&mut self.inputs.new_save_set)
+                    egui::TextEdit::singleline(&mut self.inputs.save.new_set)
                         .hint_text("new save set")
                         .desired_width(160.0), // literal: allow UI tuning threshold is local to this control
                 );
@@ -854,7 +854,7 @@ impl SanAndreasModUi
                     session.save_set,
                     session.state,
                     session
-                        .game_exit_code
+                        .game.exit_code
                         .map(|code| format!("  exit={code}"))
                         .unwrap_or_default(),
                     session

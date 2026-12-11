@@ -104,14 +104,14 @@ impl SanAndreasModUi
     /// the package in OpenIV.
     pub(super) fn export_oiv_from_ui(&mut self)
     {
-        let mod_id = self.inputs.oiv_mod_id.trim().to_string();
+        let mod_id = self.inputs.oiv.mod_id.trim().to_string();
         if mod_id.is_empty()
         {
             self.status = "pick a mod for the OpenIV package".to_string();
             return;
         }
-        let mut archive = self.inputs.oiv_archive.trim().to_string();
-        let destination = self.inputs.oiv_destination.trim().to_string();
+        let mut archive = self.inputs.oiv.archive.trim().to_string();
+        let destination = self.inputs.oiv.destination.trim().to_string();
         let game_root = self.game_root();
         // Accept an absolute .rpf path under the install; the package assembly
         // needs the archive relative to the game root.
@@ -129,7 +129,7 @@ impl SanAndreasModUi
             source_subdir: None,
             output: None,
             includes: &[],
-            all_files: self.inputs.oiv_all_files,
+            all_files: self.inputs.oiv.all_files,
         };
         match export_oiv(request)
         {
@@ -1303,7 +1303,7 @@ impl SanAndreasModUi
 
     pub(super) fn create_save_set_from_live(&mut self)
     {
-        let name = self.inputs.new_save_set.trim().to_string();
+        let name = self.inputs.save.new_set.trim().to_string();
         if name.is_empty()
         {
             self.status = "enter a name for the new save set".to_string();
@@ -1335,7 +1335,7 @@ impl SanAndreasModUi
         {
             Ok(created) =>
             {
-                self.inputs.new_save_set.clear();
+                self.inputs.save.new_set.clear();
                 self.status = format!(
                     "created save set {} ({} revision(s))",
                     created.name, created.revisions
@@ -2303,9 +2303,9 @@ impl SanAndreasModUi
                 self.status = format!(
                     "environment {}: {} base files ({} linked, {} copied), {} overlay files, {}",
                     report.profile,
-                    report.stats.base_files,
-                    report.stats.linked_base_files,
-                    report.stats.copied_base_files,
+                    report.stats.base.files,
+                    report.stats.base.linked,
+                    report.stats.base.copied,
                     report.stats.overlay_files,
                     human_bytes(report.stats.copied_bytes)
                 );
@@ -2695,21 +2695,21 @@ impl SanAndreasModUi
         };
         self.save_policy = Some(policy.clone());
         self.save_snapshots = list_save_snapshots(&policy.backup_dir);
-        self.inputs.save_mode = policy.mode.label().to_string();
-        self.inputs.save_root_input = policy
+        self.inputs.save.mode = policy.mode.label().to_string();
+        self.inputs.save.root_input = policy
             .save_root
             .as_ref()
             .map(|path| path.display().to_string())
             .unwrap_or_default();
-        self.inputs.save_backup_dir_input = policy.backup_dir.display().to_string();
-        self.inputs.save_retention_input = policy.retention.to_string();
+        self.inputs.save.backup_dir_input = policy.backup_dir.display().to_string();
+        self.inputs.save.retention_input = policy.retention.to_string();
         self.save_files = saves;
         self.save_provenance = save_history(&game_root);
     }
 
     pub(super) fn save_profile_save_policy_from_ui(&mut self)
     {
-        let mode = match SaveBackupMode::from_name(&self.inputs.save_mode)
+        let mode = match SaveBackupMode::from_name(&self.inputs.save.mode)
         {
             Some(mode) => mode,
             None => {
@@ -2717,13 +2717,13 @@ impl SanAndreasModUi
                 return;
             }
         };
-        let retention = if self.inputs.save_retention_input.trim().is_empty()
+        let retention = if self.inputs.save.retention_input.trim().is_empty()
         {
             None
         }
         else
         {
-            match self.inputs.save_retention_input.trim().parse::<usize>()
+            match self.inputs.save.retention_input.trim().parse::<usize>()
             {
                 Ok(value) => Some(value),
                 Err(_) => {
@@ -2732,8 +2732,8 @@ impl SanAndreasModUi
                 }
             }
         };
-        let root = self.inputs.save_root_input.trim();
-        let backup = self.inputs.save_backup_dir_input.trim();
+        let root = self.inputs.save.root_input.trim();
+        let backup = self.inputs.save.backup_dir_input.trim();
         let overrides = SavePolicyOverrides {
             mode: Some(mode),
             save_root: (!root.is_empty()).then(|| PathBuf::from(root)),
@@ -2807,7 +2807,7 @@ impl SanAndreasModUi
     pub(super) fn adopt_installed_state(&mut self)
     {
         let game_root = self.game_root();
-        let name = self.inputs.adopt_profile.trim().to_string();
+        let name = self.inputs.profiles.adopt.trim().to_string();
         let name = if name.is_empty() {
             format!("adopted-{}", unix_now())
         } else {
@@ -2821,7 +2821,7 @@ impl SanAndreasModUi
         {
             Ok(result) => {
                 self.last_error = None;
-                self.inputs.adopt_profile = result.profile.clone();
+                self.inputs.profiles.adopt = result.profile.clone();
                 self.status = format!(
                     "adopted {} folder(s) into profile {} ({} local package(s), {} already present)",
                     result.matched + result.local,
@@ -3000,8 +3000,8 @@ impl SanAndreasModUi
     /// later pick wins for a key more than one provider changes.
     pub(super) fn mix_preset_from_recipe(&mut self)
     {
-        let target = self.inputs.preset_target.trim().to_string();
-        let plan_path = self.inputs.preset_plan.trim().to_string();
+        let target = self.inputs.preset.target.trim().to_string();
+        let plan_path = self.inputs.preset.plan.trim().to_string();
         if target.is_empty() || plan_path.is_empty()
         {
             self.status = "preset recipe needs a target and a recipe file".to_string();

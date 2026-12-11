@@ -1345,50 +1345,50 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
     println!("profile: {}", plan.profile);
     println!(
         "would copy: {} file(s), {} across {} root(s)",
-        plan.total_files,
+        plan.files.total,
         human_bytes(plan.total_bytes),
         plan.roots.len()
     );
-    if plan.skipped_files > 0 || plan.suppressed_files > 0
+    if plan.files.skipped > 0 || plan.files.suppressed > 0
     {
         println!(
             "not copied: {} file(s) by skip_files pattern(s), {} by winner override(s)",
-            plan.skipped_files, plan.suppressed_files
+            plan.files.skipped, plan.files.suppressed
         );
     }
-    if plan.runtime_files > 0 || plan.save_files > 0
+    if plan.files.runtime > 0 || plan.files.save > 0
     {
         println!(
             "not copied: {} runtime/bootstrap file(s) and {} save file(s) (a run never installs these; install the runtime layer explicitly)",
-            plan.runtime_files, plan.save_files
+            plan.files.runtime, plan.files.save
         );
     }
-    if plan.review_blocked_files > 0
+    if plan.files.review_blocked > 0
     {
         println!(
             "not copied: {} file(s) from package(s) awaiting review; approve them or the run skips them",
-            plan.review_blocked_files
+            plan.files.review_blocked
         );
     }
-    if plan.already_present_files > 0
+    if plan.files.already_present > 0
     {
         println!(
             "already in place: {} file(s) from adopted identity root(s)",
-            plan.already_present_files
+            plan.files.already_present
         );
     }
-    if plan.identical_files > 0
+    if plan.files.identical > 0
     {
         println!(
             "already identical on disk: {} file(s) (a run skips them)",
-            plan.identical_files
+            plan.files.identical
         );
     }
-    if plan.existing_files > 0
+    if plan.files.existing > 0
     {
         println!(
             "replaces {} existing destination file(s); the run backs them up first",
-            plan.existing_files
+            plan.files.existing
         );
     }
     if !plan.option_choices.is_empty()

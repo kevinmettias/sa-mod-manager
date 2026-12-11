@@ -44,36 +44,16 @@ pub(crate) struct SaveSession
     pub(crate) save_set: String,
     pub(crate) revision: String,
     pub(crate) profile: String,
-    #[serde(default)]
-    pub(crate) game_root: String,
-    /// The profile's manifest hash at session start.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) profile_revision: Option<String>,
-    /// The recorded executable fingerprint/build at session start, when known.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) executable_revision: Option<String>,
-    /// The canonical game variant (for example `sa-1.0-us`), when known.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) game_variant: Option<String>,
-    /// A hash of the profile file and every member's mod config (options,
-    /// patches, review and install roots), not just membership.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) configuration_revision: Option<String>,
+    /// The game install and process this session ran.
+    #[serde(flatten)]
+    pub(crate) game: SessionGame,
+    /// The revisions this session was launched from and produced.
+    #[serde(flatten)]
+    pub(crate) revisions: SessionRevisions,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) adapter: Option<String>,
     /// `environment`, `native`, or another backend name.
     pub(crate) backend: String,
-    /// The launched game process, recorded as soon as it is known. Recovery
-    /// refuses to touch saves while this process is still running.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) game_pid: Option<u32>,
-    /// Creation timestamp of the launched process, so a recycled PID is not
-    /// mistaken for the game during finalization or recovery.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) game_pid_start: Option<u64>,
-    /// The launched game's exit code, recorded when the process is waited on.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) game_exit_code: Option<i64>,
     pub(crate) roots: Vec<SaveSessionRoot>,
     pub(crate) started_unix: u64,
     pub(crate) updated_unix: u64,
@@ -81,8 +61,6 @@ pub(crate) struct SaveSession
     pub(crate) cloud_sync: bool,
     /// Live changes found before materializing and accepted by the caller.
     pub(crate) external_changes: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) result_revision: Option<String>,
     /// What the captured progress changed relative to the launched revision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) result_diff: Option<SaveSessionDiff>,
@@ -92,6 +70,49 @@ pub(crate) struct SaveSession
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) pending_capture_id: Option<String>,
     pub(crate) notes: Vec<String>,
+}
+
+/// The game install and process a save session was bound to. The process is
+/// recorded as soon as it is known; recovery refuses to touch saves while it is
+/// still running.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct SessionGame
+{
+    #[serde(rename = "game_root")]
+    pub(crate) root: String,
+    /// The canonical game variant (for example `sa-1.0-us`), when known.
+    #[serde(rename = "game_variant", skip_serializing_if = "Option::is_none")]
+    pub(crate) variant: Option<String>,
+    #[serde(rename = "game_pid", skip_serializing_if = "Option::is_none")]
+    pub(crate) pid: Option<u32>,
+    /// Creation timestamp of the launched process, so a recycled PID is not
+    /// mistaken for the game during finalization or recovery.
+    #[serde(rename = "game_pid_start", skip_serializing_if = "Option::is_none")]
+    pub(crate) pid_start: Option<u64>,
+    /// The launched game's exit code, recorded when the process is waited on.
+    #[serde(rename = "game_exit_code", skip_serializing_if = "Option::is_none")]
+    pub(crate) exit_code: Option<i64>,
+}
+
+/// The provenance fingerprints a save session records: the profile it was
+/// launched from, the executable it ran, the configuration it honoured, and the
+/// revision it produced.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct SessionRevisions
+{
+    /// The profile's manifest hash at session start.
+    #[serde(default, rename = "profile_revision", skip_serializing_if = "Option::is_none")]
+    pub(crate) profile: Option<String>,
+    /// The recorded executable fingerprint/build at session start, when known.
+    #[serde(default, rename = "executable_revision", skip_serializing_if = "Option::is_none")]
+    pub(crate) executable: Option<String>,
+    /// A hash of the profile file and every member's mod config (options,
+    /// patches, review and install roots), not just membership.
+    #[serde(default, rename = "configuration_revision", skip_serializing_if = "Option::is_none")]
+    pub(crate) configuration: Option<String>,
+    #[serde(default, rename = "result_revision", skip_serializing_if = "Option::is_none")]
+    pub(crate) result: Option<String>,
 }
 
 /// The durable states a save-session journal can hold. `Restored` exists for
@@ -795,7 +816,7 @@ fn mod_configuration_warnings(
     {
         return Vec::new();
     };
-    let Some(previous_configuration) = previous.configuration_revision.as_deref() else {
+    let Some(previous_configuration) = previous.revisions.configuration.as_deref() else {
         return Vec::new();
     };
     let Some(current_configuration) = profile_configuration_hash(game_root, profile) else {
@@ -833,7 +854,7 @@ fn game_version_warnings(game_root: &Path, save_set: &str) -> Vec<String>
         return Vec::new();
     };
     let mut warnings = Vec::new();
-    if let Some(previous_variant) = previous.game_variant.as_deref()
+    if let Some(previous_variant) = previous.game.variant.as_deref()
         && previous_variant != current.variant
     {
         warnings.push(format!(
@@ -847,7 +868,7 @@ fn game_version_warnings(game_root: &Path, save_set: &str) -> Vec<String>
         .clone()
         .or_else(|| current.build_id.map(|build| format!("steam build {build}")));
     if let (Some(previous_executable), Some(current_executable)) =
-        (previous.executable_revision.as_deref(), current_revision.as_deref())
+        (previous.revisions.executable.as_deref(), current_revision.as_deref())
         && previous_executable != current_executable
     {
         warnings.push(format!(
@@ -1011,22 +1032,26 @@ pub(crate) fn begin_save_session(
         save_set: request.save_set.to_string(),
         revision: revision_id.clone(),
         profile: request.profile.to_string(),
-        game_root: game_root.display().to_string(),
-        profile_revision,
-        executable_revision,
-        game_variant,
-        configuration_revision: profile_configuration_hash(game_root, request.profile),
+        game: SessionGame {
+            root: game_root.display().to_string(),
+            variant: game_variant,
+            pid: None,
+            pid_start: None,
+            exit_code: None,
+        },
+        revisions: SessionRevisions {
+            profile: profile_revision,
+            executable: executable_revision,
+            configuration: profile_configuration_hash(game_root, request.profile),
+            result: None,
+        },
         adapter: request.adapter.map(str::to_string),
         backend: request.backend.to_string(),
-        game_pid: None,
-        game_pid_start: None,
-        game_exit_code: None,
         roots: session_roots,
         started_unix: now,
         updated_unix: now,
         cloud_sync,
         external_changes: external_changes.clone(),
-        result_revision: None,
         result_diff: None,
         pending_capture_id: None,
         notes: warnings,
@@ -1125,8 +1150,8 @@ pub(crate) fn record_session_game_pid(
 ) -> Result<(), AppError>
 {
     let mut session = read_session(game_root, session_id)?;
-    session.game_pid = Some(pid);
-    session.game_pid_start = process_start_ticks(pid);
+    session.game.pid = Some(pid);
+    session.game.pid_start = process_start_ticks(pid);
     session.updated_unix = unix_now();
     write_session(game_root, &session)?;
     return Ok(());
@@ -1136,8 +1161,8 @@ pub(crate) fn record_session_game_pid(
 /// overwritten. Unknown ownership fails closed by refusing to proceed.
 fn ensure_game_process_stopped(session: &SaveSession) -> Result<(), AppError>
 {
-    if let Some(pid) = session.game_pid
-        && process_is_alive_with_identity(pid, session.game_pid_start)
+    if let Some(pid) = session.game.pid
+        && process_is_alive_with_identity(pid, session.game.pid_start)
     {
         return Err(AppError::Usage(format!(
             "the game launched by save session `{}` (pid {pid}) is still running; wait for it \
@@ -1163,7 +1188,7 @@ pub(crate) fn record_session_game_exit(
     let Ok(mut session) = read_session(game_root, session_id) else {
         return;
     };
-    session.game_exit_code = Some(exit_code);
+    session.game.exit_code = Some(exit_code);
     session.updated_unix = unix_now();
     if let Err(err) = write_session(game_root, &session)
     {
@@ -1277,7 +1302,7 @@ pub(crate) fn end_save_session(
     // new mixture to capture.
     let save_diff = captured_diff(game_root, &session, &captured.id);
     session.result_diff = save_diff.clone();
-    session.result_revision = Some(captured.id.clone());
+    session.revisions.result = Some(captured.id.clone());
     session.transition(SessionState::Captured)?;
     session.updated_unix = unix_now();
     write_session(game_root, &session)?;
@@ -1373,8 +1398,8 @@ pub(crate) fn recover_save_sessions(
         }
         // Never rewrite saves underneath a game that is still running: the
         // journal records the launched process for exactly this check.
-        if let Some(pid) = session.game_pid
-            && process_is_alive_with_identity(pid, session.game_pid_start)
+        if let Some(pid) = session.game.pid
+            && process_is_alive_with_identity(pid, session.game.pid_start)
         {
             reports.push(SaveSessionRecovery {
                 session_id: session.session_id.clone(),
@@ -1435,7 +1460,7 @@ pub(crate) fn recover_save_sessions(
         // current files may be a partially restored mixture; capture nothing
         // and finish the restore. Only a `materialized` session that ran the
         // game can have new progress worth capturing.
-        let already_captured = session.result_revision.is_some()
+        let already_captured = session.revisions.result.is_some()
             && matches!(
                 session.session_state(),
                 Some(
@@ -1448,15 +1473,15 @@ pub(crate) fn recover_save_sessions(
         if already_captured
         {
             if session.result_diff.is_none()
-                && let Some(revision) = session.result_revision.as_deref()
+                && let Some(revision) = session.revisions.result.as_deref()
             {
                 session.result_diff = captured_diff(game_root, &session, revision);
             }
-            report.recovered_revision = session.result_revision.clone();
+            report.recovered_revision = session.revisions.result.clone();
             session.notes.push(format!(
                 "progress was already captured as {}; completing the restore",
                 session
-                    .result_revision
+                    .revisions.result
                     .as_deref()
                     .unwrap_or("(unknown)")
             ));
@@ -1494,7 +1519,7 @@ pub(crate) fn recover_save_sessions(
                 {
                     report.recovered_revision = Some(captured.id.clone());
                     session.result_diff = captured_diff(game_root, &session, &captured.id);
-                    session.result_revision = Some(captured.id.clone());
+                    session.revisions.result = Some(captured.id.clone());
                     session.transition(SessionState::Captured)?;
                     session.updated_unix = unix_now();
                     session
@@ -1680,7 +1705,7 @@ mod tests
             "the progress summary is part of the session history"
         );
         assert_eq!(
-            stored.game_exit_code,
+            stored.game.exit_code,
             Some(0),
             "the game exit code is gameplay evidence"
         );
@@ -1904,16 +1929,13 @@ mod tests
             save_set: "main".to_string(),
             revision: "r".to_string(),
             profile: "p".to_string(),
-            game_root: game_root.display().to_string(),
-            profile_revision: None,
-            executable_revision: None,
-            game_variant: None,
-            configuration_revision: None,
+            game: SessionGame {
+                root: game_root.display().to_string(),
+                ..Default::default()
+            },
+            revisions: SessionRevisions::default(),
             adapter: None,
             backend: "test".to_string(),
-            game_pid: None,
-            game_pid_start: None,
-            game_exit_code: None,
             roots: vec![SaveSessionRoot {
                 label: "saves".to_string(),
                 path: live.display().to_string(),
@@ -1924,7 +1946,6 @@ mod tests
             updated_unix: unix_now(),
             cloud_sync: false,
             external_changes: Vec::new(),
-            result_revision: None,
             result_diff: None,
             pending_capture_id: None,
             notes: Vec::new(),
@@ -2147,7 +2168,7 @@ mod tests
                     Some(&session.revision),
                 )
                 .expect("capture");
-                record.result_revision = Some(captured.id);
+                record.revisions.result = Some(captured.id);
             }
             write_session(&root, &record).expect("write state");
             let reports = recover_save_sessions(&root).expect("recover");
@@ -2512,7 +2533,7 @@ mod tests
         )
         .expect("capture");
         let mut record = read_session(&root, &session.session_id).expect("read");
-        record.result_revision = Some(captured.id.clone());
+        record.revisions.result = Some(captured.id.clone());
         record.state = "captured".to_string();
         write_session(&root, &record).expect("stage captured");
         // A crash during restore left a mixture of captured and pre-session files.
@@ -2738,7 +2759,7 @@ mod tests
         assert!(format!("{error}").contains("restored"));
         let stored = read_session(&root, &session.session_id).expect("session");
         assert_eq!(stored.state, "restore-failed");
-        assert!(stored.result_revision.is_some());
+        assert!(stored.revisions.result.is_some());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -2771,7 +2792,7 @@ mod tests
             allow_cloud: true,
         })
         .expect("first");
-        let first_hash = first.configuration_revision.clone().expect("hash");
+        let first_hash = first.revisions.configuration.clone().expect("hash");
         end_save_session(&root, Some(&first.session_id), false).expect("end");
 
         fs::write(
@@ -2791,7 +2812,7 @@ mod tests
             allow_cloud: true,
         })
         .expect("second");
-        let second_hash = second.configuration_revision.clone().expect("hash");
+        let second_hash = second.revisions.configuration.clone().expect("hash");
         assert_ne!(first_hash, second_hash);
         end_save_session(&root, Some(&second.session_id), false).expect("end second");
         fs::remove_dir_all(&root).expect("remove fixture");

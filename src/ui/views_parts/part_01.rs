@@ -142,7 +142,7 @@ impl SanAndreasModUi
             }
             ui.add_sized(
                 [NEW_PROFILE_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.new_profile).hint_text("new profile"),
+                egui::TextEdit::singleline(&mut self.inputs.profiles.new).hint_text("new profile"),
             );
             if ui.button("New").clicked()
             {

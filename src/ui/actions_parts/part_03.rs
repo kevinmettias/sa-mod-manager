@@ -258,7 +258,7 @@ impl SanAndreasModUi
 {
     pub(super) fn create_profile(&mut self)
     {
-        let name = self.inputs.new_profile.trim().to_string();
+        let name = self.inputs.profiles.new.trim().to_string();
         if name.is_empty()
         {
             self.status = "profile name is required".to_string();
@@ -275,7 +275,7 @@ impl SanAndreasModUi
         {
             self.select_profile_after_action(profile_name);
         }
-        self.inputs.new_profile.clear();
+        self.inputs.profiles.new.clear();
         self.note_name_normalization(note);
     }
 
@@ -313,12 +313,12 @@ impl SanAndreasModUi
 
     pub(super) fn copy_selected_profile(&mut self)
     {
-        if self.inputs.copy_profile.trim().is_empty()
+        if self.inputs.profiles.copy.trim().is_empty()
         {
             self.status = "destination profile name is required".to_string();
             return;
         }
-        let result = safe_profile_name(&self.inputs.copy_profile);
+        let result = safe_profile_name(&self.inputs.profiles.copy);
         let dest = result.name;
         let note = result.note;
         let source = self.selected_profile.to_owned();
@@ -330,7 +330,7 @@ impl SanAndreasModUi
         {
             self.select_profile_after_action(dest);
         }
-        self.inputs.copy_profile.clear();
+        self.inputs.profiles.copy.clear();
         self.note_name_normalization(note);
     }
 
@@ -414,12 +414,12 @@ impl SanAndreasModUi
     }
 
     pub(super) fn rename_selected_profile(&mut self)
-    {        if self.inputs.rename_profile.trim().is_empty()
+    {        if self.inputs.profiles.rename.trim().is_empty()
         {
             self.status = "new profile name is required".to_string();
             return;
         }
-        let result = safe_profile_name(&self.inputs.rename_profile);
+        let result = safe_profile_name(&self.inputs.profiles.rename);
         let new_name = result.name;
         let note = result.note;
         let old = self.selected_profile.to_owned();
@@ -431,7 +431,7 @@ impl SanAndreasModUi
         {
             self.select_profile_after_action(new_name);
         }
-        self.inputs.rename_profile.clear();
+        self.inputs.profiles.rename.clear();
         self.note_name_normalization(note);
     }
 
@@ -491,7 +491,7 @@ impl SanAndreasModUi
     /// explicit `--variant` at launch still wins over this.
     pub(super) fn save_profile_variant(&mut self)
     {
-        let value = self.inputs.profile_variant_input.trim().to_string();
+        let value = self.inputs.profiles.variant.trim().to_string();
         let variant = if value.is_empty() {
             None
         } else {
@@ -719,7 +719,7 @@ impl SanAndreasModUi
     /// the CLI: `add_profile_patch` parses the operation before saving it.
     pub(super) fn add_profile_patch_from_inputs(&mut self)
     {
-        let target = self.inputs.patch_target.trim().to_string();
+        let target = self.inputs.patch.target.trim().to_string();
         if target.is_empty()
         {
             self.status = "enter a target path for the patch".to_string();
@@ -733,12 +733,12 @@ impl SanAndreasModUi
                 Some(trimmed.to_string())
             };
         };
-        let operation = self.inputs.patch_operation.clone();
-        let match_text = non_empty(&self.inputs.patch_match);
-        let line = non_empty(&self.inputs.patch_line);
-        let key = non_empty(&self.inputs.patch_key);
-        let value = non_empty(&self.inputs.patch_value);
-        let section = non_empty(&self.inputs.patch_section);
+        let operation = self.inputs.patch.operation.clone();
+        let match_text = non_empty(&self.inputs.patch.match_text);
+        let line = non_empty(&self.inputs.patch.line);
+        let key = non_empty(&self.inputs.patch.key);
+        let value = non_empty(&self.inputs.patch.value);
+        let section = non_empty(&self.inputs.patch.section);
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
         match add_profile_patch(AddProfilePatch {
@@ -760,11 +760,11 @@ impl SanAndreasModUi
 
     fn profile_patch_added(&mut self, profile: &str, operation: &str, target: &str)
     {
-        self.inputs.patch_match.clear();
-        self.inputs.patch_line.clear();
-        self.inputs.patch_key.clear();
-        self.inputs.patch_value.clear();
-        self.inputs.patch_section.clear();
+        self.inputs.patch.match_text.clear();
+        self.inputs.patch.line.clear();
+        self.inputs.patch.key.clear();
+        self.inputs.patch.value.clear();
+        self.inputs.patch.section.clear();
         self.last_error = None;
         self.status = format!("{profile}: added {operation} patch for {target}");
         self.refresh();
@@ -870,13 +870,13 @@ impl SanAndreasModUi
     /// losing provider, for the Play panel's preset remix form.
     pub(super) fn preview_preset_difference(&mut self)
     {
-        let target = self.inputs.preset_target.trim().to_string();
+        let target = self.inputs.preset.target.trim().to_string();
         if target.is_empty()
         {
             self.status = "preset remix needs a game-relative config target".to_string();
             return;
         }
-        let overlay = self.inputs.preset_from.trim();
+        let overlay = self.inputs.preset.from.trim();
         let overlay_mod = if overlay.is_empty() { None } else { Some(overlay) };
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
@@ -911,7 +911,8 @@ impl SanAndreasModUi
     {
         let selectors: Vec<String> = self
             .inputs
-            .preset_only
+            .preset
+            .only
             .split(',')
             .map(str::trim)
             .filter(|selector| !selector.is_empty())
@@ -928,8 +929,8 @@ impl SanAndreasModUi
 
     fn mix_preset_selectors(&mut self, selectors: &[String])
     {
-        let target = self.inputs.preset_target.trim().to_string();
-        let overlay = self.inputs.preset_from.trim().to_string();
+        let target = self.inputs.preset.target.trim().to_string();
+        let overlay = self.inputs.preset.from.trim().to_string();
         let missing_input = target.is_empty() || overlay.is_empty();
         if missing_input
         {
@@ -1111,7 +1112,7 @@ impl SanAndreasModUi
 
     fn profile_patches_removed(&mut self, profile: &str, target: &str, removed: usize)
     {
-        self.inputs.patch_target = target.to_string();
+        self.inputs.patch.target = target.to_string();
         self.last_error = None;
         self.status = format!("{profile}: removed {removed} patch op(s) for {target}");
         self.refresh();
@@ -1123,7 +1124,7 @@ impl SanAndreasModUi
     pub(super) fn create_profile_for_variant(&mut self, variant_id: &str)
     {
         let requested = {
-            let typed = self.inputs.new_profile.trim();
+            let typed = self.inputs.profiles.new.trim();
             if typed.is_empty()
             {
                 variant_id.to_string()
@@ -1154,7 +1155,7 @@ impl SanAndreasModUi
             Ok(()) => {
                 self.last_error = None;
                 self.status = format!("created profile {name} bound to variant {variant_id}");
-                self.inputs.new_profile.clear();
+                self.inputs.profiles.new.clear();
                 self.inputs.variant = variant_id.to_string();
                 self.selected_profile = name;
                 self.refresh();
@@ -1261,7 +1262,7 @@ impl SanAndreasModUi
             Ok(plan) => {
                 let mut text = format!(
                     "{} file(s), {} across {} root(s)",
-                    plan.total_files,
+                    plan.files.total,
                     human_bytes(plan.total_bytes),
                     plan.roots.len()
                 );
@@ -1279,18 +1280,18 @@ impl SanAndreasModUi
                         plan.missing_sources.len()
                     ));
                 }
-                if plan.skipped_files > 0 || plan.suppressed_files > 0
+                if plan.files.skipped > 0 || plan.files.suppressed > 0
                 {
                     text.push_str(&format!(
                         "\nnot copied: {} file(s) by skip_files pattern(s), {} by winner override(s)",
-                        plan.skipped_files, plan.suppressed_files
+                        plan.files.skipped, plan.files.suppressed
                     ));
                 }
-                if plan.already_present_files > 0
+                if plan.files.already_present > 0
                 {
                     text.push_str(&format!(
                         "\nalready in place: {} file(s) from adopted identity root(s)",
-                        plan.already_present_files
+                        plan.files.already_present
                     ));
                 }
                 if !plan.option_choices.is_empty()
@@ -1481,7 +1482,7 @@ impl SanAndreasModUi
 
     pub(super) fn reconstruct_from_save_input(&mut self)
     {
-        let typed = self.inputs.save_query.trim().to_string();
+        let typed = self.inputs.save.query.trim().to_string();
         let query = if typed.is_empty() {
             self.save_files
                 .first()

@@ -464,7 +464,7 @@ impl SanAndreasModUi
                 ui.label("Copy to");
                 ui.add_sized(
                     [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.copy_profile),
+                    egui::TextEdit::singleline(&mut self.inputs.profiles.copy),
                 );
                 if ui.button("Copy").clicked()
                 {
@@ -473,7 +473,7 @@ impl SanAndreasModUi
                 ui.label("Rename to");
                 ui.add_sized(
                     [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.rename_profile),
+                    egui::TextEdit::singleline(&mut self.inputs.profiles.rename),
                 );
                 if ui.button("Rename").clicked()
                 {
@@ -606,7 +606,7 @@ impl SanAndreasModUi
             ui.label("Variant");
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.profile_variant_input).hint_text(
+                egui::TextEdit::singleline(&mut self.inputs.profiles.variant).hint_text(
                     if saved_variant.is_empty() {
                         "eflc (blank = install default)".to_string()
                     } else {

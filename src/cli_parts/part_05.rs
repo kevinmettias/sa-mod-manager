@@ -3523,7 +3523,7 @@ fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
                     session.revision,
                     session.state,
                     session
-                        .game_exit_code
+                        .game.exit_code
                         .map(|code| format!(" exit={code}"))
                         .unwrap_or_default(),
                     session

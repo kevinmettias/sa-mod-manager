@@ -543,10 +543,10 @@ fn collect_experiment_execution(
             revision: session.revision,
             started_unix: session.started_unix,
             updated_unix: session.updated_unix,
-            game_pid: session.game_pid,
-            game_exit_code: session.game_exit_code,
+            game_pid: session.game.pid,
+            game_exit_code: session.game.exit_code,
             result: ExperimentResult {
-                revision: session.result_revision,
+                revision: session.revisions.result,
                 changed: session.result_diff.as_ref().map(|diff| diff.changed),
                 added: session.result_diff.as_ref().map(|diff| diff.added),
                 removed: session.result_diff.as_ref().map(|diff| diff.removed),

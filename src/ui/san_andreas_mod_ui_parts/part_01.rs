@@ -121,6 +121,63 @@ pub(super) struct ModDetailsView
     pub(super) versions: Option<Vec<ModVersionEntry>>,
 }
 
+/// The saves panel's form: the search query, the default save policy fields,
+/// and the name for a new save set snapshotted from the live saves.
+pub(super) struct SaveInputs
+{
+    pub(super) query: String,
+    pub(super) mode: String,
+    pub(super) root_input: String,
+    pub(super) backup_dir_input: String,
+    pub(super) retention_input: String,
+    pub(super) new_set: String,
+}
+
+/// The profile-patch editor's form: a game-relative target and one operation
+/// with its operation-specific arguments.
+pub(super) struct ProfilePatchInputs
+{
+    pub(super) target: String,
+    pub(super) operation: String,
+    pub(super) match_text: String,
+    pub(super) line: String,
+    pub(super) key: String,
+    pub(super) value: String,
+    pub(super) section: String,
+}
+
+/// Profile management form: create, copy, rename, bind a launch variant, and
+/// adopt detected folders into a profile.
+pub(super) struct ProfileInputs
+{
+    pub(super) new: String,
+    pub(super) copy: String,
+    pub(super) rename: String,
+    pub(super) variant: String,
+    pub(super) adopt: String,
+}
+
+/// Preset remix form (Play panel): a deployed config target, the losing
+/// provider to take settings from, optional comma-separated selectors, and a
+/// `preset mix-plan` recipe file.
+pub(super) struct PresetInputs
+{
+    pub(super) target: String,
+    pub(super) from: String,
+    pub(super) only: String,
+    pub(super) plan: String,
+}
+
+/// OpenIV package builder form (GTA IV): chosen mod, target .rpf, destination
+/// folder inside it, and whether non-content files are included.
+pub(super) struct OivInputs
+{
+    pub(super) mod_id: String,
+    pub(super) archive: String,
+    pub(super) destination: String,
+    pub(super) all_files: bool,
+}
+
 pub(super) struct UiInputs
 {
     pub(super) game_root: String,
@@ -133,27 +190,16 @@ pub(super) struct UiInputs
     pub(super) archive_password: String,
     /// Import every detected option group instead of skipping optional folders.
     pub(super) include_all_options: bool,
-    pub(super) new_profile: String,
-    pub(super) copy_profile: String,
-    pub(super) rename_profile: String,
+    pub(super) profiles: ProfileInputs,
     pub(super) launch_args: String,
     pub(super) launch_executable: String,
-    /// Launch variant to bind to the selected profile; empty clears it.
-    pub(super) profile_variant_input: String,
-    pub(super) save_query: String,
-    pub(super) adopt_profile: String,
+    pub(super) save: SaveInputs,
     pub(super) adopt_activate: bool,
     /// Merge detected folders into an existing profile instead of requiring a
     /// new one (the CLI's `adopt --merge`).
     pub(super) adopt_merge: bool,
     pub(super) skip_pattern: String,
     pub(super) ignore_pattern: String,
-    pub(super) save_mode: String,
-    pub(super) save_root_input: String,
-    pub(super) save_backup_dir_input: String,
-    pub(super) save_retention_input: String,
-    /// Name for a new save set created from the current live saves.
-    pub(super) new_save_set: String,
     /// Game-relative target for a folder linked as a development package.
     pub(super) dev_link_target: String,
     /// Provider and optional format for linking an external save artifact.
@@ -162,27 +208,9 @@ pub(super) struct UiInputs
     pub(super) winner_pattern: String,
     pub(super) winner_mod: String,
     /// Profile-patch editor: target path, operation and its arguments.
-    pub(super) patch_target: String,
-    pub(super) patch_operation: String,
-    pub(super) patch_match: String,
-    pub(super) patch_line: String,
-    pub(super) patch_key: String,
-    pub(super) patch_value: String,
-    pub(super) patch_section: String,
-    /// Preset remix form (Play panel): a deployed config target, the losing
-    /// provider to take settings from, and optional comma-separated selectors.
-    pub(super) preset_target: String,
-    pub(super) preset_from: String,
-    pub(super) preset_only: String,
-    /// A `preset mix-plan` recipe file naming several losing providers.
-    pub(super) preset_plan: String,
-    /// OpenIV package builder inputs (GTA IV): chosen mod, target .rpf and the
-    /// destination folder inside that archive.
-    pub(super) oiv_mod_id: String,
-    pub(super) oiv_archive: String,
-    pub(super) oiv_destination: String,
-    /// Include every file (not just content extensions) in an OpenIV package.
-    pub(super) oiv_all_files: bool,
+    pub(super) patch: ProfilePatchInputs,
+    pub(super) preset: PresetInputs,
+    pub(super) oiv: OivInputs,
 }
 
 

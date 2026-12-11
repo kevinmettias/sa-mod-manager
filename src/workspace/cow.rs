@@ -24,15 +24,28 @@ pub(crate) struct CowEntry
 #[serde(default)]
 pub(crate) struct CowStats
 {
-    pub(crate) base_files: usize,
-    pub(crate) linked_base_files: usize,
-    /// Files isolated with a block clone (independent extents, shared blocks
-    /// until written).
-    pub(crate) cloned_base_files: usize,
+    /// How the base game's files entered the environment.
+    #[serde(flatten)]
+    pub(crate) base: BaseFileStatCounts,
     pub(crate) cloned_bytes: u64,
-    pub(crate) copied_base_files: usize,
     pub(crate) overlay_files: usize,
     pub(crate) copied_bytes: u64,
+}
+
+/// Base-file totals by the way each file entered an environment: linked,
+/// block-cloned (independent extents, shared blocks until written), or copied.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct BaseFileStatCounts
+{
+    #[serde(rename = "base_files")]
+    pub(crate) files: usize,
+    #[serde(rename = "linked_base_files")]
+    pub(crate) linked: usize,
+    #[serde(rename = "cloned_base_files")]
+    pub(crate) cloned: usize,
+    #[serde(rename = "copied_base_files")]
+    pub(crate) copied: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -984,19 +997,19 @@ fn build_environment_with_options_and_progress_locked(
         let mut entry = base_entry(relative, kind, bytes, &metadata, nlink);
         entry.sha256 = sha256;
         manifest.base.push(entry);
-        manifest.stats.base_files += 1;
+        manifest.stats.base.files += 1;
         if kind == "link"
         {
-            manifest.stats.linked_base_files += 1;
+            manifest.stats.base.linked += 1;
         }
         else if kind == "clone"
         {
-            manifest.stats.cloned_base_files += 1;
+            manifest.stats.base.cloned += 1;
             manifest.stats.cloned_bytes += bytes;
         }
         else
         {
-            manifest.stats.copied_base_files += 1;
+            manifest.stats.base.copied += 1;
             manifest.stats.copied_bytes += bytes;
         }
         done_files += 1;
@@ -1008,7 +1021,7 @@ fn build_environment_with_options_and_progress_locked(
     report_progress("base", done_files);
     // Any remaining hardlink means an in-place write through the environment
     // can reach the install; clones and copies are independent.
-    manifest.write_isolated = manifest.stats.linked_base_files == 0;
+    manifest.write_isolated = manifest.stats.base.linked == 0;
     let mut overlay_paths: std::collections::BTreeSet<String> =
         std::collections::BTreeSet::new();
     report_progress("overlay", done_files);
@@ -1264,11 +1277,13 @@ fn finalize_stats(manifest: &mut CowManifest)
         .map(|entry| entry.bytes)
         .sum();
     manifest.stats = CowStats {
-        base_files: manifest.base.len(),
-        linked_base_files,
-        cloned_base_files,
+        base: BaseFileStatCounts {
+            files: manifest.base.len(),
+            linked: linked_base_files,
+            cloned: cloned_base_files,
+            copied: copied_base_files,
+        },
         cloned_bytes,
-        copied_base_files,
         overlay_files,
         copied_bytes: base_bytes + overlay_bytes,
     };
@@ -1869,7 +1884,7 @@ pub(crate) fn environment_status(
     let stale = profile_stale || inputs_changed || game_version_changed;
     let write_isolated = manifest
         .as_ref()
-        .map(|manifest| manifest.write_isolated || manifest.stats.linked_base_files == 0)
+        .map(|manifest| manifest.write_isolated || manifest.stats.base.linked == 0)
         .unwrap_or(false);
     return Ok(CowStatus {
         profile: profile_name.to_string(),
@@ -1972,7 +1987,7 @@ mod tests
         assert!(ini.contains("Profile = SAMM_p"), "{ini}");
         assert!(ini.contains("[Profiles.SAMM_p.Config]"), "{ini}");
         assert_eq!(
-            report.stats.linked_base_files, 0,
+            report.stats.base.linked, 0,
             "the default build is isolated: no base file is hardlinked"
         );
         let verify = verify_environment(&root, "p").expect("verify");
@@ -2087,7 +2102,8 @@ mod tests
         // hashes. A skip, a winner, a mod's own config or the ModLoader
         // priorities changed what a run deploys while the environment still
         // read as current, so Play launched the old files.
-        let edits: Vec<(&str, Box<dyn Fn(&Path)>)> = vec![
+        type PathEdit<'a> = (&'a str, Box<dyn Fn(&Path)>);
+        let edits: Vec<PathEdit<'_>> = vec![
             (
                 "skip a file",
                 Box::new(|root: &Path| {
@@ -2270,7 +2286,7 @@ mod tests
         )
         .expect("build");
         assert_eq!(
-            report.stats.linked_base_files, 0,
+            report.stats.base.linked, 0,
             "clone mode must not leave hardlinks"
         );
         // Block cloning is used where the volume supports it; otherwise the
@@ -2301,7 +2317,7 @@ mod tests
             },
         )
         .expect("build");
-        assert!(report.stats.linked_base_files >= 1);
+        assert!(report.stats.base.linked >= 1);
         let manifest = read_manifest(&root, "p")
             .expect("manifest")
             .expect("written manifest");
@@ -2392,7 +2408,7 @@ mod tests
         let last = seen.last().expect("progress was reported");
         assert_eq!(last.phase, "finalizing");
         assert_eq!(last.files_done, last.files_total);
-        assert!(last.files_total >= report.stats.base_files);
+        assert!(last.files_total >= report.stats.base.files);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

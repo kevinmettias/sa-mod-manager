@@ -422,7 +422,7 @@
 
         ui.selected_profile = "classic".to_string();
         ui.refresh();
-        ui.inputs.rename_profile = "renamed".to_string();
+        ui.inputs.profiles.rename = "renamed".to_string();
         ui.rename_selected_profile();
 
         assert_eq!(ui.selected_profile, "renamed");

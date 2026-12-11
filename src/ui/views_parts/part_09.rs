@@ -247,9 +247,9 @@ impl SanAndreasModUi
                     {
                         ui.weak(format!(
                             "{} base files ({} linked, {} copied), {} overlay files, {}",
-                            manifest.stats.base_files,
-                            manifest.stats.linked_base_files,
-                            manifest.stats.copied_base_files,
+                            manifest.stats.base.files,
+                            manifest.stats.base.linked,
+                            manifest.stats.base.copied,
                             manifest.stats.overlay_files,
                             human_bytes(manifest.stats.copied_bytes)
                         ));
@@ -591,12 +591,12 @@ impl SanAndreasModUi
             }
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_salt("patch-operation")
-                    .selected_text(&self.inputs.patch_operation)
+                    .selected_text(&self.inputs.patch.operation)
                     .show_ui(ui, |ui| {
                         for operation in PATCH_OPERATIONS
                         {
                             ui.selectable_value(
-                                &mut self.inputs.patch_operation,
+                                &mut self.inputs.patch.operation,
                                 operation.to_string(),
                                 operation,
                             );
@@ -604,34 +604,34 @@ impl SanAndreasModUi
                     });
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.patch_target)
+                    egui::TextEdit::singleline(&mut self.inputs.patch.target)
                         .hint_text("data/settings.ini"),
                 );
             });
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.patch_match)
+                    egui::TextEdit::singleline(&mut self.inputs.patch.match_text)
                         .hint_text("match text"),
                 );
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.patch_line)
+                    egui::TextEdit::singleline(&mut self.inputs.patch.line)
                         .hint_text("replacement line"),
                 );
             });
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.patch_key).hint_text("key"),
+                    egui::TextEdit::singleline(&mut self.inputs.patch.key).hint_text("key"),
                 );
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.patch_value).hint_text("value"),
+                    egui::TextEdit::singleline(&mut self.inputs.patch.value).hint_text("value"),
                 );
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.patch_section)
+                    egui::TextEdit::singleline(&mut self.inputs.patch.section)
                         .hint_text("[section]"),
                 );
             });
@@ -688,7 +688,7 @@ impl SanAndreasModUi
                             ui.horizontal(|ui| {
                                 if ui.small_button("use").clicked()
                                 {
-                                    self.inputs.preset_target = target.clone();
+                                    self.inputs.preset.target = target.clone();
                                 }
                                 ui.monospace(format!(
                                     "{target} [{providers}] {settings} setting(s)"
@@ -700,19 +700,19 @@ impl SanAndreasModUi
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.preset_target)
+                    egui::TextEdit::singleline(&mut self.inputs.preset.target)
                         .hint_text("game-relative config"),
                 );
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.preset_from)
+                    egui::TextEdit::singleline(&mut self.inputs.preset.from)
                         .hint_text("losing mod-id"),
                 );
             });
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.preset_only)
+                    egui::TextEdit::singleline(&mut self.inputs.preset.only)
                         .hint_text("only: Section/Key, Key, Section/* (comma-separated)"),
                 );
                 if ui.button("Preview differences").clicked()
@@ -732,7 +732,7 @@ impl SanAndreasModUi
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.preset_plan)
+                    egui::TextEdit::singleline(&mut self.inputs.preset.plan)
                         .hint_text("recipe file (preset mix-plan JSON)"),
                 );
                 if ui

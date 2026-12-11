@@ -205,16 +205,16 @@ impl SanAndreasModUi
             ui.horizontal(|ui| {
                 ui.label("Mod");
                 egui::ComboBox::from_id_salt("oiv_mod")
-                    .selected_text(if self.inputs.oiv_mod_id.is_empty() {
+                    .selected_text(if self.inputs.oiv.mod_id.is_empty() {
                         "(pick a mod)"
                     } else {
-                        self.inputs.oiv_mod_id.as_str()
+                        self.inputs.oiv.mod_id.as_str()
                     })
                     .show_ui(ui, |ui| {
                         for id in &mod_ids
                         {
                             ui.selectable_value(
-                                &mut self.inputs.oiv_mod_id,
+                                &mut self.inputs.oiv.mod_id,
                                 id.clone(),
                                 id,
                             );
@@ -223,14 +223,14 @@ impl SanAndreasModUi
                 ui.label("Archive");
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.oiv_archive),
+                    egui::TextEdit::singleline(&mut self.inputs.oiv.archive),
                 );
             });
             ui.horizontal(|ui| {
                 ui.label("Destination");
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.oiv_destination)
+                    egui::TextEdit::singleline(&mut self.inputs.oiv.destination)
                         .hint_text("folder inside the archive (blank = archive root)"),
                 );
                 if ui
@@ -243,7 +243,7 @@ impl SanAndreasModUi
                 {
                     self.export_oiv_from_ui();
                 }
-                ui.checkbox(&mut self.inputs.oiv_all_files, "Include all files")
+                ui.checkbox(&mut self.inputs.oiv.all_files, "Include all files")
                     .on_hover_text(
                         "Package every file, not only recognized content extensions (needed for \
                          some configs and text files)",

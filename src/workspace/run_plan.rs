@@ -28,31 +28,12 @@ pub(crate) struct RunPlan
 {
     pub(crate) profile: String,
     pub(crate) roots: Vec<RunPlanRoot>,
-    pub(crate) total_files: usize,
+    /// How many files the run plans, and why the rest are not copied.
+    #[serde(flatten)]
+    pub(crate) files: RunPlanFileCounts,
     pub(crate) total_bytes: u64,
     pub(crate) overwrites: Vec<String>,
     pub(crate) missing_sources: Vec<String>,
-    /// Files a `skip_files` pattern keeps out of the run.
-    pub(crate) skipped_files: usize,
-    /// Files a per-destination `winners` override suppresses.
-    pub(crate) suppressed_files: usize,
-    /// Files whose source already is the destination (adopted identity roots);
-    /// the copy engine skips identical files, so these are not copies.
-    pub(crate) already_present_files: usize,
-    /// Destinations already holding identical bytes, counted only when the
-    /// preview asked for content checks; a run skips them.
-    pub(crate) identical_files: usize,
-    /// Planned files that would replace an existing destination file (the run
-    /// backs it up first). Counted only when the preview asked for content
-    /// checks, so an unverified destination is never claimed as identical.
-    pub(crate) existing_files: usize,
-    /// Runtime-layer files (bootstrap roots, loader DLLs, the game executable)
-    /// a run never copies; they are installed explicitly outside the run.
-    pub(crate) runtime_files: usize,
-    /// Save-data files a run never copies; they belong in the user's save folder.
-    pub(crate) save_files: usize,
-    /// Files held back because their package still needs review.
-    pub(crate) review_blocked_files: usize,
     /// Detected option groups per enabled mod (quality tiers, variants,
     /// distributions). Their content is included only when chosen at import;
     /// the preview names them so excluded payloads are not a mystery.
@@ -66,6 +47,45 @@ pub(crate) struct RunPlan
     /// carry these files over from the game instead of leaving them out.
     #[serde(skip)]
     pub(crate) in_place: Vec<PathBuf>,
+}
+
+/// Per-file tallies for a preview: the total, and each reason a planned file is
+/// not copied (skipped, suppressed, already present, identical, replaced,
+/// runtime, save data, or held back for review).
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub(crate) struct RunPlanFileCounts
+{
+    #[serde(rename = "total_files")]
+    pub(crate) total: usize,
+    /// Files a `skip_files` pattern keeps out of the run.
+    #[serde(rename = "skipped_files")]
+    pub(crate) skipped: usize,
+    /// Files a per-destination `winners` override suppresses.
+    #[serde(rename = "suppressed_files")]
+    pub(crate) suppressed: usize,
+    /// Files whose source already is the destination (adopted identity roots);
+    /// the copy engine skips identical files, so these are not copies.
+    #[serde(rename = "already_present_files")]
+    pub(crate) already_present: usize,
+    /// Destinations already holding identical bytes, counted only when the
+    /// preview asked for content checks; a run skips them.
+    #[serde(rename = "identical_files")]
+    pub(crate) identical: usize,
+    /// Planned files that would replace an existing destination file (the run
+    /// backs it up first). Counted only when the preview asked for content
+    /// checks, so an unverified destination is never claimed as identical.
+    #[serde(rename = "existing_files")]
+    pub(crate) existing: usize,
+    /// Runtime-layer files (bootstrap roots, loader DLLs, the game executable)
+    /// a run never copies; they are installed explicitly outside the run.
+    #[serde(rename = "runtime_files")]
+    pub(crate) runtime: usize,
+    /// Save-data files a run never copies; they belong in the user's save folder.
+    #[serde(rename = "save_files")]
+    pub(crate) save: usize,
+    /// Files held back because their package still needs review.
+    #[serde(rename = "review_blocked_files")]
+    pub(crate) review_blocked: usize,
 }
 
 /// A read-only preview of what a profile run would copy: roots, sizes, and
@@ -151,18 +171,10 @@ fn collect_run_plan_with_options(
     let mut plan = RunPlan {
         profile: profile_name.to_string(),
         roots: Vec::new(),
-        total_files: 0,
+        files: RunPlanFileCounts::default(),
         total_bytes: 0,
         overwrites: Vec::new(),
         missing_sources: Vec::new(),
-        skipped_files: 0,
-        suppressed_files: 0,
-        already_present_files: 0,
-        identical_files: 0,
-        existing_files: 0,
-        runtime_files: 0,
-        save_files: 0,
-        review_blocked_files: 0,
         option_choices: BTreeMap::new(),
         placements: Vec::new(),
         in_place: Vec::new(),
@@ -237,12 +249,12 @@ fn collect_run_plan_with_options(
             // files are previewed separately, not as planned copies.
             if config.review.as_deref() == Some("needs-review")
             {
-                plan.review_blocked_files += planned_files.len();
+                plan.files.review_blocked += planned_files.len();
                 planned_files.clear();
             }
             else if root.kind.eq_ignore_ascii_case("bootstrap") && !include_runtime
             {
-                plan.runtime_files += planned_files.len();
+                plan.files.runtime += planned_files.len();
                 planned_files.clear();
             }
             else
@@ -253,30 +265,30 @@ fn collect_run_plan_with_options(
                         install_root_destination(file, &source, &target_root, single_file);
                     if is_runtime_layer_file(file) && !include_runtime
                     {
-                        plan.runtime_files += 1;
+                        plan.files.runtime += 1;
                         return false;
                     }
                     if is_save_file(file, game_root)
                     {
-                        plan.save_files += 1;
+                        plan.files.save += 1;
                         return false;
                     }
                     if paths_equal_ignore_case(file, &destination)
                     {
                         // Adopted identity root: the source already is the
                         // destination, so materialization skips it as identical.
-                        plan.already_present_files += 1;
+                        plan.files.already_present += 1;
                         plan.in_place.push(destination);
                         return false;
                     }
                     if should_skip_file(&skip_files, &relative)
                     {
-                        plan.skipped_files += 1;
+                        plan.files.skipped += 1;
                         return false;
                     }
                     if !destination_winner_allows(&policy, &destination, game_root)
                     {
-                        plan.suppressed_files += 1;
+                        plan.files.suppressed += 1;
                         return false;
                     }
                     true
@@ -299,7 +311,7 @@ fn collect_run_plan_with_options(
                 .map(|metadata| metadata.len())
                 .sum();
             let file_count = planned_files.len();
-            plan.total_files += file_count;
+            plan.files.total += file_count;
             plan.total_bytes += bytes;
             // Track which root claims each destination for overwrite detection.
             if source_exists
@@ -377,12 +389,12 @@ fn classify_plan_destinations(
         );
         if destination_is_identical(&file, &destination, check.game_root).unwrap_or(false)
         {
-            plan.identical_files += 1;
+            plan.files.identical += 1;
             continue;
         }
         if destination.exists()
         {
-            plan.existing_files += 1;
+            plan.files.existing += 1;
         }
         remaining.push(file);
     }
@@ -439,8 +451,8 @@ mod tests
         .expect("write fixture");
 
         let plan = collect_run_plan(&root, "p").expect("plan");
-        assert_eq!(plan.total_files, 0);
-        assert_eq!(plan.already_present_files, 1);
+        assert_eq!(plan.files.total, 0);
+        assert_eq!(plan.files.already_present, 1);
         assert_eq!(plan.roots[0].files, 0);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -490,12 +502,12 @@ mod tests
         .expect("write fixture");
 
         let plan = collect_run_plan(&root, "p").expect("plan");
-        assert_eq!(plan.total_files, 2);
+        assert_eq!(plan.files.total, 2);
         assert_eq!(plan.roots.len(), 2);
         assert_eq!(plan.overwrites.len(), 1);
         assert!(plan.overwrites[0].ends_with("cleo/same.cs"));
-        assert_eq!(plan.skipped_files, 0);
-        assert_eq!(plan.suppressed_files, 0);
+        assert_eq!(plan.files.skipped, 0);
+        assert_eq!(plan.files.suppressed, 0);
         assert_eq!(
             plan.option_choices.get("a"),
             Some(&vec!["1 - High".to_string(), "2 - Low".to_string()])
@@ -514,9 +526,9 @@ mod tests
         )
         .expect("write fixture");
         let plan = collect_run_plan(&root, "p2").expect("plan");
-        assert_eq!(plan.total_files, 1);
-        assert_eq!(plan.skipped_files, 1);
-        assert_eq!(plan.suppressed_files, 1);
+        assert_eq!(plan.files.total, 1);
+        assert_eq!(plan.files.skipped, 1);
+        assert_eq!(plan.files.suppressed, 1);
         assert!(plan.overwrites.is_empty());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -561,7 +573,7 @@ mod tests
         .expect("write fixture");
 
         let plan = collect_run_plan(&root, "p").expect("plan");
-        assert_eq!(plan.total_files, 2);
+        assert_eq!(plan.files.total, 2);
         assert_eq!(plan.overwrites.len(), 1);
         assert!(
             plan.overwrites[0].ends_with("shared.asi"),
@@ -586,7 +598,7 @@ mod tests
         .expect("write fixture");
         let skipped = collect_run_plan(&root, "skip").expect("plan");
         assert_eq!(
-            skipped.skipped_files, 2,
+            skipped.files.skipped, 2,
             "a single-file root is matched by its own file name"
         );
         assert!(skipped.overwrites.is_empty());
@@ -647,22 +659,22 @@ mod tests
 
         let plan = collect_run_plan(&root, "p").expect("plan");
         assert_eq!(
-            plan.total_files, 1,
+            plan.files.total, 1,
             "only the ordinary script is a planned copy"
         );
-        assert_eq!(plan.runtime_files, 2, "payload d3d9.dll and the bootstrap root");
-        assert_eq!(plan.save_files, 1, "the SA save beside the script");
-        assert_eq!(plan.review_blocked_files, 1, "the needs-review package");
+        assert_eq!(plan.files.runtime, 2, "payload d3d9.dll and the bootstrap root");
+        assert_eq!(plan.files.save, 1, "the SA save beside the script");
+        assert_eq!(plan.files.review_blocked, 1, "the needs-review package");
         assert!(plan.overwrites.is_empty());
 
         let environment = collect_run_plan_including_runtime(&root, "p").expect("environment plan");
         assert_eq!(
-            environment.total_files, 3,
+            environment.files.total, 3,
             "an environment materializes the runtime DLLs as well as the ordinary script"
         );
-        assert_eq!(environment.runtime_files, 0, "nothing runtime is skipped in an environment");
-        assert_eq!(environment.save_files, 1, "a save file is still never materialized");
-        assert_eq!(environment.review_blocked_files, 1, "a needs-review package is still blocked");
+        assert_eq!(environment.files.runtime, 0, "nothing runtime is skipped in an environment");
+        assert_eq!(environment.files.save, 1, "a save file is still never materialized");
+        assert_eq!(environment.files.review_blocked, 1, "a needs-review package is still blocked");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -702,15 +714,15 @@ mod tests
         .expect("write fixture");
 
         let plain = collect_run_plan(&root, "p").expect("plain plan");
-        assert_eq!(plain.total_files, 3);
-        assert_eq!(plain.identical_files, 0, "content is not checked by default");
-        assert_eq!(plain.existing_files, 0);
+        assert_eq!(plain.files.total, 3);
+        assert_eq!(plain.files.identical, 0, "content is not checked by default");
+        assert_eq!(plain.files.existing, 0);
 
         let checked =
             collect_run_plan_with_identity(&root, "p", true).expect("identity plan");
-        assert_eq!(checked.identical_files, 1, "same.txt is skipped by a run");
-        assert_eq!(checked.existing_files, 1, "changed.txt replaces existing bytes");
-        assert_eq!(checked.total_files, 2, "the identical file is not a copy");
+        assert_eq!(checked.files.identical, 1, "same.txt is skipped by a run");
+        assert_eq!(checked.files.existing, 1, "changed.txt replaces existing bytes");
+        assert_eq!(checked.files.total, 2, "the identical file is not a copy");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

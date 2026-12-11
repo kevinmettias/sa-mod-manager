@@ -45,27 +45,27 @@ impl SanAndreasModUi
                 ui.label("mode");
                 ui.add_sized(
                     [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.save_mode)
+                    egui::TextEdit::singleline(&mut self.inputs.save.mode)
                         .hint_text("off|snapshot|prompt"),
                 );
                 ui.label("retention");
                 ui.add_sized(
                     [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.save_retention_input),
+                    egui::TextEdit::singleline(&mut self.inputs.save.retention_input),
                 );
             });
             ui.horizontal(|ui| {
                 ui.label("save root");
                 ui.add_sized(
                     [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.save_root_input),
+                    egui::TextEdit::singleline(&mut self.inputs.save.root_input),
                 );
             });
             ui.horizontal(|ui| {
                 ui.label("backup dir");
                 ui.add_sized(
                     [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.save_backup_dir_input),
+                    egui::TextEdit::singleline(&mut self.inputs.save.backup_dir_input),
                 );
             });
             ui.horizontal(|ui| {
@@ -86,7 +86,7 @@ impl SanAndreasModUi
         ui.horizontal(|ui| {
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.save_query)
+                egui::TextEdit::singleline(&mut self.inputs.save.query)
                     .hint_text("save path or GTASAsf2.b (blank = newest)"),
             );
             reconstruct = ui.button("Reconstruct").clicked();
