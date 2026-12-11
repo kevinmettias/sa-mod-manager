@@ -506,21 +506,27 @@ pub(crate) fn validate_trace_value(
     });
 }
 
+struct ParsedTrace
+{
+    summary: Option<InputTraceSummary>,
+    looks_like_input_trace: bool,
+}
+
 fn parse_trace(
     text: &[u8],
     notes: &mut Vec<String>,
-) -> (Option<InputTraceSummary>, bool)
+) -> ParsedTrace
 {
     let Some(value) = trace_value_from_bytes(text, notes)
     else
     {
-        return (None, false);
+        return ParsedTrace { summary: None, looks_like_input_trace: false };
     };
-    let looks_like = value.as_object().is_some_and(|object| {
+    let looks_like_input_trace = value.as_object().is_some_and(|object| {
         object.contains_key("profile") && object.contains_key("arrivals")
     });
     let summary = validate_trace_value(&value, notes);
-    return (summary, looks_like);
+    return ParsedTrace { summary, looks_like_input_trace };
 }
 
 fn emulator_format_from_extension(path: &Path) -> Option<String>
@@ -849,7 +855,9 @@ pub(crate) fn inspect_artifact(
             let bytes = fs::read(path)
                 .with_context(|| format!("read input trace {}", path.display()))?;
             let mut trace_notes = Vec::new();
-            let (summary, looks_like) = parse_trace(&bytes, &mut trace_notes);
+            let parsed = parse_trace(&bytes, &mut trace_notes);
+            let summary = parsed.summary;
+            let looks_like = parsed.looks_like_input_trace;
             if summary.is_some()
             {
                 kind = "input-trace".to_string();
