@@ -221,13 +221,26 @@ pub(crate) fn import_profile_order(
     set_profile_mod_order_list(game_root, profile_name, &order)?;
     if options.format == ExternalOrderFormat::Mo2 && !separator_anchors.is_empty()
     {
+        // A separator's position is a slot in the list the profile shows:
+        // every mod, disabled ones included, in load order. The reorder above
+        // kept the unlisted mods in their slots, so count against that list.
+        let mut shown: Vec<String> = {
+            let mut mods = load_profile_for_edit(game_root, profile_name)?.mods;
+            mods.sort_by(|left, right| {
+                left.load_order
+                    .cmp(&right.load_order)
+                    .then_with(|| left.id.cmp(&right.id))
+            });
+            mods.into_iter().map(|entry| entry.id).collect()
+        };
+        shown.dedup();
         let mut separators = Vec::new();
         for (index, (name, anchor)) in separator_anchors.into_iter().enumerate()
         {
             let position = anchor
                 .as_deref()
-                .and_then(|id| order.iter().position(|candidate| candidate == id))
-                .unwrap_or(order.len());
+                .and_then(|id| shown.iter().position(|candidate| candidate == id))
+                .unwrap_or(shown.len());
             separators.push(Separator {
                 id: format!("separator-{index}-{}", safe_name(&name)),
                 name,
