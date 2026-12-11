@@ -1,4 +1,10 @@
 use crate::prelude::*;
+
+/// Dependency fetches allow a long download but a short connect.
+const CONNECT_TIMEOUT_SECS: u64 = 30;
+const DOWNLOAD_TIMEOUT_SECS: u64 = 600;
+const BYTES_PER_GIB: u64 = 1024 * 1024 * 1024;
+const HEX_CHARS_PER_BYTE: usize = 2;
 use sha2::{Digest, Sha256};
 use std::io::Read;
 
@@ -351,8 +357,8 @@ pub(crate) fn fetch_dependency(
 
     log_info!("downloading {} from {url}", dependency.name);
     let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(30))
-        .timeout(Duration::from_secs(600)) // literal: allow generous ceiling for large mod downloads
+        .timeout_connect(Duration::from_secs(CONNECT_TIMEOUT_SECS))
+        .timeout(Duration::from_secs(DOWNLOAD_TIMEOUT_SECS))
         .user_agent("sa-mod-manager")
         // GitHub release links redirect across hosts; following them is expected,
         // but never accept the bytes over plain HTTP.
@@ -378,7 +384,7 @@ pub(crate) fn fetch_dependency(
     {
         return Err(AppError::Tool(format!(
             "download is {bytes} bytes, past the {} GiB fetch limit",
-            MAX_DOWNLOAD_BYTES / (1024 * 1024 * 1024) // literal: allow display of the configured limit
+            MAX_DOWNLOAD_BYTES / BYTES_PER_GIB
         )));
     }
 
@@ -402,7 +408,7 @@ pub(crate) fn fetch_dependency(
             let _ = fs::remove_file(&partial);
             return Err(AppError::Tool(format!(
                 "download exceeded the {} GiB fetch limit",
-                MAX_DOWNLOAD_BYTES / (1024 * 1024 * 1024) // literal: allow display of the configured limit
+                MAX_DOWNLOAD_BYTES / BYTES_PER_GIB
             )));
         }
         hasher.update(&buffer[..read]);
@@ -453,7 +459,7 @@ fn normalize_hash(value: &str) -> String
 
 fn hex_lower(bytes: &[u8]) -> String
 {
-    let mut out = String::with_capacity(bytes.len() * 2);
+    let mut out = String::with_capacity(bytes.len() * HEX_CHARS_PER_BYTE);
     for byte in bytes
     {
         out.push_str(&format!("{byte:02x}"));
