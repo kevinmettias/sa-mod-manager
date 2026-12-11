@@ -2438,14 +2438,16 @@ fn rule_evidence(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> Vec
     return evidence;
 }
 
-fn id_matches(id: &str, token: &str) -> bool
+/// The one mod-id token matcher for catalog rules and a mod's own
+/// `requires`/`conflicts`. A bare token is a family match (`rosa_evolved`
+/// finds `rosa_evolved_june`); `=name` is one exact id, needed when one mod id
+/// contains another (`proper_fixes` inside `proper_fixes_for_rosa_evolved`).
+pub(crate) fn id_matches(id: &str, token: &str) -> bool
 {
-    // A bare token is a family match (`rosa_evolved` finds
-    // `rosa_evolved_june`); `=name` is one exact id, needed when one mod id
-    // contains another (`proper_fixes` inside `proper_fixes_for_rosa_evolved`).
+    let token = token.trim();
     if let Some(exact) = token.strip_prefix('=')
     {
-        return id.eq_ignore_ascii_case(exact);
+        return id.eq_ignore_ascii_case(exact.trim());
     }
     return id.to_ascii_lowercase().contains(&token.to_ascii_lowercase());
 }
