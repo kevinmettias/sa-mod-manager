@@ -2552,7 +2552,36 @@ fn profile_ignores_file(game_root: &Path, profile_name: &str, file: &str) -> boo
         MAX_CONTROL_FILE_BYTES,
     )
     .unwrap_or_default();
-    return ini.to_ascii_lowercase().contains(&file.to_ascii_lowercase());
+    return modloader_ini_ignores_file(&ini, profile_name, file);
+}
+
+/// Whether ModLoader itself ignores `file` for this profile: an entry, matched
+/// the way ModLoader matches (globs against the name or mod-relative path), in
+/// the `IgnoreFiles` of the manager's profile or of the user's active profile
+/// it inherits. A mention anywhere else in the ini ignores nothing.
+fn modloader_ini_ignores_file(ini: &str, profile_name: &str, file: &str) -> bool
+{
+    let headers = [
+        crate::planning::modloader_managed_profile_name(profile_name),
+        crate::planning::modloader_active_profile(ini),
+    ]
+    .map(|profile| format!("[Profiles.{profile}.IgnoreFiles]"));
+    let mut entries: Vec<String> = Vec::new();
+    let mut in_section = false;
+    for raw in ini.lines()
+    {
+        let line = raw.split(';').next().unwrap_or("").trim();
+        if line.starts_with('[') && line.ends_with(']')
+        {
+            in_section = headers.iter().any(|header| header.eq_ignore_ascii_case(line));
+            continue;
+        }
+        if in_section && !line.is_empty()
+        {
+            entries.push(line.to_string());
+        }
+    }
+    return crate::planning::should_skip_file(&entries, Path::new(file));
 }
 
 #[cfg(test)]
@@ -3429,6 +3458,60 @@ mod tests
             .expect("recheck")
             .iter()
             .all(|finding| finding.rule != "immersive-weapons-rosa-weapon-dat"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn only_an_ignore_entry_the_profile_uses_clears_an_ignore_file_rule()
+    {
+        // Any mention of the file anywhere in modloader.ini (a comment, a
+        // longer file name, another profile's IgnoreFiles) counted as ignored,
+        // so the finding vanished while ModLoader still loaded both copies.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-compat-ini-ignore-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let rosa_source = state.join("library").join("rosa_evolved_june").join("source");
+        fs::create_dir_all(&rosa_source).expect("create fixture");
+        fs::write(rosa_source.join("weapon.dat"), b"weapon").expect("write fixture");
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::to_string(&serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": [
+                    {"id": "immersive_weapons_pack-1", "enabled": true, "load_order": 100, "config": "immersive/mod.json"},
+                    {"id": "rosa_evolved_june", "enabled": true, "load_order": 90, "config": "rosa/mod.json"}
+                ]
+            }))
+            .expect("serialize"),
+        )
+        .expect("write fixture");
+        fs::create_dir_all(root.join("modloader")).expect("create fixture");
+        let ini = root.join("modloader").join("modloader.ini");
+        let fires = || {
+            check_profile_compat(&root, "p")
+                .expect("check")
+                .iter()
+                .any(|finding| finding.rule == "immersive-weapons-rosa-weapon-dat")
+        };
+        let unrelated = "[Folder.Config]\nProfile = Mine\n\n\
+                         [Profiles.Mine.Priority]\n; weapon.dat ships twice\n\
+                         rosa = 60\n\n[Profiles.Mine.IgnoreFiles]\nold_weapon.dat\n\n\
+                         [Profiles.Other.IgnoreFiles]\nweapon.dat\n";
+        fs::write(&ini, unrelated).expect("write ini");
+        assert!(fires(), "no entry the profile uses ignores weapon.dat");
+
+        // The managed profile inherits the active one; a glob counts too.
+        fs::write(&ini, format!("{unrelated}\n[Profiles.Mine.IgnoreFiles]\nWEAPON.DAT\n"))
+            .expect("write ini");
+        assert!(!fires(), "the inherited active profile ignores it");
+        fs::write(&ini, format!("{unrelated}\n[Profiles.SAMM_p.IgnoreFiles]\n*.dat\n"))
+            .expect("write ini");
+        assert!(!fires(), "the managed profile's glob ignores it");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
