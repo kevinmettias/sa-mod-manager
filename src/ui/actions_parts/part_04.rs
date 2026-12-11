@@ -218,6 +218,15 @@ fn readme_proposal_state(
     };
 }
 
+/// The arguments a UI launch passes once the run has materialized `profile`:
+/// the managed ModLoader profile the run wrote is activated the same way
+/// `prepare-run --launch` activates it.
+fn launch_arguments_after_run(game_root: &Path, profile: &str, mut launch_args: Vec<String>) -> Vec<String>
+{
+    crate::planning::add_modloader_profile_argument(game_root, profile, &mut launch_args);
+    return launch_args;
+}
+
 fn materialize_and_launch_profile(
     game_root: &Path,
     profile: &str,
@@ -254,6 +263,7 @@ fn materialize_and_launch_profile(
     let journal = materialize_profile_for_run_preflighted_with_force(
         game_root, profile, activate, force,
     )?;
+    let launch_args = launch_arguments_after_run(game_root, profile, launch_args);
     // Record the pending run first, before anything slower: it is how a later
     // session finds and cleans this run if this one dies. Without it the
     // materialization must not stay in the game folder untracked.

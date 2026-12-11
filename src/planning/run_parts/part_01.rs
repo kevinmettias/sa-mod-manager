@@ -165,13 +165,9 @@ pub(crate) fn prepare_run(
     // unless the user's own launch args already choose a ModLoader mode. `-nomods`,
     // `-mod`, and `-modprof` are mutually exclusive (nomods > modprof > mod), so a
     // second `-modprof` would be dead; respect the explicit choice instead.
-    if options.modloader_profile && !should_launch_args_select_modloader_mode(&launch_args)
+    if options.modloader_profile
     {
-        if let Some(managed) = modloader_run_profile(game_root, profile_name)
-        {
-            launch_args.push("-modprof".to_string());
-            launch_args.push(managed);
-        }
+        add_modloader_profile_argument(game_root, profile_name, &mut launch_args);
     }
     let started_unix = unix_now();
     // The variant and launcher were resolved and validated before materializing.

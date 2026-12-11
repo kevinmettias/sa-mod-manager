@@ -360,6 +360,33 @@
     }
 
     #[test]
+    fn a_ui_launch_activates_the_managed_modloader_profile_the_run_wrote()
+    {
+        // The run writes the profile's ModLoader priorities, IgnoreMods and
+        // IgnoreFiles into a managed `SAMM_<profile>` section; only `-modprof`
+        // makes ModLoader use it. `prepare-run --launch` passed it, the UI's
+        // Play never did, so ModLoader ran the user's own profile instead.
+        let game_root = test_root("ui_launch_modprof");
+        fs::create_dir_all(game_root.join("modloader")).expect("create fixture");
+        fs::write(
+            game_root.join("modloader").join("modloader.ini"),
+            "[Folder.Config]\nProfile = Default\n\n[Profiles.SAMM_default.Priority]\nmy_mod = 60\n",
+        )
+        .expect("write fixture");
+
+        use crate::ui::actions::launch_arguments_after_run;
+        let launched = launch_arguments_after_run(&game_root, "default", vec!["-windowed".to_string()]);
+
+        assert_eq!(
+            launched,
+            vec!["-windowed".to_string(), "-modprof".to_string(), "SAMM_default".to_string()]
+        );
+        let own_choice = launch_arguments_after_run(&game_root, "default", vec!["-nomods".to_string()]);
+        assert_eq!(own_choice, vec!["-nomods".to_string()], "the user's own mode wins");
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
     fn after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state()
     {
         // The action's own reload ran under the old name. A deleted or renamed

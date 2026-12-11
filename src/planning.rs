@@ -61,8 +61,9 @@ pub(crate) use print::{print_install_plan, print_recovered_manual_steps};
 pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_with_options};
 pub(crate) use run_lock::{RunLock, acquire_run_lock};
 pub(crate) use run::{
-    materialize_profile_for_run_preflighted_with_force, mod_config_deploys, prepare_run,
-    profile_skip_files, profile_winners, winner_provided_destinations,
+    add_modloader_profile_argument, materialize_profile_for_run_preflighted_with_force,
+    mod_config_deploys, prepare_run, profile_skip_files, profile_winners,
+    winner_provided_destinations,
     render_profile_modloader_ini, PrepareRunOptions, PrepareRunReport,
 };
 pub(crate) use run_outcome::{

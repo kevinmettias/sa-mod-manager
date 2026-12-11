@@ -452,6 +452,28 @@ fn should_launch_args_select_modloader_mode(args: &[String]) -> bool
     });
 }
 
+/// Append `-modprof <managed>` for a launch after a run, so ModLoader applies
+/// the profile's managed section (priorities, IgnoreMods, IgnoreFiles) the run
+/// wrote, unless the user's own arguments already choose a ModLoader mode
+/// (`-nomods`, `-mod`, `-modprof` are mutually exclusive) or no managed section
+/// was written. Every launch that follows a copy run goes through this.
+pub(crate) fn add_modloader_profile_argument(
+    game_root: &Path,
+    profile_name: &str,
+    launch_args: &mut Vec<String>,
+)
+{
+    if should_launch_args_select_modloader_mode(launch_args)
+    {
+        return;
+    }
+    if let Some(managed) = modloader_run_profile(game_root, profile_name)
+    {
+        launch_args.push("-modprof".to_string());
+        launch_args.push(managed);
+    }
+}
+
 fn modloader_run_profile(game_root: &Path, profile_name: &str) -> Option<String>
 {
     let managed = modloader_managed_profile_name(profile_name);
