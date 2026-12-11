@@ -1,5 +1,11 @@
 use crate::prelude::*;
 
+/// Fetched prose is summarized for a description and a summary; a picture
+/// download is capped at 16 MiB.
+const DESCRIPTION_CHARS: usize = 4000;
+const SUMMARY_CHARS: usize = 180;
+const MAX_PICTURE_BYTES: u64 = 16 * 1024 * 1024;
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub(crate) struct DisplayRefreshReport
 {
@@ -248,17 +254,17 @@ fn fetch_nexus_display(
     let description = metadata
         .description
         .as_deref()
-        .map(|text| summarize_text(text, 4000))
+        .map(|text| summarize_text(text, DESCRIPTION_CHARS))
         .filter(|text| !text.is_empty());
     let summary = metadata
         .summary
         .as_deref()
-        .map(|text| summarize_text(text, 180))
+        .map(|text| summarize_text(text, SUMMARY_CHARS))
         .filter(|text| !text.is_empty())
         .or_else(|| {
             description
                 .as_deref()
-                .map(|text| summarize_text(text, 180))
+                .map(|text| summarize_text(text, SUMMARY_CHARS))
                 .filter(|text| !text.is_empty())
         });
     let mut thumbnail = current.thumbnail.clone();
@@ -306,7 +312,7 @@ fn download_picture(
     let download_dir = state_root.join("cache").join("thumbnails");
     fs::create_dir_all(&download_dir)?;
     let download = download_dir.join(format!("{}.download", safe_name(mod_id)));
-    super::update_provider::download_asset(picture_url, &download, None, 16 * 1024 * 1024)?;
+    super::update_provider::download_asset(picture_url, &download, None, MAX_PICTURE_BYTES)?;
     let mut thumbnail = super::thumbnail::cache_thumbnail_from_file(
         state_root,
         mod_id,

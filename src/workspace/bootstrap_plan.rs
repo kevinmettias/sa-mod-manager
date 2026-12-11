@@ -208,6 +208,12 @@ fn is_game_executable(file: &Path) -> bool
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the bootstrap plan under judgment is what these name.
+    const SAMPLE_LOAD_ORDER: i32 = 100;
+    const SAMPLE_FILE_COUNT: usize = 3;
+    const SAMPLE_PRESENT: usize = 2;
+    const WAIT_ATTEMPTS: usize = 50;
     use crate::prelude::{ProfileJson, ProfileModEntry, fs, unix_now};
     use std::collections::BTreeMap;
     use std::env;
@@ -245,7 +251,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "m".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: config_path,
             root_overrides: BTreeMap::new(),
         });
@@ -254,7 +260,7 @@ mod tests
         let plan = collect_bootstrap_plan(&root, "p").expect("plan");
         assert_eq!(
             plan.files.len(),
-            3,
+            SAMPLE_FILE_COUNT,
             "the bootstrap root contributes both files and the executable"
         );
         let installed = plan
@@ -283,13 +289,13 @@ mod tests
             "the report says what the file is: {}",
             executable.reason
         );
-        assert_eq!(plan.present, 2);
+        assert_eq!(plan.present, SAMPLE_PRESENT);
         assert_eq!(plan.identical, 1);
         assert_eq!(plan.missing, 1);
         // Windows can report DirectoryNotEmpty while a just-written fixture or
         // its hash-cache entry is still being finalized.
         let mut removed = false;
-        for _ in 0..50
+        for _ in 0..WAIT_ATTEMPTS
         {
             if fs::remove_dir_all(&root).is_ok()
             {
@@ -332,7 +338,7 @@ mod tests
         profile.mods.push(ProfileModEntry {
             id: "m".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: config_path,
             root_overrides: BTreeMap::new(),
         });
@@ -348,7 +354,7 @@ mod tests
         assert!(!plan.files[0].exists);
         assert_eq!(plan.missing, 1);
         let mut removed = false;
-        for _ in 0..50
+        for _ in 0..WAIT_ATTEMPTS
         {
             if fs::remove_dir_all(&root).is_ok()
             {

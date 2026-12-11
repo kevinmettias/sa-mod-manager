@@ -1112,6 +1112,11 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the experiment under judgment is what these name.
+    const SECONDS_PER_HOUR: u64 = 3600;
+    const SAMPLE_MONEY: i32 = 7_500;
+    const SAMPLE_MISSIONS: u32 = 9;
+
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
 
@@ -1173,7 +1178,7 @@ mod tests
         assert_eq!(specification.mods.len(), 1);
         assert!(specification.digest.starts_with("sha256:"));
         let mut specification_same = specification.clone();
-        specification_same.generated_unix += 3600;
+        specification_same.generated_unix += SECONDS_PER_HOUR;
         assert_eq!(
             experiment_specification_digest(&specification_same).expect("spec digest"),
             specification.digest,
@@ -1258,7 +1263,7 @@ mod tests
             )
         );
         let mut same = first.clone();
-        same.generated_unix += 3600;
+        same.generated_unix += SECONDS_PER_HOUR;
         same.game_root = "D:\\other-install".to_string();
         same.manager_version = "9.9.9".to_string();
         assert_eq!(
@@ -1335,7 +1340,7 @@ mod tests
         fs::create_dir_all(&live).expect("live saves");
         fs::write(
             live.join("GTASAsf2.b"),
-            super::super::save_inspect::sample_save_bytes(7_500, 9),
+            super::super::save_inspect::sample_save_bytes(SAMPLE_MONEY, SAMPLE_MISSIONS),
         )
         .expect("save file");
         let roots = [SaveRootSource {
@@ -1391,8 +1396,8 @@ mod tests
         assert!(Path::new(&bundle.manifest).is_file());
         assert!(bundle.manifest_digest.starts_with("sha256:"));
         let save = set.save.expect("semantic save metadata");
-        assert_eq!(save.money, Some(7_500));
-        assert_eq!(save.missions, Some(9));
+        assert_eq!(save.money, Some(i64::from(SAMPLE_MONEY)));
+        assert_eq!(save.missions, Some(SAMPLE_MISSIONS));
 
         // An artifact edited after linking no longer matches its recorded hash;
         // verify must catch it even though the record's digest is unchanged.
