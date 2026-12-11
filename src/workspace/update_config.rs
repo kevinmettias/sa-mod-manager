@@ -34,6 +34,11 @@ fn write_mod_json_fields(
             }
         }
     }
+    before_game_state_write(
+        game_root,
+        &format!("mod-update-config:{mod_id}"),
+        StateWriteKind::Routine,
+    )?;
     let formatted = serde_json::to_string_pretty(&value)
         .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;
     write_text_atomic(&path, &format!("{formatted}\n"))?;

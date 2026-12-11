@@ -1,0 +1,316 @@
+use crate::prelude::*;
+use image::ImageFormat;
+use sha2::{Digest, Sha256};
+use std::io::Cursor;
+
+const MAX_THUMBNAIL_SOURCE_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_THUMBNAIL_EDGE: u32 = 512;
+const MAX_DECODE_EDGE: u32 = 8192;
+
+/// A normalized image decoded for egui. The UI turns this into a texture; the
+/// cache always stores PNG so rendering never depends on the original format.
+pub(crate) struct DecodedImage
+{
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) rgba: Vec<u8>,
+}
+
+/// Pick an image shipped inside a package. `modinfo.ini`-style screenshots win;
+/// then conventional preview/thumbnail names and folders.
+pub(crate) fn find_thumbnail_candidate(
+    source_root: &Path,
+    metadata: &[PackageMetadata],
+) -> Option<PathBuf>
+{
+    for entry in metadata
+    {
+        let Some(screenshot) = entry.screenshot.as_deref()
+        else
+        {
+            continue;
+        };
+        let parent = entry
+            .source
+            .rsplit_once('/')
+            .map(|(parent, _)| parent)
+            .unwrap_or("");
+        let path = source_root.join(parent).join(screenshot);
+        if is_supported_image(&path) && path.is_file()
+        {
+            return Some(path);
+        }
+    }
+    let files = collect_files_recursive(source_root).ok()?;
+    let mut best: Option<(u32, PathBuf)> = None;
+    for path in files
+    {
+        if !is_supported_image(&path)
+        {
+            continue;
+        }
+        let Ok(metadata) = fs::metadata(&path)
+        else
+        {
+            continue;
+        };
+        if metadata.len() == 0 || metadata.len() > MAX_THUMBNAIL_SOURCE_BYTES
+        {
+            continue;
+        }
+        let score = image_name_score(&path);
+        if score == 0
+        {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(best_score, _)| score > *best_score)
+        {
+            best = Some((score, path));
+        }
+    }
+    return best.map(|(_, path)| path);
+}
+
+pub(crate) fn is_supported_image(path: &Path) -> bool
+{
+    return matches!(
+        path.extension()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .as_str(),
+        "png" | "jpg" | "jpeg"
+    );
+}
+
+fn image_name_score(path: &Path) -> u32
+{
+    let name = path
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let parent = path
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(OsStr::to_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let mut score = 1;
+    for (needle, weight) in [
+        ("preview", 40),
+        ("thumbnail", 35),
+        ("screenshot", 30),
+        ("screen", 20),
+        ("logo", 18),
+        ("banner", 15),
+        ("cover", 15),
+    ]
+    {
+        if name.contains(needle)
+        {
+            score += weight;
+        }
+    }
+    if matches!(
+        parent.as_str(),
+        "screenshot" | "screenshots" | "preview" | "previews" | "images" | "image"
+    )
+    {
+        score += 12;
+    }
+    return score;
+}
+
+/// Cache a normalized PNG thumbnail under `state/cache/thumbnails`. The file
+/// name embeds a short content hash, so replacing a source image cannot leave a
+/// stale texture behind.
+pub(crate) fn cache_thumbnail(
+    state_root: &Path,
+    mod_id: &str,
+    bytes: &[u8],
+    origin_url: Option<&str>,
+    source: &str,
+) -> Result<DisplayThumbnail, AppError>
+{
+    if bytes.len() as u64 > MAX_THUMBNAIL_SOURCE_BYTES
+    {
+        return Err(AppError::Usage(format!(
+            "thumbnail for `{mod_id}` is larger than {} MiB",
+            MAX_THUMBNAIL_SOURCE_BYTES / (1024 * 1024)
+        )));
+    }
+    let decoded = decode_image_bytes(bytes)?;
+    let dynamic = image::RgbaImage::from_raw(decoded.width, decoded.height, decoded.rgba)
+        .ok_or_else(|| AppError::Usage("thumbnail pixels are incomplete".to_string()))?;
+    let normalized = image::DynamicImage::ImageRgba8(dynamic).thumbnail(
+        MAX_THUMBNAIL_EDGE,
+        MAX_THUMBNAIL_EDGE,
+    );
+    let width = normalized.width();
+    let height = normalized.height();
+    let mut encoded: Vec<u8> = Vec::new();
+    normalized
+        .write_to(&mut Cursor::new(&mut encoded), ImageFormat::Png)
+        .map_err(|err| AppError::Usage(format!("encode thumbnail for `{mod_id}`: {err}")))?;
+    let hash = sha256_file_bytes(bytes);
+    let short = hash
+        .strip_prefix("sha256:")
+        .unwrap_or(&hash)
+        .chars()
+        .take(8)
+        .collect::<String>();
+    let relative = format!("cache/thumbnails/{}-{short}.png", safe_name(mod_id));
+    let path = state_root.join(relative.replace('/', "\\"));
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("create thumbnail directory {}", parent.display()))?;
+    }
+    write_bytes_atomic(&path, &encoded)
+        .with_context(|| format!("write thumbnail {}", path.display()))?;
+    return Ok(DisplayThumbnail {
+        file: relative,
+        width,
+        height,
+        origin_url: origin_url.map(str::to_string),
+        source: source.to_string(),
+        source_path: None,
+    });
+}
+
+pub(crate) fn cache_thumbnail_from_file(
+    state_root: &Path,
+    mod_id: &str,
+    source_path: &Path,
+    source: &str,
+) -> Result<DisplayThumbnail, AppError>
+{
+    let metadata = fs::metadata(source_path)
+        .with_context(|| format!("read thumbnail metadata {}", source_path.display()))?;
+    if metadata.len() > MAX_THUMBNAIL_SOURCE_BYTES
+    {
+        return Err(AppError::Usage(format!(
+            "thumbnail source {} is larger than {} MiB",
+            source_path.display(),
+            MAX_THUMBNAIL_SOURCE_BYTES / (1024 * 1024)
+        )));
+    }
+    let bytes = fs::read(source_path)
+        .with_context(|| format!("read thumbnail source {}", source_path.display()))?;
+    let mut thumbnail = cache_thumbnail(state_root, mod_id, &bytes, None, source)?;
+    thumbnail.source_path = Some(source_path.display().to_string());
+    return Ok(thumbnail);
+}
+
+/// Resolve a record's relative cache path to an absolute path.
+pub(crate) fn thumbnail_path(state_root: &Path, thumbnail: &DisplayThumbnail) -> PathBuf
+{
+    return state_root.join(thumbnail.file.replace('/', "\\"));
+}
+
+pub(crate) fn decode_image_file(path: &Path) -> Result<DecodedImage, AppError>
+{
+    let bytes = fs::read(path).with_context(|| format!("read image {}", path.display()))?;
+    return decode_image_bytes(&bytes);
+}
+
+fn decode_image_bytes(bytes: &[u8]) -> Result<DecodedImage, AppError>
+{
+    let mut reader = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|err| AppError::Usage(format!("read image format: {err}")))?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_DECODE_EDGE);
+    limits.max_image_height = Some(MAX_DECODE_EDGE);
+    reader.limits(limits);
+    let decoded = reader
+        .decode()
+        .map_err(|err| AppError::Usage(format!("decode image: {err}")))?;
+    let rgba = decoded.to_rgba8();
+    return Ok(DecodedImage {
+        width: rgba.width(),
+        height: rgba.height(),
+        rgba: rgba.into_raw(),
+    });
+}
+
+fn sha256_file_bytes(bytes: &[u8]) -> String
+{
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(71);
+    hex.push_str("sha256:");
+    for byte in digest
+    {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    return hex;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn finds_a_conventional_preview_image()
+    {
+        let root = fixture("find_preview");
+        fs::create_dir_all(root.join("screenshots")).expect("create screenshots");
+        let image = root.join("screenshots").join("preview.png");
+        write_tiny_png(&image);
+        let found = find_thumbnail_candidate(&root, &[]).expect("candidate");
+        assert_eq!(found, image);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn caches_a_resized_png_and_decodes_it()
+    {
+        let root = fixture("cache");
+        let source = root.join("preview.png");
+        write_tiny_png(&source);
+        let thumbnail = cache_thumbnail_from_file(&root, "mod one", &source, "package")
+            .expect("cache thumbnail");
+        assert!(thumbnail.file.starts_with("cache/thumbnails/"));
+        assert!(thumbnail.width <= 512 && thumbnail.height <= 512);
+        let decoded = decode_image_file(&thumbnail_path(&root, &thumbnail)).expect("decode");
+        assert_eq!((decoded.width, decoded.height), (thumbnail.width, thumbnail.height));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn rejects_corrupt_images()
+    {
+        let root = fixture("corrupt");
+        let error = cache_thumbnail(&root, "bad", b"not an image", None, "package")
+            .expect_err("corrupt image");
+        assert!(error.to_string().contains("image"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn write_tiny_png(path: &Path)
+    {
+        let image = image::RgbaImage::from_fn(64, 64, |x, y| {
+            image::Rgba([x as u8, y as u8, 32, 255])
+        });
+        image.save_with_format(path, ImageFormat::Png).expect("write png");
+    }
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-thumbnail-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        if root.exists()
+        {
+            fs::remove_dir_all(&root).expect("remove old fixture");
+        }
+        fs::create_dir_all(&root).expect("create fixture");
+        return root;
+    }
+}

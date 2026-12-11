@@ -18,6 +18,7 @@
     // enabled mod is actively using.
     let mut ignore_folders =
         disabled_modloader_folders(context.game_root, context.profile_name, &folder_priorities)?;
+    let deployed_folders = deployed_modloader_folders(&context.game_root.join("modloader"));
     // Layer the profile's ModLoader priority-panel overrides on top of the
     // load-order-derived defaults: a positive value overrides that folder's
     // priority, while 0 disables it *in ModLoader* (via IgnoreMods) even though the
@@ -31,6 +32,13 @@
             .find(|existing| existing.eq_ignore_ascii_case(folder))
             .cloned()
         else {
+            if *priority <= 0
+                && !ignore_folders
+                    .iter()
+                    .any(|ignored| ignored.eq_ignore_ascii_case(folder))
+            {
+                ignore_folders.push(folder.clone());
+            }
             continue;
         };
         if *priority <= 0
@@ -47,6 +55,15 @@
             folder_priorities.insert(key, clamped_priority);
         }
     }
+    // ModLoader 0.3.9 dereferences an `IgnoreMods` entry that names no folder
+    // and crashes during startup. An override can outlive the folder it was set
+    // for (the mod was disabled before it was ever materialized), so drop those
+    // entries at render time; they return automatically once the folder exists.
+    ignore_folders.retain(|folder| {
+        deployed_folders
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(folder))
+    });
     // Per-file exclusion globs the profile declares (a hand-added `ignore_files`
     // list), mapped to ModLoader's own `[IgnoreFiles]` so one file can be hidden
     // inside a mod without editing the mod.
@@ -126,6 +143,32 @@ fn modloader_folder_priorities(
     return Ok(folder_priorities);
 }
 
+/// Folder names physically present under a `modloader/` directory. ModLoader
+/// 0.3.9 crashes when `IgnoreMods` names a folder that is not there, so only
+/// folders present at render time may be ignored; an override for a folder that
+/// is added later takes effect on the next render.
+fn deployed_modloader_folders(modloader_root: &Path) -> BTreeSet<String>
+{
+    let mut folders = BTreeSet::new();
+    let Ok(entries) = fs::read_dir(modloader_root)
+    else
+    {
+        return folders;
+    };
+    for entry in entries.flatten()
+    {
+        if entry
+            .file_type()
+            .map(|kind| kind.is_dir())
+            .unwrap_or(false)
+            && let Some(name) = entry.file_name().to_str()
+        {
+            folders.insert(name.to_string());
+        }
+    }
+    return folders;
+}
+
 /// Render a profile's native ModLoader section into an existing `modloader.ini`
 /// and activate it. Used by deployment engines that run from their own tree
 /// (copy-on-write) instead of materializing into the base install.
@@ -133,7 +176,9 @@ pub(crate) fn render_profile_modloader_ini(
     existing: &str,
     profile_name: &str,
     entries: &[ProfileModEntry],
+    folder_overrides: &BTreeMap<String, i32>,
     ignore_files: &[String],
+    modloader_root: &Path,
 ) -> Result<Option<String>, AppError>
 {
     let mut ordered: Vec<ProfileModEntry> = entries.to_vec();
@@ -143,7 +188,48 @@ pub(crate) fn render_profile_modloader_ini(
             .then_with(|| left.id.cmp(&right.id))
     });
     let limit = super::content::modloader_priority_limit(existing);
-    let folder_priorities = modloader_folder_priorities(&ordered, limit)?;
+    let mut folder_priorities = modloader_folder_priorities(&ordered, limit)?;
+    let mut ignore_folders: Vec<String> = Vec::new();
+    for (folder, priority) in folder_overrides
+    {
+        let Some(key) = folder_priorities
+            .keys()
+            .find(|existing| existing.eq_ignore_ascii_case(folder))
+            .cloned()
+        else {
+            continue;
+        };
+        if *priority <= 0
+        {
+            folder_priorities.remove(&key);
+            if !ignore_folders
+                .iter()
+                .any(|folder| folder.eq_ignore_ascii_case(&key))
+            {
+                ignore_folders.push(key);
+            }
+        }
+        else
+        {
+            folder_priorities.insert(key, (*priority).clamp(1, limit));
+        }
+    }
+    for (folder, priority) in folder_overrides
+    {
+        if *priority <= 0
+            && !ignore_folders
+                .iter()
+                .any(|ignored| ignored.eq_ignore_ascii_case(folder))
+        {
+            ignore_folders.push(folder.clone());
+        }
+    }
+    let deployed_folders = deployed_modloader_folders(modloader_root);
+    ignore_folders.retain(|folder| {
+        deployed_folders
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(folder))
+    });
     let managed = super::content::modloader_managed_profile_name(profile_name);
     let rendered = super::content::render_modloader_managed_profile(
         super::content::ModLoaderManagedProfileRender {
@@ -152,7 +238,7 @@ pub(crate) fn render_profile_modloader_ini(
             parent: "Default",
             limit,
             folder_priorities: &folder_priorities,
-            ignore_folders: &[],
+            ignore_folders: &ignore_folders,
             ignore_files,
         },
     );

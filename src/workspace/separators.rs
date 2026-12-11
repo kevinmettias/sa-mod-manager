@@ -44,6 +44,14 @@ pub(crate) fn write_separators(
     separators: &[Separator],
 ) -> Result<(), AppError>
 {
+    if let Some(game_root) = state_root.parent()
+    {
+        before_game_state_write(
+            game_root,
+            &format!("separators:{profile}"),
+            StateWriteKind::Routine,
+        )?;
+    }
     let path = separators_path(state_root, profile);
     if let Some(parent) = path.parent()
     {

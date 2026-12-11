@@ -481,6 +481,32 @@ impl SanAndreasModUi
                 }
             });
             ui.horizontal(|ui| {
+                ui.label("Title");
+                ui.add_sized(
+                    [COMPACT_FIELD_WIDTH * 2.0, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.profile_title_edit)
+                        .hint_text("shown instead of the profile id"),
+                );
+                if ui
+                    .button("Save title")
+                    .on_hover_text(
+                        "Show this title in the profile picker and headings; the profile id and \
+                         every environment/save-set key stay unchanged",
+                    )
+                    .clicked()
+                {
+                    self.save_profile_display();
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Description");
+                ui.add_sized(
+                    [COMPACT_FIELD_WIDTH * 2.0, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.profile_description_edit)
+                        .hint_text("what this profile is for"),
+                );
+            });
+            ui.horizontal(|ui| {
                 if ui
                     .button("Export bundle…")
                     .on_hover_text(

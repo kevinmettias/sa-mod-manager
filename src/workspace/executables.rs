@@ -52,6 +52,10 @@ pub(crate) fn write_executables(
     executables: &[Executable],
 ) -> Result<(), AppError>
 {
+    if let Some(game_root) = state_root.parent()
+    {
+        before_game_state_write(game_root, "executables", StateWriteKind::Routine)?;
+    }
     fs::create_dir_all(state_root)
         .with_context(|| format!("create state directory {}", state_root.display()))?;
     let file = ExecutablesFile {

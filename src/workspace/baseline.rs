@@ -111,6 +111,7 @@ fn baseline_paths(game_root: &Path) -> Result<Vec<PathBuf>, AppError>
 pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppError>
 {
     ensure_state(game_root)?;
+    before_game_state_write(game_root, "baseline", StateWriteKind::Destructive)?;
     let mut files = Vec::new();
     for path in baseline_paths(game_root)?
     {

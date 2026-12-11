@@ -1,0 +1,85 @@
+# XVPE migration - parallel bootstrap (2026-12-10)
+
+The owner approved starting the XVPE split in both repositories at once:
+
+- **XVPE owns the adapter contract** and the product host at
+  `crates/apps/xvpe-mod-manager`.
+- **This repository keeps only game/developer/publisher adapters** and their
+  fixtures.
+- The actual dependency edge is still gated: no path edge, no unpushed SHA, and
+  no CI edge before `XVPE_DEPLOY_KEY` exists.
+
+The XVPE-side program is
+`f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`; this file is
+the manager-side counterpart.
+
+## Progress 2026-12-10
+
+XVPE now has the first contract increment:
+`crates/domains/game/xvpe-game-adapter` with `GameAdapter`, `GameDescriptor`,
+`GameVariant`, `DetectedInstall`, `SaveRoot`, `OnlineIntent`, `InstallProbe` and
+`AdapterError`, plus a fake-adapter/fake-file-system conformance suite. Its
+`cargo test -p xvpe-game-adapter` (4 tests), `cargo clippy -p
+xvpe-game-adapter --all-targets --no-deps -- -D warnings` and `cargo doc -p
+xvpe-game-adapter --no-deps` pass. These are uncommitted local changes; no pin
+or dependency edge exists yet.
+
+## Current gate evidence (measured 2026-12-10)
+
+- XVPE local `HEAD` `69c5c51f2818b26810e20991d0db6e02b88925a9` is ahead of
+  `origin/dev` `5de7bad7d72114d08bc89014d115eeb4799f6b1e`; the checkout has 30
+  changed/staged entries from concurrent work. It is not a pin candidate.
+- XVPE has generic `xvpe-file-system`, `xvpe-record-log` and
+  `xvpe-content-identity` contracts but no game-adapter contract yet.
+- No `XVPE_DEPLOY_KEY` is visible to this session.
+- Licensing/attribution remains deferred for the private phase.
+
+## Parallel work split
+
+### XVPE
+
+1. Land the game-adapter contract (`crates/domains/game/xvpe-game-adapter`
+   proposed) and its conformance kit.
+2. Port the manager's file-system implementation behind the canonical
+   `xvpe-file-system` backend, preserving the retry envelope and copy
+   permissions.
+3. Reimplement the whole-record journal over the canonical file-system
+   contract; keep canonical append-only `FileRecordLog` for JSONL provenance
+   only.
+4. Adopt canonical content identity where this repository duplicates it; keep
+   raw SHA-256 for external byte identities and content-store addresses.
+5. Build the host with a fake adapter before any real adapter is wired.
+
+### This repository
+
+1. Feature-gate a quarantine seam and a dual-run parity harness, without a
+   committed XVPE path or git edge.
+2. Freeze golden fixtures for the existing atomic-write, record-log and
+   content-identity behavior so the XVPE side has an executable contract.
+3. Convert the first real adapter (GTA SA) only after the contract is reviewed
+   and a clean pushed XVPE SHA exists; keep the old path selectable until the
+   host proves parity.
+
+## Pilot order
+
+1. File-system atomic writes (smallest surface; every other mechanism uses it).
+2. Whole-record journal and recovery.
+3. Content identity and content store.
+4. Package/archive composition.
+5. Profile/environment composition.
+6. Update/storefront and typed operations.
+7. Experiments/research, runtime bridge, deployment engines.
+8. Host and shell; then the one-time identity migration.
+
+## Stop conditions
+
+Do not commit a dependency edge until:
+
+- `XVPE_DEPLOY_KEY` (or equivalent) is configured and branch-PR auth works;
+- the pinned SHA is a full 40-hex commit on `origin/dev`;
+- the adapter contract is reviewed against the existing XVPE host/domain
+  surfaces;
+- one quarantine crate owns the XVPE name and no path edge exists;
+- `cargo check --locked` is stable in both repositories.
+
+Until then, changes stay local, feature-gated or documentation-only.

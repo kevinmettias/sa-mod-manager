@@ -256,6 +256,83 @@ fn handle_profile_rename_command(arguments: Vec<String>) -> Result<(), AppError>
     return rename_profile(&game_root, ProfileRenameRequest { old_name: &safe_name(&old_name), new_name: &safe_profile_name_warned(&new_name) });
 }
 
+fn handle_profile_display_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut name: Option<String> = None;
+    let mut title: Option<String> = None;
+    let mut description: Option<String> = None;
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--title" =>
+            {
+                title = Some(iter.next().ok_or_else(|| usage_error("--title needs text"))?);
+            }
+            "--description" =>
+            {
+                description =
+                    Some(iter.next().ok_or_else(|| usage_error("--description needs text"))?);
+            }
+            "--clear" =>
+            {
+                title = Some(String::new());
+                description = Some(String::new());
+            }
+            GAME_FLAG =>
+            {
+                game_root = PathBuf::from(
+                    iter.next().ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                if name.is_some()
+                {
+                    return Err(usage_error("profile-display takes one profile name"));
+                }
+                name = Some(other.to_string());
+            }
+        }
+    }
+    let name = name.ok_or_else(|| usage_error("profile-display needs a profile name"))?;
+    let safe = safe_name(&name);
+    if title.is_some() || description.is_some()
+    {
+        set_profile_display(&game_root, &safe, title.as_deref(), description.as_deref())?;
+    }
+    let display = read_profile_display(&game_root, &safe)?;
+    if json
+    {
+        print_json_report(&serde_json::json!({
+            "profile": safe,
+            "title": display.title,
+            "description": display.description,
+        }))?;
+    }
+    else
+    {
+        println!("profile: {safe}");
+        println!(
+            "title: {}",
+            display.title.as_deref().unwrap_or("(derived from id)")
+        );
+        if let Some(description) = display.description.as_deref()
+        {
+            println!("description: {description}");
+        }
+    }
+    return Ok(());
+}
+
 fn handle_profile_delete_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);
@@ -529,6 +606,27 @@ fn handle_recover_command(arguments: Vec<String>) -> Result<(), AppError>
             game_root.display()
         ),
     }
+    for report in recover_save_sessions(&game_root)?
+    {
+        println!(
+            "recovered save session {} (set {}, captured {}{})",
+            report.session_id,
+            report.save_set,
+            report
+                .recovered_revision
+                .as_deref()
+                .unwrap_or("no new revision"),
+            if report.live_restored {
+                ", live saves restored"
+            } else {
+                ""
+            }
+        );
+        for note in report.notes
+        {
+            println!("  note: {note}");
+        }
+    }
     return Ok(());
 }
 
@@ -661,10 +759,34 @@ fn handle_config_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
     let subcommand = iter.next().unwrap_or_else(|| "show".to_string());
+    if subcommand == "set"
+    {
+        let key = iter
+            .next()
+            .ok_or_else(|| usage_error("config set needs a key"))?;
+        let raw = iter
+            .next()
+            .ok_or_else(|| usage_error("config set needs a value"))?;
+        let value = match raw.as_str()
+        {
+            "true" => serde_json::Value::Bool(true),
+            "false" => serde_json::Value::Bool(false),
+            other => match other.parse::<i64>()
+            {
+                Ok(number) => serde_json::json!(number),
+                Err(_) => serde_json::Value::String(other.to_string()),
+            },
+        };
+        let mut updates = serde_json::Map::new();
+        updates.insert(key, value);
+        let path = update_user_config(serde_json::Value::Object(updates))?;
+        println!("updated config: {}", path.display());
+        return Ok(());
+    }
     if subcommand != "show"
     {
         return Err(usage_error(&format!(
-            "unknown config subcommand `{subcommand}`; expected `show`"
+            "unknown config subcommand `{subcommand}`; expected `show` or `set`"
         )));
     }
     let json = iter.any(|argument| argument == "--json");
@@ -692,9 +814,20 @@ fn handle_config_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-fn handle_config_init_command(_arguments: Vec<String>) -> Result<(), AppError>
+fn handle_config_init_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let path = write_example_config()?;
+    let mut force = false;
+    for argument in arguments
+    {
+        match argument.as_str()
+        {
+            "--force" => force = true,
+            other => {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    let path = write_example_config(force)?;
     println!("wrote example config: {}", path.display());
     println!(
         "edit it to set game root, mod roots, 7-Zip path, detection rules, readme thresholds, watch interval, modloader prefix, infrastructure checks, launch defaults, log level, and default profile"

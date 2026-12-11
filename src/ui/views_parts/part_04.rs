@@ -28,7 +28,18 @@ impl SanAndreasModUi
         let set = entries
             .iter()
             .filter(|entry| {
-                let text_ok = text.is_empty() || entry.id.to_ascii_lowercase().contains(&text);
+                let display = self.mod_display(&entry.id);
+                let text_ok = text.is_empty()
+                    || entry.id.to_ascii_lowercase().contains(&text)
+                    || display.title.to_ascii_lowercase().contains(&text)
+                    || display
+                        .author
+                        .as_deref()
+                        .is_some_and(|author| author.to_ascii_lowercase().contains(&text))
+                    || display
+                        .summary
+                        .as_deref()
+                        .is_some_and(|summary| summary.to_ascii_lowercase().contains(&text));
                 let status_ok = match self.filters.mod_status {
                     ModStatusFilter::All => true,
                     ModStatusFilter::Enabled => entry.enabled,

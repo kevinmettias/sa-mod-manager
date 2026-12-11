@@ -14,6 +14,15 @@ pub(crate) struct ModMeta
     pub(crate) color: Option<String>,
     /// A freeform note.
     pub(crate) note: String,
+    /// Owner overrides for hosted/local presentation metadata. They take
+    /// precedence over the provider cache and are never overwritten by a
+    /// refresh.
+    pub(crate) display_name: Option<String>,
+    pub(crate) author: Option<String>,
+    pub(crate) summary: Option<String>,
+    pub(crate) description: Option<String>,
+    /// Cached image path (relative to the game state root) or an absolute path.
+    pub(crate) thumbnail: Option<String>,
 }
 
 impl ModMeta
@@ -21,8 +30,96 @@ impl ModMeta
     /// True when there is nothing worth persisting for this mod.
     pub(crate) fn is_empty(&self) -> bool
     {
-        return self.categories.is_empty() && self.color.is_none() && self.note.trim().is_empty();
+        return self.categories.is_empty()
+            && self.color.is_none()
+            && self.note.trim().is_empty()
+            && self
+                .display_name
+                .as_deref()
+                .is_none_or(|value| value.trim().is_empty())
+            && self
+                .author
+                .as_deref()
+                .is_none_or(|value| value.trim().is_empty())
+            && self
+                .summary
+                .as_deref()
+                .is_none_or(|value| value.trim().is_empty())
+            && self
+                .description
+                .as_deref()
+                .is_none_or(|value| value.trim().is_empty())
+            && self
+                .thumbnail
+                .as_deref()
+                .is_none_or(|value| value.trim().is_empty());
     }
+}
+
+pub(crate) struct ModDisplayOverride<'a>
+{
+    pub(crate) display_name: Option<&'a str>,
+    pub(crate) author: Option<&'a str>,
+    pub(crate) summary: Option<&'a str>,
+    pub(crate) description: Option<&'a str>,
+    pub(crate) thumbnail: Option<&'a str>,
+    pub(crate) clear: bool,
+}
+
+/// Persist the owner's presentation overrides for one mod. The provider cache
+/// and `mod.json` are untouched; an empty/`--clear` value restores the resolved
+/// provider/local metadata.
+pub(crate) fn set_mod_display_override(
+    game_root: &Path,
+    mod_id: &str,
+    request: ModDisplayOverride<'_>,
+) -> Result<(), AppError>
+{
+    let state_root = state_directory(game_root);
+    let mut meta = read_mod_meta(&state_root);
+    let entry = meta.entry(mod_id.to_string()).or_default();
+    if request.clear
+    {
+        entry.display_name = None;
+        entry.author = None;
+        entry.summary = None;
+        entry.description = None;
+        entry.thumbnail = None;
+    }
+    else
+    {
+        if let Some(value) = request.display_name
+        {
+            entry.display_name = non_empty(value);
+        }
+        if let Some(value) = request.author
+        {
+            entry.author = non_empty(value);
+        }
+        if let Some(value) = request.summary
+        {
+            entry.summary = non_empty(value);
+        }
+        if let Some(value) = request.description
+        {
+            entry.description = non_empty(value);
+        }
+        if let Some(value) = request.thumbnail
+        {
+            entry.thumbnail = non_empty(value);
+        }
+    }
+    return write_mod_meta(&state_root, &meta);
+}
+
+fn non_empty(value: &str) -> Option<String>
+{
+    let trimmed = value.trim();
+    return if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    };
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -52,6 +149,10 @@ pub(crate) fn write_mod_meta(
     meta: &BTreeMap<String, ModMeta>,
 ) -> Result<(), AppError>
 {
+    if let Some(game_root) = state_root.parent()
+    {
+        before_game_state_write(game_root, "mod-meta", StateWriteKind::Routine)?;
+    }
     fs::create_dir_all(state_root)
         .with_context(|| format!("create state directory {}", state_root.display()))?;
     let mods: BTreeMap<String, ModMeta> = meta
@@ -89,6 +190,7 @@ mod tests
                 categories: vec!["Vehicles".to_string()],
                 color: Some("green".to_string()),
                 note: "handling tweaks".to_string(),
+                ..Default::default()
             },
         );
         // An all-default entry should not survive the write.

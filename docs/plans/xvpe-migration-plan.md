@@ -1,9 +1,13 @@
 # XVPE migration implementation plan
 
-Status: approved, private phase. The decision and current gate are in
-`docs/plans/xvpe-migration.md`; the module classification is in
-`docs/plans/xvpe-boundary-inventory.md`. This file records the implementation
-plan itself so it does not depend on a session plan file.
+Status: approved, private phase; parallel bootstrap started 2026-12-10, Gate 0
+still open. The decision and current gate are in `docs/plans/xvpe-migration.md`;
+the module classification is in `docs/plans/xvpe-boundary-inventory.md`; the
+manager-side bootstrap split is in `docs/plans/xvpe-parallel-bootstrap.md` and
+the XVPE-side program is
+`f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`. This file
+records the implementation plan itself so it does not depend on a session plan
+file.
 
 ## Target boundary
 

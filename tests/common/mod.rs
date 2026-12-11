@@ -14,6 +14,31 @@ pub fn binary() -> &'static str
     return env!("CARGO_BIN_EXE_sa-mod-manager");
 }
 
+fn state_backup_root() -> &'static Path
+{
+    static ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    return ROOT
+        .get_or_init(|| {
+            let root = std::env::temp_dir().join(format!(
+                "sa-mod-manager-smoke-state-backups-{}",
+                std::process::id()
+            ));
+            fs::create_dir_all(&root).expect("create smoke backup root");
+            return root;
+        })
+        .as_path();
+}
+
+fn manager_command(root: &Path) -> Command
+{
+    let mut command = Command::new(binary());
+    command.current_dir(root);
+    command.env("SA_MOD_MANAGER_STATE_BACKUP_ROOT", state_backup_root());
+    // Imports must not reach a real Nexus/GitHub host in tests.
+    command.env("SA_MOD_MANAGER_NO_METADATA_FETCH", "1");
+    return command;
+}
+
 pub fn temp_root(name: &str) -> PathBuf
 {
     let root = std::env::temp_dir().join(format!(
@@ -34,8 +59,7 @@ pub fn temp_root(name: &str) -> PathBuf
 
 pub fn run(root: &Path, args: &[&str]) -> Output
 {
-    let mut command = Command::new(binary());
-    command.current_dir(root);
+    let mut command = manager_command(root);
     command.args(args);
     let output = command.output().expect("run sa-mod-manager");
     assert!(
@@ -53,8 +77,7 @@ pub fn run(root: &Path, args: &[&str]) -> Output
 /// a test failure, not a silent pass.
 pub fn run_failing(root: &Path, args: &[&str]) -> Output
 {
-    let mut command = Command::new(binary());
-    command.current_dir(root);
+    let mut command = manager_command(root);
     command.args(args);
     let output = command.output().expect("run sa-mod-manager");
     assert!(
@@ -169,8 +192,7 @@ pub fn write_zip(path: &Path, entries: &[(&str, &[u8])])
 
 pub fn run_expect_failure(root: &Path, args: &[&str]) -> Output
 {
-    let mut command = Command::new(binary());
-    command.current_dir(root);
+    let mut command = manager_command(root);
     command.args(args);
     let output = command.output().expect("run sa-mod-manager");
     assert!(

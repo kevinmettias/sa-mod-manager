@@ -1,0 +1,741 @@
+﻿use crate::prelude::*;
+use super::readme_scan;
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct ModDisplayFile
+{
+    version: u32,
+    mods: BTreeMap<String, ModDisplayRecord>,
+}
+
+impl Default for ModDisplayFile
+{
+    fn default() -> Self
+    {
+        return Self {
+            version: 1,
+            mods: BTreeMap::new(),
+        };
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct DisplayBackfillReport
+{
+    pub(crate) updated: usize,
+    pub(crate) skipped: usize,
+    pub(crate) errors: Vec<String>,
+}
+
+pub(crate) fn display_meta_path(state_root: &Path) -> PathBuf
+{
+    return state_root.join("display_meta.json");
+}
+
+pub(crate) fn read_display_meta(state_root: &Path) -> BTreeMap<String, ModDisplayRecord>
+{
+    let Ok(text) = read_capped(&display_meta_path(state_root), MAX_CONTROL_FILE_BYTES)
+    else
+    {
+        return BTreeMap::new();
+    };
+    return serde_json::from_str::<ModDisplayFile>(&text)
+        .map(|file| file.mods)
+        .unwrap_or_default();
+}
+
+pub(crate) fn write_display_meta(
+    state_root: &Path,
+    mods: &BTreeMap<String, ModDisplayRecord>,
+) -> Result<(), AppError>
+{
+    if let Some(game_root) = state_root.parent()
+    {
+        before_game_state_write(game_root, "display-meta", StateWriteKind::Routine)?;
+    }
+    fs::create_dir_all(state_root)
+        .with_context(|| format!("create state directory {}", state_root.display()))?;
+    let file = ModDisplayFile {
+        version: 1,
+        mods: mods.clone(),
+    };
+    let mut text = serde_json::to_string_pretty(&file)
+        .map_err(|err| AppError::Usage(format!("serialize display metadata: {err}")))?;
+    text.push('\n');
+    let path = display_meta_path(state_root);
+    write_text_atomic(&path, &text)
+        .with_context(|| format!("write display metadata {}", path.display()))?;
+    return Ok(());
+}
+
+/// Merge provider metadata, the mod's own config and the owner's overrides into
+/// the value every surface renders.
+pub(crate) fn effective_display(
+    state_root: &Path,
+    config: &ModConfigJson,
+    record: Option<&ModDisplayRecord>,
+    meta: Option<&ModMeta>,
+) -> EffectiveDisplay
+{
+    let record = record.cloned().unwrap_or_default();
+    let manual_title = meta
+        .and_then(|meta| meta.display_name.as_deref())
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let record_title = record
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let config_title = config
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let (title, title_source) = if let Some(title) = manual_title
+    {
+        (title.to_string(), "manual".to_string())
+    }
+    else if let Some(title) = record_title
+    {
+        (title.to_string(), non_empty_source(&record.source_kind))
+    }
+    else if let Some(title) = config_title
+    {
+        (humanize_mod_name(title), "config".to_string())
+    }
+    else
+    {
+        (humanize_mod_name(&config.id), "derived".to_string())
+    };
+    let description = meta
+        .and_then(|meta| meta.description.as_deref())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            record
+                .description
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+        });
+    let summary = meta
+        .and_then(|meta| meta.summary.as_deref())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            record
+                .summary
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+        })
+        .or_else(|| {
+            description
+                .as_deref()
+                .map(|value| summarize_text(value, 180))
+                .filter(|value| !value.is_empty())
+        });
+    let author = meta
+        .and_then(|meta| meta.author.as_deref())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| record.author.clone());
+    let version = record
+        .version
+        .clone()
+        .or_else(|| config.release_version.clone());
+    let page_url = record
+        .page_url
+        .clone()
+        .or_else(|| config.update_source.as_ref().and_then(|source| source.page_url.clone()));
+    let thumbnail_path = resolve_thumbnail_path(
+        state_root,
+        meta.and_then(|meta| meta.thumbnail.as_deref()),
+        record.thumbnail.as_ref(),
+    );
+    return EffectiveDisplay {
+        title,
+        author,
+        version,
+        summary,
+        description,
+        page_url,
+        thumbnail_path,
+        title_source,
+    };
+}
+
+fn non_empty_source(source: &str) -> String
+{
+    return if source.trim().is_empty() {
+        "provider".to_string()
+    } else {
+        source.to_string()
+    };
+}
+
+fn resolve_thumbnail_path(
+    state_root: &Path,
+    override_path: Option<&str>,
+    record: Option<&DisplayThumbnail>,
+) -> Option<PathBuf>
+{
+    if let Some(path) = override_path.map(str::trim).filter(|value| !value.is_empty())
+    {
+        let path = Path::new(path);
+        return Some(if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            state_root.join(path)
+        });
+    }
+    let thumbnail = record?;
+    let path = super::thumbnail::thumbnail_path(state_root, thumbnail);
+    return path.is_file().then_some(path);
+}
+
+/// Build the offline record for one mod. Hosted records keep their title,
+/// description and picture unless a field is missing; a local record is free to
+/// improve from package metadata or a readme.
+pub(crate) fn local_record(
+    state_root: &Path,
+    config: &ModConfigJson,
+    existing: Option<&ModDisplayRecord>,
+) -> ModDisplayRecord
+{
+    let hosted = existing.is_some_and(|record| {
+        matches!(record.source_kind.as_str(), "nexus" | "github")
+    });
+    let mut record = existing.cloned().unwrap_or_default();
+    if !hosted
+    {
+        record.source_kind = "derived".to_string();
+        record.local_only = true;
+    }
+    let source_root = config
+        .source_root
+        .clone()
+        .filter(|path| path.is_dir())
+        .or_else(|| config.package.is_dir().then(|| config.package.clone()));
+    let metadata_name = config
+        .package_metadata
+        .iter()
+        .filter_map(|metadata| metadata.name.as_deref())
+        .map(str::trim)
+        .find(|name| !name.is_empty())
+        .map(str::to_string);
+    let metadata_description = config
+        .package_metadata
+        .iter()
+        .filter_map(|metadata| metadata.description.as_deref())
+        .map(str::trim)
+        .find(|description| {
+            !description.is_empty()
+                && !looks_like_instruction(&description.to_lowercase())
+                && !looks_like_mojibake(description)
+        })
+        .map(str::to_string);
+    let metadata_author = config
+        .package_metadata
+        .iter()
+        .filter_map(|metadata| metadata.author.as_deref())
+        .map(str::trim)
+        .find(|author| !author.is_empty())
+        .map(str::to_string);
+    let metadata_version = config
+        .package_metadata
+        .iter()
+        .filter_map(|metadata| metadata.version.as_deref())
+        .map(str::trim)
+        .find(|version| !version.is_empty())
+        .map(str::to_string);
+
+    let mut readme_title = None;
+    let mut readme_paragraph = None;
+    if let Some(root) = source_root.as_deref()
+        && (!hosted
+            || record.title.is_none()
+            || record.description.is_none())
+    {
+        let documents = readme_scan::readme_documents(root);
+        let chosen = documents
+            .iter()
+            .find(|(name, _)| name.to_lowercase().contains("readme"))
+            .or_else(|| documents.first());
+        if let Some((name, text)) = chosen
+        {
+            let text = repair_mojibake(&document_text(name, text));
+            readme_title = first_readme_title(&text);
+            readme_paragraph = first_readme_paragraph(&text);
+        }
+    }
+
+    if !hosted || record.title.is_none()
+    {
+        let readme_title = readme_title.filter(|title| title_matches_mod_id(title, &config.id));
+        let title = metadata_name
+            .clone()
+            .or(readme_title)
+            .unwrap_or_else(|| humanize_mod_name(&config.id));
+        record.title = Some(title);
+        if record.source_kind == "derived" && metadata_name.is_some()
+        {
+            record.source_kind = "package".to_string();
+        }
+        else if record.source_kind == "derived" && readme_paragraph.is_some()
+        {
+            record.source_kind = "readme".to_string();
+        }
+    }
+    if !hosted || record.description.is_none()
+    {
+        record.description = metadata_description
+            .clone()
+            .or(readme_paragraph)
+            .map(|description| summarize_text(&description, 4000))
+            .filter(|description| {
+                !description.is_empty()
+                    && !looks_like_instruction(&description.to_lowercase())
+                    && !looks_like_mojibake(description)
+            });
+    }
+    if record.author.is_none()
+    {
+        record.author = metadata_author;
+    }
+    if record.version.is_none()
+    {
+        record.version = metadata_version.or_else(|| config.release_version.clone());
+    }
+    if !hosted || record.summary.is_none()
+    {
+        record.summary = record
+            .description
+            .as_deref()
+            .map(|description| summarize_text(description, 180))
+            .filter(|summary| !summary.is_empty());
+    }
+    if record.page_url.is_none()
+    {
+        record.page_url = config
+            .update_source
+            .as_ref()
+            .and_then(|source| source.page_url.clone());
+    }
+    if record.thumbnail.is_none()
+        && let Some(root) = source_root.as_deref()
+        && let Some(candidate) =
+            super::thumbnail::find_thumbnail_candidate(root, &config.package_metadata)
+        && let Ok(thumbnail) =
+            super::thumbnail::cache_thumbnail_from_file(state_root, &config.id, &candidate, "package")
+    {
+        record.thumbnail = Some(thumbnail);
+    }
+    record.fetched_unix = unix_now();
+    return record;
+}
+
+fn first_readme_title(text: &str) -> Option<String>
+{
+    for line in text.lines().take(50)
+    {
+        let line = line.trim().trim_start_matches('#').trim();
+        if !looks_like_readme_title(line)
+        {
+            continue;
+        }
+        return Some(line.to_string());
+    }
+    return None;
+}
+
+fn first_readme_paragraph(text: &str) -> Option<String>
+{
+    let mut paragraph: Vec<&str> = Vec::new();
+    for line in text.lines()
+    {
+        let trimmed = line.trim();
+        if trimmed.is_empty()
+        {
+            if !paragraph.is_empty()
+            {
+                break;
+            }
+            continue;
+        }
+        if !looks_like_prose(trimmed, 20)
+        {
+            if !paragraph.is_empty()
+            {
+                break;
+            }
+            continue;
+        }
+        let lower = trimmed.to_lowercase();
+        if looks_like_instruction(&lower)
+            || lower.starts_with("installation")
+            || lower.starts_with("install")
+            || lower.starts_with("how to")
+            || lower.starts_with("requirements")
+            || lower.starts_with("credits")
+            || lower.starts_with("texturas")
+            || lower.starts_with("authors")
+            || lower.starts_with("version")
+            || lower.starts_with("download")
+        {
+            if paragraph.is_empty()
+            {
+                continue;
+            }
+            break;
+        }
+        paragraph.push(trimmed);
+        if paragraph.len() >= 6
+        {
+            break;
+        }
+    }
+    let text = paragraph.join(" ");
+    return if text.chars().count() >= 30 {
+        Some(text)
+    } else {
+        None
+    };
+}
+
+/// A readme heading from an unrelated section ("White Vest", "Pack: Firefly")
+/// is worse than the archive's own name. Keep it only when it shares a
+/// meaningful word with the generated id, which is derived from the package
+/// the owner actually downloaded.
+fn title_matches_mod_id(title: &str, mod_id: &str) -> bool
+{
+    let id = humanize_mod_name(mod_id).to_lowercase();
+    let title = title.to_lowercase();
+    return title
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| word.len() >= 3)
+        .any(|word| id.contains(word))
+        || id
+            .split_whitespace()
+            .filter(|word| word.len() >= 4)
+            .any(|word| title.contains(word));
+}
+
+fn looks_like_readme_title(line: &str) -> bool
+{
+    let count = line.chars().count();
+    if !(3..=90).contains(&count)
+        || line.chars().next().is_none_or(|first| !first.is_uppercase())
+    {
+        return false;
+    }
+    let words: Vec<&str> = line.split_whitespace().collect();
+    if !(1..=12).contains(&words.len())
+    {
+        return false;
+    }
+    let alphanumeric = line
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .count();
+    if alphanumeric + line.chars().filter(|character| character.is_whitespace()).count()
+        < (count * 75) / 100
+    {
+        return false;
+    }
+    let lower = line.to_lowercase();
+    if lower.contains("://")
+        || lower.contains("http")
+        || lower.contains('=')
+        || lower.contains("-----")
+        || lower.contains("install")
+        || lower.contains("how to")
+        || lower.contains("what is")
+        || lower.contains("requirements")
+        || lower.contains("changelog")
+        || lower.contains("credits")
+        || lower.contains("autor")
+        || lower.contains("author")
+        || lower.contains("benutzer")
+        || lower.contains("visa")
+        || lower.contains("ignore any step")
+        || lower.contains("instruction")
+        || lower.contains("play with")
+        || lower.contains("you can")
+        || lower.contains("you need")
+        || lower.contains("if you")
+        || lower.contains("attention")
+        || lower.contains("just by")
+        || lower.contains('\\')
+        || lower.contains(".ipl")
+        || lower.contains(".ide")
+        || lower.contains(".dat")
+        || lower.contains("folder")
+        || lower.starts_with("you ")
+        || lower.starts_with("attention")
+        || lower.starts_with("note ")
+        || lower.starts_with("please ")
+        || lower.starts_with("if ")
+        || lower.starts_with("this ")
+        || lower.contains("webmoney")
+        || lower.contains("wmz")
+        || lower.contains("donation")
+        || lower.contains("paypal")
+        || lower.contains("qiwi")
+        || lower.starts_with("use ")
+        || lower.ends_with(':')
+        || lower.starts_with("version")
+        || lower.starts_with("author")
+        || lower.starts_with("other ")
+        || lower.starts_with("credits")
+        || lower.starts_with("your ")
+        || lower.starts_with("der ")
+        || lower.starts_with("auf der ")
+        || looks_like_instruction(&lower)
+        || looks_like_mojibake(line)
+    {
+        return false;
+    }
+    // Card numbers, timestamps and other digit dumps are not names.
+    if words
+        .iter()
+        .filter(|word| word.chars().all(|character| character.is_ascii_digit()))
+        .count()
+        >= 3
+    {
+        return false;
+    }
+    return true;
+}
+
+/// cp1251/UTF-8 mix-ups show up as runs of Latin-1 supplement characters
+/// (`Ã`, `Ã‘`, `Ãƒ`) rather than real Cyrillic or accented words.
+fn looks_like_mojibake(line: &str) -> bool
+{
+    let count = line.chars().count();
+    if count == 0
+    {
+        return false;
+    }
+    let suspicious = line
+        .chars()
+        .filter(|character| matches!(*character as u32, 0xC0..=0xFF))
+        .count();
+    return suspicious * 4 > count;
+}
+
+fn looks_like_instruction(lower: &str) -> bool
+{
+    let trimmed = lower.trim_start();
+    if trimmed.starts_with("1)")
+        || trimmed.starts_with("1.")
+        || trimmed.starts_with("2)")
+        || trimmed.starts_with("3)")
+        || trimmed.starts_with("drag and drop")
+        || trimmed.starts_with("put ")
+        || trimmed.starts_with("copy ")
+        || trimmed.starts_with("extract ")
+        || trimmed.starts_with("open ")
+        || trimmed.starts_with("run ")
+        || trimmed.starts_with("go to")
+        || trimmed.starts_with("navigate")
+        || trimmed.starts_with("step ")
+        || trimmed.starts_with("if you")
+        || trimmed.contains("instruction")
+        || trimmed.contains("Ð¸Ð½ÑÑ‚Ñ€ÑƒÐºÑ†Ð¸Ñ")
+        || trimmed.contains("Ð¿Ð¾ÑˆÐ°Ð³Ð¾Ð²Ð°Ñ")
+        || trimmed.starts_with("don't ")
+        || trimmed.starts_with("do not ")
+        || trimmed.starts_with("author")
+        || trimmed.starts_with("other ")
+        || trimmed.starts_with("seite des autors")
+        || trimmed.starts_with("der autor")
+        || trimmed.starts_with("author:")
+    {
+        return true;
+    }
+    return false;
+}
+
+/// Readmes are full of ASCII banners, separator rules, file lists and install
+/// recipes. A line earns a place in the description only when it is mostly
+/// words, has several of them, and does not read like a command or a URL.
+fn looks_like_prose(line: &str, minimum_chars: usize) -> bool
+{
+    let count = line.chars().count();
+    if count < minimum_chars || count > 400
+    {
+        return false;
+    }
+    let alphanumeric = line
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .count();
+    let whitespace = line.chars().filter(|character| character.is_whitespace()).count();
+    if alphanumeric + whitespace < (count * 65) / 100
+    {
+        return false;
+    }
+    let words = line.split_whitespace().count();
+    if words < 4
+    {
+        return false;
+    }
+    let lower = line.to_lowercase();
+    if lower.contains("://")
+        || lower.contains("youtube.com")
+        || lower.contains("sharemods")
+        || lower.contains("webmoney")
+        || lower.contains("wmz")
+        || lower.contains("visa")
+        || lower.contains("donation")
+        || lower.contains("paypal")
+        || lower.contains("qiwi")
+        || lower.contains(".asi")
+        || lower.contains(".dll")
+        || lower.contains("modloader\\")
+        || lower.contains("modloader/")
+    {
+        return false;
+    }
+    let first = line.chars().next().unwrap_or(' ');
+    if !first.is_alphanumeric() && first != '"' && first != '\''
+    {
+        return false;
+    }
+    return true;
+}
+
+/// Fill missing local fields for every library mod in one pass and write the
+/// cache once. Network enrichment is a separate step so this stays offline.
+pub(crate) fn backfill_display_metadata(
+    game_root: &Path,
+) -> Result<DisplayBackfillReport, AppError>
+{
+    let state_root = state_directory(game_root);
+    let mods_root = state_root.join("mods");
+    let mut records = read_display_meta(&state_root);
+    let mut report = DisplayBackfillReport::default();
+    if !mods_root.is_dir()
+    {
+        return Ok(report);
+    }
+    let mut live_ids = BTreeSet::new();
+    for entry in fs::read_dir(&mods_root)?
+    {
+        let path = entry?.path().join("mod.json");
+        if !path.is_file()
+        {
+            continue;
+        }
+        let config = match read_mod_config_json(&path)
+        {
+            Ok(config) => config,
+            Err(err) =>
+            {
+                report.errors.push(format!("{}: {err}", path.display()));
+                continue;
+            }
+        };
+        live_ids.insert(config.id.clone());
+        let record = local_record(&state_root, &config, records.get(&config.id));
+        records.insert(config.id.clone(), record);
+        report.updated += 1;
+    }
+    let stale: Vec<String> = records
+        .keys()
+        .filter(|id| !live_ids.contains(*id))
+        .cloned()
+        .collect();
+    for id in stale
+    {
+        records.remove(&id);
+        report.skipped += 1;
+    }
+    write_display_meta(&state_root, &records)?;
+    return Ok(report);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn effective_display_prefers_manual_then_provider_then_config()
+    {
+        let root = state_root_fixture("effective");
+        let config = ModConfigJson {
+            id: "1490184569_ragdollphysics".to_string(),
+            name: Some("1490184569 ragdollphysics".to_string()),
+            package: PathBuf::from("x.rar"),
+            release_version: Some("1.0".to_string()),
+            ..ModConfigJson::default()
+        };
+        let record = ModDisplayRecord {
+            title: Some("Ragdoll Physics".to_string()),
+            summary: Some("Makes bodies ragdoll.".to_string()),
+            source_kind: "nexus".to_string(),
+            ..Default::default()
+        };
+        let display = effective_display(&root, &config, Some(&record), None);
+        assert_eq!(display.title, "Ragdoll Physics");
+        assert_eq!(display.summary.as_deref(), Some("Makes bodies ragdoll."));
+        assert_eq!(display.title_source, "nexus");
+
+        let meta = ModMeta {
+            display_name: Some("My Ragdoll".to_string()),
+            ..Default::default()
+        };
+        let display = effective_display(&root, &config, Some(&record), Some(&meta));
+        assert_eq!(display.title, "My Ragdoll");
+        assert_eq!(display.title_source, "manual");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn local_record_uses_package_metadata_and_readme()
+    {
+        let root = state_root_fixture("local");
+        let source = root.join("source");
+        fs::create_dir_all(&source).expect("create source");
+        fs::write(
+            source.join("readme.txt"),
+            "Ragdoll Physics\n\nA physics overhaul for San Andreas that makes bodies react.\n",
+        )
+        .expect("write readme");
+        let config = ModConfigJson {
+            id: "1490184569_ragdollphysics".to_string(),
+            package: source.clone(),
+            source_root: Some(source),
+            ..ModConfigJson::default()
+        };
+        let record = local_record(&root, &config, None);
+        assert_eq!(record.title.as_deref(), Some("Ragdoll Physics"));
+        assert!(record.description.as_deref().is_some_and(|text| text.contains("physics overhaul")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn state_root_fixture(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-display-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        if root.exists()
+        {
+            fs::remove_dir_all(&root).expect("remove old fixture");
+        }
+        fs::create_dir_all(&root).expect("create fixture");
+        return root;
+    }
+}
+

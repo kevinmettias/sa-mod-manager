@@ -321,13 +321,13 @@ fn remember_pending_run(
     let dir = pending_runs_directory(game_root);
     fs::create_dir_all(&dir)?;
     let path = pending_record_path(game_root, journal);
-    let mut file = fs::File::create(path)?;
-    writeln!(file, "journal={}", journal.display())?;
+    let mut text = format!("journal={}\n", journal.display());
     if let Some(pid) = pid
     {
-        writeln!(file, "pid={pid}")?;
+        text.push_str(&format!("pid={pid}\n"));
     }
-    writeln!(file, "created_unix={}", unix_now())?;
+    text.push_str(&format!("created_unix={}\n", unix_now()));
+    write_text_atomic(&path, &text)?;
     return Ok(());
 }
 

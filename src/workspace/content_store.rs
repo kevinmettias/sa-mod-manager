@@ -62,7 +62,19 @@ impl ContentStore
         let object = self.object_path(sha256);
         if object.is_file()
         {
-            return Ok(object);
+            // A store object can be damaged after it was written (disk error,
+            // partial external copy). Reusing it would silently turn a backup
+            // into a corrupt restore, so verify and repair from the source.
+            if let Ok(actual) = sha256_file(&object)
+                && normalized_hash(&actual) == normalized_hash(sha256)
+            {
+                return Ok(object);
+            }
+            log_warn!(
+                "repairing corrupt content-store object {}",
+                object.display()
+            );
+            fs::remove_file(&object)?;
         }
         if !source.is_file()
         {
@@ -132,6 +144,22 @@ mod tests
         let bare = expected.strip_prefix("sha256:").expect("prefix");
         let again = store.ensure(&source, bare).expect("reuse");
         assert_eq!(again, store.object_path(bare));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn repairs_an_object_damaged_after_it_was_stored()
+    {
+        let root = fixture();
+        fs::create_dir_all(&root).expect("fixture");
+        let source = root.join("source.bin");
+        fs::write(&source, b"payload").expect("source");
+        let expected = sha256_file(&source).expect("hash");
+        let store = ContentStore::with_hex_names(root.join("objects"));
+        let object = store.ensure(&source, &expected).expect("store");
+        fs::write(&object, b"damaged").expect("damage object");
+        let repaired = store.ensure(&source, &expected).expect("repair");
+        assert_eq!(sha256_file(&repaired).expect("hash repaired"), expected);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

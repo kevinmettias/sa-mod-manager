@@ -52,6 +52,11 @@ pub(crate) fn write_mod_config_json_with_source_mode(
 ) -> Result<(), AppError>
 {
     ensure_state(&plan.game_root)?;
+    before_game_state_write(
+        &plan.game_root,
+        &format!("mod-config:{}", plan.package_id),
+        StateWriteKind::Routine,
+    )?;
     let dir = state_directory(&plan.game_root)
         .join("mods")
         .join(&plan.package_id);
@@ -812,8 +817,25 @@ pub(crate) fn update_mod_config_install_root(
         .map_err(|err| AppError::Tool(format!("failed to serialize install root: {err}")))?;
     let formatted = serde_json::to_string_pretty(&json)
         .map_err(|err| AppError::Tool(format!("failed to write mod json: {err}")))?;
-    fs::write(config_path, format!("{formatted}\n"))?;
+    if let Some(game_root) = state_game_root(config_path)
+    {
+        before_game_state_write(game_root, "mod-config-root", StateWriteKind::Routine)?;
+    }
+    write_text_atomic(config_path, &format!("{formatted}\n"))?;
     return Ok(());
+}
+
+fn state_game_root(config_path: &Path) -> Option<&Path>
+{
+    return config_path
+        .ancestors()
+        .find(|ancestor| {
+            ancestor
+                .file_name()
+                .and_then(OsStr::to_str)
+                .is_some_and(|name| name == ".sa-mod-manager")
+        })
+        .and_then(Path::parent);
 }
 
 /// Append an install root to an existing mod config, preserving every other
@@ -849,7 +871,11 @@ pub(crate) fn append_mod_config_install_root(
     roots.push(value);
     let formatted = serde_json::to_string_pretty(&json)
         .map_err(|err| AppError::Tool(format!("failed to write mod json: {err}")))?;
-    fs::write(config_path, format!("{formatted}\n"))?;
+    if let Some(game_root) = state_game_root(config_path)
+    {
+        before_game_state_write(game_root, "mod-config-root", StateWriteKind::Routine)?;
+    }
+    write_text_atomic(config_path, &format!("{formatted}\n"))?;
     return Ok(true);
 }
 

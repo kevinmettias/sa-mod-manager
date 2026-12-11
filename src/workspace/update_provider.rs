@@ -329,6 +329,58 @@ pub(crate) struct NexusRelease
     pub(crate) manual: bool,
 }
 
+/// Presentation fields from the same Nexus mod document the update check uses.
+/// Optional fields are absent for moderated or incomplete mod pages.
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct NexusModMetadata
+{
+    pub(crate) mod_id: u64,
+    pub(crate) name: Option<String>,
+    pub(crate) author: Option<String>,
+    pub(crate) version: Option<String>,
+    pub(crate) summary: Option<String>,
+    pub(crate) description: Option<String>,
+    pub(crate) picture_url: Option<String>,
+}
+
+pub(crate) fn parse_nexus_mod_metadata(value: &serde_json::Value) -> NexusModMetadata
+{
+    return NexusModMetadata {
+        mod_id: value
+            .get("mod_id")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0),
+        name: string_field(value, "name"),
+        author: string_field(value, "author"),
+        version: string_field(value, "version"),
+        summary: string_field(value, "summary"),
+        description: string_field(value, "description"),
+        picture_url: string_field(value, "picture_url"),
+    };
+}
+
+pub(crate) fn fetch_nexus_mod_metadata(
+    domain: &str,
+    mod_id: u64,
+    api_key: &str,
+) -> Result<NexusModMetadata, AppError>
+{
+    if api_key.trim().is_empty()
+    {
+        return Err(AppError::Usage("a Nexus API key is required".to_string()));
+    }
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(20))
+        .user_agent("sa-mod-manager")
+        .https_only(true)
+        .build();
+    let url = format!("https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}.json");
+    return Ok(parse_nexus_mod_metadata(&nexus_get_json(
+        &agent, &url, api_key,
+    )?));
+}
+
 fn string_field(value: &serde_json::Value, key: &str) -> Option<String>
 {
     return value
@@ -1118,6 +1170,30 @@ mod tests
         assert_eq!(asset.name, "mod-1.2.3.zip");
         let selected = select_github_asset(&release, Some("source")).expect("pattern");
         assert_eq!(selected.name, "source.tar.gz");
+    }
+
+    #[test]
+    fn parses_nexus_presentation_metadata_and_tolerates_missing_fields()
+    {
+        let metadata = parse_nexus_mod_metadata(&serde_json::json!({
+            "mod_id": 233008,
+            "name": "Prop Vehicles Project",
+            "author": "Makar_SmW86",
+            "version": "1.4",
+            "summary": "Adds abandoned vehicles.",
+            "description": "[b]Abandoned cars[/b] around San Andreas.",
+            "picture_url": "https://staticdelivery.nexusmods.com/mods/233008.png"
+        }));
+        assert_eq!(metadata.name.as_deref(), Some("Prop Vehicles Project"));
+        assert_eq!(metadata.author.as_deref(), Some("Makar_SmW86"));
+        assert_eq!(metadata.version.as_deref(), Some("1.4"));
+        assert_eq!(metadata.picture_url.as_deref(), Some("https://staticdelivery.nexusmods.com/mods/233008.png"));
+
+        // A moderated page can omit name/summary/description/picture.
+        let sparse = parse_nexus_mod_metadata(&serde_json::json!({ "mod_id": 1, "version": "1" }));
+        assert_eq!(sparse.name, None);
+        assert_eq!(sparse.summary, None);
+        assert_eq!(sparse.picture_url, None);
     }
 
     #[test]

@@ -60,8 +60,10 @@ const CONFIRM_MODAL_MAX_WIDTH: f32 = 360.0;
 const SUMMARY_TILE_MIN_WIDTH: f32 = 136.0;
 const WORKFLOW_GRID_MIN_COL_WIDTH: f32 = 120.0;
 const LAUNCH_ARGS_FIELD_WIDTH: f32 = 360.0;
-const MOD_ROW_NAME_RESERVED_WIDTH: f32 = 160.0;
+const MOD_ROW_NAME_RESERVED_WIDTH: f32 = 205.0;
 const MOD_ROW_NAME_MIN_WIDTH: f32 = 140.0;
+const MOD_THUMBNAIL_W: f32 = 38.0;
+const MOD_THUMBNAIL_IMAGE: f32 = 28.0;
 const MODLOADER_BADGE_RED: u8 = 90;
 const MODLOADER_BADGE_GREEN: u8 = 150;
 const MODLOADER_BADGE_BLUE: u8 = 220;
@@ -96,18 +98,34 @@ impl SanAndreasModUi
 
             ui.label("Profile");
             let mut changed_profile = false;
+            let selected_label = self.profile_label(&self.selected_profile);
+            let choices: Vec<(String, String, Option<String>)> = self
+                .state
+                .profiles
+                .iter()
+                .map(|profile| {
+                    (
+                        profile.clone(),
+                        self.profile_label(profile),
+                        self.profile_description(profile).map(str::to_string),
+                    )
+                })
+                .collect();
             egui::ComboBox::from_id_salt("toolbar_profile")
-                .selected_text(&self.selected_profile)
+                .selected_text(selected_label)
                 .width(PROFILE_COMBO_WIDTH)
                 .show_ui(ui, |ui| {
-                    for profile in &self.state.profiles
+                    for (profile, label, description) in choices
                     {
-                        let choice = profile.clone();
-                        if ui
-                            .selectable_value(&mut self.selected_profile, choice, profile)
-                            .changed()
+                        let response =
+                            ui.selectable_value(&mut self.selected_profile, profile, label);
+                        if response.changed()
                         {
                             changed_profile = true;
+                        }
+                        if let Some(description) = description
+                        {
+                            response.on_hover_text(description);
                         }
                     }
                 });

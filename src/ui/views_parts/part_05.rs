@@ -404,8 +404,10 @@ impl SanAndreasModUi
 {
     pub(super) fn mod_config_card_header(&mut self, ui: &mut egui::Ui, item: &ModConfigItem)
     {
+        let display = self.mod_display(&item.config.id);
         ui.horizontal(|ui| {
-            ui.heading(&item.config.id);
+            ui.heading(&display.title)
+                .on_hover_text(format!("id: {}", item.config.id));
             ui.separator();
             ui.label(format!(
                 "{} install locations",

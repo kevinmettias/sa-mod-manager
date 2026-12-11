@@ -1,6 +1,6 @@
 use crate::prelude::{
-    AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, Path, PathBuf, read_capped, safe_name,
-    state_directory, write_text_atomic,
+    AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, Path, PathBuf, StateWriteKind,
+    before_game_state_write, read_capped, safe_name, state_directory, write_text_atomic,
 };
 
 /// Recover a path whose non-ASCII characters were double-encoded: the UTF-8
@@ -69,6 +69,11 @@ pub(crate) fn repair_mod_config_package(
         "package".to_string(),
         serde_json::Value::String(repaired.display().to_string()),
     );
+    before_game_state_write(
+        game_root,
+        &format!("repair-mod-config:{mod_id}"),
+        StateWriteKind::Destructive,
+    )?;
     let formatted = serde_json::to_string_pretty(&value)
         .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;
     write_text_atomic(&path, &format!("{formatted}\n"))?;

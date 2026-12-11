@@ -40,9 +40,19 @@ impl SanAndreasModUi
         ui.label("Search");
         ui.add(
             egui::TextEdit::singleline(&mut self.filters.mod_text)
-                .hint_text("mod id")
+                .hint_text("name, author, summary or id")
                 .desired_width(f32::INFINITY),
         );
+        if ui
+            .small_button("Refresh names & thumbnails")
+            .on_hover_text(
+                "Re-read each package's metadata/readme and cache a thumbnail; confirmed \
+                 Nexus/GitHub sources are refreshed too",
+            )
+            .clicked()
+        {
+            self.refresh_all_display_metadata(ui.ctx());
+        }
         ui.separator();
 
         ui.horizontal(|ui| {
@@ -267,7 +277,7 @@ impl SanAndreasModUi
         let enabled = entries.iter().filter(|entry| entry.enabled).count();
         ui.add_space(UI_SMALL_GAP);
         ui.horizontal(|ui| {
-            ui.heading(format!("Mods — {}", self.selected_profile));
+            ui.heading(format!("Mods — {}", self.profile_label(&self.selected_profile)));
             ui.label(format!("{enabled}/{} enabled", entries.len()));
         });
         egui::CollapsingHeader::new("Profile settings")

@@ -33,7 +33,7 @@ fn write_manifest_file(
     plan: &InstallPlan,
 ) -> Result<(), AppError>
 {
-    let mut manifest = fs::File::create(manifest_path)?;
+    let mut manifest: Vec<u8> = Vec::new();
     writeln!(manifest, "version=1")?;
     writeln!(manifest, "id={}", escape_value(&plan.package_id))?;
     writeln!(
@@ -44,11 +44,12 @@ fn write_manifest_file(
     writeln!(manifest, "kind={}", report.kind)?;
     writeln!(manifest, "entries={}", report.entries.len())?;
     write_manifest_lists(&mut manifest, report, plan)?;
+    write_bytes_atomic(manifest_path, &manifest)?;
     return Ok(());
 }
 
 fn write_manifest_lists(
-    manifest: &mut fs::File,
+    manifest: &mut Vec<u8>,
     report: &PackageReport,
     plan: &InstallPlan,
 ) -> Result<(), AppError>
@@ -113,7 +114,7 @@ fn write_manifest_lists(
 
 fn write_plan_file(plan_path: &Path, plan: &InstallPlan) -> Result<(), AppError>
 {
-    let mut plan_file = fs::File::create(plan_path)?;
+    let mut plan_file: Vec<u8> = Vec::new();
     writeln!(plan_file, "version=1")?;
     writeln!(plan_file, "package_id={}", escape_value(&plan.package_id))?;
     writeln!(
@@ -124,10 +125,11 @@ fn write_plan_file(plan_path: &Path, plan: &InstallPlan) -> Result<(), AppError>
     writeln!(plan_file, "profile={}", escape_value(&plan.profile))?;
     writeln!(plan_file, "created_unix={}", unix_now())?;
     write_plan_lists(&mut plan_file, plan)?;
+    write_bytes_atomic(plan_path, &plan_file)?;
     return Ok(());
 }
 
-fn write_plan_lists(plan_file: &mut fs::File, plan: &InstallPlan) -> Result<(), AppError>
+fn write_plan_lists(plan_file: &mut Vec<u8>, plan: &InstallPlan) -> Result<(), AppError>
 {
     for operation in &plan.operations
     {

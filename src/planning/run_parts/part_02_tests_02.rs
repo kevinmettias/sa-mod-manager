@@ -210,6 +210,11 @@
                 test_profile_entry("off", TestModState::Disabled, 200, &off_config), // literal: allow test fixture value is the specimen under judgment
             ],
         );
+        // A persistent install can leave a disabled mod's folder behind; that is
+        // the case IgnoreMods exists for. A folder that was never materialized is
+        // covered by `ignoremods_omits_folders_that_are_not_deployed`.
+        fs::create_dir_all(game_root.join("modloader").join("off_mod"))
+            .expect("the test fixture is created before this assertion reads it");
 
         materialize_profile_for_run(&game_root, "default").expect("the test fixture is created before this assertion reads it");
 
@@ -222,9 +227,36 @@
             ini.contains("off_mod"),
             "disabled folder should be ignored; ini was:\n{ini}"
         );
-        // The disabled mod is never copied into the sandbox.
-        assert!(!game_root.join("modloader").join("off_mod").exists());
+        // The disabled folder was pre-existing (a persistent install); the run
+        // ignores it rather than treating it as materialized output.
+        assert!(game_root.join("modloader").join("off_mod").exists());
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn ignoremods_omits_folders_that_are_not_deployed()
+    {
+        let game_root = test_root("ignore_missing_folder");
+        let modloader = game_root.join("modloader");
+        fs::create_dir_all(&modloader)
+            .expect("the test fixture is created before this assertion reads it");
+        let overrides = BTreeMap::from([("Ghost Mod".to_string(), 0)]);
+        let rendered = super::render_profile_modloader_ini(
+            "",
+            "default",
+            &[],
+            &overrides,
+            &[],
+            &modloader,
+        )
+        .expect("render profile")
+        .expect("the profile is rendered");
+        // ModLoader 0.3.9 crashes when IgnoreMods names a folder that does not
+        // exist, so an override for a never-materialized folder must be dropped.
+        assert!(!rendered.contains("Ghost Mod"), "ini was:\n{rendered}");
+        assert!(!rendered.contains("IgnoreMods"), "ini was:\n{rendered}");
+        remove_directory_if_exists(&game_root)
+            .expect("the test fixture is created before this assertion reads it");
     }
 
     #[test]

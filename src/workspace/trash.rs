@@ -17,6 +17,13 @@ pub(crate) struct TrashEntry
     pub(crate) original: String,
     pub(crate) trashed: String,
     pub(crate) kind: String,
+    /// File entries carry their content hash so a damaged trash copy is
+    /// refused instead of restored silently. Directories are tree entries and
+    /// are not hashed here (environments can be tens of gigabytes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) size: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -43,6 +50,10 @@ pub(crate) struct TrashBatch
     pub(crate) in_progress: bool,
     pub(crate) entries: Vec<TrashEntry>,
     pub(crate) bytes: u64,
+    /// A manifest that could not be read. Such a batch is never emptied or
+    /// restored; it is reported so the user can inspect it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) error: Option<String>,
 }
 
 pub(crate) fn trash_root(game_root: &Path) -> PathBuf
@@ -74,10 +85,21 @@ pub(crate) fn move_paths_to_trash(
             .file_name()
             .and_then(OsStr::to_str)
             .unwrap_or("item");
+        let metadata = fs::metadata(source)?;
+        let (sha256, size) = if metadata.is_file()
+        {
+            (Some(sha256_file(source)?), Some(metadata.len()))
+        }
+        else
+        {
+            (None, None)
+        };
         entries.push(TrashEntry {
             original: source.display().to_string(),
             trashed: format!("{kind}/{index}-{name}"),
             kind: kind.to_string(),
+            sha256,
+            size,
         });
     }
     // Record every path before moving any: a crash mid-batch then leaves a
@@ -150,19 +172,38 @@ pub(crate) fn copy_paths_to_trash(
         {
             fs::create_dir_all(parent)?;
         }
+        let metadata = fs::metadata(source)?;
+        let (sha256, size) = if metadata.is_file()
+        {
+            (Some(sha256_file(source)?), Some(metadata.len()))
+        }
+        else
+        {
+            (None, None)
+        };
         if source.is_dir()
         {
             copy_tree_contents(source, &destination)?;
         }
         else
         {
-            fs::copy(source, &destination)
+            copy_file_atomic(source, &destination)
                 .with_context(|| format!("copy {} to trash", source.display()))?;
+            if let Some(expected) = sha256.as_deref()
+                && sha256_file(&destination)? != expected
+            {
+                return Err(AppError::Tool(format!(
+                    "trash copy of {} does not match its source hash",
+                    source.display()
+                )));
+            }
         }
         entries.push(TrashEntry {
             original: source.display().to_string(),
             trashed: relative,
             kind: kind.to_string(),
+            sha256,
+            size,
         });
     }
     // A copy batch keeps every original in place; it is complete once the
@@ -191,10 +232,20 @@ pub(crate) fn list_trash(game_root: &Path) -> Result<Vec<TrashBatch>, AppError>
         {
             continue;
         }
-        let Ok(text) = fs::read_to_string(path.join("manifest.json")) else {
-            continue;
-        };
-        let Ok(manifest) = serde_json::from_str::<TrashManifest>(&text) else {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let manifest = fs::read_to_string(path.join("manifest.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<TrashManifest>(&text).ok());
+        let Some(manifest) = manifest else {
+            batches.push(TrashBatch {
+                name,
+                path: path.display().to_string(),
+                created_unix: 0,
+                in_progress: true,
+                entries: Vec::new(),
+                bytes: 0,
+                error: Some("trash manifest is missing or invalid".to_string()),
+            });
             continue;
         };
         let bytes = manifest
@@ -203,12 +254,13 @@ pub(crate) fn list_trash(game_root: &Path) -> Result<Vec<TrashBatch>, AppError>
             .map(|entry| path_size(&path.join(&entry.trashed)))
             .sum();
         batches.push(TrashBatch {
-            name: entry.file_name().to_string_lossy().to_string(),
+            name,
             path: path.display().to_string(),
             created_unix: manifest.created_unix,
             in_progress: manifest.in_progress,
             entries: manifest.entries,
             bytes,
+            error: None,
         });
     }
     batches.sort_by_key(|batch| std::cmp::Reverse(batch.created_unix));
@@ -225,21 +277,7 @@ pub(crate) fn restore_trash(game_root: &Path, batch_name: &str, force: bool) -> 
         .with_context(|| format!("read trash manifest {}", manifest_path.display()))?;
     let manifest: TrashManifest = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid trash manifest: {err}")))?;
-    if !force
-    {
-        for entry in &manifest.entries
-        {
-            let still_trashed = batch.join(&entry.trashed).exists();
-            let occupied = Path::new(&entry.original).exists();
-            if still_trashed && occupied
-            {
-                return Err(AppError::Usage(format!(
-                    "cannot restore: {} already exists; move it aside or pass --force",
-                    entry.original
-                )));
-            }
-        }
-    }
+    preflight_trash_restore(game_root, &batch, &manifest, force)?;
     let mut restored = 0;
     for entry in &manifest.entries
     {
@@ -251,12 +289,13 @@ pub(crate) fn restore_trash(game_root: &Path, batch_name: &str, force: bool) -> 
         let destination = PathBuf::from(&entry.original);
         if destination.exists()
         {
-            // --force: the trashed copy wins; keep the current file beside it.
-            let backup = destination.with_extension(format!(
-                "replaced-{}",
-                unix_now()
-            ));
-            fs::rename(&destination, &backup)?;
+            // --force: the trashed copy wins. Move the live file into a
+            // tracked trash batch instead of leaving an untracked sibling.
+            crate::workspace::trash::move_paths_to_trash(
+                game_root,
+                "trash-replaced",
+                std::slice::from_ref(&destination),
+            )?;
         }
         if let Some(parent) = destination.parent()
         {
@@ -271,6 +310,74 @@ pub(crate) fn restore_trash(game_root: &Path, batch_name: &str, force: bool) -> 
     return Ok(restored);
 }
 
+fn preflight_trash_restore(
+    game_root: &Path,
+    batch: &Path,
+    manifest: &TrashManifest,
+    force: bool,
+) -> Result<(), AppError>
+{
+    let root = game_root
+        .canonicalize()
+        .with_context(|| format!("resolve game root {}", game_root.display()))?;
+    for entry in &manifest.entries
+    {
+        let relative = Path::new(&entry.trashed);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|component| matches!(component, std::path::Component::ParentDir))
+        {
+            return Err(AppError::Usage(format!(
+                "trash manifest path escapes the batch: {}",
+                entry.trashed
+            )));
+        }
+        let source = batch.join(relative);
+        if !source.exists()
+        {
+            continue;
+        }
+        if let Some(expected) = entry.sha256.as_deref()
+        {
+            let actual = sha256_file(&source)?;
+            if actual != expected
+            {
+                return Err(AppError::Usage(format!(
+                    "trash copy of {} is damaged (expected {expected}, found {actual})",
+                    entry.original
+                )));
+            }
+        }
+        let destination = PathBuf::from(&entry.original);
+        let resolved = destination
+            .canonicalize()
+            .or_else(|_| {
+                destination
+                    .parent()
+                    .map(Path::to_path_buf)
+                    .unwrap_or_else(|| PathBuf::from("."))
+                    .canonicalize()
+            })
+            .unwrap_or_else(|_| destination.clone());
+        if !resolved.starts_with(&root)
+        {
+            return Err(AppError::Usage(format!(
+                "trash manifest destination escapes the game root: {}",
+                entry.original
+            )));
+        }
+        if !force && destination.exists()
+        {
+            return Err(AppError::Usage(format!(
+                "cannot restore: {} already exists; move it aside or pass --force",
+                entry.original
+            )));
+        }
+    }
+    return Ok(());
+}
+
 /// Permanently delete trash batches older than `older_than_days`. Returns
 /// `(batches, bytes)` reclaimed.
 pub(crate) fn empty_trash(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
@@ -280,10 +387,9 @@ pub(crate) fn empty_trash(game_root: &Path, older_than_days: Option<u64>) -> Res
     let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days * 24 * 60 * 60));
     for batch in list_trash(game_root)?
     {
-        if batch.in_progress
+        if batch.in_progress || batch.error.is_some()
         {
-            // The batch may hold the only copy of moved files; emptying it
-            // would destroy user data. Restore it first.
+            // Incomplete or unreadable batches stay put for inspection.
             continue;
         }
         if let Some(cutoff) = cutoff
@@ -379,6 +485,67 @@ mod tests
         let name = batch.file_name().and_then(OsStr::to_str).expect("batch name");
         assert!(restore_trash(&root, name, false).is_err());
         assert_eq!(fs::read(&victim).expect("read"), b"new");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn restore_refuses_a_damaged_trash_copy()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-damaged-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let victim = root.join("victim.txt");
+        fs::write(&victim, b"original").expect("write fixture");
+        let batch = move_paths_to_trash(&root, "file", std::slice::from_ref(&victim))
+            .expect("trash move")
+            .expect("a batch exists");
+        let manifest: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(batch.join("manifest.json")).expect("read manifest"),
+        )
+        .expect("parse manifest");
+        let trashed = manifest["entries"][0]["trashed"]
+            .as_str()
+            .expect("trashed path");
+        fs::write(batch.join(trashed), b"damaged").expect("damage copy");
+        let name = batch.file_name().and_then(OsStr::to_str).expect("batch name");
+        let error = restore_trash(&root, name, false).expect_err("damaged");
+        assert!(format!("{error}").contains("damaged"), "{error}");
+        assert!(!victim.exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn restore_refuses_a_path_that_escapes_the_batch_or_root()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-escape-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let batch = trash_root(&root).join("escape-batch");
+        fs::create_dir_all(&batch).expect("create batch");
+        fs::write(batch.join("payload"), b"x").expect("write payload");
+        let manifest = serde_json::json!({
+            "version": 1,
+            "created_unix": unix_now(),
+            "in_progress": false,
+            "entries": [{
+                "original": root.join("safe.txt").display().to_string(),
+                "trashed": "../payload",
+                "kind": "file"
+            }]
+        });
+        fs::write(
+            batch.join("manifest.json"),
+            serde_json::to_string(&manifest).expect("serialize"),
+        )
+        .expect("write manifest");
+        let error = restore_trash(&root, "escape-batch", false).expect_err("escape");
+        assert!(format!("{error}").contains("escapes"), "{error}");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

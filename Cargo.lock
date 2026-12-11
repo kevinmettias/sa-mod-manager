@@ -1486,6 +1486,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -2625,6 +2627,7 @@ name = "sa-mod-manager"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "image",
  "rfd",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",

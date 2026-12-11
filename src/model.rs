@@ -1,5 +1,6 @@
 ﻿mod app_error;
 mod config;
+mod display;
 mod install;
 mod package;
 mod profile;
@@ -8,6 +9,10 @@ mod save;
 mod update;
 
 pub(crate) use app_error::{AppError, AppErrorKind, ErrorContext};
+pub(crate) use display::{
+    DisplayThumbnail, EffectiveDisplay, ModDisplayRecord, humanize_mod_name, repair_mojibake,
+    summarize_text,
+};
 pub(crate) use config::{
     ModConfigJson, ModInstallRootJson, ReadmeConflictEntry, ReadmeOrderEntry,
 };
@@ -23,8 +28,8 @@ pub(crate) use package::{
     classify_package_shape, external_container, multi_volume_part, MultiVolumePart,
 };
 pub(crate) use profile::{
-    CommandOptions, ProfileJson, ProfileModActivation, ProfileModEntry, ProfileOrderRule,
-    ProfileRootOverride,
+    CommandOptions, ProfileDisplay, ProfileJson, ProfileModActivation, ProfileModEntry,
+    ProfileOrderRule, ProfileRootOverride, profile_display, profile_label,
 };
 pub(crate) use rules::{
     CandidateDetection, CandidateMetadata, Component, ComponentRule, ContextRule, InstallCandidate,

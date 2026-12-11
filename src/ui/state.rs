@@ -2,11 +2,13 @@
 
 mod infrastructure_item;
 mod mod_config_item;
+mod thumbnail_cache;
 mod ui_state;
 mod ui_tab;
 
 pub(super) use infrastructure_item::InfrastructureItem;
 pub(super) use mod_config_item::ModConfigItem;
+pub(super) use thumbnail_cache::ThumbnailCache;
 pub(super) use ui_state::UiState;
 pub(super) use ui_tab::UiTab;
 
@@ -27,8 +29,21 @@ pub(super) fn load_ui_state(
     let selected_ids = selected_profile_ids(selected_profile_ref);
     let mods = list_mod_configs(game_root, &selected_ids)?;
     let infrastructure = inspect_infrastructure(game_root);
+    let state_root = state_directory(game_root);
+    let profile_displays = profiles
+        .iter()
+        .filter_map(|name| {
+            let path = state_root
+                .join("profiles")
+                .join(format!("{name}.json"));
+            read_profile_json(&path)
+                .ok()
+                .map(|profile| (name.clone(), profile_display(&profile)))
+        })
+        .collect();
     return Ok(UiState {
         profiles,
+        profile_displays,
         selected_profile,
         mods,
         infrastructure,

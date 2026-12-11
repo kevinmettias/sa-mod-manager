@@ -1026,6 +1026,75 @@ impl SanAndreasModUi
                 self.request_empty_trash();
             }
         });
+        ui.collapsing("State backups", |ui| {
+            if !self.state_backups_checked
+            {
+                self.refresh_state_backups();
+            }
+            ui.label(
+                "Verified snapshots of profiles, mod configs, settings and metadata. Game files \
+                 and the mod library keep their own journals, trash, environment and version \
+                 backups.",
+            );
+            ui.weak(format!(
+                "Automatic snapshots: {}; keep {} (config: state_backup_mode/state_backup_keep)",
+                crate::settings::state_backup_mode(),
+                crate::settings::state_backup_keep()
+            ));
+            ui.horizontal(|ui| {
+                if ui.button("Create now").clicked()
+                {
+                    self.create_state_backup_now();
+                }
+                if ui.button("Refresh").clicked()
+                {
+                    self.refresh_state_backups();
+                }
+                if ui.button("Verify").clicked()
+                {
+                    self.verify_state_backup_selected();
+                }
+                if ui.button("Prune").clicked()
+                {
+                    self.prune_state_backups_now();
+                }
+            });
+            if self.state_backups.is_empty()
+            {
+                ui.weak("No state backups yet.");
+                return;
+            }
+            let mut restore: Option<String> = None;
+            for backup in self.state_backups.iter().take(20)
+            {
+                ui.horizontal(|ui| {
+                    let selected = self.state_backup_selected == backup.id;
+                    if ui.selectable_label(selected, &backup.id).clicked()
+                    {
+                        self.state_backup_selected = backup.id.clone();
+                    }
+                    ui.weak(format!(
+                        "{} file(s), {} — {}{}",
+                        backup.files,
+                        human_bytes(backup.bytes),
+                        backup.reason,
+                        if backup.in_progress { " [incomplete]" } else { "" }
+                    ));
+                    if ui.small_button("restore").clicked()
+                    {
+                        restore = Some(backup.id.clone());
+                    }
+                });
+                if let Some(error) = &backup.error
+                {
+                    ui.weak(format!("error: {error}"));
+                }
+            }
+            if let Some(id) = restore
+            {
+                self.request_restore_state_backup(&id);
+            }
+        });
         let Some(report) = &self.doctor else {
             ui.label("No doctor report yet.");
             return;

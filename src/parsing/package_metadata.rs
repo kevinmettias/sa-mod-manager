@@ -92,6 +92,8 @@ fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
         id: Some(id),
         name: Some(file_name.to_string()),
         version,
+        description: None,
+        author: None,
         dependencies,
         screenshot: None,
     });
@@ -107,6 +109,8 @@ fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMetadata>
 {
     let mut name = None;
     let mut version = None;
+    let mut description = None;
+    let mut author = None;
     let mut screenshot = None;
     for raw in text.lines()
     {
@@ -128,6 +132,8 @@ fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMetadata>
         {
             "name" => name = Some(value.to_string()),
             "version" => version = Some(value.to_string()),
+            "description" => description = Some(value.to_string()),
+            "author" => author = Some(value.to_string()),
             "screenshot" => screenshot = Some(value.to_string()),
             _ => {}
         }
@@ -142,6 +148,8 @@ fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMetadata>
         id: None,
         name,
         version,
+        description,
+        author,
         dependencies: Vec::new(),
         screenshot,
     });
@@ -292,8 +300,10 @@ fn parse_resource_pack_metadata(text: &str, source: &str) -> Option<PackageMetad
         source: source.to_string(),
         format: "minecraft-pack".to_string(),
         id: None,
-        name: description,
+        name: description.clone(),
         version: format,
+        description,
+        author: None,
         dependencies: Vec::new(),
         screenshot: None,
     });
@@ -322,6 +332,13 @@ fn parse_fabric_metadata(text: &str, source: &str) -> Option<PackageMetadata>
             });
         }
     }
+    let description = value.get("description").and_then(json_text_value);
+    let author = json_authors(value.get("authors"));
+    let icon = value
+        .get("icon")
+        .and_then(serde_json::Value::as_str)
+        .filter(|icon| !icon.starts_with("data:"))
+        .map(str::to_string);
     return Some(PackageMetadata {
         source: source.to_string(),
         format: "fabric".to_string(),
@@ -334,9 +351,43 @@ fn parse_fabric_metadata(text: &str, source: &str) -> Option<PackageMetadata>
             .and_then(serde_json::Value::as_str)
             .map(str::to_string),
         version: value.get("version").and_then(metadata_version_text),
+        description,
+        author,
         dependencies,
-        screenshot: None,
+        screenshot: icon,
     });
+}
+
+fn json_text_value(value: &serde_json::Value) -> Option<String>
+{
+    if let Some(text) = value.as_str()
+    {
+        return Some(text.to_string());
+    }
+    return value
+        .get("text")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
+}
+
+fn json_authors(value: Option<&serde_json::Value>) -> Option<String>
+{
+    let authors: Vec<String> = value
+        .and_then(serde_json::Value::as_array)?
+        .iter()
+        .filter_map(|author| {
+            author
+                .as_str()
+                .map(str::to_string)
+                .or_else(|| author.get("name").and_then(serde_json::Value::as_str).map(str::to_string))
+        })
+        .filter(|author| !author.trim().is_empty())
+        .collect();
+    return if authors.is_empty() {
+        None
+    } else {
+        Some(authors.join(", "))
+    };
 }
 
 fn metadata_version_text(value: &serde_json::Value) -> Option<String>
@@ -371,6 +422,9 @@ fn parse_forge_metadata(text: &str, source: &str, format: &str) -> Option<Packag
     let mut id = None;
     let mut name = None;
     let mut version = None;
+    let mut description = None;
+    let mut authors = None;
+    let mut logo = None;
     let mut current_dependency: Option<BTreeMap<String, String>> = None;
     let mut dependencies_raw: Vec<BTreeMap<String, String>> = Vec::new();
     for raw in text.lines()
@@ -422,6 +476,9 @@ fn parse_forge_metadata(text: &str, source: &str, format: &str) -> Option<Packag
                 "modId" if id.is_none() => id = Some(value),
                 "displayName" if name.is_none() => name = Some(value),
                 "version" if version.is_none() => version = Some(value),
+                "description" if description.is_none() => description = Some(value),
+                "authors" if authors.is_none() => authors = toml_list_text(&value),
+                "logoFile" if logo.is_none() => logo = Some(value),
                 _ => {}
             },
             Section::Dependencies => {
@@ -484,9 +541,33 @@ fn parse_forge_metadata(text: &str, source: &str, format: &str) -> Option<Packag
         id,
         name,
         version,
+        description,
+        author: authors,
         dependencies,
-        screenshot: None,
+        screenshot: logo,
     });
+}
+
+fn toml_list_text(value: &str) -> Option<String>
+{
+    let trimmed = value.trim();
+    if !(trimmed.starts_with('[') && trimmed.ends_with(']'))
+    {
+        let single = unquote_toml(trimmed);
+        return if single.trim().is_empty() { None } else { Some(single) };
+    }
+    let inner = &trimmed[1..trimmed.len().saturating_sub(1)];
+    let items: Vec<String> = inner
+        .split(',')
+        .map(unquote_toml)
+        .map(|item| item.trim().to_string())
+        .filter(|item| !item.is_empty())
+        .collect();
+    return if items.is_empty() {
+        None
+    } else {
+        Some(items.join(", "))
+    };
 }
 
 fn unquote_toml(value: &str) -> String

@@ -108,13 +108,15 @@ impl SanAndreasModUi
             .and_then(|item| item.config.game_compatibility.clone())
             .map(|compatibility| (compatibility.origin, compatibility.confirmed));
         let mut open = true;
-        egui::Window::new(format!("Mod: {id}"))
+        let details_title = self.mod_display(&id).title;
+        egui::Window::new(format!("Mod: {details_title}"))
             .id(egui::Id::new("mod_details_window"))
             .open(&mut open)
             .resizable(true)
             .default_size([MOD_CONFIG_PANEL_HEIGHT, MOD_CONFIG_PANEL_WIDTH])
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
+                    ui.selectable_value(&mut tab, ModDetailsTab::Overview, "Overview");
                     ui.selectable_value(&mut tab, ModDetailsTab::Files, "Files");
                     ui.selectable_value(&mut tab, ModDetailsTab::Conflicts, "Conflicts");
                     ui.selectable_value(&mut tab, ModDetailsTab::Roots, "Install roots");
@@ -236,6 +238,7 @@ impl SanAndreasModUi
                 ui.separator();
                 match tab
                 {
+                    ModDetailsTab::Overview => self.mod_details_overview_tab(ui, &id),
                     ModDetailsTab::Files => self.mod_details_files_tab(ui),
                     ModDetailsTab::Conflicts => self.mod_details_conflicts_tab(ui, &id),
                     ModDetailsTab::Roots => self.mod_details_roots_tab(ui, &id),
@@ -252,6 +255,122 @@ impl SanAndreasModUi
         if !open
         {
             self.mod_info = None;
+        }
+    }
+
+    fn mod_details_overview_tab(&mut self, ui: &mut egui::Ui, id: &str)
+    {
+        let display = self.mod_display(id);
+        let texture = display
+            .thumbnail_path
+            .as_deref()
+            .and_then(|path| self.thumbnails.get_or_load(ui.ctx(), path))
+            .map(|texture| texture.id());
+        ui.horizontal(|ui| {
+            if let Some(texture) = texture
+            {
+                ui.add(egui::Image::new(egui::load::SizedTexture::new(
+                    texture,
+                    egui::vec2(220.0, 150.0),
+                )));
+            }
+            ui.vertical(|ui| {
+                ui.heading(&display.title);
+                if let Some(author) = display.author.as_deref()
+                {
+                    ui.label(format!("by {author}"));
+                }
+                if let Some(version) = display.version.as_deref()
+                {
+                    ui.weak(format!("version {version}"));
+                }
+                if let Some(url) = display.page_url.as_deref()
+                {
+                    if ui.link("Open page").on_hover_text(url).clicked()
+                    {
+                        ui.ctx()
+                            .open_url(egui::OpenUrl::new_tab(url.to_string()));
+                    }
+                }
+                if let Some(summary) = display.summary.as_deref()
+                {
+                    ui.label(summary);
+                }
+            });
+        });
+        ui.horizontal(|ui| {
+            if ui
+                .button("Refresh metadata")
+                .on_hover_text(
+                    "Re-read the package/readme and, for a confirmed Nexus/GitHub source, \
+                     fetch the hosted name, description and picture",
+                )
+                .clicked()
+            {
+                self.refresh_mod_metadata(ui.ctx(), id);
+            }
+            ui.weak(format!("source: {}", display.title_source));
+        });
+        ui.separator();
+        egui::ScrollArea::vertical()
+            .max_height(MOD_CONFIG_PANEL_HEIGHT / 2.0)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                if let Some(description) = display.description.as_deref()
+                {
+                    ui.label(egui::RichText::new(description));
+                }
+                else
+                {
+                    ui.weak(
+                        "No description yet. Refresh metadata to read the package readme or \
+                         fetched hosted page, or add one below.",
+                    );
+                }
+            });
+        ui.separator();
+        let mut name = self
+            .mod_info
+            .as_ref()
+            .map(|details| details.display_name_edit.clone())
+            .unwrap_or_default();
+        let mut summary = self
+            .mod_info
+            .as_ref()
+            .map(|details| details.summary_edit.clone())
+            .unwrap_or_default();
+        let mut description = self
+            .mod_info
+            .as_ref()
+            .map(|details| details.description_edit.clone())
+            .unwrap_or_default();
+        let mut save = false;
+        ui.collapsing("Edit name and description", |ui| {
+            ui.label("Name");
+            ui.add(egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY));
+            ui.label("Summary");
+            ui.add(egui::TextEdit::singleline(&mut summary).desired_width(f32::INFINITY));
+            ui.label("Description");
+            ui.add(
+                egui::TextEdit::multiline(&mut description)
+                    .desired_rows(6)
+                    .desired_width(f32::INFINITY),
+            );
+            if ui.button("Save").clicked()
+            {
+                save = true;
+            }
+            ui.weak("Empty fields fall back to the fetched/local metadata.");
+        });
+        if save
+        {
+            self.set_mod_presentation(id, name.clone(), summary.clone(), description.clone());
+            if let Some(details) = self.mod_info.as_mut()
+            {
+                details.display_name_edit = name;
+                details.summary_edit = summary;
+                details.description_edit = description;
+            }
         }
     }
 

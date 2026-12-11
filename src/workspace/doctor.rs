@@ -193,6 +193,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_bootstrap_install_findings(game_root, &mut report.findings);
     collect_game_compat_findings(game_root, &mut report.findings);
     collect_trash_findings(game_root, &mut report.findings);
+    collect_state_backup_findings(game_root, &mut report.findings);
     collect_save_session_findings(game_root, &mut report.findings);
     // These collectors append directly so they can see (and not repeat) the
     // adapter's findings; recompute the summary so it counts them too.
@@ -785,6 +786,44 @@ fn collect_trash_findings(game_root: &Path, findings: &mut Vec<Finding>)
                 "Run `trash restore {}` to move the recorded paths back",
                 batch.name
             )),
+        });
+    }
+}
+
+/// Incomplete or unreadable control-state snapshots. A corrupt snapshot is not
+/// automatically deleted; the finding names the id so the user can inspect the
+/// evidence or choose another snapshot.
+fn collect_state_backup_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let Ok(backups) = super::state_backup::list_state_backups(
+        super::state_backup::StateBackupTarget::Game(game_root),
+    ) else {
+        return;
+    };
+    for backup in backups
+        .into_iter()
+        .filter(|backup| backup.in_progress || backup.error.is_some())
+        .take(5)
+    {
+        let detail = backup
+            .error
+            .clone()
+            .unwrap_or_else(|| "the snapshot did not finish writing".to_string());
+        findings.push(Finding {
+            id: "state-backup-incomplete".to_string(),
+            severity: Severity::Warning,
+            category: "backup".to_string(),
+            title: "A control-state snapshot is incomplete".to_string(),
+            detail: format!(
+                "state backup `{}` is not restorable: {detail}",
+                backup.id
+            ),
+            evidence: vec![backup.id.clone()],
+            suppressed: false,
+            suggested_fix: Some(
+                "Choose another snapshot with `backup list`, or create a fresh one with `backup create`"
+                    .to_string(),
+            ),
         });
     }
 }

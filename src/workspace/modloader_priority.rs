@@ -33,6 +33,14 @@ pub(crate) fn write_modloader_overrides(
     priorities: &BTreeMap<String, i32>,
 ) -> Result<(), AppError>
 {
+    if let Some(game_root) = state_root.parent()
+    {
+        before_game_state_write(
+            game_root,
+            &format!("modloader-priorities:{profile}"),
+            StateWriteKind::Routine,
+        )?;
+    }
     let path = overrides_path(state_root, profile);
     if let Some(parent) = path.parent()
     {
@@ -215,7 +223,12 @@ pub(crate) fn apply_modloader_priorities(
         limit,
         overrides,
     });
-    write_text_atomic(&path, &updated).with_context(|| format!("write {}", path.display()))?;
+    crate::planning::rewrite_game_file_journaled(
+        game_root,
+        &path,
+        &updated,
+        "modloader-priorities",
+    )?;
     return Ok(());
 }
 fn overrides_path(state_root: &Path, profile: &str) -> PathBuf

@@ -79,6 +79,58 @@ impl SanAndreasModUi
         }
 
         ui.separator();
+        ui.strong("Vortex downloads");
+        ui.label(
+            "Import this game's archives from %APPDATA%\\Vortex\\downloads. Vortex keeps the \
+             archives; the manager analyzes and copies them into its own library, using the \
+             filename's name, version and Nexus id.",
+        );
+        if ui
+            .button("Import Vortex downloads")
+            .on_hover_text("Runs in the background; already-imported archives are skipped")
+            .clicked()
+        {
+            self.import_vortex_downloads_now(ui.ctx());
+        }
+
+        ui.separator();
+        ui.strong("Steam launch prompt");
+        ui.label(
+            "Install a three-choice prompt for every supported Steam game: run without mods, \
+             open the manager, or launch the active profile. Steam must be closed while the \
+             launch options are written; the previous localconfig.vdf is backed up.",
+        );
+        ui.horizontal(|ui| {
+            if ui
+                .button("Install for all Steam games")
+                .on_hover_text(
+                    "Writes the launch option for every supported install Steam knows about",
+                )
+                .clicked()
+            {
+                self.install_steam_launch_prompt();
+            }
+            if ui
+                .button("Check status")
+                .on_hover_text("Show how many supported apps currently point at the prompt")
+                .clicked()
+            {
+                self.check_steam_launch_prompt();
+            }
+            if ui
+                .button("Remove")
+                .on_hover_text("Restore the launch options recorded before installation")
+                .clicked()
+            {
+                self.remove_steam_launch_prompt();
+            }
+        });
+        if let Some(summary) = &self.steam_intercept_summary
+        {
+            ui.weak(summary);
+        }
+
+        ui.separator();
         ui.strong("Variants");
         for variant in &install.variants
         {

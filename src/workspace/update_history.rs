@@ -367,6 +367,41 @@ fn directory_bytes(path: &Path) -> u64
         .sum();
 }
 
+/// Captured version keys still referenced by a retained update batch. Pruning
+/// one of these would make a later batch rollback unavailable.
+fn protected_captured_keys(game_root: &Path, mod_id: &str) -> BTreeSet<String>
+{
+    let mut keys = BTreeSet::new();
+    let batches = state_directory(game_root).join("update").join("batches");
+    let Ok(entries) = fs::read_dir(&batches) else {
+        return keys;
+    };
+    for entry in entries.flatten()
+    {
+        let Ok(text) = fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        let Ok(batch) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        let Some(items) = batch.get("items").and_then(serde_json::Value::as_array) else {
+            continue;
+        };
+        for item in items
+        {
+            if item.get("mod_id").and_then(serde_json::Value::as_str) != Some(mod_id)
+            {
+                continue;
+            }
+            if let Some(key) = item.get("captured_key").and_then(serde_json::Value::as_str)
+            {
+                keys.insert(key.to_string());
+            }
+        }
+    }
+    return keys;
+}
+
 /// Keep the newest `keep` captured versions per mod; older version directories
 /// go to the manager trash (never deleted outright). `dry_run` reports only.
 pub(crate) fn prune_versions(
@@ -450,15 +485,21 @@ pub(crate) fn prune_versions(
                 removed += 1;
             }
         }
-        if index.entries.len() <= keep
+        let protected = protected_captured_keys(game_root, &mod_id);
+        index.entries.sort_by_key(|entry| entry.captured_unix);
+        let removable: Vec<&ModVersionEntry> = index
+            .entries
+            .iter()
+            .filter(|entry| !protected.contains(&entry.key))
+            .collect();
+        let remove_count = removable.len().saturating_sub(keep);
+        if remove_count == 0
         {
             continue;
         }
-        index.entries.sort_by_key(|entry| entry.captured_unix);
-        let remove_count = index.entries.len() - keep;
         if dry_run
         {
-            for entry in index.entries.iter().take(remove_count)
+            for entry in removable.iter().take(remove_count)
             {
                 let directory = versions.join(&entry.key);
                 if directory.exists()
@@ -469,8 +510,7 @@ pub(crate) fn prune_versions(
             }
             continue;
         }
-        let remove_keys: Vec<String> = index
-            .entries
+        let remove_keys: Vec<String> = removable
             .iter()
             .take(remove_count)
             .map(|entry| entry.key.clone())

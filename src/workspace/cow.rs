@@ -171,6 +171,36 @@ fn modified_unix(metadata: &fs::Metadata) -> u64
         .unwrap_or(0);
 }
 
+/// Launch-time entry check: size and mtime are the cheap path; when the mtime
+/// moved but a recorded hash still matches, the file is unchanged.
+///
+/// The manager rewrites some environment files itself (for example when it
+/// re-activates ModLoader), which updates mtimes without changing bytes. A full
+/// hash pass on every launch is too slow for a multi-gigabyte environment, so a
+/// metadata mismatch falls back to the recorded hash instead of refusing the
+/// launch. An entry without a hash (a hardlink to the base install) stays
+/// strict, because hashing the base on every launch is the cost this path
+/// exists to avoid.
+fn fast_entry_matches(path: &Path, entry: &CowEntry, metadata: &fs::Metadata) -> bool
+{
+    if metadata.len() != entry.bytes
+    {
+        return false;
+    }
+    if modified_unix(metadata) == entry.modified_unix
+    {
+        return true;
+    }
+    let Some(expected) = entry.sha256.as_deref() else {
+        return false;
+    };
+    return match sha256_file(path)
+    {
+        Ok(actual) => actual == expected,
+        Err(_) => false,
+    };
+}
+
 #[cfg(windows)]
 #[repr(C)]
 struct ByHandleFileInformation
@@ -531,11 +561,18 @@ fn activate_environment_modloader(
 ) -> Result<Option<CowEntry>, AppError>
 {
     let ini = root.join("modloader").join("modloader.ini");
-    if !ini.is_file()
+    // A clean base has no ModLoader directory at all. The profile overlay can
+    // bring the loader and its folders, so render the profile into a fresh ini
+    // instead of silently leaving ModLoader on its Default profile (which would
+    // ignore the manager's per-folder disable/priority decisions).
+    let text = if ini.is_file()
     {
-        return Ok(None);
+        read_capped(&ini, MAX_CONTROL_FILE_BYTES)?
     }
-    let text = read_capped(&ini, MAX_CONTROL_FILE_BYTES)?;
+    else
+    {
+        String::new()
+    };
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{}.json", safe_name(profile_name)));
@@ -554,11 +591,17 @@ fn activate_environment_modloader(
                         .collect()
                 })
                 .unwrap_or_default();
+            let folder_overrides = super::modloader_priority::read_modloader_overrides(
+                &state_directory(game_root),
+                profile_name,
+            );
             render_profile_modloader_ini(
                 &text,
                 profile_name,
                 &profile.mods,
+                &folder_overrides,
                 &ignore_files,
+                &root.join("modloader"),
             )?
         }
         Err(_) => None,
@@ -568,6 +611,10 @@ fn activate_environment_modloader(
         Some(rendered) => rendered,
         None => force_default_profile(&text),
     };
+    if let Some(parent) = ini.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
     write_text_atomic(&ini, &result)?;
     let metadata = fs::metadata(&ini)
         .with_context(|| format!("read metadata {}", ini.display()))?;
@@ -580,6 +627,52 @@ fn activate_environment_modloader(
         sha256: Some(sha256_file(&ini)?),
         mod_id: None,
     }));
+}
+
+/// Re-render the environment's ModLoader profile and record the new
+/// `modloader.ini` identity in the manifest.
+///
+/// A profile's disabled/priority set can change without any game content
+/// changing, and rebuilding a multi-gigabyte environment to rewrite one ini is
+/// wasteful. The environment must already exist; only the manager-owned runtime
+/// file and its manifest entry are replaced.
+pub(crate) fn refresh_environment_modloader(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CowEntry, AppError>
+{
+    let _lock = acquire_run_lock(game_root)?;
+    let root = environment_root(game_root, profile_name);
+    if !root.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "environment for `{profile_name}` is not built"
+        )));
+    }
+    let entry = activate_environment_modloader(&root, game_root, profile_name)?.ok_or_else(
+        || AppError::Tool("could not render the ModLoader profile".to_string()),
+    )?;
+    let mut manifest = read_manifest(game_root, profile_name)?.ok_or_else(|| {
+        AppError::Usage(format!(
+            "environment manifest is missing for `{profile_name}`"
+        ))
+    })?;
+    manifest.overlay.retain(|existing| existing.path != entry.path);
+    manifest.overlay.push(entry.clone());
+    finalize_stats(&mut manifest);
+    manifest.recipe_sha256 = recipe_digest(
+        manifest.profile_hash.as_deref(),
+        manifest.game_version.as_deref(),
+        &manifest.base,
+        &manifest.overlay,
+    );
+    let text = serde_json::to_string_pretty(&manifest)
+        .map_err(|err| AppError::Tool(format!("serialize environment manifest: {err}")))?;
+    write_text_atomic(
+        &manifest_path(game_root, profile_name),
+        &format!("{text}\n"),
+    )?;
+    return Ok(entry);
 }
 
 fn base_entry(
@@ -689,6 +782,22 @@ pub(crate) fn build_environment_with_progress(
 }
 
 pub(crate) fn build_environment_with_options_and_progress(
+    game_root: &Path,
+    profile_name: &str,
+    options: CowBuildOptions,
+    progress: Option<&dyn Fn(CowBuildProgress)>,
+) -> Result<CowBuildReport, AppError>
+{
+    let _lock = acquire_run_lock(game_root)?;
+    return build_environment_with_options_and_progress_locked(
+        game_root,
+        profile_name,
+        options,
+        progress,
+    );
+}
+
+fn build_environment_with_options_and_progress_locked(
     game_root: &Path,
     profile_name: &str,
     options: CowBuildOptions,
@@ -1173,12 +1282,13 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
     progress: Option<&dyn Fn(CowBuildProgress)>,
 ) -> Result<CowBuildReport, AppError>
 {
+    let _lock = acquire_run_lock(game_root)?;
     let deployments = deployment_directory(game_root, profile_name);
     if deployments.exists()
     {
         super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
     }
-    return build_environment_with_options_and_progress(
+    return build_environment_with_options_and_progress_locked(
         game_root,
         profile_name,
         options,
@@ -1192,6 +1302,7 @@ pub(crate) fn delete_environment(
     profile_name: &str,
 ) -> Result<bool, AppError>
 {
+    let _lock = acquire_run_lock(game_root)?;
     let deployments = deployment_directory(game_root, profile_name);
     if !deployments.exists()
     {
@@ -1222,6 +1333,26 @@ pub(crate) fn verify_environment(
     profile_name: &str,
 ) -> Result<CowVerifyReport, AppError>
 {
+    return verify_environment_with(game_root, profile_name, true);
+}
+
+/// Launch-time verification checks existence, size and mtime without re-reading
+/// every byte. A full `environment verify` remains the explicit deep check; an
+/// 18 GB environment otherwise spends minutes hashing before the game appears.
+pub(crate) fn verify_environment_fast(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CowVerifyReport, AppError>
+{
+    return verify_environment_with(game_root, profile_name, false);
+}
+
+fn verify_environment_with(
+    game_root: &Path,
+    profile_name: &str,
+    full_hash: bool,
+) -> Result<CowVerifyReport, AppError>
+{
     let root = environment_root(game_root, profile_name);
     let mut report = CowVerifyReport {
         profile: profile_name.to_string(),
@@ -1242,9 +1373,27 @@ pub(crate) fn verify_environment(
     };
     report.recipe_sha256 = manifest.recipe_sha256.clone();
     report.game_version = manifest.game_version.clone();
+    // Overlay entries are recorded in load order, so the last entry for a path
+    // is the one that landed. Earlier providers lost the conflict; verifying
+    // their hashes against the winner reports a permanent false mismatch. An
+    // overlay also retires the base entry for the same path.
+    let winners: std::collections::BTreeMap<&str, &CowEntry> = manifest
+        .overlay
+        .iter()
+        .filter(|entry| entry.kind == "overlay")
+        .map(|entry| (entry.path.as_str(), entry))
+        .collect();
     for entry in &manifest.base
     {
+        if winners.contains_key(entry.path.as_str())
+        {
+            continue;
+        }
         if entry.kind != "link" && entry.kind != "copy" && entry.kind != "clone"
+        {
+            continue;
+        }
+        if is_volatile_environment_file(&entry.path)
         {
             continue;
         }
@@ -1265,7 +1414,8 @@ pub(crate) fn verify_environment(
         // Copies carry a strong hash; a hash mismatch catches an in-place edit
         // even when size and mtime were preserved. Linked files necessarily
         // fall back to size/mtime/link-count (hashing the base is too costly).
-        if let Some(expected) = entry.sha256.as_deref()
+        if full_hash
+            && let Some(expected) = entry.sha256.as_deref()
         {
             match sha256_file(&path)
             {
@@ -1279,8 +1429,13 @@ pub(crate) fn verify_environment(
                 }
                 Ok(_) => {}
             }
+            if metadata.len() != entry.bytes
+            {
+                report.changed.push(entry.path.clone());
+                continue;
+            }
         }
-        if metadata.len() != entry.bytes || modified_unix(&metadata) != entry.modified_unix
+        else if !fast_entry_matches(&path, entry, &metadata)
         {
             report.changed.push(entry.path.clone());
             continue;
@@ -1295,9 +1450,9 @@ pub(crate) fn verify_environment(
             }
         }
     }
-    for entry in &manifest.overlay
+    for entry in winners.values()
     {
-        if entry.kind != "overlay"
+        if is_volatile_environment_file(&entry.path)
         {
             continue;
         }
@@ -1307,13 +1462,24 @@ pub(crate) fn verify_environment(
             report.missing.push(entry.path.clone());
             continue;
         }
-        match (entry.sha256.as_deref(), sha256_file(&path))
+        if full_hash
         {
-            (Some(expected), Ok(actual)) if expected != actual => {
-                report.changed.push(entry.path.clone());
+            match (entry.sha256.as_deref(), sha256_file(&path))
+            {
+                (Some(expected), Ok(actual)) if expected != actual => {
+                    report.changed.push(entry.path.clone());
+                }
+                (Some(_), Err(_)) => report.changed.push(entry.path.clone()),
+                _ => {}
             }
-            (Some(_), Err(_)) => report.changed.push(entry.path.clone()),
-            _ => {}
+        }
+        else
+        {
+            match fs::metadata(&path)
+            {
+                Ok(metadata) if fast_entry_matches(&path, entry, &metadata) => {}
+                _ => report.changed.push(entry.path.clone()),
+            }
         }
     }
     // Inventory unexpected files, so an injected DLL/ASI cannot disappear from
@@ -1404,7 +1570,7 @@ pub(crate) fn launch_environment_with_pid_hook(
             "environment for `{profile_name}` is stale: {reason} since it was built; rebuild it before launching"
         )));
     }
-    let verify = verify_environment(game_root, profile_name)?;
+    let verify = verify_environment_fast(game_root, profile_name)?;
     if !verify.ok
     {
         return Err(AppError::Usage(format!(
@@ -1488,6 +1654,22 @@ fn is_unsafe_runtime_file(path: &str) -> bool
             | "drv"
             | "msi"
     );
+}
+
+/// Files the game itself rewrites during a normal session. A launch appends to
+/// logs and writes crash dumps, so hashing those entries would make every
+/// successfully played environment fail the next verification. They are still
+/// inventoried as unexpected content when present; only their bytes are not
+/// an invariant.
+fn is_volatile_environment_file(path: &str) -> bool
+{
+    let name = path
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(path)
+        .to_ascii_lowercase();
+    let extension = name.rsplit('.').next().unwrap_or("");
+    return matches!(extension, "log" | "dmp");
 }
 
 /// Identify the installed game version for the environment manifest. Only a
@@ -1784,6 +1966,63 @@ mod tests
     }
 
     #[test]
+    fn verify_uses_the_winning_overlay_and_retires_shadowed_base_entries()
+    {
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        let mut manifest = read_manifest(&root, "p")
+            .expect("read manifest")
+            .expect("manifest");
+        let winner = manifest
+            .overlay
+            .iter()
+            .find(|entry| entry.path == "data/mod.dat")
+            .expect("winner entry")
+            .clone();
+        let mut loser = winner.clone();
+        loser.sha256 = Some("sha256:deadbeef".to_string());
+        loser.mod_id = Some("lost-provider".to_string());
+        // Record the losing provider ahead of the winner, as build order does.
+        manifest.overlay.insert(0, loser);
+        // A base file with the same target was replaced by the overlay; its
+        // original identity must not be verified against the winner either.
+        manifest.base.push(CowEntry {
+            path: "data/mod.dat".to_string(),
+            kind: "copy".to_string(),
+            bytes: 1,
+            modified_unix: 1,
+            nlink: None,
+            sha256: Some("sha256:deadbeef".to_string()),
+            mod_id: None,
+        });
+        fs::write(
+            manifest_path(&root, "p"),
+            serde_json::to_string_pretty(&manifest).expect("serialize manifest"),
+        )
+        .expect("write manifest");
+        let verify = verify_environment(&root, "p").expect("verify");
+        assert!(verify.ok, "changed: {:?}", verify.changed);
+        assert!(verify.changed.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn verify_ignores_logs_and_crash_dumps_the_game_writes()
+    {
+        let root = fixture();
+        fs::write(root.join("game.log"), b"first session").expect("write base log");
+        fs::write(root.join("crash.dmp"), b"first dump").expect("write base dump");
+        build_environment(&root, "p").expect("build");
+        let env = environment_root(&root, "p");
+        fs::write(env.join("game.log"), b"second session").expect("append log");
+        fs::write(env.join("crash.dmp"), b"second dump").expect("replace dump");
+        let verify = verify_environment(&root, "p").expect("verify");
+        assert!(verify.ok, "changed: {:?}", verify.changed);
+        assert!(verify.changed.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn unexpected_executable_content_blocks_verification()
     {
         let root = fixture();
@@ -2014,6 +2253,44 @@ mod tests
             .expect("tamper");
         let error = launch_environment(&root, "p", false).expect_err("tampered launch");
         assert!(format!("{error}").contains("does not verify"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn fast_verification_accepts_a_touched_but_unchanged_environment()
+    {
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        let path = environment_root(&root, "p").join("data").join("mod.dat");
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .expect("open overlay");
+        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5))
+            .expect("touch overlay");
+        let report = verify_environment_fast(&root, "p").expect("fast verify");
+        assert!(report.ok, "changed: {:?}", report.changed);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn fast_verification_hashes_a_same_size_change_when_the_mtime_moved()
+    {
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        let path = environment_root(&root, "p").join("data").join("mod.dat");
+        let mut tampered = fs::read(&path).expect("read overlay");
+        tampered[0] ^= 0xff;
+        fs::write(&path, &tampered).expect("tamper same size");
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .expect("open overlay");
+        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5))
+            .expect("touch overlay");
+        let report = verify_environment_fast(&root, "p").expect("fast verify");
+        assert!(!report.ok);
+        assert!(report.changed.iter().any(|entry| entry == "data/mod.dat"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

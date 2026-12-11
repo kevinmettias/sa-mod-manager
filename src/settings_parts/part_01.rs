@@ -45,6 +45,16 @@ pub(crate) struct Settings
     /// Recover an interrupted managed save session when the UI starts. Off by
     /// default because it rewrites live saves (after capturing progress).
     save_auto_recover: bool,
+    /// When automatic control-state snapshots are taken: `every-write`
+    /// (default), `destructive-only`, or `off`.
+    state_backup_mode: String,
+    /// How many control-state snapshots to retain per scope.
+    state_backup_keep: usize,
+    /// Allow managed launches whose save root appears cloud-synced.
+    allow_cloud_saves: bool,
+    /// Fetch hosted names, descriptions and pictures on import for sources the
+    /// owner has already confirmed.
+    hosted_metadata_on_import: bool,
     /// Expected SHA-256 of the optional VFS provider DLL. When set, the manager
     /// refuses to load a provider whose hash differs.
     vfs_provider_sha256: Option<String>,
@@ -70,6 +80,10 @@ const DEFAULT_PENDING_RUN_WATCH_SECS: u64 = 2;
 const DEFAULT_MODLOADER_ORDER_PREFIX: u32 = 100;
 /// How many timestamped save snapshots to retain by default.
 const DEFAULT_SAVE_RETENTION: usize = 10;
+/// Default automatic control-state snapshot cadence.
+const DEFAULT_STATE_BACKUP_MODE: &str = "every-write";
+/// Default number of control-state snapshots retained per scope.
+const DEFAULT_STATE_BACKUP_KEEP: usize = 40;
 
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
 /// A `--config <path>` supplied on the command line. Set once at startup, before
@@ -204,6 +218,30 @@ pub(crate) fn update_stop_on_error() -> bool
 pub(crate) fn save_auto_recover() -> bool
 {
     return settings().save_auto_recover;
+}
+
+pub(crate) fn state_backup_mode() -> &'static str
+{
+    return settings().state_backup_mode.as_str();
+}
+
+pub(crate) fn state_backup_keep() -> usize
+{
+    return settings().state_backup_keep;
+}
+
+pub(crate) fn allow_cloud_saves() -> bool
+{
+    return settings().allow_cloud_saves;
+}
+
+/// Whether an import should enrich a confirmed hosted source with its name,
+/// description and picture. `SA_MOD_MANAGER_NO_METADATA_FETCH=1` disables it
+/// for tests and offline use.
+pub(crate) fn hosted_metadata_on_import() -> bool
+{
+    return settings().hosted_metadata_on_import
+        && std::env::var_os("SA_MOD_MANAGER_NO_METADATA_FETCH").is_none();
 }
 
 /// The pinned SHA-256 of the VFS provider DLL, normalized as `sha256:<hex>`.
@@ -402,6 +440,10 @@ pub(crate) fn config_summary() -> serde_json::Value
         "update_check_interval_minutes": settings.update_check_interval_minutes,
         "update_stop_on_error": settings.update_stop_on_error,
         "save_auto_recover": settings.save_auto_recover,
+        "state_backup_mode": settings.state_backup_mode,
+        "state_backup_keep": settings.state_backup_keep,
+        "allow_cloud_saves": settings.allow_cloud_saves,
+        "hosted_metadata_on_import": settings.hosted_metadata_on_import,
         "vfs_provider_sha256": settings.vfs_provider_sha256,
         "save_policy": {
             "mode": settings.save_backup_mode.label(),
@@ -484,6 +526,7 @@ pub(crate) fn update_user_config(
     updates: serde_json::Value,
 ) -> Result<PathBuf, AppError>
 {
+    before_global_state_write("user-config", StateWriteKind::Routine)?;
     let path = config_file_path().ok_or_else(|| {
         AppError::Usage("no user config path is available".to_string())
     })?;
@@ -534,10 +577,18 @@ fn merge_config_object(
 
 /// Write a documented example config to the resolved path, via serde so the file
 /// round-trips exactly with the reader. Returns the path written.
-pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
+pub(crate) fn write_example_config(force: bool) -> Result<PathBuf, AppError>
 {
     let path = config_file_path()
         .ok_or_else(|| AppError::Usage("could not determine a config file location".to_string()))?;
+    if path.exists() && !force
+    {
+        return Err(AppError::Usage(format!(
+            "config already exists at {}; re-run with --force to replace it",
+            path.display()
+        )));
+    }
+    before_global_state_write("config-init", StateWriteKind::Destructive)?;
     if let Some(parent) = path.parent()
     {
         fs::create_dir_all(parent)?;
@@ -580,6 +631,10 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
         update_check_interval_minutes: Some(0),
         update_stop_on_error: Some(false),
         save_auto_recover: Some(false),
+        state_backup_mode: Some(DEFAULT_STATE_BACKUP_MODE.to_string()),
+        state_backup_keep: Some(DEFAULT_STATE_BACKUP_KEEP),
+        allow_cloud_saves: Some(false),
+        hosted_metadata_on_import: Some(true),
         vfs_provider_sha256: None,
     };
     let text = serde_json::to_string_pretty(&example)
@@ -749,6 +804,14 @@ struct SettingsFile
     update_stop_on_error: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     save_auto_recover: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    state_backup_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    state_backup_keep: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    allow_cloud_saves: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hosted_metadata_on_import: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     vfs_provider_sha256: Option<String>,
 }

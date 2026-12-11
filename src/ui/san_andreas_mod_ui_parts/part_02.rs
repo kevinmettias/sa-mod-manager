@@ -78,6 +78,7 @@ impl SanAndreasModUi
                 mod_user_category: None,
             },
             last_error: None,
+            steam_intercept_summary: None,
             pending_confirm: None,
             pending_update_plan: None,
             pending_update_title: String::new(),
@@ -104,6 +105,7 @@ impl SanAndreasModUi
             managed_launch: None,
             vfs_launch: None,
             vfs_accept_writes: false,
+            allow_cloud: false,
             last_managed_launch: None,
             save_sessions: Vec::new(),
             save_sets: Vec::new(),
@@ -152,7 +154,15 @@ impl SanAndreasModUi
             trash_batches: Vec::new(),
             trash_checked: false,
             force_trash_restore: false,
+            state_backups: Vec::new(),
+            state_backups_checked: false,
+            state_backup_selected: String::new(),
             mod_meta: BTreeMap::new(),
+            display_records: BTreeMap::new(),
+            thumbnails: ThumbnailCache::default(),
+            profile_title_edit: String::new(),
+            profile_description_edit: String::new(),
+            profile_display_loaded_for: String::new(),
             modloader_overrides: BTreeMap::new(),
             separators: Vec::new(),
             collapsed_separators: BTreeSet::new(),
@@ -291,6 +301,20 @@ impl SanAndreasModUi
         // the profile state so an external create/branch shows up.
         self.save_sets = list_save_sets(&self.game_root()).unwrap_or_default();
         self.mod_meta = read_mod_meta(&state_directory(&self.game_root()));
+        self.display_records = read_display_meta(&state_directory(&self.game_root()));
+        self.thumbnails.retain_existing();
+        if self.profile_display_loaded_for != self.selected_profile
+        {
+            let display = self
+                .state
+                .profile_displays
+                .get(&self.selected_profile)
+                .cloned()
+                .unwrap_or_default();
+            self.profile_title_edit = display.title.unwrap_or_default();
+            self.profile_description_edit = display.description.unwrap_or_default();
+            self.profile_display_loaded_for = self.selected_profile.clone();
+        }
         self.separators =
             read_separators(&state_directory(&self.game_root()), &self.selected_profile);
         self.modloader_overrides =
@@ -420,6 +444,42 @@ impl SanAndreasModUi
             TaskResult::EnvironmentLaunched(result) => {
                 self.apply_environment_launched(result)
             }
+            TaskResult::DisplayRefreshed(result) => match result
+            {
+                Ok(report) => {
+                    if let Err(err) = self.reload_state()
+                    {
+                        self.record_error(err);
+                    }
+                    else
+                    {
+                        self.status = format!(
+                            "metadata: {} refreshed, {} skipped, {} error(s)",
+                            report.refreshed.len(),
+                            report.skipped.len(),
+                            report.errors.len()
+                        );
+                    }
+                }
+                Err(err) => self.record_error(err),
+            },
+            TaskResult::VortexImported(result) => match result
+            {
+                Ok(report) => {
+                    if let Err(err) = self.reload_state()
+                    {
+                        self.record_error(err);
+                    }
+                    else
+                    {
+                        self.status = format!(
+                            "Vortex: {} imported, {} skipped, {} failed",
+                            report.imported, report.skipped, report.failed
+                        );
+                    }
+                }
+                Err(err) => self.record_error(err),
+            },
         }
     }
 
@@ -452,6 +512,7 @@ impl SanAndreasModUi
             ConfirmAction::CleanFinishedRuns => self.cleanup_stale_pending_runs(),
             ConfirmAction::DeleteProfile(name) => self.delete_selected_profile(&name),
             ConfirmAction::RestoreTrash(name) => self.restore_trash_batch(&name),
+            ConfirmAction::RestoreStateBackup(id) => self.restore_state_backup_now(&id),
             ConfirmAction::EmptyTrash => self.empty_trash_now(),
             ConfirmAction::RecoverInstall => self.recover_install_now(),
             ConfirmAction::RollbackMod { mod_id, key } => {

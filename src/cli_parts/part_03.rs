@@ -4,8 +4,8 @@
 /// no second table to keep in sync.
 const COMMAND_USAGE_LINES: &[&str] = &[
     "  ui [game-root]                   Open the desktop manager UI",
-    "  config-init                      Write an example user config (paths, detection rules, readme thresholds, watch interval, modloader prefix)",
-    "  config show [--json]             Show the effective config, game root and its source",
+    "  config-init [--force]           Write an example user config; refuses to replace an existing one without --force",
+    "  config show|set <key> <value> [--json]   Show the effective config or persist one top-level key (for example `config set allow_cloud_saves true`)",
     "  game [game-root]                 Inspect installed GTA SA mod infrastructure",
     "  doctor [--json] [--strict] [--show-suppressed] [--fix] [--game]  Diagnose the installed game and manager state; --fix applies safe journaled fixes",
     "  gc [--keep N] [--max-bytes 20gb] [--max-age-days N] [--permanent] [--dry-run] [--json]   Prune old runs; trashed state is restorable",
@@ -15,6 +15,9 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  wrap export <mod-id> [--output path]   Package an imported mod as a .wrap with its install roots",
     "  mod list [--json]                List imported mods, shapes, reviews and profile membership",
     "  mod info <id> [--json]           Show one imported mod's config, roots and import size",
+    "  vortex status|list|import [--game path] [--vortex-game ID] [--match TEXT] [--extensions] [--dry-run] [--no-metadata] [--json]   List Vortex downloads and import their archives, using the filename's name/version/Nexus id",
+    "  mod display show <id>|set <id>|backfill [--network] [--json]   Show, override or backfill hosted/local names, summaries, descriptions and thumbnails",
+    "  mod refresh-metadata <id>|--all [--no-network] [--force] [--json]   Refresh presentation metadata from the package/readme and confirmed hosted sources",
     "  mod version <id> [--set VERSION] [--scheme numeric|semver|calver|build-id|manual|unknown] [--json]   Show or set the release version used by update checks",
     "  mod versions <id> [--json]       List captured rollback versions",
     "  mod rollback <id> [--to key] [--yes] [--json]   Restore a captured version (captures the current one first)",
@@ -46,8 +49,11 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  environment verify <profile> [--recipe <sha256>] [--json]  Check the environment against its manifest; --recipe also requires a matching recipe digest",
     "  environment launch <profile> [--shared|--save-set <set>|--new-save-set <set> [--from-live|--from-empty|--from-set <set> [--revision <id>]]] [--save-root <path>]... [--no-wait] [--accept-live] [--allow-cloud] [--json]   Launch the isolated environment; by default the bound set or the first-use vault is managed transactionally (--shared disables managed saves)",
     "  environment rebuild <profile> [--copy|--clone|--hardlink] [--hash-links] [--json]  Rebuild the isolated environment (previous one goes to trash; --hardlink opts into shared storage)",
+    "  environment refresh <profile> [--json]   Re-render the environment's ModLoader profile (disable/priority changes) without rebuilding content",
     "  environment delete <profile> --yes [--json]   Move the environment to trash",
     "  environment mode <profile> [native|environment|vfs] [--json]   Show or set how the profile launches",
+    "  launch-active [--game path] [--dry-run] [--json]   Launch the active profile through its deployment mode (environment, native journaled run, or VFS); used by the Steam launch shim",
+    "  backup create|list|verify <id>|restore <id>|prune [--game path] [--global] [--orphans] [--reason text] [--keep N] [--yes] [--json]   Verified control-state snapshots (profiles, mod configs, settings, registries); restore requires --yes; prune --orphans removes stores for missing game roots",
     "  vfs status [--json]              Report whether the optional USVFS provider is installed, ABI-compatible and capable of mounting/launching",
     "  vfs plan [profile] [--json] [--game]   Show the overlay mount plan a VFS provider would receive (no mounting)",
     "  vfs probe [--json] [--game]      End-to-end check: mount a disposable directory and have cmd.exe read a virtual file",
@@ -77,6 +83,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  bootstrap-status [--json] [--game]   Show recorded bootstrap installs and whether their files are unchanged, changed or missing",
     "  games [--json] [--roots a;b] [--register] [--forget id]   Discover supported game installs and variants (no --roots scans the last-used and registered install folders); --forget drops a registered instance",
     "  steam status|libraries|workshop <app-id|instance> [--library dir] [--json]   Read Steam app manifests, library folders and installed workshop items (read-only; libraries marks supported installs as registered or not)",
+    "  steam intercept install|status|remove|restore-backup [--all|--game path]... [--account id] [--yes] [--dry-run] [--replace] [--json]   Install, remove or restore the three-choice Steam launch prompt for every supported Steam install; changes require Steam to be closed and back up localconfig.vdf",
     "  support-bundle --output <folder> [--json]   Write state, doctor, environment, Steam/Special K facts and the log tail for diagnosis (read-only)",
     "  sk status|logs [--root dir] [--json]   Read Special K's blacklist, whitelist, game profiles and per-game logs (read-only)",
     "  deps [--json] [--write-catalog <path>] [--declared [--profile name] [--satisfy]]   Report dependencies; --declared shows package-metadata requirements for a profile and --satisfy enables imported providers; --write-catalog writes a fill-in catalog template",
@@ -139,6 +146,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-use <name> [--game path] Set the active profile",
     "  profile-copy <src> <dest>        Copy a profile to a new name",
     "  profile-rename <old> <new>       Rename a profile",
+    "  profile-display <profile> [--title TEXT] [--description TEXT] [--clear] [--json]   Show or set the profile's display title and description",
     "  profile-delete <name>            Delete a profile",
     "  profile-args [--game p] <name> ..  Set profile launch arguments",
     "  profile-root <name> <mod> <src> on|off  Toggle a mod's install root for a profile",
@@ -187,7 +195,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  cleanup-run <journal> [--keep-ini] [--game]   Remove temporary materialized files",
     "  extract-stage <package> [options] Extract package into managed staging only",
     "  rollback <journal> [--game path] Restore a recorded install transaction",
-    "  recover [game-root]              Roll back an interrupted permanent install",
+    "  recover [game-root]              Recover an interrupted permanent install and interrupted managed save sessions",
 ];
 
 fn print_command_usage()

@@ -62,7 +62,7 @@ jobs:
         shell: pwsh
         run: |
           $zip = "sa-mod-manager-$env:GITHUB_REF_NAME-windows-x64.zip"
-          Compress-Archive -Path target/release/sa-mod-manager.exe, README.md, docs -DestinationPath $zip
+          Compress-Archive -Path target/release/sa-mod-manager.exe, target/release/sa-mod-manager-shim.exe, README.md, docs -DestinationPath $zip
 
       - name: Publish GitHub release
         shell: pwsh

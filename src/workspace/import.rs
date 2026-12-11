@@ -406,6 +406,10 @@ fn import_package_with_options_as_inner(
 
     write_import_manifest(package, &library_root, &report, &plan, &source_root)?;
     write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
+    if let Err(err) = record_import_display(&options.game_root, &package_id)
+    {
+        log_warn!("display metadata not saved for {package_id}: {err}");
+    }
     if let Err(err) =
         super::game_compat::apply_readme_compat_heuristic(&options.game_root, &package_id, &source_root)
     {
@@ -418,6 +422,34 @@ fn import_package_with_options_as_inner(
     {
         crate::progressln!(
             "manual steps: {manual_steps} file(s) need an external tool; see `mod info {package_id}`"
+        );
+    }
+    return Ok(());
+}
+
+/// Record the local, readable presentation for a freshly imported mod, then
+/// enrich it from an already-confirmed hosted source. Hosted failures are
+/// warnings and never turn a successful import into a failure.
+fn record_import_display(game_root: &Path, mod_id: &str) -> Result<(), AppError>
+{
+    let state_root = state_directory(game_root);
+    let config_path = state_root.join("mods").join(mod_id).join("mod.json");
+    let config = read_mod_config_json(&config_path)?;
+    let mut records = read_display_meta(&state_root);
+    let record = super::display_meta::local_record(&state_root, &config, records.get(mod_id));
+    records.insert(mod_id.to_string(), record);
+    write_display_meta(&state_root, &records)?;
+    if crate::settings::hosted_metadata_on_import()
+    {
+        let ids = vec![mod_id.to_string()];
+        let _ = refresh_display_metadata(
+            game_root,
+            Some(&ids),
+            DisplayRefreshOptions {
+                network: true,
+                require_confirmed: true,
+                force: false,
+            },
         );
     }
     return Ok(());

@@ -93,7 +93,7 @@ impl UiPreferences
         }
         if let Ok(text) = serde_json::to_string_pretty(self)
         {
-            if let Err(err) = fs::write(&path, format!("{text}\n"))
+            if let Err(err) = write_text_atomic(&path, &format!("{text}\n"))
             {
                 log_warn!("could not save UI preferences {}: {err}", path.display());
             }

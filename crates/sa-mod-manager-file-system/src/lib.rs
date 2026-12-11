@@ -10,6 +10,52 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// Windows file APIs stop at `MAX_PATH` unless the path carries the
+/// extended-length prefix. Game environments nest mod payloads several
+/// directories deep, so an ordinary 250-character destination plus the
+/// staging suffix fails even though the file name itself is legal. Prefixing
+/// absolute paths here keeps every atomic write inside the same namespace.
+#[cfg(windows)]
+fn extended_path(path: &Path) -> PathBuf
+{
+    use std::ffi::OsString;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+
+    // Verbatim paths bypass Win32 separator normalization, so a path that
+    // arrived with forward slashes must be normalized before prefixing.
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .map(|unit| if unit == b'/' as u16 { b'\\' as u16 } else { unit })
+        .collect();
+    if wide.starts_with(&[b'\\' as u16, b'\\' as u16, b'?' as u16, b'\\' as u16])
+    {
+        return PathBuf::from(OsString::from_wide(&wide));
+    }
+    if wide.starts_with(&[b'\\' as u16, b'\\' as u16])
+    {
+        let mut name = OsString::from("\\\\?\\UNC\\");
+        name.push(OsString::from_wide(&wide[2..]));
+        return PathBuf::from(name);
+    }
+    let absolute_drive = wide.len() >= 3
+        && wide[1] == b':' as u16
+        && (wide[2] == b'\\' as u16 || wide[2] == b'/' as u16);
+    if absolute_drive
+    {
+        let mut name = OsString::from("\\\\?\\");
+        name.push(OsString::from_wide(&wide));
+        return PathBuf::from(name);
+    }
+    return path.to_path_buf();
+}
+
+#[cfg(not(windows))]
+fn extended_path(path: &Path) -> PathBuf
+{
+    return path.to_path_buf();
+}
+
 static STAGING_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Write `text` to `path` atomically.
@@ -23,9 +69,10 @@ pub fn write_text_atomic(path: &Path, text: &str) -> io::Result<()>
 /// they were read in.
 pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> io::Result<()>
 {
-    let parent = parent_directory(path);
+    let path = extended_path(path);
+    let parent = parent_directory(&path);
     fs::create_dir_all(parent)?;
-    let staging = staging_sibling(path);
+    let staging = staging_sibling(&path);
     let written = (|| -> io::Result<()> {
         let mut file = fs::File::create(&staging).map_err(|err| {
             io::Error::new(
@@ -43,7 +90,7 @@ pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> io::Result<()>
         let _ = fs::remove_file(&staging);
         return Err(err);
     }
-    return replace_staging(&staging, path);
+    return replace_staging(&staging, &path);
 }
 
 /// Copy `source` over `destination` through a sibling staging file, fsync, then
@@ -51,15 +98,17 @@ pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> io::Result<()>
 /// machine dies mid-copy.
 pub fn copy_file_atomic(source: &Path, destination: &Path) -> io::Result<()>
 {
-    let parent = parent_directory(destination);
+    let source = extended_path(source);
+    let destination = extended_path(destination);
+    let parent = parent_directory(&destination);
     fs::create_dir_all(parent)?;
-    let staging = staging_sibling(destination);
-    if let Err(err) = copy_and_sync(source, &staging)
+    let staging = staging_sibling(&destination);
+    if let Err(err) = copy_and_sync(&source, &staging)
     {
         let _ = fs::remove_file(&staging);
         return Err(err);
     }
-    return replace_staging(&staging, destination);
+    return replace_staging(&staging, &destination);
 }
 
 fn copy_and_sync(source: &Path, staging: &Path) -> io::Result<()>
@@ -270,5 +319,42 @@ mod tests
             .collect();
         assert!(leftovers.is_empty(), "no staging file should remain");
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn atomic_writes_clear_max_path_when_the_staging_suffix_does_not()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-long-path-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or_default()
+        ));
+        // Keep the directory itself under MAX_PATH so the fixture can be
+        // created normally; the destination plus the staging suffix crosses it.
+        let filename = "config-file.ini";
+        let root_len = root.as_os_str().len();
+        let directory_len = 245 - 1 - filename.len();
+        let padding = directory_len.saturating_sub(root_len + 1);
+        let directory = root.join("d".repeat(padding));
+        fs::create_dir_all(&directory).expect("create long fixture directory");
+        let destination = directory.join(filename);
+        assert!(
+            destination.as_os_str().len() < 260,
+            "the destination is a legal path length"
+        );
+        write_text_atomic(&destination, "first").expect("write a long destination");
+        assert_eq!(
+            fs::read_to_string(&destination).expect("read back"),
+            "first"
+        );
+        let source = root.join("source.bin");
+        fs::write(&source, b"second").expect("write source");
+        copy_file_atomic(&source, &destination).expect("copy to a long destination");
+        assert_eq!(fs::read(&destination).expect("read back"), b"second");
+        let _ = fs::remove_dir_all(extended_path(&root));
     }
 }

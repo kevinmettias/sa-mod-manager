@@ -56,12 +56,40 @@ cargo run -- mod remove <mod-id> --yes
 # Library inspection and portable packaging
 cargo run -- mod list
 cargo run -- mod info <mod-id>
+cargo run -- mod display show <mod-id>
+cargo run -- mod display set <mod-id> --name "Hosted Name" --description "What it does"
+cargo run -- mod display backfill --network   # local names/thumbnails + confirmed hosted sources
+cargo run -- mod refresh-metadata --all       # refresh every mod's hosted/local metadata
+cargo run -- profile-display <profile> --title "July 2026 Save — All Mods" --description "Full mod set"
 cargo run -- profile-export <profile> --output "E:\Exports\profile.bundle.json"
 cargo run -- profile-import "E:\Exports\profile.bundle.json" --name restored
 cargo run -- plan-run <profile>
 cargo run -- plan-run <profile> --check-identical   # what a run would skip or replace
 cargo run -- wrap export <mod-id> --output "E:\Exports\my-mod.wrap"
 cargo run -- experiment <profile> --output "E:\Exports\run.json"  # reproducible environment record + digest
+
+Mod display metadata (readable name, author, version, summary, description and
+thumbnail) is cached in `.sa-mod-manager/display_meta.json`; owner overrides live
+in `mod_meta.json` and win over the cache. The UI shows a thumbnail and one-line
+summary in the mod list and a full Overview tab; profiles show their editable
+`display_name` from the profile's `extra` map, without changing the profile id.
+
+Vortex downloads can be imported directly (the archives stay where they are):
+
+```
+cargo run -- vortex status
+cargo run -- vortex list --game "<game root>"
+cargo run -- vortex import --game "<game root>" --dry-run
+cargo run -- vortex import --game "<game root>"
+cargo run -- vortex import --game "<game root>" --vortex-game gta4 --match "fix"
+```
+
+`vortex import` reads `%APPDATA%\Vortex\downloads\<game-id>\` and imports each
+matching archive through the normal analysis/plan pipeline. The Vortex/Nexus
+filename supplies a readable name, version and inferred Nexus mod id; with a
+configured Nexus key the hosted description and picture are fetched too. `site`
+(the Vortex extension bucket) is skipped unless `--extensions` is passed. The
+importer does not read Vortex's private account/state database.
 
 # Vanilla baseline, conflicts, and ModLoader housekeeping
 cargo run -- baseline create
@@ -97,6 +125,17 @@ cargo run -- gc --dry-run
 cargo run -- mod remove <mod-id> --dry-run
 cargo run -- mod remove <mod-id> --yes
 
+# Control-state snapshots (profiles, mod configs, settings, registries)
+cargo run -- backup create --reason "before experiment"
+cargo run -- backup list
+cargo run -- backup verify <snapshot-id>
+cargo run -- backup restore <snapshot-id> --yes
+# Automatic snapshots before every state write are the default; set
+# state_backup_mode to destructive-only or off in config.json to change that.
+# The Health tab has the same Create / Verify / Restore / Prune controls.
+# Large content uses the existing journals, trash, environments, update
+# versions and save snapshots; see docs/state-backups.md.
+
 # Discover supported game installs and variants (GTA SA, GTA IV/EFLC/CE, GTA V, Saints Row)
 cargo run -- games --roots "F:\SteamLibrary\steamapps\common"
 cargo run -- games --json
@@ -105,6 +144,16 @@ cargo run -- games --roots "F:\SteamLibrary\steamapps\common" --register
 cargo run -- games --forget <instance-id>        # drop a registered install (files untouched)
 cargo run -- steam status                        # read Steam app ids and workshop state (read-only)
 cargo run -- steam workshop 271590 --library "G:\SteamLibrary"  # installed workshop items
+
+# Steam launch prompt: a three-choice dialog for every supported Steam game
+# (no mods / open manager / launch the active profile). Close Steam first.
+cargo run -- steam intercept status
+cargo run -- steam intercept install --yes        # all discovered supported installs
+cargo run -- steam intercept remove --yes         # restore previous launch options
+# The Game tab has the same Install / Check / Remove buttons. The previous
+# localconfig.vdf is backed up under %APPDATA%\sa-mod-manager\steam-backups.
+# The release zip also ships sa-mod-manager-shim.exe, which performs the prompt.
+cargo run -- launch-active --game "F:\...\Game" --dry-run --json
 cargo run -- support-bundle --output "F:\Diag\bundle"  # state, doctor, environment, logs (read-only)
 cargo run -- report gate stress-test           # measured per-game completion checklist
 cargo run -- report provenance                # import identity, release/source metadata, captured versions

@@ -1738,10 +1738,10 @@ impl SanAndreasModUi
                 return true;
             }
         };
-        if preflight.cloud_sync
+        if preflight.cloud_sync && !self.allow_cloud
         {
-            self.status = "the save root is cloud-synced; managed UI launches are disabled. \
-                           Use `environment launch --allow-cloud` if that is intended."
+            self.status = "the save root is cloud-synced; tick \"Allow a cloud-synced save \
+                           root for this launch\" or use `environment launch --allow-cloud`."
                 .to_string();
             return true;
         }
@@ -1753,7 +1753,7 @@ impl SanAndreasModUi
             adapter,
             roots,
             accept_external: false,
-            allow_cloud: false,
+            allow_cloud: self.allow_cloud,
             external_changes: preflight.external_changes,
             warnings: preflight.warnings,
         };
@@ -2030,6 +2030,7 @@ impl SanAndreasModUi
             LaunchSaveSet::Shared => (false, None),
             LaunchSaveSet::Named(name) => (true, Some(name)),
         };
+        let allow_cloud = self.allow_cloud;
         let (sender, receiver) = std::sync::mpsc::channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
@@ -2038,7 +2039,7 @@ impl SanAndreasModUi
                 &launch_profile,
                 VfsLaunchOptions {
                     accept_live: false,
-                    allow_cloud: false,
+                    allow_cloud,
                     verify: true,
                     allow_existing_writes: true,
                     manage_saves,
@@ -2431,6 +2432,60 @@ impl SanAndreasModUi
         }
     }
 
+    /// Import this game's Vortex downloads in the background. The game bucket
+    /// is mapped from the adapter; archives stay in Vortex's downloads folder.
+    pub(super) fn import_vortex_downloads_now(&mut self, ctx: &egui::Context)
+    {
+        let game_root = self.game_root();
+        self.spawn_task(ctx, "importing Vortex downloads", move || {
+            TaskResult::VortexImported(import_vortex_downloads(
+                &game_root,
+                &VortexImportOptions::default(),
+            ))
+        });
+    }
+
+    /// Re-derive the whole library's local names/descriptions/thumbnails, then
+    /// enrich confirmed hosted sources. Runs off the UI thread.
+    pub(super) fn refresh_all_display_metadata(&mut self, ctx: &egui::Context)
+    {
+        let game_root = self.game_root();
+        self.spawn_task(ctx, "refreshing mod names and thumbnails", move || {
+            if let Err(err) = backfill_display_metadata(&game_root)
+            {
+                return TaskResult::DisplayRefreshed(Err(err));
+            }
+            TaskResult::DisplayRefreshed(refresh_display_metadata(
+                &game_root,
+                None,
+                DisplayRefreshOptions {
+                    network: true,
+                    require_confirmed: true,
+                    force: false,
+                },
+            ))
+        });
+    }
+
+    /// Refresh one mod's local + hosted presentation metadata off the UI thread.
+    /// Network failures are reported in the task result, never by blocking.
+    pub(super) fn refresh_mod_metadata(&mut self, ctx: &egui::Context, mod_id: &str)
+    {
+        let game_root = self.game_root();
+        let ids = vec![mod_id.to_string()];
+        self.spawn_task(ctx, "refreshing mod metadata", move || {
+            TaskResult::DisplayRefreshed(refresh_display_metadata(
+                &game_root,
+                Some(&ids),
+                DisplayRefreshOptions {
+                    network: true,
+                    require_confirmed: false,
+                    force: true,
+                },
+            ))
+        });
+    }
+
     pub(super) fn request_delete_environment(&mut self)
     {
         let profile = self.selected_profile.clone();
@@ -2498,6 +2553,15 @@ impl SanAndreasModUi
     pub(super) fn rollback_mod_now(&mut self, mod_id: &str, key: &str)
     {
         let game_root = self.game_root();
+        let _lock = match acquire_run_lock(&game_root)
+        {
+            Ok(lock) => lock,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
         match restore_mod_version(&game_root, mod_id, key)
         {
             Ok(report) =>
@@ -2976,6 +3040,274 @@ impl SanAndreasModUi
             "{profile}: recorded {operations} setting(s) from {picks} provider(s) in {target}"
         );
         self.refresh();
+    }
+
+    fn steam_intercept_request(&self) -> Result<(PathBuf, PathBuf), AppError>
+    {
+        let manager = std::env::current_exe()?;
+        let shim = manager
+            .parent()
+            .map(|parent| parent.join("sa-mod-manager-shim.exe"))
+            .unwrap_or_else(|| PathBuf::from("sa-mod-manager-shim.exe"));
+        return Ok((manager, shim));
+    }
+
+    pub(super) fn set_allow_cloud_saves(&mut self, allow: bool)
+    {
+        match update_user_config(serde_json::json!({"allow_cloud_saves": allow}))
+        {
+            Ok(_) =>
+            {
+                self.last_error = None;
+                self.status = format!(
+                    "cloud-synced save roots are {} for managed launches",
+                    if allow { "allowed" } else { "blocked" }
+                );
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn refresh_state_backups(&mut self)
+    {
+        let game_root = self.game_root();
+        match list_state_backups(StateBackupTarget::Game(&game_root))
+        {
+            Ok(backups) =>
+            {
+                self.last_error = None;
+                if self.state_backup_selected.is_empty()
+                    && let Some(first) = backups.first()
+                {
+                    self.state_backup_selected = first.id.clone();
+                }
+                self.state_backups = backups;
+                self.state_backups_checked = true;
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn create_state_backup_now(&mut self)
+    {
+        let game_root = self.game_root();
+        match create_state_backup(StateBackupTarget::Game(&game_root), "ui", "manual")
+        {
+            Ok(entry) =>
+            {
+                self.last_error = None;
+                self.state_backup_selected = entry.id.clone();
+                self.status = format!("state backup {} created ({} files)", entry.id, entry.files);
+                self.refresh_state_backups();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn verify_state_backup_selected(&mut self)
+    {
+        let id = self.state_backup_selected.clone();
+        if id.is_empty()
+        {
+            self.status = "select a state backup first".to_string();
+            return;
+        }
+        let game_root = self.game_root();
+        match verify_state_backup(StateBackupTarget::Game(&game_root), &id)
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.status = if report.ok
+                {
+                    format!("state backup {id}: ok")
+                }
+                else
+                {
+                    format!(
+                        "state backup {id}: {} missing, {} corrupt",
+                        report.missing.len(),
+                        report.corrupt.len()
+                    )
+                };
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn request_restore_state_backup(&mut self, id: &str)
+    {
+        self.pending_confirm = Some(PendingConfirm {
+            title: "Restore manager state".to_string(),
+            message: format!(
+                "Replace profiles, mod configs and metadata with state backup {id}? \
+                 A pre-restore backup is taken first; game files and the mod library are \
+                 not changed by this restore."
+            ),
+            confirm_label: "Restore".to_string(),
+            action: ConfirmAction::RestoreStateBackup(id.to_string()),
+        });
+    }
+
+    pub(super) fn restore_state_backup_now(&mut self, id: &str)
+    {
+        let game_root = self.game_root();
+        match restore_state_backup(StateBackupTarget::Game(&game_root), id)
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.status = format!(
+                    "restored state backup {} ({} files; pre-restore {})",
+                    id, report.restored, report.pre_restore
+                );
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+                self.refresh_state_backups();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn prune_state_backups_now(&mut self)
+    {
+        let game_root = self.game_root();
+        match prune_state_backups(
+            StateBackupTarget::Game(&game_root),
+            crate::settings::state_backup_keep(),
+        )
+        {
+            Ok(moved) =>
+            {
+                self.last_error = None;
+                self.status = format!("pruned {moved} state backup(s)");
+                self.refresh_state_backups();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn install_steam_launch_prompt(&mut self)
+    {
+        let (manager, shim) = match self.steam_intercept_request()
+        {
+            Ok(paths) => paths,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let request = SteamInterceptRequest {
+            game_roots: &[],
+            shim: &shim,
+            manager: &manager,
+            account: None,
+            steam_root: None,
+            localconfig: None,
+            replace: false,
+            dry_run: false,
+        };
+        match install_steam_intercept(&request)
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.steam_intercept_summary = Some(format!(
+                    "Steam prompt installed for {} supported app(s); {} changed{}",
+                    report.targets.len(),
+                    report.changed,
+                    report
+                        .backup
+                        .as_deref()
+                        .map(|backup| format!("; backup {backup}"))
+                        .unwrap_or_default()
+                ));
+                self.status =
+                    "Steam launch prompt installed for all supported Steam games".to_string();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn remove_steam_launch_prompt(&mut self)
+    {
+        let (manager, shim) = match self.steam_intercept_request()
+        {
+            Ok(paths) => paths,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let request = SteamInterceptRequest {
+            game_roots: &[],
+            shim: &shim,
+            manager: &manager,
+            account: None,
+            steam_root: None,
+            localconfig: None,
+            replace: false,
+            dry_run: false,
+        };
+        match remove_steam_intercept(&request)
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.steam_intercept_summary = Some(format!(
+                    "Steam prompt removed for {} supported app(s); {} restored",
+                    report.targets.len(),
+                    report.changed
+                ));
+                self.status = "Steam launch prompt removed".to_string();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn check_steam_launch_prompt(&mut self)
+    {
+        let (manager, shim) = match self.steam_intercept_request()
+        {
+            Ok(paths) => paths,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let request = SteamInterceptRequest {
+            game_roots: &[],
+            shim: &shim,
+            manager: &manager,
+            account: None,
+            steam_root: None,
+            localconfig: None,
+            replace: false,
+            dry_run: true,
+        };
+        match status_steam_intercept(&request)
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.steam_intercept_summary = Some(format!(
+                    "{} supported app(s); Steam {}; {} already wrapped",
+                    report.targets.len(),
+                    if report.steam_running { "is running" } else { "is closed" },
+                    report
+                        .targets
+                        .iter()
+                        .filter(|target| target.current.contains("sa-mod-manager-shim"))
+                        .count()
+                ));
+            }
+            Err(err) => self.record_error(err),
+        }
     }
 
 }

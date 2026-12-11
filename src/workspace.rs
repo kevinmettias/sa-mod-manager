@@ -18,6 +18,10 @@ mod declared_dependencies;
 mod declared_preflight;
 mod dependencies;
 mod badge_cache;
+mod display_fetch;
+mod display_meta;
+mod thumbnail;
+mod vortex;
 mod dev_link;
 mod doctor;
 mod engine_inspect;
@@ -73,7 +77,7 @@ mod profile_patch;
 mod profile_rules;
 mod profiles;
 mod provenance;
-mod readme_scan;
+pub(crate) mod readme_scan;
 mod review_queue;
 mod rules;
 mod run_plan;
@@ -90,6 +94,8 @@ mod special_k;
 mod state;
 mod state_report;
 mod steam;
+mod steam_intercept;
+mod state_backup;
 mod storefront;
 mod support_bundle;
 mod trash;
@@ -214,7 +220,21 @@ pub(crate) use mod_config::{
 };
 pub(crate) use package_repair::{repair_lossy_path, repair_mod_config_package};
 pub(crate) use mod_inspect::{ImportedMod, inspect_imported_mod, list_imported_mods};
-pub(crate) use mod_meta::{ModMeta, read_mod_meta, write_mod_meta};
+pub(crate) use mod_meta::{
+    ModDisplayOverride, ModMeta, read_mod_meta, set_mod_display_override, write_mod_meta,
+};
+pub(crate) use display_meta::{
+    backfill_display_metadata, effective_display, read_display_meta, write_display_meta,
+};
+pub(crate) use display_fetch::{
+    DisplayRefreshOptions, DisplayRefreshReport, refresh_display_metadata,
+};
+pub(crate) use thumbnail::decode_image_file;
+pub(crate) use vortex::{
+    VortexDownload, VortexImportOptions, VortexImportReport,
+    import_vortex_downloads, list_vortex_downloads, vortex_game_for_root, vortex_game_matches,
+    vortex_status,
+};
 pub(crate) use mod_remove::{plan_mod_removal, remove_mod};
 pub(crate) use modloader_cleanup::prune_stale_managed_profiles;
 pub(crate) use modloader_priority::{
@@ -227,7 +247,8 @@ pub(crate) use cow::{
     build_environment, build_environment_with_options, build_environment_with_progress,
     rebuild_environment_with_options, rebuild_environment_with_progress,
     delete_environment, environment_status, launch_environment,
-    launch_environment_with_pid_hook, rebuild_environment, verify_environment,
+    launch_environment_with_pid_hook, rebuild_environment,
+    refresh_environment_modloader, verify_environment,
 };
 pub(crate) use credentials::{
     clear_nexus_api_key, nexus_api_key, set_nexus_api_key,
@@ -303,6 +324,7 @@ pub(crate) use special_k::{
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
     add_mod_to_profile_json, copy_profile, create_profile, delete_profile, list_profiles,
+    read_profile_display, set_profile_display,
     load_profile_for_edit, profile_launch_executable, profile_launch_settings, profile_variant,
     set_profile_variant,
     read_active_profile, rename_profile, set_profile_launch_args, set_profile_launch_executable,
@@ -352,3 +374,12 @@ pub(crate) use provenance::{collect_provenance_report, render_provenance_markdow
 pub(crate) use state_report::{collect_state_report, render_state_report_markdown};
 pub(crate) use trash::{TrashBatch, empty_trash, list_trash, restore_trash};
 pub(crate) use wrap::export_wrap;
+pub(crate) use steam_intercept::{
+    SteamInterceptRequest, install_steam_intercept, remove_steam_intercept,
+    restore_steam_intercept_backup, status_steam_intercept,
+};
+pub(crate) use state_backup::{
+    StateBackupEntry, StateBackupTarget, StateWriteKind, before_game_state_write,
+    before_global_state_write, create_state_backup, list_state_backups,
+    prune_orphan_state_backups, prune_state_backups, restore_state_backup, verify_state_backup,
+};

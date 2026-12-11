@@ -1,6 +1,6 @@
 ﻿use crate::prelude::*;
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct ModConfigJson
 {
     pub(crate) id: String,

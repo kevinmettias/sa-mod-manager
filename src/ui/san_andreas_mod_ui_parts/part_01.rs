@@ -2,7 +2,7 @@
 use eframe::egui;
 
 use super::preferences::UiPreferences;
-use super::state::{UiState, UiTab, load_ui_state};
+use super::state::{ThumbnailCache, UiState, UiTab, load_ui_state};
 
 pub(super) const ROW_HEIGHT: f32 = 28.0;
 /// Throttle preference writes so dragging the window edge cannot flood the disk;
@@ -65,7 +65,9 @@ pub(super) enum ModStatusFilter
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum ModDetailsTab
 {
+    /// Hosted/local name, author, summary, description and thumbnail.
     #[default]
+    Overview,
     Files,
     Conflicts,
     Roots,
@@ -86,6 +88,10 @@ pub(super) struct ModDetailsView
 {
     pub(super) id: String,
     pub(super) tab: ModDetailsTab,
+    /// Owner override buffers for the Overview tab.
+    pub(super) display_name_edit: String,
+    pub(super) summary_edit: String,
+    pub(super) description_edit: String,
     /// Relative file paths under the mod's library source root.
     pub(super) files: Vec<String>,
     /// `(relative path, contents)` for readme-like files found in the mod.
@@ -310,6 +316,8 @@ pub(super) struct SanAndreasModUi
     pub(super) telemetry: TelemetrySummary,
     pub(super) telemetry_search: String,
     pub(super) last_error: Option<String>,
+    /// Last Steam launch-prompt install/status message shown on the Game page.
+    pub(super) steam_intercept_summary: Option<String>,
     pub(super) pending_confirm: Option<PendingConfirm>,
     /// A built update plan awaiting the review modal's Apply.
     pub(super) pending_update_plan: Option<UpdatePlan>,
@@ -358,6 +366,8 @@ pub(super) struct SanAndreasModUi
     /// Explicit acknowledgement that a provider without write isolation can
     /// modify existing base and mod-source files.
     pub(super) vfs_accept_writes: bool,
+    /// Allow this launch to use a cloud-synced save root.
+    pub(super) allow_cloud: bool,
     /// The most recent managed-launch outcome, for the status bar.
     pub(super) last_managed_launch: Option<String>,
     /// Recent save sessions and sets for the Health tab.
@@ -440,11 +450,22 @@ pub(super) struct SanAndreasModUi
     pub(super) trash_checked: bool,
     /// Allow a trash restore to replace files that exist at the original path.
     pub(super) force_trash_restore: bool,
+    /// Verified control-state snapshots, loaded on demand for the Health tab.
+    pub(super) state_backups: Vec<StateBackupEntry>,
+    pub(super) state_backups_checked: bool,
+    pub(super) state_backup_selected: String,
     /// Profile mod-list filters (MO2's Categories sidebar + Filter box). While
     /// any is active, reordering is disabled so hidden rows can't misdirect it.
     pub(super) filters: UiFilters,
     /// User annotations (categories / color / note) keyed by mod id.
     pub(super) mod_meta: BTreeMap<String, ModMeta>,
+    /// Provider presentation metadata (hosted/local names, summaries, pictures).
+    pub(super) display_records: BTreeMap<String, ModDisplayRecord>,
+    pub(super) thumbnails: ThumbnailCache,
+    /// Edit buffers for the selected profile's display title/description.
+    pub(super) profile_title_edit: String,
+    pub(super) profile_description_edit: String,
+    pub(super) profile_display_loaded_for: String,
     /// Per-profile ModLoader priority overrides (folder → priority; 0 = disabled
     /// in ModLoader), applied to modloader.ini on demand.
     pub(super) modloader_overrides: BTreeMap<String, i32>,
@@ -488,6 +509,7 @@ pub(super) enum ConfirmAction
     CleanFinishedRuns,
     DeleteProfile(String),
     RestoreTrash(String),
+    RestoreStateBackup(String),
     EmptyTrash,
     RecoverInstall,
     RollbackMod { mod_id: String, key: String },
@@ -516,6 +538,8 @@ pub(super) enum TaskResult
     EnvironmentBuilt(Result<CowBuildReport, AppError>),
     EnvironmentVerified(Result<CowVerifyReport, AppError>),
     EnvironmentLaunched(Result<CowLaunchReport, AppError>),
+    DisplayRefreshed(Result<DisplayRefreshReport, AppError>),
+    VortexImported(Result<VortexImportReport, AppError>),
 }
 
 /// The in-memory context of the run currently launched by this manager session.

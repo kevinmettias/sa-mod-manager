@@ -53,6 +53,10 @@ pub(crate) struct StateReport
     pub(crate) baseline: Option<serde_json::Value>,
     pub(crate) trash_batches: usize,
     pub(crate) trash_bytes: u64,
+    pub(crate) state_backups: usize,
+    pub(crate) state_backup_bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) last_state_backup: Option<String>,
 }
 
 pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppError>
@@ -173,6 +177,13 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
             )
         })
         .unwrap_or((0, 0));
+    let state_backups = super::state_backup::list_state_backups(
+        super::state_backup::StateBackupTarget::Game(game_root),
+    )
+    .unwrap_or_default();
+    let state_backup_count = state_backups.len();
+    let state_backup_bytes = state_backups.iter().map(|backup| backup.bytes).sum();
+    let last_state_backup = state_backups.first().map(|backup| backup.id.clone());
     return Ok(StateReport {
         version: 1,
         game_root: game_root.display().to_string(),
@@ -200,6 +211,9 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
         baseline,
         trash_batches,
         trash_bytes,
+        state_backups: state_backup_count,
+        state_backup_bytes,
+        last_state_backup,
     });
 }
 
@@ -238,6 +252,16 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
         "- Trash: {} batch(es), {}\n",
         report.trash_batches,
         human_bytes(report.trash_bytes)
+    ));
+    out.push_str(&format!(
+        "- Control-state backups: {} snapshot(s), {}{}\n",
+        report.state_backups,
+        human_bytes(report.state_backup_bytes),
+        report
+            .last_state_backup
+            .as_deref()
+            .map(|id| format!(", latest {id}"))
+            .unwrap_or_default()
     ));
     if let Some(baseline) = &report.baseline
     {
@@ -399,6 +423,9 @@ mod tests
             baseline: None,
             trash_batches: 0,
             trash_bytes: 0,
+            state_backups: 0,
+            state_backup_bytes: 0,
+            last_state_backup: None,
         };
         let text = render_state_report_markdown(&report);
         assert!(text.contains("| 10 | `example` | yes |"));

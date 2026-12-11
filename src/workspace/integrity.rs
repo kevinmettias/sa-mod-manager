@@ -258,4 +258,37 @@ mod tests
         assert_ne!(first, profile_manifest_hash(&root, "p").expect("hash"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
+
+    #[test]
+    fn profile_display_title_does_not_change_the_run_hash()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-profile-title-hash-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let profiles = root.join(".sa-mod-manager").join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        let document = |title: &str| {
+            serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "display_name": title,
+                "mods": [{"id": "a", "enabled": true, "load_order": 100, "config": "a/mod.json"}]
+            })
+        };
+        fs::write(
+            profiles.join("p.json"),
+            serde_json::to_string(&document("Save July 2026")).expect("serialize"),
+        )
+        .expect("write profile");
+        let first = profile_manifest_hash(&root, "p").expect("hash");
+        fs::write(
+            profiles.join("p.json"),
+            serde_json::to_string(&document("A different display title")).expect("serialize"),
+        )
+        .expect("write profile");
+        assert_eq!(first, profile_manifest_hash(&root, "p").expect("hash"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 }

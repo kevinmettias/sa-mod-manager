@@ -336,8 +336,7 @@ pub(crate) fn restore_save_snapshot(
 
     // Keep a safety copy of whatever is live right now before overwriting it.
     let safety = snapshot_saves(game_root, &snapshot.profile, policy, "pre-restore")
-        .ok()
-        .flatten()
+        .map_err(|err| err.context("create the pre-restore safety snapshot"))?
         .map(|snapshot| snapshot.id);
     // Record the intent before the first byte is copied: if the restore is
     // interrupted, the history still names the safety snapshot that holds the

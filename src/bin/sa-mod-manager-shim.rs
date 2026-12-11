@@ -1,0 +1,928 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg(not(windows))]
+fn main()
+{
+    eprintln!("the Steam launch shim is Windows-only");
+    std::process::exit(1);
+}
+
+#[cfg(windows)]
+fn main()
+{
+    std::process::exit(shim::run());
+}
+
+#[cfg(windows)]
+mod shim
+{
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::process::CommandExt;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    use std::ptr::{null, null_mut};
+
+    type Hwnd = *mut std::ffi::c_void;
+    type Handle = *mut std::ffi::c_void;
+
+    const WM_INITDIALOG: u32 = 0x0110;
+    const WM_COMMAND: u32 = 0x0111;
+    const WM_CLOSE: u32 = 0x0010;
+    const SM_CXSCREEN: i32 = 0;
+    const SM_CYSCREEN: i32 = 1;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const MB_OK: u32 = 0x0000_0000;
+    const MB_ICONERROR: u32 = 0x0000_0010;
+    const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
+    const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: u32 = 9;
+    const PROCESS_SET_QUOTA: u32 = 0x0100;
+    const PROCESS_TERMINATE: u32 = 0x0001;
+
+    const BUTTON_NO_MODS: i32 = 100;
+    const BUTTON_MANAGER: i32 = 101;
+    const BUTTON_LAST: i32 = 102;
+
+    const WS_POPUP: u32 = 0x8000_0000;
+    const WS_CAPTION: u32 = 0x00C0_0000;
+    const WS_SYSMENU: u32 = 0x0008_0000;
+    const WS_CHILD: u32 = 0x4000_0000;
+    const WS_VISIBLE: u32 = 0x1000_0000;
+    const WS_TABSTOP: u32 = 0x0001_0000;
+    const DS_MODALFRAME: u32 = 0x0000_0080;
+    const SS_LEFT: u32 = 0x0000_0000;
+    const BS_PUSHBUTTON: u32 = 0x0000_0000;
+
+    #[repr(C)]
+    struct Rect
+    {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+
+    #[repr(C)]
+    struct IoCounters
+    {
+        read_operation_count: u64,
+        write_operation_count: u64,
+        other_operation_count: u64,
+        read_transfer_count: u64,
+        write_transfer_count: u64,
+        other_transfer_count: u64,
+    }
+
+    #[repr(C)]
+    struct JobBasicLimitInformation
+    {
+        per_process_user_time_limit: i64,
+        per_job_user_time_limit: i64,
+        limit_flags: u32,
+        minimum_working_set_size: usize,
+        maximum_working_set_size: usize,
+        active_process_limit: u32,
+        affinity: usize,
+        priority_class: u32,
+        scheduling_class: u32,
+    }
+
+    #[repr(C)]
+    struct JobExtendedLimitInformation
+    {
+        basic_limit_information: JobBasicLimitInformation,
+        io_info: IoCounters,
+        process_memory_limit: usize,
+        job_memory_limit: usize,
+        peak_process_memory_used: usize,
+        peak_job_memory_used: usize,
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system"
+    {
+        fn GetModuleHandleW(name: *const u16) -> Handle;
+        fn CreateJobObjectW(attributes: *mut std::ffi::c_void, name: *const u16) -> Handle;
+        fn SetInformationJobObject(
+            job: Handle,
+            info_class: u32,
+            info: *mut std::ffi::c_void,
+            length: u32,
+        ) -> i32;
+        fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
+        fn OpenProcess(access: u32, inherit: i32, process_id: u32) -> Handle;
+        fn CloseHandle(handle: Handle) -> i32;
+        fn GetLastError() -> u32;
+    }
+
+    #[link(name = "user32")]
+    unsafe extern "system"
+    {
+        fn DialogBoxIndirectParamW(
+            instance: Handle,
+            template: *const std::ffi::c_void,
+            parent: Hwnd,
+            procedure: Option<unsafe extern "system" fn(Hwnd, u32, usize, isize) -> isize>,
+            parameter: isize,
+        ) -> isize;
+        fn EndDialog(dialog: Hwnd, result: isize) -> i32;
+        fn GetDlgItem(dialog: Hwnd, id: i32) -> Hwnd;
+        fn EnableWindow(window: Hwnd, enable: i32) -> i32;
+        fn GetWindowRect(window: Hwnd, rect: *mut Rect) -> i32;
+        fn SetWindowPos(
+            window: Hwnd,
+            after: Hwnd,
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+            flags: u32,
+        ) -> i32;
+        fn GetSystemMetrics(index: i32) -> i32;
+        fn MessageBoxW(
+            parent: Hwnd,
+            text: *const u16,
+            caption: *const u16,
+            buttons: u32,
+        ) -> i32;
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Choice
+    {
+        NoMods,
+        Manager,
+        LastProfile,
+    }
+
+    struct Configuration
+    {
+        game_root: PathBuf,
+        manager: PathBuf,
+        display_name: String,
+        command: Vec<String>,
+        choice: Option<Choice>,
+        dry_run: bool,
+    }
+
+    struct DialogState
+    {
+        has_profile: bool,
+    }
+
+    pub(super) fn run() -> i32
+    {
+        let configuration = match parse_configuration(std::env::args().skip(1).collect())
+        {
+            Ok(configuration) => configuration,
+            Err(error) => return fail(&error),
+        };
+        let resolved = match resolve_command(&configuration)
+        {
+            Ok(resolved) => resolved,
+            Err(error) => return fail(&error),
+        };
+        let active_profile = read_active_profile(&configuration.game_root);
+        if configuration.dry_run
+        {
+            print_plan(&configuration, &resolved, active_profile.as_deref());
+            return 0;
+        }
+        let choice = match configuration.choice
+        {
+            Some(choice) => choice,
+            None =>
+            {
+                match show_dialog(
+                    &configuration.display_name,
+                    active_profile.as_deref(),
+                    has_pending_journal(&configuration.game_root),
+                )
+                {
+                    Some(choice) => choice,
+                    None => return 0,
+                }
+            }
+        };
+        match choice
+        {
+            Choice::NoMods => run_vanilla(&configuration, &resolved),
+            Choice::Manager => run_manager(&configuration),
+            Choice::LastProfile =>
+            {
+                if active_profile.is_none()
+                {
+                    return run_manager(&configuration);
+                }
+                run_last_profile(&configuration)
+            }
+        }
+    }
+
+    fn parse_configuration(arguments: Vec<String>) -> Result<Configuration, String>
+    {
+        let mut game_root: Option<PathBuf> = None;
+        let mut manager: Option<PathBuf> = None;
+        let mut display_name: Option<String> = None;
+        let mut choice: Option<Choice> = None;
+        let mut dry_run = false;
+        let mut command: Vec<String> = Vec::new();
+        let mut after_separator = false;
+        let mut index = 0;
+        while index < arguments.len()
+        {
+            let argument = &arguments[index];
+            if after_separator
+            {
+                command.push(argument.clone());
+                index += 1;
+                continue;
+            }
+            match argument.as_str()
+            {
+                "--" =>
+                {
+                    after_separator = true;
+                    index += 1;
+                }
+                "--game" =>
+                {
+                    index += 1;
+                    game_root = Some(PathBuf::from(
+                        arguments.get(index).ok_or("--game needs a path")?,
+                    ));
+                    index += 1;
+                }
+                "--manager" =>
+                {
+                    index += 1;
+                    manager = Some(PathBuf::from(
+                        arguments.get(index).ok_or("--manager needs a path")?,
+                    ));
+                    index += 1;
+                }
+                "--name" =>
+                {
+                    index += 1;
+                    display_name =
+                        Some(arguments.get(index).ok_or("--name needs text")?.clone());
+                    index += 1;
+                }
+                "--choice" =>
+                {
+                    index += 1;
+                    choice = Some(parse_choice(
+                        arguments.get(index).ok_or("--choice needs a value")?,
+                    )?);
+                    index += 1;
+                }
+                "--dry-run" =>
+                {
+                    dry_run = true;
+                    index += 1;
+                }
+                other =>
+                {
+                    return Err(format!("unexpected shim argument `{other}`"));
+                }
+            }
+        }
+        if command.is_empty()
+        {
+            return Err("no game command was supplied after `--`".to_string());
+        }
+        let executable = PathBuf::from(&command[0]);
+        let derived_root = executable
+            .parent()
+            .map(Path::to_path_buf)
+            .ok_or("the game command has no parent folder")?;
+        let game_root = game_root.unwrap_or(derived_root);
+        let manager = match manager
+        {
+            Some(manager) => manager,
+            None =>
+            {
+                let current = std::env::current_exe()
+                    .map_err(|error| format!("find the running shim: {error}"))?;
+                current
+                    .parent()
+                    .map(|parent| parent.join("sa-mod-manager.exe"))
+                    .ok_or("the shim has no parent folder")?
+            }
+        };
+        let display = display_name.unwrap_or_else(|| {
+            game_root
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_else(|| "game".to_string())
+        });
+        return Ok(Configuration {
+            game_root,
+            manager,
+            display_name: display,
+            command,
+            choice,
+            dry_run,
+        });
+    }
+
+    fn parse_choice(value: &str) -> Result<Choice, String>
+    {
+        return match value
+        {
+            "no-mods" | "vanilla" => Ok(Choice::NoMods),
+            "manager" => Ok(Choice::Manager),
+            "last" | "last-profile" => Ok(Choice::LastProfile),
+            other => Err(format!("unknown shim choice `{other}`")),
+        };
+    }
+
+    struct ResolvedCommand
+    {
+        executable: PathBuf,
+        arguments: Vec<String>,
+    }
+
+    fn resolve_command(configuration: &Configuration) -> Result<ResolvedCommand, String>
+    {
+        let root = configuration
+            .game_root
+            .canonicalize()
+            .map_err(|error| {
+                format!(
+                    "resolve game root {}: {error}",
+                    configuration.game_root.display()
+                )
+            })?;
+        let mut executable: Option<PathBuf> = None;
+        let mut consumed = 0;
+        for end in 1..=configuration.command.len()
+        {
+            let candidate = configuration.command[..end].join(" ");
+            let mut path = PathBuf::from(&candidate);
+            if !path.is_file()
+            {
+                // Steam may pass a path relative to the game folder even when
+                // the shim inherited a different working directory.
+                let rooted = configuration.game_root.join(&candidate);
+                if rooted.is_file()
+                {
+                    path = rooted;
+                }
+            }
+            if path.is_file()
+            {
+                executable = Some(path);
+                consumed = end;
+                break;
+            }
+        }
+        let executable = executable.ok_or_else(|| {
+            format!(
+                "the Steam command executable was not found: {}",
+                configuration.command[0]
+            )
+        })?;
+        let canonical = executable.canonicalize().map_err(|error| {
+            format!("resolve game executable {}: {error}", executable.display())
+        })?;
+        if !canonical.starts_with(&root)
+        {
+            return Err(format!(
+                "refusing to launch {} outside the game root {}",
+                canonical.display(),
+                root.display()
+            ));
+        }
+        if !configuration.manager.is_file()
+        {
+            return Err(format!(
+                "mod manager not found: {}",
+                configuration.manager.display()
+            ));
+        }
+        return Ok(ResolvedCommand {
+            executable: canonical,
+            arguments: configuration.command[consumed..].to_vec(),
+        });
+    }
+
+    fn has_pending_journal(root: &Path) -> bool
+    {
+        let journals = root.join(".sa-mod-manager").join("journals");
+        let Ok(entries) = std::fs::read_dir(journals) else {
+            return false;
+        };
+        return entries.flatten().any(|entry| {
+            entry
+                .path()
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("journal"))
+        });
+    }
+
+    fn read_active_profile(root: &Path) -> Option<String>
+    {
+        let path = root.join(".sa-mod-manager").join("active-profile");
+        let text = std::fs::read_to_string(path).ok()?;
+        let name = text.trim();
+        if name.is_empty()
+        {
+            return None;
+        }
+        return Some(name.to_string());
+    }
+
+    fn print_plan(
+        configuration: &Configuration,
+        resolved: &ResolvedCommand,
+        profile: Option<&str>,
+    )
+    {
+        let choice = match configuration.choice
+        {
+            Some(Choice::NoMods) => "no-mods",
+            Some(Choice::Manager) => "manager",
+            Some(Choice::LastProfile) => "last",
+            None => "prompt",
+        };
+        println!("choice: {choice}");
+        println!("game-root: {}", configuration.game_root.display());
+        println!("executable: {}", resolved.executable.display());
+        println!("arguments: {}", resolved.arguments.join(" "));
+        println!("manager: {}", configuration.manager.display());
+        println!("profile: {}", profile.unwrap_or(""));
+    }
+
+    fn run_vanilla(configuration: &Configuration, resolved: &ResolvedCommand) -> i32
+    {
+        let _job = JobGuard::new().ok();
+        let mut command = Command::new(&resolved.executable);
+        command
+            .args(&resolved.arguments)
+            .current_dir(&configuration.game_root);
+        let mut child = match command.spawn()
+        {
+            Ok(child) => child,
+            Err(error) => {
+                return fail(&format!(
+                    "could not start {}: {error}",
+                    resolved.executable.display()
+                ));
+            }
+        };
+        if let Some(job) = _job.as_ref()
+        {
+            job.assign(child.id());
+        }
+        return match child.wait()
+        {
+            Ok(status) => status.code().unwrap_or(1),
+            Err(error) =>
+            {
+                fail(&format!("the game process could not be waited for: {error}"))
+            }
+        };
+    }
+
+    fn run_manager(configuration: &Configuration) -> i32
+    {
+        let mut command = Command::new(&configuration.manager);
+        command
+            .arg("ui")
+            .arg("--game")
+            .arg(&configuration.game_root)
+            .creation_flags(CREATE_NO_WINDOW);
+        return match command.spawn()
+        {
+            Ok(_) => 0,
+            Err(error) => fail(&format!("could not open the mod manager: {error}")),
+        };
+    }
+
+    fn run_last_profile(configuration: &Configuration) -> i32
+    {
+        let mut command = Command::new(&configuration.manager);
+        command
+            .arg("launch-active")
+            .arg("--game")
+            .arg(&configuration.game_root)
+            .creation_flags(CREATE_NO_WINDOW);
+        let _job = JobGuard::new().ok();
+        let child = match command.spawn()
+        {
+            Ok(child) => child,
+            Err(error) =>
+            {
+                return fail(&format!("could not launch the active profile: {error}"));
+            }
+        };
+        if let Some(job) = _job.as_ref()
+        {
+            job.assign(child.id());
+        }
+        return match child.wait_with_output()
+        {
+            Ok(output) =>
+            {
+                let code = output.status.code().unwrap_or(1);
+                if code != 0
+                {
+                    let text = String::from_utf8_lossy(&output.stderr);
+                    show_error(
+                        "The active profile could not be launched",
+                        &truncate(&text, 4000),
+                    );
+                }
+                code
+            }
+            Err(error) => fail(&format!("the manager process failed: {error}")),
+        };
+    }
+
+    fn truncate(text: &str, limit: usize) -> String
+    {
+        if text.chars().count() <= limit
+        {
+            return text.to_string();
+        }
+        return text.chars().take(limit).collect::<String>() + "\n...";
+    }
+
+    fn fail(message: &str) -> i32
+    {
+        show_error("SA Mod Manager", message);
+        eprintln!("{message}");
+        return 1;
+    }
+
+    fn show_error(title: &str, message: &str)
+    {
+        let title = wide(title);
+        let message = wide(message);
+        unsafe {
+            MessageBoxW(null_mut(), message.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR);
+        }
+    }
+
+    struct JobGuard
+    {
+        handle: Handle,
+    }
+
+    impl JobGuard
+    {
+        fn new() -> Result<Self, ()>
+        {
+            let handle = unsafe { CreateJobObjectW(null_mut(), null()) };
+            if handle.is_null()
+            {
+                return Err(());
+            }
+            let mut information: JobExtendedLimitInformation = unsafe { std::mem::zeroed() };
+            information.basic_limit_information.limit_flags =
+                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let ok = unsafe {
+                SetInformationJobObject(
+                    handle,
+                    JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+                    (&mut information as *mut JobExtendedLimitInformation).cast(),
+                    std::mem::size_of::<JobExtendedLimitInformation>() as u32,
+                )
+            };
+            if ok == 0
+            {
+                unsafe { CloseHandle(handle) };
+                return Err(());
+            }
+            return Ok(Self { handle });
+        }
+
+        fn assign(&self, process_id: u32)
+        {
+            let process = unsafe {
+                OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, process_id)
+            };
+            if process.is_null()
+            {
+                return;
+            }
+            unsafe {
+                AssignProcessToJobObject(self.handle, process);
+                CloseHandle(process);
+            }
+        }
+    }
+
+    impl Drop for JobGuard
+    {
+        fn drop(&mut self)
+        {
+            unsafe { CloseHandle(self.handle) };
+        }
+    }
+
+    fn show_dialog(
+        display_name: &str,
+        profile: Option<&str>,
+        pending_journal: bool,
+    ) -> Option<Choice>
+    {
+        let title = format!("SA Mod Manager - {display_name}");
+        let mut body = match profile
+        {
+            Some(profile) => format!(
+                "Choose how to launch {display_name}.\n\nActive profile: {profile}"
+            ),
+            None => format!(
+                "Choose how to launch {display_name}.\n\nNo active profile is selected."
+            ),
+        };
+        if pending_journal
+        {
+            body.push_str(
+                "\n\nA previous native run is still journaled; No mods uses the game folder \
+                 as it is now.",
+            );
+        }
+        let words = dialog_template(&title, &body, profile.is_some());
+        // `DLGTEMPLATE` requires DWORD alignment; `Vec<u16>` is only word
+        // aligned by contract. Keep the bytes in a `Vec<u32>` backing store.
+        let mut aligned = vec![0u32; words.len().div_ceil(2)];
+        for (index, word) in words.into_iter().enumerate()
+        {
+            aligned[index / 2] |= (word as u32) << ((index % 2) * 16);
+        }
+        let mut state = DialogState {
+            has_profile: profile.is_some(),
+        };
+        let instance = unsafe { GetModuleHandleW(null()) };
+        let result = unsafe {
+            DialogBoxIndirectParamW(
+                instance,
+                aligned.as_ptr().cast(),
+                null_mut(),
+                Some(dialog_procedure),
+                (&mut state as *mut DialogState) as isize,
+            )
+        };
+        if result == -1
+        {
+            let error = unsafe { GetLastError() };
+            append_log(&format!("DialogBoxIndirectParamW failed with {error}"));
+        }
+        if result == BUTTON_NO_MODS as isize
+        {
+            return Some(Choice::NoMods);
+        }
+        if result == BUTTON_MANAGER as isize
+        {
+            return Some(Choice::Manager);
+        }
+        if result == BUTTON_LAST as isize
+        {
+            return Some(Choice::LastProfile);
+        }
+        return None;
+    }
+
+    unsafe extern "system" fn dialog_procedure(
+        dialog: Hwnd,
+        message: u32,
+        wparam: usize,
+        lparam: isize,
+    ) -> isize
+    {
+        match message
+        {
+            WM_INITDIALOG =>
+            {
+                let state = unsafe { &*(lparam as *const DialogState) };
+                if !state.has_profile
+                {
+                    unsafe { EnableWindow(GetDlgItem(dialog, BUTTON_LAST), 0) };
+                }
+                let mut rect = Rect {
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                };
+                if unsafe { GetWindowRect(dialog, &mut rect) } != 0
+                {
+                    let width = rect.right - rect.left;
+                    let height = rect.bottom - rect.top;
+                    let x = (unsafe { GetSystemMetrics(SM_CXSCREEN) } - width) / 2;
+                    let y = (unsafe { GetSystemMetrics(SM_CYSCREEN) } - height) / 2;
+                    unsafe {
+                        SetWindowPos(dialog, null_mut(), x, y, 0, 0, 0x0001 | 0x0004);
+                    }
+                }
+                return 1;
+            }
+            WM_COMMAND =>
+            {
+                let id = (wparam & 0xffff) as i32;
+                if id == BUTTON_NO_MODS || id == BUTTON_MANAGER || id == BUTTON_LAST
+                {
+                    unsafe { EndDialog(dialog, id as isize) };
+                    return 1;
+                }
+                return 0;
+            }
+            WM_CLOSE =>
+            {
+                unsafe { EndDialog(dialog, 0) };
+                return 1;
+            }
+            _ => return 0,
+        }
+    }
+
+    /// Build an in-memory `DLGTEMPLATE` with one static line and three buttons.
+    /// This avoids an application manifest for ComCtl32 v6 custom task dialogs.
+    fn dialog_template(title: &str, body: &str, has_profile: bool) -> Vec<u16>
+    {
+        let mut writer = TemplateWriter::default();
+        writer.push_u32(
+            WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME,
+        );
+        writer.push_u32(0);
+        writer.push_u16(4);
+        writer.push_i16(10);
+        writer.push_i16(10);
+        writer.push_i16(280);
+        writer.push_i16(120);
+        writer.push_u16(0);
+        writer.push_u16(0);
+        writer.push_wide_string(title);
+        writer.align();
+
+        writer.push_item(TemplateItem {
+            style: WS_CHILD | WS_VISIBLE | SS_LEFT,
+            x: 10,
+            y: 10,
+            width: 260,
+            height: 40,
+            id: 1000,
+            class: 0x0082,
+            text: body,
+        });
+        writer.push_item(TemplateItem {
+            style: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+            x: 10,
+            y: 88,
+            width: 80,
+            height: 16,
+            id: BUTTON_NO_MODS as u16,
+            class: 0x0080,
+            text: "No mods",
+        });
+        writer.push_item(TemplateItem {
+            style: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+            x: 96,
+            y: 88,
+            width: 86,
+            height: 16,
+            id: BUTTON_MANAGER as u16,
+            class: 0x0080,
+            text: "Open manager",
+        });
+        writer.push_item(TemplateItem {
+            style: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+            x: 188,
+            y: 88,
+            width: 82,
+            height: 16,
+            id: BUTTON_LAST as u16,
+            class: 0x0080,
+            text: if has_profile { "Last profile" } else { "No profile" },
+        });
+        return writer.words;
+    }
+
+    struct TemplateItem<'a>
+    {
+        style: u32,
+        x: i16,
+        y: i16,
+        width: i16,
+        height: i16,
+        id: u16,
+        class: u16,
+        text: &'a str,
+    }
+
+    #[derive(Default)]
+    struct TemplateWriter
+    {
+        words: Vec<u16>,
+    }
+
+    impl TemplateWriter
+    {
+        fn push_u16(&mut self, value: u16)
+        {
+            self.words.push(value);
+        }
+
+        fn push_i16(&mut self, value: i16)
+        {
+            self.words.push(value as u16);
+        }
+
+        fn push_u32(&mut self, value: u32)
+        {
+            self.words.push((value & 0xffff) as u16);
+            self.words.push((value >> 16) as u16);
+        }
+
+        fn push_wide_string(&mut self, value: &str)
+        {
+            let mut units: Vec<u16> = OsStr::new(value).encode_wide().collect();
+            units.push(0);
+            self.words.extend(units);
+        }
+
+        fn align(&mut self)
+        {
+            if !self.words.len().is_multiple_of(2)
+            {
+                self.words.push(0);
+            }
+        }
+
+        fn push_item(&mut self, item: TemplateItem<'_>)
+        {
+            self.align();
+            self.push_u32(item.style);
+            self.push_u32(0);
+            self.push_i16(item.x);
+            self.push_i16(item.y);
+            self.push_i16(item.width);
+            self.push_i16(item.height);
+            self.push_u16(item.id);
+            self.push_u16(0xffff);
+            self.push_u16(item.class);
+            self.push_wide_string(item.text);
+            self.push_u16(0);
+        }
+    }
+
+    fn append_log(message: &str)
+    {
+        let path = std::env::temp_dir().join("sa-mod-manager-shim.log");
+        let line = format!("{message}\n");
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            use std::io::Write;
+            let _ = file.write_all(line.as_bytes());
+        }
+    }
+
+    fn wide(value: &str) -> Vec<u16>
+    {
+        let mut units: Vec<u16> = value.encode_utf16().collect();
+        units.push(0);
+        return units;
+    }
+
+    #[cfg(test)]
+    mod tests
+    {
+        use super::*;
+
+        fn configuration(arguments: &[&str]) -> Result<Configuration, String>
+        {
+            return parse_configuration(arguments.iter().map(|arg| arg.to_string()).collect());
+        }
+
+        #[test]
+        fn parses_the_steam_command_after_the_separator()
+        {
+            let parsed = configuration(&[
+                "--game",
+                r"C:\Games\SA",
+                "--",
+                r"C:\Games\SA\gta-sa.exe",
+                "-windowed",
+            ])
+            .expect("parse");
+            assert_eq!(parsed.command.len(), 2);
+            assert_eq!(parsed.choice, None);
+        }
+
+        #[test]
+        fn accepts_the_three_choices()
+        {
+            assert_eq!(parse_choice("no-mods"), Ok(Choice::NoMods));
+            assert_eq!(parse_choice("manager"), Ok(Choice::Manager));
+            assert_eq!(parse_choice("last"), Ok(Choice::LastProfile));
+        }
+    }
+}

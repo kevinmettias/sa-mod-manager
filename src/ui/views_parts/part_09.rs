@@ -229,8 +229,9 @@ impl SanAndreasModUi
             .iter()
             .filter(|entry| entry.enabled)
             .count();
+        let profile_title = self.profile_label(&self.selected_profile);
         ui.horizontal_wrapped(|ui| {
-            summary_tile(ui, SummaryTile { label: "Profile", value: &self.selected_profile });
+            summary_tile(ui, SummaryTile { label: "Profile", value: &profile_title });
             summary_tile(ui, SummaryTile { label: "Enabled mods", value: &active_count.to_string() });
             summary_tile(ui, SummaryTile { label: "Cleanup", value: if self.pending_runs.is_empty() { "clear" } else { "needed" } });
             summary_tile(ui, SummaryTile { label: "Readiness", value: readiness_label(self) });
@@ -319,6 +320,22 @@ impl SanAndreasModUi
                  unless a set is selected",
             );
         });
+        let mut allow_cloud = self.allow_cloud;
+        if ui
+            .checkbox(
+                &mut allow_cloud,
+                "Allow a cloud-synced save root for managed launches",
+            )
+            .on_hover_text(
+                "OneDrive and similar clients can race the managed save session. Enable this only \
+                 after pausing sync or accepting the risk. The choice is saved for the Steam \
+                 launch prompt too.",
+            )
+            .changed()
+        {
+            self.allow_cloud = allow_cloud;
+            self.set_allow_cloud_saves(allow_cloud);
+        }
         let provider = vfs_provider_status();
         ui.collapsing("Virtual filesystem (USVFS provider)", |ui| {
             ui.weak(format!(

@@ -242,9 +242,27 @@ impl SanAndreasModUi
                 .collect()
         })
         .unwrap_or_default();
+        let display_name_edit = self
+            .mod_meta
+            .get(mod_id)
+            .and_then(|meta| meta.display_name.clone())
+            .unwrap_or_default();
+        let summary_edit = self
+            .mod_meta
+            .get(mod_id)
+            .and_then(|meta| meta.summary.clone())
+            .unwrap_or_default();
+        let description_edit = self
+            .mod_meta
+            .get(mod_id)
+            .and_then(|meta| meta.description.clone())
+            .unwrap_or_default();
         self.mod_info = Some(ModDetailsView {
             id: mod_id.to_string(),
-            tab: ModDetailsTab::Files,
+            tab: ModDetailsTab::Overview,
+            display_name_edit,
+            summary_edit,
+            description_edit,
             versions: None,
             files,
             readmes,
@@ -289,6 +307,41 @@ impl SanAndreasModUi
             entry.categories.sort();
         }
         self.persist_mod_meta();
+    }
+
+    /// Persist the Overview tab's name/summary/description overrides. Empty
+    /// fields fall back to the provider/local metadata.
+    pub(super) fn set_mod_presentation(
+        &mut self,
+        mod_id: &str,
+        display_name: String,
+        summary: String,
+        description: String,
+    )
+    {
+        match set_mod_display_override(
+            &self.game_root(),
+            mod_id,
+            ModDisplayOverride {
+                display_name: Some(display_name.as_str()),
+                author: None,
+                summary: Some(summary.as_str()),
+                description: Some(description.as_str()),
+                thumbnail: None,
+                clear: false,
+            },
+        )
+        {
+            Ok(()) =>
+            {
+                self.status = format!("updated presentation for {mod_id}");
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Err(err) => self.record_error(err),
+        }
     }
 
     pub(super) fn set_mod_note(&mut self, mod_id: &str, note: String)
@@ -381,6 +434,15 @@ impl SanAndreasModUi
     pub(super) fn apply_modloader_priorities(&mut self)
     {
         let game_root = self.game_root();
+        let _lock = match acquire_run_lock(&game_root)
+        {
+            Ok(lock) => lock,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
         match apply_modloader_priorities(&game_root, &self.modloader_overrides)
         {
             Ok(()) => {

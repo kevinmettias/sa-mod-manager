@@ -165,6 +165,11 @@ pub(crate) fn import_profile_bundle(
     activate: bool,
 ) -> Result<ProfileBundleImport, AppError>
 {
+    before_game_state_write(
+        game_root,
+        "import-profile-bundle",
+        StateWriteKind::Destructive,
+    )?;
     let text = read_capped(bundle_path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read profile bundle {}", bundle_path.display()))?;
     let bundle: serde_json::Value = serde_json::from_str(&text)

@@ -13,6 +13,9 @@ replace), so a crash leaves the old file or the new one, never a truncated one.
 | `separators/<name>.json` | Load-order group dividers for that profile. |
 | `active-profile` | Marker holding the active profile's name. |
 | `mods/<id>/mod.json` | Mod config (see below). |
+| `mod_meta.json` | Owner presentation overrides and annotations (title, author, summary, description, thumbnail, categories, color, note), keyed by mod id. |
+| `display_meta.json` | Cached provider/local presentation metadata (hosted name, author, version, summary, description, page URL, thumbnail record, fingerprint), keyed by mod id. Not mod identity. |
+| `cache/thumbnails/` | Normalized PNG thumbnails referenced by `display_meta.json`; cache-only, never part of state backups. |
 | `library/<id>/source/` | Extracted/copied mod files the profile materializes. |
 | `library/<id>/import.json` | Import manifest: archive/tree hashes, file count, bytes. |
 | `journals/*.journal` | Transaction journals for installs and runs. |
@@ -79,6 +82,8 @@ manager uses these keys:
 | `deployment` | `native` (default), `environment` or `vfs`; how Play launches this profile. `native` is the journaled run into the game root; `environment` uses the profile's copy-on-write root under `deployments/`; `vfs` mounts the overlay plan through the optional USVFS provider and launches through it. Aliases `isolated`/`cow` are accepted for the environment and `usvfs`/`virtual` for VFS. A VFS launch whose provider lacks write isolation requires explicit consent (`--allow-existing-writes`, or the UI checkbox). |
 | `online_policy` | `single-player`, `online` or absent (unspecified). A single-player managed launch requires the adapter's verified offline arguments; an online launch with enabled mods requires `online_risk_acknowledged` and is applied to native, environment and VFS launches. |
 | `online_risk_acknowledged` | `true` after the owner explicitly accepts running this profile's mods online (`profile-online <profile> online --acknowledge` or the profile panel checkbox). |
+| `display_name` | Human title shown in the profile picker and headings instead of the profile id. Purely presentational; the id, environment, save sets and ModLoader section keys do not change. Managed with `profile-display`. |
+| `description` | One-line explanation of what the profile is for, shown in the picker tooltip. |
 | `step_choices` | `{"<archive>::<destination>": "<mod-id>"}`; which mod's external-tool package the user applies for a game file several enabled mods' `.oiv` packages declare they write. Advisory only (the manager never applies external steps): `conflicts` and preflight count targets without a choice as undecided, and the choice is shown in the text/JSON reports and the mod-details Steps tab. Managed with `step-choice` / `step-unchoice`; clearing the last choice removes the key entirely. |
 
 `separators/<profile>.json` holds a profile's load-order group dividers (UI/list

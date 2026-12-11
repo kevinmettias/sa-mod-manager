@@ -1658,12 +1658,18 @@ pub(crate) fn prune_save_objects(
                 continue;
             }
             let index_path = path.join("index.json");
-            let Ok(text) = read_capped(&index_path, MAX_CONTROL_FILE_BYTES) else {
-                continue;
-            };
-            let Ok(index) = serde_json::from_str::<SaveSetIndex>(&text) else {
-                continue;
-            };
+            let text = read_capped(&index_path, MAX_CONTROL_FILE_BYTES).map_err(|err| {
+                AppError::Usage(format!(
+                    "save set {} has an unreadable index; object GC refused: {err}",
+                    path.display()
+                ))
+            })?;
+            let index = serde_json::from_str::<SaveSetIndex>(&text).map_err(|err| {
+                AppError::Usage(format!(
+                    "save set {} has an invalid index; object GC refused: {err}",
+                    path.display()
+                ))
+            })?;
             let indexed: BTreeSet<String> = index
                 .revisions
                 .iter()

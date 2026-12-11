@@ -155,6 +155,14 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .min(7 * 24 * 60);
     let update_stop_on_error = file.update_stop_on_error.unwrap_or(false);
     let save_auto_recover = file.save_auto_recover.unwrap_or(false);
+    let state_backup_mode = file
+        .state_backup_mode
+        .map(|mode| mode.trim().to_ascii_lowercase())
+        .filter(|mode| matches!(mode.as_str(), "every-write" | "destructive-only" | "off"))
+        .unwrap_or_else(|| "every-write".to_string());
+    let state_backup_keep = file.state_backup_keep.unwrap_or(40).clamp(1, 500);
+    let allow_cloud_saves = file.allow_cloud_saves.unwrap_or(false);
+    let hosted_metadata_on_import = file.hosted_metadata_on_import.unwrap_or(true);
     let vfs_provider_sha256 = file
         .vfs_provider_sha256
         .as_deref()
@@ -202,6 +210,10 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         update_check_interval_minutes,
         update_stop_on_error,
         save_auto_recover,
+        state_backup_mode,
+        state_backup_keep,
+        allow_cloud_saves,
+        hosted_metadata_on_import,
         vfs_provider_sha256,
         dependency_catalog,
         compatibility_rules,
@@ -408,6 +420,9 @@ mod tests
             update_check_interval_minutes: Some(90), // literal: allow test fixture value is the specimen under judgment
             update_stop_on_error: Some(true),
             save_auto_recover: Some(true),
+            state_backup_mode: Some("destructive-only".to_string()),
+            state_backup_keep: Some(12),
+            allow_cloud_saves: Some(true),
             vfs_provider_sha256: Some("ABC123".to_string()),
             ..Default::default()
         };
@@ -507,6 +522,10 @@ mod tests
             update_check_interval_minutes: Some(120),
             update_stop_on_error: Some(true),
             save_auto_recover: Some(true),
+            state_backup_mode: Some("destructive-only".to_string()),
+            state_backup_keep: Some(12),
+            allow_cloud_saves: Some(true),
+            hosted_metadata_on_import: Some(true),
             vfs_provider_sha256: Some("ABC123".to_string()),
         };
         let text = serde_json::to_string_pretty(&example).expect("the test fixture is created before this assertion reads it");

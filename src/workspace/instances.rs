@@ -219,6 +219,7 @@ fn read_registry_file(path: &Path) -> RegistryFile
 
 fn write_registry_file(path: &Path, file: &RegistryFile) -> Result<(), AppError>
 {
+    before_global_state_write("instance-registry", StateWriteKind::Routine)?;
     let text = serde_json::to_string_pretty(file)
         .map_err(|err| AppError::Tool(format!("failed to serialize instance registry: {err}")))?;
     // Atomic replace: a crash mid-write must not corrupt the registry that every

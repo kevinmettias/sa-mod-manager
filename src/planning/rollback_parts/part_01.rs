@@ -433,13 +433,25 @@ fn restore_backup_file(game_root: &Path, backup: &BackupEntry) -> Result<(), App
         fs::create_dir_all(parent)
             .with_context(|| format!("create directory {}", parent.display()))?;
     }
-    fs::copy(&backup.backup, &backup.dest).with_context(|| {
+    ensure_backup_hash_matches(&backup.backup, backup.backup_hash.as_deref())?;
+    copy_file_atomic(&backup.backup, &backup.dest).with_context(|| {
         format!(
             "restore {} from backup {}",
             backup.dest.display(),
             backup.backup.display()
         )
     })?;
+    if let Some(expected) = backup.backup_hash.as_deref()
+    {
+        let actual = file_hash(&backup.dest)?;
+        if actual != expected
+        {
+            return Err(AppError::Tool(format!(
+                "restored {} does not match its backup hash (expected {expected}, found {actual})",
+                backup.dest.display()
+            )));
+        }
+    }
     log_debug!("restored: {}", backup.dest.display());
     return Ok(());
 }

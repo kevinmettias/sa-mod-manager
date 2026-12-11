@@ -251,8 +251,8 @@ fn handle_mod_list_command(arguments: Vec<String>) -> Result<(), AppError>
     for item in mods
     {
         println!(
-            "{:<40} {:<16} {:<10} {} root(s)  {}",
-            item.id,
+            "{:<64} {:<16} {:<10} {} root(s)  {}",
+            format!("{} [{}]", item.display.title, item.id),
             item.shape.as_deref().unwrap_or("-"),
             item.review.as_deref().unwrap_or("-"),
             item.roots.len(),
@@ -262,6 +262,10 @@ fn handle_mod_list_command(arguments: Vec<String>) -> Result<(), AppError>
                 item.profiles.join(", ")
             }
         );
+        if let Some(summary) = item.display.summary.as_deref()
+        {
+            println!("    {summary}");
+        }
     }
     return Ok(());
 }
@@ -306,7 +310,24 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
         println!("{text}");
         return Ok(());
     }
+    println!("name    : {}", item.display.title);
     println!("id      : {}", item.id);
+    if let Some(author) = item.display.author.as_deref()
+    {
+        println!("author  : {author}");
+    }
+    if let Some(version) = item.display.version.as_deref()
+    {
+        println!("version : {version}");
+    }
+    if let Some(page) = item.display.page_url.as_deref()
+    {
+        println!("page    : {page}");
+    }
+    if let Some(summary) = item.display.summary.as_deref()
+    {
+        println!("summary : {summary}");
+    }
     println!("package : {}", item.package);
     if let Some(source) = &item.source_root
     {
@@ -473,6 +494,8 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
         "rollback" => return handle_mod_rollback_command(iter.collect()),
         "compat" => return handle_mod_compat_command(iter.collect()),
         "repair-package" => return handle_mod_repair_package_command(iter.collect()),
+        "display" => return handle_mod_display_command(iter.collect()),
+        "refresh-metadata" => return handle_mod_refresh_metadata_command(iter.collect()),
         "remove" => {}
         other => {
             return Err(usage_error(&format!(
@@ -544,6 +567,413 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
     let _run_lock = acquire_run_lock(&game_root)?;
     let removal = remove_mod(&game_root, &id, keep_library)?;
     println!("removed mod: {}", removal.id);
+    return Ok(());
+}
+
+fn handle_vortex_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("vortex needs status, list or import"))?;
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut vortex_game: Option<String> = None;
+    let mut include_extensions = false;
+    let mut dry_run = false;
+    let mut fetch_metadata = true;
+    let mut match_text: Option<String> = None;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--extensions" => include_extensions = true,
+            "--dry-run" => dry_run = true,
+            "--no-metadata" => fetch_metadata = false,
+            "--vortex-game" =>
+            {
+                vortex_game =
+                    Some(iter.next().ok_or_else(|| usage_error("--vortex-game needs an id"))?);
+            }
+            "--match" =>
+            {
+                match_text =
+                    Some(iter.next().ok_or_else(|| usage_error("--match needs text"))?);
+            }
+            GAME_FLAG =>
+            {
+                game_root = PathBuf::from(
+                    iter.next().ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                return Err(usage_error(&format!(
+                    "unexpected argument `{other}`; vortex takes status, list or import"
+                )));
+            }
+        }
+    }
+    return match subcommand.as_str()
+    {
+        "status" =>
+        {
+            let status = vortex_status();
+            if json
+            {
+                print_json_report(&status)?;
+            }
+            else
+            {
+                println!("Vortex data : {}", status.root);
+                println!("downloads   : {}", status.downloads_root);
+                println!("present     : {}", status.exists);
+                println!("archives    : {}", status.downloads);
+                for (game, count) in &status.by_game
+                {
+                    println!("  {game:<28} {count}");
+                }
+            }
+            Ok(())
+        }
+        "list" =>
+        {
+            let downloads = list_vortex_downloads(include_extensions)?;
+            let wanted = vortex_game
+                .clone()
+                .or_else(|| vortex_game_for_root(&game_root).map(str::to_string));
+            let downloads: Vec<VortexDownload> = downloads
+                .into_iter()
+                .filter(|download| {
+                    wanted
+                        .as_deref()
+                        .is_none_or(|wanted| vortex_game_matches(&download.game_id, wanted))
+                })
+                .collect();
+            if json
+            {
+                print_json_report(&downloads)?;
+            }
+            else
+            {
+                if downloads.is_empty()
+                {
+                    println!("no Vortex downloads matched");
+                }
+                for download in downloads
+                {
+                    let id = download
+                        .nexus_mod_id
+                        .map(|id| format!(" nexus:{id}"))
+                        .unwrap_or_default();
+                    println!(
+                        "{:<20} {:<58} {:>8}{id}",
+                        download.game_id,
+                        download.display_name,
+                        human_bytes(download.bytes)
+                    );
+                    println!("  {}", download.file_name);
+                }
+            }
+            Ok(())
+        }
+        "import" =>
+        {
+            let report = import_vortex_downloads(
+                &game_root,
+                &VortexImportOptions {
+                    vortex_game,
+                    include_extensions,
+                    dry_run,
+                    fetch_metadata,
+                    match_text,
+                },
+            )?;
+            if json
+            {
+                print_json_report(&report)?;
+            }
+            else
+            {
+                println!(
+                    "Vortex import: {} imported, {} skipped, {} failed{}",
+                    report.imported,
+                    report.skipped,
+                    report.failed,
+                    if dry_run { " (dry run)" } else { "" }
+                );
+                for entry in report.entries
+                {
+                    println!("  [{}] {} — {}", entry.status, entry.game_id, entry.display_name);
+                    if let Some(error) = entry.error.as_deref()
+                    {
+                        println!("    {error}");
+                    }
+                }
+            }
+            Ok(())
+        }
+        other =>
+        {
+            Err(usage_error(&format!(
+                "unknown vortex subcommand `{other}`; expected status, list or import"
+            )))
+        }
+    };
+}
+
+fn handle_mod_display_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("mod display needs show, set or backfill"))?;
+    let mut game_root = default_game_root_path();
+    let mut json = false;
+    let mut network = false;
+    let mut clear = false;
+    let mut name: Option<String> = None;
+    let mut author: Option<String> = None;
+    let mut summary: Option<String> = None;
+    let mut description: Option<String> = None;
+    let mut thumbnail: Option<String> = None;
+    let mut id: Option<String> = None;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--network" => network = true,
+            "--clear" => clear = true,
+            "--name" =>
+            {
+                name = Some(iter.next().ok_or_else(|| usage_error("--name needs text"))?);
+            }
+            "--author" =>
+            {
+                author = Some(iter.next().ok_or_else(|| usage_error("--author needs text"))?);
+            }
+            "--summary" =>
+            {
+                summary = Some(iter.next().ok_or_else(|| usage_error("--summary needs text"))?);
+            }
+            "--description" =>
+            {
+                description =
+                    Some(iter.next().ok_or_else(|| usage_error("--description needs text"))?);
+            }
+            "--thumbnail" =>
+            {
+                thumbnail =
+                    Some(iter.next().ok_or_else(|| usage_error("--thumbnail needs a path or URL"))?);
+            }
+            GAME_FLAG =>
+            {
+                game_root = PathBuf::from(
+                    iter.next().ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                if id.is_some()
+                {
+                    return Err(usage_error("mod display takes one mod id"));
+                }
+                id = Some(other.to_string());
+            }
+        }
+    }
+    return match subcommand.as_str()
+    {
+        "backfill" =>
+        {
+            let report = backfill_display_metadata(&game_root)?;
+            if network
+            {
+                let _ = refresh_display_metadata(
+                    &game_root,
+                    None,
+                    DisplayRefreshOptions {
+                        network: true,
+                        require_confirmed: false,
+                        force: false,
+                    },
+                );
+            }
+            if json
+            {
+                print_json_report(&report)?;
+            }
+            else
+            {
+                println!(
+                    "display metadata: {} updated, {} pruned, {} error(s)",
+                    report.updated,
+                    report.skipped,
+                    report.errors.len()
+                );
+                for error in report.errors
+                {
+                    println!("  error: {error}");
+                }
+            }
+            Ok(())
+        }
+        "show" =>
+        {
+            let id = id.ok_or_else(|| usage_error("mod display show needs a mod id"))?;
+            let state_root = state_directory(&game_root);
+            let config_path = state_root.join("mods").join(&id).join("mod.json");
+            let config = read_mod_config_json(&config_path)?;
+            let records = read_display_meta(&state_root);
+            let meta = read_mod_meta(&state_root);
+            let display =
+                effective_display(&state_root, &config, records.get(&id), meta.get(&id));
+            if json
+            {
+                print_json_report(&display)?;
+            }
+            else
+            {
+                println!("{}  [{}]", display.title, id);
+                if let Some(author) = display.author.as_deref()
+                {
+                    println!("author: {author}");
+                }
+                if let Some(version) = display.version.as_deref()
+                {
+                    println!("version: {version}");
+                }
+                if let Some(page) = display.page_url.as_deref()
+                {
+                    println!("page: {page}");
+                }
+                if let Some(summary) = display.summary.as_deref()
+                {
+                    println!("summary: {summary}");
+                }
+                if let Some(description) = display.description.as_deref()
+                {
+                    println!();
+                    println!("{description}");
+                }
+                if let Some(thumbnail) = display.thumbnail_path.as_deref()
+                {
+                    println!();
+                    println!("thumbnail: {}", thumbnail.display());
+                }
+            }
+            Ok(())
+        }
+        "set" =>
+        {
+            let id = id.ok_or_else(|| usage_error("mod display set needs a mod id"))?;
+            set_mod_display_override(
+                &game_root,
+                &id,
+                ModDisplayOverride {
+                    display_name: name.as_deref(),
+                    author: author.as_deref(),
+                    summary: summary.as_deref(),
+                    description: description.as_deref(),
+                    thumbnail: thumbnail.as_deref(),
+                    clear,
+                },
+            )?;
+            if json
+            {
+                print_json_report(&serde_json::json!({
+                    "mod": id,
+                    "updated": true,
+                    "cleared": clear,
+                }))?;
+            }
+            else
+            {
+                println!("display metadata updated for {id}");
+            }
+            Ok(())
+        }
+        other =>
+        {
+            Err(usage_error(&format!(
+                "unknown mod display subcommand `{other}`; expected show, set or backfill"
+            )))
+        }
+    };
+}
+
+fn handle_mod_refresh_metadata_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut ids: Vec<String> = Vec::new();
+    let mut all = false;
+    let mut no_network = false;
+    let mut force = false;
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--all" => all = true,
+            "--no-network" => no_network = true,
+            "--force" => force = true,
+            "--json" => json = true,
+            GAME_FLAG =>
+            {
+                game_root = PathBuf::from(
+                    iter.next().ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other => ids.push(other.to_string()),
+        }
+    }
+    if !all && ids.is_empty()
+    {
+        return Err(usage_error(
+            "mod refresh-metadata needs a mod id or --all",
+        ));
+    }
+    let report = refresh_display_metadata(
+        &game_root,
+        if all { None } else { Some(&ids) },
+        DisplayRefreshOptions {
+            network: !no_network,
+            require_confirmed: false,
+            force,
+        },
+    )?;
+    if json
+    {
+        print_json_report(&report)?;
+    }
+    else
+    {
+        println!(
+            "metadata: {} refreshed, {} skipped, {} error(s)",
+            report.refreshed.len(),
+            report.skipped.len(),
+            report.errors.len()
+        );
+        for error in report.errors
+        {
+            println!("  error: {error}");
+        }
+    }
     return Ok(());
 }
 
@@ -1150,6 +1580,7 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
         let name = profile_name.unwrap_or_else(|| {
             format!("adopted-{}", human_datetime(unix_now()).replace([':', ' '], "-"))
         });
+        let _lock = acquire_run_lock(&game_root)?;
         let result = apply_adopt(&game_root, &name, activate, merge)?;
         println!("adopted profile: {}", result.profile);
         println!(
@@ -1809,6 +2240,7 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
                     "saves restore overwrites live saves; re-run with --yes (and --force if newer)",
                 ));
             }
+            let _lock = acquire_run_lock(&game_root)?;
             let result = restore_save_snapshot(&game_root, &policy, selector, force)?;
             println!("restored snapshot: {}", result.snapshot);
             println!("files restored   : {}", result.restored);
@@ -2894,4 +3326,217 @@ fn handle_last_run_command(arguments: Vec<String>) -> Result<(), AppError>
         return Ok(());
     }
     return print_last_run(&game_root);
+}
+
+fn handle_backup_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut action = "list".to_string();
+    let mut id: Option<String> = None;
+    let mut game_root: Option<PathBuf> = None;
+    let mut global = false;
+    let mut json = false;
+    let mut yes = false;
+    let mut orphans = false;
+    let mut reason = String::new();
+    let mut keep: Option<usize> = None;
+    let mut iter = arguments.into_iter();
+    let mut first = true;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--global" => global = true,
+            "--orphans" => orphans = true,
+            "--json" => json = true,
+            "--yes" => yes = true,
+            "--reason" =>
+            {
+                reason = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--reason needs text"))?;
+            }
+            "--keep" =>
+            {
+                keep = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--keep needs a number"))?
+                        .parse::<usize>()
+                        .map_err(|_| usage_error("--keep needs a positive number"))?,
+                );
+            }
+            GAME_FLAG =>
+            {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = Some(PathBuf::from(value));
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                if first
+                {
+                    action = other.to_string();
+                    first = false;
+                }
+                else if id.is_none()
+                {
+                    id = Some(other.to_string());
+                }
+                else
+                {
+                    return Err(usage_error("backup takes at most one snapshot id"));
+                }
+            }
+        }
+    }
+    let root = game_root.unwrap_or_else(default_game_root_path);
+    let target = if global
+    {
+        StateBackupTarget::Global
+    }
+    else
+    {
+        StateBackupTarget::Game(&root)
+    };
+    return match action.as_str()
+    {
+        "create" =>
+        {
+            let reason = if reason.trim().is_empty()
+            {
+                "manual"
+            }
+            else
+            {
+                reason.as_str()
+            };
+            let entry = create_state_backup(target, reason, "manual")?;
+            if json
+            {
+                print_json_report(&entry)?;
+                return Ok(());
+            }
+            println!(
+                "backup {}: {} file(s), {} byte(s), {}",
+                entry.id, entry.files, entry.bytes, entry.reason
+            );
+            Ok(())
+        }
+        "list" =>
+        {
+            if id.is_some()
+            {
+                return Err(usage_error("backup list takes no snapshot id"));
+            }
+            let entries = list_state_backups(target)?;
+            if json
+            {
+                print_json_report(&entries)?;
+                return Ok(());
+            }
+            if entries.is_empty()
+            {
+                println!("no state backups");
+                return Ok(());
+            }
+            for entry in entries
+            {
+                println!(
+                    "{}  {}  {} file(s), {} byte(s)  {}",
+                    entry.id,
+                    if entry.in_progress { "INCOMPLETE" } else { "ok" },
+                    entry.files,
+                    entry.bytes,
+                    entry.reason
+                );
+                if let Some(error) = entry.error
+                {
+                    println!("  error: {error}");
+                }
+            }
+            Ok(())
+        }
+        "verify" =>
+        {
+            let id = id.ok_or_else(|| usage_error("backup verify needs a snapshot id"))?;
+            let report = verify_state_backup(target, &id)?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            println!(
+                "backup {id}: {}{}",
+                if report.ok { "ok" } else { "DAMAGED" },
+                if report.in_progress { " (interrupted)" } else { "" }
+            );
+            for path in report.missing
+            {
+                println!("  missing: {path}");
+            }
+            for path in report.corrupt
+            {
+                println!("  corrupt: {path}");
+            }
+            Ok(())
+        }
+        "restore" =>
+        {
+            let id = id.ok_or_else(|| usage_error("backup restore needs a snapshot id"))?;
+            if !yes
+            {
+                return Err(usage_error(
+                    "backup restore replaces manager state; re-run with --yes",
+                ));
+            }
+            let report = restore_state_backup(target, &id)?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            println!(
+                "restored {} file(s), removed {}{}; pre-restore backup {}",
+                report.restored,
+                report.removed,
+                if report.removed == 1 { " file" } else { " files" },
+                report.pre_restore
+            );
+            Ok(())
+        }
+        "prune" =>
+        {
+            if !yes
+            {
+                return Err(usage_error("backup prune moves old snapshots to trash; re-run with --yes"));
+            }
+            if orphans
+            {
+                let moved = prune_orphan_state_backups()?;
+                if json
+                {
+                    print_json_report(&serde_json::json!({"orphan_stores_moved": moved}))?;
+                    return Ok(());
+                }
+                println!("moved {moved} orphaned backup store(s) to backup trash");
+                return Ok(());
+            }
+            let keep = keep.unwrap_or_else(crate::settings::state_backup_keep);
+            let moved = prune_state_backups(target, keep)?;
+            if json
+            {
+                print_json_report(&serde_json::json!({"moved": moved, "keep": keep}))?;
+                return Ok(());
+            }
+            println!("pruned {moved} state backup(s), keeping {keep}");
+            Ok(())
+        }
+        _ => Err(usage_error(
+            "backup supports `create`, `list`, `verify`, `restore` and `prune`",
+        )),
+    };
 }

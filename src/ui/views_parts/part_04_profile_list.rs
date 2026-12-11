@@ -9,6 +9,22 @@
     {
         let count = entries.len();
         let order_ids: Vec<String> = entries.iter().map(|entry| entry.id.clone()).collect();
+        // Resolve presentation and textures before borrowing the content caches:
+        // the thumbnail cache needs `&mut self`, while the caches below are held
+        // immutably for the duration of the list.
+        let presentations: BTreeMap<String, (EffectiveDisplay, Option<egui::TextureId>, Option<PathBuf>)> =
+            entries
+                .iter()
+                .map(|entry| {
+                    let display = self.mod_display(&entry.id);
+                    let path = display.thumbnail_path.clone();
+                    let texture = path
+                        .as_deref()
+                        .and_then(|path| self.thumbnails.get_or_load(ui.ctx(), path))
+                        .map(|texture| texture.id());
+                    (entry.id.clone(), (display, texture, path))
+                })
+                .collect();
         // Per-mod content flags come from the last content scan (if any). Cheap
         // to derive from the cached index; absent until the user analyzes.
         let flags_map = self.content.index.as_ref().map(per_mod_flags);
@@ -116,6 +132,7 @@
                 ui.strong("#").on_hover_text("Load-order priority");
             });
             table_cell(ui, MOVE_W, |_ui| {});
+            table_cell(ui, MOD_THUMBNAIL_W, |_ui| {});
             table_cell(ui, name_w, |ui| {
                 ui.strong("Mod");
             });
@@ -191,6 +208,20 @@
                     }
                     // A move requested by this row via a button or the index field.
                     let mut move_to: Option<usize> = None;
+                    let Some((display, thumbnail_texture, thumbnail_path)) =
+                        presentations.get(&entry.id)
+                    else
+                    {
+                        continue;
+                    };
+                    let display = display.clone();
+                    let thumbnail_texture = *thumbnail_texture;
+                    let thumbnail_initial = display
+                        .title
+                        .chars()
+                        .next()
+                        .map(|character| character.to_uppercase().to_string())
+                        .unwrap_or_else(|| "?".to_string());
                     let row = ui
                         .horizontal(|ui| {
                             // Drag handle — the drag source carries this row index.
@@ -275,6 +306,30 @@
                                     }
                                 }
                             });
+                            table_cell(ui, MOD_THUMBNAIL_W, |ui| {
+                                if let Some(texture) = thumbnail_texture
+                                {
+                                    ui.add(egui::Image::new(egui::load::SizedTexture::new(
+                                        texture,
+                                        egui::vec2(MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE),
+                                    )))
+                                    .on_hover_text(
+                                        thumbnail_path
+                                            .as_deref()
+                                            .map(|path| path.display().to_string())
+                                            .unwrap_or_default(),
+                                    );
+                                }
+                                else
+                                {
+                                    ui.add_sized(
+                                        [MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE],
+                                        egui::Label::new(
+                                            egui::RichText::new(&thumbnail_initial).strong(),
+                                        ),
+                                    );
+                                }
+                            });
                             // The mod name is itself a drag source (when ordering
                             // is allowed), so the row body — not just the ⣿ handle
                             // — can be grabbed to reorder. Truncated to the column
@@ -282,15 +337,7 @@
                             table_cell(ui, name_w, |ui| {
                                 let marks =
                                     mod_marks.get(&entry.id).copied().unwrap_or((None, false));
-                                if let Some(color) = marks.0
-                                {
-                                    ui.colored_label(color, "●").on_hover_text("Color label");
-                                }
-                                let text = if entry.enabled {
-                                    egui::RichText::new(&entry.id)
-                                } else {
-                                    egui::RichText::new(&entry.id).weak()
-                                };
+                                let summary = display.summary.clone();
                                 // Double-click opens the Mod Info dialog. When the
                                 // list is reorderable the name is also a drag
                                 // source (click_and_drag), so dragging it still
@@ -300,19 +347,66 @@
                                 } else {
                                     egui::Sense::click()
                                 };
-                                let name = ui.add(egui::Label::new(text).truncate().sense(sense));
-                                if reorderable && name.dragged()
+                                let mut name_response = None;
+                                ui.vertical(|ui| {
+                                    ui.horizontal(|ui| {
+                                        if let Some(color) = marks.0
+                                        {
+                                            ui.colored_label(color, "●")
+                                                .on_hover_text("Color label");
+                                        }
+                                        let text = if entry.enabled {
+                                            egui::RichText::new(&display.title).strong()
+                                        } else {
+                                            egui::RichText::new(&display.title).weak()
+                                        };
+                                        name_response = Some(
+                                            ui.add(egui::Label::new(text).truncate().sense(sense)),
+                                        );
+                                        if marks.1
+                                        {
+                                            ui.small("📝")
+                                                .on_hover_text("Has a note (see Details)");
+                                        }
+                                    });
+                                    if let Some(summary) = summary.as_deref()
+                                    {
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(summary).small().weak(),
+                                            )
+                                            .truncate(),
+                                        );
+                                    }
+                                });
+                                if let Some(name) = name_response
                                 {
-                                    egui::DragAndDrop::set_payload(ui.ctx(), idx);
-                                }
-                                if name.double_clicked()
-                                {
-                                    details = Some(entry.id.clone());
-                                }
-                                name.on_hover_text(entry.config.display().to_string());
-                                if marks.1
-                                {
-                                    ui.small("📝").on_hover_text("Has a note (see Details)");
+                                    if reorderable && name.dragged()
+                                    {
+                                        egui::DragAndDrop::set_payload(ui.ctx(), idx);
+                                    }
+                                    if name.double_clicked()
+                                    {
+                                        details = Some(entry.id.clone());
+                                    }
+                                    let mut hover = format!("{}\nid: {}", display.title, entry.id);
+                                    hover.push_str(&format!(
+                                        "\njson: {}",
+                                        entry.config.display()
+                                    ));
+                                    if let Some(author) = display.author.as_deref()
+                                    {
+                                        hover.push_str(&format!("\nauthor: {author}"));
+                                    }
+                                    if let Some(version) = display.version.as_deref()
+                                    {
+                                        hover.push_str(&format!("\nversion: {version}"));
+                                    }
+                                    if let Some(summary) = display.summary.as_deref()
+                                    {
+                                        hover.push_str(&format!("\n\n{summary}"));
+                                    }
+                                    name.on_hover_text(hover);
                                 }
                             });
                             // Subsystem badges (always on): which loader systems

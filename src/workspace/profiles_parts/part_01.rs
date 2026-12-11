@@ -103,6 +103,11 @@ pub(crate) fn write_profile_json_file(
     profile: &ProfileJson,
 ) -> Result<(), AppError>
 {
+    before_game_state_write(
+        game_root,
+        &format!("profile:{}", profile.name),
+        StateWriteKind::Routine,
+    )?;
     // Serialize with serde so the writer and the serde reader cannot drift and
     // hand-edits round-trip. The round-trip is locked by a test below.
     // Preserve a portable profile's own game root; otherwise stamp the install the
@@ -549,7 +554,8 @@ pub(crate) fn set_active_profile(game_root: &Path, name: &str) -> Result<(), App
     {
         return Err(AppError::Usage(format!("profile json not found: {safe}")));
     }
-    fs::write(active_profile_path(game_root), format!("{safe}\n"))?;
+    before_game_state_write(game_root, "active-profile", StateWriteKind::Routine)?;
+    write_text_atomic(&active_profile_path(game_root), &format!("{safe}\n"))?;
     println!("active profile: {safe}");
     return Ok(());
 }
@@ -702,6 +708,52 @@ pub(crate) fn set_profile_root_target(
         selector.source, selector.mod_id, selector.profile_name
     );
     return Ok(());
+}
+
+/// The owner's title/description for a profile, stored in `extra` so the id and
+/// every state directory keyed by it stay unchanged.
+pub(crate) fn read_profile_display(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<ProfileDisplay, AppError>
+{
+    let profile = read_profile_json(&profile_json_path(game_root, &safe_name(profile_name)))?;
+    return Ok(profile_display(&profile));
+}
+
+pub(crate) fn set_profile_display(
+    game_root: &Path,
+    profile_name: &str,
+    title: Option<&str>,
+    description: Option<&str>,
+) -> Result<(), AppError>
+{
+    let safe = safe_name(profile_name);
+    let path = profile_json_path(game_root, &safe);
+    let mut profile = read_profile_json(&path)?;
+    if let Some(title) = title
+    {
+        set_extra_text(&mut profile, "display_name", title);
+    }
+    if let Some(description) = description
+    {
+        set_extra_text(&mut profile, "description", description);
+    }
+    return write_profile_json(game_root, &profile);
+}
+
+fn set_extra_text(profile: &mut ProfileJson, key: &str, value: &str)
+{
+    let trimmed = value.trim();
+    if trimmed.is_empty()
+    {
+        profile.extra.remove(key);
+        return;
+    }
+    profile.extra.insert(
+        key.to_string(),
+        serde_json::Value::String(trimmed.to_string()),
+    );
 }
 
 pub(crate) fn copy_profile(game_root: &Path, request: ProfileCopyRequest<'_>) -> Result<(), AppError>

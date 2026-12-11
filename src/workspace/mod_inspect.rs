@@ -5,6 +5,7 @@ use crate::prelude::*;
 pub(crate) struct ImportedMod
 {
     pub(crate) id: String,
+    pub(crate) display: EffectiveDisplay,
     pub(crate) package: String,
     pub(crate) source_root: Option<String>,
     pub(crate) shape: Option<String>,
@@ -33,6 +34,8 @@ pub(crate) fn list_imported_mods(game_root: &Path) -> Result<Vec<ImportedMod>, A
 {
     let state = state_directory(game_root);
     let profiles = profile_membership(&state)?;
+    let display_records = read_display_meta(&state);
+    let mod_meta = read_mod_meta(&state);
     let mut mods = Vec::new();
     let Ok(entries) = fs::read_dir(state.join("mods")) else {
         return Ok(mods);
@@ -56,8 +59,15 @@ pub(crate) fn list_imported_mods(game_root: &Path) -> Result<Vec<ImportedMod>, A
             .map(|(profile, _)| profile.clone())
             .collect();
         member_of.sort();
+        let display = effective_display(
+            &state,
+            &config,
+            display_records.get(&config.id),
+            mod_meta.get(&config.id),
+        );
         mods.push(ImportedMod {
             id: config.id,
+            display,
             package: config.package.display().to_string(),
             source_root: config
                 .source_root
