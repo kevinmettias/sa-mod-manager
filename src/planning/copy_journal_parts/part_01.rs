@@ -106,7 +106,7 @@ pub(super) fn apply_copy_tree_with_journal_and_policy(
     // the per-file hot loop below no longer canonicalizes the game root or
     // create_dir_all's a shared parent for each file. Validating here also fails
     // fast before any bytes are written if a destination would escape the root.
-    prepare_destination_dirs(source_abs, target_root, &files, game_root)?;
+    prepare_destination_dirs(source_abs, target_root, &files, game_root, &mut *context.journal)?;
     let journal: SharedJournal = Mutex::new(&mut *context.journal);
     let copy_context = CopyFileContext {
         source_abs,
@@ -215,7 +215,8 @@ fn apply_single_file_with_journal(
         log_debug!("kept identical: {}", dest.display());
         return Ok(());
     }
-    prepare_contained_parent(&dest, &context.game_root.canonicalize()?)?;
+    let canonical_game_root = context.game_root.canonicalize()?;
+    prepare_contained_parent(&dest, &canonical_game_root, &mut *context.journal)?;
     let journal: SharedJournal = Mutex::new(&mut *context.journal);
     journal_destination_state(&dest, context.game_root, context.backup_root, &journal)?;
     sync_shared_journal(&journal)?;
@@ -440,6 +441,7 @@ fn prepare_destination_dirs(
     target_root: &Path,
     files: &[PathBuf],
     game_root: &Path,
+    journal: &mut dyn Write,
 ) -> Result<(), AppError>
 {
     let canonical_game_root = game_root.canonicalize()?;
@@ -455,10 +457,14 @@ fn prepare_destination_dirs(
         {
             continue;
         }
-        prepare_contained_parent(&dest, &canonical_game_root)?;
+        prepare_contained_parent(&dest, &canonical_game_root, journal)?;
     }
     return Ok(());
 }
+
+/// Header line declaring that the journal records every directory the copy
+/// engine creates (`mkdir=`), so rollback removes exactly those and no other.
+pub(crate) const DIRECTORIES_JOURNALED: &str = "dirs=journaled";
 
 /// Create `dest`'s parent directory, refusing first when it resolves outside
 /// the game root. Every journaled write (a tree copy, a single-file root, a
@@ -470,7 +476,16 @@ fn prepare_destination_dirs(
 /// anything, so a rejected target leaves no stray directory behind. The
 /// to-be-created segments are plain directories (never links), so resolving
 /// the existing anchor is sufficient to catch an escape.
-fn prepare_contained_parent(dest: &Path, canonical_game_root: &Path) -> Result<(), AppError>
+///
+/// Each directory about to be created is journaled first (`mkdir=`, shallowest
+/// first), so rollback removes exactly the directories the transaction made:
+/// never one that existed before it, and also one whose file was then blocked,
+/// skipped or found identical.
+fn prepare_contained_parent(
+    dest: &Path,
+    canonical_game_root: &Path,
+    journal: &mut dyn Write,
+) -> Result<(), AppError>
 {
     let Some(parent) = dest.parent() else {
         return Ok(());
@@ -485,6 +500,25 @@ fn prepare_contained_parent(dest: &Path, canonical_game_root: &Path) -> Result<(
             "destination escapes game root: {}",
             dest.display()
         )));
+    }
+    if anchor.as_path() != parent
+    {
+        let mut created: Vec<&Path> = parent
+            .ancestors()
+            .take_while(|ancestor| *ancestor != anchor.as_path())
+            .collect();
+        created.reverse();
+        let mut records = String::new();
+        for directory in created
+        {
+            records.push_str(&format!(
+                "mkdir={}\n",
+                escape_value(&directory.display().to_string())
+            ));
+        }
+        journal
+            .write_all(records.as_bytes())
+            .with_context(|| format!("journal directories for {}", parent.display()))?;
     }
     fs::create_dir_all(parent)
         .with_context(|| format!("create directory {}", parent.display()))?;
@@ -583,7 +617,8 @@ pub(super) fn apply_generated_bytes_with_journal(
             return Ok(());
         }
     }
-    prepare_contained_parent(dest, &context.game_root.canonicalize()?)?;
+    let canonical_game_root = context.game_root.canonicalize()?;
+    prepare_contained_parent(dest, &canonical_game_root, &mut *context.journal)?;
     let game_root = context.game_root;
     let backup_root = context.backup_root;
     let journal: SharedJournal = Mutex::new(&mut *context.journal);

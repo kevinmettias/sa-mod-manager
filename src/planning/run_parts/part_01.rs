@@ -7,6 +7,7 @@ use super::content::{
     set_folder_config_profile, spread_priority,
 };
 use super::copy_journal::{
+    DIRECTORIES_JOURNALED,
     CopyPolicy, apply_copy_tree_with_journal_and_policy, apply_generated_bytes_with_journal,
     apply_generated_file_with_journal, sync_journal,
 };
@@ -574,6 +575,7 @@ fn write_run_journal_header(journal: &mut fs::File, header: RunJournalHeader<'_>
     let txid = header.txid;
     let profile_name = header.profile_name;
     writeln!(journal, "version=1")?;
+    writeln!(journal, "{DIRECTORIES_JOURNALED}")?;
     writeln!(journal, "txid={}", escape_value(txid))?;
     writeln!(journal, "profile={}", escape_value(profile_name))?;
     writeln!(journal, "mode=ephemeral-run")?;

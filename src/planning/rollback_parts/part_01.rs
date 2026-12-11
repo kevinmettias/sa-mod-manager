@@ -1,6 +1,6 @@
 ﻿use crate::prelude::*;
 
-use super::copy_journal::file_hash;
+use super::copy_journal::{DIRECTORIES_JOURNALED, file_hash};
 
 /// Upper bound on a rollback journal's size. One line per installed file plus a
 /// small header; 64 MiB covers installs with millions of files while refusing a
@@ -45,6 +45,10 @@ pub(crate) fn rollback_journal_with_options(
     preflight_backups(game_root, &rollback.backups, &skipped)?;
 
     apply_rollback_actions(game_root, &rollback, &skipped)?;
+    if rollback.directories_journaled
+    {
+        remove_created_directories(game_root, &rollback.created_directories);
+    }
 
     log_info!("rollback complete: {}", journal_path.display());
     if let Err(err) = crate::planning::record_deploy_event(game_root, "rolled-back", "", journal_path)
@@ -63,6 +67,14 @@ struct RollbackJournal
     /// must share the last hash the transaction left.
     copy_hashes: BTreeMap<String, String>,
     actions: Vec<RollbackAction>,
+    /// The journal records every directory the transaction created
+    /// (`dirs=journaled`): rollback removes exactly those. A journal from an
+    /// earlier version cannot say which directories it created, so removing a
+    /// file there still prunes its empty parents.
+    directories_journaled: bool,
+    /// Directories the transaction created, in creation order (shallowest
+    /// first within each chain).
+    created_directories: Vec<PathBuf>,
 }
 
 /// The identity rollback uses for a destination path: forward slashes and
@@ -133,6 +145,8 @@ fn parse_rollback_journal(content: &str) -> Result<RollbackJournal, AppError>
         new_files: Vec::new(),
         copy_hashes: BTreeMap::new(),
         actions: Vec::new(),
+        directories_journaled: false,
+        created_directories: Vec::new(),
     };
     let mut recorded: BTreeMap<String, RecordedDestination> = BTreeMap::new();
     // Every record is written whole and ends in a newline. A last line without
@@ -171,6 +185,21 @@ fn parse_rollback_line(
     // known prefix yet has too few fields is a truncated/garbled record: fail
     // loudly rather than silently dropping it, which would produce a partial
     // rollback that under-restores the game folder.
+    if line == DIRECTORIES_JOURNALED
+    {
+        journal.directories_journaled = true;
+        return Ok(());
+    }
+    if let Some(value) = line.strip_prefix("mkdir=")
+    {
+        let directory = unescape_value(value);
+        if directory.is_empty()
+        {
+            return Err(malformed_journal_line_error(MalformedJournalLine { kind: "mkdir", line }));
+        }
+        journal.created_directories.push(PathBuf::from(directory));
+        return Ok(());
+    }
     if let Some(value) = line.strip_prefix("backup=")
     {
         let fields = split_escaped_fields(value);
@@ -429,11 +458,47 @@ fn apply_rollback_actions(
                 {
                     continue;
                 }
-                remove_new_file(game_root, entry)?
+                remove_new_file(game_root, entry, !rollback.directories_journaled)?
             }
         }
     }
     return Ok(());
+}
+
+/// Remove the directories the transaction created, deepest first, when they
+/// are empty and inside the game root. A directory the game or the user put a
+/// file into since is kept, and none that existed before the transaction is
+/// ever touched. Files are already restored, so a directory that cannot be
+/// removed is reported, not fatal.
+fn remove_created_directories(game_root: &Path, directories: &[PathBuf])
+{
+    let Ok(canonical_root) = game_root.canonicalize() else {
+        log_warn!("could not resolve game root {}; created directories kept", game_root.display());
+        return;
+    };
+    for directory in directories.iter().rev()
+    {
+        let Ok(canonical) = directory.canonicalize() else {
+            continue;
+        };
+        if canonical == canonical_root || !canonical.starts_with(&canonical_root)
+        {
+            log_warn!("not removing {}: outside the game root", directory.display());
+            continue;
+        }
+        let empty = fs::read_dir(directory)
+            .map(|mut entries| entries.next().is_none())
+            .unwrap_or(false);
+        if !empty
+        {
+            continue;
+        }
+        match fs::remove_dir(directory)
+        {
+            Ok(()) => log_debug!("removed created dir: {}", directory.display()),
+            Err(err) => log_warn!("could not remove created dir {}: {err}", directory.display()),
+        }
+    }
 }
 
 fn restore_backup_file(game_root: &Path, backup: &BackupEntry) -> Result<(), AppError>
@@ -473,7 +538,11 @@ fn restore_backup_file(game_root: &Path, backup: &BackupEntry) -> Result<(), App
     return Ok(());
 }
 
-fn remove_new_file(game_root: &Path, new_file: &NewFileEntry) -> Result<(), AppError>
+fn remove_new_file(
+    game_root: &Path,
+    new_file: &NewFileEntry,
+    prune_empty_parents: bool,
+) -> Result<(), AppError>
 {
     ensure_destination_allowed(game_root, &new_file.dest)?;
     if new_file.dest.exists()
@@ -481,7 +550,12 @@ fn remove_new_file(game_root: &Path, new_file: &NewFileEntry) -> Result<(), AppE
         fs::remove_file(&new_file.dest)
             .with_context(|| format!("remove {}", new_file.dest.display()))?;
         log_debug!("removed: {}", new_file.dest.display());
-        remove_empty_parent_dirs(game_root, &new_file.dest)?;
+        // Only for a journal from an earlier version, which cannot say which
+        // directories it created; a current journal removes exactly those.
+        if prune_empty_parents
+        {
+            remove_empty_parent_dirs(game_root, &new_file.dest)?;
+        }
     }
     return Ok(());
 }

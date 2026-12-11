@@ -1,6 +1,6 @@
 ﻿use crate::prelude::*;
 
-use super::copy_journal::{apply_copy_tree_with_journal, sync_journal};
+use super::copy_journal::{DIRECTORIES_JOURNALED, apply_copy_tree_with_journal, sync_journal};
 use super::install_lock::{acquire_install_lock, release_install_lock};
 use super::rollback::rollback_journal;
 use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
@@ -97,6 +97,7 @@ fn write_install_journal_header(
 ) -> Result<(), AppError>
 {
     writeln!(journal, "version=1")?;
+    writeln!(journal, "{DIRECTORIES_JOURNALED}")?;
     writeln!(journal, "txid={}", escape_value(txid))?;
     writeln!(journal, "package_id={}", escape_value(&plan.package_id))?;
     writeln!(

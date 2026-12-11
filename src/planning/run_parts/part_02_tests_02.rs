@@ -418,6 +418,77 @@
         remove_directory_if_exists(&game_root).expect("remove fixture");
     }
 
+    /// One mod whose payload root is `payload`, deployed to `modloader/m`.
+    fn single_payload_mod(game_root: &Path, files: &[(&str, &[u8])]) -> PathBuf
+    {
+        let source = game_root.join("sources").join("m");
+        for (relative, bytes) in files
+        {
+            let path = source.join("payload").join(relative);
+            fs::create_dir_all(path.parent().expect("parent")).expect("create fixture");
+            fs::write(&path, bytes).expect("write fixture");
+        }
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        write_test_mod_config(
+            &config,
+            "m",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/m",
+            },
+        );
+        write_profile_entries(
+            game_root,
+            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+        );
+        return config;
+    }
+
+    #[test]
+    fn cleanup_keeps_a_folder_that_existed_before_the_run()
+    {
+        // Rollback removed every empty parent of a removed file up to the game
+        // root, so a folder that was there (empty) before the run was deleted.
+        let game_root = test_root("run_keeps_prior_dir");
+        single_payload_mod(&game_root, &[("sub/a.txt", b"a")]);
+        let prior = game_root.join("modloader").join("m").join("sub");
+        fs::create_dir_all(&prior).expect("create the folder the game already had");
+
+        let journal = materialize_profile_for_run(&game_root, "default").expect("run");
+        assert!(prior.join("a.txt").is_file());
+        crate::planning::rollback_journal(&journal, &game_root).expect("clean up");
+
+        assert!(!prior.join("a.txt").exists(), "the run's file is removed");
+        assert!(prior.is_dir(), "a folder that existed before the run is kept");
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
+    fn cleanup_removes_a_folder_the_run_created_even_for_a_blocked_file()
+    {
+        // The copy creates every destination folder up front; a file then
+        // blocked (save data is never deployed) left its new folder behind,
+        // because rollback only removed folders above files it removed.
+        let game_root = test_root("run_removes_created_dir");
+        single_payload_mod(&game_root, &[("a.txt", b"a"), ("newdir/GTASAsf1.b", b"save")]);
+
+        let journal = materialize_profile_for_run(&game_root, "default").expect("run");
+        assert!(!game_root.join("modloader").join("m").join("newdir").join("GTASAsf1.b").exists());
+        crate::planning::rollback_journal(&journal, &game_root).expect("clean up");
+
+        assert!(
+            !game_root.join("modloader").join("m").join("newdir").exists(),
+            "a folder the run created is removed"
+        );
+        assert!(!game_root.join("modloader").exists(), "so is every folder above it the run created");
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
     #[test]
     fn a_run_repeated_within_one_second_still_restores_the_original()
     {

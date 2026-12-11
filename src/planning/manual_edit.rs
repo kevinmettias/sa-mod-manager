@@ -1,6 +1,6 @@
 use crate::prelude::*;
 
-use super::copy_journal::{apply_generated_file_with_journal, sync_journal};
+use super::copy_journal::{DIRECTORIES_JOURNALED, apply_generated_file_with_journal, sync_journal};
 use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
 
 /// Rewrite one game file (for example `modloader/modloader.ini`) through the
@@ -27,6 +27,7 @@ pub(crate) fn rewrite_game_file_journaled(
     } = claim_transaction(game_root, &format!("manual-{}", safe_name(description)))?;
     let mut journal = create_claimed_journal(&journal_path)?;
     writeln!(journal, "version=1")?;
+    writeln!(journal, "{DIRECTORIES_JOURNALED}")?;
     writeln!(journal, "txid={}", escape_value(&txid))?;
     writeln!(journal, "mode=manual-edit")?;
     writeln!(journal, "description={}", escape_value(description))?;
