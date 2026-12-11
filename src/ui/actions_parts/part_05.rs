@@ -796,22 +796,316 @@ impl SanAndreasModUi
         });
     }
 
+    /// Show a rolled-back update batch.
+    fn show_update_rollback(&mut self, report: &UpdateRollbackReport)
+    {
+        self.last_error = None;
+        self.status = format!("rolled back update batch {}", report.batch.batch_id);
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+        self.rescan_content();
+        self.refresh_update_status();
+    
+    }
+
+    /// Show the applied update batch and its rebuilt environment.
+    fn show_update_applied(&mut self, report: &UpdateApplyReport)
+    {
+        let applied = report
+            .batch
+            .items
+            .iter()
+            .filter(|item| item.status == "applied")
+            .count();
+        let mut status = format!(
+            "update batch {}: {applied}/{} applied",
+            report.batch.batch_id,
+            report.batch.items.len()
+        );
+        if let Some(environment) = &report.environment_rebuilt
+        {
+            status.push_str(&format!("; environment rebuilt: {environment}"));
+        }
+        self.last_error = report
+            .batch
+            .items
+            .iter()
+            .find_map(|item| item.error.clone());
+        self.update.last_batch = Some(report.batch.clone());
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+        self.rescan_content();
+        self.refresh_update_status();
+        self.status = status;
+    
+    }
+
+    /// Show the environment verification summary.
+    fn show_environment_verified(&mut self, report: &CowVerifyReport)
+    {
+        let summary = if report.ok
+        {
+            "verified: every environment file matches the manifest".to_string()
+        }
+        else
+        {
+            format!(
+                "verify failed: {} missing, {} changed",
+                report.missing.len(),
+                report.changed.len()
+            )
+        };
+        self.status = summary.clone();
+        self.summaries.environment_verify = Some(summary);
+        self.last_error = if report.ok
+        {
+            None
+        }
+        else
+        {
+            Some("the environment does not match its manifest; rebuild it".to_string())
+        };
+    
+    }
+
+    /// Show the finished VFS launch and any drift.
+    fn show_vfs_launch(&mut self, report: &VfsLaunchReport)
+    {
+        let mut status = format!(
+            "VFS launch exited (pid {}, exit {}) with {} directory mount(s)",
+            report.pid, report.exit_code, report.directory_mounts
+        );
+        if !report.write_isolation_supported
+        {
+            status.push_str(
+                "; write isolation is not supported, so existing-file writes are \
+                 not protected",
+            );
+        }
+        if !report.drift.is_empty()
+        {
+            status.push_str(&format!(
+                "; {} library source(s) drifted",
+                report.drift.len()
+            ));
+        }
+        self.status = status.clone();
+        self.last_error = if report.drift.is_empty()
+        {
+            None
+        }
+        else
+        {
+            Some(format!("VFS drift detected: {}", report.drift.join("; ")))
+        };
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+    
+    }
+
+    /// Show the finished managed launch and its save-session outcome.
+    fn show_managed_launch(&mut self, report: &ManagedLaunchReport)
+    {
+        let mut status = match &report.launch
+        {
+            Ok(ManagedLaunchOutcome::Environment(launch)) => {
+                format!("isolated environment exited (pid {})", launch.pid)
+            }
+            Ok(ManagedLaunchOutcome::Native { pid, exit_code }) => format!(
+                "native run exited (pid {pid}{})",
+                exit_code
+                    .map(|code| format!(", exit {code}"))
+                    .unwrap_or_default()
+            ),
+            Err(err) => format!("managed launch failed: {err}"),
+        };
+        match &report.ended
+        {
+            Ok(ended) =>
+            {
+                status.push_str(&format!(
+                    "; save set {} captured {}{}{}",
+                    ended.save_set,
+                    ended.captured_revision,
+                    if ended.live_restored
+                    {
+                        " and the previous live saves were restored"
+                    }
+                    else
+                    {
+                        ""
+                    },
+                    ended
+                        .save_diff
+                        .as_ref()
+                        .map(|diff| format!(
+                            " ({} added, {} changed, {} removed save file(s){})",
+                            diff.added,
+                            diff.changed,
+                            diff.removed,
+                            match (&diff.from_save, &diff.to_save) {
+                                (Some(before), Some(after)) =>
+                                    format!(
+                                        "; money {} → {}, missions {} → {}",
+                                        before
+                                            .money
+                                            .map(|money| format!("${money}"))
+                                            .unwrap_or_else(|| "?".to_string()),
+                                        after
+                                            .money
+                                            .map(|money| format!("${money}"))
+                                            .unwrap_or_else(|| "?".to_string()),
+                                        before
+                                            .missions
+                                            .map(|missions| missions.to_string())
+                                            .unwrap_or_else(|| "?".to_string()),
+                                        after
+                                            .missions
+                                            .map(|missions| missions.to_string())
+                                            .unwrap_or_else(|| "?".to_string())
+                                    ),
+                                _ => String::new(),
+                            }
+                        ))
+                        .unwrap_or_default()
+                ));
+            }
+            Err(err) =>
+            {
+                status.push_str(&format!(
+                    "; the save session could not be finalized: {err}"
+                ));
+            }
+        }
+        for warning in &report.warnings
+        {
+            status.push_str(&format!("; warning: {warning}"));
+        }
+        let failed = report.launch.is_err() || report.ended.is_err();
+        self.launch.last_outcome = Some(status.clone());
+        if failed
+        {
+            self.record_error(AppError::Tool(status));
+        }
+        else
+        {
+            self.status = status;
+            self.last_error = None;
+        }
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+        self.refresh_environment();
+    
+    }
+
+    /// Show a mod version rollback and refresh its version list.
+    fn show_mod_version_restored(&mut self, game_root: &Path, mod_id: &str, report: &ModRollbackReport)
+    {
+        let mut status = format!(
+            "rolled back {} to {}",
+            report.mod_id, report.restored_key
+        );
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+        if let Some(details) = self.mod_info.as_mut()
+            && details.id == mod_id
+        {
+            details.versions = list_mod_versions(&game_root, mod_id).ok();
+        }
+        // A built environment for the active profile would still hold
+        // the old files; rebuild it so the next launch is correct.
+        if let Some(note) = rollback_environment_note(&game_root, mod_id)
+        {
+            status.push_str(&note);
+        }
+        self.last_error = None;
+        self.status = status;
+    
+    }
+
+    /// Show a restored trash batch.
+    fn show_trash_restored(&mut self, restored: usize)
+    {
+        self.last_error = None;
+        self.status = format!("restored {restored} item(s) from trash");
+        self.refresh();
+        self.refresh_trash();
+    
+    }
+
+    /// Show the profile created from installed state.
+    fn show_adopted_profile(&mut self, result: &AdoptApply)
+    {
+        self.last_error = None;
+        self.inputs.profiles.adopt = result.profile.clone();
+        self.status = format!(
+            "adopted {} folder(s) into profile {} ({} local package(s), {} already present)",
+            result.matched + result.local,
+            result.profile,
+            result.local,
+            result.skipped_existing
+        );
+        self.selected_profile = result.profile.clone();
+        self.refresh();
+    
+    }
+
+    /// Show the state backups for this game root.
+    fn show_state_backups(&mut self, backups: Vec<StateBackupEntry>)
+    {
+        self.last_error = None;
+        if self.state_backup_selected.is_empty()
+            && let Some(first) = backups.first()
+        {
+            self.state_backup_selected = first.id.clone();
+        }
+        self.state_backups = backups;
+        self.state_backups_checked = true;
+    
+    }
+
+    /// Show a newly created state backup.
+    fn show_state_backup_created(&mut self, entry: &StateBackupEntry)
+    {
+        self.last_error = None;
+        self.state_backup_selected = entry.id.clone();
+        self.status = format!("state backup {} created ({} files)", entry.id, entry.files);
+        self.refresh_state_backups();
+    
+    }
+
+    /// Show a restored state backup.
+    fn show_state_backup_restored(&mut self, id: &str, report: &StateBackupRestoreReport)
+    {
+        self.last_error = None;
+        self.status = format!(
+            "restored state backup {} ({} files; pre-restore {})",
+            id, report.restored, report.pre_restore
+        );
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+        self.refresh_state_backups();
+    
+    }
+
     pub(super) fn rollback_update_batch_now(&mut self, batch_id: &str)
     {
         let game_root = self.game_root();
         match rollback_update_batch(&game_root, batch_id, Redeployment::Redeploy)
         {
-            Ok(report) =>
-            {
-                self.last_error = None;
-                self.status = format!("rolled back update batch {}", report.batch.batch_id);
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-                self.rescan_content();
-                self.refresh_update_status();
-            }
+            Ok(report)=> self.show_update_rollback(&report),
             Err(err) => self.record_error(err),
         }
     }
@@ -972,37 +1266,7 @@ impl SanAndreasModUi
         self.update.progress = None;
         match result
         {
-            Ok(report) =>
-            {
-                let applied = report
-                    .batch
-                    .items
-                    .iter()
-                    .filter(|item| item.status == "applied")
-                    .count();
-                let mut status = format!(
-                    "update batch {}: {applied}/{} applied",
-                    report.batch.batch_id,
-                    report.batch.items.len()
-                );
-                if let Some(environment) = &report.environment_rebuilt
-                {
-                    status.push_str(&format!("; environment rebuilt: {environment}"));
-                }
-                self.last_error = report
-                    .batch
-                    .items
-                    .iter()
-                    .find_map(|item| item.error.clone());
-                self.update.last_batch = Some(report.batch.clone());
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-                self.rescan_content();
-                self.refresh_update_status();
-                self.status = status;
-            }
+            Ok(report)=> self.show_update_applied(&report),
             Err(err) => self.record_error(err),
         }
     }
@@ -2240,40 +2504,7 @@ impl SanAndreasModUi
         };
         match receiver.try_recv()
         {
-            Ok(Ok(report)) =>
-            {
-                let mut status = format!(
-                    "VFS launch exited (pid {}, exit {}) with {} directory mount(s)",
-                    report.pid, report.exit_code, report.directory_mounts
-                );
-                if !report.write_isolation_supported
-                {
-                    status.push_str(
-                        "; write isolation is not supported, so existing-file writes are \
-                         not protected",
-                    );
-                }
-                if !report.drift.is_empty()
-                {
-                    status.push_str(&format!(
-                        "; {} library source(s) drifted",
-                        report.drift.len()
-                    ));
-                }
-                self.status = status.clone();
-                self.last_error = if report.drift.is_empty()
-                {
-                    None
-                }
-                else
-                {
-                    Some(format!("VFS drift detected: {}", report.drift.join("; ")))
-                };
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-            }
+            Ok(Ok(report))=> self.show_vfs_launch(&report),
             Ok(Err(err)) => self.record_error(err),
             Err(std::sync::mpsc::TryRecvError::Empty) =>
             {
@@ -2295,100 +2526,7 @@ impl SanAndreasModUi
         };
         match receiver.try_recv()
         {
-            Ok(Ok(report)) =>
-            {
-                let mut status = match &report.launch
-                {
-                    Ok(ManagedLaunchOutcome::Environment(launch)) => {
-                        format!("isolated environment exited (pid {})", launch.pid)
-                    }
-                    Ok(ManagedLaunchOutcome::Native { pid, exit_code }) => format!(
-                        "native run exited (pid {pid}{})",
-                        exit_code
-                            .map(|code| format!(", exit {code}"))
-                            .unwrap_or_default()
-                    ),
-                    Err(err) => format!("managed launch failed: {err}"),
-                };
-                match &report.ended
-                {
-                    Ok(ended) =>
-                    {
-                        status.push_str(&format!(
-                            "; save set {} captured {}{}{}",
-                            ended.save_set,
-                            ended.captured_revision,
-                            if ended.live_restored
-                            {
-                                " and the previous live saves were restored"
-                            }
-                            else
-                            {
-                                ""
-                            },
-                            ended
-                                .save_diff
-                                .as_ref()
-                                .map(|diff| format!(
-                                    " ({} added, {} changed, {} removed save file(s){})",
-                                    diff.added,
-                                    diff.changed,
-                                    diff.removed,
-                                    match (&diff.from_save, &diff.to_save) {
-                                        (Some(before), Some(after)) =>
-                                            format!(
-                                                "; money {} → {}, missions {} → {}",
-                                                before
-                                                    .money
-                                                    .map(|money| format!("${money}"))
-                                                    .unwrap_or_else(|| "?".to_string()),
-                                                after
-                                                    .money
-                                                    .map(|money| format!("${money}"))
-                                                    .unwrap_or_else(|| "?".to_string()),
-                                                before
-                                                    .missions
-                                                    .map(|missions| missions.to_string())
-                                                    .unwrap_or_else(|| "?".to_string()),
-                                                after
-                                                    .missions
-                                                    .map(|missions| missions.to_string())
-                                                    .unwrap_or_else(|| "?".to_string())
-                                            ),
-                                        _ => String::new(),
-                                    }
-                                ))
-                                .unwrap_or_default()
-                        ));
-                    }
-                    Err(err) =>
-                    {
-                        status.push_str(&format!(
-                            "; the save session could not be finalized: {err}"
-                        ));
-                    }
-                }
-                for warning in &report.warnings
-                {
-                    status.push_str(&format!("; warning: {warning}"));
-                }
-                let failed = report.launch.is_err() || report.ended.is_err();
-                self.launch.last_outcome = Some(status.clone());
-                if failed
-                {
-                    self.record_error(AppError::Tool(status));
-                }
-                else
-                {
-                    self.status = status;
-                    self.last_error = None;
-                }
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-                self.refresh_environment();
-            }
+            Ok(Ok(report))=> self.show_managed_launch(&report),
             Ok(Err(err)) => self.record_error(err),
             Err(std::sync::mpsc::TryRecvError::Empty) =>
             {
@@ -2517,31 +2655,7 @@ impl SanAndreasModUi
     {
         match result
         {
-            Ok(report) =>
-            {
-                let summary = if report.ok
-                {
-                    "verified: every environment file matches the manifest".to_string()
-                }
-                else
-                {
-                    format!(
-                        "verify failed: {} missing, {} changed",
-                        report.missing.len(),
-                        report.changed.len()
-                    )
-                };
-                self.status = summary.clone();
-                self.summaries.environment_verify = Some(summary);
-                self.last_error = if report.ok
-                {
-                    None
-                }
-                else
-                {
-                    Some("the environment does not match its manifest; rebuild it".to_string())
-                };
-            }
+            Ok(report)=> self.show_environment_verified(&report),
             Err(err) => self.record_error(err),
         }
     }
@@ -2750,30 +2864,7 @@ impl SanAndreasModUi
         };
         match restore_mod_version(&game_root, mod_id, key)
         {
-            Ok(report) =>
-            {
-                let mut status = format!(
-                    "rolled back {} to {}",
-                    report.mod_id, report.restored_key
-                );
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-                if let Some(details) = self.mod_info.as_mut()
-                    && details.id == mod_id
-                {
-                    details.versions = list_mod_versions(&game_root, mod_id).ok();
-                }
-                // A built environment for the active profile would still hold
-                // the old files; rebuild it so the next launch is correct.
-                if let Some(note) = rollback_environment_note(&game_root, mod_id)
-                {
-                    status.push_str(&note);
-                }
-                self.last_error = None;
-                self.status = status;
-            }
+            Ok(report)=> self.show_mod_version_restored(&game_root, mod_id, &report),
             Err(err) => self.record_error(err),
         }
     }
@@ -2786,12 +2877,7 @@ impl SanAndreasModUi
             .and_then(|_lock| restore_trash(&game_root, batch_name, ForceMode::from_force(force)));
         match result
         {
-            Ok(restored) => {
-                self.last_error = None;
-                self.status = format!("restored {restored} item(s) from trash");
-                self.refresh();
-                self.refresh_trash();
-            }
+            Ok(restored)=> self.show_trash_restored(restored),
             Err(err) => self.record_error(err),
         }
     }
@@ -2998,19 +3084,7 @@ impl SanAndreasModUi
             ));
         match result
         {
-            Ok(result) => {
-                self.last_error = None;
-                self.inputs.profiles.adopt = result.profile.clone();
-                self.status = format!(
-                    "adopted {} folder(s) into profile {} ({} local package(s), {} already present)",
-                    result.matched + result.local,
-                    result.profile,
-                    result.local,
-                    result.skipped_existing
-                );
-                self.selected_profile = result.profile;
-                self.refresh();
-            }
+            Ok(result)=> self.show_adopted_profile(&result),
             Err(err) => self.record_error(err),
         }
     }
@@ -3254,17 +3328,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         match list_state_backups(StateBackupTarget::Game(&game_root))
         {
-            Ok(backups) =>
-            {
-                self.last_error = None;
-                if self.state_backup_selected.is_empty()
-                    && let Some(first) = backups.first()
-                {
-                    self.state_backup_selected = first.id.clone();
-                }
-                self.state_backups = backups;
-                self.state_backups_checked = true;
-            }
+            Ok(backups)=> self.show_state_backups(backups),
             Err(err) => self.record_error(err),
         }
     }
@@ -3274,13 +3338,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         match create_state_backup(StateBackupTarget::Game(&game_root), "ui", "manual")
         {
-            Ok(entry) =>
-            {
-                self.last_error = None;
-                self.state_backup_selected = entry.id.clone();
-                self.status = format!("state backup {} created ({} files)", entry.id, entry.files);
-                self.refresh_state_backups();
-            }
+            Ok(entry)=> self.show_state_backup_created(&entry),
             Err(err) => self.record_error(err),
         }
     }
@@ -3335,19 +3393,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         match restore_state_backup(StateBackupTarget::Game(&game_root), id)
         {
-            Ok(report) =>
-            {
-                self.last_error = None;
-                self.status = format!(
-                    "restored state backup {} ({} files; pre-restore {})",
-                    id, report.restored, report.pre_restore
-                );
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-                self.refresh_state_backups();
-            }
+            Ok(report)=> self.show_state_backup_restored(id, &report),
             Err(err) => self.record_error(err),
         }
     }

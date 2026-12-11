@@ -104,7 +104,7 @@ mod trash;
 mod wrap;
 
 pub(crate) use adopt::{
-    AdoptReport, ProfileMerge, apply_adopt, collect_adopt_report};
+    AdoptApply, AdoptReport, ProfileMerge, apply_adopt, collect_adopt_report};
 pub(crate) use asset_inspect::{
     extract_img_entry, inspect_img_archive, remove_img_entry, replace_img_entry,
     verify_img_archive,
@@ -280,7 +280,7 @@ pub(crate) use capture_bridge::capture_provider_descriptors;
 pub(crate) use content_store::ContentStore;
 pub(crate) use update_provider::provider_descriptors;
 pub(crate) use update_apply::{
-    UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdatePlan, apply_update_plan,
+    UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdatePlan, UpdateRollbackReport, apply_update_plan,
     build_update_plan, UpdatePlanRequest, UpdateApplyRequest,
     Redeployment, list_update_batches, read_update_plan, rollback_update_batch, write_update_plan,
 };
@@ -305,7 +305,7 @@ pub(crate) use update_config::{
 pub(crate) use update_detect::{UpdateDetectReport, detect_update_sources};
 pub(crate) use update_gc::prune_update_state;
 pub(crate) use update_history::{
-    ModVersionEntry, list_mod_versions, restore_mod_version,
+    ModRollbackReport, ModVersionEntry, list_mod_versions, restore_mod_version,
 };
 pub(crate) use package_browse::browse_packages;
 pub(crate) use preflight::{PreflightOutcome, preflight_profile, preflight_profile_verified};
@@ -397,7 +397,7 @@ pub(crate) use steam_intercept::{
     restore_steam_intercept_backup, status_steam_intercept,
 };
 pub(crate) use state_backup::{
-    StateBackupEntry, StateBackupTarget, StateWriteKind, before_game_state_write,
+    StateBackupEntry, StateBackupRestoreReport, StateBackupTarget, StateWriteKind, before_game_state_write,
     before_global_state_write, create_state_backup, list_state_backups,
     prune_orphan_state_backups, prune_state_backups, restore_state_backup, verify_state_backup,
 };
