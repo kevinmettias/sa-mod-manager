@@ -104,6 +104,10 @@ const DEFAULT_SAVE_RETENTION: usize = 10;
 const DEFAULT_STATE_BACKUP_MODE: &str = "every-write";
 /// Default number of control-state snapshots retained per scope.
 const DEFAULT_STATE_BACKUP_KEEP: usize = 40;
+/// A configured value is bounded to one week and a sane snapshot/trash count.
+const UPDATE_CHECK_MAX_INTERVAL_MINUTES: u64 = 7 * 24 * 60;
+const MAX_STATE_BACKUP_KEEP: usize = 500;
+const MAX_ENVIRONMENT_TRASH_KEEP: usize = 20;
 
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
 /// A `--config <path>` supplied on the command line. Set once at startup, before

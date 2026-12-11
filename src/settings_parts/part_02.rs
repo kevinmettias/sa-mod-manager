@@ -1,4 +1,3 @@
-﻿
 fn environment_overrides() -> EnvironmentOverrides
 {
     return EnvironmentOverrides {
@@ -161,7 +160,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .update
         .interval_minutes
         .unwrap_or(0)
-        .min(7 * 24 * 60);
+        .min(UPDATE_CHECK_MAX_INTERVAL_MINUTES);
     let update_stop_on_error = file.update.stop_on_error.unwrap_or(false);
     let save_auto_recover = file.save.auto_recover.unwrap_or(false);
     let state_backup_mode = file
@@ -169,10 +168,16 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .map(|mode| mode.trim().to_ascii_lowercase())
         .filter(|mode| matches!(mode.as_str(), "every-write" | "destructive-only" | "off"))
         .unwrap_or_else(|| "every-write".to_string());
-    let state_backup_keep = file.state_backup_keep.unwrap_or(40).clamp(1, 500);
+    let state_backup_keep = file
+        .state_backup_keep
+        .unwrap_or(DEFAULT_STATE_BACKUP_KEEP)
+        .clamp(1, MAX_STATE_BACKUP_KEEP);
     let allow_cloud_saves = file.allow_cloud_saves.unwrap_or(false);
     let hosted_metadata_on_import = file.hosted_metadata_on_import.unwrap_or(true);
-    let environment_trash_keep = file.environment_trash_keep.unwrap_or(1).min(20);
+    let environment_trash_keep = file
+        .environment_trash_keep
+        .unwrap_or(1)
+        .min(MAX_ENVIRONMENT_TRASH_KEEP);
     let vfs_provider_sha256 = file
         .vfs_provider_sha256
         .as_deref()
@@ -302,6 +307,19 @@ fn context_rule_from_file(rule: ContextRuleFile) -> ContextRule
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the config under judgment is what these name.
+    const SAMPLE_INTERVAL_MINUTES: u64 = 90;
+    const SAMPLE_STATE_BACKUP_KEEP: usize = 12;
+    const SAMPLE_OUT_OF_RANGE_INTERVAL: u64 = 999_999;
+    const SAMPLE_AUTO_CONFIDENCE: f32 = 0.9;
+    const SAMPLE_REVIEW_CONFIDENCE: f32 = 0.5;
+    const SAMPLE_WATCH_SECS: u64 = 5;
+    const SAMPLE_ORDER_PREFIX: u32 = 200;
+    const SAMPLE_RETENTION: usize = 7;
+    const SAMPLE_METADATA_INTERVAL: u64 = 120;
+    const SAMPLE_CLAMP_HIGH: f32 = 9.0;
+    const SAMPLE_INVERTED_AUTO: f32 = 0.4;
 
     #[test]
     fn environment_beats_config_beats_default_for_game_root()
@@ -433,7 +451,7 @@ mod tests
             update: UpdateDefaultsFile {
                 scope: Some("PROFILE".to_string()),
                 on_start: Some(true),
-                interval_minutes: Some(90), // literal: allow test fixture value is the specimen under judgment
+                interval_minutes: Some(SAMPLE_INTERVAL_MINUTES),
                 stop_on_error: Some(true),
             },
             save: SaveDefaultsFile {
@@ -441,7 +459,7 @@ mod tests
                 ..Default::default()
             },
             state_backup_mode: Some("destructive-only".to_string()),
-            state_backup_keep: Some(12),
+            state_backup_keep: Some(SAMPLE_STATE_BACKUP_KEEP),
             allow_cloud_saves: Some(true),
             vfs_provider_sha256: Some("ABC123".to_string()),
             ..Default::default()
@@ -449,7 +467,7 @@ mod tests
         let s = resolve_settings(file, empty_environment());
         assert_eq!(s.update.scope, "profile");
         assert!(s.update.on_start);
-        assert_eq!(s.update.interval_minutes, 90); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(s.update.interval_minutes, SAMPLE_INTERVAL_MINUTES);
         assert!(s.update.stop_on_error);
         assert!(s.save.auto_recover);
         assert_eq!(
@@ -460,14 +478,14 @@ mod tests
         let file = SettingsFile {
             update: UpdateDefaultsFile {
                 scope: Some("nonsense".to_string()),
-                interval_minutes: Some(999_999), // literal: allow test fixture value is the specimen under judgment
+                interval_minutes: Some(SAMPLE_OUT_OF_RANGE_INTERVAL),
                 ..Default::default()
             },
             ..Default::default()
         };
         let s = resolve_settings(file, empty_environment());
         assert_eq!(s.update.scope, "library");
-        assert_eq!(s.update.interval_minutes, 7 * 24 * 60);
+        assert_eq!(s.update.interval_minutes, UPDATE_CHECK_MAX_INTERVAL_MINUTES);
     }
 
     #[test]
@@ -514,10 +532,10 @@ mod tests
             game_root: Some("G".to_string()),
             mod_roots: Some(vec!["M".to_string()]),
             seven_zip: None,
-            readme_auto_confidence: Some(0.9), // literal: allow test fixture value is the specimen under judgment
-            readme_review_confidence: Some(0.5), // literal: allow test fixture value is the specimen under judgment
-            pending_run_watch_secs: Some(5), // literal: allow test fixture value is the specimen under judgment
-            modloader_order_prefix: Some(200), // literal: allow test fixture value is the specimen under judgment
+            readme_auto_confidence: Some(SAMPLE_AUTO_CONFIDENCE),
+            readme_review_confidence: Some(SAMPLE_REVIEW_CONFIDENCE),
+            pending_run_watch_secs: Some(SAMPLE_WATCH_SECS),
+            modloader_order_prefix: Some(SAMPLE_ORDER_PREFIX),
             component_rules: vec![ComponentRuleFile {
                 component: "asi".to_string(),
                 contains: Vec::new(),
@@ -537,7 +555,7 @@ mod tests
                 root: Some("S".to_string()),
                 backup_mode: Some("snapshot".to_string()),
                 backup_dir: Some("B".to_string()),
-                retention: Some(7),
+                retention: Some(SAMPLE_RETENTION),
                 auto_recover: Some(true),
             },
             dependency_catalog: Some("D".to_string()),
@@ -546,11 +564,11 @@ mod tests
             update: UpdateDefaultsFile {
                 scope: Some("profile".to_string()),
                 on_start: Some(true),
-                interval_minutes: Some(120),
+                interval_minutes: Some(SAMPLE_METADATA_INTERVAL),
                 stop_on_error: Some(true),
             },
             state_backup_mode: Some("destructive-only".to_string()),
-            state_backup_keep: Some(12),
+            state_backup_keep: Some(SAMPLE_STATE_BACKUP_KEEP),
             allow_cloud_saves: Some(true),
             hosted_metadata_on_import: Some(true),
             environment_trash_keep: Some(1),
@@ -566,10 +584,10 @@ mod tests
             builtin_component_rules().len() + 1
         );
         // Behavioral tunables round-trip through the config too.
-        assert!((resolved.readme_auto_confidence - 0.9).abs() < f32::EPSILON); // literal: allow test fixture value is the specimen under judgment
-        assert!((resolved.readme_review_confidence - 0.5).abs() < f32::EPSILON); // literal: allow test fixture value is the specimen under judgment
-        assert_eq!(resolved.pending_run_watch_secs, 5); // literal: allow test fixture value is the specimen under judgment
-        assert_eq!(resolved.modloader_order_prefix, 200); // literal: allow test fixture value is the specimen under judgment
+        assert!((resolved.readme_auto_confidence - SAMPLE_AUTO_CONFIDENCE).abs() < f32::EPSILON);
+        assert!((resolved.readme_review_confidence - SAMPLE_REVIEW_CONFIDENCE).abs() < f32::EPSILON);
+        assert_eq!(resolved.pending_run_watch_secs, SAMPLE_WATCH_SECS);
+        assert_eq!(resolved.modloader_order_prefix, SAMPLE_ORDER_PREFIX);
         // Configured infrastructure checks round-trip and drop blank entries.
         assert_eq!(
             resolved.infrastructure_checks,
@@ -601,7 +619,7 @@ mod tests
 
         // Out-of-range confidence is clamped; a zero interval falls back to default.
         let file = SettingsFile {
-            readme_auto_confidence: Some(9.0), // literal: allow test fixture value is the specimen under judgment
+            readme_auto_confidence: Some(SAMPLE_CLAMP_HIGH),
             readme_review_confidence: Some(-1.0),
             pending_run_watch_secs: Some(0),
             ..Default::default()
@@ -614,13 +632,13 @@ mod tests
         // An inverted config (review above auto) is pulled down to auto so the
         // needs-review band never becomes unreachable.
         let inverted = SettingsFile {
-            readme_auto_confidence: Some(0.4), // literal: allow test fixture value is the specimen under judgment
-            readme_review_confidence: Some(0.9), // literal: allow test fixture value is the specimen under judgment
+            readme_auto_confidence: Some(SAMPLE_INVERTED_AUTO),
+            readme_review_confidence: Some(SAMPLE_AUTO_CONFIDENCE),
             ..Default::default()
         };
         let s = resolve_settings(inverted, empty_environment());
         assert!(s.readme_review_confidence <= s.readme_auto_confidence);
-        assert!((s.readme_review_confidence - 0.4).abs() < f32::EPSILON); // literal: allow test fixture value is the specimen under judgment
+        assert!((s.readme_review_confidence - SAMPLE_INVERTED_AUTO).abs() < f32::EPSILON);
     }
 
     fn empty_environment() -> EnvironmentOverrides
