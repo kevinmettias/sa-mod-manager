@@ -836,6 +836,13 @@ mod tests
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// The round-trip probe's import and the `source_root` it wrote.
+    struct RoundTripProbe
+    {
+        import: ProfileBundleImport,
+        source_root: Option<String>,
+    }
+
     /// Export a profile holding one mod `probe` whose config names `package`
     /// and `source_root`, remove both, import the bundle again, and return the
     /// import with the `source_root` it wrote.
@@ -844,7 +851,7 @@ mod tests
         package: &Path,
         source_root: &Path,
         imported_as: &str,
-    ) -> (ProfileBundleImport, Option<String>)
+    ) -> RoundTripProbe
     {
         let state = state_directory(root);
         let config_path = state.join("mods").join("probe").join("mod.json");
@@ -886,7 +893,7 @@ mod tests
             .get("source_root")
             .and_then(serde_json::Value::as_str)
             .map(str::to_string);
-        return (import, source_root);
+        return RoundTripProbe { import, source_root };
     }
 
     #[test]
@@ -901,10 +908,13 @@ mod tests
         fs::create_dir_all(archive.parent().expect("downloads")).expect("create downloads");
         fs::write(&archive, b"zip").expect("write archive");
         let gone = state_directory(&root).join("library").join("probe").join("source");
-        let (import, source_root) = round_trip_probe(&root, &archive, &gone, "from-archive");
-        assert_eq!(import.missing_library, vec!["probe".to_string()], "the archive");
-        assert_eq!(import.in_place_sources, 0);
-        assert_ne!(source_root.as_deref(), Some(archive.display().to_string().as_str()));
+        let probe = round_trip_probe(&root, &archive, &gone, "from-archive");
+        assert_eq!(probe.import.missing_library, vec!["probe".to_string()], "the archive");
+        assert_eq!(probe.import.in_place_sources, 0);
+        assert_ne!(
+            probe.source_root.as_deref(),
+            Some(archive.display().to_string().as_str())
+        );
 
         let other_library = root
             .join("other-install")
@@ -913,10 +923,17 @@ mod tests
             .join("probe")
             .join("source");
         fs::create_dir_all(&other_library).expect("create the other install's library");
-        let (import, source_root) = round_trip_probe(&root, &archive, &other_library, "from-other-library");
-        assert_eq!(import.missing_library, vec!["probe".to_string()], "another install's library");
-        assert_eq!(import.in_place_sources, 0);
-        assert_ne!(source_root.as_deref(), Some(other_library.display().to_string().as_str()));
+        let probe = round_trip_probe(&root, &archive, &other_library, "from-other-library");
+        assert_eq!(
+            probe.import.missing_library,
+            vec!["probe".to_string()],
+            "another install's library"
+        );
+        assert_eq!(probe.import.in_place_sources, 0);
+        assert_ne!(
+            probe.source_root.as_deref(),
+            Some(other_library.display().to_string().as_str())
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
