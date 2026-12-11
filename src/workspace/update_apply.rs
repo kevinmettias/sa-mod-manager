@@ -755,15 +755,26 @@ pub(crate) fn apply_update_plan(
             .filter(|id| unavailable.contains(*id))
             .collect();
     }
+    /// The state a batch entry moves to.
+    struct BatchItemState
+    {
+        status: String,
+        error: Option<String>,
+        captured_key: Option<String>,
+    }
+
     /// Update the pre-recorded batch entry for a planned mod.
     fn set_batch_item(
         batch: &mut UpdateBatch,
         mod_id: &str,
-        status: &str,
-        error: Option<String>,
-        captured_key: Option<String>,
+        state: BatchItemState,
     )
     {
+        let BatchItemState {
+            status,
+            error,
+            captured_key,
+        } = state;
         if let Some(entry) = batch.items.iter_mut().find(|entry| entry.mod_id == mod_id)
         {
             entry.status = status.to_string();
@@ -808,7 +819,15 @@ pub(crate) fn apply_update_plan(
     let skip_remaining = |batch: &mut UpdateBatch, from: usize| {
         for remaining in included.iter().skip(from)
         {
-            set_batch_item(batch, &remaining.mod_id, "skipped-after-error", None, None);
+            set_batch_item(
+                    batch,
+                    &remaining.mod_id,
+                    BatchItemState {
+                        status: "skipped-after-error".to_string(),
+                        error: None,
+                        captured_key: None,
+                    },
+                );
         }
         return included.len() - from;
     };
@@ -822,15 +841,17 @@ pub(crate) fn apply_update_plan(
         if !failed_dependencies.is_empty()
         {
             set_batch_item(
-                &mut batch,
-                &item.mod_id,
-                "skipped-dependency-failed",
-                Some(format!(
+                    &mut batch,
+                    &item.mod_id,
+                    BatchItemState {
+                        status: "skipped-dependency-failed".to_string(),
+                        error: Some(format!(
                     "required dependency update failed: {}",
                     failed_dependencies.join(", ")
                 )),
-                None,
-            );
+                        captured_key: None,
+                    },
+                );
             write_batch(game_root, &batch)?;
             unavailable.insert(item.mod_id.clone());
             report(
@@ -871,12 +892,14 @@ pub(crate) fn apply_update_plan(
                 Err(err) =>
                 {
                     set_batch_item(
-                        &mut batch,
-                        &item.mod_id,
-                        "failed",
-                        Some(format!("{err}")),
-                        None,
-                    );
+                    &mut batch,
+                    &item.mod_id,
+                    BatchItemState {
+                        status: "failed".to_string(),
+                        error: Some(format!("{err}")),
+                        captured_key: None,
+                    },
+                );
                     write_batch(game_root, &batch)?;
                     unavailable.insert(item.mod_id.clone());
                     if stop_on_error
@@ -894,12 +917,14 @@ pub(crate) fn apply_update_plan(
                 set_batch_item(
                     &mut batch,
                     &item.mod_id,
-                    "skipped-artifact-mismatch",
-                    Some(format!(
+                    BatchItemState {
+                        status: "skipped-artifact-mismatch".to_string(),
+                        error: Some(format!(
                         "local archive {} does not match the planned SHA-256",
                         path.display()
                     )),
-                    None,
+                        captured_key: None,
+                    },
                 );
                 write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
@@ -928,13 +953,15 @@ pub(crate) fn apply_update_plan(
                 set_batch_item(
                     &mut batch,
                     &item.mod_id,
-                    "skipped-unverified",
-                    Some(
+                    BatchItemState {
+                        status: "skipped-unverified".to_string(),
+                        error: Some(
                         "the plan has no SHA-256 for this download; supply a local \
                          archive or confirm a source that publishes a digest"
                             .to_string(),
                     ),
-                    None,
+                        captured_key: None,
+                    },
                 );
                 write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
@@ -975,12 +1002,14 @@ pub(crate) fn apply_update_plan(
                 }
                 Err(err) => {
                     set_batch_item(
-                        &mut batch,
-                        &item.mod_id,
-                        "download-failed",
-                        Some(format!("{err}")),
-                        None,
-                    );
+                    &mut batch,
+                    &item.mod_id,
+                    BatchItemState {
+                        status: "download-failed".to_string(),
+                        error: Some(format!("{err}")),
+                        captured_key: None,
+                    },
+                );
                     write_batch(game_root, &batch)?;
                     unavailable.insert(item.mod_id.clone());
                     if stop_on_error
@@ -995,12 +1024,14 @@ pub(crate) fn apply_update_plan(
         };
         let Some(archive) = archive_path else {
             set_batch_item(
-                &mut batch,
-                &item.mod_id,
-                "skipped-manual-download",
-                None,
-                None,
-            );
+                    &mut batch,
+                    &item.mod_id,
+                    BatchItemState {
+                        status: "skipped-manual-download".to_string(),
+                        error: None,
+                        captured_key: None,
+                    },
+                );
             write_batch(game_root, &batch)?;
             // Not updated, so anything depending on it must not be updated
             // either.
@@ -1020,9 +1051,11 @@ pub(crate) fn apply_update_plan(
                 set_batch_item(
                     &mut batch,
                     &item.mod_id,
-                    "capture-failed",
-                    Some(format!("{err}")),
-                    None,
+                    BatchItemState {
+                        status: "capture-failed".to_string(),
+                        error: Some(format!("{err}")),
+                        captured_key: None,
+                    },
                 );
                 write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
@@ -1036,12 +1069,14 @@ pub(crate) fn apply_update_plan(
             }
         };
         set_batch_item(
-            &mut batch,
-            &item.mod_id,
-            "applying",
-            None,
-            rollback_key.clone(),
-        );
+                    &mut batch,
+                    &item.mod_id,
+                    BatchItemState {
+                        status: "applying".to_string(),
+                        error: None,
+                        captured_key: rollback_key.clone(),
+                    },
+                );
         if let Some(entry) = batch
             .items
             .iter_mut()
@@ -1072,9 +1107,11 @@ pub(crate) fn apply_update_plan(
                 set_batch_item(
                     &mut batch,
                     &item.mod_id,
-                    status,
-                    version_result.err().map(|err| format!("{err}")),
-                    rollback_key,
+                    BatchItemState {
+                        status: status.to_string(),
+                        error: version_result.err().map(|err| format!("{err}")),
+                        captured_key: rollback_key,
+                    },
                 );
                 write_batch(game_root, &batch)?;
                 applied.insert(item.mod_id.clone());
@@ -1085,9 +1122,11 @@ pub(crate) fn apply_update_plan(
                 set_batch_item(
                     &mut batch,
                     &item.mod_id,
-                    "failed",
-                    Some(format!("{err}")),
-                    rollback_key,
+                    BatchItemState {
+                        status: "failed".to_string(),
+                        error: Some(format!("{err}")),
+                        captured_key: rollback_key,
+                    },
                 );
                 write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
