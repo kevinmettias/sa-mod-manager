@@ -404,6 +404,88 @@ fn collect_bound_save_set_findings(
 /// their legacy `roots/` copies cannot be restored. Materialize refuses them
 /// up front; doctor names the damage before a user discovers it during a play
 /// session.
+/// One save revision's manifest, checked for missing artifacts and objects.
+struct RevisionScan<'a>
+{
+    revision: &'a serde_json::Value,
+    set_name: &'a str,
+    set_path: &'a Path,
+    objects: &'a Path,
+}
+
+/// Record missing linked artifacts and damaged object references for a revision.
+fn scan_save_revision(
+    scan: RevisionScan<'_>,
+    missing_artifacts: &mut Vec<String>,
+    damaged: &mut Vec<String>,
+)
+{
+    let RevisionScan {
+        revision,
+        set_name,
+        set_path,
+        objects,
+    } = scan;
+    let Some(id) = revision.get("id").and_then(serde_json::Value::as_str) else {
+        return;
+    };
+    let revision_dir = set_path.join("revisions").join(id);
+    if let Some(artifacts) = revision
+        .get("linked_artifacts")
+        .and_then(serde_json::Value::as_array)
+    {
+        for artifact in artifacts
+        {
+            let Some(artifact_path) = artifact
+                .get("path")
+                .and_then(serde_json::Value::as_str)
+            else
+            {
+                continue;
+            };
+            if !Path::new(artifact_path).exists()
+            {
+                missing_artifacts.push(format!("{set_name}: {id} ({artifact_path})"));
+            }
+        }
+    }
+    let Some(roots) = revision.get("roots").and_then(serde_json::Value::as_array)
+    else
+    {
+        return;
+    };
+    for (root_index, root) in roots.iter().enumerate()
+    {
+        let Some(files) = root.get("files").and_then(serde_json::Value::as_array)
+        else
+        {
+            continue;
+        };
+        for file in files
+        {
+            let Some(sha) = file.get("sha256").and_then(serde_json::Value::as_str) else {
+                continue;
+            };
+            let Some(relative) = file.get("path").and_then(serde_json::Value::as_str) else {
+                continue;
+            };
+            if objects.join(safe_name(sha)).is_file()
+            {
+                continue;
+            }
+            let legacy = revision_dir
+                .join("roots")
+                .join(root_index.to_string())
+                .join(relative);
+            if legacy.is_file()
+            {
+                continue;
+            }
+            damaged.push(format!("{set_name}: {id} ({relative})"));
+        }
+    }
+}
+
 fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
     let sets_root = super::save_sets::save_sets_root(game_root);
@@ -448,66 +530,16 @@ fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Finding>)
         };
         for revision in revisions
         {
-            let Some(id) = revision.get("id").and_then(serde_json::Value::as_str) else {
-                continue;
-            };
-            let revision_dir = path.join("revisions").join(id);
-            if let Some(artifacts) = revision
-                .get("linked_artifacts")
-                .and_then(serde_json::Value::as_array)
-            {
-                for artifact in artifacts
-                {
-                    let Some(artifact_path) = artifact
-                        .get("path")
-                        .and_then(serde_json::Value::as_str)
-                    else
-                    {
-                        continue;
-                    };
-                    if !Path::new(artifact_path).exists()
-                    {
-                        missing_artifacts.push(format!(
-                            "{set_name}: {id} ({artifact_path})"
-                        ));
-                    }
-                }
-            }
-            let Some(roots) = revision.get("roots").and_then(serde_json::Value::as_array)
-            else
-            {
-                continue;
-            };
-            for (root_index, root) in roots.iter().enumerate()
-            {
-                let Some(files) = root.get("files").and_then(serde_json::Value::as_array)
-                else
-                {
-                    continue;
-                };
-                for file in files
-                {
-                    let Some(sha) = file.get("sha256").and_then(serde_json::Value::as_str) else {
-                        continue;
-                    };
-                    let Some(relative) = file.get("path").and_then(serde_json::Value::as_str) else {
-                        continue;
-                    };
-                    if objects.join(safe_name(sha)).is_file()
-                    {
-                        continue;
-                    }
-                    let legacy = revision_dir
-                        .join("roots")
-                        .join(root_index.to_string())
-                        .join(relative);
-                    if legacy.is_file()
-                    {
-                        continue;
-                    }
-                    damaged.push(format!("{set_name}: {id} ({relative})"));
-                }
-            }
+            scan_save_revision(
+                RevisionScan {
+                    revision,
+                    set_name,
+                    set_path: &path,
+                    objects: &objects,
+                },
+                &mut missing_artifacts,
+                &mut damaged,
+            );
         }
     }
     if !missing_artifacts.is_empty()
