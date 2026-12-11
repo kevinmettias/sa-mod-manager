@@ -4067,6 +4067,189 @@ fn handle_last_run_command(arguments: Vec<String>) -> Result<(), AppError>
     return print_last_run(&game_root);
 }
 
+/// The parsed options one `backup` subcommand runs on.
+struct BackupCommandRequest<'a>
+{
+    target: StateBackupTarget<'a>,
+    json: bool,
+    id: Option<String>,
+    reason: String,
+    yes: bool,
+    keep: Option<usize>,
+    orphans: bool,
+}
+
+/// One `backup create` invocation.
+fn backup_create(options: BackupCommandRequest<'_>) -> Result<(), AppError>
+{
+    let json = options.json;
+    let _id = options.id;
+    let reason = options.reason;
+    let target = options.target;
+
+            let reason = if reason.trim().is_empty()
+            {
+                "manual"
+            }
+            else
+            {
+                reason.as_str()
+            };
+            let entry = create_state_backup(target, reason, "manual")?;
+            if json
+            {
+                print_json_report(&entry)?;
+                return Ok(());
+            }
+            println!(
+                "backup {}: {} file(s), {} byte(s), {}",
+                entry.id, entry.files, entry.bytes, entry.reason
+            );
+            Ok(())
+        
+}
+
+/// One `backup list` invocation.
+fn backup_list(options: BackupCommandRequest<'_>) -> Result<(), AppError>
+{
+    let json = options.json;
+    let id = options.id;
+    let _reason = options.reason;
+    let target = options.target;
+
+            if id.is_some()
+            {
+                return Err(usage_error("backup list takes no snapshot id"));
+            }
+            let entries = list_state_backups(target)?;
+            if json
+            {
+                print_json_report(&entries)?;
+                return Ok(());
+            }
+            if entries.is_empty()
+            {
+                println!("no state backups");
+                return Ok(());
+            }
+            for entry in entries
+            {
+                println!(
+                    "{}  {}  {} file(s), {} byte(s)  {}",
+                    entry.id,
+                    if entry.in_progress { "INCOMPLETE" } else { "ok" },
+                    entry.files,
+                    entry.bytes,
+                    entry.reason
+                );
+                if let Some(error) = entry.error
+                {
+                    println!("  error: {error}");
+                }
+            }
+            Ok(())
+        
+}
+
+/// One `backup verify` invocation.
+fn backup_verify(options: BackupCommandRequest<'_>) -> Result<(), AppError>
+{
+    let json = options.json;
+    let id = options.id;
+    let target = options.target;
+
+            let id = id.ok_or_else(|| usage_error("backup verify needs a snapshot id"))?;
+            let report = verify_state_backup(target, &id)?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            println!(
+                "backup {id}: {}{}",
+                if report.ok { "ok" } else { "DAMAGED" },
+                if report.in_progress { " (interrupted)" } else { "" }
+            );
+            for path in report.missing
+            {
+                println!("  missing: {path}");
+            }
+            for path in report.corrupt
+            {
+                println!("  corrupt: {path}");
+            }
+            Ok(())
+        
+}
+
+/// One `backup restore` invocation.
+fn backup_restore(options: BackupCommandRequest<'_>) -> Result<(), AppError>
+{
+    let json = options.json;
+    let id = options.id;
+    let yes = options.yes;
+    let target = options.target;
+
+            let id = id.ok_or_else(|| usage_error("backup restore needs a snapshot id"))?;
+            if !yes
+            {
+                return Err(usage_error(
+                    "backup restore replaces manager state; re-run with --yes",
+                ));
+            }
+            let report = restore_state_backup(target, &id)?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            println!(
+                "restored {} file(s), removed {}{}; pre-restore backup {}",
+                report.restored,
+                report.removed,
+                if report.removed == 1 { " file" } else { " files" },
+                report.pre_restore
+            );
+            Ok(())
+        
+}
+
+/// One `backup prune` invocation.
+fn backup_prune(options: BackupCommandRequest<'_>) -> Result<(), AppError>
+{
+    let json = options.json;
+    let yes = options.yes;
+    let keep = options.keep;
+    let orphans = options.orphans;
+    let target = options.target;
+
+            if !yes
+            {
+                return Err(usage_error("backup prune moves old snapshots to trash; re-run with --yes"));
+            }
+            if orphans
+            {
+                let moved = prune_orphan_state_backups()?;
+                if json
+                {
+                    print_json_report(&serde_json::json!({"orphan_stores_moved": moved}))?;
+                    return Ok(());
+                }
+                println!("moved {moved} orphaned backup store(s) to backup trash");
+                return Ok(());
+            }
+            let keep = keep.unwrap_or_else(crate::settings::state_backup_keep);
+            let moved = prune_state_backups(target, keep)?;
+            if json
+            {
+                print_json_report(&serde_json::json!({"moved": moved, "keep": keep}))?;
+                return Ok(());
+            }
+            println!("pruned {moved} state backup(s), keeping {keep}");
+            Ok(())
+        
+}
+
 fn handle_backup_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut action = "list".to_string();
@@ -4143,137 +4326,16 @@ fn handle_backup_command(arguments: Vec<String>) -> Result<(), AppError>
     };
     return match action.as_str()
     {
-        "create" =>
-        {
-            let reason = if reason.trim().is_empty()
-            {
-                "manual"
-            }
-            else
-            {
-                reason.as_str()
-            };
-            let entry = create_state_backup(target, reason, "manual")?;
-            if json
-            {
-                print_json_report(&entry)?;
-                return Ok(());
-            }
-            println!(
-                "backup {}: {} file(s), {} byte(s), {}",
-                entry.id, entry.files, entry.bytes, entry.reason
-            );
-            Ok(())
-        }
-        "list" =>
-        {
-            if id.is_some()
-            {
-                return Err(usage_error("backup list takes no snapshot id"));
-            }
-            let entries = list_state_backups(target)?;
-            if json
-            {
-                print_json_report(&entries)?;
-                return Ok(());
-            }
-            if entries.is_empty()
-            {
-                println!("no state backups");
-                return Ok(());
-            }
-            for entry in entries
-            {
-                println!(
-                    "{}  {}  {} file(s), {} byte(s)  {}",
-                    entry.id,
-                    if entry.in_progress { "INCOMPLETE" } else { "ok" },
-                    entry.files,
-                    entry.bytes,
-                    entry.reason
-                );
-                if let Some(error) = entry.error
-                {
-                    println!("  error: {error}");
-                }
-            }
-            Ok(())
-        }
-        "verify" =>
-        {
-            let id = id.ok_or_else(|| usage_error("backup verify needs a snapshot id"))?;
-            let report = verify_state_backup(target, &id)?;
-            if json
-            {
-                print_json_report(&report)?;
-                return Ok(());
-            }
-            println!(
-                "backup {id}: {}{}",
-                if report.ok { "ok" } else { "DAMAGED" },
-                if report.in_progress { " (interrupted)" } else { "" }
-            );
-            for path in report.missing
-            {
-                println!("  missing: {path}");
-            }
-            for path in report.corrupt
-            {
-                println!("  corrupt: {path}");
-            }
-            Ok(())
-        }
-        "restore" =>
-        {
-            let id = id.ok_or_else(|| usage_error("backup restore needs a snapshot id"))?;
-            if !yes
-            {
-                return Err(usage_error(
-                    "backup restore replaces manager state; re-run with --yes",
-                ));
-            }
-            let report = restore_state_backup(target, &id)?;
-            if json
-            {
-                print_json_report(&report)?;
-                return Ok(());
-            }
-            println!(
-                "restored {} file(s), removed {}{}; pre-restore backup {}",
-                report.restored,
-                report.removed,
-                if report.removed == 1 { " file" } else { " files" },
-                report.pre_restore
-            );
-            Ok(())
-        }
-        "prune" =>
-        {
-            if !yes
-            {
-                return Err(usage_error("backup prune moves old snapshots to trash; re-run with --yes"));
-            }
-            if orphans
-            {
-                let moved = prune_orphan_state_backups()?;
-                if json
-                {
-                    print_json_report(&serde_json::json!({"orphan_stores_moved": moved}))?;
-                    return Ok(());
-                }
-                println!("moved {moved} orphaned backup store(s) to backup trash");
-                return Ok(());
-            }
-            let keep = keep.unwrap_or_else(crate::settings::state_backup_keep);
-            let moved = prune_state_backups(target, keep)?;
-            if json
-            {
-                print_json_report(&serde_json::json!({"moved": moved, "keep": keep}))?;
-                return Ok(());
-            }
-            println!("pruned {moved} state backup(s), keeping {keep}");
-            Ok(())
-        }
+        "create" => backup_create(BackupCommandRequest { target, json, id, reason, yes, keep, orphans }),
+
+        "list" => backup_list(BackupCommandRequest { target, json, id, reason, yes, keep, orphans }),
+
+        "verify" => backup_verify(BackupCommandRequest { target, json, id, reason, yes, keep, orphans }),
+
+        "restore" => backup_restore(BackupCommandRequest { target, json, id, reason, yes, keep, orphans }),
+
+        "prune" => backup_prune(BackupCommandRequest { target, json, id, reason, yes, keep, orphans }),
+
         _ => Err(usage_error(
             "backup supports `create`, `list`, `verify`, `restore` and `prune`",
         )),
