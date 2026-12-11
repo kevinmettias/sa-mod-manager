@@ -34,15 +34,17 @@ pub(crate) fn prune_update_state(
     game_root: &Path,
     keep_versions: usize,
     keep_records: usize,
-    dry_run: bool,
+    dry_run: DryRun,
 ) -> Result<UpdateGcReport, AppError>
 {
+    let dry_run_mode = dry_run;
+    let dry_run = dry_run.is_check();
     ensure_state(game_root)?;
     let (versions_removed, version_bytes) =
-        super::update_history::prune_versions(game_root, keep_versions, dry_run)?;
+        super::update_history::prune_versions(game_root, keep_versions, dry_run_mode)?;
     let (plans_removed, batches_removed, record_bytes) =
-        super::update_apply::prune_records(game_root, keep_records, dry_run)?;
-    let (downloads_removed, download_bytes) = prune_downloads(game_root, dry_run)?;
+        super::update_apply::prune_records(game_root, keep_records, dry_run_mode)?;
+    let (downloads_removed, download_bytes) = prune_downloads(game_root, dry_run_mode)?;
     let mut notes = Vec::new();
     if versions_removed == 0
         && plans_removed == 0
@@ -69,9 +71,10 @@ pub(crate) fn prune_update_state(
 /// a future reapply.
 fn prune_downloads(
     game_root: &Path,
-    dry_run: bool,
+    dry_run: DryRun,
 ) -> Result<(usize, u64), AppError>
 {
+    let dry_run = dry_run.is_check();
     let root = state_directory(game_root)
         .join("downloads")
         .join("updates");
@@ -174,7 +177,7 @@ mod tests
             fs::write(plans.join(format!("p{index}.json")), b"{}").expect("write plan");
             fs::write(batches.join(format!("b{index}.json")), b"{}").expect("write batch");
         }
-        let report = prune_update_state(&root, 1, 1, false).expect("prune");
+        let report = prune_update_state(&root, 1, 1, DryRun::Apply).expect("prune");
         assert_eq!(report.removed.versions, SAMPLE_REMOVED);
         assert_eq!(report.removed.plans, SAMPLE_REMOVED);
         assert_eq!(report.removed.batches, SAMPLE_REMOVED);
@@ -208,7 +211,7 @@ mod tests
                 SystemTime::now() - Duration::from_secs((DOWNLOAD_RETENTION_DAYS + 1) * SECONDS_PER_DAY),
             )
             .expect("age old");
-        let report = prune_update_state(&root, SAMPLE_KEEP_VERSIONS, SAMPLE_KEEP_PLANS, false).expect("prune");
+        let report = prune_update_state(&root, SAMPLE_KEEP_VERSIONS, SAMPLE_KEEP_PLANS, DryRun::Apply).expect("prune");
         assert_eq!(report.removed.downloads, 1);
         assert!(!old.exists());
         assert!(fresh.exists(), "a recent download is kept");

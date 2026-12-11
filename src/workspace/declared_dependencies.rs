@@ -695,7 +695,23 @@ mod tests
         );
     }
 
-    fn write_profile_row(root: &Path, id: &str, enabled: bool)
+    /// Whether a fixture profile row is enabled.
+    #[derive(Clone, Copy)]
+    enum ProfileRowState
+    {
+        Enabled,
+        Disabled,
+    }
+
+    impl ProfileRowState
+    {
+        fn is_enabled(self) -> bool
+        {
+            return matches!(self, ProfileRowState::Enabled);
+        }
+    }
+
+    fn write_profile_row(root: &Path, id: &str, state: ProfileRowState)
     {
         let path = state_directory(root).join("profiles").join("test.json");
         let mut profile: serde_json::Value = if path.exists()
@@ -715,7 +731,7 @@ mod tests
         let mods = profile["mods"].as_array_mut().expect("mods array");
         mods.push(serde_json::json!({
             "id": id,
-            "enabled": enabled,
+            "enabled": state.is_enabled(),
             "load_order": mods.len() as i64,
             "config": state_directory(root).join("mods").join(id).join("mod.json").display().to_string(),
         }));
@@ -739,9 +755,9 @@ mod tests
         write_mod(&root, "app", "app", ModLinks { depends: &["librarymod", "fabricloader", "absentmod"], breaks: &["rivalmod"] });
         write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
         write_mod(&root, "rival", "rivalmod", ModLinks { depends: &[], breaks: &[] });
-        write_profile_row(&root, "app", true);
-        write_profile_row(&root, "library", false);
-        write_profile_row(&root, "rival", true);
+        write_profile_row(&root, "app", ProfileRowState::Enabled);
+        write_profile_row(&root, "library", ProfileRowState::Disabled);
+        write_profile_row(&root, "rival", ProfileRowState::Enabled);
         let requirements = collect_declared_requirements(&root, "test").expect("collect");
         assert_eq!(
             status_of(&requirements, "librarymod"),
@@ -779,7 +795,7 @@ mod tests
             breaks: &[],
         };
         write_mod_fixture(&root, "app", &fixture);
-        write_profile_row(&root, "app", true);
+        write_profile_row(&root, "app", ProfileRowState::Enabled);
         let requirements = collect_declared_requirements(&root, "test").expect("collect");
         assert_eq!(status_of(&requirements, "forge"), DECLARED_STATUS_PLATFORM);
         assert_eq!(
@@ -811,8 +827,8 @@ mod tests
         };
         write_mod_fixture(&root, "app", &fixture);
         write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
-        write_profile_row(&root, "app", true);
-        write_profile_row(&root, "library", true);
+        write_profile_row(&root, "app", ProfileRowState::Enabled);
+        write_profile_row(&root, "library", ProfileRowState::Enabled);
         let requirements = collect_declared_requirements(&root, "test").expect("collect");
         let status_for = |predicate: &str| -> &str {
             &requirements
@@ -863,9 +879,9 @@ mod tests
             serde_json::from_str(&fs::read_to_string(&zeta).expect("read")).expect("parse");
         config["package_metadata"][0]["version"] = serde_json::json!("2.0.0");
         write_json(&zeta, &config);
-        write_profile_row(&root, "app", true);
-        write_profile_row(&root, "alpha", false);
-        write_profile_row(&root, "zeta", true);
+        write_profile_row(&root, "app", ProfileRowState::Enabled);
+        write_profile_row(&root, "alpha", ProfileRowState::Disabled);
+        write_profile_row(&root, "zeta", ProfileRowState::Enabled);
 
         let requirements = collect_declared_requirements(&root, "test").expect("collect");
         let row = requirements
@@ -891,8 +907,8 @@ mod tests
         };
         write_mod_fixture(&root, "app", &fixture);
         write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
-        write_profile_row(&root, "app", true);
-        write_profile_row(&root, "library", false);
+        write_profile_row(&root, "app", ProfileRowState::Enabled);
+        write_profile_row(&root, "library", ProfileRowState::Disabled);
         let requirements = collect_declared_requirements(&root, "test").expect("collect");
         let mismatched = requirements
             .iter()
@@ -922,9 +938,9 @@ mod tests
         // sorted rule must pick alpha both for the report and for --satisfy.
         write_mod(&root, "zeta", "librarymod", ModLinks { depends: &[], breaks: &[] });
         write_mod(&root, "alpha", "librarymod", ModLinks { depends: &[], breaks: &[] });
-        write_profile_row(&root, "app", true);
-        write_profile_row(&root, "zeta", false);
-        write_profile_row(&root, "alpha", false);
+        write_profile_row(&root, "app", ProfileRowState::Enabled);
+        write_profile_row(&root, "zeta", ProfileRowState::Disabled);
+        write_profile_row(&root, "alpha", ProfileRowState::Disabled);
         let requirements = collect_declared_requirements(&root, "test").expect("collect");
         let requirement = requirements
             .iter()
@@ -960,9 +976,9 @@ mod tests
             write_mod(&root, "app", "app", ModLinks { depends: &["librarymod"], breaks: &[] });
             write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: library_breaks });
             write_mod(&root, "rival", "rivalmod", ModLinks { depends: &[], breaks: rival_breaks });
-            write_profile_row(&root, "app", true);
-            write_profile_row(&root, "library", false);
-            write_profile_row(&root, "rival", true);
+            write_profile_row(&root, "app", ProfileRowState::Enabled);
+            write_profile_row(&root, "library", ProfileRowState::Disabled);
+            write_profile_row(&root, "rival", ProfileRowState::Enabled);
 
             let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");
 
@@ -1023,9 +1039,9 @@ mod tests
         // A plugin's masters order it too, but the game's own masters are no
         // mod the manager could provide: they stay ordering only.
         config("plugin", "bethesda", serde_json::json!([declared("after", "Skyrim.esm")]));
-        write_profile_row(&root, "app", true);
-        write_profile_row(&root, "library", false);
-        write_profile_row(&root, "plugin", true);
+        write_profile_row(&root, "app", ProfileRowState::Enabled);
+        write_profile_row(&root, "library", ProfileRowState::Disabled);
+        write_profile_row(&root, "plugin", ProfileRowState::Enabled);
 
         let requirements = collect_declared_requirements(&root, "test").expect("collect");
 
@@ -1049,8 +1065,8 @@ mod tests
         let root = fixture_root();
         write_mod(&root, "app", "app", ModLinks { depends: &["librarymod"], breaks: &[] });
         write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
-        write_profile_row(&root, "app", true);
-        write_profile_row(&root, "library", false);
+        write_profile_row(&root, "app", ProfileRowState::Enabled);
+        write_profile_row(&root, "library", ProfileRowState::Disabled);
         let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");
         assert_eq!(report.enabled.len(), 1);
         assert_eq!(report.enabled[0].provider, "library");

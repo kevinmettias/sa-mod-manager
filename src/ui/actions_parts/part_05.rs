@@ -2613,7 +2613,7 @@ impl SanAndreasModUi
             &self.game_root(),
             self.update.keep_versions,
             PRUNE_RECORD_LIMIT,
-            dry_run,
+            DryRun::from_dry_run(dry_run),
         )
         {
             Ok(report) =>

@@ -1123,6 +1123,22 @@ impl GameAdapterId
     }
 }
 
+/// Whether a payload source names one file or a folder.
+#[derive(Clone, Copy)]
+pub(crate) enum SourceShape
+{
+    File,
+    Folder,
+}
+
+impl SourceShape
+{
+    fn is_file(self) -> bool
+    {
+        return matches!(self, SourceShape::File);
+    }
+}
+
 /// Unknown top-level payload folders: GTA IV and GTA V have no ModLoader, so a
 /// folder the manager does not recognise keeps its own name under the game root
 /// (`menyooStuff/` for Menyoo) instead of being flattened. SA and Saints Row
@@ -1133,9 +1149,10 @@ impl GameAdapterId
         self,
         game_root: &Path,
         source: &str,
-        source_is_file: bool,
+        source_shape: SourceShape,
     ) -> Option<PathBuf>
     {
+        let source_is_file = source_shape.is_file();
         let keeps_unknown_folders = matches!(self, GameAdapterId::GtaIv | GameAdapterId::GtaV);
         if !keeps_unknown_folders
         {
@@ -1497,23 +1514,23 @@ mod tests
     {
         let root = PathBuf::from("game");
         assert_eq!(
-            GameAdapterId::GtaV.unknown_folder_target(&root, "menyooStuff", false),
+            GameAdapterId::GtaV.unknown_folder_target(&root, "menyooStuff", SourceShape::Folder),
             Some(root.join("menyooStuff"))
         );
         assert_eq!(
-            GameAdapterId::GtaIv.unknown_folder_target(&root, "Some Mod/Main", false),
+            GameAdapterId::GtaIv.unknown_folder_target(&root, "Some Mod/Main", SourceShape::Folder),
             Some(root.join("Some Mod/Main"))
         );
         assert_eq!(
-            GameAdapterId::GtaSa.unknown_folder_target(&root, "menyooStuff", false),
+            GameAdapterId::GtaSa.unknown_folder_target(&root, "menyooStuff", SourceShape::Folder),
             None
         );
         assert_eq!(
-            GameAdapterId::GtaV.unknown_folder_target(&root, "menyooStuff", true),
+            GameAdapterId::GtaV.unknown_folder_target(&root, "menyooStuff", SourceShape::File),
             None
         );
         assert_eq!(
-            GameAdapterId::GtaV.unknown_folder_target(&root, ".", false),
+            GameAdapterId::GtaV.unknown_folder_target(&root, ".", SourceShape::Folder),
             None
         );
     }

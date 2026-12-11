@@ -549,7 +549,7 @@ fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(), AppError
     if result.is_ok()
     {
         // Successful cleanup is the safe point to prune old transaction state.
-        match run_gc(&game_root, DEFAULT_GC_KEEP, false)
+        match run_gc(&game_root, DEFAULT_GC_KEEP, DryRun::Apply)
         {
             Ok(report) if !report.is_empty() => log_info!("pruned old runs: {}", report.summary()),
             Ok(_) => {}

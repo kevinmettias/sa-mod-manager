@@ -22,6 +22,22 @@ fn flag_is_false(value: &bool) -> bool
     return !*value;
 }
 
+/// Whether comment-only lines take part in a text comparison.
+#[derive(Clone, Copy)]
+enum CommentPolicy
+{
+    Skip,
+    Keep,
+}
+
+impl CommentPolicy
+{
+    fn skips(self) -> bool
+    {
+        return matches!(self, CommentPolicy::Skip);
+    }
+}
+
 /// Lines that exist in `left` but nowhere in `right` (first occurrence only),
 /// with their line numbers. This is the cheap "what does this file say that
 /// the other does not" view: it ignores ordering and repeated lines, which is
@@ -29,7 +45,7 @@ fn flag_is_false(value: &bool) -> bool
 /// large files.
 pub(crate) fn lines_unique_to(left: &str, right: &str) -> Vec<LineAt>
 {
-    return unique_lines(left, right, false);
+    return unique_lines(left, right, CommentPolicy::Keep);
 }
 
 /// Like [`lines_unique_to`] but ignores comment-only lines. Config formats
@@ -37,23 +53,23 @@ pub(crate) fn lines_unique_to(left: &str, right: &str) -> Vec<LineAt>
 /// not change behaviour; comparing it would bury the settings that matter.
 pub(crate) fn config_lines_unique_to(left: &str, right: &str) -> Vec<LineAt>
 {
-    return unique_lines(left, right, true);
+    return unique_lines(left, right, CommentPolicy::Skip);
 }
 
-fn is_ignorable_line(line: &str, skip_comments: bool) -> bool
+fn is_ignorable_line(line: &str, comments: CommentPolicy) -> bool
 {
     let line = line.trim();
     if line.is_empty()
     {
         return true;
     }
-    return skip_comments
+    return comments.skips()
         && (line.starts_with('#') || line.starts_with(';') || line.starts_with("//"));
 }
 
-fn unique_lines(left: &str, right: &str, skip_comments: bool) -> Vec<LineAt>
+fn unique_lines(left: &str, right: &str, comments: CommentPolicy) -> Vec<LineAt>
 {
-    let right_lines = sectioned_identities(right, skip_comments);
+    let right_lines = sectioned_identities(right, comments);
     let left_key_counts = pair_key_counts(left);
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut unique = Vec::new();
@@ -65,11 +81,11 @@ fn unique_lines(left: &str, right: &str, skip_comments: bool) -> Vec<LineAt>
         {
             section = Some(name.to_string());
         }
-        if is_ignorable_line(trimmed, skip_comments)
+        if is_ignorable_line(trimmed, comments)
         {
             continue;
         }
-        let identity = line_identity(section.as_deref(), trimmed, skip_comments);
+        let identity = line_identity(section.as_deref(), trimmed, comments);
         if right_lines.contains(&identity) || !seen.insert(identity)
         {
             continue;
@@ -88,7 +104,7 @@ fn unique_lines(left: &str, right: &str, skip_comments: bool) -> Vec<LineAt>
 /// The identities of every non-ignorable line, keyed with its section when the
 /// comparison is a config one. A settings file may legally repeat a key under
 /// different sections; those lines are different settings, not the same one.
-fn sectioned_identities(text: &str, skip_comments: bool) -> BTreeSet<String>
+fn sectioned_identities(text: &str, comments: CommentPolicy) -> BTreeSet<String>
 {
     let mut identities = BTreeSet::new();
     let mut section: Option<String> = None;
@@ -99,18 +115,18 @@ fn sectioned_identities(text: &str, skip_comments: bool) -> BTreeSet<String>
         {
             section = Some(name.to_string());
         }
-        if is_ignorable_line(trimmed, skip_comments)
+        if is_ignorable_line(trimmed, comments)
         {
             continue;
         }
-        identities.insert(line_identity(section.as_deref(), trimmed, skip_comments));
+        identities.insert(line_identity(section.as_deref(), trimmed, comments));
     }
     return identities;
 }
 
-fn line_identity(section: Option<&str>, line: &str, skip_comments: bool) -> String
+fn line_identity(section: Option<&str>, line: &str, comments: CommentPolicy) -> String
 {
-    if !skip_comments
+    if !comments.skips()
     {
         return normalized_tokens(line);
     }

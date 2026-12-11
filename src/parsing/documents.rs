@@ -72,7 +72,19 @@ pub(crate) fn rich_text_to_text(rich_text: &str) -> String
             }
             b'\\' =>
             {
-                index = consume_control(bytes, index, skip_depth.is_none(), &mut output);
+                index = consume_control(
+                    bytes,
+                    index,
+                    if skip_depth.is_none()
+                    {
+                        ControlText::Keep
+                    }
+                    else
+                    {
+                        ControlText::Drop
+                    },
+                    &mut output,
+                );
             }
             b'\r' | b'\n' =>
             {
@@ -91,11 +103,27 @@ pub(crate) fn rich_text_to_text(rich_text: &str) -> String
     return normalize_plain_text(&output);
 }
 
+/// Whether escaped control sequences also emit their literal text.
+#[derive(Clone, Copy)]
+enum ControlText
+{
+    Keep,
+    Drop,
+}
+
+impl ControlText
+{
+    fn keeps(self) -> bool
+    {
+        return matches!(self, ControlText::Keep);
+    }
+}
+
 /// Consume one backslash sequence, returning the index after it.
 fn consume_control(
     bytes: &[u8],
     index: usize,
-    keep_text: bool,
+    keep_text: ControlText,
     output: &mut String,
 ) -> usize
 {
@@ -105,7 +133,7 @@ fn consume_control(
     };
     if is_escaped_literal(next)
     {
-        if keep_text
+        if keep_text.keeps()
         {
             output.push(next as char);
         }
@@ -116,7 +144,7 @@ fn consume_control(
         let hex = bytes.get(index + 1..index + 1 + HEX_DIGITS);
         if let Some(hex) = hex.and_then(|hex| std::str::from_utf8(hex).ok())
             && let Ok(value) = u8::from_str_radix(hex, HEX_RADIX)
-            && keep_text
+            && keep_text.keeps()
         {
             output.push(value as char);
         }
@@ -136,7 +164,7 @@ fn consume_control(
     {
         index += 1;
     }
-    if keep_text
+    if keep_text.keeps()
     {
         push_control_text(word, output);
     }

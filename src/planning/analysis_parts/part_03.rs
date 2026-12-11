@@ -772,7 +772,14 @@ fn add_readme_instruction_hint(instruction: &ReadmeInstruction, hints: &mut BTre
         instruction.line_number,
         crate::planning::readme_prose::review_reason_note(
             &instruction.confidence_reasons,
-            instruction.confidence >= crate::settings::readme_auto_confidence(),
+            if instruction.confidence >= crate::settings::readme_auto_confidence()
+            {
+                crate::planning::readme_prose::ReviewNote::AutoProposed
+            }
+            else
+            {
+                crate::planning::readme_prose::ReviewNote::NeedsReview
+            },
         )
     ));
 }

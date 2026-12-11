@@ -493,7 +493,18 @@ fn apply_rollback_actions(
                 {
                     continue;
                 }
-                remove_new_file(game_root, entry, !rollback.directories_journaled)?
+                remove_new_file(
+                    game_root,
+                    entry,
+                    if rollback.directories_journaled
+                    {
+                        EmptyParents::Keep
+                    }
+                    else
+                    {
+                        EmptyParents::Prune
+                    },
+                )?
             }
         }
     }
@@ -573,10 +584,26 @@ fn restore_backup_file(game_root: &Path, backup: &BackupEntry) -> Result<(), App
     return Ok(());
 }
 
+/// Whether removing a file also prunes the directories left empty.
+#[derive(Clone, Copy)]
+enum EmptyParents
+{
+    Prune,
+    Keep,
+}
+
+impl EmptyParents
+{
+    fn prunes(self) -> bool
+    {
+        return matches!(self, EmptyParents::Prune);
+    }
+}
+
 fn remove_new_file(
     game_root: &Path,
     new_file: &NewFileEntry,
-    prune_empty_parents: bool,
+    empty_parents: EmptyParents,
 ) -> Result<(), AppError>
 {
     ensure_destination_allowed(game_root, &new_file.dest)?;
@@ -587,7 +614,7 @@ fn remove_new_file(
         log_debug!("removed: {}", new_file.dest.display());
         // Only for a journal from an earlier version, which cannot say which
         // directories it created; a current journal removes exactly those.
-        if prune_empty_parents
+        if empty_parents.prunes()
         {
             remove_empty_parent_dirs(game_root, &new_file.dest)?;
         }

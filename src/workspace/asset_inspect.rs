@@ -231,21 +231,37 @@ impl DirectoryEntry
     }
 }
 
+/// Whether an out-of-bounds directory entry is an error or is reported as-is.
+#[derive(Clone, Copy)]
+enum BoundsCheck
+{
+    Enforced,
+    Lenient,
+}
+
+impl BoundsCheck
+{
+    fn enforces(self) -> bool
+    {
+        return matches!(self, BoundsCheck::Enforced);
+    }
+}
+
 fn read_directory(path: &Path) -> Result<(u64, Vec<DirectoryEntry>), AppError>
 {
-    return read_directory_inner(path, true);
+    return read_directory_inner(path, BoundsCheck::Enforced);
 }
 
 /// Read the directory without refusing an out-of-bounds entry, so `asset
 /// verify` can report every structural problem instead of stopping at the first.
 fn read_directory_lenient(path: &Path) -> Result<(u64, Vec<DirectoryEntry>), AppError>
 {
-    return read_directory_inner(path, false);
+    return read_directory_inner(path, BoundsCheck::Lenient);
 }
 
 fn read_directory_inner(
     path: &Path,
-    reject_out_of_bounds: bool,
+    bounds: BoundsCheck,
 ) -> Result<(u64, Vec<DirectoryEntry>), AppError>
 {
     let mut file = fs::File::open(path)
@@ -305,7 +321,7 @@ fn read_directory_inner(
         let end = entry
             .data_offset()
             .saturating_add(entry.bytes());
-        if reject_out_of_bounds && end > file_bytes
+        if bounds.enforces() && end > file_bytes
         {
             return Err(AppError::Usage(format!(
                 "IMG {} entry `{}` points outside the archive ({} > {file_bytes}); refusing to transform a corrupt directory",

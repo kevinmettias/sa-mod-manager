@@ -375,12 +375,28 @@ pub(crate) fn is_download_link_line(line: &str) -> bool
     return lower.starts_with("http://") || lower.starts_with("https://");
 }
 
+/// Whether a readme instruction was auto-proposed or needs review.
+#[derive(Clone, Copy)]
+pub(crate) enum ReviewNote
+{
+    AutoProposed,
+    NeedsReview,
+}
+
+impl ReviewNote
+{
+    fn is_auto(self) -> bool
+    {
+        return matches!(self, ReviewNote::AutoProposed);
+    }
+}
+
 /// The most specific confidence reason as a parenthetical, for review/warning
 /// notes: score reasons are pushed from generic to explanatory, so the last
 /// one names the actual problem. An auto-proposed instruction needs none.
-pub(crate) fn review_reason_note(reasons: &[String], auto: bool) -> String
+pub(crate) fn review_reason_note(reasons: &[String], note: ReviewNote) -> String
 {
-    if auto
+    if note.is_auto()
     {
         return String::new();
     }
@@ -472,7 +488,7 @@ pub(crate) fn external_download_url(line: &str, continuation: Option<&str>) -> O
 mod tests
 {
     use super::{
-        clean_game_requirement, external_download_url, is_provenance_credit_line,
+        ReviewNote, clean_game_requirement, external_download_url, is_provenance_credit_line,
         is_requirement_advice, requirement_target_from_raw, review_reason_note,
     };
     use crate::prelude::{Path, PathBuf, ReadmeAction, Write, analyze_package, env, fs, unix_now};
@@ -600,9 +616,12 @@ mod tests
             "install/copy verb present".to_string(),
             "source not found".to_string(),
         ];
-        assert_eq!(review_reason_note(&reasons, false), " (source not found)");
-        assert_eq!(review_reason_note(&reasons, true), "");
-        assert_eq!(review_reason_note(&[], false), "");
+        assert_eq!(
+            review_reason_note(&reasons, ReviewNote::NeedsReview),
+            " (source not found)"
+        );
+        assert_eq!(review_reason_note(&reasons, ReviewNote::AutoProposed), "");
+        assert_eq!(review_reason_note(&[], ReviewNote::NeedsReview), "");
     }
 
     #[test]

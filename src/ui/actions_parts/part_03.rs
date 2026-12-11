@@ -1490,7 +1490,7 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         let result = acquire_run_lock(&game_root)
-            .and_then(|_lock| run_gc(&game_root, DEFAULT_GC_KEEP, false));
+            .and_then(|_lock| run_gc(&game_root, DEFAULT_GC_KEEP, DryRun::Apply));
         match result
         {
             Ok(report) => {

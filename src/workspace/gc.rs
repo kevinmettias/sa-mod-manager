@@ -274,8 +274,9 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
 }
 
 /// Apply [`collect_gc`] with defaults.
-pub(crate) fn run_gc(game_root: &Path, keep: usize, dry_run: bool) -> Result<GcReport, AppError>
+pub(crate) fn run_gc(game_root: &Path, keep: usize, dry_run: DryRun) -> Result<GcReport, AppError>
 {
+    let dry_run = dry_run.is_check();
     let options = GcOptions {
         keep,
         dry_run,
@@ -592,7 +593,7 @@ mod tests
         let report = collect_gc(&root, 1).expect("collect");
         assert_eq!(report.journals.len(), SAMPLE_JOURNAL_KEEP, "only the newest is kept");
 
-        let applied = run_gc(&root, 1, false).expect("run gc");
+        let applied = run_gc(&root, 1, DryRun::Apply).expect("run gc");
         assert!(journals.join("new.journal").exists());
         assert!(!journals.join("old.journal").exists());
         assert!(backups.join("new").exists());

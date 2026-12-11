@@ -272,8 +272,17 @@ mod tests
     const SAMPLE_IMAGE_BASE_64: u64 = 0x1_4000_0000;
     const SAMPLE_IMAGE_BASE_32: u32 = 0x0040_0000;
 
-    fn synthetic_pe(is_64_bit: bool, laa: bool) -> Vec<u8>
+    /// The header facts a synthetic fixture image should carry.
+    struct SyntheticPe
     {
+        is_64_bit: bool,
+        large_address_aware: bool,
+    }
+
+    fn synthetic_pe(shape: SyntheticPe) -> Vec<u8>
+    {
+        let is_64_bit = shape.is_64_bit;
+        let laa = shape.large_address_aware;
         let mut bytes = vec![0u8; SAMPLE_IMAGE_BYTES];
         bytes[..U16_BYTES].copy_from_slice(b"MZ");
         bytes[PE_HEADER_OFFSET_AT..PE_HEADER_OFFSET_AT + U32_BYTES]
@@ -316,7 +325,14 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("fixture");
         let path = root.join("gta_sa.exe");
-        fs::write(&path, synthetic_pe(false, true)).expect("exe");
+        fs::write(
+            &path,
+            synthetic_pe(SyntheticPe {
+                is_64_bit: false,
+                large_address_aware: true,
+            }),
+        )
+        .expect("exe");
         let report = inspect_engine(&root).expect("inspect");
         assert_eq!(report.image.machine, "x86");
         assert!(!report.image.is_64_bit);

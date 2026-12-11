@@ -1191,7 +1191,15 @@ fn adapter_unknown_folder_target(
         .file_paths
         .iter()
         .any(|path| normalize_path(path).eq_ignore_ascii_case(&source));
-    return plan_adapter(game_root).unknown_folder_target(game_root, &source, source_is_file);
+    let shape = if source_is_file
+    {
+        SourceShape::File
+    }
+    else
+    {
+        SourceShape::Folder
+    };
+    return plan_adapter(game_root).unknown_folder_target(game_root, &source, shape);
 }
 
 /// A payload that contains a runtime loader/proxy DLL or a game executable is

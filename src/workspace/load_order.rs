@@ -1312,11 +1312,11 @@ mod tests
         );
     }
 
-    fn export_entry(id: &str, enabled: bool, load_order: i32) -> ProfileModEntry
+    fn export_entry(id: &str, activation: ProfileModActivation, load_order: i32) -> ProfileModEntry
     {
         return ProfileModEntry {
             id: id.to_string(),
-            enabled,
+            enabled: activation.is_enabled(),
             load_order,
             config: PathBuf::from(format!("{id}.json")),
             ..Default::default()
@@ -1338,9 +1338,9 @@ mod tests
         let profile = ProfileJson {
             name: "amb".to_string(),
             mods: vec![
-                export_entry("skygfx", true, 0),
-                export_entry("skygfx_hd", true, 1),
-                export_entry("other", true, SAMPLE_TWO),
+                export_entry("skygfx", ProfileModActivation::Enabled, 0),
+                export_entry("skygfx_hd", ProfileModActivation::Enabled, 1),
+                export_entry("other", ProfileModActivation::Enabled, SAMPLE_TWO),
             ],
             ..Default::default()
         };
@@ -1385,10 +1385,10 @@ mod tests
         let profile = ProfileJson {
             name: "keep".to_string(),
             mods: vec![
-                export_entry("a", true, 0),
-                export_entry("z", false, 1),
-                export_entry("b", true, SAMPLE_TWO),
-                export_entry("c", false, SAMPLE_THREE),
+                export_entry("a", ProfileModActivation::Enabled, 0),
+                export_entry("z", ProfileModActivation::Disabled, 1),
+                export_entry("b", ProfileModActivation::Enabled, SAMPLE_TWO),
+                export_entry("c", ProfileModActivation::Disabled, SAMPLE_THREE),
             ],
             ..Default::default()
         };
@@ -1419,9 +1419,9 @@ mod tests
         let profile = ProfileJson {
             name: "slots".to_string(),
             mods: vec![
-                export_entry("low", true, 0),
-                export_entry("middle", true, 1),
-                export_entry("high", true, SAMPLE_TWO),
+                export_entry("low", ProfileModActivation::Enabled, 0),
+                export_entry("middle", ProfileModActivation::Enabled, 1),
+                export_entry("high", ProfileModActivation::Enabled, SAMPLE_TWO),
             ],
             ..Default::default()
         };
@@ -1463,8 +1463,8 @@ mod tests
         let profile = ProfileJson {
             name: "groups".to_string(),
             mods: vec![
-                export_entry("low", true, 0),
-                export_entry("high", true, 1),
+                export_entry("low", ProfileModActivation::Enabled, 0),
+                export_entry("high", ProfileModActivation::Enabled, 1),
             ],
             ..Default::default()
         };
@@ -1509,9 +1509,9 @@ mod tests
         let profile = ProfileJson {
             name: "groups".to_string(),
             mods: vec![
-                export_entry("off", false, 0),
-                export_entry("low", true, 1),
-                export_entry("high", true, SAMPLE_TWO),
+                export_entry("off", ProfileModActivation::Disabled, 0),
+                export_entry("low", ProfileModActivation::Enabled, 1),
+                export_entry("high", ProfileModActivation::Enabled, SAMPLE_TWO),
             ],
             ..Default::default()
         };
@@ -1558,8 +1558,8 @@ mod tests
         let profile = ProfileJson {
             name: "export-sep".to_string(),
             mods: vec![
-                export_entry("low", true, 0),
-                export_entry("high", true, 1),
+                export_entry("low", ProfileModActivation::Enabled, 0),
+                export_entry("high", ProfileModActivation::Enabled, 1),
             ],
             ..Default::default()
         };
@@ -1595,8 +1595,8 @@ mod tests
         let profile = ProfileJson {
             name: "plugins".to_string(),
             mods: vec![
-                export_entry("keeper", true, 0),
-                export_entry("off", true, 1),
+                export_entry("keeper", ProfileModActivation::Enabled, 0),
+                export_entry("off", ProfileModActivation::Enabled, 1),
             ],
             ..Default::default()
         };
@@ -1641,9 +1641,9 @@ mod tests
         let profile = ProfileJson {
             name: "export".to_string(),
             mods: vec![
-                export_entry("low", true, 0), // literal: allow test fixture value is the specimen under judgment
-                export_entry("off", false, 1), // literal: allow test fixture value is the specimen under judgment
-                export_entry("high", true, SAMPLE_TWO),
+                export_entry("low", ProfileModActivation::Enabled, 0), // literal: allow test fixture value is the specimen under judgment
+                export_entry("off", ProfileModActivation::Disabled, 1), // literal: allow test fixture value is the specimen under judgment
+                export_entry("high", ProfileModActivation::Enabled, SAMPLE_TWO),
             ],
             ..Default::default()
         };

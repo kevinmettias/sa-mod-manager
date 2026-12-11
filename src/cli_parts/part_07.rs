@@ -2360,7 +2360,12 @@ fn handle_update_gc_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         }
     }
-    let report = prune_update_state(&game_root, keep_versions, keep_records, dry_run)?;
+    let report = prune_update_state(
+        &game_root,
+        keep_versions,
+        keep_records,
+        DryRun::from_dry_run(dry_run),
+    )?;
     if json
     {
         print_json_report(&report)?;

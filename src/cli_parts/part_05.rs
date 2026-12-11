@@ -3098,7 +3098,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             {
                 return Err(usage_error("saves set gc takes no arguments"));
             }
-            let report = prune_save_objects(&game_root, dry_run)?;
+            let report = prune_save_objects(&game_root, DryRun::from_dry_run(dry_run))?;
             if json
             {
                 print_json_report(&report)?;

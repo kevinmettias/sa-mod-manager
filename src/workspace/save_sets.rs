@@ -1772,9 +1772,10 @@ pub(crate) struct SaveObjectGcReport
 /// Remove objects no revision references, moving them to the manager trash.
 pub(crate) fn prune_save_objects(
     game_root: &Path,
-    dry_run: bool,
+    dry_run: DryRun,
 ) -> Result<SaveObjectGcReport, AppError>
 {
+    let dry_run = dry_run.is_check();
     let mut used = BTreeSet::new();
     let mut orphan_revisions = Vec::new();
     if let Ok(entries) = fs::read_dir(save_sets_root(game_root))
@@ -2277,10 +2278,10 @@ mod tests
             .expect("open orphan")
             .set_modified(std::time::SystemTime::now() - Duration::from_secs(SAMPLE_AGE_SECS))
             .expect("age orphan");
-        let dry = prune_save_objects(&root, true).expect("dry run");
+        let dry = prune_save_objects(&root, DryRun::Check).expect("dry run");
         assert_eq!(dry.removed, 0);
         assert_eq!(dry.objects, SAMPLE_FILE_COUNT);
-        let pruned = prune_save_objects(&root, false).expect("prune");
+        let pruned = prune_save_objects(&root, DryRun::Apply).expect("prune");
         assert_eq!(pruned.removed, 1);
         assert!(!orphan.exists());
         let remaining = fs::read_dir(save_objects_root(&root))
@@ -2325,7 +2326,7 @@ mod tests
             .expect("age the object");
         ensure_save_object(&root, &reused_source, &reused_hash).expect("the capture reuses it");
 
-        prune_save_objects(&root, false).expect("gc alongside the capture");
+        prune_save_objects(&root, DryRun::Apply).expect("gc alongside the capture");
 
         assert!(save_object_path(&root, &fresh_hash).is_file(), "the fresh object is kept");
         assert!(save_object_path(&root, &reused_hash).is_file(), "the reused object is kept");
@@ -2829,7 +2830,7 @@ mod tests
             .id
             .clone();
 
-        let report = prune_save_objects(&root, false).expect("prune");
+        let report = prune_save_objects(&root, DryRun::Apply).expect("prune");
         assert_eq!(report.orphan_revisions, 1);
         assert!(!orphan.exists());
         assert!(

@@ -474,9 +474,10 @@ fn orphan_version_dirs(versions: &Path, indexed: &BTreeSet<String>) -> Vec<PathB
 pub(crate) fn prune_versions(
     game_root: &Path,
     keep: usize,
-    dry_run: bool,
+    dry_run: DryRun,
 ) -> Result<(usize, u64), AppError>
 {
+    let dry_run = dry_run.is_check();
     let library = state_directory(game_root).join("library");
     let Ok(entries) = fs::read_dir(&library) else {
         return Ok((0, 0));
@@ -797,7 +798,7 @@ mod tests
                     - std::time::Duration::from_secs(SAMPLE_AGE_SECS),
             )
             .expect("age orphan");
-        let (removed, _bytes) = prune_versions(&root, SAMPLE_KEEP, false).expect("prune");
+        let (removed, _bytes) = prune_versions(&root, SAMPLE_KEEP, DryRun::Apply).expect("prune");
         assert_eq!(removed, 1, "the orphan is removed");
         assert!(!orphan.exists());
         assert!(
@@ -818,7 +819,7 @@ mod tests
         // index; the entry must not survive as an unrestorable promise.
         let directory = versions_root(&root, "m").join(&captured.key);
         fs::rename(&directory, root.join("moved-version")).expect("simulate move");
-        let (removed, _bytes) = prune_versions(&root, SAMPLE_KEEP, false).expect("prune");
+        let (removed, _bytes) = prune_versions(&root, SAMPLE_KEEP, DryRun::Apply).expect("prune");
         assert_eq!(removed, 0, "nothing is above the retention count");
         let versions = list_mod_versions(&root, "m").expect("list");
         assert!(

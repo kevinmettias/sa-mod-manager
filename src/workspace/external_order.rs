@@ -418,17 +418,17 @@ mod tests
 {
     use super::*;
     use crate::prelude::{
-        ProfileJson, ProfileModEntry, ensure_state, load_profile_for_edit, unix_now,
-        write_profile_json,
+        ProfileJson, ProfileModActivation, ProfileModEntry, ensure_state, load_profile_for_edit,
+        unix_now, write_profile_json,
     };
     use std::env;
     use std::fs;
 
-    fn export_entry(id: &str, enabled: bool, load_order: i32) -> ProfileModEntry
+    fn export_entry(id: &str, activation: ProfileModActivation, load_order: i32) -> ProfileModEntry
     {
         return ProfileModEntry {
             id: id.to_string(),
-            enabled,
+            enabled: activation.is_enabled(),
             load_order,
             config: std::path::PathBuf::from(format!("{id}.json")),
             ..Default::default()
@@ -447,8 +447,8 @@ mod tests
         let profile = ProfileJson {
             name: "act".to_string(),
             mods: vec![
-                export_entry("low", true, 0),
-                export_entry("high", true, 1),
+                export_entry("low", ProfileModActivation::Enabled, 0),
+                export_entry("high", ProfileModActivation::Enabled, 1),
             ],
             ..Default::default()
         };
@@ -497,8 +497,8 @@ mod tests
         let profile = ProfileJson {
             name: "preview".to_string(),
             mods: vec![
-                export_entry("low", true, 0),
-                export_entry("high", true, 1),
+                export_entry("low", ProfileModActivation::Enabled, 0),
+                export_entry("high", ProfileModActivation::Enabled, 1),
             ],
             ..Default::default()
         };

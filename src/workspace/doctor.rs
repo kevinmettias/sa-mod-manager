@@ -3143,7 +3143,17 @@ fn collect_modloader_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
         .chain(summary.warnings.iter())
         .take(LOG_FINDING_LIMIT)
     {
-        let classification = classify_log_line(line, summary.errors.contains(line));
+        let classification = classify_log_line(
+            line,
+            if summary.errors.contains(line)
+            {
+                LogLineRole::Error
+            }
+            else
+            {
+                LogLineRole::Warning
+            },
+        );
         FindingDraft::new(
             "modloader",
             "modloader.log",
@@ -3174,8 +3184,25 @@ struct LogClassification
     title: &'static str,
 }
 
-fn classify_log_line(line: &str, is_error: bool) -> LogClassification
+/// Whether a ModLoader log line came from the error channel.
+#[derive(Clone, Copy)]
+enum LogLineRole
 {
+    Error,
+    Warning,
+}
+
+impl LogLineRole
+{
+    fn is_error(self) -> bool
+    {
+        return matches!(self, LogLineRole::Error);
+    }
+}
+
+fn classify_log_line(line: &str, role: LogLineRole) -> LogClassification
+{
+    let is_error = role.is_error();
     let lower = line.to_ascii_lowercase();
     if lower.contains("gta3.std.dmaudio")
     {
@@ -4281,13 +4308,16 @@ mod tests
     #[test]
     fn known_benign_log_lines_are_suppressed()
     {
-        let dmaudio = classify_log_line("Warning: Failed to startup plugin \"gta3.std.dmaudio\"", false);
+        let dmaudio = classify_log_line(
+            "Warning: Failed to startup plugin \"gta3.std.dmaudio\"",
+            LogLineRole::Warning,
+        );
         assert_eq!(dmaudio.severity, Severity::Info);
         assert!(dmaudio.suppressed);
 
         let rosa = classify_log_line(
             "[ASI] Failed to load module \"simplelimitadjuster_imgfiles.asi\"",
-            true,
+            LogLineRole::Error,
         );
         assert_eq!(rosa.severity, Severity::Warning);
         assert!(!rosa.suppressed);

@@ -256,7 +256,23 @@ fn active_profile(game_root: &Path) -> String
     };
 }
 
-fn item_from_check(item: &UpdateCheckItem, is_dependency: bool) -> UpdatePlanItem
+/// Whether a plan item was chosen directly or pulled in as a dependency.
+#[derive(Clone, Copy)]
+enum UpdateItemOrigin
+{
+    Direct,
+    Dependency,
+}
+
+impl UpdateItemOrigin
+{
+    fn is_dependency(self) -> bool
+    {
+        return matches!(self, UpdateItemOrigin::Dependency);
+    }
+}
+
+fn item_from_check(item: &UpdateCheckItem, origin: UpdateItemOrigin) -> UpdatePlanItem
 {
     return UpdatePlanItem {
         mod_id: item.mod_id.clone(),
@@ -265,7 +281,7 @@ fn item_from_check(item: &UpdateCheckItem, is_dependency: bool) -> UpdatePlanIte
         source_kind: item.source_kind.clone(),
         page_url: item.page_url.clone(),
         include: true,
-        is_dependency,
+        is_dependency: origin.is_dependency(),
         dependency_of: Vec::new(),
         confidence: item.confidence,
         download: item.download.clone(),
@@ -307,7 +323,7 @@ fn add_required_dependencies(
         };
         let entry = selected
             .entry(dependency.clone())
-            .or_insert_with(|| item_from_check(dependency_item, true));
+            .or_insert_with(|| item_from_check(dependency_item, UpdateItemOrigin::Dependency));
         entry.is_dependency = true;
         if !entry.dependency_of.contains(&mod_id.to_string())
         {
@@ -377,7 +393,7 @@ pub(crate) fn build_update_plan(
                 "mod `{mod_id}` has no available confirmed update; run `update check`"
             )));
         };
-        selected.insert(mod_id.to_string(), item_from_check(item, false));
+        selected.insert(mod_id.to_string(), item_from_check(item, UpdateItemOrigin::Direct));
         if include_dependencies
         {
             add_required_dependencies(game_root, mod_id, &available, &mut selected);
@@ -387,7 +403,7 @@ pub(crate) fn build_update_plan(
     {
         for (id, item) in &available
         {
-            selected.insert(id.clone(), item_from_check(item, false));
+            selected.insert(id.clone(), item_from_check(item, UpdateItemOrigin::Direct));
         }
     }
     // Dependencies first, then stable by id.
@@ -1472,9 +1488,10 @@ fn prune_record_dir(
 pub(crate) fn prune_records(
     game_root: &Path,
     keep: usize,
-    dry_run: bool,
+    dry_run: DryRun,
 ) -> Result<(usize, usize, u64), AppError>
 {
+    let dry_run = dry_run.is_check();
     let mut plans = 0usize;
     let mut batches = 0usize;
     let mut bytes = 0u64;
@@ -2155,7 +2172,7 @@ mod tests
             confidence: Some(1.0),
             checked_unix: 1,
         };
-        let planned = item_from_check(&item, false);
+        let planned = item_from_check(&item, UpdateItemOrigin::Direct);
         assert_eq!(
             planned.download.url.as_deref(),
             Some("https://example.invalid/m.zip")

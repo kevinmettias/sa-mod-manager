@@ -28,7 +28,7 @@ mod prelude
         archive_password, clear_archive_password, set_archive_password,
     };
     pub(crate) use crate::game::{
-        GameAdapterId, GameInstall, GameVariant, discover_install_at, discover_installs,
+        GameAdapterId, GameInstall, GameVariant, SourceShape, discover_install_at, discover_installs,
     };
     pub(crate) use crate::game_launch::{
         ensure_gta_install, game_executable_path, game_executable_path_for_launch,
