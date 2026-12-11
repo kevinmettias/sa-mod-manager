@@ -1561,6 +1561,25 @@ mod tests
                 .map(|operation| &operation.source_root)
                 .collect::<Vec<_>>()
         );
+        // `install --permanent` orders the plan for apply; that must keep the
+        // overlay after its base too.
+        let mut plan = plan;
+        crate::planning::sort_operations_for_apply(&mut plan);
+        let applied = |source: &str| {
+            return plan
+                .operations
+                .iter()
+                .position(|operation| operation.source_root.eq_ignore_ascii_case(source))
+                .unwrap_or_else(|| panic!("no operation for {source}"));
+        };
+        assert!(
+            applied("Base") < applied("Alt"),
+            "apply ordering must not move the overlay before its base: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| &operation.source_root)
+                .collect::<Vec<_>>()
+        );
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }

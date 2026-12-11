@@ -1,7 +1,8 @@
 ﻿use crate::prelude::*;
 
 use super::content::{
-    ModLoaderManagedProfileRender, modloader_active_profile, modloader_folder_from_target,
+    ModLoaderManagedProfileRender, effective_install_roots, modloader_active_profile,
+    modloader_folder_from_target,
     modloader_managed_profile_name, modloader_priority_limit, render_modloader_managed_profile,
     set_folder_config_profile, spread_priority,
 };
@@ -673,7 +674,10 @@ fn apply_profile_mod_for_run(
         return Ok(());
     }
     let staging_root = staging_root_for_mod_config(&config, game_root)?;
-    let roots = enabled_install_roots(config.install_roots, &entry.root_overrides);
+    // Roots copy in the mod's configured order: the planner puts an overlay
+    // after the tree it overlays, so a later root wins a shared file. This is
+    // the same resolution preflight, the content index and VFS use.
+    let roots = effective_install_roots(&config.install_roots, &entry.root_overrides);
     let mut run_context = RunInstallContext {
         game_root,
         backup_root,
@@ -710,32 +714,6 @@ fn staging_root_for_mod_config(
     {
         extract_archive_to_named_staging(&config.package, game_root, &config.id)
     };
-}
-
-fn enabled_install_roots(
-    mut roots: Vec<ModInstallRootJson>,
-    overrides: &BTreeMap<String, ProfileRootOverride>,
-) -> Vec<ModInstallRootJson>
-{
-    // A per-profile override for a root's `source` wins over the mod's own
-    // config, letting a profile toggle a shared mod's roots or retarget them.
-    roots.retain(|root| {
-        overrides
-            .get(&root.source)
-            .and_then(|over| over.enabled)
-            .unwrap_or(root.enabled)
-    });
-    for root in &mut roots
-    {
-        if let Some(target) = overrides
-            .get(&root.source)
-            .and_then(|over| over.target.clone())
-        {
-            root.target = target;
-        }
-    }
-    roots.sort_by(|left, right| left.source.cmp(&right.source));
-    return roots;
 }
 
 fn apply_run_install_root(

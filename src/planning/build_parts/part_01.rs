@@ -1424,6 +1424,10 @@ pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> Mo
         optional: false,
     };
 }
+/// Order a plan for apply: required operations before optional ones, then by
+/// target kind. The sort is stable and has no further key, so operations that
+/// tie keep the planner's order; that order puts an overlay after the tree it
+/// overlays, and re-sorting by source name would let the tree win again.
  // literal: allow UI tuning threshold is local to this control
 pub(crate) fn sort_operations_for_apply(plan: &mut InstallPlan)
 {
@@ -1431,7 +1435,6 @@ pub(crate) fn sort_operations_for_apply(plan: &mut InstallPlan)
         left.optional
             .cmp(&right.optional)
             .then_with(|| target_order(&left.target_kind).cmp(&target_order(&right.target_kind)))
-            .then_with(|| left.source_root.cmp(&right.source_root))
     });
 }
 

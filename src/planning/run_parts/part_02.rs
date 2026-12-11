@@ -469,7 +469,7 @@ fn modloader_folders_of(
     overrides: &BTreeMap<String, ProfileRootOverride>,
 ) -> BTreeSet<String>
 {
-    let roots = enabled_install_roots(config.install_roots.clone(), overrides);
+    let roots = effective_install_roots(&config.install_roots, overrides);
     return roots
         .iter()
         .filter_map(|root| modloader_folder_from_target(&root.target))

@@ -369,6 +369,55 @@
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
+    #[test]
+    fn a_run_copies_install_roots_in_their_configured_order()
+    {
+        // The planner orders an overlay (a chosen variant beside the full tree)
+        // after the tree it overlays, and mod.json keeps that order. A run
+        // must copy roots in that order rather than re-sort them by source
+        // name: `Alt` sorts before `Base`, so a name sort makes the base win.
+        let game_root = test_root("run_root_order");
+        let source = game_root.join("sources").join("m");
+        fs::create_dir_all(source.join("Base")).expect("create fixture");
+        fs::create_dir_all(source.join("Alt")).expect("create fixture");
+        fs::write(source.join("Base").join("a.txd"), b"base").expect("write fixture");
+        fs::write(source.join("Base").join("b.txd"), b"base").expect("write fixture");
+        fs::write(source.join("Alt").join("a.txd"), b"alt").expect("write fixture");
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        fs::create_dir_all(config.parent().expect("config has a parent")).expect("create fixture");
+        let text = serde_json::json!({
+            "version": 1,
+            "id": "m",
+            "package": source.display().to_string(),
+            "source_root": source.display().to_string(),
+            "enabled": true,
+            "install_roots": [
+                {"source": "Base", "target": "modloader/m", "kind": "modloader", "enabled": true},
+                {"source": "Alt", "target": "modloader/m", "kind": "modloader", "enabled": true}
+            ]
+        });
+        fs::write(&config, text.to_string()).expect("write fixture");
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+        );
+
+        materialize_profile_for_run(&game_root, "default").expect("materialize the profile");
+
+        let deployed = game_root.join("modloader").join("m");
+        assert_eq!(
+            fs::read(deployed.join("a.txd")).expect("read overlaid file"),
+            b"alt",
+            "the later root (the overlay) wins the shared file"
+        );
+        assert_eq!(fs::read(deployed.join("b.txd")).expect("read base file"), b"base");
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
     struct TestModConfigRoot<'a>
     {
         source: &'a str,
