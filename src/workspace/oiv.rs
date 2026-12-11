@@ -1,5 +1,16 @@
 use crate::prelude::*;
 
+/// XML construct terminators: `-->`, `]]>` are three bytes, `?>` is two.
+const MARKUP_TERMINATOR_BYTES: usize = 3;
+const PI_TERMINATOR_BYTES: usize = 2;
+
+/// Fixture values shared by the test modules: the OpenIV assembly under
+/// judgment is what these name.
+#[cfg(test)]
+const SAMPLE_TARGET_COUNT: usize = 3;
+#[cfg(test)]
+const THIRD_TARGET_INDEX: usize = 2;
+
 /// One file an OpenIV package writes into a game archive.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct OivInstallTarget
@@ -260,15 +271,15 @@ fn oiv_skipped_length(rest: &str) -> Option<usize>
 {
     if rest.starts_with("<!--")
     {
-        return rest.find("-->").map(|end| end + 3);
+        return rest.find("-->").map(|end| end + MARKUP_TERMINATOR_BYTES);
     }
     if rest.starts_with("<![CDATA[")
     {
-        return rest.find("]]>").map(|end| end + 3);
+        return rest.find("]]>").map(|end| end + MARKUP_TERMINATOR_BYTES);
     }
     if rest.starts_with("<?")
     {
-        return rest.find("?>").map(|end| end + 2);
+        return rest.find("?>").map(|end| end + PI_TERMINATOR_BYTES);
     }
     if rest.starts_with("<!")
     {
@@ -810,15 +821,15 @@ mod oiv_inspect_tests
         assert_eq!(assembly.name.as_deref(), Some("Realistic Euphoria Reactions"));
         assert_eq!(assembly.version.as_deref(), Some("1.1"));
         assert_eq!(assembly.author.as_deref(), Some("ChrisPy"));
-        assert_eq!(assembly.targets.len(), 3);
+        assert_eq!(assembly.targets.len(), SAMPLE_TARGET_COUNT);
         assert_eq!(assembly.targets[0].archive, "update/update.rpf");
         assert_eq!(assembly.targets[0].source, "tune/physicstasks.ymt");
         assert_eq!(
             assembly.targets[0].destination,
             "x64/data/tune/physicstasks.ymt"
         );
-        assert_eq!(assembly.targets[2].archive, "common.rpf");
-        assert_eq!(assembly.targets[2].destination, "data/pedbounds.xml");
+        assert_eq!(assembly.targets[THIRD_TARGET_INDEX].archive, "common.rpf");
+        assert_eq!(assembly.targets[THIRD_TARGET_INDEX].destination, "data/pedbounds.xml");
     }
 
     #[test]

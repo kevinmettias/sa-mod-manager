@@ -644,6 +644,14 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the runtime capture under judgment is what these name.
+    const FIRST_MONEY: i32 = 11_000;
+    const FIRST_MISSIONS: u32 = 5;
+    const SECOND_MONEY: i32 = 9_000;
+    const SECOND_MISSIONS: u32 = 3;
+    const THIRD_MONEY: i32 = 9_500;
+    const THIRD_MISSIONS: u32 = 4;
+
     fn fixture() -> PathBuf
     {
         static NEXT: std::sync::atomic::AtomicU64 =
@@ -748,7 +756,7 @@ mod tests
         fs::create_dir_all(&live).expect("live");
         fs::write(
             live.join("GTASAsf2.b"),
-            super::super::save_inspect::sample_save_bytes(11_000, 5),
+            super::super::save_inspect::sample_save_bytes(FIRST_MONEY, FIRST_MISSIONS),
         )
         .expect("save");
         let roots = [SaveRootSource {
@@ -791,7 +799,7 @@ mod tests
         fs::create_dir_all(&live).expect("live");
         fs::write(
             live.join("GTASAsf2.b"),
-            super::super::save_inspect::sample_save_bytes(9_000, 3),
+            super::super::save_inspect::sample_save_bytes(SECOND_MONEY, SECOND_MISSIONS),
         )
         .expect("save");
         let roots = [SaveRootSource {
@@ -806,7 +814,7 @@ mod tests
         let staging = PathBuf::from(&report.request.artifact_root);
         fs::write(
             staging.join("GTASAsf2.b"),
-            super::super::save_inspect::sample_save_bytes(9_500, 4),
+            super::super::save_inspect::sample_save_bytes(THIRD_MONEY, THIRD_MISSIONS),
         )
         .expect("captured save");
         let tree = hash_tree(&staging).expect("hash");

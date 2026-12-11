@@ -1,4 +1,10 @@
-﻿
+/// Log samples and file signatures read by this part.
+const ERROR_SAMPLE_LIMIT: usize = 10;
+/// SRTTR data files open with this five-byte signature.
+const SRTTR_MAGIC: [u8; 5] = [0xFF, 0x7F, 0xFE, 0x00, 0x00];
+const SRTTR_MAGIC_BYTES: usize = 5;
+const SHORT_MAGIC_BYTES: usize = 2;
+
 /// Surface script load failures and errors CLEO recorded in `cleo.log`.
 fn print_cleo_log_diagnostics(game_root: &Path)
 {
@@ -29,7 +35,7 @@ fn print_cleo_log_diagnostics(game_root: &Path)
     }
     if !summary.errors.is_empty()
     {
-        let shown = summary.errors.len().min(10); // literal: allow external format or runtime boundary value means itself here
+        let shown = summary.errors.len().min(ERROR_SAMPLE_LIMIT);
         println!(
             "  {} error line(s) (showing {shown}):",
             summary.errors.len()
@@ -144,8 +150,8 @@ fn is_cleo_module(path: &Path) -> bool
     let Ok(mut file) = fs::File::open(path) else {
         return false;
     };
-    let mut magic = [0u8; 5]; // literal: allow external format or runtime boundary value means itself here
-    return file.read_exact(&mut magic).is_ok() && magic == [0xFF, 0x7F, 0xFE, 0x00, 0x00] // literal: allow external format or runtime boundary value means itself here;
+    let mut magic = [0u8; SRTTR_MAGIC_BYTES];
+    return file.read_exact(&mut magic).is_ok() && magic == SRTTR_MAGIC;
 }
 
 /// Inventory of `CLEO/cleo_saves/` — runtime-generated per-script save data, not
@@ -278,7 +284,7 @@ fn is_pe_image(path: &Path) -> bool
     let Ok(mut file) = fs::File::open(path) else {
         return false;
     };
-    let mut magic = [0u8; 2]; // literal: allow external format or runtime boundary value means itself here
+    let mut magic = [0u8; SHORT_MAGIC_BYTES];
     return file.read_exact(&mut magic).is_ok() && &magic == b"MZ";
 }
 
