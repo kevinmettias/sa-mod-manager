@@ -366,11 +366,11 @@ pub(crate) fn recovered_manual_payloads(
         {
             continue;
         }
-        let (tool, reason) = manual_rule_for(&adapter, &lower);
+        let rule = manual_rule_for(&adapter, &lower);
         recovered.push(ManualPayload {
             path,
-            tool,
-            reason,
+            tool: rule.tool,
+            reason: rule.reason,
             readme_evidence: None,
             choice_group: None,
         });
@@ -398,20 +398,26 @@ fn source_accounts_path(source: &str, path: &str) -> bool
     return path.starts_with(&format!("{source}/"));
 }
 
-fn manual_rule_for(adapter: &GameAdapterId, path_lower: &str) -> (String, String)
+struct ManualRule
+{
+    tool: String,
+    reason: String,
+}
+
+fn manual_rule_for(adapter: &GameAdapterId, path_lower: &str) -> ManualRule
 {
     if let Some((_, extension)) = path_lower.rsplit_once('.')
     {
         if let Some((tool, reason)) = adapter.manual_payload_rule(extension)
         {
-            return (tool.to_string(), reason.to_string());
+            return ManualRule { tool: tool.to_string(), reason: reason.to_string() };
         }
     }
-    return (
-        "manual placement".to_string(),
-        "the plan does not install this file; follow the mod's instructions or place it manually"
+    return ManualRule {
+        tool: "manual placement".to_string(),
+        reason: "the plan does not install this file; follow the mod's instructions or place it manually"
             .to_string(),
-    );
+    };
 }
 
 #[cfg(test)]
