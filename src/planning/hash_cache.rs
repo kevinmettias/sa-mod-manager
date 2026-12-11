@@ -10,6 +10,31 @@ struct CacheEntry
     size: u64,
     mtime_ns: u64,
     hash: String,
+    /// When the stat behind this entry was taken. An entry written before this
+    /// field existed reads as 0 and is never trusted, only re-hashed.
+    #[serde(default)]
+    recorded_ns: u64,
+}
+
+/// File timestamps advance in ticks (about 1-16 ms on NTFS, 10 ms on exFAT,
+/// 2 s on FAT32). A same-size rewrite inside the tick of an earlier write keeps
+/// the size and mtime this cache keys on, so an entry is trusted only when the
+/// file's mtime was already older than this when the entry was recorded: any
+/// later write then necessarily carries a newer mtime. This is git's rule for
+/// "racily clean" index entries.
+const RACY_WINDOW_NS: u64 = 2_000_000_000;
+
+fn settled(mtime_ns: u64, recorded_ns: u64) -> bool
+{
+    return mtime_ns != 0 && recorded_ns >= mtime_ns.saturating_add(RACY_WINDOW_NS);
+}
+
+fn now_ns() -> u64
+{
+    return std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos() as u64)
+        .unwrap_or(0);
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -54,6 +79,9 @@ pub(crate) fn cached_content_hash(game_root: &Path, path: &Path) -> Result<Strin
         .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|duration| duration.as_nanos() as u64)
         .unwrap_or(0);
+    // Taken with the stat, before hashing: the entry vouches for the file as
+    // it was at this moment.
+    let recorded_ns = now_ns();
     let key = path.display().to_string();
 
     {
@@ -65,12 +93,18 @@ pub(crate) fn cached_content_hash(game_root: &Path, path: &Path) -> Result<Strin
             && let Some(entry) = state.entries.get(&key)
             && entry.size == size
             && entry.mtime_ns == mtime_ns
+            && settled(entry.mtime_ns, entry.recorded_ns)
         {
             return Ok(entry.hash.clone());
         }
     }
 
     let hash = sha256_file(path)?;
+    if !settled(mtime_ns, recorded_ns)
+    {
+        // Too recent to vouch for: hash it every time until it settles.
+        return Ok(hash);
+    }
     let mut guard = cache_lock()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -83,6 +117,7 @@ pub(crate) fn cached_content_hash(game_root: &Path, path: &Path) -> Result<Strin
                 size,
                 mtime_ns,
                 hash: hash.clone(),
+                recorded_ns,
             },
         );
         state.dirty = true;
@@ -164,18 +199,61 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         let file = root.join("payload.bin");
+        // Only a file whose mtime has settled is cached, so age the fixture.
+        let age = |path: &Path| {
+            fs::File::options()
+                .write(true)
+                .open(path)
+                .expect("open fixture")
+                .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3600))
+                .expect("age fixture");
+        };
         fs::write(&file, b"one").expect("write fixture");
+        age(&file);
         let first = cached_content_hash(&root, &file).expect("hash");
         let second = cached_content_hash(&root, &file).expect("hash");
         assert_eq!(first, second);
 
         // A content change with a different size must invalidate the entry.
         fs::write(&file, b"changed").expect("rewrite fixture");
+        age(&file);
         let third = cached_content_hash(&root, &file).expect("hash");
         assert_ne!(first, third);
 
         flush_hash_cache(&root).expect("flush");
         assert!(cache_path(&root).is_file());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_same_size_rewrite_within_one_timestamp_tick_is_not_served_stale()
+    {
+        // File timestamps advance in ticks (about 1-16 ms on NTFS, 2 s on
+        // FAT32). A same-size rewrite inside the tick of the hashed write
+        // keeps the size and mtime the cache keyed on; the copy engine then
+        // treats a different file as identical and a later mod does not win.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-hashcache-racy-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let file = root.join("settings.ini");
+        fs::write(&file, b"AAAA").expect("write fixture");
+        let first = cached_content_hash(&root, &file).expect("hash");
+        let tick = fs::metadata(&file).expect("stat").modified().expect("mtime");
+
+        fs::write(&file, b"BBBB").expect("rewrite fixture");
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .expect("open fixture")
+            .set_modified(tick)
+            .expect("keep the same timestamp tick");
+
+        let second = cached_content_hash(&root, &file).expect("hash");
+        assert_ne!(first, second, "the rewritten bytes are hashed, not the cached ones");
+        assert_eq!(second, sha256_file(&file).expect("hash directly"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
