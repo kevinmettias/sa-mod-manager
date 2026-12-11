@@ -1,3 +1,4 @@
+include!("mod_flags_cell.rs");
 impl SanAndreasModUi
 {
 
@@ -393,146 +394,31 @@ impl SanAndreasModUi
                                     }
                                 }
                             });
-                            // Content flags (MO2-style): conflict arrows first,
-                            // then compact category chips (capped). Only present
-                            // once the profile's content has been analyzed.
-                            table_cell(ui, FLAGS_W, |ui| {
-                                let state =
-                                    overwrite_map.and_then(|map| map.get(&entry.id));
-                                if let Some(state) = state
-                                {
-                                    let extent = if state.full
-                                    {
-                                        "all provided files"
-                                    }
-                                    else if state.partial
-                                    {
-                                        "some files"
-                                    }
-                                    else
-                                    {
-                                        "no conflicts"
-                                    };
-                                    if state.both
-                                    {
-                                        ui.colored_label(overwrite_color, "⇅").on_hover_text(
-                                            format!(
-                                                "Overrides {} file(s) and is overridden in {}; {}",
-                                                state.wins, state.losses, extent
-                                            ),
-                                        );
-                                    }
-                                    else
-                                    {
-                                        if state.overwrites_others
-                                        {
-                                            ui.colored_label(overwrite_color, "⬆")
-                                                .on_hover_text(format!(
-                                                    "Overrides {} file(s) from lower-priority mods",
-                                                    state.wins
-                                                ));
-                                        }
-                                        if state.overwritten
-                                        {
-                                            ui.colored_label(overwritten_color, "⬇")
-                                                .on_hover_text(format!(
-                                                    "{} file(s) overwritten by higher-priority mods ({})",
-                                                    state.losses, extent
-                                                ));
-                                        }
-                                    }
-                                }
-                                if let Some(evaluation) =
-                                    game_compat_map.and_then(|map| map.get(&entry.id))
-                                    && evaluation.status
-                                        == GameCompatStatus::ExplicitIncompatible
-                                {
-                                    ui.colored_label(overwritten_color, "⚠").on_hover_text(
-                                        format!(
-                                            "Incompatible with the installed game: {}",
-                                            evaluation.reason
-                                        ),
-                                    );
-                                }
-                                if let Some(badge) =
-                                    updates_map.and_then(|map| map.get(&entry.id))
-                                {
-                                    if badge.own
-                                    {
-                                        ui.colored_label(overwrite_color, "↻").on_hover_text(
-                                            format!(
-                                                "Update available{}",
-                                                badge
-                                                    .latest
-                                                    .as_ref()
-                                                    .map(|latest| format!(": {latest}"))
-                                                    .unwrap_or_default()
-                                            ),
-                                        );
-                                    }
-                                    if !badge.dependencies.is_empty()
-                                    {
-                                        ui.colored_label(overwritten_color, "⇢").on_hover_text(
-                                            format!(
-                                                "Dependency update available: {}",
-                                                badge.dependencies.join(", ")
-                                            ),
-                                        );
-                                    }
-                                }
-                                if let Some(flags) =
-                                    flags_map.as_ref().and_then(|map| map.get(&entry.id))
-                                {
-                                    if state.is_none() && flags.overwrites_others
-                                    {
-                                        ui.colored_label(overwrite_color, "⬆").on_hover_text(
-                                            "Overwrites files from lower-priority mods",
-                                        );
-                                    }
-                                    if state.is_none() && flags.overwritten
-                                    {
-                                        ui.colored_label(overwritten_color, "⬇").on_hover_text(
-                                            "Some files are overwritten by higher-priority mods",
-                                        );
-                                    }
-                                    for category in flags.categories.iter().take(MAX_CHIPS)
-                                    {
-                                        ui.small(category.short_label())
-                                            .on_hover_text(category.label());
-                                    }
-                                    let extra = flags.categories.len().saturating_sub(MAX_CHIPS);
-                                    if extra > 0
-                                    {
-                                        ui.small(format!("+{extra}"));
-                                    }
-                                }
-                            });
-                            if ui
-                                .button("Remove")
-                                .on_hover_text("Remove this mod from the profile (asks first)")
-                                .clicked()
+                            render_mod_flags_cell(
+                                ui,
+                                ModFlagMaps {
+                                    entry_id: &entry.id,
+                                    overwrite: overwrite_map,
+                                    flags: flags_map.as_ref(),
+                                    compatibility: game_compat_map,
+                                    updates: updates_map,
+                                    overwrite_color,
+                                    overwritten_color,
+                                },
+                            );
+                            let actions = render_mod_row_actions(ui, &entry.id);
+                            if let Some(id) = actions.remove
                             {
-                                pending_removal = Some(entry.id.clone());
+                                pending_removal = Some(id);
                             }
-                            ui.menu_button("⋯", |ui| {
-                                if ui.button("Details…").clicked()
-                                {
-                                    details = Some(entry.id.clone());
-                                    ui.close_menu();
-                                }
-                                if ui.button("Show files in Content").clicked()
-                                {
-                                    focus = Some((entry.id.clone(), false));
-                                    ui.close_menu();
-                                }
-                                if ui.button("Show conflicts in Content").clicked()
-                                {
-                                    focus = Some((entry.id.clone(), true));
-                                    ui.close_menu();
-                                }
-                            })
-                            .response
-                            .on_hover_text("Open this mod's details, files, or conflicts");
+                            if let Some(id) = actions.details
+                            {
+                                details = Some(id);
+                            }
+                            if let Some(target) = actions.focus
+                            {
+                                focus = Some(target);
+                            }
                         })
                         .response;
                     if let Some(target) = move_to

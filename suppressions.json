@@ -2,20 +2,6 @@
   "schema": 1,
   "waivers": [
     {
-      "check": "check-file-size",
-      "path": "src/ui/views_parts/part_04_profile_list_parts/part_04_profile_list_impl_02_parts/part_04_profile_list_impl_02_impl_01_parts/part_04_profile_list_impl_02_impl_01_impl01_01.rs",
-      "reason": "The profile reorder list is one egui method: its scroll closure shares the presentation caches, column width, visible-filter set and six deferred separator-edit options with the surrounding table header and effect application. Extracting a section would thread all of those through a context struct while splitting a single cohesive interaction (render one reorderable table) with no seam a reader would recognize.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-responsibility-extraction",
-      "path": "src/ui/views_parts/part_04_profile_list_parts/part_04_profile_list_impl_02_parts/part_04_profile_list_impl_02_impl_01_parts/part_04_profile_list_impl_02_impl_01_impl01_01.rs",
-      "reason": "The profile reorder list is one egui method: its scroll closure shares the presentation caches, column width, visible-filter set and six deferred separator-edit options with the surrounding table header and effect application. Extracting a section would thread all of those through a context struct while splitting a single cohesive interaction (render one reorderable table) with no seam a reader would recognize.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
       "check": "check-parameter-count",
       "path": "src/workspace/cow_parts/part_01.rs",
       "message": "DeviceIoControl",

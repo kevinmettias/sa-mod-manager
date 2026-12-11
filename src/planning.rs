@@ -31,7 +31,7 @@ pub(crate) use build::{
     build_install_plan_with_id, readme_copy_install_root, sort_operations_for_apply,
 };
 pub(crate) use content::{
-    ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModLoaderLogSummary,
+    ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, ModLoaderLogSummary,
     ModLoaderPriorities, asi_view, build_content_index, cleo_view, effective_install_roots,
     effective_winner, group_entries, is_mergeable_game_resource_file, locate_source_for_target,
     modloader_active_profile, modloader_conflicts, modloader_managed_profile_name, per_mod_flags,

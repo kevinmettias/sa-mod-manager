@@ -86,7 +86,7 @@ mod prelude
         ExtractBudget, LineAt, LinePair,
     };
     pub(crate) use crate::planning::{
-        ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModLoaderLogSummary,
+        ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, ModLoaderLogSummary,
         ModLoaderPriorities, RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS,
         RunOutcome, AnalyzeOptions, analyze_package, analyze_package_with_options,
         detected_option_sources,
