@@ -1079,30 +1079,36 @@ fn retained_journals(game_root: &Path) -> usize
         .count();
 }
 
+struct SavePolicyStatus
+{
+    status: GateStatus,
+    note: &'static str,
+}
+
 /// A policy alone does not protect anything: with a supported install the
 /// adapter must resolve the save folder the snapshots are taken from.
 fn save_policy_status(
     mode: crate::prelude::SaveBackupMode,
     adapter_present: bool,
     has_save_root: bool,
-) -> (GateStatus, &'static str)
+) -> SavePolicyStatus
 {
     if mode == crate::prelude::SaveBackupMode::Off
     {
-        return (GateStatus::Attention, "; backups are disabled");
+        return SavePolicyStatus { status: GateStatus::Attention, note: "; backups are disabled" };
     }
     if !adapter_present
     {
-        return (GateStatus::Ok, "");
+        return SavePolicyStatus { status: GateStatus::Ok, note: "" };
     }
     if !has_save_root
     {
-        return (
-            GateStatus::Attention,
-            "; no save root resolved, so snapshots cannot be taken (set --save-root)",
-        );
+        return SavePolicyStatus {
+            status: GateStatus::Attention,
+            note: "; no save root resolved, so snapshots cannot be taken (set --save-root)",
+        };
     }
-    return (GateStatus::Ok, "");
+    return SavePolicyStatus { status: GateStatus::Ok, note: "" };
 }
 
 fn collect_save_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
@@ -1118,7 +1124,9 @@ fn collect_save_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateI
     // save folder the snapshots are taken from.
     let adapter_present = crate::prelude::discover_install_at(game_root).is_some();
     let save_root = policy.save_root.as_ref();
-    let (status, note) = save_policy_status(policy.mode, adapter_present, save_root.is_some());
+    let save_status = save_policy_status(policy.mode, adapter_present, save_root.is_some());
+    let status = save_status.status;
+    let note = save_status.note;
     let mut evidence = Vec::new();
     if let Some(root) = save_root
     {
@@ -1675,19 +1683,21 @@ mod tests
     {
         use crate::prelude::SaveBackupMode;
         assert_eq!(
-            save_policy_status(SaveBackupMode::Snapshot, true, true).0,
+            save_policy_status(SaveBackupMode::Snapshot, true, true).status,
             GateStatus::Ok
         );
-        let (status, note) = save_policy_status(SaveBackupMode::Snapshot, true, false);
+        let save_status = save_policy_status(SaveBackupMode::Snapshot, true, false);
+        let status = save_status.status;
+        let note = save_status.note;
         assert_eq!(status, GateStatus::Attention);
         assert!(note.contains("no save root"), "{note}");
         assert_eq!(
-            save_policy_status(SaveBackupMode::Snapshot, false, false).0,
+            save_policy_status(SaveBackupMode::Snapshot, false, false).status,
             GateStatus::Ok,
             "without a supported game there is no save folder to protect"
         );
         assert_eq!(
-            save_policy_status(SaveBackupMode::Off, true, true).0,
+            save_policy_status(SaveBackupMode::Off, true, true).status,
             GateStatus::Attention
         );
     }
