@@ -588,6 +588,69 @@
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
+    #[test]
+    fn keep_ini_leaves_the_ini_however_the_journal_spells_its_path()
+    {
+        // A mod that ships `ModLoader/modloader.ini` is journaled under its
+        // own spelling, and a cleanup can be given the game root in another
+        // case. Windows resolves every spelling to the one ini, but
+        // `--keep-ini` matched only the exact path, so it restored the ini
+        // anyway or aborted on the user's later edit.
+        let game_root = test_root("rollback_keep_ini_spelling");
+        let ini = game_root.join("modloader").join("modloader.ini");
+        let journaled_ini = game_root.join("ModLoader").join("modloader.ini");
+        let ini_backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("modloader")
+            .join("modloader.ini");
+        let data = game_root.join("data").join("foo.dat");
+        let data_backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("data")
+            .join("foo.dat");
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("tx.journal");
+        write_file(&ini, "ini the run wrote");
+        write_file(&ini_backup, "original ini");
+        write_file(&data, "modded");
+        write_file(&data_backup, "vanilla");
+        write_journal(
+            &journal,
+            &[
+                backup_line(&journaled_ini, &ini_backup),
+                copy_line(&game_root.join("source").join("modloader.ini"), &journaled_ini),
+                backup_line(&data, &data_backup),
+                copy_line(&game_root.join("source").join("foo.dat"), &data),
+            ],
+        );
+        write_file(&ini, "changed after the run");
+
+        rollback_journal_with_options(
+            &journal,
+            &game_root,
+            RollbackOptions {
+                keep_modloader_ini: true,
+            },
+        )
+        .expect("keep-ini must not abort on the rewritten ini");
+
+        assert_eq!(
+            fs::read_to_string(&ini).expect("the test fixture is created before this assertion reads it"),
+            "changed after the run"
+        );
+        assert_eq!(
+            fs::read_to_string(&data).expect("the test fixture is created before this assertion reads it"),
+            "vanilla"
+        );
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
     /// Termination can land on any durable journal prefix, and a copy can
     /// complete before its `copy=` line is written. Every combination must
     /// roll back to the pre-transaction tree: an overwritten file restored,

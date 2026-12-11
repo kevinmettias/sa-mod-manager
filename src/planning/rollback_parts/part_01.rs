@@ -35,10 +35,10 @@ pub(crate) fn rollback_journal_with_options(
     let content = read_capped(journal_path, MAX_JOURNAL_BYTES)
         .with_context(|| format!("read rollback journal {}", journal_path.display()))?;
     let rollback = parse_rollback_journal(&content)?;
-    let mut skipped = BTreeSet::new();
+    let mut skipped = KeptDestinations::default();
     if options.keep_modloader_ini
     {
-        skipped.insert(game_root.join("modloader").join("modloader.ini"));
+        skipped.keep(&game_root.join("modloader").join("modloader.ini"));
     }
 
     preflight_new_files(game_root, &rollback.new_files, &skipped)?;
@@ -88,6 +88,35 @@ fn destination_identity(path: &Path) -> String
         .to_string_lossy()
         .replace('\\', "/")
         .to_lowercase();
+}
+
+/// Destinations a rollback leaves as they are. A journal names a file by the
+/// spelling its writer used (a mod's own `ModLoader/` folder, the game root as
+/// the run was given it), so a kept file is matched by its identity, not by
+/// one exact path.
+#[derive(Default)]
+struct KeptDestinations
+{
+    identities: BTreeSet<String>,
+}
+
+impl KeptDestinations
+{
+    fn keep(&mut self, dest: &Path)
+    {
+        self.identities.insert(kept_identity(dest));
+    }
+
+    fn contains(&self, dest: &Path) -> bool
+    {
+        return self.identities.contains(&kept_identity(dest));
+    }
+}
+
+fn kept_identity(dest: &Path) -> String
+{
+    let absolute = std::path::absolute(dest).unwrap_or_else(|_| dest.to_path_buf());
+    return destination_identity(&absolute);
 }
 
 /// Which rollback record owns a destination the first time it is written.
@@ -354,7 +383,7 @@ fn attach_copy_hashes(journal: &mut RollbackJournal)
 fn preflight_new_files(
     game_root: &Path,
     new_files: &[NewFileEntry],
-    skipped: &BTreeSet<PathBuf>,
+    skipped: &KeptDestinations,
 ) -> Result<(), AppError>
 {
     for new_file in new_files
@@ -372,7 +401,7 @@ fn preflight_new_files(
 fn preflight_backups(
     game_root: &Path,
     backups: &[BackupEntry],
-    skipped: &BTreeSet<PathBuf>,
+    skipped: &KeptDestinations,
 ) -> Result<(), AppError>
 {
     for backup in backups
@@ -439,7 +468,7 @@ fn ensure_backup_hash_matches(backup: &Path, expected: Option<&str>) -> Result<(
 fn apply_rollback_actions(
     game_root: &Path,
     rollback: &RollbackJournal,
-    skipped: &BTreeSet<PathBuf>,
+    skipped: &KeptDestinations,
 ) -> Result<(), AppError>
 {
     for action in rollback.actions.iter().rev()
