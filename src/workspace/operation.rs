@@ -14,7 +14,6 @@ use crate::prelude::*;
 use super::content_identity::sha256_bytes;
 #[cfg(test)]
 use super::update_apply::UpdatePlanItem;
-use super::update_check::DownloadInfo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
