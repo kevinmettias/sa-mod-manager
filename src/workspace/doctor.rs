@@ -1,5 +1,33 @@
 use crate::prelude::*;
 
+/// Exit code used when findings exist but none is an error.
+const WARNING_EXIT_CODE: i32 = 2;
+/// How many sample items each kind of finding lists as evidence.
+const EVIDENCE_LIMIT: usize = 5;
+const EVIDENCE_LIMIT_LONG: usize = 10;
+/// Sample limits for provider, changed-file and conflict evidence.
+const PROVIDER_SAMPLE_LIMIT: usize = 3;
+const CHANGED_SAMPLE_LIMIT: usize = 8;
+/// `print_tail` shows this many trailing log lines.
+const LOG_TAIL_LINES: usize = 30;
+/// The built-in infrastructure checks precede any configured extras.
+const BUILTIN_INFRASTRUCTURE_CHECKS: usize = 7;
+/// How many ModLoader log findings one report lists.
+const LOG_FINDING_LIMIT: usize = 25;
+/// Steam's state flag meaning the app still needs an update.
+const STEAM_STATE_UPDATE_REQUIRED: u64 = 4;
+/// A crash-dump timestamp is `YYYYMMDDHHMMSS`.
+const DUMP_TIMESTAMP_BYTES: usize = 14;
+const DUMP_YEAR_AT: usize = 0;
+const DUMP_MONTH_AT: usize = 4;
+const DUMP_DAY_AT: usize = 6;
+const DUMP_HOUR_AT: usize = 8;
+const DUMP_MINUTE_AT: usize = 10;
+const DUMP_SECOND_AT: usize = 12;
+/// The split `YYYYMMDD-HHMMSS` halves.
+const SPLIT_DATE_DIGITS: usize = 8;
+const SPLIT_TIME_DIGITS: usize = 6;
+
 /// How serious a doctor finding is. Suppressed findings are still present in the
 /// JSON report but do not affect the summary or exit code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -103,7 +131,7 @@ impl DoctorReport
         }
         if self.summary.warnings > 0
         {
-            return if strict { 1 } else { 2 };
+            return if strict { 1 } else { WARNING_EXIT_CODE };
         }
         return 0;
     }
@@ -714,7 +742,7 @@ fn collect_bootstrap_install_findings(game_root: &Path, findings: &mut Vec<Findi
                     .files
                     .iter()
                     .filter(|file| file.state != "unchanged")
-                    .take(5)
+                    .take(EVIDENCE_LIMIT)
                     .map(|file| format!("{}: {}", file.state, file.destination))
                     .collect(),
                 suppressed: false,
@@ -743,7 +771,7 @@ fn collect_bootstrap_install_findings(game_root: &Path, findings: &mut Vec<Findi
                 .files
                 .iter()
                 .filter(|file| file.state != "unchanged")
-                .take(5)
+                .take(EVIDENCE_LIMIT)
                 .map(|file| format!("{}: {}", file.state, file.destination))
                 .collect(),
             suppressed: false,
@@ -778,7 +806,7 @@ fn collect_trash_findings(game_root: &Path, findings: &mut Vec<Finding>)
             evidence: batch
                 .entries
                 .iter()
-                .take(5)
+                .take(EVIDENCE_LIMIT)
                 .map(|entry| entry.original.clone())
                 .collect(),
             suppressed: false,
@@ -803,7 +831,7 @@ fn collect_state_backup_findings(game_root: &Path, findings: &mut Vec<Finding>)
     for backup in backups
         .into_iter()
         .filter(|backup| backup.in_progress || backup.error.is_some())
-        .take(5)
+        .take(EVIDENCE_LIMIT)
     {
         let detail = backup
             .error
@@ -876,7 +904,7 @@ fn collect_runtime_layer_findings(game_root: &Path, findings: &mut Vec<Finding>)
         detail: format!(
             "{missing_count} runtime file(s) the profile `{profile}` expects are not in the game folder; runs never copy them."
         ),
-        evidence: uncovered.into_iter().take(5).collect(),
+        evidence: uncovered.into_iter().take(EVIDENCE_LIMIT).collect(),
         suppressed: false,
         suggested_fix: Some(
             "Run `bootstrap-plan <profile>` then `bootstrap-install <mod-id>` for one provider".to_string(),
@@ -940,7 +968,7 @@ fn push_steam_finding(
     {
         return;
     };
-    if flags & 4 != 0
+    if flags & STEAM_STATE_UPDATE_REQUIRED != 0
     {
         return;
     }
@@ -1084,31 +1112,31 @@ fn format_dump_timestamp(name: &str) -> Option<String>
     let format = |digits: &str| {
         format!(
             "{}-{}-{} {}:{}:{} UTC",
-            &digits[0..4],
-            &digits[4..6],
-            &digits[6..8],
-            &digits[8..10],
-            &digits[10..12],
-            &digits[12..14]
+            &digits[DUMP_YEAR_AT..DUMP_MONTH_AT],
+            &digits[DUMP_MONTH_AT..DUMP_DAY_AT],
+            &digits[DUMP_DAY_AT..DUMP_HOUR_AT],
+            &digits[DUMP_HOUR_AT..DUMP_MINUTE_AT],
+            &digits[DUMP_MINUTE_AT..DUMP_SECOND_AT],
+            &digits[DUMP_SECOND_AT..DUMP_TIMESTAMP_BYTES]
         )
     };
-    for start in 0..bytes.len().saturating_sub(13)
+    for start in 0..bytes.len().saturating_sub(DUMP_TIMESTAMP_BYTES - 1)
     {
-        if bytes[start..start + 14].iter().all(u8::is_ascii_digit)
+        if bytes[start..start + DUMP_TIMESTAMP_BYTES].iter().all(u8::is_ascii_digit)
             && name.is_char_boundary(start)
-            && name.is_char_boundary(start + 14)
+            && name.is_char_boundary(start + DUMP_TIMESTAMP_BYTES)
         {
-            return Some(format(&name[start..start + 14]));
+            return Some(format(&name[start..start + DUMP_TIMESTAMP_BYTES]));
         }
     }
     // `YYYYMMDD-HHMMSS`: combine the date and time halves.
     let (date, time) = name.split_once('-')?;
     let date: String = date.chars().filter(char::is_ascii_digit).collect();
     let time: String = time.chars().filter(char::is_ascii_digit).collect();
-    if date.len() >= 8 && time.len() >= 6
+    if date.len() >= SPLIT_DATE_DIGITS && time.len() >= SPLIT_TIME_DIGITS
     {
-        let date = &date[date.len() - 8..];
-        let time = &time[..6];
+        let date = &date[date.len() - SPLIT_DATE_DIGITS..];
+        let time = &time[..SPLIT_TIME_DIGITS];
         return Some(format(&format!("{date}{time}")));
     }
     return None;
@@ -1189,7 +1217,7 @@ fn collect_saints_row_juiced_log_findings(game_root: &Path, findings: &mut Vec<F
             if lower.contains("error") || lower.contains("failed") || lower.contains("exception")
             {
                 error_lines += 1;
-                if evidence.len() < 3
+                if evidence.len() < PROVIDER_SAMPLE_LIMIT
                 {
                     let name = file.file_name().and_then(OsStr::to_str).unwrap_or("log");
                     evidence.push(format!("{name}: {}", line.trim()));
@@ -2121,7 +2149,7 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
         let path = game_root.join(name);
         if path.is_file()
         {
-            print_tail(&path, name, 30);
+            print_tail(&path, name, LOG_TAIL_LINES);
             break;
         }
     }
@@ -2289,7 +2317,7 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
         &format!("{} ModLoader folder(s) are not managed", unmatched.len()),
     )
     .detail("They load normally but the manager cannot disable or reorder them.")
-    .evidence(unmatched.iter().take(10).cloned().collect())
+    .evidence(unmatched.iter().take(EVIDENCE_LIMIT_LONG).cloned().collect())
     .fix(format!(
         "Run `adopt --merge --apply --profile {profile}` to model them in this profile without copying files."
     ))
@@ -2360,7 +2388,7 @@ fn provider_hint(game_root: &Path, providers: &[(String, String)]) -> String
     let mut runtime: Vec<&(String, String)> = Vec::new();
     let mut enabled_content: Vec<&(String, String)> = Vec::new();
     let mut disabled_content: Vec<&(String, String)> = Vec::new();
-    for provider in providers.iter().take(3)
+    for provider in providers.iter().take(PROVIDER_SAMPLE_LIMIT)
     {
         if is_runtime_layer_file(Path::new(&provider.1))
         {
@@ -2457,8 +2485,8 @@ fn collect_baseline_findings(game_root: &Path, findings: &mut Vec<Finding>)
     {
         return;
     }
-    let mut evidence: Vec<String> = diff.changed.iter().take(8).cloned().collect();
-    evidence.extend(diff.missing.iter().take(8).cloned());
+    let mut evidence: Vec<String> = diff.changed.iter().take(CHANGED_SAMPLE_LIMIT).cloned().collect();
+    evidence.extend(diff.missing.iter().take(CHANGED_SAMPLE_LIMIT).cloned());
     FindingDraft::new(
         "baseline",
         "baseline.drift",
@@ -2550,7 +2578,7 @@ fn report_unreferenced_library_folders(
         ),
     )
     .detail("A failed import can leave content here; nothing deploys it. Re-import the package to use it, or remove the folder.")
-    .evidence(incomplete.iter().take(5).cloned().collect())
+    .evidence(incomplete.iter().take(EVIDENCE_LIMIT).cloned().collect())
     .push(findings);
 }
 
@@ -2903,7 +2931,7 @@ fn collect_infrastructure_findings(game_root: &Path, findings: &mut Vec<Finding>
             .evidence(vec![game_root.join(relative).display().to_string()])
             .push(findings);
     }
-    for item in items.iter().skip(7).filter(|item| !item.present)
+    for item in items.iter().skip(BUILTIN_INFRASTRUCTURE_CHECKS).filter(|item| !item.present)
     {
         FindingDraft::new(
             "bootstrap",
@@ -3039,7 +3067,7 @@ fn collect_modloader_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
         .errors
         .iter()
         .chain(summary.warnings.iter())
-        .take(25)
+        .take(LOG_FINDING_LIMIT)
     {
         let classification = classify_log_line(line, summary.errors.contains(line));
         FindingDraft::new(
@@ -3413,18 +3441,25 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the report under judgment is what these name.
+    const WAIT_ATTEMPTS: usize = 50;
+    const WAIT_POLL_MS: u64 = 20;
+    const SAMPLE_BYTES: u64 = 2;
+    const SAMPLE_FILE_COUNT: usize = 2;
+    const SAMPLE_LOAD_ORDER: i32 = 100;
+
     /// Windows temp cleanup can lose a race with a scanner or indexer that
     /// still holds a newly written fixture. Retry briefly rather than turning a
     /// passing check into a failed test at teardown.
     fn remove_fixture(root: &Path)
     {
-        for _ in 0..50
+        for _ in 0..WAIT_ATTEMPTS
         {
             match fs::remove_dir_all(root)
             {
                 Ok(()) => return,
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => return,
-                Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(WAIT_POLL_MS)),
             }
         }
         fs::remove_dir_all(root).expect("remove fixture");
@@ -3593,14 +3628,14 @@ mod tests
                     "source": "live",
                     "roots": [{
                         "label": "saves",
-                        "total_bytes": 2,
+                        "total_bytes": SAMPLE_BYTES,
                         "files": [
                             {"path": "GTASAsf1.b", "sha256": "sha256:missing", "bytes": 1},
                             {"path": "GTASAsf2.b", "sha256": "sha256:legacy", "bytes": 1}
                         ]
                     }],
-                    "file_count": 2,
-                    "total_bytes": 2
+                    "file_count": SAMPLE_FILE_COUNT,
+                    "total_bytes": SAMPLE_BYTES
                 }]
             })
             .to_string(),
@@ -4133,7 +4168,7 @@ mod tests
             None,
             None,
         );
-        assert_eq!(warning.exit_code(false), 2);
+        assert_eq!(warning.exit_code(false), WARNING_EXIT_CODE);
         assert_eq!(warning.exit_code(true), 1);
 
         let mut findings = Vec::new();
@@ -4489,7 +4524,7 @@ mod tests
         profile.mods.push(crate::prelude::ProfileModEntry {
             id: "m".to_string(),
             enabled: true,
-            load_order: 100,
+            load_order: SAMPLE_LOAD_ORDER,
             config: config_path,
             root_overrides: std::collections::BTreeMap::new(),
         });
@@ -4540,7 +4575,7 @@ mod tests
         // hash-cache entry is still being finalized. A failing cleanup here
         // fails the test, so retry it instead of asserting once.
         let mut removed = false;
-        for _ in 0..50
+        for _ in 0..WAIT_ATTEMPTS
         {
             if fs::remove_dir_all(&root).is_ok()
             {
