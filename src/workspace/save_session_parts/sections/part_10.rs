@@ -1,0 +1,15 @@
+
+    fn fixture() -> (PathBuf, PathBuf)
+    {
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-save-session-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let live = root.join("live");
+        fs::create_dir_all(&live).expect("create live");
+        fs::write(live.join("GTASAsf1.b"), b"pre").expect("write save");
+        return (root, live);
+    }

@@ -1,0 +1,44 @@
+
+    #[test]
+    fn repairing_a_mod_config_updates_only_the_package_path()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-lossy-config-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let config_dir = state.join("mods").join("moved");
+        fs::create_dir_all(&config_dir).expect("create fixture");
+        let real = root.join("Anima\u{00e7}\u{00e3}o.7z");
+        fs::write(&real, b"archive").expect("write fixture");
+        let mojibake = real
+            .display()
+            .to_string()
+            .replace('\u{00e7}', "\u{00c3}\u{00a7}")
+            .replace('\u{00e3}', "\u{00c3}\u{00a3}");
+        let config_path = config_dir.join("mod.json");
+        fs::write(
+            &config_path,
+            serde_json::to_string_pretty(&serde_json::json!({
+                "version": 1,
+                "id": "moved",
+                "package": mojibake,
+                "enabled": true,
+                "hand_note": "keep me",
+                "install_roots": [{"source": "files", "target": "CLEO", "kind": "cleo", "enabled": true, "optional": false}]
+            }))
+            .expect("serialize config"),
+        )
+        .expect("write config");
+        let repaired = repair_mod_config_package(&root, "moved").expect("repair");
+        assert_eq!(repaired, real);
+        let written: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(&config_path).expect("read config"),
+        )
+        .expect("parse config");
+        assert_eq!(written["package"], real.display().to_string());
+        assert_eq!(written["hand_note"], "keep me");
+        assert_eq!(written["install_roots"][0]["target"], "CLEO");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }

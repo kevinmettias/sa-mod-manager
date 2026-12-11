@@ -1,0 +1,271 @@
+use crate::prelude::*;
+
+/// A content root needs at least two indexed files to be a directory candidate.
+const MIN_INDEXED_FILES: usize = 2;
+const TARGET_ORDER_CLEO: u8 = 2;
+const TARGET_ORDER_CLEO_MODULES: u8 = 3;
+const TARGET_ORDER_CLEO_PLUGIN: u8 = 4;
+const TARGET_ORDER_CLEO_TEXT: u8 = 5;
+const TARGET_ORDER_CLEO_SAVES: u8 = 6;
+const TARGET_ORDER_SCRIPTS: u8 = 7;
+const TARGET_ORDER_ASI: u8 = 8;
+const TARGET_ORDER_DIRECT_MANAGED: u8 = 9;
+
+#[cfg(test)]
+const TEST_ARCHIVE_BYTES: u64 = 10;
+#[cfg(test)]
+const TEST_LOOKALIKE_BYTES: u64 = 99;
+#[cfg(test)]
+const TEST_HANDLING_BYTES: u64 = 20;
+#[cfg(test)]
+const TEST_ANIM_BYTES: u64 = 5;
+#[cfg(test)]
+const TEST_MODEL_BYTES: u64 = 7;
+#[cfg(test)]
+const EXPECTED_ARCHIVE_ENTRY_COUNT: usize = 3;
+#[cfg(test)]
+const EXPECTED_ARCHIVE_BYTES: u64 = 35;
+#[cfg(test)]
+const EXPECTED_ROOT_ENTRY_COUNT: usize = 5;
+#[cfg(test)]
+const EXPECTED_ROOT_BYTES: u64 = 141;
+use crate::settings::ReadmeThresholds;
+
+pub(crate) fn build_install_plan(report: &PackageReport, options: &CommandOptions) -> InstallPlan
+{
+    return build_install_plan_with_id(report, options, None);
+}
+
+/// Build a plan under an explicit mod id. An update of an already-imported mod
+/// uses its existing id even when the release archive has a different name, so
+/// the library path, config and ModLoader target stay stable.
+pub(crate) fn build_install_plan_with_id(
+    report: &PackageReport,
+    options: &CommandOptions,
+    id_override: Option<&str>,
+) -> InstallPlan
+{
+    return build_install_plan_with_thresholds(
+        report,
+        options,
+        ReadmeThresholds::from_settings(),
+        id_override,
+    );
+}
+
+/// Build a plan with explicit readme thresholds instead of the process-global
+/// config. Production calls [`build_install_plan`]; tests pass fixed thresholds so
+/// their assertions do not depend on the developer's local config file.
+#[cfg(test)]
+pub(crate) fn build_install_plan_with(
+    report: &PackageReport,
+    options: &CommandOptions,
+    thresholds: ReadmeThresholds,
+) -> InstallPlan
+{
+    return build_install_plan_with_thresholds(report, options, thresholds, None);
+}
+
+fn build_install_plan_with_thresholds(
+    report: &PackageReport,
+    options: &CommandOptions,
+    thresholds: ReadmeThresholds,
+    id_override: Option<&str>,
+) -> InstallPlan
+{
+    let package_id = id_override
+        .map(safe_name)
+        .unwrap_or_else(|| package_id(&report.package));
+    let mut operations = Vec::new();
+    let mut warnings = build_plan_warnings(report);
+    let mut collections = PlanBuildCollections {
+        operations: &mut operations,
+        warnings: &mut warnings,
+    };
+    // Index the package's files once, shared by whichever operation path runs,
+    // instead of rescanning every entry per source.
+    let index = SourceStatsIndex::new(report);
+    if !report.manifest_roots.is_empty()
+    {
+        add_manifest_operations(report, &index, options, &mut collections);
+    }
+    else
+    {
+        // The package's own layout is authoritative: its candidates describe
+        // where every file actually sits. Readme prose is layered on top only
+        // for sources the candidate set does not already place, so generic
+        // "how to install a CLEO mod" guidance cannot rewrite the plan for a
+        // self-describing package.
+        add_candidate_operations(report, options, &package_id, &mut collections);
+        add_readme_operations(
+            PlanReadmeContext {
+                report,
+                index: &index,
+                options,
+                package_id: &package_id,
+                auto_confidence: thresholds.auto,
+            },
+            &mut collections,
+        );
+    }
+
+    warnings.sort();
+    warnings.dedup();
+
+    let parts = CompletedPlanParts {
+        package_id,
+        operations,
+        warnings,
+    };
+    return make_install_plan(report, options, parts);
+}
+
+struct PlanReadmeContext<'a>
+{
+    report: &'a PackageReport,
+    index: &'a SourceStatsIndex,
+    options: &'a CommandOptions,
+    package_id: &'a str,
+    auto_confidence: f32,
+}
+fn build_plan_warnings(report: &PackageReport) -> Vec<String>
+{
+    let mut warnings = report.risks.iter().cloned().collect::<Vec<_>>();
+    let context_hints = report.context_hints.iter().cloned();
+    warnings.extend(context_hints);
+    return warnings;
+}
+
+fn add_manifest_operations(
+    report: &PackageReport,
+    index: &SourceStatsIndex,
+    options: &CommandOptions,
+    collections: &mut PlanBuildCollections,
+)
+{
+    for root in &report.manifest_roots
+    {
+        push_manifest_operation(root, index, options, collections);
+    }
+}
+fn push_manifest_operation(
+    root: &ManifestInstallRoot,
+    index: &SourceStatsIndex,
+    options: &CommandOptions,
+    collections: &mut PlanBuildCollections,
+)
+{
+    let source = normalize_path(&root.source);
+    if path_from_package_root(&source).is_err()
+    {
+        collections.warnings.push(format!(
+            "manifest source skipped: unsafe or absolute path `{source}`"
+        ));
+        return;
+    }
+    if !root.enabled || options.excludes.contains(&source)
+    {
+        return;
+    }
+    if root.optional && !option_selected(&options.includes, &source, &[])
+    {
+        collections
+            .warnings
+            .push(format!("optional manifest source skipped: {source}"));
+        return;
+    }
+
+    let target_rel = match path_from_package_root(&root.target) {
+        Ok(path) => path,
+        Err(err) => {
+            collections
+                .warnings
+                .push(format!("manifest target skipped for {source}: {err}"));
+            return;
+        }
+    };
+    let stats = index.stats(&source);
+    let target_root = options.game_root.join(target_rel);
+    collections.operations.push(InstallOperation {
+        source_root: source,
+        target_kind: root.kind,
+        target_root,
+        file_count: stats.file_count,
+        total_bytes: stats.total_bytes,
+        notes: root.notes.clone(),
+        optional: root.optional,
+    });
+}
+
+/// Build the `mod.json` install root a readme "copy source -> target" instruction
+/// implies, using the exact kind/target mapping the automatic import path uses so
+/// a hand-accepted proposal is indistinguishable from an auto-detected one.
+pub(crate) struct ReadmeCopyInstallRoot<'a>
+{
+    pub(crate) source: &'a str,
+    pub(crate) target: &'a str,
+    pub(crate) package_id: &'a str,
+    /// The install the root is for: placement is the game's own strategy.
+    pub(crate) game_root: &'a Path,
+}
+
+fn add_readme_operations(
+    context: PlanReadmeContext<'_>,
+    collections: &mut PlanBuildCollections,
+) -> usize
+{
+    let folder_roots = readme_folder_roots(&context);
+    let mut count = 0;
+    for instruction in &context.report.readme_instructions
+    {
+        if should_push_readme_operation(instruction, &context, &folder_roots, collections)
+        {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+/// A folder the author names as one install root, with the destination kind the
+/// sentence gives it. Per-file sentences inside such a folder are notes about
+/// one file, not a competing placement: without this the note dismantles the
+/// author's folder into one operation per file.
+struct ReadmeFolderRoot
+{
+    source: String,
+    kind: TargetKind,
+}
+
+fn readme_folder_roots(context: &PlanReadmeContext<'_>) -> Vec<ReadmeFolderRoot>
+{
+    let mut roots = Vec::new();
+    for instruction in &context.report.readme_instructions
+    {
+        if !matches!(instruction.action, ReadmeAction::Copy)
+            || instruction.confidence < context.auto_confidence
+        {
+            continue;
+        }
+        let (Some(source), Some(target)) = (instruction.source.as_deref(), instruction.target.as_deref())
+        else
+        {
+            continue;
+        };
+        let source = normalize_path(source);
+        // A whole-package sentence ("extract everything") is generic guidance,
+        // and one file is not a folder.
+        if source == "." || source_is_a_file(&source, &context.report.entries)
+        {
+            continue;
+        }
+        if context.index.stats(&source).file_count < MIN_INDEXED_FILES
+        {
+            continue;
+        }
+        roots.push(ReadmeFolderRoot {
+            source,
+            kind: readme_target_kind(target),
+        });
+    }
+    return roots;
+}

@@ -1,0 +1,105 @@
+
+impl SanAndreasModUi
+{
+
+    /// Launch the selected profile through the optional VFS provider in a
+    /// worker thread; the provider blocks until the game exits.
+    pub(super) fn start_vfs_launch(&mut self, ctx: &egui::Context)
+    {
+        if self.launch.vfs.is_some()
+        {
+            self.status = "a VFS launch is already running".to_string();
+            return;
+        }
+        let provider = vfs_provider_status();
+        if !provider.available
+        {
+            self.record_error(AppError::Usage(
+                provider
+                    .reason
+                    .unwrap_or_else(|| "the VFS provider is not available".to_string()),
+            ));
+            return;
+        }
+        if !provider.mount_supported || !provider.launch_supported
+        {
+            self.record_error(AppError::Usage(
+                "the VFS provider does not report mount and launch capabilities".to_string(),
+            ));
+            return;
+        }
+        if !provider.write_isolation_supported && !self.vfs_accept_writes
+        {
+            self.record_error(AppError::Usage(
+                "the VFS provider cannot isolate writes to existing files; acknowledge the \
+                 write warning before launching, or use an environment for write isolation"
+                    .to_string(),
+            ));
+            return;
+        }
+        // First use of the default vault: ask before creating it, matching the
+        // environment launch path. A bound set or an existing vault proceeds.
+        if self.save_panel.launch == LaunchSaveSet::Default
+            && self.selected_profile_save_set().is_none()
+            && !save_set_exists(
+                &self.game_root(),
+                &default_vault_name(&self.selected_profile),
+            )
+        {
+            match self.resolve_save_roots_for_ui(&self.selected_profile)
+            {
+                Ok((roots, adapter)) =>
+                {
+                    self.pending_vault_choice = Some(PendingVaultChoice {
+                        profile: self.selected_profile.clone(),
+                        save_set: default_vault_name(&self.selected_profile),
+                        adapter,
+                        roots,
+                        backend: VaultBackend::Vfs,
+                    });
+                    self.status =
+                        "choose how to initialize this profile's save vault".to_string();
+                    return;
+                }
+                Err(err) =>
+                {
+                    self.status = format!(
+                        "no save root to manage ({err}); launching with the live saves \
+                         unmanaged"
+                    );
+                }
+            }
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let launch_profile = profile.clone();
+        let (manage_saves, vfs_save_set) = match self.save_panel.launch.clone()
+        {
+            LaunchSaveSet::Default => (true, None),
+            LaunchSaveSet::Shared => (false, None),
+            LaunchSaveSet::Named(name) => (true, Some(name)),
+        };
+        let allow_cloud = self.allow_cloud;
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let result = launch_profile_via_vfs(
+                &game_root,
+                &launch_profile,
+                VfsLaunchOptions {
+                    accept_live: false,
+                    allow_cloud,
+                    verify: true,
+                    allow_existing_writes: true,
+                    manage_saves,
+                    save_set: vfs_save_set,
+                },
+            );
+            let _ = sender.send(result);
+            ctx.request_repaint();
+        });
+        self.launch.vfs = Some(receiver);
+        self.status = format!("launching {profile} through the VFS provider…");
+    }
+}
+

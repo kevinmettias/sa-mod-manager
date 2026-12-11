@@ -1,0 +1,460 @@
+
+fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut register = false;
+    let mut forget: Option<String> = None;
+    let mut roots = Vec::new();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--register" => register = true,
+            "--forget" => {
+                forget = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--forget requires an instance id"))?,
+                );
+            }
+            "--roots" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--roots requires a path-separated list"));
+                };
+                roots.extend(env::split_paths(&value));
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    if let Some(id) = forget
+    {
+        if unregister_instance(&id)?
+        {
+            println!("forgot registered instance {id}");
+        }
+        else
+        {
+            println!("no registered instance {id}");
+        }
+        return Ok(());
+    }
+    if roots.is_empty()
+    {
+        roots = discovery_roots(&default_game_root_path(), &load_instances());
+    }
+    let installs = discover_installs(&roots);
+    if json
+    {
+        let text = serde_json::to_string_pretty(&installs)
+            .map_err(|err| AppError::Tool(format!("serialize game installs: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if installs.is_empty()
+    {
+        println!("No supported game installs found. Pass --roots <steam common folder>.");
+        return Ok(());
+    }
+    if register
+    {
+        match register_installs(&installs)? {
+            Some(path) => println!("registered {} installs in {}", installs.len(), path.display()),
+            None => println!("could not determine a registry location; set a config path"),
+        }
+    }
+    for install in installs
+    {
+        println!(
+            "{} [{}] {}",
+            install.display_name,
+            install.adapter.as_str(),
+            install.root
+        );
+        println!("  instance id: {}", install.id);
+        for variant in &install.variants
+        {
+            println!(
+                "  {} ({}): {}",
+                variant.display_name,
+                variant.id,
+                variant.executables.join(", ")
+            );
+            if !variant.episodes.is_empty()
+            {
+                println!("    episodes: {}", variant.episodes.join(", "));
+            }
+            println!(
+                "    strategies: placement={} deployment={} load-order={} conflict={} launch={} saves={} bootstrap={}",
+                variant.strategies.placement,
+                variant.strategies.deployment,
+                variant.strategies.load_order,
+                variant.strategies.conflict,
+                variant.strategies.launch,
+                variant.strategies.saves,
+                variant.strategies.bootstrap
+            );
+        }
+    }
+    return Ok(());
+}
+
+fn handle_bootstrap_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut learn = false;
+    let mut game_root = None;
+    let mut subcommand = "verify".to_string();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--learn" => learn = true,
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = Some(PathBuf::from(value));
+            }
+            other if other.starts_with("--") => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => subcommand = other.to_string(),
+        }
+    }
+    if subcommand != "verify"
+    {
+        return Err(AppError::Usage(format!(
+            "unknown bootstrap subcommand `{subcommand}`; expected verify"
+        )));
+    }
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    let report = collect_bootstrap_report(&game_root);
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize bootstrap report: {err}")))?;
+        println!("{text}");
+    }
+    else
+    {
+        println!("bootstrap: {}", report.game_root);
+        for check in &report.checks
+        {
+            let status = if check.ok { "ok" } else if check.required { "MISSING" } else { "warn" };
+            println!("[{status}] {}: {}", check.label, check.detail);
+            if !check.ok
+            {
+                println!("  path: {}", check.path);
+            }
+        }
+        println!(
+            "summary: {} required error(s), {} optional warning(s)",
+            report.errors, report.warnings
+        );
+    }
+    if learn
+    {
+        let path = learn_bootstrap_baseline(&game_root)?;
+        println!("baseline: {}", path.display());
+    }
+    if report.errors > 0
+    {
+        std::process::exit(1);
+    }
+    return Ok(());
+}
+
+fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut apply = false;
+    let mut activate = false;
+    let mut merge = false;
+    let mut profile_name: Option<String> = None;
+    let mut game_root = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--apply" => apply = true,
+            "--activate" => activate = true,
+            "--merge" => merge = true,
+            PROFILE_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(PROFILE_FLAG_REQUIRES_NAME));
+                };
+                profile_name = Some(safe_name(&value));
+            }
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = Some(PathBuf::from(value));
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    if apply
+    {
+        let name = profile_name.unwrap_or_else(|| {
+            format!("adopted-{}", human_datetime(unix_now()).replace([':', ' '], "-"))
+        });
+        let _lock = acquire_run_lock(&game_root)?;
+        let result = apply_adopt(
+            &game_root,
+            &name,
+            if activate
+            {
+                Activation::Activate
+            }
+            else
+            {
+                Activation::LeaveInactive
+            },
+            if merge
+            {
+                ProfileMerge::Merge
+            }
+            else
+            {
+                ProfileMerge::RefuseExisting
+            },
+        )?;
+        println!("adopted profile: {}", result.profile);
+        println!(
+            "matched: {}, local packages: {}, bootstrap skipped: {}, direct changes skipped: {}",
+            result.matched,
+            result.local,
+            result.skipped_bootstrap,
+            result.skipped_direct
+        );
+        if result.skipped_existing > 0
+        {
+            println!("already in profile: {}", result.skipped_existing);
+        }
+        if result.identity_roots > 0
+        {
+            println!(
+                "identity roots for matched live folders: {}",
+                result.identity_roots
+            );
+        }
+        if activate
+        {
+            println!("active profile: {}", result.profile);
+        }
+        return Ok(());
+    }
+    let report = collect_adopt_report(&game_root)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize adopt report: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("adopt: {}", report.game_root);
+    println!("profile: {}", report.profile);
+    println!("candidate folders: {}", report.candidates.len());
+    for candidate in &report.candidates
+    {
+        let matched = candidate
+            .matched_mod
+            .as_deref()
+            .unwrap_or("unmatched");
+        println!(
+            "  {} -> {matched} ({:.0}%) {} files / {} bytes",
+            candidate.folder,
+            candidate.confidence * PERCENT,
+            candidate.files,
+            candidate.bytes
+        );
+        for evidence in &candidate.evidence
+        {
+            println!("    {evidence}");
+        }
+    }
+    println!("bootstrap:");
+    for item in &report.bootstrap
+    {
+        println!("  {item}");
+    }
+    println!("root ASIs (unmanaged): {}", report.root_asis.len());
+    for item in &report.root_asis
+    {
+        println!("  {item}");
+    }
+    println!("CLEO files: {}", report.cleo_files);
+    println!("direct candidates: {}", report.direct_changes.len());
+    for change in &report.direct_changes
+    {
+        println!("  {} ({} bytes, mtime={})", change.path, change.bytes, change.mtime_unix);
+    }
+    for warning in &report.warnings
+    {
+        println!("warning: {warning}");
+    }
+    return Ok(());
+}
+
+fn handle_save_inspect_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut json = false;
+    for argument in arguments
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_some()
+                {
+                    return Err(usage_error("saves inspect takes one save file"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("saves inspect needs a save file"))?;
+    let info = inspect_save_file(&path)?;
+    if json
+    {
+        print_json_report(&info)?;
+        return Ok(());
+    }
+    println!("save: {}", info.file);
+    if let Some(slot) = info.slot
+    {
+        println!("slot: {slot}");
+    }
+    if let Some(name) = &info.save_name
+    {
+        if !name.is_empty()
+        {
+            println!("name: {name}");
+        }
+    }
+    println!(
+        "size: {} byte(s), checksum: {}",
+        info.bytes,
+        if info.checksum_ok { "ok" } else { "mismatch" }
+    );
+    println!("version: {:#010x}", info.version);
+    if let Some(money) = info.money
+    {
+        println!("money: ${money}");
+    }
+    if let Some(missions) = info.mission_count
+    {
+        println!("missions: {missions}");
+    }
+    if let Some(address) = info.on_mission_address
+    {
+        println!("on-mission variable address: {address:#010x}");
+    }
+    for note in &info.confidence
+    {
+        println!("  {note}");
+    }
+    return Ok(());
+}
+
+fn handle_save_edit_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut name: Option<String> = None;
+    let mut money: Option<i64> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--output" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("saves edit --output requires a path"));
+                };
+                output = Some(PathBuf::from(value));
+            }
+            "--name" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("saves edit --name requires a value"));
+                };
+                name = Some(value);
+            }
+            "--money" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("saves edit --money requires a value"));
+                };
+                money = Some(value.parse::<i64>().map_err(|_| {
+                    usage_error("saves edit --money requires an integer")
+                })?);
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_some()
+                {
+                    return Err(usage_error("saves edit takes one save file"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("saves edit needs a save file"))?;
+    let output = output.ok_or_else(|| {
+        usage_error(
+            "saves edit needs --output <new-file>; the original save is never modified",
+        )
+    })?;
+    if name.is_none() && money.is_none()
+    {
+        return Err(usage_error("saves edit needs --name and/or --money"));
+    }
+    let mut document = open_save_document(&path)?;
+    if let Some(name) = name.as_deref()
+    {
+        document.set_name(name)?;
+    }
+    if let Some(money) = money
+    {
+        document.set_money(money)?;
+    }
+    let report = document.write_derived(&output)?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!("source: {} ({})", report.source, report.source_sha256);
+    println!("derived: {} ({})", report.output, report.output_sha256);
+    for change in &report.changes
+    {
+        println!("  {change}");
+    }
+    return Ok(());
+}

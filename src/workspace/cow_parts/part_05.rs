@@ -1,0 +1,341 @@
+
+impl LaunchWait
+{
+    fn waits(self) -> bool
+    {
+        return matches!(self, LaunchWait::Wait);
+    }
+}
+
+/// Launch the environment's own executable. The environment must verify first,
+/// so a tampered tree is never started. `wait` holds the manager until the game
+/// exits (the usual play session); otherwise it reports the pid and returns.
+pub(crate) fn launch_environment(
+    game_root: &Path,
+    profile_name: &str,
+    wait: LaunchWait,
+) -> Result<CowLaunchReport, AppError>
+{
+    return launch_environment_with_pid_hook(game_root, profile_name, wait, |_| Ok(()));
+}
+
+/// The file-level reason an environment failed verification, short enough for
+/// a launch error and specific enough to name the first paths at fault.
+fn describe_verify(report: &CowVerifyReport) -> String
+{
+    let mut parts = Vec::new();
+    let mut add = |label: &str, items: &[String]|
+    {
+        if items.is_empty()
+        {
+            return;
+        }
+        let shown = items.iter().take(ERROR_SAMPLE_LIMIT).cloned().collect::<Vec<_>>().join(", ");
+        let remainder = items.len().saturating_sub(ERROR_SAMPLE_LIMIT);
+        if remainder == 0
+        {
+            parts.push(format!("{label}: {shown}"));
+        }
+        else
+        {
+            parts.push(format!("{label}: {shown} (+{remainder} more)"));
+        }
+    };
+    add("missing", &report.missing);
+    add("changed", &report.changed);
+    add("unsafe unexpected", &report.unsafe_unexpected);
+    if parts.is_empty()
+    {
+        return "no file details".to_string();
+    }
+
+    return parts.join("; ");
+}
+
+/// Launch the environment and invoke `on_spawn` with the game PID before
+/// waiting. A managed save session uses this to persist process ownership
+/// before the game can run; if the callback fails the child is terminated so an
+/// untracked game cannot keep writing saves.
+pub(crate) fn launch_environment_with_pid_hook(
+    game_root: &Path,
+    profile_name: &str,
+    wait: LaunchWait,
+    on_spawn: impl FnOnce(u32) -> Result<(), AppError>,
+) -> Result<CowLaunchReport, AppError>
+{
+    let wait = wait.waits();
+    let status = environment_status(game_root, profile_name)?;
+    if status.stale
+    {
+        let reason = if status.game_version_changed
+        {
+            "the installed game version changed"
+        }
+        else
+        {
+            "the profile changed"
+        };
+        return Err(AppError::Usage(format!(
+            "environment for `{profile_name}` is stale: {reason} since it was built; rebuild it before launching"
+        )));
+    }
+    let verify = verify_environment_fast(game_root, profile_name)?;
+    if !verify.ok
+    {
+        let detail = describe_verify(&verify);
+        log_error!(
+            "refused to launch environment `{profile_name}`: it does not verify: {detail}"
+        );
+        return Err(AppError::Usage(format!(
+            "environment for `{profile_name}` does not verify: {detail}; run `environment verify \
+             {profile_name}` and see the manager log for the full report"
+        )));
+    }
+    let root = environment_root(game_root, profile_name);
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{}.json", safe_name(profile_name)));
+    let profile = read_profile_json(&profile_path)?;
+    let mut launch_args = profile.launch_args.clone();
+    let policy = profile_online_policy(game_root, profile_name)?;
+    let online_launch_gate_value_2 = online_launch_gate(game_root, profile_name, policy);
+    launch_args.extend(online_launch_gate_value_2?);
+    let mut child = launch_game_executable_with_launcher(GameLaunch {
+        game_root: &root,
+        variant: profile.variant.as_deref(),
+        launcher: profile.launch_executable.as_deref(),
+        args: &launch_args,
+        env: &profile.launch_env,
+    })?;
+    let pid = child.id();
+    if let Err(err) = on_spawn(pid)
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(err.context(format!(
+            "record ownership of the launched game process {pid}"
+        )));
+    }
+    let exit_code = if wait
+    {
+        let status = child
+            .wait()
+            .with_context(|| format!("wait for game process {pid}"))?;
+        status.code()
+    }
+    else
+    {
+        None
+    };
+    return Ok(CowLaunchReport {
+        profile: profile_name.to_string(),
+        environment_root: root.display().to_string(),
+        pid,
+        exit_code,
+    });
+}
+
+/// Unexpected content that can execute or change the running game, as opposed
+/// to logs, caches and configuration a game legitimately creates.
+fn is_unsafe_runtime_file(path: &str) -> bool
+{
+    let name = path
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(path)
+        .to_ascii_lowercase();
+    let extension = name.rsplit('.').next().unwrap_or("");
+    return matches!(
+        extension,
+        "exe"
+            | "dll"
+            | "asi"
+            | "cs"
+            | "cleo"
+            | "sf"
+            | "lua"
+            | "vbs"
+            | "js"
+            | "bat"
+            | "cmd"
+            | "ps1"
+            | "scr"
+            | "cpl"
+            | "ocx"
+            | "sys"
+            | "drv"
+            | "msi"
+    );
+}
+
+/// Files the game itself rewrites during a normal session. A launch appends to
+/// logs and writes crash dumps, so hashing those entries would make every
+/// successfully played environment fail the next verification. They are still
+/// inventoried as unexpected content when present; only their bytes are not
+/// an invariant.
+fn is_volatile_environment_file(path: &str) -> bool
+{
+    let name = path
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(path)
+        .to_ascii_lowercase();
+    let extension = name.rsplit('.').next().unwrap_or("");
+    if matches!(extension, "log" | "dmp")
+    {
+        return true;
+    }
+
+    // Configuration a game or its loader rewrites after a normal session.
+    // These are still inventoried, but their bytes are not an invariant.
+    return matches!(
+        name.as_str(),
+        "debug.txt" | "juiced.ini" | "sr2_pc_d3d9.log" | "modloader.ini" | "modloader.log"
+    );
+}
+
+/// Identify the installed game version for the environment manifest. Only a
+/// change between two recorded values counts, matching the game-update rule
+/// used for mods.
+fn current_game_generation(game_root: &Path) -> Option<u64>
+{
+    return super::game_compat::read_game_version_info(game_root)
+        .ok()
+        .flatten()
+        .map(|info| info.generation);
+}
+
+fn current_game_version(game_root: &Path) -> Option<String>
+{
+    let info = super::game_compat::read_game_version_info(game_root)
+        .ok()
+        .flatten()?;
+    let mut key = format!("{}:{}:{}", info.adapter, info.variant, info.display);
+    if let Some(numeric) = info.numeric_version.as_deref()
+    {
+        key.push_str(&format!(":v{numeric}"));
+    }
+    if let Some(build) = info.build_id
+    {
+        key.push_str(&format!(":b{build}"));
+    }
+    return Some(key);
+}
+
+pub(crate) fn environment_status(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CowStatus, AppError>
+{
+    let manifest = read_manifest(game_root, profile_name)?;
+    // A manifest written before profile hashes were recorded cannot prove the
+    // profile still matches, so it is stale until rebuilt once.
+    let profile_stale = manifest
+        .as_ref()
+        .map(|manifest| match manifest.profile_hash.as_deref()
+        {
+            Some(expected) => profile_manifest_hash(game_root, profile_name)
+                .map(|current| current != expected)
+                .unwrap_or(false),
+            None => true,
+        })
+        .unwrap_or(false);
+    // Skips, winners, root overrides, patches, a mod's own config and the
+    // ModLoader priorities change what a run deploys without changing the
+    // profile hash above.
+    let inputs_changed = manifest
+        .as_ref()
+        .and_then(|manifest| manifest.inputs_revision.as_deref())
+        .is_some_and(|expected| {
+            return super::integrity::profile_inputs_revision(game_root, profile_name)
+                .map(|current| current != expected)
+                .unwrap_or(false);
+        });
+    let now_version = current_game_version(game_root);
+    let game_version_changed = manifest
+        .as_ref()
+        .and_then(|manifest| {
+            manifest
+                .game_version
+                .as_deref()
+                .zip(now_version.as_deref())
+                .map(|(built, current)| built != current)
+        })
+        .unwrap_or(false)
+        || manifest
+            .as_ref()
+            .and_then(|manifest| manifest.game_generation)
+            .zip(current_game_generation(game_root))
+            .is_some_and(|(built, current)| built != current);
+    let stale = profile_stale || inputs_changed || game_version_changed;
+    let write_isolated = manifest
+        .as_ref()
+        .map(|manifest| manifest.write_isolated || manifest.stats.base.linked == 0)
+        .unwrap_or(false);
+    return Ok(CowStatus {
+        profile: profile_name.to_string(),
+        // A manifest without its root is an interrupted build: not built, so
+        // Play builds it (the build discards the leftover manifest).
+        built: manifest.is_some() && holds_environment(game_root, profile_name),
+        stale,
+        game_version_changed,
+        environment_root: environment_root(game_root, profile_name)
+            .display()
+            .to_string(),
+        write_isolated,
+        manifest,
+    });
+}
+
+#[cfg(test)]
+mod tests
+{
+    include!("sections/part_01.rs");
+    include!("sections/part_02.rs");
+    include!("sections/part_03.rs");
+    include!("sections/part_04.rs");
+    include!("sections/part_05.rs");
+    include!("sections/part_06.rs");
+    include!("sections/part_07.rs");
+    include!("sections/part_08.rs");
+    include!("sections/part_09.rs");
+    include!("sections/part_10.rs");
+    include!("sections/part_11.rs");
+    include!("sections/part_12.rs");
+    include!("sections/part_13.rs");
+    include!("sections/part_14.rs");
+    include!("sections/part_15.rs");
+    include!("sections/part_16.rs");
+    include!("sections/part_17.rs");
+    include!("sections/part_18.rs");
+    include!("sections/part_19.rs");
+    include!("sections/part_20.rs");
+    include!("sections/part_21.rs");
+    include!("sections/part_22.rs");
+    include!("sections/part_23.rs");
+    include!("sections/part_24.rs");
+    include!("sections/part_25.rs");
+    include!("sections/part_26.rs");
+    include!("sections/part_27.rs");
+    include!("sections/part_28.rs");
+    include!("sections/part_29.rs");
+    include!("sections/part_30.rs");
+    include!("sections/part_31.rs");
+    include!("sections/part_32.rs");
+    include!("sections/part_33.rs");
+    include!("sections/part_34.rs");
+    include!("sections/part_35.rs");
+    include!("sections/part_36.rs");
+    include!("sections/part_37.rs");
+    include!("sections/part_38.rs");
+    include!("sections/part_39.rs");
+    include!("sections/part_40.rs");
+    include!("sections/part_41.rs");
+    include!("sections/part_42.rs");
+    include!("sections/part_43.rs");
+    include!("sections/part_44.rs");
+    include!("sections/part_45.rs");
+    include!("sections/part_46.rs");
+    include!("sections/part_47.rs");
+    include!("sections/part_48.rs");
+}

@@ -1,0 +1,19 @@
+    fn snapshot_fixture(name: &str, retention: usize) -> (PathBuf, PathBuf, ResolvedSavePolicy)
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-save-prune-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let saves = root.join("saves");
+        fs::create_dir_all(&saves).expect("create fixture");
+        fs::write(saves.join("GTASAsf1.b"), b"one").expect("write save");
+        let policy = ResolvedSavePolicy {
+            adapter: None,
+            mode: SaveBackupMode::Snapshot,
+            save_root: Some(saves.clone()),
+            backup_dir: root.join("backups"),
+            retention,
+        };
+        return (root, saves, policy);
+    }

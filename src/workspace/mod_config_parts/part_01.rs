@@ -1,0 +1,431 @@
+﻿use crate::prelude::*;
+
+/// Duplicate-detection ignores text shorter than this.
+const MIN_DEDUP_TEXT_CHARS: usize = 4;
+const PERCENT: f32 = 100.0;
+
+/// The option selection a previously stored plan recorded, so a dry run or
+/// re-import reproduces the same roots without re-passing `--include`.
+/// `mod_id` is the id the import writes (an `--as` id when given): an update
+/// archive is named for its release, not for the mod it updates, so looking
+/// the selection up by the archive's own name would drop the user's options.
+pub(crate) fn apply_stored_includes(
+    includes: &mut BTreeSet<String>,
+    game_root: &Path,
+    mod_id: &str,
+)
+{
+    if includes.is_empty()
+    {
+        *includes = stored_included_options(game_root, mod_id);
+    }
+}
+
+fn stored_included_options(game_root: &Path, mod_id: &str) -> BTreeSet<String>
+{
+    let path = state_directory(game_root)
+        .join("mods")
+        .join(mod_id)
+        .join("mod.json");
+    let Ok(config) = read_mod_config_json(&path) else
+    {
+        return BTreeSet::new();
+    };
+    return config
+        .included_options
+        .into_iter()
+        .map(|option| normalize_path(&option))
+        .filter(|option| !option.is_empty())
+        .collect();
+}
+
+pub(crate) fn write_mod_config_json(
+    report: &PackageReport,
+    plan: &InstallPlan,
+) -> Result<(), AppError>
+{
+    return write_mod_config_json_with_source_mode(report, plan, None, RootRefresh::Keep);
+}
+
+/// `refresh_roots` re-applies the planner's targets/kinds even to roots that do
+/// not match the recorded planner snapshot (including files written before the
+/// snapshot existed). It is the explicit opt-in for adopting corrected routing;
+/// enabled/optional/notes are still preserved.
+pub(crate) fn write_mod_config_json_with_source_mode(
+    report: &PackageReport,
+    plan: &InstallPlan,
+    source_root: Option<&Path>,
+    refresh_roots: RootRefresh,
+) -> Result<(), AppError>
+{
+    let refresh_mode = refresh_roots;
+    ensure_state(&plan.game_root)?;
+    before_game_state_write(
+        &plan.game_root,
+        &format!("mod-config:{}", plan.package_id),
+        StateWriteKind::Routine,
+    )?;
+    let dir = state_directory(&plan.game_root)
+        .join("mods")
+        .join(&plan.package_id);
+    fs::create_dir_all(&dir)?;
+    let config_path = dir.join("mod.json");
+    let mut file: Vec<u8> = Vec::new();
+
+    write_mod_config_header(&mut file, report, plan, source_root)?;
+    write_mod_config_install_roots(&mut file, plan)?;
+    writeln!(file, "  ],")?;
+    // Snapshot of what the planner generated, so a later import can tell a
+    // planner-owned root from a hand-edited one and refresh only the former.
+    write_mod_config_generated_roots(&mut file, plan)?;
+    write_mod_config_manual_payloads(&mut file, report, plan)?;
+    write_mod_config_package_metadata(&mut file, report)?;
+    write_mod_config_options(&mut file, report, plan)?;
+    write_mod_config_readme_order(&mut file, report)?;
+    write_mod_config_readme_conflicts(&mut file, report)?;
+    write_mod_config_notes(&mut file, report)?;
+    writeln!(file, "  ]")?;
+    writeln!(file, "}}")?;
+    let text = String::from_utf8(file)
+        .map_err(|err| AppError::Tool(format!("mod json is not valid UTF-8: {err}")))?;
+    let generated: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Tool(format!("generated mod json is invalid: {err}")))?;
+    let existing = fs::read_to_string(&config_path)
+        .ok()
+        .and_then(|existing| serde_json::from_str::<serde_json::Value>(&existing).ok());
+    let final_text = match existing
+    {
+        Some(existing) => merged_config_text(&existing, generated, refresh_mode)?,
+        None => text,
+    };
+    write_text_atomic(&config_path, &format!("{final_text}\n"))?;
+
+    crate::progressln!("mod json: {}", config_path.display());
+    return Ok(());
+}
+
+/// Merge human-owned fields into the generated config and serialize it.
+fn merged_config_text(
+    existing: &serde_json::Value,
+    generated: serde_json::Value,
+    refresh_roots: RootRefresh,
+) -> Result<String, AppError>
+{
+    let merging = merge_mod_config(existing, generated, refresh_roots);
+    let merged = merging.value;
+    for note in &merging.notes
+    {
+        crate::progressln!("preserved: {note}");
+    }
+    return serde_json::to_string_pretty(&merged)
+        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")));
+}
+
+/// Fields a human owns after import: re-importing a newer package must not
+/// silently reset them. Unknown keys are also preserved so hand-added metadata
+/// (requires/conflicts/source_url) survives.
+const USER_OWNED_MOD_KEYS: [&str; 13] = [
+    "enabled",
+    "default_load_order",
+    "review",
+    "source_url",
+    "requires",
+    "conflicts",
+    "priority_above",
+    "removals",
+    "package_id",
+    "version",
+    "update_source",
+    "update_policy",
+    "game_compatibility",
+];
+
+/// Merge one field of one install root. Routing fields (`target`, `kind`) are
+/// planner-owned while they still match the previous planner snapshot (or when
+/// the caller explicitly refreshes); everything else, and any hand edit, is
+/// kept and reported.
+struct RootMergeContext<'a>
+{
+    source: &'a str,
+    planner_snapshot: Option<&'a serde_json::Value>,
+    refresh_roots: bool,
+    notes: &'a mut Vec<String>,
+}
+
+fn merge_root_field(
+    object: &mut serde_json::Map<String, serde_json::Value>,
+    old_root: &serde_json::Value,
+    field: &str,
+    context: &mut RootMergeContext<'_>,
+)
+{
+    let Some(value) = old_root.get(field) else {
+        return;
+    };
+    let snapshot_matches = context
+        .planner_snapshot
+        .and_then(|generated| generated.get(field))
+        .map(|generated| generated == value)
+        .unwrap_or(false);
+    if context.refresh_roots || snapshot_matches
+    {
+        if object.get(field) != Some(value)
+        {
+            context
+                .notes
+                .push(format!("{}.{field} refreshed by the planner", context.source));
+        }
+        return;
+    }
+    let changed = object.get(field) != Some(value);
+    object.insert(field.to_string(), value.clone());
+    if changed
+    {
+        context.notes.push(format!(
+            "{}.{field} kept from the previous import",
+            context.source
+        ));
+    }
+}
+
+fn root_map(
+    roots: Option<&serde_json::Value>,
+) -> BTreeMap<String, &serde_json::Value>
+{
+    return roots
+        .and_then(serde_json::Value::as_array)
+        .map(|roots| {
+            roots
+                .iter()
+                .filter_map(|root| {
+                    root.get("source")
+                        .and_then(serde_json::Value::as_str)
+                        .map(|source| (source.to_string(), root))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+}
+
+/// The mod.json a version rollback writes: the captured version's
+/// package-derived fields (roots, options, release version) with the user's
+/// current decisions (review, update source, enabled, requires...) kept, as
+/// an import of that version would keep them. Roots are refreshed from the
+/// captured copy because they describe the captured source.
+pub(crate) fn merge_restored_mod_config(
+    current: &serde_json::Value,
+    captured: serde_json::Value,
+) -> serde_json::Value
+{
+    return merge_mod_config(current, captured, RootRefresh::Refresh).value;
+}
+
+struct MergedModConfig
+{
+    value: serde_json::Value,
+    notes: Vec<String>,
+}
+
+fn merge_mod_config(
+    existing: &serde_json::Value,
+    generated: serde_json::Value,
+    refresh_roots: RootRefresh,
+) -> MergedModConfig
+{
+    let refresh_roots = refresh_roots.refreshes();
+    let mut notes = Vec::new();
+    let (Some(old), Some(new)) = (existing.as_object(), generated.as_object()) else {
+        return MergedModConfig { value: generated, notes };
+    };
+    let mut merged = new.clone();
+    let shape_changed = old.get("shape") != new.get("shape");
+    for key in USER_OWNED_MOD_KEYS
+    {
+        if key == "review" && shape_changed
+        {
+            notes.push("package shape changed; review state reset".to_string());
+            continue;
+        }
+        if let Some(value) = old.get(key)
+        {
+            merged.insert(key.to_string(), value.clone());
+        }
+    }
+    for (key, value) in old
+    {
+        if !merged.contains_key(key)
+        {
+            merged.insert(key.clone(), value.clone());
+        }
+    }
+
+    // Detected options can grow or shrink between versions. `generated_options`
+    // records what the last import detected: when the old list still matches
+    // it, the options are planner-owned and the fresh detection replaces them
+    // (stale values do not linger). Anything else includes a hand edit and is
+    // unioned so it survives.
+    let old_options: Vec<serde_json::Value> = old
+        .get("available_options")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let old_generated: Vec<serde_json::Value> = old
+        .get("generated_options")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    // `--refresh-roots` is the explicit opt-in for adopting planner corrections,
+    // including dropping option values the current analysis no longer detects.
+    let has_hand_edit = old_options != old_generated && !refresh_roots;
+    if has_hand_edit
+        && let Some(options) = merged
+            .get_mut("available_options")
+            .and_then(serde_json::Value::as_array_mut)
+    {
+        for option in old_options
+        {
+            if !options.contains(&option)
+            {
+                options.push(option);
+            }
+        }
+    }
+
+    // Notes mix analysis output (context hints, risks, readme insights) with
+    // hand edits. `generated_notes` records what the last import's analysis
+    // produced: analysis notes that still match it are replaced by the fresh
+    // set (stale detections do not linger), while a note the snapshot does not
+    // contain was written by hand and survives. A file written before the
+    // snapshot existed keeps the old union behavior so no user text is lost,
+    // and `--refresh-roots` adopts the fresh set outright.
+    let old_notes: Vec<serde_json::Value> = old
+        .get("notes")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let old_generated_notes: Option<Vec<serde_json::Value>> = old
+        .get("generated_notes")
+        .and_then(serde_json::Value::as_array)
+        .cloned();
+    if !refresh_roots
+        && let Some(notes) = merged
+            .get_mut("notes")
+            .and_then(serde_json::Value::as_array_mut)
+    {
+        for note in old_notes
+        {
+            let stale = old_generated_notes
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.contains(&note));
+            // A file from before the snapshot existed may still carry analysis
+            // notes from an older parser; those are recognisable by their
+            // report prefix and the fresh analysis owns them now. Hand-written
+            // notes do not start that way and survive.
+            let legacy_analysis = old_generated_notes.is_none()
+                && note
+                    .as_str()
+                    .is_some_and(|text| text.starts_with("readme "));
+            if stale || legacy_analysis
+            {
+                continue;
+            }
+            if !notes.contains(&note)
+            {
+                notes.push(note);
+            }
+        }
+    }
+
+    // Merge install roots by source: the analysis owns which sources exist, but
+    // the user owns each root's target/kind/enabled/optional.
+    let old_roots = root_map(old.get("install_roots"));
+    // The previous import recorded what the planner generated. A root that
+    // still matches that snapshot is planner-owned, so a corrected planner may
+    // refresh it; anything else (an older file without the snapshot, or a
+    // hand-edited target/kind) stays exactly as the user left it.
+    let old_generated = root_map(old.get("generated_roots"));
+    if let Some(roots) = merged
+        .get_mut("install_roots")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for root in roots.iter_mut()
+        {
+            let Some(object) = root.as_object_mut() else {
+                continue;
+            };
+            let Some(source) = object
+                .get("source")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+            else {
+                continue;
+            };
+            let Some(old_root) = old_roots.get(&source).copied() else {
+                continue;
+            };
+            let mut context = RootMergeContext {
+                source: &source,
+                planner_snapshot: old_generated.get(&source).copied(),
+                refresh_roots: false,
+                notes: &mut notes,
+            };
+            for field in ["enabled", "optional", "notes"]
+            {
+                merge_root_field(object, old_root, field, &mut context);
+            }
+            for field in ["target", "kind"]
+            {
+                context.refresh_roots = refresh_roots;
+                merge_root_field(object, old_root, field, &mut context);
+            }
+        }
+    }
+    return MergedModConfig { value: serde_json::Value::Object(merged), notes };
+}
+
+fn write_mod_config_header(
+    file: &mut Vec<u8>,
+    report: &PackageReport,
+    plan: &InstallPlan,
+    source_root: Option<&Path>,
+) -> Result<(), AppError>
+{
+    writeln!(file, "{{")?;
+    writeln!(file, "  \"version\": 1,")?;
+    writeln!(file, "  \"id\": \"{}\",", json_escape(&plan.package_id))?;
+    writeln!(
+        file,
+        "  \"name\": \"{}\",",
+        json_escape(&plan.package_id.replace('_', " "))
+    )?;
+    writeln!(
+        file,
+        "  \"package\": \"{}\",",
+        json_escape(&report.package.display().to_string())
+    )?;
+    if let Some(source_root) = source_root
+    {
+        writeln!(
+            file,
+            "  \"source_root\": \"{}\",",
+            json_escape(&source_root.display().to_string())
+        )?;
+    }
+    writeln!(file, "  \"enabled\": true,")?;
+    writeln!(file, "  \"default_load_order\": 100,")?;
+    if let Some(shape) = report.shape
+    {
+        writeln!(file, "  \"shape\": \"{}\",", shape.as_str())?;
+        writeln!(
+            file,
+            "  \"review\": \"{}\",",
+            if shape.needs_review() {
+                "needs-review"
+            } else {
+                "auto"
+            }
+        )?;
+    }
+    writeln!(file, "  \"install_roots\": [")?;
+    return Ok(());
+}

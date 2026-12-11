@@ -1,0 +1,1 @@
+    const SAMPLE_DISK_AVAILABLE: u64 = 10 * 1024 * 1024;
