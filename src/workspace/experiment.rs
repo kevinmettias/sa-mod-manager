@@ -565,11 +565,9 @@ fn experiment_artifact_value(
         "sha256": artifact.sha256,
     });
     if let Some(context) = &artifact.emulator_context
+        && let Some(object) = value.as_object_mut()
     {
-        value
-            .as_object_mut()
-            .expect("object")
-            .insert("emulator_context".to_string(), serde_json::json!(context));
+        object.insert("emulator_context".to_string(), serde_json::json!(context));
     }
     return value;
 }

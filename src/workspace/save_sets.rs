@@ -1090,7 +1090,16 @@ pub(crate) fn import_save_revision(
             return Err(err);
         }
         staged = Some(staging);
-        staged.as_deref().expect("staging was just created")
+        match staged.as_deref()
+        {
+            Some(path) => path,
+            None =>
+            {
+                return Err(AppError::Usage(
+                    "the save import staging directory was not created".to_string(),
+                ));
+            }
+        }
     }
     else
     {

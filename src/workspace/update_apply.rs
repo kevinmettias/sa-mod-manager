@@ -951,11 +951,21 @@ pub(crate) fn apply_update_plan(
             };
             match plan_download(game_root, item, Some(&download_progress))
             {
-                Ok(path) => {
-                    authorized_sha256 = item
-                        .download.sha256
+                Ok(path) =>
+                {
+                    let Some(sha256) = item
+                        .download
+                        .sha256
                         .clone()
-                        .expect("the plan's digest was checked above");
+                        .filter(|hash| !hash.trim().is_empty())
+                    else
+                    {
+                        return Err(AppError::Usage(format!(
+                            "the plan for `{}` lost its SHA-256 after validation",
+                            item.mod_id
+                        )));
+                    };
+                    authorized_sha256 = sha256;
                     path
                 }
                 Err(err) => {

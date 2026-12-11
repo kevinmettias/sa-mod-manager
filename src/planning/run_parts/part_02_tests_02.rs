@@ -917,7 +917,7 @@
     {
         if let Some(parent) = path.parent()
         {
-            fs::create_dir_all(parent).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+            fs::create_dir_all(parent).expect("the test fixture is created before this assertion reads it");
         }
         let text = format!(
             concat!(
@@ -943,7 +943,7 @@
             json_escape(root.source),
             json_escape(root.target)
         );
-        fs::write(path, text).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        fs::write(path, text).expect("the test fixture is created before this assertion reads it");
     }
 
     fn write_profile_entries(game_root: &Path, entries: &[ProfileModEntry])
@@ -957,7 +957,7 @@
             mods: entries.to_vec(),
             ..Default::default()
         };
-        write_profile_json_file(&profile_path, game_root, &profile).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        write_profile_json_file(&profile_path, game_root, &profile).expect("the test fixture is created before this assertion reads it");
     }
 
     enum TestModState
@@ -997,11 +997,11 @@
             std::process::id(),
             unix_now()
         ));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         // Materialization now requires a real-looking GTA install; give the
         // temp root the executable ensure_gta_install checks for.
-        fs::write(root.join("gta_sa.exe"), b"").expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        fs::write(root.join("gta_sa.exe"), b"").expect("the test fixture is created before this assertion reads it");
         return root;
     }
 

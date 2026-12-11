@@ -537,9 +537,9 @@ Beta = 5
     {
         if let Some(parent) = path.parent()
         {
-            fs::create_dir_all(parent).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+            fs::create_dir_all(parent).expect("the test fixture is created before this assertion reads it");
         }
-        fs::write(path, contents).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        fs::write(path, contents).expect("the test fixture is created before this assertion reads it");
     }
 
     fn content_entry_fixture(target: &str) -> ContentEntry

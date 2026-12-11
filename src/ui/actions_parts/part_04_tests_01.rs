@@ -354,8 +354,8 @@
             std::process::id(),
             unix_now()
         ));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         return root;
     }
 

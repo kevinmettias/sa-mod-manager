@@ -63,9 +63,9 @@
     {
         let game_root = test_root("prepare_unknown_variant");
         let source = game_root.join("sources").join("m");
-        fs::create_dir_all(source.join("payload")).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
-        fs::write(source.join("payload").join("m.txt"), "m").expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
-        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        fs::create_dir_all(source.join("payload")).expect("the test fixture is created before this assertion reads it");
+        fs::write(source.join("payload").join("m.txt"), "m").expect("the test fixture is created before this assertion reads it");
+        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
         let config = game_root
             .join(".sa-mod-manager")
             .join("mods")
@@ -85,7 +85,7 @@
             &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
         );
         set_profile_variant(&game_root, "default", Some("bogus".to_string()))
-            .expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+            .expect("the test fixture is created before this assertion reads it");
 
         let err = prepare_run(
             &game_root,
@@ -101,7 +101,7 @@
         assert!(err.contains("bogus"));
         // Nothing was copied: the variant is rejected before materialization.
         assert!(!game_root.join("modloader").exists());
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -109,9 +109,9 @@
     {
         let game_root = test_root("prepare_report");
         let source = game_root.join("sources").join("m");
-        fs::create_dir_all(source.join("payload")).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
-        fs::write(source.join("payload").join("m.txt"), "m").expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
-        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        fs::create_dir_all(source.join("payload")).expect("the test fixture is created before this assertion reads it");
+        fs::write(source.join("payload").join("m.txt"), "m").expect("the test fixture is created before this assertion reads it");
+        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
         let config = game_root
             .join(".sa-mod-manager")
             .join("mods")
@@ -143,7 +143,7 @@
             "the report names the journal it left in place: {}",
             report.journal
         );
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
     #[test]

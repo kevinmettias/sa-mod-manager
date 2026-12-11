@@ -44,6 +44,62 @@
       "expires": "2027-05-31"
     },
     {
+      "check": "check-error-values",
+      "path": "src/parsing/archive_parts/part_02_tests_01.rs",
+      "reason": "Test-harness file included only under cfg(test); every .expect() is fixture setup whose failure means the test cannot run at all, not a recoverable production failure.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/planning/analysis_parts/part_04_tests_02.rs",
+      "reason": "Test-harness file included only under cfg(test); every .expect() is fixture setup whose failure means the test cannot run at all, not a recoverable production failure.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/planning/content_parts/part_04_tests_01.rs",
+      "reason": "Test-harness file included only under cfg(test); every .expect() is fixture setup whose failure means the test cannot run at all, not a recoverable production failure.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/planning/rollback_parts/part_01_tests_01.rs",
+      "reason": "Test-harness file included only under cfg(test); every .expect() is fixture setup whose failure means the test cannot run at all, not a recoverable production failure.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/planning/run_parts/part_02_tests_02.rs",
+      "reason": "Test-harness file included only under cfg(test); every .expect() is fixture setup whose failure means the test cannot run at all, not a recoverable production failure.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/ui/actions_parts/part_04_tests_01.rs",
+      "reason": "Test-harness file included only under cfg(test); every .expect() is fixture setup whose failure means the test cannot run at all, not a recoverable production failure.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/ui/san_andreas_mod_ui_parts/part_03_tests_01.rs",
+      "reason": "Test-harness file included only under cfg(test); every .expect() is fixture setup whose failure means the test cannot run at all, not a recoverable production failure.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/workspace/preflight_tests_extra.rs",
+      "reason": "Test-harness module declared only under cfg(test); every .expect() is fixture setup whose failure means the test cannot run at all, not a recoverable production failure.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
       "check": "check-field-grouping",
       "path": "src/workspace/cow.rs",
       "message": "ByHandleFileInformation",

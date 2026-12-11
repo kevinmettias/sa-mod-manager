@@ -841,17 +841,14 @@ pub(crate) fn prefer_conflict_copy(
             "profile {profile_name} has no mod `{loser}`"
         )));
     };
-    if !ids.iter().any(|id| id == winner)
+    let moved = ids.remove(loser_index);
+    let Some(winner_index) = ids.iter().position(|id| id == winner)
+    else
     {
         return Err(AppError::Usage(format!(
             "profile {profile_name} has no mod `{winner}`"
         )));
-    }
-    let moved = ids.remove(loser_index);
-    let winner_index = ids
-        .iter()
-        .position(|id| id == winner)
-        .expect("the winner remains after removing a different mod");
+    };
     ids.insert(winner_index + 1, moved);
     set_profile_mod_order_list(game_root, profile_name, &ids)?;
     // Record the choice as a profile rule so a later solve cannot split the

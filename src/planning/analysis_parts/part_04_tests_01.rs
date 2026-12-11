@@ -23,7 +23,7 @@
     fn gta_iv_scripts_folder_is_one_scripts_root()
     {
         let root = test_root("gta_iv_scripts_root");
-        fs::write(root.join("GTAIV.exe"), b"exe").expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
         let package = root.join("script-mod.zip");
         write_zip_package(
             &package,
@@ -34,7 +34,7 @@
         );
 
         let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+            .expect("the test fixture is created before this assertion reads it");
         let scripts = report
             .install_candidates
             .iter()
@@ -47,7 +47,7 @@
             .install_candidates
             .iter()
             .any(|candidate| candidate.source_root == "."));
-        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
 
     #[test]

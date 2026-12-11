@@ -459,15 +459,15 @@
 
     fn write_zip_package(path: &Path, entries: &[(&str, &str)])
     {
-        let file = fs::File::create(path).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        let file = fs::File::create(path).expect("the test fixture is created before this assertion reads it");
         let mut zip = zip::ZipWriter::new(file);
         let options = SimpleFileOptions::default();
         for (name, text) in entries
         {
-            zip.start_file(*name, options).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
-            zip.write_all(text.as_bytes()).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+            zip.start_file(*name, options).expect("the test fixture is created before this assertion reads it");
+            zip.write_all(text.as_bytes()).expect("the test fixture is created before this assertion reads it");
         }
-        zip.finish().expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        zip.finish().expect("the test fixture is created before this assertion reads it");
     }
 
     fn test_root(name: &str) -> PathBuf
@@ -477,8 +477,8 @@
             std::process::id(),
             unix_now()
         ));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         return root;
     }
 

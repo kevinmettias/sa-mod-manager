@@ -223,16 +223,13 @@ pub(crate) fn install_bootstrap(
                 )));
             }
         };
-        undo.push(if backup.is_some()
+        undo.push(match backup.clone()
         {
-            UndoAction::Restore {
+            Some(backup) => UndoAction::Restore {
                 destination: file.destination.clone(),
-                backup: backup.clone().expect("checked above"),
-            }
-        }
-        else
-        {
-            UndoAction::Remove(file.destination.clone())
+                backup,
+            },
+            None => UndoAction::Remove(file.destination.clone()),
         });
         report.actions.push(BootstrapInstallAction {
             destination: destination_text,
