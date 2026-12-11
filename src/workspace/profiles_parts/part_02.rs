@@ -71,6 +71,12 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the profile under judgment is what these name.
+    const SAMPLE_PRIORITY: i32 = 80;
+    const SAMPLE_LOAD_ORDER: i32 = 100;
+    const SAMPLE_DISPLACED_LOAD_ORDER: i32 = 150;
+    const SAMPLE_LEGACY_COUNT: usize = 2;
+
     #[test]
     fn launch_defaults_apply_under_profile_settings()
     {
@@ -166,7 +172,7 @@ mod tests
         crate::workspace::write_modloader_overrides(
             &state,
             "base",
-            &BTreeMap::from([("skygfx".to_string(), 80)]),
+            &BTreeMap::from([("skygfx".to_string(), SAMPLE_PRIORITY)]),
         )
         .expect("write priorities");
         let companions = |profile: &str| {
@@ -178,12 +184,12 @@ mod tests
 
         copy_profile(&game_root, ProfileCopyRequest { source_name: "base", dest_name: "clone" })
             .expect("copy");
-        assert_eq!(companions("clone"), (1, Some(80)), "a copy carries them");
-        assert_eq!(companions("base"), (1, Some(80)), "the source keeps them");
+        assert_eq!(companions("clone"), (1, Some(SAMPLE_PRIORITY)), "a copy carries them");
+        assert_eq!(companions("base"), (1, Some(SAMPLE_PRIORITY)), "the source keeps them");
 
         rename_profile(&game_root, ProfileRenameRequest { old_name: "clone", new_name: "renamed" })
             .expect("rename");
-        assert_eq!(companions("renamed"), (1, Some(80)), "a rename moves them");
+        assert_eq!(companions("renamed"), (1, Some(SAMPLE_PRIORITY)), "a rename moves them");
         assert_eq!(companions("clone"), (0, None), "nothing stays under the old name");
 
         delete_profile(&game_root, "renamed").expect("delete");
@@ -361,7 +367,7 @@ mod tests
             mods: vec![ProfileModEntry {
                 id: "cleo".to_string(),
                 enabled: true,
-                load_order: 150, // literal: allow test fixture value is the specimen under judgment
+                load_order: SAMPLE_DISPLACED_LOAD_ORDER,
                 config: game_root
                     .join(".sa-mod-manager")
                     .join("mods")
@@ -395,7 +401,7 @@ mod tests
         assert_eq!(read.mods.len(), 1);
         assert_eq!(read.mods[0].id, "cleo");
         assert!(read.mods[0].enabled);
-        assert_eq!(read.mods[0].load_order, 150); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(read.mods[0].load_order, SAMPLE_DISPLACED_LOAD_ORDER);
         let over = read.mods[0].root_overrides.get("cleo").expect("the test fixture is created before this assertion reads it");
         assert_eq!(over.enabled, Some(false));
         assert_eq!(over.target.as_deref(), Some("CLEO_custom"));
@@ -454,7 +460,7 @@ mod tests
                 mods: vec![ProfileModEntry {
                     id: "winner".to_string(),
                     enabled: true,
-                    load_order: 100,
+                    load_order: SAMPLE_LOAD_ORDER,
                     config: game_root.join("mods").join("winner").join("mod.json"),
                     root_overrides: BTreeMap::new(),
                 }],
@@ -512,9 +518,9 @@ mod tests
             .extra
             .contains_key("winners"));
 
-        set_profile_folder_priority(&game_root, "p", "Proper Fixes", Some(80)).expect("priority");
+        set_profile_folder_priority(&game_root, "p", "Proper Fixes", Some(SAMPLE_PRIORITY)).expect("priority");
         let overrides = read_modloader_overrides(&state_directory(&game_root), "p");
-        assert_eq!(overrides.get("Proper Fixes"), Some(&80));
+        assert_eq!(overrides.get("Proper Fixes"), Some(&SAMPLE_PRIORITY));
         set_profile_folder_priority(&game_root, "p", "proper fixes", None).expect("clear");
         assert!(read_modloader_overrides(&state_directory(&game_root), "p").is_empty());
         remove_test_profile(&game_root);
@@ -609,7 +615,7 @@ mod tests
             mods: vec![ProfileModEntry {
                 id: "m".to_string(),
                 enabled: true,
-                load_order: 100,
+                load_order: SAMPLE_LOAD_ORDER,
                 config: config.clone(),
                 ..Default::default()
             }],
@@ -663,7 +669,7 @@ mod tests
         let (found, legacy) = profile_files(&profiles).expect("list");
         assert_eq!(found.len(), 1);
         assert!(found[0].ends_with("a.json"));
-        assert_eq!(legacy, 2, "both legacy headers are counted as ignored");
+        assert_eq!(legacy, SAMPLE_LEGACY_COUNT, "both legacy headers are counted as ignored");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
