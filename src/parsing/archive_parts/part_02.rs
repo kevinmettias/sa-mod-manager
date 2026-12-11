@@ -534,5 +534,20 @@ fn collect_files_recursive_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result
 #[cfg(test)]
 mod tests
 {
+/// Fixture values: the archive under judgment is what these name.
+const SAMPLE_READ_LIMIT: usize = 1024;
+const SAMPLE_PAYLOAD_BYTES: usize = 64;
+const SAMPLE_BUDGET_BYTES: u64 = 16;
+const SAMPLE_BUDGET_ENTRIES: usize = 100;
+const SAMPLE_LARGE_BUDGET_BYTES: u64 = 1 << 20;
+const MODE_SYMLINK: u32 = 0o120777;
+const MODE_REGULAR: u32 = 0o100644;
+const MODE_DIRECTORY: u32 = 0o040755;
+const SAMPLE_ZIP_METHOD: u16 = 9;
+const ZIP_LOCAL_HEADER_SIGNATURE: u32 = 0x0403_4b50;
+const ZIP_CENTRAL_HEADER_SIGNATURE: u32 = 0x0201_4b50;
+const ZIP_END_SIGNATURE: u32 = 0x0605_4b50;
+const ZIP_VERSION: u16 = 20;
+
     include!("part_02_tests_01.rs");
 }
