@@ -119,7 +119,8 @@ fn sectioned_identities(text: &str, comments: CommentPolicy) -> BTreeSet<String>
         {
             continue;
         }
-        identities.insert(line_identity(section.as_deref(), trimmed, comments));
+        let line_identity_value = line_identity(section.as_deref(), trimmed, comments);
+        identities.insert(line_identity_value);
     }
     return identities;
 }
@@ -420,9 +421,8 @@ fn pair_key_counts(text: &str) -> BTreeMap<String, usize>
         {
             continue;
         }
-        *counts
-            .entry(pair_key(section.as_deref(), trimmed))
-            .or_insert(0) += 1;
+        let key = pair_key(section.as_deref(), trimmed);
+        *counts.entry(key).or_insert(0) += 1;
     }
     return counts;
 }
@@ -514,10 +514,9 @@ mod tests
         // the first winner/loser line with that token would invent an override.
         let winner = "50 day-a\n50 day-b\n";
         let loser = "50 night-c\n50 night-d\n";
-        let pairs = pair_lines_by_key(
-            &lines_unique_to(winner, loser),
-            &lines_unique_to(loser, winner),
-        );
+        let winner_only = lines_unique_to(winner, loser);
+        let loser_only = lines_unique_to(loser, winner);
+        let pairs = pair_lines_by_key(&winner_only, &loser_only);
         assert_eq!(pairs.len(), SAMPLE_PAIR_COUNT);
         assert!(
             pairs
@@ -535,19 +534,18 @@ mod tests
         let texts = |lines: Vec<LineAt>| -> Vec<String> {
             lines.into_iter().map(|line| line.text).collect()
         };
+        let winner_only = config_lines_unique_to(winner, loser);
         assert_eq!(
-            texts(config_lines_unique_to(winner, loser)),
+            texts(winner_only.clone()),
             vec!["Other=2".to_string()],
             "comment/space-only differences are not overrides"
         );
+        let loser_only = config_lines_unique_to(loser, winner);
         assert_eq!(
-            texts(config_lines_unique_to(loser, winner)),
+            texts(loser_only.clone()),
             vec!["Other=3".to_string()]
         );
-        let pairs = pair_lines_by_key(
-            &config_lines_unique_to(winner, loser),
-            &config_lines_unique_to(loser, winner),
-        );
+        let pairs = pair_lines_by_key(&winner_only, &loser_only);
         assert_eq!(pairs.len(), 1);
         assert_eq!(pairs[0].key, "MAIN/Other");
         assert!(pairs[0].winner.is_some() && pairs[0].loser.is_some());
@@ -566,10 +564,8 @@ mod tests
             "the equal value with another key case is not a difference: {winner_only:?}"
         );
         assert_eq!(winner_only[0].text, "DefaultCameraAngleInTLaD=1");
-        let pairs = pair_lines_by_key(
-            &winner_only,
-            &config_lines_unique_to(loser, winner),
-        );
+        let loser_only = config_lines_unique_to(loser, winner);
+        let pairs = pair_lines_by_key(&winner_only, &loser_only);
         assert_eq!(pairs.len(), 1);
         assert!(
             pairs[0].winner.is_some() && pairs[0].loser.is_some(),
@@ -668,7 +664,9 @@ mod tests
     {
         let winner = "APC 13000.0 4.5\nAVAN 6500.0 3.6\nNEWCAR 1.0\n";
         let loser = "APC 13000.0 2.5\nAVAN 8000.0 3.0\nOLDCAR 9.0\n";
-        let pairs = pair_lines_by_key(&lines_unique_to(winner, loser), &lines_unique_to(loser, winner));
+        let lines_unique_to_value = lines_unique_to(loser, winner);
+        let lines_unique_to_value_2 = lines_unique_to(winner, loser);
+        let pairs = pair_lines_by_key(&lines_unique_to_value_2, &lines_unique_to_value);
         let apc = pairs
             .iter()
             .find(|pair| pair.key == "APC")
@@ -692,10 +690,9 @@ mod tests
     {
         let winner = "format=float32\nenable=yes\n";
         let loser = "format=int16\n";
-        let pairs = pair_lines_by_key(
-            &config_lines_unique_to(winner, loser),
-            &config_lines_unique_to(loser, winner),
-        );
+        let winner_only = config_lines_unique_to(winner, loser);
+        let loser_only = config_lines_unique_to(loser, winner);
+        let pairs = pair_lines_by_key(&winner_only, &loser_only);
         let format = pairs
             .iter()
             .find(|pair| pair.key == "format")
@@ -746,10 +743,9 @@ mod tests
     {
         let winner = "[A]\nkey=1\n[B]\nkey=2\n";
         let loser = "[A]\nkey=3\n[B]\nkey=2\n";
-        let pairs = pair_lines_by_key(
-            &config_lines_unique_to(winner, loser),
-            &config_lines_unique_to(loser, winner),
-        );
+        let winner_only = config_lines_unique_to(winner, loser);
+        let loser_only = config_lines_unique_to(loser, winner);
+        let pairs = pair_lines_by_key(&winner_only, &loser_only);
         let section_pair = pairs
             .iter()
             .find(|pair| pair.key == "A/key")
