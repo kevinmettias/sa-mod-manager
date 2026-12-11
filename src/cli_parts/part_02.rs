@@ -2,8 +2,51 @@
 const LOG_TAIL_LINES: usize = 40;
 use crate::workspace::ProfileRenameRequest;
 
-fn handle_profile_ignore_command(arguments: Vec<String>, ignore: bool) -> Result<(), AppError>
+/// Whether a `profile-*`/`step-*` verb enables or clears its setting.
+#[derive(Clone, Copy)]
+enum Toggle
 {
+    Enable,
+    Disable,
+}
+
+impl Toggle
+{
+    fn enabled(self) -> bool
+    {
+        return matches!(self, Toggle::Enable);
+    }
+
+    fn from_enabled(value: bool) -> Self
+    {
+        return if value { Toggle::Enable } else { Toggle::Disable };
+    }
+}
+
+/// Whether a CLI report is printed for humans or as JSON.
+#[derive(Clone, Copy)]
+enum OutputMode
+{
+    Human,
+    Json,
+}
+
+impl OutputMode
+{
+    fn is_json(self) -> bool
+    {
+        return matches!(self, OutputMode::Json);
+    }
+
+    fn from_json(value: bool) -> Self
+    {
+        return if value { OutputMode::Json } else { OutputMode::Human };
+    }
+}
+
+fn handle_profile_ignore_command(arguments: Vec<String>, toggle: Toggle) -> Result<(), AppError>
+{
+    let ignore = toggle.enabled();
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
     let file = cursor.required("file pattern")?;
@@ -16,8 +59,9 @@ fn handle_profile_ignore_command(arguments: Vec<String>, ignore: bool) -> Result
     );
 }
 
-fn handle_profile_skip_command(arguments: Vec<String>, skip: bool) -> Result<(), AppError>
+fn handle_profile_skip_command(arguments: Vec<String>, toggle: Toggle) -> Result<(), AppError>
 {
+    let skip = toggle.enabled();
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
     let file = cursor.required("file pattern")?;
@@ -80,16 +124,22 @@ fn handle_profile_save_policy_command(arguments: Vec<String>) -> Result<(), AppE
             }
         }
     }
-    return persist_profile_save_policy(&game_root, &safe_name(&profile), &overrides, clear);
+    return persist_profile_save_policy(
+        &game_root,
+        &safe_name(&profile),
+        &overrides,
+        Toggle::from_enabled(clear),
+    );
 }
 
 fn persist_profile_save_policy(
     game_root: &Path,
     profile: &str,
     overrides: &SavePolicyOverrides,
-    clear: bool,
+    clear: Toggle,
 ) -> Result<(), AppError>
 {
+    let clear = clear.enabled();
     let policy = if clear {
         SavePolicyOverrides::default()
     } else {
@@ -103,8 +153,9 @@ fn persist_profile_save_policy(
     return Ok(());
 }
 
-fn handle_profile_winner_command(arguments: Vec<String>, set: bool) -> Result<(), AppError>
+fn handle_profile_winner_command(arguments: Vec<String>, toggle: Toggle) -> Result<(), AppError>
 {
+    let set = toggle.enabled();
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
     let pattern = cursor.required("destination pattern")?;
@@ -122,8 +173,9 @@ fn handle_profile_winner_command(arguments: Vec<String>, set: bool) -> Result<()
     );
 }
 
-fn handle_step_choice_command(arguments: Vec<String>, set: bool) -> Result<(), AppError>
+fn handle_step_choice_command(arguments: Vec<String>, toggle: Toggle) -> Result<(), AppError>
 {
+    let set = toggle.enabled();
     let mut cursor = CliArguments::new(arguments);
     let profile = safe_name(&cursor.required("profile name")?);
     let target = cursor.required("archive::destination target")?;
@@ -1150,8 +1202,8 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
     };
     return match subcommand.as_str()
     {
-        "scan" => foreign_scan_report(&path, json),
-        "state" => foreign_state_report(&path, json),
+        "scan" => foreign_scan_report(&path, OutputMode::from_json(json)),
+        "state" => foreign_state_report(&path, OutputMode::from_json(json)),
         "diff" =>
         {
             let diff = diff_foreign_state(
@@ -1159,7 +1211,7 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
                 game_root.as_deref(),
                 profile.as_deref(),
             )?;
-            foreign_diff_report(&diff, json)
+            foreign_diff_report(&diff, OutputMode::from_json(json))
         }
         "apply" =>
         {
@@ -1196,14 +1248,15 @@ fn foreign_apply_command(request: ForeignApplyRequest) -> Result<(), AppError>
         .profile
         .unwrap_or_else(|| read_active_profile(&game_root));
     let report = activate_profile_from_foreign(&game_root, &profile, &request.path, request.apply)?;
-    return foreign_apply_report(&report, request.json);
+    return foreign_apply_report(&report, OutputMode::from_json(request.json));
 }
 
 fn foreign_apply_report(
     report: &ForeignActivationReport,
-    json: bool,
+    json: OutputMode,
 ) -> Result<(), AppError>
 {
+    let json = json.is_json();
     if json
     {
         let text = serde_json::to_string_pretty(report)
@@ -1239,8 +1292,9 @@ fn foreign_apply_report(
     return Ok(());
 }
 
-fn foreign_scan_report(directory: &Path, json: bool) -> Result<(), AppError>
+fn foreign_scan_report(directory: &Path, json: OutputMode) -> Result<(), AppError>
 {
+    let json = json.is_json();
     let archives = scan_foreign_archives(directory)?;
     if json
     {
@@ -1286,8 +1340,9 @@ fn foreign_scan_report(directory: &Path, json: bool) -> Result<(), AppError>
     return Ok(());
 }
 
-fn foreign_state_report(path: &Path, json: bool) -> Result<(), AppError>
+fn foreign_state_report(path: &Path, json: OutputMode) -> Result<(), AppError>
 {
+    let json = json.is_json();
     let mods = read_installed_ini(path)?;
     if json
     {
@@ -1316,8 +1371,9 @@ fn foreign_state_report(path: &Path, json: bool) -> Result<(), AppError>
 /// How many differing paths the text report shows before summarizing.
 const FOREIGN_DIFF_SAMPLE: usize = 20;
 
-fn foreign_diff_report(diff: &ForeignStateDiff, json: bool) -> Result<(), AppError>
+fn foreign_diff_report(diff: &ForeignStateDiff, json: OutputMode) -> Result<(), AppError>
 {
+    let json = json.is_json();
     if json
     {
         let text = serde_json::to_string_pretty(diff)
