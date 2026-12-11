@@ -1,4 +1,12 @@
-﻿impl SanAndreasModUi
+﻿const GRIP_W: f32 = 18.0;
+const ON_W: f32 = 26.0;
+const PRIO_W: f32 = 52.0;
+const MOVE_W: f32 = 54.0;
+const SUBSYS_W: f32 = 78.0;
+const FLAGS_W: f32 = 170.0;
+const MAX_CHIPS: usize = 4;
+
+impl SanAndreasModUi
 {
     pub(super) fn profile_mod_order_list(
         &mut self,
@@ -105,13 +113,6 @@
         let mut sep_start_edit: Option<String> = None;
         // Fixed column widths so every row lines up as a real table; the name
         // column flexes to fill whatever the centre pane leaves.
-        const GRIP_W: f32 = 18.0;
-        const ON_W: f32 = 26.0;
-        const PRIO_W: f32 = 52.0;
-        const MOVE_W: f32 = 54.0;
-        const SUBSYS_W: f32 = 78.0;
-        const FLAGS_W: f32 = 170.0;
-        const MAX_CHIPS: usize = 4;
         // Reserve for the trailing Remove/⋯ actions, inter-cell spacing, and the
         // scrollbar; underfill (a small gap) rather than overflow the row.
         let name_w = (ui.available_width()
@@ -123,27 +124,7 @@
             - FLAGS_W
             - MOD_ROW_NAME_RESERVED_WIDTH)
             .max(MOD_ROW_NAME_MIN_WIDTH);
-        ui.horizontal(|ui| {
-            table_cell(ui, GRIP_W, |_ui| {});
-            table_cell(ui, ON_W, |ui| {
-                ui.strong("On");
-            });
-            table_cell(ui, PRIO_W, |ui| {
-                ui.strong("#").on_hover_text("Load-order priority");
-            });
-            table_cell(ui, MOVE_W, |_ui| {});
-            table_cell(ui, MOD_THUMBNAIL_W, |_ui| {});
-            table_cell(ui, name_w, |ui| {
-                ui.strong("Mod");
-            });
-            table_cell(ui, SUBSYS_W, |ui| {
-                ui.strong("Subsys").on_hover_text("ModLoader / CLEO / ASI");
-            });
-            table_cell(ui, FLAGS_W, |ui| {
-                ui.strong("Flags");
-            });
-            ui.strong("Actions");
-        });
+        profile_table_header(ui, name_w);
         ui.separator();
         if !reorderable
         {
@@ -160,37 +141,18 @@
                     // Any separators anchored to this display slot render above it.
                     for sep in separators.iter().filter(|sep| sep.position == idx)
                     {
-                        let editing = sep_edit.as_ref().is_some_and(|(id, _)| *id == sep.id);
-                        let mut buf = sep_edit
-                            .as_ref()
-                            .map(|(_, name)| name.clone())
-                            .unwrap_or_default();
-                        let action = separator_header(
+                        let outcome = render_separator_slot(
                             ui,
                             sep,
-                            SeparatorHeaderState {
-                                collapsed: collapsed.contains(&sep.id),
-                                editing,
-                                buf: &mut buf,
-                            },
+                            &collapsed,
+                            &mut sep_edit,
+                            entries_len,
                         );
-                        let edit_state = SeparatorEditState::from_editing(editing);
-                        update_separator_edit_buffer(edit_state, sep_edit.as_mut(), &buf);
-                        match action
-                        {
-                            Some(SeparatorAction::ToggleCollapse) => sep_collapse = Some(sep.id.clone()),
-                            Some(SeparatorAction::StartEdit) => sep_start_edit = Some(sep.id.clone()),
-                            Some(SeparatorAction::Commit) => sep_rename = Some((sep.id.clone(), buf)),
-                            Some(SeparatorAction::Remove) => sep_remove = Some(sep.id.clone()),
-                            Some(SeparatorAction::MoveUp) => {
-                                sep_move = Some((sep.id.clone(), sep.position.saturating_sub(1)));
-                            }
-                            Some(SeparatorAction::MoveDown) => {
-                                sep_move =
-                                    Some((sep.id.clone(), (sep.position + 1).min(entries_len)));
-                            }
-                            None => {}
-                        }
+                        if let Some(value) = outcome.collapse { sep_collapse = Some(value); }
+                        if let Some(value) = outcome.start_edit { sep_start_edit = Some(value); }
+                        if let Some(value) = outcome.rename { sep_rename = Some(value); }
+                        if let Some(value) = outcome.remove { sep_remove = Some(value); }
+                        if let Some(value) = outcome.movement { sep_move = Some(value); }
                     }
                     // Skip rows hidden by the active filter, but keep `idx` tied to
                     // the full list so priority ranks stay truthful.
@@ -613,36 +575,18 @@
                 // Separators positioned at or past the end sit below every mod.
                 for sep in separators.iter().filter(|sep| sep.position >= entries_len)
                 {
-                    let editing = sep_edit.as_ref().is_some_and(|(id, _)| *id == sep.id);
-                    let mut buf = sep_edit
-                        .as_ref()
-                        .map(|(_, name)| name.clone())
-                        .unwrap_or_default();
-                    let action = separator_header(
+                    let outcome = render_separator_slot(
                         ui,
                         sep,
-                        SeparatorHeaderState {
-                            collapsed: collapsed.contains(&sep.id),
-                            editing,
-                            buf: &mut buf,
-                        },
+                        &collapsed,
+                        &mut sep_edit,
+                        entries_len,
                     );
-                    let edit_state = SeparatorEditState::from_editing(editing);
-                        update_separator_edit_buffer(edit_state, sep_edit.as_mut(), &buf);
-                    match action
-                    {
-                        Some(SeparatorAction::ToggleCollapse) => sep_collapse = Some(sep.id.clone()),
-                        Some(SeparatorAction::StartEdit) => sep_start_edit = Some(sep.id.clone()),
-                        Some(SeparatorAction::Commit) => sep_rename = Some((sep.id.clone(), buf)),
-                        Some(SeparatorAction::Remove) => sep_remove = Some(sep.id.clone()),
-                        Some(SeparatorAction::MoveUp) => {
-                            sep_move = Some((sep.id.clone(), sep.position.saturating_sub(1)));
-                        }
-                        Some(SeparatorAction::MoveDown) => {
-                            sep_move = Some((sep.id.clone(), (sep.position + 1).min(entries_len)));
-                        }
-                        None => {}
-                    }
+                    if let Some(value) = outcome.collapse { sep_collapse = Some(value); }
+                        if let Some(value) = outcome.start_edit { sep_start_edit = Some(value); }
+                        if let Some(value) = outcome.rename { sep_rename = Some(value); }
+                        if let Some(value) = outcome.remove { sep_remove = Some(value); }
+                        if let Some(value) = outcome.movement { sep_move = Some(value); }
                 }
                 if let (Some(from), Some(to)) = (drag_from, drop_to)
                 {
@@ -670,4 +614,90 @@
         };
         self.apply_profile_order_list_actions(actions);
     }
+}
+
+fn profile_table_header(ui: &mut egui::Ui, name_w: f32)
+{
+    ui.horizontal(|ui| {
+        table_cell(ui, GRIP_W, |_ui| {});
+        table_cell(ui, ON_W, |ui| {
+            ui.strong("On");
+        });
+        table_cell(ui, PRIO_W, |ui| {
+            ui.strong("#").on_hover_text("Load-order priority");
+        });
+        table_cell(ui, MOVE_W, |_ui| {});
+        table_cell(ui, MOD_THUMBNAIL_W, |_ui| {});
+        table_cell(ui, name_w, |ui| {
+            ui.strong("Mod");
+        });
+        table_cell(ui, SUBSYS_W, |ui| {
+            ui.strong("Subsys").on_hover_text("ModLoader / CLEO / ASI");
+        });
+        table_cell(ui, FLAGS_W, |ui| {
+            ui.strong("Flags");
+        });
+        ui.strong("Actions");
+    });
+}
+
+struct SeparatorOutcome
+{
+    collapse: Option<String>,
+    start_edit: Option<String>,
+    rename: Option<(String, String)>,
+    remove: Option<String>,
+    movement: Option<(String, usize)>,
+}
+
+fn render_separator_slot(
+    ui: &mut egui::Ui,
+    sep: &Separator,
+    collapsed: &BTreeSet<String>,
+    sep_edit: &mut Option<(String, String)>,
+    entries_len: usize,
+) -> SeparatorOutcome
+{
+    let editing = sep_edit.as_ref().is_some_and(|(id, _)| *id == sep.id);
+    let mut buf = sep_edit
+        .as_ref()
+        .map(|(_, name)| name.clone())
+        .unwrap_or_default();
+    let action = separator_header(
+        ui,
+        sep,
+        SeparatorHeaderState {
+            collapsed: collapsed.contains(&sep.id),
+            editing,
+            buf: &mut buf,
+        },
+    );
+    let edit_state = SeparatorEditState::from_editing(editing);
+    update_separator_edit_buffer(edit_state, sep_edit.as_mut(), &buf);
+    let mut outcome = SeparatorOutcome {
+        collapse: None,
+        start_edit: None,
+        rename: None,
+        remove: None,
+        movement: None,
+    };
+    match action
+    {
+        Some(SeparatorAction::ToggleCollapse) => outcome.collapse = Some(sep.id.clone()),
+        Some(SeparatorAction::StartEdit) => outcome.start_edit = Some(sep.id.clone()),
+        Some(SeparatorAction::Commit) => outcome.rename = Some((sep.id.clone(), buf)),
+        Some(SeparatorAction::Remove) => outcome.remove = Some(sep.id.clone()),
+        Some(SeparatorAction::MoveUp) =>
+        {
+            outcome.movement = Some((sep.id.clone(), sep.position.saturating_sub(1)));
+        }
+        Some(SeparatorAction::MoveDown) =>
+        {
+            outcome.movement = Some((sep.id.clone(), (sep.position + 1).min(entries_len)));
+        }
+        None =>
+        {}
+    }
+
+    return outcome;
 }
