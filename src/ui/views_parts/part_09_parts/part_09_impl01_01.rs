@@ -11,7 +11,7 @@ impl SanAndreasModUi
         ui.heading("ModLoader Priority");
         ui.label(
             "Order and compare ModLoader mods for this profile. Higher priority wins file \
-             conflicts; priority 0 disables the mod in ModLoader — its files stay installed and it \
+             conflicts; priority 0 disables the mod in ModLoader â€” its files stay installed and it \
              still shows in the in-game Mod Configuration menu. These override the load-order \
              defaults and are applied automatically when you Play through the manager. Use Apply to \
              also write them into your active ModLoader profile for playing outside the manager.",
@@ -88,7 +88,7 @@ impl SanAndreasModUi
                     if ui
                         .checkbox(&mut enabled, "")
                         .on_hover_text(
-                            "Enabled in ModLoader — uncheck to set priority 0 (disabled, but still \
+                            "Enabled in ModLoader â€” uncheck to set priority 0 (disabled, but still \
                              installed and shown in the in-game menu)",
                         )
                         .changed()

@@ -3,7 +3,7 @@ impl SanAndreasModUi
 {
 
     /// MO2's "overwrite": game-folder files under mod areas that no enabled mod
-    /// provides — installed by hand or left by a tool. Computed on the last
+    /// provides â€” installed by hand or left by a tool. Computed on the last
     /// content scan; the manager never touches these, so they persist across runs.
     fn overwrite_panel(&mut self, ui: &mut egui::Ui)
     {
@@ -16,14 +16,14 @@ impl SanAndreasModUi
         if self.overwrite_files.is_empty()
         {
             ui.label(
-                "No unmanaged files under modloader/ or cleo/ — everything there is provided by an \
+                "No unmanaged files under modloader/ or cleo/ â€” everything there is provided by an \
                  enabled mod or is loader infrastructure.",
             );
             return;
         }
         ui.label(format!(
             "{} file(s) under modloader/ or cleo/ that no enabled mod in this profile provides. \
-             Installed manually or left by a tool — the manager does not touch them.",
+             Installed manually or left by a tool â€” the manager does not touch them.",
             self.overwrite_files.len()
         ));
         egui::ScrollArea::vertical()

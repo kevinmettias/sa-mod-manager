@@ -281,7 +281,13 @@ mod usage_coverage_tests
 
     /// Every top-level command the dispatcher accepts must have a help line, so
     /// a new verb cannot ship undiscoverable.
-    const DISPATCH: &str = include_str!("../part_01.rs");
+    const DISPATCH: &str = concat!(
+        include_str!("../part_01_parts/part_01.rs"),
+        include_str!("../part_01_parts/part_02.rs"),
+        include_str!("../part_01_parts/part_03.rs"),
+        include_str!("../part_01_parts/part_04.rs"),
+        include_str!("../part_01_parts/part_05.rs"),
+    );
     const USAGE: &str = concat!(
         include_str!("../part_03_parts/part_01.rs"),
         include_str!("../part_03_parts/part_02.rs"),

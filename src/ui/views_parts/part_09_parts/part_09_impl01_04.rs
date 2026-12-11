@@ -32,7 +32,7 @@ impl SanAndreasModUi
             }
             else
             {
-                "Write isolation: partial — this environment was built with --hardlink \
+                "Write isolation: partial â€” this environment was built with --hardlink \
                  (shared storage); an in-place write can reach the base install. Rebuild \
                  without --hardlink for a full barrier."
             });

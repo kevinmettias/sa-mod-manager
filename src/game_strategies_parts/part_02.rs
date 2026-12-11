@@ -201,56 +201,71 @@ mod strategy_boundary_tests
     /// collectors, UI wording and tests) are exempt because they are already
     /// inside one game's implementation.
     const STRATEGY_CONSUMERS: &[(&str, &str)] = &[
-        ("workspace/compat.rs", include_str!("../workspace/compat.rs")),
-        ("workspace/preflight.rs", include_str!("../workspace/preflight.rs")),
-        ("workspace/adopt.rs", concat!(
-            include_str!("../workspace/adopt_parts/part_01.rs"),
-            include_str!("../workspace/adopt_parts/part_02.rs"),
-            include_str!("../workspace/adopt_parts/part_03.rs"),
-            include_str!("../workspace/adopt_parts/part_04.rs"),
-        )),
-        ("workspace/bootstrap.rs", concat!(
-            include_str!("../workspace/bootstrap_parts/part_01.rs"),
-            include_str!("../workspace/bootstrap_parts/part_02.rs"),
-        )),
-        ("workspace/load_order.rs", include_str!("../workspace/load_order.rs")),
-        ("parsing/detect.rs", concat!(
-            include_str!("../parsing/detect_parts/part_01.rs"),
-            include_str!("../parsing/detect_parts/part_02.rs"),
-        )),
-        (
-            "planning/run_parts/part_01.rs",
-            include_str!("../planning/run_parts/part_01.rs"),
-        ),
-        ("cli_parts/part_04.rs", concat!(
-            include_str!("../cli_parts/part_04_parts/part_01.rs"),
-            include_str!("../cli_parts/part_04_parts/part_02.rs"),
-            include_str!("../cli_parts/part_04_parts/part_03.rs"),
-            include_str!("../cli_parts/part_04_parts/part_04.rs"),
-        )),
-        (
-            "ui/views_parts/part_02.rs",
-            include_str!("../ui/views_parts/part_02.rs"),
-        ),
-        (
-            "ui/views_parts/part_11_health.rs",
-            include_str!("../ui/views_parts/part_11_health.rs"),
-        ),
-        (
-            "ui/views_parts/part_13_game.rs",
-            include_str!("../ui/views_parts/part_13_game.rs"),
-        ),
-        (
-            "ui/actions_parts/part_05.rs",
-            include_str!("../ui/actions_parts/part_05.rs"),
-        ),
+        ("workspace/compat.rs", "workspace/compat.rs"),
+        ("workspace/preflight.rs", "workspace/preflight.rs"),
+        ("workspace/adopt.rs", "workspace/adopt.rs"),
+        ("workspace/bootstrap.rs", "workspace/bootstrap.rs"),
+        ("workspace/load_order.rs", "workspace/load_order.rs"),
+        ("parsing/detect.rs", "parsing/detect.rs"),
+        ("planning/run_parts/part_01.rs", "planning/run_parts/part_01.rs"),
+        ("cli_parts/part_04.rs", "cli_parts/part_04.rs"),
+        ("ui/views_parts/part_02.rs", "ui/views_parts/part_02.rs"),
+        ("ui/views_parts/part_11_health.rs", "ui/views_parts/part_11_health.rs"),
+        ("ui/views_parts/part_13_game.rs", "ui/views_parts/part_13_game.rs"),
+        ("ui/actions_parts/part_05.rs", "ui/actions_parts/part_05.rs"),
     ];
+
+    /// Read a module's source and every file it pulls in with , so
+    /// the scan follows a module after it is split into parts.
+    fn read_source_tree(root: &std::path::Path, relative: &str) -> String
+    {
+        return read_source_file(&root.join(relative), 0);
+    }
+
+    fn read_source_file(path: &std::path::Path, depth: usize) -> String
+    {
+        if depth > 8
+        {
+            return String::new();
+        }
+        let Ok(text) = std::fs::read_to_string(path)
+        else
+        {
+            return String::new();
+        };
+        let mut combined = String::new();
+        for line in text.lines()
+        {
+            let trimmed = line.trim();
+            if trimmed == "#[cfg(test)]"
+            {
+                break;
+            }
+            combined.push_str(line);
+            combined.push('\n');
+            let Some(rest) = trimmed.strip_prefix("include!(\"")
+            else
+            {
+                continue;
+            };
+            let Some(child_name) = rest.strip_suffix("\");")
+            else
+            {
+                continue;
+            };
+            let directory = path.parent().unwrap_or(std::path::Path::new("."));
+            combined.push_str(&read_source_file(&directory.join(child_name), depth + 1));
+        }
+        return combined;
+    }
 
     #[test]
     fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
     {
-        for (name, source) in STRATEGY_CONSUMERS
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        for (name, relative) in STRATEGY_CONSUMERS
         {
+            let source = read_source_tree(&root, relative);
             let offending: Vec<&str> = source
                 .lines()
                 .filter(|line| line.contains("GameAdapterId::"))

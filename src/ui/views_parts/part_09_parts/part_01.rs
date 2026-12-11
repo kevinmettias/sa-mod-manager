@@ -24,7 +24,7 @@ fn should_show_readme_proposal_panel(ui: &mut egui::Ui, proposal: &ReadmeProposa
         proposal.source_readme, proposal.line_number, proposal.evidence
     );
     ui.group(|ui| {
-        // Header: title, confidence, state — and the action button, so a proposal
+        // Header: title, confidence, state â€” and the action button, so a proposal
         // is one compact row plus its evidence, not a five-line stack.
         ui.horizontal(|ui| {
             ui.strong(readme_proposal_title(proposal));
@@ -41,7 +41,7 @@ fn should_show_readme_proposal_panel(ui: &mut egui::Ui, proposal: &ReadmeProposa
                     .clicked();
             }
         });
-        ui.label(format!("→ {}", proposal.proposed_install));
+        ui.label(format!("â†’ {}", proposal.proposed_install));
         let clipped_evidence = clip_text(&evidence, README_EVIDENCE_CLIP);
         ui.small(clipped_evidence).on_hover_text(format!(
             "{evidence}\nNormalized: {}",
@@ -66,7 +66,7 @@ fn readme_proposal_title(proposal: &ReadmeProposal) -> String
 }
 
 /// Only a `copy` proposal with a concrete source and target maps to an install
-/// root; relationship hints (requires/conflict/…) are informational only.
+/// root; relationship hints (requires/conflict/â€¦) are informational only.
 fn is_readme_proposal_actionable(proposal: &ReadmeProposal) -> bool
 {
     return proposal.action == "copy" && proposal.source.is_some() && proposal.target.is_some();
@@ -88,10 +88,10 @@ fn preset_difference_label(setting: &PresetDifference) -> String
         value_label(setting.overlay.as_ref())
     );
 }
-include!("part_09_impl_01.rs");
-include!("part_09_impl_02.rs");
-include!("part_09_impl_03.rs");
-include!("part_09_impl_04.rs");
-include!("part_09_impl_05.rs");
-include!("part_09_impl_06.rs");
-include!("part_09_impl_07.rs");
+include!("part_09_impl01_01.rs");
+include!("part_09_impl01_02.rs");
+include!("part_09_impl01_03.rs");
+include!("part_09_impl01_04.rs");
+include!("part_09_impl01_05.rs");
+include!("part_09_impl01_06.rs");
+include!("part_09_impl01_07.rs");

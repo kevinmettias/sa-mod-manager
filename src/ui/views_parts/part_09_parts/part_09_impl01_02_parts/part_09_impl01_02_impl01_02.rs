@@ -1,0 +1,151 @@
+impl SanAndreasModUi
+{
+
+    /// Render the isolated-environment status and controls.
+    fn run_panel_environment_section(&mut self, ui: &mut egui::Ui)
+    {
+
+        self.run_panel_launch_options(ui);
+        self.run_panel_vfs(ui);
+        ui.collapsing("Environment (isolated build; verify before play)", |ui| {
+            let profile = self.selected_profile.clone();
+            let build_progress = self
+                .environment_progress
+                .as_ref()
+                .and_then(|slot| slot.lock().ok())
+                .and_then(|guard| guard.clone());
+            let status = self
+                .environment
+                .as_ref()
+                .filter(|(name, _)| name == &profile)
+                .map(|(_, status)| status.clone());
+            let built = status.as_ref().map(|status| status.built).unwrap_or(false);
+            match status.as_ref().filter(|status| status.built)
+            {
+                Some(status) => self.environment_built_panel(ui, status),
+                None =>
+                {
+                    ui.weak(
+                        "No environment built for this profile. Build one to play without \
+                         writing to the Steam folder.",
+                    );
+                }
+            }
+            if let Some(progress) = &build_progress
+            {
+                ui.horizontal(|ui| {
+                    ui.label(format!(
+                        "{}: {} / {} file(s)",
+                        progress.phase, progress.files_done, progress.files_total
+                    ));
+                    if progress.files_total > 0
+                    {
+                        let fraction = (progress.files_done as f32
+                            / progress.files_total as f32)
+                            .clamp(0.0, 1.0);
+                        ui.add(
+                            egui::ProgressBar::new(fraction)
+                            .desired_width(PROGRESS_BAR_WIDE),
+                        );
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                if ui
+                    .button(if built { "Rebuild" } else { "Build" })
+                    .on_hover_text(
+                        "Builds an isolated game root: base files are copied, and large assets \
+                         are block-cloned where the volume supports it; no hardlinks",
+                    )
+                    .clicked()
+                {
+                    self.build_environment_now(ui.ctx());
+                }
+                if ui
+                    .add_enabled(built, egui::Button::new("Verify"))
+                    .on_hover_text("Check the environment against its manifest")
+                    .clicked()
+                {
+                    self.verify_environment_now(ui.ctx());
+                }
+                if ui
+                    .add_enabled(built, egui::Button::new("Launch isolated"))
+                    .on_hover_text(
+                        "Run the environment's own executable. Hardlinked base assets share \
+                         storage with the install, so an in-place write can reach it; use \
+                         --copy for a full barrier",
+                    )
+                    .clicked()
+                {
+                    if !self.request_managed_environment_launch(ui.ctx()) && built
+                    {
+                        self.launch_environment_now();
+                    }
+                }
+                if ui
+                    .add_enabled(built, egui::Button::new("Delete"))
+                    .on_hover_text("Move the environment to the manager trash")
+                    .clicked()
+                {
+                    self.request_delete_environment();
+                }
+            });
+            if let Some(summary) = &self.summaries.environment_verify
+            {
+                ui.monospace(summary);
+            }
+        });
+        ui.checkbox(
+            &mut self.profile_panel.activate,
+            "Activate managed ModLoader profile for this launch",
+        )
+        .on_hover_text(
+            "Writes Profile = SAMM_<profile> into the journaled modloader.ini so a launch that \
+             does not pass -modprof still uses this profile's priorities and IgnoreMods.",
+        );
+        ui.checkbox(
+            &mut self.force_preflight,
+            "Override preflight blockers for this launch (force)",
+        )
+        .on_hover_text(
+            "Materialize even when package review, compatibility rules, library drift or \
+             dependency checks block the run. Each override is recorded in the run journal, \
+             matching `prepare-run --force`.",
+        );
+        let mut check_preflight = false;
+        ui.horizontal(|ui| {
+            check_preflight = ui
+                .button("Check preflight")
+                .on_hover_text("Review package shapes and semantic compatibility before launching")
+                .clicked();
+            if ui
+                .button("Preview changes")
+                .on_hover_text("Count files, sizes and overwritten destinations without writing")
+                .clicked()
+            {
+                self.preview_run_plan();
+            }
+        });
+        if check_preflight
+        {
+            self.check_preflight();
+        }
+        if let Some(summary) = self.summaries.preflight.clone()
+        {
+            if self.preflight_blocked
+            {
+                ui.colored_label(ui.visuals().warn_fg_color, summary);
+            }
+            else
+            {
+                ui.monospace(summary);
+            }
+        }
+        if let Some(summary) = self.summaries.run_plan.clone()
+        {
+            ui.monospace(summary);
+        }
+
+    }
+}
+
