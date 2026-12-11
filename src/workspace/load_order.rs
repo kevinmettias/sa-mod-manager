@@ -686,11 +686,11 @@ fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrderEdges
         );
         if matched.is_empty()
         {
-            let (before, after) = readme_order_pair(context.entry_id, &order.target, entry_loads_after);
+            let oriented = readme_order_pair(context.entry_id, &order.target, entry_loads_after);
             reports.push(ConstraintReport {
                 id: report_id,
-                before,
-                after,
+                before: oriented.before,
+                after: oriented.after,
                 source: LOAD_ORDER_CONSTRAINT_README.to_string(),
                 reason,
                 evidence: order.evidence.clone(),
@@ -700,11 +700,11 @@ fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrderEdges
         }
         for other in &matched
         {
-            let (before, after) = readme_order_pair(context.entry_id, other, entry_loads_after);
+            let oriented = readme_order_pair(context.entry_id, other, entry_loads_after);
             let constraint = LoadOrderConstraint {
                 id: format!("{report_id}:{other}"),
-                before,
-                after,
+                before: oriented.before,
+                after: oriented.after,
                 reason: reason.clone(),
                 evidence: order.evidence.clone(),
                 source: LOAD_ORDER_CONSTRAINT_README.to_string(),
@@ -731,13 +731,13 @@ fn readme_order_direction(kind: &str) -> Option<bool>
     };
 }
 
-fn readme_order_pair(entry_id: &str, other: &str, entry_loads_after: bool) -> (String, String)
+fn readme_order_pair(entry_id: &str, other: &str, entry_loads_after: bool) -> Oriented
 {
     if entry_loads_after
     {
-        return (other.to_string(), entry_id.to_string());
+        return Oriented { before: other.to_string(), after: entry_id.to_string() };
     }
-    return (entry_id.to_string(), other.to_string());
+    return Oriented { before: entry_id.to_string(), after: other.to_string() };
 }
 
 /// Forge/NeoForge `ordering = BEFORE|AFTER` declarations become the same
