@@ -145,8 +145,9 @@ downgrade.
 
 1. Private cross-repository access and CI `XVPE_DEPLOY_KEY` not configured.
 2. The v0 adapter contract is landed but still needs review.
-3. Resolved 2026-12-10: `origin/dev` is a clean pushed
-   `cdee2b3a8cc3016308ac772bdf413cadd417f79e`; pin that SHA.
+3. Resolved 2026-12-10: pin the clean pushed contract commit
+   `cdee2b3a8cc3016308ac772bdf413cadd417f79e`; later doc-only commits do not
+   change the contract.
 4. Canonical subprocess lacks no-window/raw-streaming surfaces.
 5. Canonical record-log is append-only; state journals must not be converted.
 6. The now-unreferenced `crates/sa-mod-manager-subprocess-execution` directory

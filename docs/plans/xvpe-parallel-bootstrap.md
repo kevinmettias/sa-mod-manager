@@ -26,9 +26,9 @@ or dependency edge exists yet.
 
 ## Current gate evidence (measured 2026-12-10)
 
-- XVPE `origin/dev` is `cdee2b3a8cc3016308ac772bdf413cadd417f79e`, a clean
-  pushed commit. The former local-ahead state is resolved and this SHA is a pin
-  candidate.
+- The XVPE pin candidate is
+  `cdee2b3a8cc3016308ac772bdf413cadd417f79e`, the clean pushed contract commit.
+  Later doc-only commits do not change the contract; `origin/dev` contains it.
 - XVPE now has the first `xvpe-game-adapter` contract crate and its
   conformance suite, alongside the generic `xvpe-file-system`,
   `xvpe-record-log` and `xvpe-content-identity` contracts.
