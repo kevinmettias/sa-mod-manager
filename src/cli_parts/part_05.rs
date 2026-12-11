@@ -591,6 +591,86 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+/// Report emulator profiles and detected cores.
+fn print_emulator_status(game_root: &Path, json: bool) -> Result<(), AppError>
+{
+    let profiles = read_emulator_profiles(&state_directory(game_root));
+    let detected = detect_emulators();
+    if json
+    {
+        print_json_report(&serde_json::json!({
+            "profiles": profiles,
+            "detected": detected,
+        }))?;
+    }
+    else
+    {
+        if profiles.is_empty()
+        {
+            println!("emulator profiles: none registered");
+        }
+        for profile in profiles
+        {
+            println!(
+                "{}  core={} executable={}{}",
+                profile.id,
+                profile.core_id,
+                profile.executable,
+                if profile.passes_state() { " (passes {state})" } else { "" }
+            );
+        }
+        if detected.is_empty()
+        {
+            println!("detected emulators: none in common paths");
+        }
+        for candidate in detected
+        {
+            println!(
+                "detected: {} {} ({})",
+                candidate.core_id, candidate.executable, candidate.source
+            );
+        }
+    }
+    Ok(())
+
+}
+
+/// Validate a state and launch its registered emulator.
+fn launch_emulator_command(game_root: &Path, json: bool, state: Option<PathBuf>, profile: Option<String>, dry_run: bool) -> Result<(), AppError>
+{
+    let state =
+        state.ok_or_else(|| usage_error("emulator launch needs a state path"))?;
+    let report =
+        launch_emulator_state(game_root, &state, profile.as_deref(), DryRun::from_dry_run(dry_run))?;
+    if json
+    {
+        print_json_report(&report)?;
+    }
+    else
+    {
+        println!("emulator: {}", report.executable);
+        println!("profile : {}", report.profile);
+        println!("core    : {}", report.core_id);
+        println!("state   : {}", report.state);
+        println!("sha256  : {}", report.state_sha256);
+        println!("state loaded: {}", report.state_loaded);
+        if let Some(pid) = report.pid
+        {
+            println!("pid     : {pid}");
+        }
+        if let Some(session) = report.session.as_deref()
+        {
+            println!("session : {session}");
+        }
+        for note in report.notes
+        {
+            println!("note: {note}");
+        }
+    }
+    Ok(())
+
+}
+
 fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -662,47 +742,8 @@ fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return match subcommand.as_str()
     {
-        "status" =>
-        {
-            let profiles = read_emulator_profiles(&state_directory(&game_root));
-            let detected = detect_emulators();
-            if json
-            {
-                print_json_report(&serde_json::json!({
-                    "profiles": profiles,
-                    "detected": detected,
-                }))?;
-            }
-            else
-            {
-                if profiles.is_empty()
-                {
-                    println!("emulator profiles: none registered");
-                }
-                for profile in profiles
-                {
-                    println!(
-                        "{}  core={} executable={}{}",
-                        profile.id,
-                        profile.core_id,
-                        profile.executable,
-                        if profile.passes_state() { " (passes {state})" } else { "" }
-                    );
-                }
-                if detected.is_empty()
-                {
-                    println!("detected emulators: none in common paths");
-                }
-                for candidate in detected
-                {
-                    println!(
-                        "detected: {} {} ({})",
-                        candidate.core_id, candidate.executable, candidate.source
-                    );
-                }
-            }
-            Ok(())
-        }
+        "status" => print_emulator_status(&game_root, json),
+
         "register" =>
         {
             let profile = register_emulator(
@@ -730,39 +771,8 @@ fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             Ok(())
         }
-        "launch" =>
-        {
-            let state =
-                state.ok_or_else(|| usage_error("emulator launch needs a state path"))?;
-            let report =
-                launch_emulator_state(&game_root, &state, profile.as_deref(), DryRun::from_dry_run(dry_run))?;
-            if json
-            {
-                print_json_report(&report)?;
-            }
-            else
-            {
-                println!("emulator: {}", report.executable);
-                println!("profile : {}", report.profile);
-                println!("core    : {}", report.core_id);
-                println!("state   : {}", report.state);
-                println!("sha256  : {}", report.state_sha256);
-                println!("state loaded: {}", report.state_loaded);
-                if let Some(pid) = report.pid
-                {
-                    println!("pid     : {pid}");
-                }
-                if let Some(session) = report.session.as_deref()
-                {
-                    println!("session : {session}");
-                }
-                for note in report.notes
-                {
-                    println!("note: {note}");
-                }
-            }
-            Ok(())
-        }
+        "launch" => launch_emulator_command(&game_root, json, state, profile, dry_run),
+
         other =>
         {
             Err(usage_error(&format!(
@@ -932,6 +942,170 @@ fn print_vortex_import(report: &VortexImportReport, suffix: &str)
     }
 }
 
+/// A `mod display backfill` invocation.
+struct DisplayBackfillRequest<'a>
+{
+    game_root: &'a Path,
+    json: bool,
+    network: bool,
+}
+
+/// A `mod display show` invocation.
+struct DisplayShowRequest<'a>
+{
+    game_root: &'a Path,
+    json: bool,
+    id: Option<String>,
+}
+
+/// A `mod display set` invocation.
+struct DisplaySetRequest<'a>
+{
+    game_root: &'a Path,
+    json: bool,
+    id: Option<String>,
+    name: Option<String>,
+    author: Option<String>,
+    summary: Option<String>,
+    description: Option<String>,
+    thumbnail: Option<String>,
+    clear: bool,
+}
+
+/// Write manual display overrides for one mod.
+fn set_mod_display(request: DisplaySetRequest<'_>) -> Result<(), AppError>
+{
+    let game_root = request.game_root;
+    let json = request.json;
+    let id = request.id;
+    let name = request.name;
+    let author = request.author;
+    let summary = request.summary;
+    let description = request.description;
+    let thumbnail = request.thumbnail;
+    let clear = request.clear;
+    let id = id.ok_or_else(|| usage_error("mod display set needs a mod id"))?;
+    set_mod_display_override(
+        game_root,
+        &id,
+        ModDisplayOverride {
+            display_name: name.as_deref(),
+            author: author.as_deref(),
+            summary: summary.as_deref(),
+            description: description.as_deref(),
+            thumbnail: thumbnail.as_deref(),
+            clear,
+        },
+    )?;
+    if json
+    {
+        print_json_report(&serde_json::json!({
+            "mod": id,
+            "updated": true,
+            "cleared": clear,
+        }))?;
+    }
+    else
+    {
+        println!("display metadata updated for {id}");
+    }
+    Ok(())
+
+}
+
+/// Print one mod's effective display fields.
+fn show_mod_display(request: DisplayShowRequest<'_>) -> Result<(), AppError>
+{
+    let game_root = request.game_root;
+    let json = request.json;
+    let id = request.id;
+    let id = id.ok_or_else(|| usage_error("mod display show needs a mod id"))?;
+    let state_root = state_directory(game_root);
+    let config_path = state_root.join("mods").join(&id).join("mod.json");
+    let config = read_mod_config_json(&config_path)?;
+    let records = read_display_meta(&state_root);
+    let meta = read_mod_meta(&state_root);
+    let display =
+        effective_display(&state_root, &config, records.get(&id), meta.get(&id));
+    if json
+    {
+        print_json_report(&display)?;
+    }
+    else
+    {
+        println!("{}  [{}]", display.title, id);
+        if let Some(author) = display.author.as_deref()
+        {
+            println!("author: {author}");
+        }
+        if let Some(version) = display.version.as_deref()
+        {
+            println!("version: {version}");
+        }
+        if let Some(page) = display.page_url.as_deref()
+        {
+            println!("page: {page}");
+        }
+        if let Some(summary) = display.summary.as_deref()
+        {
+            println!("summary: {summary}");
+        }
+        if let Some(description) = display.description.as_deref()
+        {
+            println!();
+            println!("{description}");
+        }
+        if let Some(thumbnail) = display.thumbnail_path.as_deref()
+        {
+            println!();
+            println!("thumbnail: {}", thumbnail.display());
+        }
+    }
+    Ok(())
+
+}
+
+/// Update every mod's display record from local package/readme metadata,
+/// optionally refreshing hosted metadata for confirmed sources.
+fn backfill_mod_display(request: DisplayBackfillRequest<'_>) -> Result<(), AppError>
+{
+    let game_root = request.game_root;
+    let json = request.json;
+    let network = request.network;
+    let report = backfill_display_metadata(game_root)?;
+    if network
+    {
+        let _ = refresh_display_metadata(
+            game_root,
+            None,
+            DisplayRefreshOptions {
+                network: true,
+                require_confirmed: false,
+                force: false,
+            },
+        );
+    }
+    if json
+    {
+        print_json_report(&report)?;
+    }
+    else
+    {
+        println!(
+            "display metadata: {} updated, {} pruned, {} error(s)",
+            report.updated,
+            report.skipped,
+            report.errors.len()
+        );
+        for error in report.errors
+        {
+            println!("  error: {error}");
+        }
+    }
+    Ok(())
+
+}
+
 fn handle_mod_display_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -999,115 +1173,30 @@ fn handle_mod_display_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return match subcommand.as_str()
     {
-        "backfill" =>
-        {
-            let report = backfill_display_metadata(&game_root)?;
-            if network
-            {
-                let _ = refresh_display_metadata(
-                    &game_root,
-                    None,
-                    DisplayRefreshOptions {
-                        network: true,
-                        require_confirmed: false,
-                        force: false,
-                    },
-                );
-            }
-            if json
-            {
-                print_json_report(&report)?;
-            }
-            else
-            {
-                println!(
-                    "display metadata: {} updated, {} pruned, {} error(s)",
-                    report.updated,
-                    report.skipped,
-                    report.errors.len()
-                );
-                for error in report.errors
-                {
-                    println!("  error: {error}");
-                }
-            }
-            Ok(())
-        }
-        "show" =>
-        {
-            let id = id.ok_or_else(|| usage_error("mod display show needs a mod id"))?;
-            let state_root = state_directory(&game_root);
-            let config_path = state_root.join("mods").join(&id).join("mod.json");
-            let config = read_mod_config_json(&config_path)?;
-            let records = read_display_meta(&state_root);
-            let meta = read_mod_meta(&state_root);
-            let display =
-                effective_display(&state_root, &config, records.get(&id), meta.get(&id));
-            if json
-            {
-                print_json_report(&display)?;
-            }
-            else
-            {
-                println!("{}  [{}]", display.title, id);
-                if let Some(author) = display.author.as_deref()
-                {
-                    println!("author: {author}");
-                }
-                if let Some(version) = display.version.as_deref()
-                {
-                    println!("version: {version}");
-                }
-                if let Some(page) = display.page_url.as_deref()
-                {
-                    println!("page: {page}");
-                }
-                if let Some(summary) = display.summary.as_deref()
-                {
-                    println!("summary: {summary}");
-                }
-                if let Some(description) = display.description.as_deref()
-                {
-                    println!();
-                    println!("{description}");
-                }
-                if let Some(thumbnail) = display.thumbnail_path.as_deref()
-                {
-                    println!();
-                    println!("thumbnail: {}", thumbnail.display());
-                }
-            }
-            Ok(())
-        }
-        "set" =>
-        {
-            let id = id.ok_or_else(|| usage_error("mod display set needs a mod id"))?;
-            set_mod_display_override(
-                &game_root,
-                &id,
-                ModDisplayOverride {
-                    display_name: name.as_deref(),
-                    author: author.as_deref(),
-                    summary: summary.as_deref(),
-                    description: description.as_deref(),
-                    thumbnail: thumbnail.as_deref(),
-                    clear,
-                },
-            )?;
-            if json
-            {
-                print_json_report(&serde_json::json!({
-                    "mod": id,
-                    "updated": true,
-                    "cleared": clear,
-                }))?;
-            }
-            else
-            {
-                println!("display metadata updated for {id}");
-            }
-            Ok(())
-        }
+        "backfill" => backfill_mod_display(DisplayBackfillRequest {
+            game_root: &game_root,
+            json,
+            network,
+        }),
+
+        "show" => show_mod_display(DisplayShowRequest {
+            game_root: &game_root,
+            json,
+            id,
+        }),
+
+        "set" => set_mod_display(DisplaySetRequest {
+            game_root: &game_root,
+            json,
+            id,
+            name,
+            author,
+            summary,
+            description,
+            thumbnail,
+            clear,
+        }),
+
         other =>
         {
             Err(usage_error(&format!(
@@ -2311,6 +2400,107 @@ fn handle_save_artifact_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+/// Report the runtime bridge's handshake state.
+fn save_runtime_status(game_root: &Path, json: bool, profile: &str, positional: &[String]) -> Result<(), AppError>
+{
+    if !positional.is_empty()
+    {
+        return Err(usage_error("saves runtime status takes no positional argument"));
+    }
+    let status = runtime_bridge_status(game_root, Some(profile));
+    if json
+    {
+        print_json_report(&status)?;
+        return Ok(());
+    }
+    println!("bridge: {}", status.path);
+    println!(
+        "present: {}; valid: {}; alive: {}; stale: {}; active: {}",
+        status.present, status.valid, status.alive, status.stale, status.active
+    );
+    if let Some(adapter) = &status.adapter
+    {
+        println!(
+            "adapter: {adapter}; pid: {}; heartbeat age: {}",
+            status.pid.map(|pid| pid.to_string()).unwrap_or_else(|| "?".to_string()),
+            status
+                .heartbeat_age_secs
+                .map(|age| format!("{age}s"))
+                .unwrap_or_else(|| "?".to_string())
+        );
+    }
+    if !status.capabilities.is_empty()
+    {
+        println!("capabilities: {}", status.capabilities.join(", "));
+    }
+    for note in &status.notes
+    {
+        println!("  {note}");
+    }
+    Ok(())
+
+}
+
+/// Ask the running game's bridge to capture its runtime state.
+fn save_runtime_request(game_root: &Path, json: bool, profile: &str, reason: &str, make_active: bool, positional: &[String]) -> Result<(), AppError>
+{
+    if positional.len() != 1
+    {
+        return Err(usage_error(
+            "saves runtime request needs one save-set name",
+        ));
+    }
+    let report = request_runtime_capture(RuntimeCaptureSpec {
+        game_root,
+        profile,
+        save_set: &positional[0],
+        reason,
+        make_active,
+    })?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!("runtime capture request: {}", report.request.id);
+    println!("request file: {}", report.path);
+    println!("staging directory: {}", report.request.artifact_root);
+    println!(
+        "the bridge must write its response to the runtime responses directory"
+    );
+    Ok(())
+
+}
+
+/// Ingest the bridge's response as a save-set revision.
+fn save_runtime_ingest(game_root: &Path, json: bool, positional: &[String]) -> Result<(), AppError>
+{
+    if positional.len() != 1
+    {
+        return Err(usage_error("saves runtime ingest needs one request id"));
+    }
+    let report = ingest_runtime_response(game_root, &positional[0])?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "ingested runtime capture {} as revision {}{}",
+        report.request_id,
+        report.revision,
+        if report.made_active { " (active)" } else { "" }
+    );
+    println!(
+        "artifact: {} ({}); format: {}",
+        report.artifact_root,
+        report.sha256,
+        report.format.as_deref().unwrap_or("unspecified")
+    );
+    Ok(())
+
+}
+
 fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -2359,95 +2549,12 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     match subcommand.as_str()
     {
-        "status" => {
-            if !positional.is_empty()
-            {
-                return Err(usage_error("saves runtime status takes no positional argument"));
-            }
-            let status = runtime_bridge_status(&game_root, Some(&profile));
-            if json
-            {
-                print_json_report(&status)?;
-                return Ok(());
-            }
-            println!("bridge: {}", status.path);
-            println!(
-                "present: {}; valid: {}; alive: {}; stale: {}; active: {}",
-                status.present, status.valid, status.alive, status.stale, status.active
-            );
-            if let Some(adapter) = &status.adapter
-            {
-                println!(
-                    "adapter: {adapter}; pid: {}; heartbeat age: {}",
-                    status.pid.map(|pid| pid.to_string()).unwrap_or_else(|| "?".to_string()),
-                    status
-                        .heartbeat_age_secs
-                        .map(|age| format!("{age}s"))
-                        .unwrap_or_else(|| "?".to_string())
-                );
-            }
-            if !status.capabilities.is_empty()
-            {
-                println!("capabilities: {}", status.capabilities.join(", "));
-            }
-            for note in &status.notes
-            {
-                println!("  {note}");
-            }
-            Ok(())
-        }
-        "request" => {
-            if positional.len() != 1
-            {
-                return Err(usage_error(
-                    "saves runtime request needs one save-set name",
-                ));
-            }
-            let report = request_runtime_capture(RuntimeCaptureSpec {
-                game_root: &game_root,
-                profile: &profile,
-                save_set: &positional[0],
-                reason: &reason,
-                make_active,
-            })?;
-            if json
-            {
-                print_json_report(&report)?;
-                return Ok(());
-            }
-            println!("runtime capture request: {}", report.request.id);
-            println!("request file: {}", report.path);
-            println!("staging directory: {}", report.request.artifact_root);
-            println!(
-                "the bridge must write its response to the runtime responses directory"
-            );
-            Ok(())
-        }
-        "ingest" => {
-            if positional.len() != 1
-            {
-                return Err(usage_error("saves runtime ingest needs one request id"));
-            }
-            let report = ingest_runtime_response(&game_root, &positional[0])?;
-            if json
-            {
-                print_json_report(&report)?;
-                return Ok(());
-            }
-            println!(
-                "ingested runtime capture {} as revision {}{}",
-                report.request_id,
-                report.revision,
-                if report.made_active { " (active)" } else { "" }
-            );
-            println!(
-                "artifact: {} ({}); format: {}",
-                report.artifact_root,
-                report.sha256,
-                report.format.as_deref().unwrap_or("unspecified")
-            );
-            Ok(())
-        }
+        "status" => save_runtime_status(&game_root, json, &profile, &positional),
+
+        "request" => save_runtime_request(&game_root, json, &profile, &reason, make_active, &positional),
+
+        "ingest" => save_runtime_ingest(&game_root, json, &positional),
+
         other =>
         {
             Err(usage_error(&format!(
