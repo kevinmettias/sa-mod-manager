@@ -2,23 +2,26 @@
 
 /// The option selection a previously stored plan recorded, so a dry run or
 /// re-import reproduces the same roots without re-passing `--include`.
+/// `mod_id` is the id the import writes (an `--as` id when given): an update
+/// archive is named for its release, not for the mod it updates, so looking
+/// the selection up by the archive's own name would drop the user's options.
 pub(crate) fn apply_stored_includes(
     includes: &mut BTreeSet<String>,
     game_root: &Path,
-    package: &Path,
+    mod_id: &str,
 )
 {
     if includes.is_empty()
     {
-        *includes = stored_included_options(game_root, package);
+        *includes = stored_included_options(game_root, mod_id);
     }
 }
 
-fn stored_included_options(game_root: &Path, package: &Path) -> BTreeSet<String>
+fn stored_included_options(game_root: &Path, mod_id: &str) -> BTreeSet<String>
 {
     let path = state_directory(game_root)
         .join("mods")
-        .join(package_id(package))
+        .join(mod_id)
         .join("mod.json");
     let Ok(config) = read_mod_config_json(&path) else
     {
@@ -1438,10 +1441,10 @@ mod tests
         )
         .expect("write fixture");
         let mut includes = BTreeSet::new();
-        apply_stored_includes(&mut includes, &root, &package);
+        apply_stored_includes(&mut includes, &root, &package_id(&package));
         assert_eq!(includes, BTreeSet::from(["en".to_string()]));
         let mut chosen = BTreeSet::from(["Optionals/HD".to_string()]);
-        apply_stored_includes(&mut chosen, &root, &package);
+        apply_stored_includes(&mut chosen, &root, &package_id(&package));
         assert_eq!(chosen, BTreeSet::from(["Optionals/HD".to_string()]));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
