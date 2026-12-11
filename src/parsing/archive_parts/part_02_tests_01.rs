@@ -78,6 +78,37 @@
     }
 
     #[test]
+    fn a_7z_entry_named_like_a_switch_is_still_read()
+    {
+        // 7-Zip parses any argument starting with `-` as a switch. A root
+        // readme named `-=README=-.txt` failed as "unsupported switch", and
+        // with stderr discarded the readme was silently ignored.
+        let Some(seven_zip) = crate::reporting::find_seven_zip() else {
+            return;
+        };
+        let root = test_root("seven_zip_dash_entry");
+        let content = root.join("content");
+        fs::create_dir_all(&content).expect("create fixture");
+        fs::write(content.join("-=README=-.txt"), "Install with Mod Loader.").expect("write fixture");
+        let package = root.join("package.7z");
+        let status = std::process::Command::new(&seven_zip)
+            .current_dir(&content)
+            .args(["a", "-t7z", "--"])
+            .arg(&package)
+            .arg("-=README=-.txt")
+            .stdout(std::process::Stdio::null())
+            .status()
+            .expect("run 7-Zip");
+        assert!(status.success(), "build the fixture archive");
+
+        let readme = read_package_text_file(&package, "-=README=-.txt", 1024)
+            .expect("read")
+            .expect("a dash-named entry is read, not parsed as a switch");
+        assert!(readme.contains("Mod Loader"));
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn extraction_enforces_total_byte_budget()
     {
         let root = test_root("zip_byte_budget");

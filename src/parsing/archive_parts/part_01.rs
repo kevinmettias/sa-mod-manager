@@ -122,6 +122,9 @@ pub(crate) fn extract_archive_entry_to_file(
         .arg("e")
         .arg("-so")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
+        // `--` ends switch parsing: an archive or entry named `-=README=-.txt`
+        // is a name, not an unsupported switch.
+        .arg("--")
         .arg(package)
         .arg(entry_path)
         .spawn()?;
@@ -348,6 +351,7 @@ fn extract_with_seven_zip(
         .arg("-y")
         .arg(format!("-o{}", target.display()))
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
+        .arg("--")
         .arg(package)
         .output()?;
     if !output.status.success()
@@ -499,6 +503,7 @@ fn seven_zip_preflight(
         .arg("-slt")
         .arg("-sccUTF-8")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
+        .arg("--")
         .arg(package)
         .spawn()?;
 

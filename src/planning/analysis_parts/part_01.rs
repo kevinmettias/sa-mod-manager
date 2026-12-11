@@ -301,6 +301,7 @@ fn stream_archive_listing(
         .arg("-slt")
         .arg("-sccUTF-8")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
+        .arg("--")
         .arg(package)
         .spawn()?;
     if let Some(stdout) = child.stdout.take()

@@ -412,6 +412,8 @@ fn read_external_archive_bytes_file(
         .arg("e")
         .arg("-so")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
+        // `--` ends switch parsing: `-=README=-.txt` is a name, not a switch.
+        .arg("--")
         .arg(package)
         .arg(entry_path)
         .stderr_null()
