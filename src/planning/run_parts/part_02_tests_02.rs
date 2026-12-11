@@ -418,6 +418,52 @@
         remove_directory_if_exists(&game_root).expect("remove fixture");
     }
 
+    #[test]
+    fn a_run_repeated_within_one_second_still_restores_the_original()
+    {
+        // prepare -> cleanup -> prepare can happen within one second from a
+        // script or a host. The second run must journal its own backup of
+        // the original rather than inherit the first run's transaction.
+        let game_root = test_root("run_same_second");
+        let source = game_root.join("sources").join("m");
+        fs::create_dir_all(source.join("payload")).expect("create fixture");
+        fs::write(source.join("payload").join("a.txt"), b"modded").expect("write fixture");
+        let destination = game_root.join("modloader").join("m");
+        fs::create_dir_all(&destination).expect("create fixture");
+        fs::write(destination.join("a.txt"), b"original").expect("write fixture");
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        write_test_mod_config(
+            &config,
+            "m",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/m",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+        );
+
+        let first = materialize_profile_for_run(&game_root, "default").expect("first run");
+        crate::planning::rollback_journal(&first, &game_root).expect("clean up the first run");
+        let second = materialize_profile_for_run(&game_root, "default").expect("second run");
+        assert_ne!(first, second, "each run has its own journal");
+        assert_eq!(fs::read(destination.join("a.txt")).expect("read"), b"modded");
+        crate::planning::rollback_journal(&second, &game_root).expect("clean up the second run");
+        assert_eq!(
+            fs::read(destination.join("a.txt")).expect("read restored"),
+            b"original",
+            "cleanup of the second run restores the original"
+        );
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
     struct TestModConfigRoot<'a>
     {
         source: &'a str,

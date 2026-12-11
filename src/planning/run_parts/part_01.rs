@@ -11,6 +11,7 @@ use super::copy_journal::{
     apply_generated_file_with_journal, sync_journal,
 };
 use super::rollback::rollback_journal;
+use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
 
 /// How `prepare-run` should behave. Materializing without launching is the
 /// default: the user launches the game from Steam or the manager UI, then
@@ -332,7 +333,7 @@ fn materialize_profile_for_run_inner(
     ensure_state(game_root)?;
     let profile = read_enabled_profile(game_root, profile_name)?;
     let run_state = create_run_state(game_root, profile_name)?;
-    let mut journal = fs::File::create(&run_state.journal_path)?;
+    let mut journal = create_claimed_journal(&run_state.journal_path)?;
     write_run_journal_header(&mut journal, RunJournalHeader { txid: &run_state.txid, profile_name })?;
     // Record what this profile contained so a later run can be diffed against it.
     match profile_manifest_hash(game_root, profile_name)
@@ -533,12 +534,11 @@ fn validate_profile_mods(profile: &ProfileJson) -> Result<(), AppError>
 
 fn create_run_state(game_root: &Path, profile_name: &str) -> Result<RunApplyState, AppError>
 {
-    let txid = format!("run-{}-{}", safe_name(profile_name), unix_now());
-    let journal_path = state_directory(game_root)
-        .join("journals")
-        .join(format!("{txid}.journal"));
-    let backup_root = state_directory(game_root).join("backups").join(&txid);
-    fs::create_dir_all(&backup_root)?;
+    let ClaimedTransaction {
+        txid,
+        journal_path,
+        backup_root,
+    } = claim_transaction(game_root, &format!("run-{}", safe_name(profile_name)))?;
     return Ok(RunApplyState {
         txid,
         journal_path,

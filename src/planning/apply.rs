@@ -3,6 +3,7 @@
 use super::copy_journal::{apply_copy_tree_with_journal, sync_journal};
 use super::install_lock::{acquire_install_lock, release_install_lock};
 use super::rollback::rollback_journal;
+use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
 
 /// Apply an install plan, recording any forced preflight overrides in the
 /// install journal so a review bypass is auditable after the fact.
@@ -39,12 +40,11 @@ pub(crate) fn apply_install_plan_with_overrides(
 fn create_install_state(package: &Path, plan: &InstallPlan) -> Result<InstallApplyState, AppError>
 {
     ensure_state(&plan.game_root)?;
-    let txid = format!("{}-{}", plan.package_id, unix_now());
-    let journal_path = state_directory(&plan.game_root)
-        .join("journals")
-        .join(format!("{txid}.journal"));
-    let backup_root = state_directory(&plan.game_root).join("backups").join(&txid);
-    fs::create_dir_all(&backup_root)?;
+    let ClaimedTransaction {
+        txid,
+        journal_path,
+        backup_root,
+    } = claim_transaction(&plan.game_root, &plan.package_id)?;
     let staging_root = staging_root_for_install(package, plan)?;
     return Ok(InstallApplyState {
         txid,
@@ -71,7 +71,7 @@ fn apply_locked_install(
 ) -> Result<(), AppError>
 {
     let mut journal =
-        fs::File::create(&install_state.journal_path).context("create install journal")?;
+        create_claimed_journal(&install_state.journal_path).context("create install journal")?;
     write_install_journal_header(&mut journal, package, plan, &install_state.txid)?;
     for reason in preflight_overrides
     {

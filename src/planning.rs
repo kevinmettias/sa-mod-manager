@@ -20,6 +20,7 @@ mod rollback;
 mod run;
 mod run_lock;
 mod run_outcome;
+mod transaction_claim;
 
 pub(crate) use analysis::{
     AnalyzeOptions, analyze_package, analyze_package_with_options, detected_option_sources,
