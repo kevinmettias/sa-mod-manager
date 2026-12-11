@@ -19,8 +19,11 @@ pub(super) fn load_ui_state(
 {
     ensure_state(game_root)?;
     let profiles = list_profile_names(game_root)?;
+    let active_profile = read_active_profile(game_root);
     let profile_name = if profiles.iter().any(|name| name == selected_profile_name) {
         selected_profile_name
+    } else if profiles.iter().any(|name| name == &active_profile) {
+        active_profile.as_str()
     } else {
         profiles.first().map(String::as_str).unwrap_or("default")
     };

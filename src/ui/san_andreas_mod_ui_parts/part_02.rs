@@ -282,11 +282,19 @@ impl SanAndreasModUi
             .iter()
             .any(|name| name == &self.selected_profile)
         {
-            self.selected_profile = state
-                .profiles
-                .first()
-                .cloned()
-                .unwrap_or_else(|| "default".to_string());
+            let active = read_active_profile(&self.game_root());
+            self.selected_profile = if state.profiles.iter().any(|name| name == &active)
+            {
+                active
+            }
+            else
+            {
+                state
+                    .profiles
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| "default".to_string())
+            };
             self.state = load_ui_state(&self.game_root(), &self.selected_profile)?;
         }
         else

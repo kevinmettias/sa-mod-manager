@@ -2247,10 +2247,12 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        let built = self
-            .environment
-            .as_ref()
-            .map(|(name, status)| name == &profile && status.built)
+        // Decide from the environment on disk, not from the cached status for
+        // whichever profile was selected when the panel last loaded. A profile
+        // switched to after its environment exists must rebuild, not call the
+        // "build" path that refuses an existing deployment.
+        let built = environment_status(&game_root, &profile)
+            .map(|status| status.built)
             .unwrap_or(false);
         let label = if built
         {
