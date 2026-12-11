@@ -810,14 +810,27 @@ pub(crate) fn propose_import_operation(
 }
 
 /// Check that an operation authorizes this exact package, options and plan.
+/// The import an operation must authorize.
+pub(crate) struct AuthorizedImportQuery<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) operation_id: &'a str,
+    pub(crate) package: &'a Path,
+    pub(crate) as_id: Option<&'a str>,
+    pub(crate) include_all_options: bool,
+}
+
 pub(crate) fn require_authorized_import(
-    game_root: &Path,
-    operation_id: &str,
-    package: &Path,
-    as_id: Option<&str>,
-    include_all_options: bool,
+    query: AuthorizedImportQuery<'_>,
 ) -> Result<(PackageOperation, super::import::ImportOperationPreview), AppError>
 {
+    let AuthorizedImportQuery {
+        game_root,
+        operation_id,
+        package,
+        as_id,
+        include_all_options,
+    } = query;
     let operation = read_operation(game_root, operation_id)?;
     let Some(import) = operation.import.as_ref()
     else
@@ -1891,24 +1904,24 @@ mod tests
         let proposal = report.operation.proposal.as_ref().expect("proposal");
         assert_eq!(proposal.items[0].mod_id, "demo");
         let digest = proposal.authorization_digest.clone();
-        let error = require_authorized_import(
-            &game_root,
-            &report.operation.id,
-            &package,
-            Some("other-id"),
-            false,
-        )
+        let error = require_authorized_import(AuthorizedImportQuery {
+            game_root: &game_root,
+            operation_id: &report.operation.id,
+            package: &package,
+            as_id: Some("other-id"),
+            include_all_options: false,
+        })
         .expect_err("different id is not authorized");
         assert!(format!("{error}").contains("different package"), "{error}");
         authorize_operation(&game_root, &report.operation.id, &digest)
             .expect("authorize");
-        let (operation, preview) = require_authorized_import(
-            &game_root,
-            &report.operation.id,
-            &package,
-            Some("demo"),
-            false,
-        )
+        let (operation, preview) = require_authorized_import(AuthorizedImportQuery {
+            game_root: &game_root,
+            operation_id: &report.operation.id,
+            package: &package,
+            as_id: Some("demo"),
+            include_all_options: false,
+        })
         .expect("authorized import");
         assert_eq!(operation.state, OperationState::Authorized);
         assert_eq!(preview.package_id, "demo");
@@ -1920,13 +1933,13 @@ mod tests
             b"changed",
         )
         .expect("change package");
-        let error = require_authorized_import(
-            &game_root,
-            &report.operation.id,
-            &package,
-            Some("demo"),
-            false,
-        )
+        let error = require_authorized_import(AuthorizedImportQuery {
+            game_root: &game_root,
+            operation_id: &report.operation.id,
+            package: &package,
+            as_id: Some("demo"),
+            include_all_options: false,
+        })
         .expect_err("changed package");
         assert!(
             format!("{error}").contains("no longer matches")

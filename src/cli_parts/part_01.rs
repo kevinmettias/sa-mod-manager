@@ -713,13 +713,13 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
             "import --operation cannot combine with --refresh-roots; the operation binds the analyzed plan",
         ));
     }
-    let (_, preview) = require_authorized_import(
-        &options.game_root,
-        &operation_id,
-        &package_path,
-        as_id.as_deref(),
+    let (_, preview) = require_authorized_import(AuthorizedImportQuery {
+        game_root: &options.game_root,
+        operation_id: &operation_id,
+        package: &package_path,
+        as_id: as_id.as_deref(),
         include_all_options,
-    )?;
+    })?;
     begin_operation_execution(&options.game_root, &operation_id)?;
     let result = import_package_with_options_as(ImportRequest {
         package: &package_path,

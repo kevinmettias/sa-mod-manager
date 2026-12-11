@@ -287,6 +287,7 @@ pub(crate) use operation::{
     propose_import_operation, propose_patch_operation, propose_rollback_operation,
     propose_update_operation, read_operation, record_operation_verification,
     require_authorized_deploy, require_authorized_import, require_authorized_patch,
+        AuthorizedImportQuery,
     require_authorized_rollback, require_authorized_update,
 };
 pub(crate) use update_check::{
