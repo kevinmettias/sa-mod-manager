@@ -129,14 +129,17 @@ pub(crate) fn export_profile_bundle(
         "profile": profile,
         "mods": mods,
     });
-    // Separators live in their own per-profile file; a portable bundle must
-    // carry them too or the imported order loses its visual anchors.
+    // Separators and ModLoader priority overrides live in their own
+    // per-profile files; a portable bundle must carry them too, or the
+    // imported order loses its visual anchors and the run its priorities and
+    // IgnoreMods. Both are written even when empty: an import replaces the
+    // target's own with exactly these.
     let separators = read_separators(&state, &profile_name);
-    if !separators.is_empty()
-    {
-        bundle["separators"] = serde_json::to_value(&separators)
-            .map_err(|err| AppError::Tool(format!("serialize separators: {err}")))?;
-    }
+    bundle["separators"] = serde_json::to_value(&separators)
+        .map_err(|err| AppError::Tool(format!("serialize separators: {err}")))?;
+    let priorities = read_modloader_overrides(&state, &profile_name);
+    bundle["modloader_priority"] = serde_json::to_value(&priorities)
+        .map_err(|err| AppError::Tool(format!("serialize ModLoader priorities: {err}")))?;
     let text = serde_json::to_string_pretty(&bundle)
         .map_err(|err| AppError::Tool(format!("serialize profile bundle: {err}")))?;
     let output = output.map(Path::to_path_buf).unwrap_or_else(|| {
@@ -227,6 +230,16 @@ pub(crate) fn import_profile_bundle_keeping(
         .get("profile")
         .cloned()
         .ok_or_else(|| AppError::Usage("bundle has no profile".to_string()))?;
+    // A bundle written before priorities travelled has no such key and says
+    // nothing about them; one that has it, even empty, is authoritative.
+    let priorities: Option<BTreeMap<String, i32>> = bundle
+        .get("modloader_priority")
+        .map(|value| {
+            return serde_json::from_value(value.clone()).map_err(|err| {
+                AppError::Usage(format!("invalid ModLoader priorities in profile bundle: {err}"))
+            });
+        })
+        .transpose()?;
     let state = state_directory(game_root);
     let temp = state
         .join("tmp")
@@ -367,9 +380,22 @@ pub(crate) fn import_profile_bundle_keeping(
                 .collect()
         })
         .unwrap_or_default();
+    // The bundle's companion files replace whatever this name had: another
+    // profile's under --force, or ones a deleted profile left behind.
+    let mut replaced = vec![super::separators::separators_path(&state, &name)];
+    if priorities.is_some()
+    {
+        replaced.push(super::modloader_priority::overrides_path(&state, &name));
+    }
+    replaced.retain(|path| path.is_file());
+    crate::workspace::trash::move_paths_to_trash(game_root, "profiles", &replaced)?;
     if !separators.is_empty()
     {
         super::separators::replace_separators(&state, &name, &separators)?;
+    }
+    if let Some(priorities) = priorities.filter(|priorities| !priorities.is_empty())
+    {
+        write_modloader_overrides(&state, &name, &priorities)?;
     }
     if activate
     {
@@ -604,6 +630,107 @@ mod tests
                 .and_then(serde_json::Value::as_str),
             Some(external.display().to_string().as_str())
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn bundle_root(name: &str) -> PathBuf
+    {
+        return env::temp_dir().join(format!(
+            "sa-mod-manager-profile-bundle-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+    }
+
+    fn write_empty_profile(root: &Path, name: &str)
+    {
+        write_profile_json(
+            root,
+            &ProfileJson {
+                name: name.to_string(),
+                ..Default::default()
+            },
+        )
+        .expect("write profile");
+    }
+
+    #[test]
+    fn a_bundle_carries_the_profiles_modloader_priorities()
+    {
+        // A run layers the profile's ModLoader priority overrides onto
+        // modloader.ini, and 0 puts a folder in IgnoreMods. The bundle left
+        // them out, so the imported profile loaded mods the owner turned off.
+        let root = bundle_root("priorities");
+        let state = state_directory(&root);
+        write_empty_profile(&root, "portable");
+        write_modloader_overrides(&state, "portable", &BTreeMap::from([("skygfx".to_string(), 0)]))
+            .expect("write overrides");
+
+        let export = export_profile_bundle(&root, "portable", None).expect("export");
+        import_profile_bundle(&root, Path::new(&export.path), Some("restored"), false, false)
+            .expect("import");
+
+        assert_eq!(read_modloader_overrides(&state, "restored").get("skygfx"), Some(&0));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn importing_over_a_profile_replaces_its_separators_and_priorities()
+    {
+        // `--force` replaced the profile json but kept the old profile's
+        // priority overrides, and its separators when the bundle had none,
+        // so the imported profile ran with another profile's IgnoreMods and
+        // showed its separators over a different mod list.
+        let root = bundle_root("replace-companions");
+        let state = state_directory(&root);
+        write_empty_profile(&root, "source");
+        write_empty_profile(&root, "target");
+        write_modloader_overrides(&state, "target", &BTreeMap::from([("skygfx".to_string(), 0)]))
+            .expect("write overrides");
+        write_separators(
+            &state,
+            "target",
+            &[Separator {
+                id: "sep-1".to_string(),
+                name: "Old".to_string(),
+                position: 0,
+            }],
+        )
+        .expect("write separators");
+
+        let export = export_profile_bundle(&root, "source", None).expect("export");
+        import_profile_bundle(&root, Path::new(&export.path), Some("target"), true, false)
+            .expect("import");
+
+        assert!(read_modloader_overrides(&state, "target").is_empty(), "no stale overrides");
+        assert!(read_separators(&state, "target").is_empty(), "no stale separators");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_older_bundle_without_priorities_keeps_the_profiles_own()
+    {
+        // A bundle written before bundles carried priority overrides says
+        // nothing about them. Restoring such a pre-update snapshot over its
+        // own profile must not take the overrides away.
+        let root = bundle_root("older-bundle");
+        let state = state_directory(&root);
+        write_empty_profile(&root, "portable");
+        write_modloader_overrides(&state, "portable", &BTreeMap::from([("skygfx".to_string(), 0)]))
+            .expect("write overrides");
+        let export = export_profile_bundle(&root, "portable", None).expect("export");
+        let mut bundle: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&export.path).expect("read bundle")).expect("parse bundle");
+        bundle
+            .as_object_mut()
+            .expect("bundle object")
+            .remove("modloader_priority");
+        fs::write(&export.path, bundle.to_string()).expect("write older bundle");
+
+        import_profile_bundle(&root, Path::new(&export.path), Some("portable"), true, false)
+            .expect("import");
+
+        assert_eq!(read_modloader_overrides(&state, "portable").get("skygfx"), Some(&0));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
