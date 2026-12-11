@@ -163,6 +163,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
     let state_backup_keep = file.state_backup_keep.unwrap_or(40).clamp(1, 500);
     let allow_cloud_saves = file.allow_cloud_saves.unwrap_or(false);
     let hosted_metadata_on_import = file.hosted_metadata_on_import.unwrap_or(true);
+    let environment_trash_keep = file.environment_trash_keep.unwrap_or(1).min(20);
     let vfs_provider_sha256 = file
         .vfs_provider_sha256
         .as_deref()
@@ -214,6 +215,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         state_backup_keep,
         allow_cloud_saves,
         hosted_metadata_on_import,
+        environment_trash_keep,
         vfs_provider_sha256,
         dependency_catalog,
         compatibility_rules,
@@ -526,6 +528,7 @@ mod tests
             state_backup_keep: Some(12),
             allow_cloud_saves: Some(true),
             hosted_metadata_on_import: Some(true),
+            environment_trash_keep: Some(1),
             vfs_provider_sha256: Some("ABC123".to_string()),
         };
         let text = serde_json::to_string_pretty(&example).expect("the test fixture is created before this assertion reads it");

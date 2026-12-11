@@ -55,6 +55,10 @@ pub(crate) struct Settings
     /// Fetch hosted names, descriptions and pictures on import for sources the
     /// owner has already confirmed.
     hosted_metadata_on_import: bool,
+    /// How many previous copy-on-write environments to retain in trash after a
+    /// rebuild verifies. One keeps the immediately previous environment
+    /// restorable without accumulating every redeploy.
+    environment_trash_keep: usize,
     /// Expected SHA-256 of the optional VFS provider DLL. When set, the manager
     /// refuses to load a provider whose hash differs.
     vfs_provider_sha256: Option<String>,
@@ -242,6 +246,12 @@ pub(crate) fn hosted_metadata_on_import() -> bool
 {
     return settings().hosted_metadata_on_import
         && std::env::var_os("SA_MOD_MANAGER_NO_METADATA_FETCH").is_none();
+}
+
+/// How many previous copy-on-write environments remain restorable in trash.
+pub(crate) fn environment_trash_keep() -> usize
+{
+    return settings().environment_trash_keep;
 }
 
 /// The pinned SHA-256 of the VFS provider DLL, normalized as `sha256:<hex>`.
@@ -444,6 +454,7 @@ pub(crate) fn config_summary() -> serde_json::Value
         "state_backup_keep": settings.state_backup_keep,
         "allow_cloud_saves": settings.allow_cloud_saves,
         "hosted_metadata_on_import": settings.hosted_metadata_on_import,
+        "environment_trash_keep": settings.environment_trash_keep,
         "vfs_provider_sha256": settings.vfs_provider_sha256,
         "save_policy": {
             "mode": settings.save_backup_mode.label(),
@@ -635,6 +646,7 @@ pub(crate) fn write_example_config(force: bool) -> Result<PathBuf, AppError>
         state_backup_keep: Some(DEFAULT_STATE_BACKUP_KEEP),
         allow_cloud_saves: Some(false),
         hosted_metadata_on_import: Some(true),
+        environment_trash_keep: Some(1),
         vfs_provider_sha256: None,
     };
     let text = serde_json::to_string_pretty(&example)
@@ -812,6 +824,8 @@ struct SettingsFile
     allow_cloud_saves: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hosted_metadata_on_import: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    environment_trash_keep: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     vfs_provider_sha256: Option<String>,
 }

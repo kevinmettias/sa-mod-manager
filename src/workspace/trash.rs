@@ -412,6 +412,42 @@ pub(crate) fn prune_trash(game_root: &Path, retention_days: u64) -> Result<(usiz
     return empty_trash(game_root, Some(retention_days));
 }
 
+/// Keep only the newest `keep` complete batches of one kind and permanently
+/// delete older ones. Used after a replacement environment verifies, so a
+/// rebuild does not leave every previous environment in trash.
+pub(crate) fn prune_trash_kind(
+    game_root: &Path,
+    kind: &str,
+    keep: usize,
+) -> Result<(usize, u64), AppError>
+{
+    let mut batches: Vec<TrashBatch> = list_trash(game_root)?
+        .into_iter()
+        .filter(|batch| {
+            !batch.in_progress
+                && batch.error.is_none()
+                && batch.entries.iter().any(|entry| entry.kind == kind)
+        })
+        .collect();
+    batches.sort_by(|left, right| {
+        right
+            .created_unix
+            .cmp(&left.created_unix)
+            .then_with(|| right.name.cmp(&left.name))
+    });
+    let mut removed = 0;
+    let mut bytes = 0;
+    for batch in batches.into_iter().skip(keep)
+    {
+        let path = PathBuf::from(&batch.path);
+        bytes += batch.bytes;
+        fs::remove_dir_all(&path)
+            .with_context(|| format!("prune trash batch {}", path.display()))?;
+        removed += 1;
+    }
+    return Ok((removed, bytes));
+}
+
 fn path_size(path: &Path) -> u64
 {
     return if path.is_file() {
@@ -599,6 +635,33 @@ mod tests
         assert_eq!(fs::read(&moved).expect("read moved"), b"moved");
         assert_eq!(fs::read(&kept).expect("read kept"), b"keep");
         assert!(!batch.exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn pruning_a_kind_keeps_only_the_newest_batches()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-kind-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        for (name, body) in [("first", b"first".as_slice()), ("second", b"second".as_slice())]
+        {
+            let path = root.join(name);
+            fs::create_dir_all(&path).expect("create environment");
+            fs::write(path.join("payload.bin"), body).expect("write environment");
+            move_paths_to_trash(&root, "cow", &[path]).expect("move environment");
+        }
+        let before = list_trash(&root).expect("list trash");
+        assert_eq!(before.len(), 2);
+        let (removed, bytes) = prune_trash_kind(&root, "cow", 1).expect("prune");
+        assert_eq!(removed, 1);
+        assert!(bytes > 0);
+        let after = list_trash(&root).expect("list trash");
+        assert_eq!(after.len(), 1);
+        assert!(!after[0].in_progress);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

@@ -112,6 +112,15 @@ Specific open items:
 - Engine modernization is research-scoped in `docs/plans/engine-modernization.md`;
   no renderer/engine replacement is claimed.
 
+## Operational storage
+
+Environment rebuilds previously accumulated every previous copy-on-write tree in
+trash. `environment_trash_keep` (default 1) now prunes older `cow` batches only
+after a rebuild or delete has completed successfully; a failed build leaves the
+previous tree restorable. `trash empty --yes` reclaims existing trash. The
+measured area costs and the incremental/ReFS/VFS design comparison are in
+`docs/environment-storage.md`.
+
 ## Verification commands
 
 ```powershell

@@ -322,12 +322,16 @@ sa-mod-manager overwrites vanilla-fixes --json
 sa-mod-manager environment build vanilla-fixes
 sa-mod-manager environment verify vanilla-fixes
 sa-mod-manager environment launch vanilla-fixes
+sa-mod-manager config set environment_trash_keep 1  # previous environments kept in trash
+sa-mod-manager trash empty --yes             # reclaim existing trash now
 sa-mod-manager vfs status                    # optional USVFS provider (separate GPL repo)
 ```
 
 The Nexus API key lives in Windows Credential Manager (`sa-mod-manager update
 auth set` reads it from stdin). Full details, provider behaviour and the state
 layout are in [docs/updates-and-environments.md](docs/updates-and-environments.md).
+Storage cost, the environment trash rule and the measured design comparison are
+in [docs/environment-storage.md](docs/environment-storage.md).
 
 ## Workbench: conflicts, presets, assets, interop, development
 

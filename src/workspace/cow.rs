@@ -1288,12 +1288,31 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
     {
         super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
     }
-    return build_environment_with_options_and_progress_locked(
+    let report = build_environment_with_options_and_progress_locked(
         game_root,
         profile_name,
         options,
         progress,
-    );
+    )?;
+    // The new environment verified before `build_...` returned. Only now is it
+    // safe to discard older environments beyond the configured keep count; a
+    // failed build above left the previous environment in trash restorable.
+    match super::trash::prune_trash_kind(
+        game_root,
+        "cow",
+        crate::settings::environment_trash_keep(),
+    ) {
+        Ok((removed, bytes)) if removed > 0 =>
+        {
+            log_info!(
+                "pruned {removed} old environment batch(es) from trash, {} freed",
+                human_bytes(bytes)
+            );
+        }
+        Ok(_) => {}
+        Err(err) => log_warn!("could not prune old environment trash: {err}"),
+    }
+    return Ok(report);
 }
 
 /// Remove an environment into the manager trash. Returns whether one existed.
@@ -1309,6 +1328,21 @@ pub(crate) fn delete_environment(
         return Ok(false);
     }
     super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
+    match super::trash::prune_trash_kind(
+        game_root,
+        "cow",
+        crate::settings::environment_trash_keep(),
+    ) {
+        Ok((removed, bytes)) if removed > 0 =>
+        {
+            log_info!(
+                "pruned {removed} old environment batch(es) from trash, {} freed",
+                human_bytes(bytes)
+            );
+        }
+        Ok(_) => {}
+        Err(err) => log_warn!("could not prune old environment trash: {err}"),
+    }
     return Ok(true);
 }
 
