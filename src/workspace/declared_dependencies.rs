@@ -88,6 +88,9 @@ pub(crate) struct DeclaredSatisfyReport
     /// Requirements whose imported provider declares a version the predicate
     /// rejects; enabling it would not satisfy them, so `--satisfy` leaves it off.
     pub(crate) refused: Vec<DeclaredRequirement>,
+    /// Declared conflicts that enabling a provider would create, so
+    /// `--satisfy` leaves that provider off.
+    pub(crate) conflicting: Vec<DeclaredRequirement>,
     pub(crate) requirements: usize,
 }
 
@@ -101,10 +104,21 @@ pub(crate) fn collect_declared_requirements(
     profile_name: &str,
 ) -> Result<Vec<DeclaredRequirement>, AppError>
 {
+    return requirements_with_enabled(game_root, profile_name, &BTreeSet::new());
+}
+
+/// The profile's declared requirements as they would read with the library
+/// mods in `extra` enabled as well (none for the profile as it stands).
+fn requirements_with_enabled(
+    game_root: &Path,
+    profile_name: &str,
+    extra: &BTreeSet<String>,
+) -> Result<Vec<DeclaredRequirement>, AppError>
+{
     let profile = load_profile_for_edit(game_root, profile_name)?;
     // A mod the run skips (disabled in its mod.json, or needs-review) supplies
     // nothing to the run, so it does not satisfy a declared requirement.
-    let enabled: BTreeSet<String> = profile
+    let mut enabled: BTreeSet<String> = profile
         .mods
         .iter()
         .filter(|entry| entry.enabled)
@@ -115,6 +129,7 @@ pub(crate) fn collect_declared_requirements(
         })
         .map(|entry| entry.id.clone())
         .collect();
+    enabled.extend(extra.iter().cloned());
     let library = library_configs(game_root);
     let matchable = library_matchable(&profile, &library);
     let versions = provider_versions(&library);
@@ -123,13 +138,26 @@ pub(crate) fn collect_declared_requirements(
         enabled: &enabled,
         versions: &versions,
     };
-    let mut requirements = Vec::new();
-    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    let mut dependents: Vec<&str> = profile
+        .mods
+        .iter()
+        .filter(|entry| entry.enabled)
+        .map(|entry| entry.id.as_str())
+        .collect();
+    for id in extra
     {
-        let Some(config) = library.iter().find(|config| config.id == entry.id) else {
+        if !dependents.contains(&id.as_str())
+        {
+            dependents.push(id);
+        }
+    }
+    let mut requirements = Vec::new();
+    for dependent in dependents
+    {
+        let Some(config) = library.iter().find(|config| config.id == dependent) else {
             continue;
         };
-        requirements.extend(declared_for_mod(&entry.id, config, &scope));
+        requirements.extend(declared_for_mod(dependent, config, &scope));
     }
     requirements.sort_by(|left, right| {
         left.dependent
@@ -198,12 +226,37 @@ pub(crate) fn satisfy_declared_dependencies(
                 provider,
             });
     }
+    // A provider that would enter a declared conflict, with an enabled mod or
+    // with another provider enabled here, stays off: enabling it would turn
+    // preflight's "run `deps --satisfy`" warning into a blocker.
+    let candidates: BTreeSet<String> = by_provider.keys().cloned().collect();
+    let conflicting: Vec<DeclaredRequirement> =
+        requirements_with_enabled(game_root, profile_name, &candidates)?
+            .into_iter()
+            .filter(|requirement| requirement.status == DECLARED_STATUS_CONFLICTING)
+            .filter(|requirement| {
+                candidates.contains(&requirement.dependent)
+                    || requirement
+                        .provider
+                        .as_ref()
+                        .is_some_and(|provider| candidates.contains(provider))
+            })
+            .collect();
+    for requirement in &conflicting
+    {
+        by_provider.remove(&requirement.dependent);
+        if let Some(provider) = &requirement.provider
+        {
+            by_provider.remove(provider);
+        }
+    }
     let enabled = enable_providers(game_root, profile_name, &by_provider)?;
     return Ok(DeclaredSatisfyReport {
         profile: profile_name.to_string(),
         enabled,
         missing,
         refused,
+        conflicting,
         requirements: requirements.len(),
     });
 }
@@ -890,6 +943,44 @@ mod tests
             .iter()
             .any(|entry| entry.id == "zeta" && !entry.enabled));
         crate::test_support::remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn satisfy_never_enables_a_provider_into_a_declared_conflict()
+    {
+        // Preflight's warning says "run `deps --satisfy`", and satisfy enabled
+        // the provider even though an enabled mod declares a conflict with it
+        // (or it with an enabled mod): the warning became a blocker.
+        for (rival_breaks, library_breaks) in [(&["librarymod"][..], &[][..]), (&[][..], &["rivalmod"][..])]
+        {
+            let root = fixture_root();
+            write_mod(&root, "app", "app", &["librarymod"], &[]);
+            write_mod(&root, "library", "librarymod", &[], library_breaks);
+            write_mod(&root, "rival", "rivalmod", &[], rival_breaks);
+            write_profile_row(&root, "app", true);
+            write_profile_row(&root, "library", false);
+            write_profile_row(&root, "rival", true);
+
+            let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");
+
+            assert!(report.enabled.is_empty(), "{:?}", report.enabled);
+            assert_eq!(report.conflicting.len(), 1, "{:?}", report.conflicting);
+            let profile = load_profile_for_edit(&root, "test").expect("read profile");
+            assert!(
+                profile
+                    .mods
+                    .iter()
+                    .any(|entry| entry.id == "library" && !entry.enabled),
+                "the provider stays off"
+            );
+            assert!(
+                collect_declared_requirements(&root, "test")
+                    .expect("recollect")
+                    .iter()
+                    .all(|requirement| requirement.status != DECLARED_STATUS_CONFLICTING)
+            );
+            crate::test_support::remove_fixture_tree(&root);
+        }
     }
 
     #[test]
