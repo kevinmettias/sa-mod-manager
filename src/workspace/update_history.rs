@@ -569,24 +569,33 @@ pub(crate) fn prune_versions(
             .collect();
         for key in remove_keys
         {
-            let directory = versions.join(&key);
-            if directory.exists()
-            {
-                bytes += directory_bytes(&directory);
-                super::trash::move_paths_to_trash(
-                    game_root,
-                    "update-version",
-                    &[directory],
-                )?;
-            }
-            // Persist each removal: an interruption then loses at most the one
-            // entry, and the reconcile above finishes it on the next run.
-            index.entries.retain(|entry| entry.key != key);
-            write_index(game_root, &index)?;
+            remove_version_entry(game_root, &versions, &key, &mut index, &mut bytes)?;
             removed += 1;
         }
     }
     return Ok((removed, bytes));
+}
+
+/// Trash one version directory and drop it from the index.
+fn remove_version_entry(
+    game_root: &Path,
+    versions: &Path,
+    key: &str,
+    index: &mut ModVersionIndex,
+    bytes: &mut u64,
+) -> Result<(), AppError>
+{
+    let directory = versions.join(key);
+    if directory.exists()
+    {
+        *bytes += directory_bytes(&directory);
+        super::trash::move_paths_to_trash(game_root, "update-version", &[directory])?;
+    }
+    // Persist each removal: an interruption then loses at most the one entry,
+    // and the reconcile above finishes it on the next run.
+    index.entries.retain(|entry| entry.key != key);
+    write_index(game_root, index)?;
+    return Ok(());
 }
 
 #[cfg(test)]

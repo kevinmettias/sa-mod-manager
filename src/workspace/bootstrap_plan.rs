@@ -95,33 +95,14 @@ pub(crate) fn plan_bootstrap_files(
             // loader beside the executable, so their only working destination
             // is the game root. Mirroring one into `modloader/<mod>/` (or any
             // other install target) would install a file the game never loads.
-            let (destination, reason) = if runtime_file
-            {
-                let reason = if is_game_executable(file)
-                {
-                    "game executable — never installed automatically; applying it by hand replaces the game binary"
-                }
-                else
-                {
-                    "runtime-layer file (loads from the game root)"
-                };
-                (
-                    game_root.join(file.file_name().unwrap_or_default()),
-                    reason.to_string(),
-                )
-            }
-            else
-            {
-                (
-                    install_root_destination(
-                        file,
-                        &source,
-                        &target_root,
-                        single_file,
-                    ),
-                    "bootstrap root".to_string(),
-                )
-            };
+            let (destination, reason) = planned_bootstrap_destination(BootstrapTarget {
+                file,
+                source: &source,
+                target_root: &target_root,
+                single_file,
+                game_root,
+                runtime_file,
+            });
             planned.push(PlannedBootstrapFile {
                 mod_id: mod_id.to_string(),
                 source: file.clone(),
@@ -132,6 +113,49 @@ pub(crate) fn plan_bootstrap_files(
         }
     }
     return Ok(planned);
+}
+
+/// One bootstrap file and the roots it may be planned into.
+struct BootstrapTarget<'a>
+{
+    file: &'a Path,
+    source: &'a Path,
+    target_root: &'a Path,
+    single_file: bool,
+    game_root: &'a Path,
+    runtime_file: bool,
+}
+
+/// Where one bootstrap file is installed and why.
+fn planned_bootstrap_destination(target: BootstrapTarget<'_>) -> (PathBuf, String)
+{
+    let BootstrapTarget {
+        file,
+        source,
+        target_root,
+        single_file,
+        game_root,
+        runtime_file,
+    } = target;
+    if !runtime_file
+    {
+        return (
+            install_root_destination(file, source, target_root, single_file),
+            "bootstrap root".to_string(),
+        );
+    }
+    let reason = if is_game_executable(file)
+    {
+        "game executable — never installed automatically; applying it by hand replaces the game binary"
+    }
+    else
+    {
+        "runtime-layer file (loads from the game root)"
+    };
+    return (
+        game_root.join(file.file_name().unwrap_or_default()),
+        reason.to_string(),
+    );
 }
 
 /// The exact runtime-layer files a run will not copy for this profile, with
