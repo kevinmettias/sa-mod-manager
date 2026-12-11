@@ -49,6 +49,53 @@ pub(crate) struct RunPlan
     pub(crate) in_place: Vec<PathBuf>,
 }
 
+/// The root and mod one placement batch belongs to.
+struct PlacementScope<'a>
+{
+    source: &'a Path,
+    target_root: &'a Path,
+    single_file: bool,
+    mod_id: &'a str,
+}
+
+/// Record each planned file's placement and detect overwritten destinations.
+fn record_plan_placements(
+    plan: &mut RunPlan,
+    files: &[PathBuf],
+    scope: PlacementScope<'_>,
+    destinations: &mut BTreeMap<String, String>,
+)
+{
+    let PlacementScope {
+        source,
+        target_root,
+        single_file,
+        mod_id,
+    } = scope;
+    for file in files
+    {
+        let destination = install_root_destination(file, source, target_root, single_file);
+        plan.placements.push(RunPlanPlacement {
+            mod_id: mod_id.to_string(),
+            source: file.clone(),
+            destination: destination.clone(),
+        });
+        let key = destination
+            .to_string_lossy()
+            .replace('\\', "/")
+            .to_ascii_lowercase();
+        let Some(previous) = destinations.insert(key.clone(), mod_id.to_string())
+        else
+        {
+            continue;
+        };
+        if previous != mod_id && !plan.overwrites.contains(&key)
+        {
+            plan.overwrites.push(key);
+        }
+    }
+}
+
 /// Per-file tallies for a preview: the total, and each reason a planned file is
 /// not copied (skipped, suppressed, already present, identical, replaced,
 /// runtime, save data, or held back for review).
@@ -86,6 +133,27 @@ pub(crate) struct RunPlanFileCounts
     /// Files held back because their package still needs review.
     #[serde(rename = "review_blocked_files")]
     pub(crate) review_blocked: usize,
+}
+
+/// The files one install root contributes to a preview.
+fn source_files_for_preview(
+    source: &Path,
+    source_exists: bool,
+    entry_id: &str,
+    plan: &mut RunPlan,
+) -> Vec<PathBuf>
+{
+    if !source_exists
+    {
+        plan.missing_sources
+            .push(format!("{entry_id}: {}", source.display()));
+        return Vec::new();
+    }
+    if source.is_file()
+    {
+        return vec![source.to_path_buf()];
+    }
+    return collect_files_recursive(source).unwrap_or_default();
 }
 
 /// A read-only preview of what a profile run would copy: roots, sizes, and
@@ -228,22 +296,8 @@ fn collect_run_plan_with_options(
                 winner_provides: Some(&winner_provides),
                 mod_id: &entry.id,
             };
-            let mut planned_files: Vec<PathBuf> = if source_exists
-            {
-                if source.is_file()
-                {
-                    vec![source.clone()]
-                }
-                else
-                {
-                    collect_files_recursive(&source).unwrap_or_default()
-                }
-            }
-            else
-            {
-                plan.missing_sources.push(format!("{}: {}", entry.id, source.display()));
-                Vec::new()
-            };
+            let mut planned_files =
+                source_files_for_preview(&source, source_exists, &entry.id, &mut plan);
             // Mirror what a run actually does with this root: a needs-review
             // package and a bootstrap root are never materialized, so their
             // files are previewed separately, not as planned copies.
@@ -316,26 +370,17 @@ fn collect_run_plan_with_options(
             // Track which root claims each destination for overwrite detection.
             if source_exists
             {
-                for file in &planned_files
-                {
-                    let destination =
-                        install_root_destination(file, &source, &target_root, single_file);
-                    plan.placements.push(RunPlanPlacement {
-                        mod_id: entry.id.clone(),
-                        source: file.clone(),
-                        destination: destination.clone(),
-                    });
-                    let key = destination
-                        .to_string_lossy()
-                        .replace('\\', "/")
-                        .to_ascii_lowercase();
-                    if let Some(previous) = destinations.insert(key.clone(), entry.id.clone())
-                        && previous != entry.id
-                        && !plan.overwrites.contains(&key)
-                    {
-                        plan.overwrites.push(key);
-                    }
-                }
+                record_plan_placements(
+                    &mut plan,
+                    &planned_files,
+                    PlacementScope {
+                        source: &source,
+                        target_root: &target_root,
+                        single_file,
+                        mod_id: &entry.id,
+                    },
+                    &mut destinations,
+                );
             }
             plan.roots.push(RunPlanRoot {
                 mod_id: entry.id.clone(),
