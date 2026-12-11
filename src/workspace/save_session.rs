@@ -2304,9 +2304,10 @@ mod tests
     fn session_diff_reports_semantic_progress()
     {
         let (root, live) = fixture();
+            let sample_save_bytes_value_6 = 
+            super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS);
         fs::write(
-            live.join("GTASAsf1.b"),
-            super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS),
+            live.join("GTASAsf1.b"),sample_save_bytes_value_6,
         )
         .expect("first save");
         make_set(&root, &live);
@@ -2326,9 +2327,10 @@ mod tests
             allow_cloud: true,
         })
         .expect("begin");
+            let sample_save_bytes_value_5 = 
+            super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS);
         fs::write(
-            live.join("GTASAsf1.b"),
-            super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS),
+            live.join("GTASAsf1.b"),sample_save_bytes_value_5,
         )
         .expect("progress save");
         let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");

@@ -466,7 +466,8 @@ fn import_bundle(
     let mut replaced = vec![super::separators::separators_path(&state, &name)];
     if priorities.is_some()
     {
-        replaced.push(super::modloader_priority::overrides_path(&state, &name));
+        let overrides_path_value_2 = super::modloader_priority::overrides_path(&state, &name);
+        replaced.push(overrides_path_value_2);
     }
     replaced.retain(|path| path.is_file());
     crate::workspace::trash::move_paths_to_trash(game_root, "profiles", &replaced)?;

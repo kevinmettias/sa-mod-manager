@@ -283,9 +283,10 @@ impl SanAndreasModUi
                             table_cell(ui, MOD_THUMBNAIL_W, |ui| {
                                 if let Some(texture) = thumbnail_texture
                                 {
+                                        let vec2_value = 
+                                        egui::vec2(MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE);
                                     ui.add(egui::Image::new(egui::load::SizedTexture::new(
-                                        texture,
-                                        egui::vec2(MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE),
+                                        texture,vec2_value,
                                     )))
                                     .on_hover_text(
                                         thumbnail_path

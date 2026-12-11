@@ -185,7 +185,8 @@ pub(crate) fn profile_inputs_revision(
         }
     }
     hasher.update(b"\nmodloader-priority\n");
-    if let Ok(bytes) = fs::read(super::modloader_priority::overrides_path(&state, profile_name))
+    let overrides_path_value = super::modloader_priority::overrides_path(&state, profile_name);
+    if let Ok(bytes) = fs::read(overrides_path_value)
     {
         hasher.update(&bytes);
     }

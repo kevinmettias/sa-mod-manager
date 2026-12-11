@@ -1338,9 +1338,10 @@ mod tests
         let root = fixture();
         let live = root.join("live-saves");
         fs::create_dir_all(&live).expect("live saves");
+            let sample_save_bytes_value = 
+            super::super::save_inspect::sample_save_bytes(SAMPLE_MONEY, SAMPLE_MISSIONS);
         fs::write(
-            live.join("GTASAsf2.b"),
-            super::super::save_inspect::sample_save_bytes(SAMPLE_MONEY, SAMPLE_MISSIONS),
+            live.join("GTASAsf2.b"),sample_save_bytes_value,
         )
         .expect("save file");
         let roots = [SaveRootSource {

@@ -568,7 +568,8 @@ pub(crate) fn profile_content_index(
 ) -> Result<ContentIndex, AppError>
 {
     let mut index = build_content_index(mods);
-    index.apply_winner_rules(&super::compat::profile_winner_map(game_root, profile_name)?);
+    let profile_winner_map_value = super::compat::profile_winner_map(game_root, profile_name);
+    index.apply_winner_rules(&profile_winner_map_value?);
     return Ok(index);
 }
 
