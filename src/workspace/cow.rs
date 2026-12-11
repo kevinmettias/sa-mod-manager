@@ -742,13 +742,15 @@ fn activate_environment_modloader(
                 profile_name,
             );
             render_profile_modloader_ini(
-                &text,
-                profile_name,
-                &profile.mods,
-                &folder_overrides,
-                &ignore_files,
-                &root.join("modloader"),
-            )?
+        &text,
+        profile_name,
+        crate::planning::ModloaderRender {
+            entries: &profile.mods,
+            folder_overrides: &folder_overrides,
+            ignore_files: &ignore_files,
+            modloader_root: &root.join("modloader"),
+        },
+    )?
         }
         Err(_) => None,
     };

@@ -353,13 +353,19 @@ mod tests
 
         // A target under the game root is created and validated.
         let target = game_root.join("modloader");
-        prepare_destination_dirs(&source, &target, &files, &game_root, &mut std::io::sink()).expect("the test fixture is created before this assertion reads it");
+        prepare_destination_dirs(
+        DestinationPlan { source_abs: &source, target_root: &target, files: &files },
+        JournalContext { game_root: &game_root, journal: &mut std::io::sink() },
+    ).expect("the test fixture is created before this assertion reads it");
         assert!(target.join("nested").is_dir());
 
         // A target outside the game root is rejected before anything is created,
         // leaving no stray directory behind.
         let escaping = root.join("outside");
-        let err = prepare_destination_dirs(&source, &escaping, &files, &game_root, &mut std::io::sink())
+        let err = prepare_destination_dirs(
+        DestinationPlan { source_abs: &source, target_root: &escaping, files: &files },
+        JournalContext { game_root: &game_root, journal: &mut std::io::sink() },
+    )
             .unwrap_err()
             .to_string();
         assert!(err.contains("escapes game root"), "{err}");

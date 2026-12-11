@@ -64,7 +64,7 @@ pub(crate) use run::{
     add_modloader_profile_argument, materialize_profile_for_run_preflighted_with_force,
     mod_config_deploys, prepare_run, profile_skip_files, profile_winners, render_profile_patch,
     winner_provided_destinations,
-    render_profile_modloader_ini, PrepareRunOptions, PrepareRunReport,
+    render_profile_modloader_ini, ModloaderRender, PrepareRunOptions, PrepareRunReport,
 };
 pub(crate) use run_outcome::{
     RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS, RunOutcome,

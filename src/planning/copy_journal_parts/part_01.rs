@@ -111,7 +111,10 @@ pub(super) fn apply_copy_tree_with_journal_and_policy(
     // the per-file hot loop below no longer canonicalizes the game root or
     // create_dir_all's a shared parent for each file. Validating here also fails
     // fast before any bytes are written if a destination would escape the root.
-    prepare_destination_dirs(source_abs, target_root, &files, game_root, &mut *context.journal)?;
+    prepare_destination_dirs(
+        DestinationPlan { source_abs, target_root, files: &files },
+        JournalContext { game_root, journal: &mut *context.journal },
+    )?;
     let journal: SharedJournal = Mutex::new(&mut *context.journal);
     let copy_context = CopyFileContext {
         source_abs,
@@ -491,14 +494,32 @@ fn wildcard_match(pattern: &str, text: &str) -> bool
 /// the game root and each parent here — rather than per file — keeps the copy
 /// loop off the filesystem-heavy `canonicalize`/`create_dir_all` path while
 /// preserving the same containment guarantee: no destination escapes the root.
+/// Files to place from one source root into one target root.
+struct DestinationPlan<'a>
+{
+    source_abs: &'a Path,
+    target_root: &'a Path,
+    files: &'a [PathBuf],
+}
+
+/// The game install and journal a copy pass writes to.
+struct JournalContext<'a>
+{
+    game_root: &'a Path,
+    journal: &'a mut dyn Write,
+}
+
 fn prepare_destination_dirs(
-    source_abs: &Path,
-    target_root: &Path,
-    files: &[PathBuf],
-    game_root: &Path,
-    journal: &mut dyn Write,
+    plan: DestinationPlan<'_>,
+    context: JournalContext<'_>,
 ) -> Result<(), AppError>
 {
+    let DestinationPlan {
+        source_abs,
+        target_root,
+        files,
+    } = plan;
+    let JournalContext { game_root, journal } = context;
     let canonical_game_root = game_root.canonicalize()?;
     let mut prepared = std::collections::BTreeSet::new();
     for file in files

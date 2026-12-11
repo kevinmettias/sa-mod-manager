@@ -414,11 +414,9 @@ fn materialize_profile_for_run_inner(
     };
     let materialize_result = apply_profile_mods_for_run(
         &profile.mods,
-        game_root,
-        &run_state.backup_root,
+        RunPaths { game_root, backup_root: &run_state.backup_root },
         &mut journal,
-        &skip_files,
-        &winner_rules,
+        RunRules { skip_files: &skip_files, winners: &winner_rules },
     );
     if let Err(err) = materialize_result
     {
@@ -664,26 +662,44 @@ fn write_run_journal_header(journal: &mut fs::File, header: RunJournalHeader<'_>
     return Ok(());
 }
 
+/// The install and backup roots one run copies between.
+struct RunPaths<'a>
+{
+    game_root: &'a Path,
+    backup_root: &'a Path,
+}
+
+/// The per-run skip and winner rules.
+struct RunRules<'a>
+{
+    skip_files: &'a [String],
+    winners: &'a WinnerRules<'a>,
+}
+
 fn apply_profile_mods_for_run(
     entries: &[ProfileModEntry],
-    game_root: &Path,
-    backup_root: &Path,
+    paths: RunPaths<'_>,
     journal: &mut fs::File,
-    skip_files: &[String],
-    winners: &WinnerRules<'_>,
+    rules: RunRules<'_>,
 ) -> Result<(), AppError>
 {
+    let RunPaths {
+        game_root,
+        backup_root,
+    } = paths;
+    let RunRules {
+        skip_files,
+        winners,
+    } = rules;
     for entry in entries
     {
         write_profile_mod_start(journal, entry)?;
         apply_profile_mod_for_run(
-            entry,
-            game_root,
-            backup_root,
-            journal,
-            skip_files,
-            winners,
-        )?;
+        entry,
+        RunPaths { game_root, backup_root },
+        journal,
+        RunRules { skip_files, winners },
+    )?;
     }
     return Ok(());
 }
@@ -870,13 +886,19 @@ pub(crate) fn mod_config_deploys(config: &ModConfigJson) -> bool
 
 fn apply_profile_mod_for_run(
     entry: &ProfileModEntry,
-    game_root: &Path,
-    backup_root: &Path,
+    paths: RunPaths<'_>,
     journal: &mut fs::File,
-    skip_files: &[String],
-    winners: &WinnerRules<'_>,
+    rules: RunRules<'_>,
 ) -> Result<(), AppError>
 {
+    let RunPaths {
+        game_root,
+        backup_root,
+    } = paths;
+    let RunRules {
+        skip_files,
+        winners,
+    } = rules;
     let config = read_mod_config_json(&entry.config)?;
     if config.review.as_deref() == Some("needs-review")
     {

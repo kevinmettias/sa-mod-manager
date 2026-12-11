@@ -226,15 +226,27 @@ fn deployed_modloader_folders(modloader_root: &Path) -> BTreeSet<String>
 /// Render a profile's native ModLoader section into an existing `modloader.ini`
 /// and activate it. Used by deployment engines that run from their own tree
 /// (copy-on-write) instead of materializing into the base install.
+/// The profile data a ModLoader ini render reads.
+pub(crate) struct ModloaderRender<'a>
+{
+    pub(crate) entries: &'a [ProfileModEntry],
+    pub(crate) folder_overrides: &'a BTreeMap<String, i32>,
+    pub(crate) ignore_files: &'a [String],
+    pub(crate) modloader_root: &'a Path,
+}
+
 pub(crate) fn render_profile_modloader_ini(
     existing: &str,
     profile_name: &str,
-    entries: &[ProfileModEntry],
-    folder_overrides: &BTreeMap<String, i32>,
-    ignore_files: &[String],
-    modloader_root: &Path,
+    render: ModloaderRender<'_>,
 ) -> Result<Option<String>, AppError>
 {
+    let ModloaderRender {
+        entries,
+        folder_overrides,
+        ignore_files,
+        modloader_root,
+    } = render;
     let mut ordered: Vec<ProfileModEntry> = entries.to_vec();
     ordered.sort_by(|left, right| {
         left.load_order

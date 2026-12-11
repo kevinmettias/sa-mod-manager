@@ -1921,13 +1921,13 @@ impl SanAndreasModUi
                                 allow_cloud,
                             },
                             |session_id| {
-                                let (active, mut child) = materialize_and_launch_profile(
-                                    &game_root,
-                                    &profile,
-                                    native.activate,
-                                    native.variant.as_deref(),
-                                    native.force,
-                                )?;
+                                let (active, mut child) = materialize_and_launch_profile(LaunchProfileRequest {
+        game_root: &game_root,
+        profile: &profile,
+        activate: native.activate,
+        variant: native.variant.as_deref(),
+        force: native.force,
+    })?;
                                 let pid = child.id();
                                 if let Err(err) =
                                     record_session_game_pid(&game_root, session_id, pid)

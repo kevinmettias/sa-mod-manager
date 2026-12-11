@@ -104,11 +104,8 @@ fn collect_nested_archive_inspections(report: &mut PackageReport) -> Result<(), 
     let package = report.package.clone();
     let mut nested = Vec::new();
     let outcome = inspect_nested_entries(
-        &package,
-        &report.entries,
-        1,
-        &work,
-        &budget,
+        NestedPackage { package: &package, entries: &report.entries, depth: 1 },
+        Extraction { work: &work, budget: &budget },
         &mut nested,
     );
     // The temp tree is scratch: remove it whether or not inspection succeeded.
@@ -120,15 +117,32 @@ fn collect_nested_archive_inspections(report: &mut PackageReport) -> Result<(), 
     return outcome;
 }
 
-fn inspect_nested_entries(
-    package: &Path,
-    entries: &[PackageEntry],
+/// A nested package being inspected and the extraction context it runs in.
+struct NestedPackage<'a>
+{
+    package: &'a Path,
+    entries: &'a [PackageEntry],
     depth: usize,
-    work: &Path,
-    budget: &ExtractBudget,
+}
+
+struct Extraction<'a>
+{
+    work: &'a Path,
+    budget: &'a ExtractBudget,
+}
+
+fn inspect_nested_entries(
+    nested: NestedPackage<'_>,
+    extraction: Extraction<'_>,
     out: &mut Vec<NestedArchiveInfo>,
 ) -> Result<(), AppError>
 {
+    let NestedPackage {
+        package,
+        entries,
+        depth,
+    } = nested;
+    let Extraction { work, budget } = extraction;
     if depth > DEEP_INSPECT_MAX_DEPTH
     {
         return Ok(());
@@ -168,7 +182,11 @@ fn inspect_nested_entries(
             entry_count: inner_entries.len(),
             bytes: entry.size,
         });
-        inspect_nested_entries(&inner_file, &inner_entries, depth + 1, &dir, budget, out)?;
+        inspect_nested_entries(
+        NestedPackage { package: &inner_file, entries: &inner_entries, depth: depth + 1 },
+        Extraction { work: &dir, budget },
+        out,
+    )?;
     }
     return Ok(());
 }

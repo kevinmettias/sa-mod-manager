@@ -288,7 +288,13 @@ impl SanAndreasModUi
         self.spawn_task(ctx, "preparing and launching", move || {
             let variant = if variant.is_empty() { None } else { Some(variant.as_str()) };
             let launch_result =
-                materialize_and_launch_profile(&game_root, &profile, activate, variant, force);
+                materialize_and_launch_profile(LaunchProfileRequest {
+        game_root: &game_root,
+        profile: &profile,
+        activate,
+        variant,
+        force,
+    });
             TaskResult::Play(launch_result)
         });
     }

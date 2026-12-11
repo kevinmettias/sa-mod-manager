@@ -106,6 +106,22 @@
       "reason": "ByHandleFileInformation mirrors the Win32 BY_HANDLE_FILE_INFORMATION structure field for field; grouping the six FILETIME halves into sub-structs would change the layout passed to GetFileInformationByHandle and break the call.",
       "owner": "kmett",
       "expires": "2027-05-31"
+    },
+    {
+      "check": "check-parameter-count",
+      "path": "src/workspace/cow.rs",
+      "message": "DeviceIoControl",
+      "reason": "DeviceIoControl is an `extern \"system\"` declaration; its eight parameters are the Win32 ABI and cannot be grouped into a Rust struct without breaking the call.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-parameter-count",
+      "path": "src/workspace/transaction.rs",
+      "message": "GetProcessTimes",
+      "reason": "GetProcessTimes is an `extern \"system\"` declaration; its five parameters are the Win32 ABI and cannot be grouped into a Rust struct without breaking the call.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
     }
   ]
 }

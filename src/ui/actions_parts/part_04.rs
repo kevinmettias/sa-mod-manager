@@ -233,14 +233,27 @@ fn launch_arguments_after_run(game_root: &Path, profile: &str, mut launch_args: 
     return launch_args;
 }
 
-fn materialize_and_launch_profile(
-    game_root: &Path,
-    profile: &str,
+/// A profile to materialize and launch.
+struct LaunchProfileRequest<'a>
+{
+    game_root: &'a Path,
+    profile: &'a str,
     activate: bool,
-    variant: Option<&str>,
+    variant: Option<&'a str>,
     force: bool,
+}
+
+fn materialize_and_launch_profile(
+    request: LaunchProfileRequest<'_>,
 ) -> Result<(ActiveRun, std::process::Child), AppError>
 {
+    let LaunchProfileRequest {
+        game_root,
+        profile,
+        activate,
+        variant,
+        force,
+    } = request;
     let (mut launch_args, launch_env) = profile_launch_settings(game_root, profile)?;
     // Fail closed before materializing: a single-player profile needs a
     // verified offline launch, which the adapter either supplies or the gate

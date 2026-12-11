@@ -400,27 +400,41 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
             .join("oiv")
             .join(format!("{}-{}", safe_name(request.mod_id), unix_now())),
     };
-    return build_oiv_package(
-        &source_dir,
-        request.archive,
-        request.destination,
-        &output,
-        request.includes,
-        request.all_files,
-    );
+    return build_oiv_package(OivBuildRequest {
+        source_dir: &source_dir,
+        archive: request.archive,
+        destination: request.destination,
+        output: &output,
+        includes: request.includes,
+        all_files: request.all_files,
+    });
 }
 
 /// Core builder, kept independent of manager state so it can be tested against
 /// plain folders.
+/// An OpenIV package to build.
+pub(crate) struct OivBuildRequest<'a>
+{
+    pub(crate) source_dir: &'a Path,
+    pub(crate) archive: &'a str,
+    pub(crate) destination: &'a str,
+    pub(crate) output: &'a Path,
+    pub(crate) includes: &'a [String],
+    pub(crate) all_files: bool,
+}
+
 pub(crate) fn build_oiv_package(
-    source_dir: &Path,
-    archive: &str,
-    destination: &str,
-    output: &Path,
-    includes: &[String],
-    all_files: bool,
+    request: OivBuildRequest<'_>,
 ) -> Result<PathBuf, AppError>
 {
+    let OivBuildRequest {
+        source_dir,
+        archive,
+        destination,
+        output,
+        includes,
+        all_files,
+    } = request;
     let archive_rel = validate_relative_path(archive, "archive")?;
     if !archive_rel.to_ascii_lowercase().ends_with(".rpf")
     {
@@ -683,14 +697,14 @@ mod tests
         fs::write(source.join("README.txt"), b"readme").expect("write fixture");
         let output = root.join("pkg");
 
-        build_oiv_package(
-            &source,
-            "update/update.rpf",
-            "common/data",
-            &output,
-            &[],
-            false,
-        )
+        build_oiv_package(OivBuildRequest {
+            source_dir: &source,
+            archive: "update/update.rpf",
+            destination: "common/data",
+            output: &output,
+            includes: &[],
+            all_files: false,
+        })
         .expect("package builds");
 
         assert!(output.join("files/models/car.wdr").is_file());
@@ -712,7 +726,7 @@ mod tests
         fs::create_dir_all(&source).expect("create fixture");
         fs::write(source.join("notes.txt"), b"notes").expect("write fixture");
         let output = root.join("pkg");
-        build_oiv_package(&source, "update/update.rpf", "data", &output, &[], true)
+        build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.rpf", destination: "data", output: &output, includes: &[], all_files: true })
             .expect("package builds");
         assert!(output.join("files/notes.txt").is_file());
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -726,17 +740,17 @@ mod tests
         fs::create_dir_all(&source).expect("create fixture");
         fs::write(source.join("a.txt"), b"a").expect("write fixture");
 
-        let non_rpf = build_oiv_package(&source, "update/update.img", "data", &root.join("p1"), &[], false)
+        let non_rpf = build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.img", destination: "data", output: &root.join("p1"), includes: &[], all_files: false })
             .expect_err("non-rpf archive refused")
             .to_string();
         assert!(non_rpf.contains(".rpf"));
 
-        let escape = build_oiv_package(&source, "../outside.rpf", "data", &root.join("p2"), &[], false)
+        let escape = build_oiv_package(OivBuildRequest { source_dir: &source, archive: "../outside.rpf", destination: "data", output: &root.join("p2"), includes: &[], all_files: false })
             .expect_err("archive escape refused")
             .to_string();
         assert!(escape.contains("invalid archive path"));
 
-        let escape_dest = build_oiv_package(&source, "update/update.rpf", "../data", &root.join("p3"), &[], false)
+        let escape_dest = build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.rpf", destination: "../data", output: &root.join("p3"), includes: &[], all_files: false })
             .expect_err("destination escape refused")
             .to_string();
         assert!(escape_dest.contains("invalid destination"));
@@ -764,14 +778,14 @@ mod tests
         fs::write(source.join("models/car&co.wdr"), b"wdr").expect("write fixture");
         let output = root.join("pkg");
 
-        build_oiv_package(
-            &source,
-            "update/update.rpf",
-            "common/data",
-            &output,
-            &[],
-            false,
-        )
+        build_oiv_package(OivBuildRequest {
+            source_dir: &source,
+            archive: "update/update.rpf",
+            destination: "common/data",
+            output: &output,
+            includes: &[],
+            all_files: false,
+        })
         .expect("package builds");
         let summary = inspect_oiv_package(&output).expect("exported package reads back");
         assert_eq!(summary.targets.len(), 1);

@@ -339,13 +339,15 @@ const PAIR_WINDOW: usize = 2;
             .expect("the test fixture is created before this assertion reads it");
         let overrides = BTreeMap::from([("Ghost Mod".to_string(), 0)]);
         let rendered = super::render_profile_modloader_ini(
-            "",
-            "default",
-            &[],
-            &overrides,
-            &[],
-            &modloader,
-        )
+        "",
+        "default",
+        super::ModloaderRender {
+            entries: &[],
+            folder_overrides: &overrides,
+            ignore_files: &[],
+            modloader_root: &modloader,
+        },
+    )
         .expect("render profile")
         .expect("the profile is rendered");
         // ModLoader 0.3.9 crashes when IgnoreMods names a folder that does not

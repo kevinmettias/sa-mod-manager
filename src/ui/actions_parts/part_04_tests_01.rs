@@ -158,7 +158,13 @@ const SAMPLE_LINE: usize = 8;
         fs::write(game_root.join(".sa-mod-manager").join("pending-runs"), b"not a directory")
             .expect("block the pending-run records");
 
-        let result = super::materialize_and_launch_profile(&game_root, "default", false, None, false);
+        let result = super::materialize_and_launch_profile(super::LaunchProfileRequest {
+        game_root: &game_root,
+        profile: "default",
+        activate: false,
+        variant: None,
+        force: false,
+    });
 
         assert!(result.is_err(), "the record failure is reported");
         assert!(
