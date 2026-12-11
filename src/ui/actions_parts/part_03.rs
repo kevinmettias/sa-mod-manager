@@ -1330,6 +1330,151 @@ impl SanAndreasModUi
         }
     }
 
+    /// Summarize the files a run would copy and what it would overwrite.
+    fn show_run_plan(&mut self, plan: &RunPlan)
+    {
+        let mut text = format!(
+            "{} file(s), {} across {} root(s)",
+            plan.files.total,
+            human_bytes(plan.total_bytes),
+            plan.roots.len()
+        );
+        if !plan.overwrites.is_empty()
+        {
+            text.push_str(&format!(
+                "\n{} destination(s) are overwritten by later load order",
+                plan.overwrites.len()
+            ));
+        }
+        if !plan.missing_sources.is_empty()
+        {
+            text.push_str(&format!(
+                "\n{} missing source(s)",
+                plan.missing_sources.len()
+            ));
+        }
+        if plan.files.skipped > 0 || plan.files.suppressed > 0
+        {
+            text.push_str(&format!(
+                "\nnot copied: {} file(s) by skip_files pattern(s), {} by winner override(s)",
+                plan.files.skipped, plan.files.suppressed
+            ));
+        }
+        if plan.files.already_present > 0
+        {
+            text.push_str(&format!(
+                "\nalready in place: {} file(s) from adopted identity root(s)",
+                plan.files.already_present
+            ));
+        }
+        if !plan.option_choices.is_empty()
+        {
+            text.push_str(&format!(
+                "\n{} mod(s) offer option groups; their content is included only when chosen at import",
+                plan.option_choices.len()
+            ));
+        }
+        self.last_error = None;
+        self.summaries.run_plan = Some(text);
+    
+    }
+
+    /// Summarize the baseline difference, listing the first changed and missing paths.
+    fn show_baseline_diff(&mut self, diff: &BaselineDiff)
+    {
+        self.last_error = None;
+        let mut text = format!(
+            "baseline: {} unchanged, {} changed, {} missing",
+            diff.unchanged,
+            diff.changed.len(),
+            diff.missing.len()
+        );
+        for path in diff.changed.iter().take(PATH_LIST_LIMIT)
+        {
+            text.push_str(&format!("\nchanged {path}"));
+        }
+        for path in diff.missing.iter().take(PATH_LIST_LIMIT)
+        {
+            text.push_str(&format!("\nmissing {path}"));
+        }
+        self.summaries.baseline = Some(text);
+    
+    }
+
+    /// Summarize a profile preflight for the health panel.
+    fn show_preflight(&mut self, profile: &str, outcome: &PreflightOutcome)
+    {
+        let blocked = outcome.is_blocked();
+        let mut text = if outcome.blockers.is_empty()
+        {
+            if outcome.warnings.is_empty()
+            {
+                format!("preflight clear for `{profile}`")
+            }
+            else
+            {
+                format!(
+                    "preflight clear for `{profile}` ({} warning(s))",
+                    outcome.warnings.len()
+                )
+            }
+        }
+        else
+        {
+            format!("{} blocker(s) for `{profile}`", outcome.blockers.len())
+        };
+        for blocker in &outcome.blockers
+        {
+            text.push_str("\n- ");
+            text.push_str(blocker);
+        }
+        for warning in &outcome.warnings
+        {
+            text.push_str("\nwarning: ");
+            text.push_str(warning);
+        }
+        self.last_error = None;
+        self.preflight_blocked = blocked;
+        self.summaries.preflight = Some(text);
+    
+    }
+
+    /// Show the run-GC result and refresh the library and trash views.
+    fn show_collected_runs(&mut self, report: &GcReport)
+    {
+        self.last_error = None;
+        self.status = format!("collect: {}", report.summary());
+        self.refresh();
+        self.refresh_trash();
+    
+    }
+
+    /// Summarize the save-to-profile reconstruction candidates.
+    fn show_reconstruction(&mut self, reconstruction: &SaveReconstruction)
+    {
+        let mut text = format!(
+            "{} — {} candidate archive(s), timestamp inference",
+            reconstruction.save,
+            reconstruction.candidates.len()
+        );
+        if let Some(record) = &reconstruction.known_profile
+        {
+            text.push_str(&format!("\nrecorded profile: {}", record.profile));
+        }
+        for candidate in reconstruction.candidates.iter().take(CANDIDATE_LIST_LIMIT)
+        {
+            text.push_str(&format!(
+                "\n[{}] {} ({} before)",
+                candidate.confidence,
+                candidate.archive,
+                human_bytes(candidate.delta_seconds)
+            ));
+        }
+        self.last_error = None;
+        self.summaries.reconstruction = Some(text);
+    
+    }
+
     pub(super) fn remove_skip_pattern(&mut self, pattern: &str)
     {
         let game_root = self.game_root();
@@ -1347,51 +1492,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match collect_run_plan(&game_root, &profile)
         {
-            Ok(plan) => {
-                let mut text = format!(
-                    "{} file(s), {} across {} root(s)",
-                    plan.files.total,
-                    human_bytes(plan.total_bytes),
-                    plan.roots.len()
-                );
-                if !plan.overwrites.is_empty()
-                {
-                    text.push_str(&format!(
-                        "\n{} destination(s) are overwritten by later load order",
-                        plan.overwrites.len()
-                    ));
-                }
-                if !plan.missing_sources.is_empty()
-                {
-                    text.push_str(&format!(
-                        "\n{} missing source(s)",
-                        plan.missing_sources.len()
-                    ));
-                }
-                if plan.files.skipped > 0 || plan.files.suppressed > 0
-                {
-                    text.push_str(&format!(
-                        "\nnot copied: {} file(s) by skip_files pattern(s), {} by winner override(s)",
-                        plan.files.skipped, plan.files.suppressed
-                    ));
-                }
-                if plan.files.already_present > 0
-                {
-                    text.push_str(&format!(
-                        "\nalready in place: {} file(s) from adopted identity root(s)",
-                        plan.files.already_present
-                    ));
-                }
-                if !plan.option_choices.is_empty()
-                {
-                    text.push_str(&format!(
-                        "\n{} mod(s) offer option groups; their content is included only when chosen at import",
-                        plan.option_choices.len()
-                    ));
-                }
-                self.last_error = None;
-                self.summaries.run_plan = Some(text);
-            }
+            Ok(plan)=> self.show_run_plan(&plan),
             Err(err) => self.record_error(err),
         }
     }
@@ -1420,24 +1521,7 @@ impl SanAndreasModUi
             .and_then(|_lock| diff_baseline(&game_root));
         match result
         {
-            Ok(Some(diff)) => {
-                self.last_error = None;
-                let mut text = format!(
-                    "baseline: {} unchanged, {} changed, {} missing",
-                    diff.unchanged,
-                    diff.changed.len(),
-                    diff.missing.len()
-                );
-                for path in diff.changed.iter().take(PATH_LIST_LIMIT)
-                {
-                    text.push_str(&format!("\nchanged {path}"));
-                }
-                for path in diff.missing.iter().take(PATH_LIST_LIMIT)
-                {
-                    text.push_str(&format!("\nmissing {path}"));
-                }
-                self.summaries.baseline = Some(text);
-            }
+            Ok(Some(diff))=> self.show_baseline_diff(&diff),
             Ok(None) => {
                 self.summaries.baseline = Some("no baseline yet".to_string());
             }
@@ -1509,40 +1593,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match preflight_profile(&game_root, &profile, ForceMode::Unforced)
         {
-            Ok(outcome) => {
-                let blocked = outcome.is_blocked();
-                let mut text = if outcome.blockers.is_empty()
-                {
-                    if outcome.warnings.is_empty()
-                    {
-                        format!("preflight clear for `{profile}`")
-                    }
-                    else
-                    {
-                        format!(
-                            "preflight clear for `{profile}` ({} warning(s))",
-                            outcome.warnings.len()
-                        )
-                    }
-                }
-                else
-                {
-                    format!("{} blocker(s) for `{profile}`", outcome.blockers.len())
-                };
-                for blocker in &outcome.blockers
-                {
-                    text.push_str("\n- ");
-                    text.push_str(blocker);
-                }
-                for warning in &outcome.warnings
-                {
-                    text.push_str("\nwarning: ");
-                    text.push_str(warning);
-                }
-                self.last_error = None;
-                self.preflight_blocked = blocked;
-                self.summaries.preflight = Some(text);
-            }
+            Ok(outcome)=> self.show_preflight(&profile, &outcome),
             Err(err) => {
                 self.summaries.preflight = None;
                 self.preflight_blocked = false;
@@ -1558,12 +1609,7 @@ impl SanAndreasModUi
             .and_then(|_lock| run_gc(&game_root, DEFAULT_GC_KEEP, DryRun::Apply));
         match result
         {
-            Ok(report) => {
-                self.last_error = None;
-                self.status = format!("collect: {}", report.summary());
-                self.refresh();
-                self.refresh_trash();
-            }
+            Ok(report)=> self.show_collected_runs(&report),
             Err(err) => self.record_error(err),
         }
     }
@@ -1593,28 +1639,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         match reconstruct_save(&game_root, &query, &roots)
         {
-            Ok(reconstruction) => {
-                let mut text = format!(
-                    "{} — {} candidate archive(s), timestamp inference",
-                    reconstruction.save,
-                    reconstruction.candidates.len()
-                );
-                if let Some(record) = &reconstruction.known_profile
-                {
-                    text.push_str(&format!("\nrecorded profile: {}", record.profile));
-                }
-                for candidate in reconstruction.candidates.iter().take(CANDIDATE_LIST_LIMIT)
-                {
-                    text.push_str(&format!(
-                        "\n[{}] {} ({} before)",
-                        candidate.confidence,
-                        candidate.archive,
-                        human_bytes(candidate.delta_seconds)
-                    ));
-                }
-                self.last_error = None;
-                self.summaries.reconstruction = Some(text);
-            }
+            Ok(reconstruction)=> self.show_reconstruction(&reconstruction),
             Err(err) => {
                 self.summaries.reconstruction = None;
                 self.record_error(err);

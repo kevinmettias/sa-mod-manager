@@ -129,7 +129,7 @@ pub(crate) use load_order::{
     matchable_for, plan_load_order,
 };
 pub(crate) use load_order_export::export_loot_userlist;
-pub(crate) use baseline::{create_baseline, diff_baseline};
+pub(crate) use baseline::{BaselineDiff, create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
 pub(crate) use bootstrap_plan::collect_bootstrap_plan;
 pub(crate) use review_queue::collect_review_queue;
@@ -203,7 +203,7 @@ pub(crate) use game_compat::{
     refresh_game_version,
 };
 pub(crate) use game_version::{GameVersion, detect_game_version};
-pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
+pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, GcReport, run_gc, run_gc_with};
 pub(crate) use gta_iv_logs::collect_scripthook_log_summary;
 pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{
@@ -308,7 +308,7 @@ pub(crate) use update_history::{
     ModVersionEntry, list_mod_versions, restore_mod_version,
 };
 pub(crate) use package_browse::browse_packages;
-pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
+pub(crate) use preflight::{PreflightOutcome, preflight_profile, preflight_profile_verified};
 pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle, BundleImportRequest, ProfileBundleImport};
 pub(crate) use online_policy::{
     OnlinePolicy, OnlineReadiness, online_launch_gate, profile_online_policy,
@@ -377,14 +377,14 @@ pub(crate) use saves::{
     scan_saves_for_adapter, set_profile_save_policy, snapshot_saves,
 };
 pub(crate) use saves_reconstruction::{
-    SaveProfileRecord, SaveSnapshotSummary, list_save_snapshots, profile_for_save, record_current_saves, save_history,
+    SaveProfileRecord, SaveReconstruction, SaveSnapshotSummary, list_save_snapshots, profile_for_save, record_current_saves, save_history,
     reconstruct_save, restore_history, restore_save_snapshot,
 };
 pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};
 pub(crate) use state::{ensure_state, init_state};
 pub(crate) use run_plan::{
-    PlanDetail, collect_run_plan, collect_run_plan_including_runtime, collect_run_plan_with_identity,
+    PlanDetail, RunPlan, collect_run_plan, collect_run_plan_including_runtime, collect_run_plan_with_identity,
 };
 pub(crate) use rules::priority_constraints;
 pub(crate) use provenance::{collect_provenance_report, render_provenance_markdown};
