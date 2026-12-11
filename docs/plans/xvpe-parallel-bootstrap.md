@@ -27,10 +27,11 @@ XVPE now has three pushed increments:
   never written, a read bounded at `cap + 1` bytes, atomic replace, and a
   refused write that leaves the previous record intact.
 
-The latest XVPE commit is `e26c6d1093d432bd96577f75cd92b488af69ee6f`. `cargo
+The latest XVPE commit is `21231bf379f8e279b84087ced586aa0a2c211b86`. `cargo
 test -p xvpe-game-adapter -p xvpe-mod-manager -p xvpe-record-journal` (18 tests)
-and the matching clippy gate pass. No pin or dependency edge exists in this
-repository yet.
+and the matching clippy gate pass; the `xvpe-file-system` family tests and its
+clippy gate pass as well. No pin or dependency edge exists in this repository
+yet.
 
 ## Current gate evidence (measured 2026-12-10)
 
@@ -52,9 +53,9 @@ repository yet.
    proposed) and its conformance kit. **Done.**
 2. Port the manager's file-system implementation behind the canonical
    `xvpe-file-system` backend, preserving the retry envelope and copy
-   permissions. **Started**: extended-length paths and the manager's retry
-   envelope (50 attempts, 10 ms apart) are in `SystemFileSystem`; the
-   `copy_file_atomic` permission carry still needs a canonical surface.
+   permissions. **Done** on the XVPE side: extended-length paths, the manager's
+   retry envelope (50 attempts, 10 ms apart), and canonical `Copy_File` with
+   atomic publish and a best-effort permission carry.
 3. Reimplement the whole-record journal over the canonical file-system
    contract; keep canonical append-only `FileRecordLog` for JSONL provenance
    only. **Done** in XVPE (`xvpe-record-journal`); the manager still calls its

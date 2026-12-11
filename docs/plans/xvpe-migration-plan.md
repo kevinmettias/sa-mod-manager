@@ -45,6 +45,8 @@ Move/port the remaining project-local crates plus the now-manager-local `Tool`:
 - **file system:** canonical `SystemFileSystem` behind
   `write_text_atomic`/`write_bytes_atomic`/`copy_file_atomic`; preserve manager
   retry envelope and copy permissions; recognize `.xvpe-replace-*.tmp` debris.
+  XVPE side done 2026-12-10: extended-length paths, the 50 × 10 ms retry
+  envelope, and canonical `Copy_File` with atomic publish and permission carry.
 - **subprocess:** `Tool` already lives in `src/platform/process.rs` (Phase 2a
   complete). Add a manager backend implementing canonical
   `ProcessLauncherStrategy` for buffered text-output sites; keep `Tool` for raw
