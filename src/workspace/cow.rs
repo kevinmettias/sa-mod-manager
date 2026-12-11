@@ -1603,6 +1603,15 @@ fn verify_environment_with(
     report.ok = report.missing.is_empty()
         && report.changed.is_empty()
         && report.unsafe_unexpected.is_empty();
+    if !report.ok
+    {
+        log_warn!(
+            "environment `{profile_name}` does not verify: missing={:?} changed={:?} unsafe_unexpected={:?}",
+            report.missing,
+            report.changed,
+            report.unsafe_unexpected
+        );
+    }
     return Ok(report);
 }
 
@@ -1616,6 +1625,39 @@ pub(crate) fn launch_environment(
 ) -> Result<CowLaunchReport, AppError>
 {
     return launch_environment_with_pid_hook(game_root, profile_name, wait, |_| Ok(()));
+}
+
+/// The file-level reason an environment failed verification, short enough for
+/// a launch error and specific enough to name the first paths at fault.
+fn describe_verify(report: &CowVerifyReport) -> String
+{
+    let mut parts = Vec::new();
+    let mut add = |label: &str, items: &[String]|
+    {
+        if items.is_empty()
+        {
+            return;
+        }
+        let shown = items.iter().take(8).cloned().collect::<Vec<_>>().join(", ");
+        let remainder = items.len().saturating_sub(8);
+        if remainder == 0
+        {
+            parts.push(format!("{label}: {shown}"));
+        }
+        else
+        {
+            parts.push(format!("{label}: {shown} (+{remainder} more)"));
+        }
+    };
+    add("missing", &report.missing);
+    add("changed", &report.changed);
+    add("unsafe unexpected", &report.unsafe_unexpected);
+    if parts.is_empty()
+    {
+        return "no file details".to_string();
+    }
+
+    return parts.join("; ");
 }
 
 /// Launch the environment and invoke `on_spawn` with the game PID before
@@ -1647,11 +1689,13 @@ pub(crate) fn launch_environment_with_pid_hook(
     let verify = verify_environment_fast(game_root, profile_name)?;
     if !verify.ok
     {
+        let detail = describe_verify(&verify);
+        log_error!(
+            "refused to launch environment `{profile_name}`: it does not verify: {detail}"
+        );
         return Err(AppError::Usage(format!(
-            "environment for `{}` does not verify ({} missing, {} changed); rebuild it before launching",
-            profile_name,
-            verify.missing.len(),
-            verify.changed.len()
+            "environment for `{profile_name}` does not verify: {detail}; run `environment verify \
+             {profile_name}` and see the manager log for the full report"
         )));
     }
     let root = environment_root(game_root, profile_name);
@@ -1743,7 +1787,17 @@ fn is_volatile_environment_file(path: &str) -> bool
         .unwrap_or(path)
         .to_ascii_lowercase();
     let extension = name.rsplit('.').next().unwrap_or("");
-    return matches!(extension, "log" | "dmp");
+    if matches!(extension, "log" | "dmp")
+    {
+        return true;
+    }
+
+    // Configuration a game or its loader rewrites after a normal session.
+    // These are still inventoried, but their bytes are not an invariant.
+    return matches!(
+        name.as_str(),
+        "debug.txt" | "juiced.ini" | "sr2_pc_d3d9.log" | "modloader.ini" | "modloader.log"
+    );
 }
 
 /// Identify the installed game version for the environment manifest. Only a
@@ -2086,10 +2140,14 @@ mod tests
         let root = fixture();
         fs::write(root.join("game.log"), b"first session").expect("write base log");
         fs::write(root.join("crash.dmp"), b"first dump").expect("write base dump");
+        fs::write(root.join("juiced.ini"), b"[Main]\nFPS=0").expect("write game config");
+        fs::write(root.join("debug.txt"), b"first run").expect("write debug log");
         build_environment(&root, "p").expect("build");
         let env = environment_root(&root, "p");
         fs::write(env.join("game.log"), b"second session").expect("append log");
         fs::write(env.join("crash.dmp"), b"second dump").expect("replace dump");
+        fs::write(env.join("juiced.ini"), b"[Main]\nFPS=1").expect("rewrite game config");
+        fs::write(env.join("debug.txt"), b"second run").expect("append debug log");
         let verify = verify_environment(&root, "p").expect("verify");
         assert!(verify.ok, "changed: {:?}", verify.changed);
         assert!(verify.changed.is_empty());
