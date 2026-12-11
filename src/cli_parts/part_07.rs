@@ -2656,34 +2656,17 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.ok_or_else(|| usage_error("environment needs a profile name"))?;
+    let context = EnvironmentCommandContext {
+        game_root: &game_root,
+        profile: &profile,
+        subcommand: &subcommand,
+        json,
+    };
     return match subcommand.as_str()
     {
-        "mode" => {
-            let path = state_directory(&game_root)
-                .join("profiles")
-                .join(format!("{}.json", profile));
-            let profile_json = read_profile_json(&path)?;
-            let mut mode = profile_deployment(&profile_json);
-            if let Some(requested) = mode_value
-            {
-                mode = DeploymentMode::from_key(&requested).ok_or_else(|| {
-                    usage_error("environment mode must be native, environment or vfs")
-                })?;
-                set_profile_deployment(&game_root, &profile, mode)?;
-            }
-            if json
-            {
-                let value = serde_json::json!({
-                    "profile": profile,
-                    "deployment": mode.as_key(),
-                });
-                print_json_report(&value)?;
-                return Ok(());
-            }
-            println!("{profile}: deployment mode {}", mode.as_key());
-            Ok(())
-        }
-        "delete" => {
+        "mode" => environment_mode_command(context, mode_value),
+        "delete" =>
+        {
             return delete_environment_command(
                 &game_root,
                 &profile,
@@ -2691,469 +2674,630 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                 Confirmation::from_yes(yes),
             );
         }
-        "launch" => {
-            if shared && (explicit_save_set.is_some() || new_save_set.is_some())
-            {
-                return Err(usage_error(
-                    "--shared cannot be combined with --save-set or --new-save-set",
-                ));
-            }
-            if explicit_save_set.is_some() && new_save_set.is_some()
-            {
-                return Err(usage_error(
-                    "--save-set and --new-save-set are mutually exclusive",
-                ));
-            }
-            if (from_live || from_empty || from_set.is_some()) && new_save_set.is_none()
-            {
-                return Err(usage_error(
-                    "--from-live, --from-empty and --from-set require --new-save-set",
-                ));
-            }
-            if from_live && (from_empty || from_set.is_some())
-            {
-                return Err(usage_error(
-                    "--from-live cannot be combined with --from-empty or --from-set",
-                ));
-            }
-            if from_empty && from_set.is_some()
-            {
-                return Err(usage_error(
-                    "--from-empty and --from-set are mutually exclusive",
-                ));
-            }
-            if save_revision.is_some() && from_set.is_none()
-            {
-                return Err(usage_error("--revision requires --from-set"));
-            }
-            let profile_path = state_directory(&game_root)
-                .join("profiles")
-                .join(format!("{profile}.json"));
-            let profile_json = read_profile_json(&profile_path)?;
-            let bound = profile_save_set(&profile_json);
-            let default_vault = !shared
-                && new_save_set.is_none()
-                && explicit_save_set.is_none()
-                && bound.is_none();
-            if !shared && !wait
-            {
-                let roots_resolve = default_vault
-                    && save_roots_for_command(&game_root, Some(&profile), &save_roots).is_ok();
-                if new_save_set.is_some()
-                    || explicit_save_set.is_some()
-                    || bound.is_some()
-                    || roots_resolve
-                {
-                    return Err(usage_error(
-                        "managed save sessions need to observe the game exit; re-run without \
-                         --no-wait, or pass --shared for an unmanaged launch",
-                    ));
-                }
-            }
-            let mut created_vault: Option<String> = None;
-            let mut unmanaged_note: Option<String> = None;
-            let selected_set: Option<String> = if shared
-            {
-                None
-            }
-            else if let Some(name) = new_save_set
-            {
-                if let Some(set) = from_set.as_deref()
-                {
-                    create_save_set(
-                        &game_root,
-                        &name,
-                        None,
-                        NewSaveSetSource::FromSet {
-                            set,
-                            revision: save_revision.as_deref(),
-                        },
-                    )?;
-                }
-                else
-                {
-                    let (roots, _adapter, _profile_name) =
-                        save_roots_for_command(&game_root, Some(&profile), &save_roots)?;
-                    let sources = save_root_sources(&roots);
-                    let source = if from_empty
-                    {
-                        NewSaveSetSource::Empty(&sources)
-                    }
-                    else
-                    {
-                        NewSaveSetSource::Live(&sources)
-                    };
-                    create_save_set(&game_root, &name, None, source)?;
-                }
-                set_profile_save_set(&game_root, &profile, Some(&name))?;
-                Some(name)
-            }
-            else if let Some(name) = explicit_save_set
-            {
-                if !save_set_exists(&game_root, &name)
-                {
-                    return Err(usage_error(&format!(
-                        "save set `{name}` does not exist; create it with `saves set create` or pass --new-save-set"
-                    )));
-                }
-                Some(name)
-            }
-            else if let Some(bound) = bound
-            {
-                Some(bound)
-            }
-            else if let Ok((roots, _adapter, _profile_name)) =
-                save_roots_for_command(&game_root, Some(&profile), &save_roots)
-            {
-                let sources = save_root_sources(&roots);
-                let (name, created) =
-                    ensure_environment_vault(&game_root, &profile, &sources)?;
-                if created
-                {
-                    created_vault = Some(name.clone());
-                }
-                Some(name)
-            }
-            else
-            {
-                unmanaged_note = Some(
-                    "no save root resolved, so this launch runs without a managed save session"
-                        .to_string(),
-                );
-                None
-            };
-            if let Some(set) = selected_set
-            {
-                let (roots, adapter, profile_name) =
-                    save_roots_for_command(&game_root, Some(&profile), &save_roots)?;
-                let sources = save_root_sources(&roots);
-                if let Some(name) = &created_vault
-                    && !json
-                {
-                    println!("created and bound default save vault {name} from the live saves");
-                }
-                // Compatibility warnings are recorded in the session too; show
-                // them before the game starts.
-                let warnings = preflight_save_session(SessionPreflight {
-        game_root: &game_root,
-        save_set: &set,
-        revision: None,
-        roots: &sources,
-        profile: Some(&profile),
-    })
-                    .map(|preflight| preflight.warnings)
-                    .unwrap_or_default();
-                if !json
-                {
-                    for warning in &warnings
-                    {
-                        println!("warning: {warning}");
-                    }
-                }
-                let outcome = run_managed_save_session(
-                    BeginSaveSession {
-                        game_root: &game_root,
-                        save_set: &set,
-                        revision: None,
-                        profile: &profile_name,
-                        adapter: adapter.as_deref(),
-                        backend: "environment",
-                        roots: &sources,
-                        accept_external: accept_live,
-                        allow_cloud,
-                    },
-                    |session_id| {
-                        let report = launch_environment_with_pid_hook(
-                            &game_root,
-                            &profile,
-                            LaunchWait::Wait,
-                            |pid| {
-                                record_session_game_pid(
-                                    &game_root,
-                                    session_id,
-                                    pid,
-                                )
-                            },
-                        )?;
-                        record_session_game_exit(
-                            &game_root,
-                            session_id,
-                            report.exit_code.map(i64::from),
-                        );
-                        Ok(report)
-                    },
-                )?;
-                let (report, ended) = match (outcome.run, outcome.ended)
-                {
-                    (Ok(report), Ok(ended)) => (report, ended),
-                    (Ok(_), Err(err)) => {
-                        return Err(AppError::Tool(format!(
-                            "the game exited but the save session could not be finalized: {err}"
-                        )));
-                    }
-                    (Err(err), Ok(ended)) => {
-                        return Err(AppError::Tool(format!(
-                            "launch failed: {err}; the save session was captured as {} and the previous live saves restored",
-                            ended.captured_revision
-                        )));
-                    }
-                    (Err(err), Err(end_err)) => {
-                        return Err(AppError::Tool(format!(
-                            "launch failed: {err}; the save session also failed to finalize: {end_err}"
-                        )));
-                    }
-                };
-                if json
-                {
-                    let value = serde_json::json!({
-                        "launch": report,
-                        "save_set": ended.save_set,
-                        "captured_revision": ended.captured_revision,
-                        "live_restored": ended.live_restored,
-                        "restored_files": ended.restored_files,
-                        "save_diff": ended.save_diff,
-                        "warnings": warnings,
-                    });
-                    print_json_report(&value)?;
-                    return Ok(());
-                }
-                println!("environment: {}", report.environment_root);
-                println!("pid: {}", report.pid);
-                if let Some(code) = report.exit_code
-                {
-                    println!("exit code: {code}");
-                }
-                println!("save set: {}", ended.save_set);
-                println!("captured revision: {}", ended.captured_revision);
-                if let Some(diff) = &ended.save_diff
-                {
-                    println!(
-                        "save changes: +{} -{} ~{} ({} unchanged)",
-                        diff.added, diff.removed, diff.changed, diff.unchanged
-                    );
-                    if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
-                    {
-                        println!(
-                            "progress: money {} -> {}, missions {} -> {}",
-                            before
-                                .money
-                                .map(|money| format!("${money}"))
-                                .unwrap_or_else(|| "?".to_string()),
-                            after
-                                .money
-                                .map(|money| format!("${money}"))
-                                .unwrap_or_else(|| "?".to_string()),
-                            before
-                                .missions
-                                .map(|missions| missions.to_string())
-                                .unwrap_or_else(|| "?".to_string()),
-                            after
-                                .missions
-                                .map(|missions| missions.to_string())
-                                .unwrap_or_else(|| "?".to_string())
-                        );
-                    }
-                }
-                println!(
-                    "live saves: {}",
-                    if ended.live_restored { "restored" } else { "left materialized" }
-                );
-                return Ok(());
-            }
-            if let Some(note) = unmanaged_note
-                && !json
-            {
-                println!("note: {note}");
-            }
-            let report = launch_environment(
-                &game_root,
-                &profile,
-                if wait
-                {
-                    LaunchWait::Wait
-                }
-                else
-                {
-                    LaunchWait::Detach
+        "launch" =>
+        {
+            return launch_environment_command(EnvironmentLaunchOptions {
+                game_root: &game_root,
+                profile: &profile,
+                json,
+                shared,
+                wait,
+                explicit_save_set,
+                new_save_set,
+                from_live,
+                from_empty,
+                from_set,
+                save_revision,
+                save_roots: &save_roots,
+                accept_live,
+                allow_cloud,
+            });
+        }
+        "build" | "rebuild" =>
+        {
+            return environment_build_command(
+                context,
+                EnvironmentBuildModes {
+                    copy_mode,
+                    clone_mode,
+                    hardlink_mode,
+                    hash_links,
                 },
-            )?;
-            if json
-            {
-                print_json_report(&report)?;
-                return Ok(());
-            }
-            println!("environment: {}", report.environment_root);
-            println!("pid: {}", report.pid);
-            if let Some(code) = report.exit_code
-            {
-                println!("exit code: {code}");
-            }
-            else
-            {
-                println!("detached");
-            }
-            Ok(())
-        }
-        "build" | "rebuild" => {
-            let modes = u8::from(copy_mode) + u8::from(clone_mode) + u8::from(hardlink_mode);
-            if modes > 1
-            {
-                return Err(usage_error(
-                    "--copy, --clone and --hardlink are mutually exclusive",
-                ));
-            }
-            // Default and --clone are isolated: block-clone large assets where
-            // supported, copy the rest. --copy forces a pure copy; --hardlink
-            // opts into shared storage (not a write barrier).
-            let options = CowBuildOptions {
-                hardlink: hardlink_mode,
-                hash_links,
-                clone: !copy_mode && !hardlink_mode,
-            };
-            let report = if subcommand == "rebuild"
-            {
-                rebuild_environment_with_options(&game_root, &profile, options)?
-            }
-            else
-            {
-                build_environment_with_options(&game_root, &profile, options)?
-            };
-            if json
-            {
-                print_json_report(&report)?;
-                return Ok(());
-            }
-            println!("environment: {}", report.environment_root);
-            println!("profile: {}", report.profile);
-            println!(
-                "base files: {} ({} linked, {} copied)",
-                report.stats.base.files,
-                report.stats.base.linked,
-                report.stats.base.copied
             );
-            println!(
-                "write isolation: {}",
-                report.stats.base.linked == 0
-            );
-            println!("overlay files: {}", report.stats.overlay_files);
-            println!("copied bytes: {}", human_bytes(report.stats.copied_bytes));
-            println!("recipe: {}", report.recipe_sha256);
-            if let Some(version) = report.game_version.as_deref()
-            {
-                println!("game version: {version}");
-            }
-            println!("manifest: {}", report.manifest_path);
-            Ok(())
         }
-        "status" => {
-            let status = environment_status(&game_root, &profile)?;
-            if json
-            {
-                print_json_report(&status)?;
-                return Ok(());
-            }
-            println!("environment: {}", status.environment_root);
-            println!("built: {}", status.built);
-            println!("stale: {}", status.stale);
-            println!("game version changed: {}", status.game_version_changed);
-            if let Some(manifest) = &status.manifest
-            {
-                println!(
-                    "base files: {} ({} linked, {} copied)",
-                    manifest.stats.base.files,
-                    manifest.stats.base.linked,
-                    manifest.stats.base.copied
-                );
-                println!("overlay files: {}", manifest.stats.overlay_files);
-                println!(
-                    "copied bytes: {}",
-                    human_bytes(manifest.stats.copied_bytes)
-                );
-                if !manifest.recipe_sha256.is_empty()
-                {
-                    println!("recipe: {}", manifest.recipe_sha256);
-                }
-            }
-            Ok(())
-        }
-        "verify" => {
-            let report = verify_environment(&game_root, &profile)?;
-            if let Some(expected) = expect_recipe.as_deref()
-            {
-                let normalized = |digest: &str| {
-                    digest
-                        .trim()
-                        .trim_start_matches("sha256:")
-                        .to_ascii_lowercase()
-                };
-                if report.recipe_sha256.is_empty()
-                {
-                    return Err(usage_error(
-                        "the environment manifest has no recipe digest; rebuild it first",
-                    ));
-                }
-                if normalized(expected) != normalized(&report.recipe_sha256)
-                {
-                    return Err(AppError::Tool(format!(
-                        "environment recipe mismatch: expected {expected}, found {}",
-                        report.recipe_sha256
-                    )));
-                }
-            }
-            if json
-            {
-                print_json_report(&report)?;
-                return Ok(());
-            }
-            println!("environment: {}", report.environment_root);
-            println!("ok: {}", report.ok);
-            if !report.recipe_sha256.is_empty()
-            {
-                println!("recipe: {}", report.recipe_sha256);
-            }
-            if let Some(version) = report.game_version.as_deref()
-            {
-                println!("game version: {version}");
-            }
-            for path in &report.missing
-            {
-                println!("missing: {path}");
-            }
-            for path in &report.changed
-            {
-                println!("changed: {path}");
-            }
-            for path in &report.unexpected
-            {
-                println!("unexpected: {path}");
-            }
-            for path in &report.unsafe_unexpected
-            {
-                println!("unsafe unexpected: {path}");
-            }
-            for note in &report.notes
-            {
-                println!("note: {note}");
-            }
-            Ok(())
-        }
-        "refresh" => {
-            let entry = refresh_environment_modloader(&game_root, &profile)?;
-            if json
-            {
-                print_json_report(&entry)?;
-                return Ok(());
-            }
-            println!("environment {profile}: refreshed ModLoader profile");
-            println!("{} ({})", entry.path, human_bytes(entry.bytes));
-            Ok(())
-        }
+        "status" => return environment_status_command(context),
+        "verify" => return environment_verify_command(context, expect_recipe),
+        "refresh" => return environment_refresh_command(context),
         other => Err(usage_error(&format!(
             "unknown environment subcommand `{other}`; expected build, status, verify, launch, rebuild, refresh or delete"
         ))),
     };
 }
 
+/// The fields every `environment` subcommand needs after argument parsing.
+struct EnvironmentCommandContext<'a>
+{
+    game_root: &'a Path,
+    profile: &'a str,
+    subcommand: &'a str,
+    json: bool,
+}
+
+fn environment_mode_command(
+    context: EnvironmentCommandContext<'_>,
+    mode_value: Option<String>,
+) -> Result<(), AppError>
+{
+    let path = state_directory(context.game_root)
+        .join("profiles")
+        .join(format!("{}.json", context.profile));
+    let profile_json = read_profile_json(&path)?;
+    let mut mode = profile_deployment(&profile_json);
+    if let Some(requested) = mode_value
+    {
+        mode = DeploymentMode::from_key(&requested)
+            .ok_or_else(|| usage_error("environment mode must be native, environment or vfs"))?;
+        set_profile_deployment(context.game_root, context.profile, mode)?;
+    }
+    if context.json
+    {
+        let value = serde_json::json!({
+            "profile": context.profile,
+            "deployment": mode.as_key(),
+        });
+        print_json_report(&value)?;
+        return Ok(());
+    }
+    println!("{}: deployment mode {}", context.profile, mode.as_key());
+    return Ok(());
+}
+
+/// The isolation flags one environment build selected.
+#[derive(Clone, Copy)]
+struct EnvironmentBuildModes
+{
+    copy_mode: bool,
+    clone_mode: bool,
+    hardlink_mode: bool,
+    hash_links: bool,
+}
+
+fn environment_build_command(
+    context: EnvironmentCommandContext<'_>,
+    modes: EnvironmentBuildModes,
+) -> Result<(), AppError>
+{
+    let selected = u8::from(modes.copy_mode) + u8::from(modes.clone_mode) + u8::from(modes.hardlink_mode);
+    if selected > 1
+    {
+        return Err(usage_error(
+            "--copy, --clone and --hardlink are mutually exclusive",
+        ));
+    }
+    // Default and --clone are isolated: block-clone large assets where
+    // supported, copy the rest. --copy forces a pure copy; --hardlink opts
+    // into shared storage (not a write barrier).
+    let options = CowBuildOptions {
+        hardlink: modes.hardlink_mode,
+        hash_links: modes.hash_links,
+        clone: !modes.copy_mode && !modes.hardlink_mode,
+    };
+    let report = if context.subcommand == "rebuild"
+    {
+        rebuild_environment_with_options(context.game_root, context.profile, options)?
+    }
+    else
+    {
+        build_environment_with_options(context.game_root, context.profile, options)?
+    };
+    if context.json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!("environment: {}", report.environment_root);
+    println!("profile: {}", report.profile);
+    println!(
+        "base files: {} ({} linked, {} copied)",
+        report.stats.base.files, report.stats.base.linked, report.stats.base.copied
+    );
+    println!("write isolation: {}", report.stats.base.linked == 0);
+    println!("overlay files: {}", report.stats.overlay_files);
+    println!("copied bytes: {}", human_bytes(report.stats.copied_bytes));
+    println!("recipe: {}", report.recipe_sha256);
+    if let Some(version) = report.game_version.as_deref()
+    {
+        println!("game version: {version}");
+    }
+    println!("manifest: {}", report.manifest_path);
+    return Ok(());
+}
+
+fn environment_status_command(context: EnvironmentCommandContext<'_>) -> Result<(), AppError>
+{
+    let status = environment_status(context.game_root, context.profile)?;
+    if context.json
+    {
+        print_json_report(&status)?;
+        return Ok(());
+    }
+    println!("environment: {}", status.environment_root);
+    println!("built: {}", status.built);
+    println!("stale: {}", status.stale);
+    println!("game version changed: {}", status.game_version_changed);
+    let Some(manifest) = &status.manifest
+    else
+    {
+        return Ok(());
+    };
+    println!(
+        "base files: {} ({} linked, {} copied)",
+        manifest.stats.base.files, manifest.stats.base.linked, manifest.stats.base.copied
+    );
+    println!("overlay files: {}", manifest.stats.overlay_files);
+    println!("copied bytes: {}", human_bytes(manifest.stats.copied_bytes));
+    if !manifest.recipe_sha256.is_empty()
+    {
+        println!("recipe: {}", manifest.recipe_sha256);
+    }
+    return Ok(());
+}
+
+fn environment_verify_command(
+    context: EnvironmentCommandContext<'_>,
+    expect_recipe: Option<String>,
+) -> Result<(), AppError>
+{
+    let report = verify_environment(context.game_root, context.profile)?;
+    if let Some(expected) = expect_recipe.as_deref()
+    {
+        let normalized = |digest: &str| {
+            digest
+                .trim()
+                .trim_start_matches("sha256:")
+                .to_ascii_lowercase()
+        };
+        if report.recipe_sha256.is_empty()
+        {
+            return Err(usage_error(
+                "the environment manifest has no recipe digest; rebuild it first",
+            ));
+        }
+        if normalized(expected) != normalized(&report.recipe_sha256)
+        {
+            return Err(AppError::Tool(format!(
+                "environment recipe mismatch: expected {expected}, found {}",
+                report.recipe_sha256
+            )));
+        }
+    }
+    if context.json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!("environment: {}", report.environment_root);
+    println!("ok: {}", report.ok);
+    if !report.recipe_sha256.is_empty()
+    {
+        println!("recipe: {}", report.recipe_sha256);
+    }
+    if let Some(version) = report.game_version.as_deref()
+    {
+        println!("game version: {version}");
+    }
+    for path in &report.missing
+    {
+        println!("missing: {path}");
+    }
+    for path in &report.changed
+    {
+        println!("changed: {path}");
+    }
+    for path in &report.unexpected
+    {
+        println!("unexpected: {path}");
+    }
+    for path in &report.unsafe_unexpected
+    {
+        println!("unsafe unexpected: {path}");
+    }
+    for note in &report.notes
+    {
+        println!("note: {note}");
+    }
+    return Ok(());
+}
+
+fn environment_refresh_command(context: EnvironmentCommandContext<'_>) -> Result<(), AppError>
+{
+    let entry = refresh_environment_modloader(context.game_root, context.profile)?;
+    if context.json
+    {
+        print_json_report(&entry)?;
+        return Ok(());
+    }
+    println!("environment {}: refreshed ModLoader profile", context.profile);
+    println!("{} ({})", entry.path, human_bytes(entry.bytes));
+    return Ok(());
+}
+
+/// The launch flags `environment launch` parsed.
+struct EnvironmentLaunchOptions<'a>
+{
+    game_root: &'a Path,
+    profile: &'a str,
+    json: bool,
+    shared: bool,
+    wait: bool,
+    explicit_save_set: Option<String>,
+    new_save_set: Option<String>,
+    from_live: bool,
+    from_empty: bool,
+    from_set: Option<String>,
+    save_revision: Option<String>,
+    save_roots: &'a [PathBuf],
+    accept_live: bool,
+    allow_cloud: bool,
+}
+
+/// The save-set decision a launch made before starting.
+struct LaunchSaveSet
+{
+    selected: Option<String>,
+    created_vault: Option<String>,
+    unmanaged_note: Option<String>,
+}
+
+fn launch_environment_command(options: EnvironmentLaunchOptions<'_>) -> Result<(), AppError>
+{
+    validate_environment_launch_flags(&options)?;
+    let profile_path = state_directory(options.game_root)
+        .join("profiles")
+        .join(format!("{}.json", options.profile));
+    let profile_json = read_profile_json(&profile_path)?;
+    let bound = profile_save_set(&profile_json);
+    validate_managed_launch_requirement(&options, bound.as_deref())?;
+    let resolved = resolve_launch_save_set(&options, bound)?;
+    if let Some(set) = resolved.selected
+    {
+        return run_managed_environment_launch(&options, &set, resolved.created_vault.as_deref());
+    }
+    if let Some(note) = resolved.unmanaged_note
+        && !options.json
+    {
+        println!("note: {note}");
+    }
+    let report = launch_environment(
+        options.game_root,
+        options.profile,
+        if options.wait
+        {
+            LaunchWait::Wait
+        }
+        else
+        {
+            LaunchWait::Detach
+        },
+    )?;
+    return print_unmanaged_launch(&options, &report);
+}
+
+fn validate_environment_launch_flags(
+    options: &EnvironmentLaunchOptions<'_>,
+) -> Result<(), AppError>
+{
+    if options.shared && (options.explicit_save_set.is_some() || options.new_save_set.is_some())
+    {
+        return Err(usage_error(
+            "--shared cannot be combined with --save-set or --new-save-set",
+        ));
+    }
+    if options.explicit_save_set.is_some() && options.new_save_set.is_some()
+    {
+        return Err(usage_error(
+            "--save-set and --new-save-set are mutually exclusive",
+        ));
+    }
+    if (options.from_live || options.from_empty || options.from_set.is_some())
+        && options.new_save_set.is_none()
+    {
+        return Err(usage_error(
+            "--from-live, --from-empty and --from-set require --new-save-set",
+        ));
+    }
+    if options.from_live && (options.from_empty || options.from_set.is_some())
+    {
+        return Err(usage_error(
+            "--from-live cannot be combined with --from-empty or --from-set",
+        ));
+    }
+    if options.from_empty && options.from_set.is_some()
+    {
+        return Err(usage_error(
+            "--from-empty and --from-set are mutually exclusive",
+        ));
+    }
+    if options.save_revision.is_some() && options.from_set.is_none()
+    {
+        return Err(usage_error("--revision requires --from-set"));
+    }
+    return Ok(());
+}
+
+fn validate_managed_launch_requirement(
+    options: &EnvironmentLaunchOptions<'_>,
+    bound: Option<&str>,
+) -> Result<(), AppError>
+{
+    if options.shared || options.wait
+    {
+        return Ok(());
+    }
+    let default_vault = options.new_save_set.is_none()
+        && options.explicit_save_set.is_none()
+        && bound.is_none();
+    let roots_resolve = default_vault
+        && save_roots_for_command(options.game_root, Some(options.profile), options.save_roots)
+            .is_ok();
+    if options.new_save_set.is_some()
+        || options.explicit_save_set.is_some()
+        || bound.is_some()
+        || roots_resolve
+    {
+        return Err(usage_error(
+            "managed save sessions need to observe the game exit; re-run without \
+             --no-wait, or pass --shared for an unmanaged launch",
+        ));
+    }
+    return Ok(());
+}
+
+fn resolve_launch_save_set(
+    options: &EnvironmentLaunchOptions<'_>,
+    bound: Option<String>,
+) -> Result<LaunchSaveSet, AppError>
+{
+    let mut created_vault = None;
+    let mut unmanaged_note = None;
+    let selected = if options.shared
+    {
+        None
+    }
+    else if let Some(name) = options.new_save_set.as_deref()
+    {
+        create_launch_save_vault(options, name)?;
+        set_profile_save_set(options.game_root, options.profile, Some(name))?;
+        Some(name.to_string())
+    }
+    else if let Some(name) = options.explicit_save_set.as_deref()
+    {
+        if !save_set_exists(options.game_root, name)
+        {
+            return Err(usage_error(&format!(
+                "save set `{name}` does not exist; create it with `saves set create` or pass --new-save-set"
+            )));
+        }
+        Some(name.to_string())
+    }
+    else if let Some(bound) = bound
+    {
+        Some(bound)
+    }
+    else if let Ok((roots, _adapter, _profile_name)) =
+        save_roots_for_command(options.game_root, Some(options.profile), options.save_roots)
+    {
+        let sources = save_root_sources(&roots);
+        let (name, created) = ensure_environment_vault(options.game_root, options.profile, &sources)?;
+        if created
+        {
+            created_vault = Some(name.clone());
+        }
+        Some(name)
+    }
+    else
+    {
+        unmanaged_note = Some(
+            "no save root resolved, so this launch runs without a managed save session".to_string(),
+        );
+        None
+    };
+    return Ok(LaunchSaveSet {
+        selected,
+        created_vault,
+        unmanaged_note,
+    });
+}
+
+fn create_launch_save_vault(
+    options: &EnvironmentLaunchOptions<'_>,
+    name: &str,
+) -> Result<(), AppError>
+{
+    if let Some(set) = options.from_set.as_deref()
+    {
+        create_save_set(
+            options.game_root,
+            name,
+            None,
+            NewSaveSetSource::FromSet {
+                set,
+                revision: options.save_revision.as_deref(),
+            },
+        )?;
+        return Ok(());
+    }
+    let (roots, _adapter, _profile_name) =
+        save_roots_for_command(options.game_root, Some(options.profile), options.save_roots)?;
+    let sources = save_root_sources(&roots);
+    let source = if options.from_empty
+    {
+        NewSaveSetSource::Empty(&sources)
+    }
+    else
+    {
+        NewSaveSetSource::Live(&sources)
+    };
+    create_save_set(options.game_root, name, None, source)?;
+    return Ok(());
+}
+
+fn run_managed_environment_launch(
+    options: &EnvironmentLaunchOptions<'_>,
+    set: &str,
+    created_vault: Option<&str>,
+) -> Result<(), AppError>
+{
+    let (roots, adapter, profile_name) =
+        save_roots_for_command(options.game_root, Some(options.profile), options.save_roots)?;
+    let sources = save_root_sources(&roots);
+    if let Some(name) = created_vault
+        && !options.json
+    {
+        println!("created and bound default save vault {name} from the live saves");
+    }
+    // Compatibility warnings are recorded in the session too; show them before
+    // the game starts.
+    let warnings = preflight_save_session(SessionPreflight {
+        game_root: options.game_root,
+        save_set: set,
+        revision: None,
+        roots: &sources,
+        profile: Some(options.profile),
+    })
+    .map(|preflight| preflight.warnings)
+    .unwrap_or_default();
+    if !options.json
+    {
+        for warning in &warnings
+        {
+            println!("warning: {warning}");
+        }
+    }
+    let outcome = run_managed_save_session(
+        BeginSaveSession {
+            game_root: options.game_root,
+            save_set: set,
+            revision: None,
+            profile: &profile_name,
+            adapter: adapter.as_deref(),
+            backend: "environment",
+            roots: &sources,
+            accept_external: options.accept_live,
+            allow_cloud: options.allow_cloud,
+        },
+        |session_id| {
+            let report = launch_environment_with_pid_hook(
+                options.game_root,
+                options.profile,
+                LaunchWait::Wait,
+                |pid| record_session_game_pid(options.game_root, session_id, pid),
+            )?;
+            record_session_game_exit(options.game_root, session_id, report.exit_code.map(i64::from));
+            Ok(report)
+        },
+    )?;
+    let (report, ended) = match (outcome.run, outcome.ended)
+    {
+        (Ok(report), Ok(ended)) => (report, ended),
+        (Ok(_), Err(err)) =>
+        {
+            return Err(AppError::Tool(format!(
+                "the game exited but the save session could not be finalized: {err}"
+            )));
+        }
+        (Err(err), Ok(ended)) =>
+        {
+            return Err(AppError::Tool(format!(
+                "launch failed: {err}; the save session was captured as {} and the previous live saves restored",
+                ended.captured_revision
+            )));
+        }
+        (Err(err), Err(end_err)) =>
+        {
+            return Err(AppError::Tool(format!(
+                "launch failed: {err}; the save session also failed to finalize: {end_err}"
+            )));
+        }
+    };
+    return print_managed_launch_report(options, &report, &ended, &warnings);
+}
+
+fn print_managed_launch_report(
+    options: &EnvironmentLaunchOptions<'_>,
+    report: &CowLaunchReport,
+    ended: &SaveSessionEnd,
+    warnings: &[String],
+) -> Result<(), AppError>
+{
+    if options.json
+    {
+        let value = serde_json::json!({
+            "launch": report,
+            "save_set": ended.save_set,
+            "captured_revision": ended.captured_revision,
+            "live_restored": ended.live_restored,
+            "restored_files": ended.restored_files,
+            "save_diff": ended.save_diff,
+            "warnings": warnings,
+        });
+        print_json_report(&value)?;
+        return Ok(());
+    }
+    println!("environment: {}", report.environment_root);
+    println!("pid: {}", report.pid);
+    if let Some(code) = report.exit_code
+    {
+        println!("exit code: {code}");
+    }
+    println!("save set: {}", ended.save_set);
+    println!("captured revision: {}", ended.captured_revision);
+    if let Some(diff) = &ended.save_diff
+    {
+        println!(
+            "save changes: +{} -{} ~{} ({} unchanged)",
+            diff.added, diff.removed, diff.changed, diff.unchanged
+        );
+        if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
+        {
+            println!(
+                "progress: money {} -> {}, missions {} -> {}",
+                before.money.map(|money| format!("${money}")).unwrap_or_else(|| "?".to_string()),
+                after.money.map(|money| format!("${money}")).unwrap_or_else(|| "?".to_string()),
+                before.missions.map(|missions| missions.to_string()).unwrap_or_else(|| "?".to_string()),
+                after.missions.map(|missions| missions.to_string()).unwrap_or_else(|| "?".to_string())
+            );
+        }
+    }
+    println!(
+        "live saves: {}",
+        if ended.live_restored { "restored" } else { "left materialized" }
+    );
+    return Ok(());
+}
+
+fn print_unmanaged_launch(
+    options: &EnvironmentLaunchOptions<'_>,
+    report: &CowLaunchReport,
+) -> Result<(), AppError>
+{
+    if options.json
+    {
+        print_json_report(report)?;
+        return Ok(());
+    }
+    println!("environment: {}", report.environment_root);
+    println!("pid: {}", report.pid);
+    if let Some(code) = report.exit_code
+    {
+        println!("exit code: {code}");
+    }
+    else
+    {
+        println!("detached");
+    }
+    return Ok(());
+}
 /// Whether a destructive command was explicitly confirmed with `--yes`.
 #[derive(Clone, Copy)]
 enum Confirmation

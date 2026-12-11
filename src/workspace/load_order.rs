@@ -830,14 +830,14 @@ fn add_declared_metadata_constraints(
                 continue;
             };
             let matched = match_mods(matchable, &dependency.id);
-            let (before_id, after_id) =
+            let oriented =
                 declared_pair(dependency_order, &dependency.id, &entry.id);
             if matched.is_empty()
             {
                 reports.push(ConstraintReport {
                     id: format!("{}:{}:{}", metadata.format, entry.id, dependency.id),
-                    before: before_id,
-                    after: after_id,
+                    before: oriented.before,
+                    after: oriented.after,
                     source: "mod-metadata".to_string(),
                     reason: format!(
                         "{} declares {} {}",
@@ -850,12 +850,12 @@ fn add_declared_metadata_constraints(
             }
             for other in matched
             {
-                let (before, after) =
+                let oriented =
                     declared_pair(dependency_order, &other, &entry.id);
                 let constraint = LoadOrderConstraint {
                     id: format!("{}:{}:{}:{}", metadata.format, entry.id, dependency.id, other),
-                    before,
-                    after,
+                    before: oriented.before,
+                    after: oriented.after,
                     reason: format!(
                         "{} declares {} {} {}",
                         metadata.format, entry.id, dependency.kind, dependency.id
@@ -890,13 +890,13 @@ fn declared_dependency_order(kind: &str) -> Option<DeclaredOrder>
 }
 
 /// The ordered pair for a declared dependency.
-fn declared_pair(order: DeclaredOrder, other: &str, entry_id: &str) -> (String, String)
+fn declared_pair(order: DeclaredOrder, other: &str, entry_id: &str) -> Oriented
 {
     if matches!(order, DeclaredOrder::OtherFirst)
     {
-        return (other.to_string(), entry_id.to_string());
+        return Oriented { before: other.to_string(), after: entry_id.to_string() };
     }
-    return (entry_id.to_string(), other.to_string());
+    return Oriented { before: entry_id.to_string(), after: other.to_string() };
 }
 
 fn add_catalog_constraints(

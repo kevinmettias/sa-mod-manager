@@ -1818,7 +1818,10 @@ pub(crate) fn prune_save_objects(
         }
     }
     let objects_root = save_objects_root(game_root);
-    let (objects, mut bytes, unused) = collect_unused_objects(&objects_root, &used);
+    let unused_objects = collect_unused_objects(&objects_root, &used);
+    let objects = unused_objects.count;
+    let mut bytes = unused_objects.bytes;
+    let unused = unused_objects.paths;
     let orphan_bytes: u64 = orphan_revisions
         .iter()
         .map(|path| tree_bytes(path))
@@ -1905,16 +1908,23 @@ fn collect_set_object_usage(
 }
 
 /// The unused, stale object files under the save object store.
+struct UnusedObjects
+{
+    count: usize,
+    bytes: u64,
+    paths: Vec<PathBuf>,
+}
+
 fn collect_unused_objects(
     objects_root: &Path,
     used: &BTreeSet<String>,
-) -> (usize, u64, Vec<PathBuf>)
+) -> UnusedObjects
 {
     let mut objects = 0usize;
     let mut bytes = 0u64;
     let mut unused = Vec::new();
     let Ok(entries) = fs::read_dir(objects_root) else {
-        return (objects, bytes, unused);
+        return UnusedObjects { count: objects, bytes, paths: unused };
     };
     for entry in entries.flatten()
     {
@@ -1944,7 +1954,7 @@ fn collect_unused_objects(
             .unwrap_or(0);
         unused.push(path);
     }
-    return (objects, bytes, unused);
+    return UnusedObjects { count: objects, bytes, paths: unused };
 }
 
 pub(crate) fn profile_save_set(profile: &ProfileJson) -> Option<String>
