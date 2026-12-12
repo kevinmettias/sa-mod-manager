@@ -33,7 +33,7 @@ mod tests
     #[test]
     fn round_trips_and_reports_a_missing_journal()
     {
-        let root = fixture("roundtrip");
+        let root = test_fixture("roundtrip");
         let path = root.join("record.json");
         let journal = Journal::new(path.clone());
         assert!(journal.read::<Record>(SAMPLE_CAP).expect("missing read").is_none());
