@@ -245,7 +245,7 @@ fn carry_split_root_settings(
             .iter_mut()
             .filter(|member| member.id.eq_ignore_ascii_case(mod_id))
         {
-            carry_split_into_member(member, splits);
+            changed |= carry_split_into_member(member, splits);
             let before = member.root_overrides.len();
             member.root_overrides.retain(|key, setting| {
                 return setting.target.is_some() || !wholes.iter().any(|whole| same_game_path(key, whole));
@@ -266,8 +266,11 @@ fn carry_split_root_settings(
 /// their own. A setting that also retargeted the root stays where it is (a
 /// retarget does not carry to parts), so preflight still names it.
 /// Copy a whole root's recorded on/off choice onto each part that replaced it.
-fn carry_split_into_member(member: &mut ProfileModEntry, splits: &[(String, String)])
+/// Returns whether a part received one: the profile must then be written,
+/// even when the whole root's setting stays (it also retargeted the root).
+fn carry_split_into_member(member: &mut ProfileModEntry, splits: &[(String, String)]) -> bool
 {
+    let mut carried = false;
     for (part, whole) in splits
     {
         let Some(enabled) = ProfileRootOverride::for_root(&member.root_overrides, whole)
@@ -285,8 +288,10 @@ fn carry_split_into_member(member: &mut ProfileModEntry, splits: &[(String, Stri
                     target: None,
                 },
             );
+            carried = true;
         }
     }
+    return carried;
 }
 
 /// The mod.json a version rollback writes: the captured version's
