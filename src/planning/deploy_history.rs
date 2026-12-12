@@ -4,7 +4,7 @@ const FIRST_STAMP: u64 = 2;
 #[cfg(test)]
 const SECOND_STAMP: u64 = 3;
 use crate::prelude::{
-    AppError, Deserialize, Path, PathBuf, Serialize, fs, state_directory, unix_now,
+    AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, fs, state_directory, unix_now,
     write_text_atomic,
 };
 
@@ -75,11 +75,49 @@ pub(crate) fn record_deploy_event(
         unix: unix_now(),
     })
     .map_err(|err| AppError::Tool(format!("serialize deploy event: {err}")))?);
-    let keep_from = lines.len().saturating_sub(DEPLOY_HISTORY_VERSION);
-    lines.drain(..keep_from);
+    let lines = compacted(lines, DEPLOY_HISTORY_VERSION);
     let mut text = lines.join("\n");
     text.push('\n');
     return write_text_atomic(&path, &text);
+}
+
+/// The history trimmed to its newest `cap` events, except that the `prepared`
+/// event of a run not rolled back yet is kept however old: it is how gc (and a
+/// baseline) know that run's files are still in the game folder, and without
+/// it gc prunes the journal and backups its cleanup needs.
+fn compacted(lines: Vec<String>, cap: usize) -> Vec<String>
+{
+    let excess = lines.len().saturating_sub(cap);
+    if excess == 0
+    {
+        return lines;
+    }
+    let events: Vec<Option<DeployEvent>> = lines
+        .iter()
+        .map(|line| serde_json::from_str::<DeployEvent>(line).ok())
+        .collect();
+    let mut last_kind: BTreeMap<&str, &str> = BTreeMap::new();
+    for event in events.iter().flatten()
+    {
+        last_kind.insert(event.journal.as_str(), event.kind.as_str());
+    }
+    let still_applied = |event: &Option<DeployEvent>| {
+        return event.as_ref().is_some_and(|event| {
+            event.kind == "prepared" && last_kind.get(event.journal.as_str()) == Some(&"prepared")
+        });
+    };
+    let mut dropped = 0usize;
+    let mut kept = Vec::with_capacity(cap);
+    for (line, event) in lines.iter().zip(&events)
+    {
+        if dropped < excess && !still_applied(event)
+        {
+            dropped += 1;
+            continue;
+        }
+        kept.push(line.clone());
+    }
+    return kept;
 }
 
 /// Read the recorded events; malformed lines are skipped rather than failing a
@@ -181,6 +219,40 @@ mod tests
             "a slash-variant journal path pairs with the prepared event"
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_run_still_applied_keeps_its_record_through_compaction()
+    {
+        // gc keeps a run's journal and backups while the history says it was
+        // prepared and never rolled back. The history keeps only its newest
+        // events, so a run prepared from the command line and left in place
+        // lost its record after enough later runs, and gc then pruned the
+        // only way to clean it up.
+        let event = |kind: &str, journal: &str| {
+            return serde_json::to_string(&DeployEvent {
+                kind: kind.to_string(),
+                profile: "p".to_string(),
+                journal: journal.to_string(),
+                manifest_hash: None,
+                inputs_revision: None,
+                unix: 1,
+            })
+            .fixture("serialize event");
+        };
+        let mut lines = vec![event("prepared", "kept"), event("prepared", "done"), event("rolled-back", "done")];
+        for index in 0..4
+        {
+            lines.push(event("prepared", &format!("later-{index}")));
+            lines.push(event("rolled-back", &format!("later-{index}")));
+        }
+
+        let kept = compacted(lines, 4);
+
+        assert!(kept.contains(&event("prepared", "kept")), "the run still applied keeps its record: {kept:?}");
+        assert!(!kept.contains(&event("prepared", "done")), "a finished run's events still go");
+        assert!(kept.len() <= 5, "the history stays bounded: {kept:?}");
+        assert_eq!(kept.last(), Some(&event("rolled-back", "later-3")), "the newest events stay");
     }
 
     #[test]
