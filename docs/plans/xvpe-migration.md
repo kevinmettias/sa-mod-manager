@@ -22,6 +22,10 @@ approval" after it was approved).
   - version detection, bootstrap/ModLoader/CLEO conventions, and ecosystem
     manifest readers;
   - compatibility catalogs, and game-specific tests/fixtures.
+- **Game logic is split further, one repository per game** (owner,
+  2026-12-12), with shared repositories for what a developer's games or one
+  engine share. This repository holds every adapter until that split (the
+  plan's MM-D18 and Phase 6).
 
 This is a repository split, not a four-crate rename. The product host is an
 XVPE application; this repository becomes an adapter library. The product's
@@ -53,3 +57,9 @@ See `docs/plans/xvpe-boundary-inventory.md` for the module classification.
     lands.
   - The plan was checked against the owner's own conversation turns; the
     owner-intent section of the plan lists what that check applied.
+- **2026-12-12:** the owner kept game- and engine-specific logic out of XVPE,
+  "since this can expand unboundedly". Ideally SR2, SR3, GTA IV, GTA SA, GTA V
+  and later games each get their own repository, with shared repositories for
+  Rockstar's games or one engine. XVPE holds what the platform uses and
+  infrastructure the adapter repositories share. Applied as MM-D14 to MM-D17
+  (XVPE program README) and MM-D18 (the plan).

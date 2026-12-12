@@ -7,9 +7,10 @@ Where the authority lies:
 
 - This file is the authority for phases, gates and order.
 - The XVPE program README is the authority for the contract, the host and the
-  composition root: design decisions MM-D1 to MM-D11 and corrections C1 to C4.
-  It is `f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`.
-- MM-D12 and MM-D13 are this file's.
+  composition root: design decisions MM-D1 to MM-D11 and MM-D14 to MM-D17, and
+  corrections C1 to C4. It is
+  `f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`.
+- MM-D12, MM-D13 and MM-D18 are this file's.
 - The decision record is `docs/plans/xvpe-migration.md`; the module
   classification is `docs/plans/xvpe-boundary-inventory.md`; the progress
   record is `docs/plans/xvpe-parallel-bootstrap.md`.
@@ -35,6 +36,11 @@ README §1 records them with their quotes.
 - Readme and document reading is shared in XVPE (2026-12-04). See MM-D8.
 - "The package manager will be free" (2026-07-31). Licensing stays deferred;
   this statement is an input to that decision.
+- Game and engine logic stays out of XVPE, because it "can expand unboundedly".
+  Ideally each game gets its own repository, with shared repositories for what a
+  developer's games or one engine share. XVPE holds what the platform uses and
+  infrastructure the adapter repositories share (2026-12-12). See MM-D14 in the
+  XVPE program README, and MM-D18 below.
 
 ## Target boundary
 
@@ -45,12 +51,16 @@ README §1 records them with their quotes.
   the runtime bridge, the semantic-transformation framework, deployment engines,
   document reading, importers of other tools' state, CLI/UI/orchestration, and
   the product's composition root.
-- **This repository:** game, engine, developer and publisher adapters only:
+- **This repository:** game, engine, developer and publisher adapters only,
+  until they split into one repository per game and shared developer and engine
+  repositories (MM-D14, MM-D18):
   - GTA SA/IV/V and Saints Row adapters, plus engine or developer crates where
     two games share logic;
   - save locations/formats, install/placement/load-order data, version
     detection, ModLoader/CLEO/bootstrap specifics;
   - ecosystem manifest readers and compatibility catalogs;
+  - the readme phrasing, folder vocabulary and construction layers of its
+    games, engines, developers and mods (MM-D16, MM-D17);
   - game fixtures.
 - Adapters depend on XVPE contracts. The product's composition root links
   adapter crates by pinned SHA from its own Cargo workspace, outside XVPE's main
@@ -69,6 +79,23 @@ the owner without a working manager.
 - That switch is Phase 3's exit gate, not its start.
 - Every per-surface flag defaults to the existing path until that surface's
   parity gate passes.
+
+## MM-D18. Crate boundaries now are repository boundaries later
+
+The owner's target (2026-12-12; MM-D14) is one repository per game, with shared
+repositories for a developer or an engine. This repository holds every adapter
+until Phase 6, so the adapter crates M3 and M4 create are shaped as those
+repositories now:
+
+- one crate, or crate family, per game; one per shared engine or developer;
+- a game crate depends only on its engine and developer crates and on XVPE
+  contracts, never on another game's crate;
+- a shared crate never depends on a game crate;
+- each crate carries its own fixtures and golden identities (M0's values,
+  divided by adapter).
+
+A dependency guard in this repository's CI refuses an edge that breaks these
+rules. Phase 6 then moves crates and changes no code.
 
 ## Gate 0 - access, adapter contract
 
@@ -119,7 +146,8 @@ the owner without a working manager.
   fixtures for install layouts, variants, save roots and launch decisions.
   Waits on Gate 0 and C1.
 - **M4 - engine and developer crates** (for example RAGE for GTA IV and V),
-  created when a second adapter would otherwise duplicate logic (MM-D7).
+  created when a second adapter would otherwise duplicate logic (MM-D7). With
+  M3 they follow MM-D18, and M4 adds its dependency guard.
 
 ## Phase 1 - shared primitives and transaction substrate
 
@@ -185,8 +213,19 @@ until callers move. No persisted-format change until Phase 4.
 5. **Experiments/research records.**
 6. **Runtime bridge, cooperative host, `emulator.rs` and the online policy.**
    Needs G5.
-7. **Semantic-transformation framework.**
+7. **Semantic-transformation framework** (game-data transformation; the XVPE
+   program's §11 asks for a name that cannot be read as its semantic platform).
 8. **Deployment engines.** Needs G2.
+9. **Readme interpretation (MM-D16).** Replaced, not moved: `has_requirement`,
+   `planning/readme_prose` and the `ReadmeAction` mapping give way to XVPE's
+   reader of package documents. It needs:
+   - the semantic platform's installation reader (its SP18c);
+   - an RTF backend in XVPE;
+   - G2's reading data in vocabulary and construction-layer form (MM-D17);
+   - the mod-readme golden set (the semantic platform's SP30).
+   
+   The heuristic stays the default until the reader matches or beats it on
+   that set, scored against `.wrap` install roots (MM-D12).
 
 The split modules follow their family:
 
@@ -247,6 +286,20 @@ fixtures. Update Cargo/CI/architecture guards, release packaging and docs. Prove
 default and all-feature tests, clippy, release `--locked` build, host+adapter
 E2E and downgrade (MM-D13).
 
+## Phase 6 - one repository per game
+
+Entry:
+
+- Phase 5 is done;
+- the owner has created the target repositories (MM-D14);
+- MM-D18's dependency guard has held since M3.
+
+Then, for each game and each shared engine or developer, its crates, fixtures
+and golden identities move to their repository. The composition root links each
+by one SHA, with guard (d) of the XVPE program README §5: one SHA per shared
+repository across every game. What this repository holds afterwards, one game or
+nothing, is the owner's choice.
+
 ## Test strategy
 
 - **XVPE:** unit, contract conformance, crash/interruption, property tests;
@@ -255,6 +308,10 @@ E2E and downgrade (MM-D13).
 - **This repository:** per-game golden fixtures for save locations, versions,
   placement, archives, semantic editors and compatibility rules; adapter
   contract conformance through `ErasedGameAdapter`; no generic workflows.
+- **Readme parity:** the mod-readme golden set (the semantic platform's SP30),
+  kept outside both repositories, is scored by the heuristic and by XVPE's
+  reader, against `.wrap` install roots (Phase 2, item 9).
+- **Repository boundaries:** MM-D18's dependency guard runs in CI from M3 on.
 - **Identity migration:** legacy golden records (M0), dry-run/apply/idempotence,
   interruption at every record, backup/rollback, downgrade (MM-D13),
   provider-hash preservation.
@@ -295,6 +352,11 @@ E2E and downgrade (MM-D13).
    still needs owner-approved deletion.
 7. Contract families G1 to G6 are not designed. Each blocks the domains that call
    it.
+8. Visibility, measured 2026-12-12 with `gh repo view`: this repository is
+   public and XVPE is private, though this plan names a private phase. A public
+   repository that depends on private XVPE does not build for anyone else. The
+   owner chooses: make this repository (and each per-game repository) private,
+   or publish XVPE first. This blocks Gate 0's dependency edge.
 
 ## Record
 
@@ -306,3 +368,13 @@ E2E and downgrade (MM-D13).
   - audited the XVPE commits `09de20075..7bbd63569` (corrections C1 to C4);
   - checked this plan against the owner's conversation turns (the owner-intent
     section, MM-D7 to MM-D10, MM-D12).
+- 2026-12-12, at the owner's request (alignment with XVPE's design and its
+  semantic platform):
+  - the owner's repository rule: one repository per game, with shared
+    repositories for a developer or an engine (MM-D14, MM-D18, Phase 6);
+  - typed adapter and variant ids, folded into C1 before C1 is built (MM-D15);
+  - readme interpretation is replaced by XVPE's reader, not moved (MM-D16,
+    Phase 2 item 9);
+  - adapters supply reading data as vocabularies and construction layers
+    (MM-D17);
+  - the visibility blocker (item 8).
