@@ -129,6 +129,18 @@ pub(crate) fn activate_profile_from_foreign(
             unmatched.push(format!("{token} [{}]", foreign.section));
             continue;
         }
+        // A name that fits several mods is a fragment the list does not
+        // settle; switching all of them on would enable mods the foreign
+        // manager never had, so it is reported, as a load-order import does.
+        if ids.len() > 1
+        {
+            unmatched.push(format!(
+                "{token} [{}] (ambiguous: {})",
+                foreign.section,
+                ids.join(", ")
+            ));
+            continue;
+        }
         for id in ids
         {
             if !matched.contains(&id)
@@ -275,6 +287,57 @@ ModName=Other
             zip.write_all(text.as_bytes()).fixture("write fixture");
         }
         zip.finish().fixture("finish fixture");
+    }
+
+    #[test]
+    fn a_foreign_name_that_fits_several_mods_switches_none_on()
+    {
+        // A foreign mod's name is matched as a fragment of profile mods' ids,
+        // names and folders. Every mod it fitted was switched on, so a name
+        // shared by several (`HUD Overhaul` against two variants) enabled
+        // mods the foreign manager never had enabled. A load-order import
+        // reports such a name instead; activation now does too.
+        let root = fixture_root("activation-ambiguous");
+        let mods = ["hud_overhaul_classic", "hud_overhaul_modern", "better_lights_v2"]
+            .into_iter()
+            .enumerate()
+            .map(|(index, id)| crate::prelude::ProfileModEntry {
+                id: id.to_string(),
+                enabled: false,
+                load_order: index as i32,
+                config: root.join("missing").join(format!("{id}.json")),
+                ..Default::default()
+            })
+            .collect();
+        write_profile_json(
+            &root,
+            &crate::prelude::ProfileJson {
+                name: "p".to_string(),
+                mods,
+                ..Default::default()
+            },
+        )
+        .fixture("write profile");
+        let installed = root.join("installed.ini");
+        fs::write(&installed, "[HUD]\nModName=HUD Overhaul\n[Lights]\nModName=Better Lights\n")
+            .fixture("write installed.ini");
+
+        let report = activate_profile_from_foreign(&root, "p", &installed, DryRun::Apply).fixture("activate");
+
+        let profile = load_profile_for_edit(&root, "p").fixture("read profile");
+        let enabled: Vec<&str> = profile
+            .mods
+            .iter()
+            .filter(|entry| entry.enabled)
+            .map(|entry| entry.id.as_str())
+            .collect();
+        assert_eq!(enabled, vec!["better_lights_v2"], "only the mod the name settles is switched on");
+        assert!(
+            report.unmatched.iter().any(|line| line.contains("ambiguous")),
+            "the unsettled name is reported: {:?}",
+            report.unmatched
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 
     fn fixture_root(name: &str) -> std::path::PathBuf
