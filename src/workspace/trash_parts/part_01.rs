@@ -6,11 +6,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static BATCH_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-fn batch_name() -> String
+pub(crate) fn trash_root(game_root: &Path) -> PathBuf
 {
-    // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
-    let sequence = BATCH_COUNTER.fetch_add(1, Ordering::Relaxed);
-    return format!("{}-{}-{sequence}", unix_now(), std::process::id());
+    return state_directory(game_root).join("trash");
 }
 
 /// A file/folder moved out of the live state into the trash. `original` is
@@ -58,11 +56,6 @@ pub(crate) struct TrashBatch
     /// restored; it is reported so the user can inspect it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) error: Option<String>,
-}
-
-pub(crate) fn trash_root(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root).join("trash");
 }
 
 /// Move paths into a new trash batch. Returns the batch directory, or `None`
@@ -138,13 +131,6 @@ pub(crate) fn move_paths_to_trash(
         },
     )?;
     return Ok(Some(batch));
-}
-
-fn write_trash_manifest(batch: &Path, manifest: &TrashManifest) -> Result<(), AppError>
-{
-    let text = serde_json::to_string_pretty(manifest)
-        .map_err(|err| AppError::Tool(format!("serialize trash manifest: {err}")))?;
-    return write_text_atomic(&batch.join("manifest.json"), &format!("{text}\n"));
 }
 
 /// Copy paths into a new trash batch, leaving the originals in place. Used when
@@ -455,4 +441,18 @@ pub(crate) fn prune_trash_kind(
         removed += 1;
     }
     return Ok((removed, bytes));
+}
+
+fn batch_name() -> String
+{
+    // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
+    let sequence = BATCH_COUNTER.fetch_add(1, Ordering::Relaxed);
+    return format!("{}-{}-{sequence}", unix_now(), std::process::id());
+}
+
+fn write_trash_manifest(batch: &Path, manifest: &TrashManifest) -> Result<(), AppError>
+{
+    let text = serde_json::to_string_pretty(manifest)
+        .map_err(|err| AppError::Tool(format!("serialize trash manifest: {err}")))?;
+    return write_text_atomic(&batch.join("manifest.json"), &format!("{text}\n"));
 }

@@ -70,45 +70,6 @@ pub(crate) struct StorefrontAcquireReport
     pub(crate) record: String,
 }
 
-fn proposal_for_fetched(
-    game_root: &Path,
-    fetch: StorefrontFetchReport,
-    as_id: Option<&str>,
-) -> Result<StorefrontAcquireReport, AppError>
-{
-    let report = super::operation::propose_import_operation(
-        game_root,
-        Path::new(&fetch.output),
-        as_id,
-        super::import::OptionSelection::DeclaredOnly,
-    )?;
-    let authorization_digest = report
-        .operation
-        .proposal
-        .as_ref()
-        .map(|proposal| proposal.authorization_digest.clone());
-    return Ok(StorefrontAcquireReport {
-        fetch,
-        operation: report.operation.id,
-        authorization_digest,
-        record: report.path,
-    });
-}
-
-/// Fetch a GitHub asset and immediately create a typed import proposal. The
-/// download is still unverified as a package until import analysis runs; the
-/// proposal records that analysis and requires explicit authorization.
-/// A GitHub asset to fetch and propose as an import.
-pub(crate) struct GithubAcquire<'a>
-{
-    pub(crate) game_root: &'a Path,
-    pub(crate) owner: &'a str,
-    pub(crate) repo: &'a str,
-    pub(crate) asset_name: Option<&'a str>,
-    pub(crate) output: &'a Path,
-    pub(crate) as_id: Option<&'a str>,
-}
-
 pub(crate) fn acquire_github_package(
     request: GithubAcquire<'_>,
 ) -> Result<StorefrontAcquireReport, AppError>
@@ -125,13 +86,16 @@ pub(crate) fn acquire_github_package(
     return proposal_for_fetched(game_root, fetch, as_id);
 }
 
-/// Fetch a Nexus main file and immediately create a typed import proposal.
-/// A Nexus main file to fetch and propose as an import.
-pub(crate) struct NexusAcquire<'a>
+/// Fetch a GitHub asset and immediately create a typed import proposal. The
+/// download is still unverified as a package until import analysis runs; the
+/// proposal records that analysis and requires explicit authorization.
+/// A GitHub asset to fetch and propose as an import.
+pub(crate) struct GithubAcquire<'a>
 {
     pub(crate) game_root: &'a Path,
-    pub(crate) domain: &'a str,
-    pub(crate) mod_id: u64,
+    pub(crate) owner: &'a str,
+    pub(crate) repo: &'a str,
+    pub(crate) asset_name: Option<&'a str>,
     pub(crate) output: &'a Path,
     pub(crate) as_id: Option<&'a str>,
 }
@@ -151,21 +115,15 @@ pub(crate) fn acquire_nexus_package(
     return proposal_for_fetched(game_root, fetch, as_id);
 }
 
-/// Persisted catalog of external discoveries, merged by provider and URL.
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
-#[serde(default)]
-pub(crate) struct StorefrontCatalog
+/// Fetch a Nexus main file and immediately create a typed import proposal.
+/// A Nexus main file to fetch and propose as an import.
+pub(crate) struct NexusAcquire<'a>
 {
-    pub(crate) version: u32,
-    pub(crate) updated_unix: u64,
-    pub(crate) entries: Vec<ExternalPackageEntry>,
-}
-
-fn catalog_path(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root)
-        .join("storefront")
-        .join("catalog.json");
+    pub(crate) game_root: &'a Path,
+    pub(crate) domain: &'a str,
+    pub(crate) mod_id: u64,
+    pub(crate) output: &'a Path,
+    pub(crate) as_id: Option<&'a str>,
 }
 
 pub(crate) fn read_storefront_catalog(
@@ -189,6 +147,16 @@ pub(crate) fn read_storefront_catalog(
         catalog.version = 1;
     }
     return Ok(catalog);
+}
+
+/// Persisted catalog of external discoveries, merged by provider and URL.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct StorefrontCatalog
+{
+    pub(crate) version: u32,
+    pub(crate) updated_unix: u64,
+    pub(crate) entries: Vec<ExternalPackageEntry>,
 }
 
 /// Merge external results into the catalog. The key is provider plus URL; a
@@ -231,4 +199,36 @@ pub(crate) fn save_external_catalog(
         .map_err(|err| AppError::Tool(format!("serialize storefront catalog: {err}")))?;
     write_text_atomic(&path, &format!("{text}\n"))?;
     return Ok(catalog);
+}
+
+fn proposal_for_fetched(
+    game_root: &Path,
+    fetch: StorefrontFetchReport,
+    as_id: Option<&str>,
+) -> Result<StorefrontAcquireReport, AppError>
+{
+    let report = super::operation::propose_import_operation(
+        game_root,
+        Path::new(&fetch.output),
+        as_id,
+        super::import::OptionSelection::DeclaredOnly,
+    )?;
+    let authorization_digest = report
+        .operation
+        .proposal
+        .as_ref()
+        .map(|proposal| proposal.authorization_digest.clone());
+    return Ok(StorefrontAcquireReport {
+        fetch,
+        operation: report.operation.id,
+        authorization_digest,
+        record: report.path,
+    });
+}
+
+fn catalog_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("storefront")
+        .join("catalog.json");
 }

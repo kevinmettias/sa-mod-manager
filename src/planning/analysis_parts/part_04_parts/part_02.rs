@@ -159,6 +159,24 @@ fn document_declares_installation(package: &Path, path: &str) -> bool
         || lower.contains("instructions");
 }
 
+/// Option folders named by their own path, including folders implied only by a
+/// file's path: a zip need not store directory entries, so name-based option
+/// detection must not depend on how the archive was written.
+fn mark_named_option_folders(entries: &[PackageEntry], state: &mut EntryClassificationState)
+{
+    for path in package_folder_paths(entries)
+    {
+        if is_documentation_path(&path) || is_uninstall_path(&path)
+        {
+            continue;
+        }
+        if let Some(option) = detect_option_group(&path)
+        {
+            state.option_roots.insert(option);
+        }
+    }
+}
+
 /// Real packages ship the same payload several ways: resolution folders
 /// (`720p`, `1080p +`), texture sizes (`2K` / `4K`) or alternative runtimes
 /// (`AsiVersion` / `WrapperVersion`). Installing every sibling copies the same
@@ -282,24 +300,6 @@ fn mark_replace_only_delivery_hint(
         state.context_hints.insert(
             "replace-only vehicle content: installed as a replacement; add-on delivery needs the author's add-on pack or an OpenIV-built dlc.rpf (not converted automatically)".to_string(),
         );
-    }
-}
-
-/// Option folders named by their own path, including folders implied only by a
-/// file's path: a zip need not store directory entries, so name-based option
-/// detection must not depend on how the archive was written.
-fn mark_named_option_folders(entries: &[PackageEntry], state: &mut EntryClassificationState)
-{
-    for path in package_folder_paths(entries)
-    {
-        if is_documentation_path(&path) || is_uninstall_path(&path)
-        {
-            continue;
-        }
-        if let Some(option) = detect_option_group(&path)
-        {
-            state.option_roots.insert(option);
-        }
     }
 }
 

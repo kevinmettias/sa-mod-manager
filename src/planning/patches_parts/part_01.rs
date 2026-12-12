@@ -136,26 +136,6 @@ fn parse_line_patch(value: &serde_json::Value) -> Result<LinePatch, String>
     });
 }
 
-/// Section names are accepted with or without their surrounding brackets.
-fn normalize_section_name(value: &str) -> String
-{
-    let trimmed = value.trim();
-    let inner = trimmed
-        .strip_prefix('[')
-        .and_then(|value| value.strip_suffix(']'))
-        .unwrap_or(trimmed);
-    return inner.trim().to_string();
-}
-
-/// The raw fields one operation object may carry, grouped for validation.
-struct PatchFields<'a>
-{
-    match_text: Option<&'a str>,
-    line: Option<&'a str>,
-    key: Option<&'a str>,
-    value: Option<&'a str>,
-}
-
 fn validate_line_patch(operation: PatchOperation, fields: PatchFields<'_>) -> Result<(), String>
 {
     match operation
@@ -181,6 +161,15 @@ fn validate_line_patch(operation: PatchOperation, fields: PatchFields<'_>) -> Re
         _ => return validate_line_operation(operation, fields),
     }
     return Ok(());
+}
+
+/// The raw fields one operation object may carry, grouped for validation.
+struct PatchFields<'a>
+{
+    match_text: Option<&'a str>,
+    line: Option<&'a str>,
+    key: Option<&'a str>,
+    value: Option<&'a str>,
 }
 
 fn validate_line_operation(operation: PatchOperation, fields: PatchFields<'_>) -> Result<(), String>
@@ -215,19 +204,15 @@ fn operation_name(operation: PatchOperation) -> &'static str
     };
 }
 
-/// Apply line operations in order. A `replace-line`/`remove-line`/`insert-after`
-/// applies to every matching line; an unmatched match is reported instead of
-/// failing the run, so a patch survives a mod update that moved a line.
-/// Whether every patch is a `set-key`, the shape a preset mix always produces.
-fn all_set_key_patches(patches: &[LinePatch]) -> bool
+/// Section names are accepted with or without their surrounding brackets.
+fn normalize_section_name(value: &str) -> String
 {
-    if patches.is_empty()
-    {
-        return false;
-    }
-    return patches
-        .iter()
-        .all(|patch| patch.operation == PatchOperation::SetKey);
+    let trimmed = value.trim();
+    let inner = trimmed
+        .strip_prefix('[')
+        .and_then(|value| value.strip_suffix(']'))
+        .unwrap_or(trimmed);
+    return inner.trim().to_string();
 }
 
 pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutcome
@@ -243,58 +228,6 @@ pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutc
         return outcome;
     }
     return apply_line_patches_to_unmarked_text(text, patches);
-}
-
-/// Remove every line containing `needle`, recording a miss or the hit count.
-fn remove_matching_lines(
-    lines: &mut Vec<String>,
-    needle: &str,
-    unmatched: &mut Vec<String>,
-    applied: &mut usize,
-)
-{
-    let before = lines.len();
-    lines.retain(|line| !line.contains(needle));
-    let removed = before - lines.len();
-    if removed == 0
-    {
-        unmatched.push(needle.to_string());
-    }
-    *applied += removed;
-}
-
-/// Replace every line containing `needle`; returns how many changed.
-fn replace_matching_lines(lines: &mut [String], needle: &str, replacement: &str) -> usize
-{
-    let mut changed = 0;
-    for line in lines
-    {
-        if line.contains(needle)
-        {
-            *line = replacement.to_string();
-            changed += 1;
-        }
-    }
-    return changed;
-}
-
-/// Insert `replacement` after every line containing `needle`.
-fn insert_after_matching_lines(lines: &mut Vec<String>, needle: &str, replacement: &str) -> usize
-{
-    let mut inserted_count = 0;
-    let mut inserted = Vec::with_capacity(lines.len());
-    for line in std::mem::take(lines)
-    {
-        let matches = line.contains(needle);
-        inserted.push(line);
-        if matches
-        {
-            inserted.push(replacement.to_string());
-            inserted_count += 1;
-        }
-    }
-    *lines = inserted;
-    return inserted_count;
 }
 
 fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> PatchOutcome
@@ -389,22 +322,19 @@ fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> Pat
     };
 }
 
-/// The pieces of a `key <separator> value` line. The original separator text is
-/// kept so a replacement preserves the file's spacing style.
-struct KeyLineParts<'a>
+/// Apply line operations in order. A `replace-line`/`remove-line`/`insert-after`
+/// applies to every matching line; an unmatched match is reported instead of
+/// failing the run, so a patch survives a mod update that moved a line.
+/// Whether every patch is a `set-key`, the shape a preset mix always produces.
+fn all_set_key_patches(patches: &[LinePatch]) -> bool
 {
-    prefix: &'a str,
-    key: &'a str,
-    separator: &'a str,
-    value: &'a str,
-}
-
-/// The key and value of one key/value line, using the same grammar patches
-/// apply. Lets a conflict diff become a ready-to-apply `set-key` operation.
-pub(crate) fn key_value_of_line(line: &str) -> Option<(String, String)>
-{
-    let parts = parse_key_line(line)?;
-    return Some((parts.key.to_string(), parts.value.to_string()));
+    if patches.is_empty()
+    {
+        return false;
+    }
+    return patches
+        .iter()
+        .all(|patch| patch.operation == PatchOperation::SetKey);
 }
 
 /// The separator a newly inserted key uses: `=` in files that already use it
@@ -421,6 +351,68 @@ fn inferred_separator(text: &str) -> &'static str
     return " ";
 }
 
+/// Replace every line containing `needle`; returns how many changed.
+fn replace_matching_lines(lines: &mut [String], needle: &str, replacement: &str) -> usize
+{
+    let mut changed = 0;
+    for line in lines
+    {
+        if line.contains(needle)
+        {
+            *line = replacement.to_string();
+            changed += 1;
+        }
+    }
+    return changed;
+}
+
+/// Remove every line containing `needle`, recording a miss or the hit count.
+fn remove_matching_lines(
+    lines: &mut Vec<String>,
+    needle: &str,
+    unmatched: &mut Vec<String>,
+    applied: &mut usize,
+)
+{
+    let before = lines.len();
+    lines.retain(|line| !line.contains(needle));
+    let removed = before - lines.len();
+    if removed == 0
+    {
+        unmatched.push(needle.to_string());
+    }
+    *applied += removed;
+}
+
+/// The pieces of a `key <separator> value` line. The original separator text is
+/// kept so a replacement preserves the file's spacing style.
+struct KeyLineParts<'a>
+{
+    prefix: &'a str,
+    key: &'a str,
+    separator: &'a str,
+    value: &'a str,
+}
+
+/// Insert `replacement` after every line containing `needle`.
+fn insert_after_matching_lines(lines: &mut Vec<String>, needle: &str, replacement: &str) -> usize
+{
+    let mut inserted_count = 0;
+    let mut inserted = Vec::with_capacity(lines.len());
+    for line in std::mem::take(lines)
+    {
+        let matches = line.contains(needle);
+        inserted.push(line);
+        if matches
+        {
+            inserted.push(replacement.to_string());
+            inserted_count += 1;
+        }
+    }
+    *lines = inserted;
+    return inserted_count;
+}
+
 fn patch_label(patch: &LinePatch) -> String
 {
     let key = patch.key.as_deref().unwrap_or_default();
@@ -429,6 +421,14 @@ fn patch_label(patch: &LinePatch) -> String
         Some(section) => format!("[{section}] {key}"),
         None => key.to_string(),
     };
+}
+
+/// The key and value of one key/value line, using the same grammar patches
+/// apply. Lets a conflict diff become a ready-to-apply `set-key` operation.
+pub(crate) fn key_value_of_line(line: &str) -> Option<(String, String)>
+{
+    let parts = parse_key_line(line)?;
+    return Some((parts.key.to_string(), parts.value.to_string()));
 }
 
 fn section_matches(wanted: Option<&str>, current: Option<&str>) -> bool

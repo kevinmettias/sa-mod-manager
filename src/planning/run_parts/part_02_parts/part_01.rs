@@ -163,79 +163,6 @@
     return apply_generated_bytes_with_journal(&bytes, &ini_path, &mut copy_context);
 }
 
-/// Assign each modloader-sandboxed mod a ModLoader priority from its rank in the
-/// (already load-order-sorted) profile: later mods get higher priority so they
-/// win, matching how later mods overwrite in the manager's own materialize order.
-/// Mods with no `modloader/<folder>` target contribute nothing.
-fn modloader_folder_priorities(
-    entries: &[ProfileModEntry],
-    limit: i32,
-) -> Result<BTreeMap<String, i32>, AppError>
-{
-    let mut mods_folders: Vec<BTreeSet<String>> = Vec::new();
-    for entry in entries
-    {
-        let config = read_mod_config_json(&entry.config)?;
-        if !config.enabled
-        {
-            continue;
-        }
-        let folders = modloader_folders_of(&config, &entry.root_overrides);
-        if !folders.is_empty()
-        {
-            mods_folders.push(folders);
-        }
-    }
-
-    let ordered_folders = solve_folder_order(&mods_folders)?;
-    let count = ordered_folders.len();
-    let mut folder_priorities = BTreeMap::new();
-    for (rank, folder) in ordered_folders.iter().enumerate()
-    {
-        let spread_priority_value = spread_priority(rank, count, limit);
-        folder_priorities.insert(folder.clone(), spread_priority_value);
-    }
-    return Ok(folder_priorities);
-}
-
-/// Folder names physically present under a `modloader/` directory. ModLoader
-/// 0.3.9 crashes when `IgnoreMods` names a folder that is not there, so only
-/// folders present at render time may be ignored; an override for a folder that
-/// is added later takes effect on the next render.
-fn deployed_modloader_folders(modloader_root: &Path) -> BTreeSet<String>
-{
-    let mut folders = BTreeSet::new();
-    let Ok(entries) = fs::read_dir(modloader_root)
-    else
-    {
-        return folders;
-    };
-    for entry in entries.flatten()
-    {
-        if entry
-            .file_type()
-            .map(|kind| kind.is_dir())
-            .unwrap_or(false)
-            && let Some(name) = entry.file_name().to_str()
-        {
-            folders.insert(name.to_string());
-        }
-    }
-    return folders;
-}
-
-/// Render a profile's native ModLoader section into an existing `modloader.ini`
-/// and activate it. Used by deployment engines that run from their own tree
-/// (copy-on-write) instead of materializing into the base install.
-/// The profile data a ModLoader ini render reads.
-pub(crate) struct ModloaderRender<'a>
-{
-    pub(crate) entries: &'a [ProfileModEntry],
-    pub(crate) folder_overrides: &'a BTreeMap<String, i32>,
-    pub(crate) ignore_files: &'a [String],
-    pub(crate) modloader_root: &'a Path,
-}
-
 pub(crate) fn render_profile_modloader_ini(
     existing: &str,
     profile_name: &str,
@@ -313,6 +240,79 @@ pub(crate) fn render_profile_modloader_ini(
     return Ok(rendered.map(|text| {
         super::content::set_folder_config_profile(&text, &managed)
     }));
+}
+
+/// Assign each modloader-sandboxed mod a ModLoader priority from its rank in the
+/// (already load-order-sorted) profile: later mods get higher priority so they
+/// win, matching how later mods overwrite in the manager's own materialize order.
+/// Mods with no `modloader/<folder>` target contribute nothing.
+fn modloader_folder_priorities(
+    entries: &[ProfileModEntry],
+    limit: i32,
+) -> Result<BTreeMap<String, i32>, AppError>
+{
+    let mut mods_folders: Vec<BTreeSet<String>> = Vec::new();
+    for entry in entries
+    {
+        let config = read_mod_config_json(&entry.config)?;
+        if !config.enabled
+        {
+            continue;
+        }
+        let folders = modloader_folders_of(&config, &entry.root_overrides);
+        if !folders.is_empty()
+        {
+            mods_folders.push(folders);
+        }
+    }
+
+    let ordered_folders = solve_folder_order(&mods_folders)?;
+    let count = ordered_folders.len();
+    let mut folder_priorities = BTreeMap::new();
+    for (rank, folder) in ordered_folders.iter().enumerate()
+    {
+        let spread_priority_value = spread_priority(rank, count, limit);
+        folder_priorities.insert(folder.clone(), spread_priority_value);
+    }
+    return Ok(folder_priorities);
+}
+
+/// Render a profile's native ModLoader section into an existing `modloader.ini`
+/// and activate it. Used by deployment engines that run from their own tree
+/// (copy-on-write) instead of materializing into the base install.
+/// The profile data a ModLoader ini render reads.
+pub(crate) struct ModloaderRender<'a>
+{
+    pub(crate) entries: &'a [ProfileModEntry],
+    pub(crate) folder_overrides: &'a BTreeMap<String, i32>,
+    pub(crate) ignore_files: &'a [String],
+    pub(crate) modloader_root: &'a Path,
+}
+
+/// Folder names physically present under a `modloader/` directory. ModLoader
+/// 0.3.9 crashes when `IgnoreMods` names a folder that is not there, so only
+/// folders present at render time may be ignored; an override for a folder that
+/// is added later takes effect on the next render.
+fn deployed_modloader_folders(modloader_root: &Path) -> BTreeSet<String>
+{
+    let mut folders = BTreeSet::new();
+    let Ok(entries) = fs::read_dir(modloader_root)
+    else
+    {
+        return folders;
+    };
+    for entry in entries.flatten()
+    {
+        if entry
+            .file_type()
+            .map(|kind| kind.is_dir())
+            .unwrap_or(false)
+            && let Some(name) = entry.file_name().to_str()
+        {
+            folders.insert(name.to_string());
+        }
+    }
+    return folders;
 }
 
 /// A named ordering rule between ModLoader folders. `above` must load after

@@ -248,6 +248,30 @@ const REQUIREMENT_FILE_EXTENSIONS: [&str; 12] = [
     "xml", "meta", "ini", "dat", "ide", "ipl", "dll", "asi", "rpf", "img", "cfg", "txt",
 ];
 
+fn file_name_in_requirement_line(raw: &str) -> Option<String>
+{
+    for word in raw.split_whitespace()
+    {
+        let cleaned = word.trim_matches(|character: char| {
+            !character.is_alphanumeric() && character != '.' && character != '-' && character != '_'
+        });
+        let Some((stem, extension)) = cleaned.rsplit_once('.') else
+        {
+            continue;
+        };
+        if stem.is_empty()
+        {
+            continue;
+        }
+        let extension_lower = extension.to_ascii_lowercase();
+        if REQUIREMENT_FILE_EXTENSIONS.contains(&extension_lower.as_str())
+        {
+            return Some(cleaned.to_string());
+        }
+    }
+    return None;
+}
+
 /// A named artifact without an extension ("download the updated custom
 /// gameconfig file") still names what to obtain: the noun before `file`.
 fn file_noun_in_requirement_line(raw: &str) -> Option<String>
@@ -272,30 +296,6 @@ fn file_noun_in_requirement_line(raw: &str) -> Option<String>
         if candidate.len() >= MIN_DISTINCTIVE_CHARS && !ADJECTIVES.contains(&lower.as_str())
         {
             return Some(format!("{candidate} file"));
-        }
-    }
-    return None;
-}
-
-fn file_name_in_requirement_line(raw: &str) -> Option<String>
-{
-    for word in raw.split_whitespace()
-    {
-        let cleaned = word.trim_matches(|character: char| {
-            !character.is_alphanumeric() && character != '.' && character != '-' && character != '_'
-        });
-        let Some((stem, extension)) = cleaned.rsplit_once('.') else
-        {
-            continue;
-        };
-        if stem.is_empty()
-        {
-            continue;
-        }
-        let extension_lower = extension.to_ascii_lowercase();
-        if REQUIREMENT_FILE_EXTENSIONS.contains(&extension_lower.as_str())
-        {
-            return Some(cleaned.to_string());
         }
     }
     return None;

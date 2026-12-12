@@ -161,16 +161,6 @@ mod tests
     use super::*;
     use crate::model::Component;
 
-    fn cleo_rule() -> ComponentRule
-    {
-        return ComponentRule {
-            component: Component::Cleo,
-            contains: vec!["cleo".to_string()],
-            prefixes: Vec::new(),
-            suffixes: Vec::new(),
-        };
-    }
-
     #[test]
     fn a_component_name_inside_a_longer_word_does_not_match()
     {
@@ -185,5 +175,15 @@ mod tests
         assert!(is_component_rule_match("cleo/urbanize/urbanize.txd", &rule));
         assert!(is_component_rule_match("data/cleo/script.cs", &rule));
         assert!(is_component_rule_match("cleo_text/readme.txt", &rule));
+    }
+
+    fn cleo_rule() -> ComponentRule
+    {
+        return ComponentRule {
+            component: Component::Cleo,
+            contains: vec!["cleo".to_string()],
+            prefixes: Vec::new(),
+            suffixes: Vec::new(),
+        };
     }
 }

@@ -105,9 +105,67 @@ struct OnlinePolicyStatus
     detail: String,
 }
 
-fn online_status(status: GateStatus, detail: impl Into<String>) -> OnlinePolicyStatus
+fn collect_online_item(
+    game_root: &Path,
+    profile_name: &str,
+    items: &mut Vec<GateItem>,
+) -> Result<(), AppError>
 {
-    return OnlinePolicyStatus { status, detail: detail.into() };
+    let Some(install) = crate::prelude::discover_install_at(game_root) else
+    {
+        items.push(GateItem {
+            id: "online".to_string(),
+            title: "Online and single-player policy declared".to_string(),
+            status: GateStatus::Unknown,
+            detail: "no supported game was detected under the game root".to_string(),
+            evidence: Vec::new(),
+        });
+        return Ok(());
+    };
+    let policy = crate::prelude::profile_online_policy(game_root, profile_name)?;
+    let readiness = crate::prelude::profile_online_readiness(game_root, profile_name, policy);
+    let online = online_policy_item(install.adapter, policy, readiness, profile_name);
+    let mut status = online.status;
+    let mut detail = online.detail;
+    let mut evidence = vec![
+        format!("policy: {}", policy.policy_name()),
+        format!("readiness: {}", readiness.label()),
+    ];
+    if policy == crate::prelude::OnlinePolicy::Online
+    {
+        let profile = load_profile_for_edit(game_root, profile_name)?;
+        let enabled = profile.mods.iter().filter(|entry| entry.enabled).count();
+        let acknowledged =
+            crate::prelude::profile_online_risk_acknowledged(game_root, profile_name);
+        evidence.push(format!(
+            "{enabled} enabled mod(s); online mod risk acknowledged: {acknowledged}"
+        ));
+        if enabled > 0 && !acknowledged
+        {
+            status = GateStatus::Attention;
+            detail = format!(
+                "{detail}; {enabled} mod(s) are enabled for online play but the risk is not \
+                 acknowledged, so managed launches refuse"
+            );
+        }
+        if let Ok(environment) =
+            crate::prelude::environment_status(game_root, profile_name)
+            && environment.built
+        {
+            evidence.push(format!(
+                "environment write isolation: {}",
+                environment.write_isolated
+            ));
+        }
+    }
+    items.push(GateItem {
+        id: "online".to_string(),
+        title: "Online and single-player policy declared".to_string(),
+        status,
+        detail,
+        evidence,
+    });
+    return Ok(());
 }
 
 /// The game's online posture and the profile's declared policy. The manager
@@ -197,67 +255,9 @@ fn online_policy_item(
     };
 }
 
-fn collect_online_item(
-    game_root: &Path,
-    profile_name: &str,
-    items: &mut Vec<GateItem>,
-) -> Result<(), AppError>
+fn online_status(status: GateStatus, detail: impl Into<String>) -> OnlinePolicyStatus
 {
-    let Some(install) = crate::prelude::discover_install_at(game_root) else
-    {
-        items.push(GateItem {
-            id: "online".to_string(),
-            title: "Online and single-player policy declared".to_string(),
-            status: GateStatus::Unknown,
-            detail: "no supported game was detected under the game root".to_string(),
-            evidence: Vec::new(),
-        });
-        return Ok(());
-    };
-    let policy = crate::prelude::profile_online_policy(game_root, profile_name)?;
-    let readiness = crate::prelude::profile_online_readiness(game_root, profile_name, policy);
-    let online = online_policy_item(install.adapter, policy, readiness, profile_name);
-    let mut status = online.status;
-    let mut detail = online.detail;
-    let mut evidence = vec![
-        format!("policy: {}", policy.policy_name()),
-        format!("readiness: {}", readiness.label()),
-    ];
-    if policy == crate::prelude::OnlinePolicy::Online
-    {
-        let profile = load_profile_for_edit(game_root, profile_name)?;
-        let enabled = profile.mods.iter().filter(|entry| entry.enabled).count();
-        let acknowledged =
-            crate::prelude::profile_online_risk_acknowledged(game_root, profile_name);
-        evidence.push(format!(
-            "{enabled} enabled mod(s); online mod risk acknowledged: {acknowledged}"
-        ));
-        if enabled > 0 && !acknowledged
-        {
-            status = GateStatus::Attention;
-            detail = format!(
-                "{detail}; {enabled} mod(s) are enabled for online play but the risk is not \
-                 acknowledged, so managed launches refuse"
-            );
-        }
-        if let Ok(environment) =
-            crate::prelude::environment_status(game_root, profile_name)
-            && environment.built
-        {
-            evidence.push(format!(
-                "environment write isolation: {}",
-                environment.write_isolated
-            ));
-        }
-    }
-    items.push(GateItem {
-        id: "online".to_string(),
-        title: "Online and single-player policy declared".to_string(),
-        status,
-        detail,
-        evidence,
-    });
-    return Ok(());
+    return OnlinePolicyStatus { status, detail: detail.into() };
 }
 
 fn journal_is_retained(game_root: &Path, journal: &str) -> bool
@@ -306,33 +306,6 @@ struct SaveRootFacts
     has_save_root: bool,
 }
 
-/// A policy alone does not protect anything: with a supported install the
-/// adapter must resolve the save folder the snapshots are taken from.
-fn save_policy_status(
-    mode: crate::prelude::SaveBackupMode,
-    facts: SaveRootFacts,
-) -> SavePolicyStatus
-{
-    let adapter_present = facts.adapter_present;
-    let has_save_root = facts.has_save_root;
-    if mode == crate::prelude::SaveBackupMode::Off
-    {
-        return SavePolicyStatus { status: GateStatus::Attention, note: "; backups are disabled" };
-    }
-    if !adapter_present
-    {
-        return SavePolicyStatus { status: GateStatus::Ok, note: "" };
-    }
-    if !has_save_root
-    {
-        return SavePolicyStatus {
-            status: GateStatus::Attention,
-            note: "; no save root resolved, so snapshots cannot be taken (set --save-root)",
-        };
-    }
-    return SavePolicyStatus { status: GateStatus::Ok, note: "" };
-}
-
 fn collect_save_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
 {
     let policy = resolve_save_policy(game_root, profile_name, &SavePolicyOverrides::default());
@@ -368,6 +341,33 @@ fn collect_save_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateI
         detail: format!("save policy: {mode}, retention {}{note}", policy.retention),
         evidence,
     });
+}
+
+/// A policy alone does not protect anything: with a supported install the
+/// adapter must resolve the save folder the snapshots are taken from.
+fn save_policy_status(
+    mode: crate::prelude::SaveBackupMode,
+    facts: SaveRootFacts,
+) -> SavePolicyStatus
+{
+    let adapter_present = facts.adapter_present;
+    let has_save_root = facts.has_save_root;
+    if mode == crate::prelude::SaveBackupMode::Off
+    {
+        return SavePolicyStatus { status: GateStatus::Attention, note: "; backups are disabled" };
+    }
+    if !adapter_present
+    {
+        return SavePolicyStatus { status: GateStatus::Ok, note: "" };
+    }
+    if !has_save_root
+    {
+        return SavePolicyStatus {
+            status: GateStatus::Attention,
+            note: "; no save root resolved, so snapshots cannot be taken (set --save-root)",
+        };
+    }
+    return SavePolicyStatus { status: GateStatus::Ok, note: "" };
 }
 
 fn push_manual_items(items: &mut Vec<GateItem>)

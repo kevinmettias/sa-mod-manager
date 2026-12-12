@@ -434,16 +434,6 @@ fn handle_update_source_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-fn split_list(value: &str) -> Vec<String>
-{
-    return value
-        .split(',')
-        .map(str::trim)
-        .filter(|item| !item.is_empty())
-        .map(|item| item.to_string())
-        .collect();
-}
-
 fn ranges_from_variants(adapter: Option<&str>, value: &str) -> Vec<GameVersionRange>
 {
     return split_list(value)
@@ -453,5 +443,15 @@ fn ranges_from_variants(adapter: Option<&str>, value: &str) -> Vec<GameVersionRa
             variants: vec![variant],
             ..Default::default()
         })
+        .collect();
+}
+
+fn split_list(value: &str) -> Vec<String>
+{
+    return value
+        .split(',')
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+        .map(|item| item.to_string())
         .collect();
 }

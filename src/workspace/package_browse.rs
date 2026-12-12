@@ -79,6 +79,73 @@ pub(crate) struct PackageBrowseReport
     pub(crate) entries: Vec<PackageBrowseEntry>,
 }
 
+/// Browse every imported package. `query` is a case-insensitive substring match
+/// over the id, package name, display name, release version and known source.
+pub(crate) fn browse_packages(
+    game_root: &Path,
+    query: Option<&str>,
+) -> Result<PackageBrowseReport, AppError>
+{
+    let query = query
+        .map(str::trim)
+        .filter(|query| !query.is_empty())
+        .map(str::to_ascii_lowercase);
+    let cache = read_update_cache(game_root);
+    let mut entries = Vec::new();
+    let mut configs = Vec::new();
+    for item in list_imported_mods(game_root)?
+    {
+        let config = read_config(game_root, &item.id);
+        let update = cache.get(&item.id).map(|item| PackageUpdateSummary {
+            status: item.status.clone(),
+            latest_version: item.latest_version.clone(),
+            source_kind: item.source_kind.clone(),
+            checked_unix: item.checked_unix,
+        });
+        entries.push(PackageBrowseEntry {
+            id: item.id,
+            name: config.as_ref().and_then(|config| config.name.clone()),
+            package: item.package,
+            release_version: config
+                .as_ref()
+                .and_then(|config| config.release_version.clone()),
+            version_scheme: config
+                .as_ref()
+                .and_then(|config| config.version_scheme.clone()),
+            source: source_summary(&config),
+            update,
+            compatibility: compatibility_summary(&config),
+            profiles: item.profiles,
+            import_files: item.import_files,
+            import_bytes: item.import_bytes,
+        });
+        configs.push(config);
+    }
+    let available = entries.len();
+    let mut matched = Vec::new();
+    for (entry, config) in entries.into_iter().zip(configs.iter())
+    {
+        if query
+            .as_deref()
+            .is_none_or(|query| entry_matches(&entry, config, query))
+        {
+            matched.push(entry);
+        }
+    }
+    matched.sort_by(|left, right| {
+        left.package
+            .to_ascii_lowercase()
+            .cmp(&right.package.to_ascii_lowercase())
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    return Ok(PackageBrowseReport {
+        query,
+        available,
+        matched: matched.len(),
+        entries: matched,
+    });
+}
+
 fn read_config(game_root: &Path, mod_id: &str) -> Option<ModConfigJson>
 {
     return read_mod_config_json(
@@ -160,73 +227,6 @@ fn entry_matches(
     return haystack
         .iter()
         .any(|value| value.contains(query));
-}
-
-/// Browse every imported package. `query` is a case-insensitive substring match
-/// over the id, package name, display name, release version and known source.
-pub(crate) fn browse_packages(
-    game_root: &Path,
-    query: Option<&str>,
-) -> Result<PackageBrowseReport, AppError>
-{
-    let query = query
-        .map(str::trim)
-        .filter(|query| !query.is_empty())
-        .map(str::to_ascii_lowercase);
-    let cache = read_update_cache(game_root);
-    let mut entries = Vec::new();
-    let mut configs = Vec::new();
-    for item in list_imported_mods(game_root)?
-    {
-        let config = read_config(game_root, &item.id);
-        let update = cache.get(&item.id).map(|item| PackageUpdateSummary {
-            status: item.status.clone(),
-            latest_version: item.latest_version.clone(),
-            source_kind: item.source_kind.clone(),
-            checked_unix: item.checked_unix,
-        });
-        entries.push(PackageBrowseEntry {
-            id: item.id,
-            name: config.as_ref().and_then(|config| config.name.clone()),
-            package: item.package,
-            release_version: config
-                .as_ref()
-                .and_then(|config| config.release_version.clone()),
-            version_scheme: config
-                .as_ref()
-                .and_then(|config| config.version_scheme.clone()),
-            source: source_summary(&config),
-            update,
-            compatibility: compatibility_summary(&config),
-            profiles: item.profiles,
-            import_files: item.import_files,
-            import_bytes: item.import_bytes,
-        });
-        configs.push(config);
-    }
-    let available = entries.len();
-    let mut matched = Vec::new();
-    for (entry, config) in entries.into_iter().zip(configs.iter())
-    {
-        if query
-            .as_deref()
-            .is_none_or(|query| entry_matches(&entry, config, query))
-        {
-            matched.push(entry);
-        }
-    }
-    matched.sort_by(|left, right| {
-        left.package
-            .to_ascii_lowercase()
-            .cmp(&right.package.to_ascii_lowercase())
-            .then_with(|| left.id.cmp(&right.id))
-    });
-    return Ok(PackageBrowseReport {
-        query,
-        available,
-        matched: matched.len(),
-        entries: matched,
-    });
 }
 
 #[cfg(test)]

@@ -30,18 +30,6 @@ mod tests
         count: u32,
     }
 
-    fn fixture(name: &str) -> PathBuf
-    {
-        return std::env::temp_dir().join(format!(
-            "sa-mod-manager-record-log-{name}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|duration| duration.as_nanos())
-                .unwrap_or_default()
-        ));
-    }
-
     #[test]
     fn round_trips_and_reports_a_missing_journal()
     {
@@ -60,5 +48,17 @@ mod tests
             "an oversized journal is refused"
         );
         std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        return std::env::temp_dir().join(format!(
+            "sa-mod-manager-record-log-{name}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or_default()
+        ));
     }
 }

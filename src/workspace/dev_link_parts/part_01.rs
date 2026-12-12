@@ -39,22 +39,6 @@ pub(crate) struct DevLinkReport
     pub(crate) manifest: String,
 }
 
-fn relative_source_subpath(value: &str) -> Result<String, AppError>
-{
-    let normalized = normalize_path(value);
-    if normalized.is_empty()
-    {
-        return Ok(".".to_string());
-    }
-    if normalized.split('/').any(|part| part == "..")
-    {
-        return Err(AppError::Usage(format!(
-            "dev source subpath `{value}` escapes the working folder"
-        )));
-    }
-    return Ok(normalized);
-}
-
 /// Register a working folder as an in-place local package and add it to a
 /// profile: the manager copies from it on every run, so edits are picked up
 /// without re-importing and nothing is duplicated into the library.
@@ -160,6 +144,22 @@ pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkRepo
         config: config_path.display().to_string(),
         manifest: manifest_path.display().to_string(),
     });
+}
+
+fn relative_source_subpath(value: &str) -> Result<String, AppError>
+{
+    let normalized = normalize_path(value);
+    if normalized.is_empty()
+    {
+        return Ok(".".to_string());
+    }
+    if normalized.split('/').any(|part| part == "..")
+    {
+        return Err(AppError::Usage(format!(
+            "dev source subpath `{value}` escapes the working folder"
+        )));
+    }
+    return Ok(normalized);
 }
 
 /// One registered in-place package — a `dev-link` working folder or an adopted
@@ -297,36 +297,48 @@ fn local_package_status(
     };
 }
 
-/// Cheap per-file fingerprint: size and modification time. A dev working folder
-/// does not need content hashes for a change overview; the copy engine still
-/// compares bytes when it deploys.
-fn folder_fingerprints(path: &Path) -> BTreeMap<String, String>
+fn manifest_string_field(manifest: &serde_json::Value, key: &str) -> String
 {
-    let Ok(files) = collect_files_recursive(path) else
+    return manifest
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+}
+
+fn config_install_target(state: &Path, id: &str) -> Option<String>
+{
+    let path = state.join("mods").join(id).join("mod.json");
+    let text = fs::read_to_string(path).ok()?;
+    let document: serde_json::Value = serde_json::from_str(&text).ok()?;
+    return document
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|roots| roots.first())
+        .and_then(|root| root.get("target"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
+}
+
+fn folder_file_totals(path: &Path) -> FolderFileTotals
+{
+    if !path.is_dir()
     {
-        return BTreeMap::new();
+        return FolderFileTotals { files: 0, bytes: 0 };
+    }
+    let Ok(files) = collect_files_recursive(path) else {
+        return FolderFileTotals { files: 0, bytes: 0 };
     };
-    let mut fingerprints = BTreeMap::new();
+    let mut count = 0usize;
+    let mut bytes = 0u64;
     for file in files.iter().filter(|file| file.is_file())
     {
-        let Ok(relative) = file.strip_prefix(path) else
-        {
-            continue;
-        };
-        let name = relative.to_string_lossy().replace('\\', "/");
-        let Ok(metadata) = fs::metadata(file) else
-        {
-            continue;
-        };
-        let modified = metadata
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|duration| duration.as_nanos())
+        count += 1;
+        bytes += fs::metadata(file)
+            .map(|metadata| metadata.len())
             .unwrap_or(0);
-        fingerprints.insert(name, format!("{}:{modified}", metadata.len()));
     }
-    return fingerprints;
+    return FolderFileTotals { files: count, bytes };
 }
 
 fn fingerprint_drift(
@@ -361,52 +373,40 @@ fn fingerprint_drift(
     };
 }
 
-fn config_install_target(state: &Path, id: &str) -> Option<String>
-{
-    let path = state.join("mods").join(id).join("mod.json");
-    let text = fs::read_to_string(path).ok()?;
-    let document: serde_json::Value = serde_json::from_str(&text).ok()?;
-    return document
-        .get("install_roots")
-        .and_then(serde_json::Value::as_array)
-        .and_then(|roots| roots.first())
-        .and_then(|root| root.get("target"))
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_string);
-}
-
-fn manifest_string_field(manifest: &serde_json::Value, key: &str) -> String
-{
-    return manifest
-        .get(key)
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default()
-        .to_string();
-}
-
 struct FolderFileTotals
 {
     files: usize,
     bytes: u64,
 }
 
-fn folder_file_totals(path: &Path) -> FolderFileTotals
+/// Cheap per-file fingerprint: size and modification time. A dev working folder
+/// does not need content hashes for a change overview; the copy engine still
+/// compares bytes when it deploys.
+fn folder_fingerprints(path: &Path) -> BTreeMap<String, String>
 {
-    if !path.is_dir()
+    let Ok(files) = collect_files_recursive(path) else
     {
-        return FolderFileTotals { files: 0, bytes: 0 };
-    }
-    let Ok(files) = collect_files_recursive(path) else {
-        return FolderFileTotals { files: 0, bytes: 0 };
+        return BTreeMap::new();
     };
-    let mut count = 0usize;
-    let mut bytes = 0u64;
+    let mut fingerprints = BTreeMap::new();
     for file in files.iter().filter(|file| file.is_file())
     {
-        count += 1;
-        bytes += fs::metadata(file)
-            .map(|metadata| metadata.len())
+        let Ok(relative) = file.strip_prefix(path) else
+        {
+            continue;
+        };
+        let name = relative.to_string_lossy().replace('\\', "/");
+        let Ok(metadata) = fs::metadata(file) else
+        {
+            continue;
+        };
+        let modified = metadata
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|duration| duration.as_nanos())
             .unwrap_or(0);
+        fingerprints.insert(name, format!("{}:{modified}", metadata.len()));
     }
-    return FolderFileTotals { files: count, bytes };
+    return fingerprints;
 }

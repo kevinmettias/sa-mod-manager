@@ -12,51 +12,6 @@ impl Drop for SaveSessionLock
 
 const ROOT_LOCK_DIRECTORY: &str = "save-root-locks";
 
-/// Per-root locks shared by every game root. Two installs can point at the same
-/// save directory, so the per-game-root session lock alone cannot prevent
-/// overlapping roots; these locks live beside the manager configuration and are
-/// named by the canonical root path.
-fn root_lock_directory(game_root: &Path) -> PathBuf
-{
-    // Tests keep the locks inside the fixture so nothing is written outside
-    // it; the cross-root behavior is covered directly with an explicit
-    // directory.
-    #[cfg(test)]
-    return state_directory(game_root).join(ROOT_LOCK_DIRECTORY);
-    #[cfg(not(test))]
-    return crate::settings::manager_config_directory()
-        .map(|dir| dir.join(ROOT_LOCK_DIRECTORY))
-        .unwrap_or_else(|| state_directory(game_root).join(ROOT_LOCK_DIRECTORY));
-}
-
-fn root_lock_path(lock_dir: &Path, root: &Path) -> PathBuf
-{
-    let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    let key = canonical
-        .display()
-        .to_string()
-        .replace('\\', "/")
-        .to_ascii_lowercase();
-    let hash = super::content_identity::sha256_bytes(key.as_bytes());
-    let hash = hash.strip_prefix("sha256:").unwrap_or(&hash);
-    return lock_dir.join(format!("{}.lock", &hash[..LOCK_HASH_PREFIX]));
-}
-
-/// Short-lived cross-process guard held only while root locks are checked and
-/// acquired.
-struct RootAcquireGuard
-{
-    path: PathBuf,
-}
-
-impl Drop for RootAcquireGuard
-{
-    fn drop(&mut self)
-    {
-        let _ = fs::remove_file(&self.path);
-    }
-}
-
 fn acquire_root_guard(
     lock_dir: &Path,
     game_root: &Path,
@@ -85,22 +40,6 @@ fn acquire_root_guard(
     }
     // rust-panic: allow: the acquisition guard loop returns from every path above
     unreachable!("the acquisition guard loop returns or errors")
-}
-
-#[derive(Debug)]
-pub(crate) struct SaveRootLocks
-{
-    paths: Vec<PathBuf>,
-    keep: bool,
-}
-
-/// One attempt to create a save-root lock file.
-struct LockAcquire<'a>
-{
-    path: &'a Path,
-    root_path: &'a Path,
-    game_root: &'a Path,
-    session_id: &'a str,
 }
 
 /// Try once to take a save-root lock; `false` means the caller may retry.
@@ -133,6 +72,69 @@ fn acquire_lock_file(acquire: LockAcquire<'_>, attempt: usize) -> Result<bool, A
             )))
         }
     };
+}
+
+/// Short-lived cross-process guard held only while root locks are checked and
+/// acquired.
+struct RootAcquireGuard
+{
+    path: PathBuf,
+}
+
+impl Drop for RootAcquireGuard
+{
+    fn drop(&mut self)
+    {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// Remove the per-root locks a finalized session owns.
+fn release_root_locks(game_root: &Path, session: &SaveSession)
+{
+    let lock_dir = root_lock_directory(game_root);
+    for root in &session.roots
+    {
+        let path = root_lock_path(&lock_dir, Path::new(&root.path));
+        let existing = fs::read_to_string(&path).unwrap_or_default();
+        if parse_lock(&existing).session_id == session.session_id
+        {
+            let _ = fs::remove_file(&path);
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct SaveRootLocks
+{
+    paths: Vec<PathBuf>,
+    keep: bool,
+}
+
+/// One attempt to create a save-root lock file.
+struct LockAcquire<'a>
+{
+    path: &'a Path,
+    root_path: &'a Path,
+    game_root: &'a Path,
+    session_id: &'a str,
+}
+
+/// Per-root locks shared by every game root. Two installs can point at the same
+/// save directory, so the per-game-root session lock alone cannot prevent
+/// overlapping roots; these locks live beside the manager configuration and are
+/// named by the canonical root path.
+fn root_lock_directory(game_root: &Path) -> PathBuf
+{
+    // Tests keep the locks inside the fixture so nothing is written outside
+    // it; the cross-root behavior is covered directly with an explicit
+    // directory.
+    #[cfg(test)]
+    return state_directory(game_root).join(ROOT_LOCK_DIRECTORY);
+    #[cfg(not(test))]
+    return crate::settings::manager_config_directory()
+        .map(|dir| dir.join(ROOT_LOCK_DIRECTORY))
+        .unwrap_or_else(|| state_directory(game_root).join(ROOT_LOCK_DIRECTORY));
 }
 
 impl SaveRootLocks
@@ -233,19 +235,17 @@ impl Drop for SaveRootLocks
     }
 }
 
-/// Remove the per-root locks a finalized session owns.
-fn release_root_locks(game_root: &Path, session: &SaveSession)
+fn root_lock_path(lock_dir: &Path, root: &Path) -> PathBuf
 {
-    let lock_dir = root_lock_directory(game_root);
-    for root in &session.roots
-    {
-        let path = root_lock_path(&lock_dir, Path::new(&root.path));
-        let existing = fs::read_to_string(&path).unwrap_or_default();
-        if parse_lock(&existing).session_id == session.session_id
-        {
-            let _ = fs::remove_file(&path);
-        }
-    }
+    let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let key = canonical
+        .display()
+        .to_string()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+    let hash = super::content_identity::sha256_bytes(key.as_bytes());
+    let hash = hash.strip_prefix("sha256:").unwrap_or(&hash);
+    return lock_dir.join(format!("{}.lock", &hash[..LOCK_HASH_PREFIX]));
 }
 
 fn manifests_for_session_roots(session: &SaveSession) -> Vec<SaveRootManifest>
@@ -281,12 +281,6 @@ fn source_roots<'a>(
         .collect();
 }
 
-fn cloud_path(path: &str) -> bool
-{
-    let lower = path.to_ascii_lowercase();
-    return lower.contains("onedrive") || lower.contains("dropbox") || lower.contains("google drive");
-}
-
 fn manifests_equal(left: &[SaveRootManifest], right: &[SaveRootManifest]) -> bool
 {
     if left.len() != right.len()
@@ -303,59 +297,6 @@ fn manifests_equal(left: &[SaveRootManifest], right: &[SaveRootManifest]) -> boo
                     left.path == right.path && left.sha256 == right.sha256
                 })
     });
-}
-
-/// Hash the profile file and each member's `mod.json`, so a session records the
-/// configuration (options, patches, roots, review) it ran with.
-fn profile_configuration_hash(game_root: &Path, profile: &str) -> Option<String>
-{
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile}.json"));
-    let profile_bytes = fs::read(&path).ok()?;
-    let mut hasher = Sha256::new();
-    hasher.update(&profile_bytes);
-    if let Ok(profile) = read_profile_json(&path)
-    {
-        for entry in &profile.mods
-        {
-            hasher.update(entry.id.as_bytes());
-            if let Ok(bytes) = fs::read(&entry.config)
-            {
-                hasher.update(&bytes);
-            }
-        }
-    }
-    let digest = hasher.finalize();
-    let hex = digest
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
-    return Some(format!("sha256:{hex}"));
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct SaveSessionPreflight
-{
-    pub(crate) revision: String,
-    pub(crate) cloud_sync: bool,
-    pub(crate) external_changes: Vec<String>,
-    /// Non-blocking compatibility warnings: the set was last used with a
-    /// different game variant or executable revision.
-    pub(crate) warnings: Vec<String>,
-}
-
-/// Read-only checks before a managed session or a UI confirmation prompt:
-/// revision existence, an already-active session, cloud paths and changes made
-/// outside the manager. Nothing is written.
-/// The save set and live roots a preflight examines.
-pub(crate) struct SessionPreflight<'a>
-{
-    pub(crate) game_root: &'a Path,
-    pub(crate) save_set: &'a str,
-    pub(crate) revision: Option<&'a str>,
-    pub(crate) roots: &'a [SaveRootSource<'a>],
-    pub(crate) profile: Option<&'a str>,
 }
 
 pub(crate) fn preflight_save_session(
@@ -420,6 +361,36 @@ pub(crate) fn preflight_save_session(
     });
 }
 
+fn cloud_path(path: &str) -> bool
+{
+    let lower = path.to_ascii_lowercase();
+    return lower.contains("onedrive") || lower.contains("dropbox") || lower.contains("google drive");
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveSessionPreflight
+{
+    pub(crate) revision: String,
+    pub(crate) cloud_sync: bool,
+    pub(crate) external_changes: Vec<String>,
+    /// Non-blocking compatibility warnings: the set was last used with a
+    /// different game variant or executable revision.
+    pub(crate) warnings: Vec<String>,
+}
+
+/// Read-only checks before a managed session or a UI confirmation prompt:
+/// revision existence, an already-active session, cloud paths and changes made
+/// outside the manager. Nothing is written.
+/// The save set and live roots a preflight examines.
+pub(crate) struct SessionPreflight<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) save_set: &'a str,
+    pub(crate) revision: Option<&'a str>,
+    pub(crate) roots: &'a [SaveRootSource<'a>],
+    pub(crate) profile: Option<&'a str>,
+}
+
 /// Warn when the same profile changed its mod configuration since the set was
 /// last used there. Sharing a set across profiles is expected, so only the same
 /// profile's configuration is compared.
@@ -454,4 +425,33 @@ fn mod_configuration_warnings(
         "save set `{save_set}` was last used with a different mod configuration for profile \
          `{profile}`; mod-dependent saves may not load as expected"
     )];
+}
+
+/// Hash the profile file and each member's `mod.json`, so a session records the
+/// configuration (options, patches, roots, review) it ran with.
+fn profile_configuration_hash(game_root: &Path, profile: &str) -> Option<String>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile}.json"));
+    let profile_bytes = fs::read(&path).ok()?;
+    let mut hasher = Sha256::new();
+    hasher.update(&profile_bytes);
+    if let Ok(profile) = read_profile_json(&path)
+    {
+        for entry in &profile.mods
+        {
+            hasher.update(entry.id.as_bytes());
+            if let Ok(bytes) = fs::read(&entry.config)
+            {
+                hasher.update(&bytes);
+            }
+        }
+    }
+    let digest = hasher.finalize();
+    let hex = digest
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    return Some(format!("sha256:{hex}"));
 }

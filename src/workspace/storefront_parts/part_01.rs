@@ -42,29 +42,6 @@ pub(crate) struct StorefrontReport
     pub(crate) refused: usize,
 }
 
-fn entry_matches(entry: &StorefrontEntry, query: &str) -> bool
-{
-    let mut haystack = vec![entry.path.to_ascii_lowercase()];
-    for value in [
-        entry.package_id.as_deref(),
-        entry.display_name.as_deref(),
-        entry.version.as_deref(),
-        entry.error.as_deref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        haystack.push(value.to_ascii_lowercase());
-    }
-    haystack.extend(
-        entry
-            .dependencies
-            .iter()
-            .map(|dependency| dependency.to_ascii_lowercase()),
-    );
-    return haystack.iter().any(|value| value.contains(query));
-}
-
 /// Browse a directory of candidate packages. Hidden entries are skipped; files
 /// and directories are both treated as package sources. Nothing is extracted,
 /// imported or changed.
@@ -173,6 +150,29 @@ pub(crate) fn browse_package_source(
         installable,
         refused,
     });
+}
+
+fn entry_matches(entry: &StorefrontEntry, query: &str) -> bool
+{
+    let mut haystack = vec![entry.path.to_ascii_lowercase()];
+    for value in [
+        entry.package_id.as_deref(),
+        entry.display_name.as_deref(),
+        entry.version.as_deref(),
+        entry.error.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        haystack.push(value.to_ascii_lowercase());
+    }
+    haystack.extend(
+        entry
+            .dependencies
+            .iter()
+            .map(|dependency| dependency.to_ascii_lowercase()),
+    );
+    return haystack.iter().any(|value| value.contains(query));
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -291,73 +291,6 @@ pub(crate) struct ExternalPackageEntry
     pub(crate) license: Option<String>,
 }
 
-fn percent_encode(value: &str) -> String
-{
-    let mut encoded = String::new();
-    for byte in value.as_bytes()
-    {
-        if byte.is_ascii_alphanumeric() || matches!(*byte, b'-' | b'_' | b'.' | b'~')
-        {
-            encoded.push(*byte as char);
-        }
-        else
-        {
-            encoded.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    return encoded;
-}
-
-fn parse_github_search(
-    value: &serde_json::Value,
-    limit: usize,
-) -> Vec<ExternalPackageEntry>
-{
-    let Some(items) = value.get("items").and_then(serde_json::Value::as_array)
-    else
-    {
-        return Vec::new();
-    };
-    return items
-        .iter()
-        .filter_map(|item| {
-            let full_name = item.get("full_name")?.as_str()?.to_string();
-            let url = item.get("html_url")?.as_str()?.to_string();
-            if !url.starts_with("https://")
-            {
-                return None;
-            }
-            Some(ExternalPackageEntry {
-                provider: "github".to_string(),
-                name: full_name,
-                description: item
-                    .get("description")
-                    .and_then(serde_json::Value::as_str)
-                    .filter(|description| !description.trim().is_empty())
-                    .map(str::to_string),
-                url,
-                version: None,
-                author: None,
-                stars: item
-                    .get("stargazers_count")
-                    .and_then(serde_json::Value::as_u64)
-                    .unwrap_or(0),
-                downloads: 0,
-                updated_at: item
-                    .get("updated_at")
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::to_string),
-                license: item
-                    .get("license")
-                    .and_then(|license| license.get("spdx_id"))
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::to_string),
-            })
-        })
-        .take(limit)
-        .collect();
-}
-
 /// Search GitHub repositories as external package candidates. Results are not
 /// installable until a release asset is reviewed; the provider label and URL
 /// make that distinction explicit. HTTPS only; no personal data is sent.
@@ -416,4 +349,71 @@ pub(crate) fn search_github_packages(
     let value: serde_json::Value = serde_json::from_str(&text)
         .map_err(|err| AppError::Tool(format!("GitHub search response is not JSON: {err}")))?;
     return Ok(parse_github_search(&value, limit));
+}
+
+fn parse_github_search(
+    value: &serde_json::Value,
+    limit: usize,
+) -> Vec<ExternalPackageEntry>
+{
+    let Some(items) = value.get("items").and_then(serde_json::Value::as_array)
+    else
+    {
+        return Vec::new();
+    };
+    return items
+        .iter()
+        .filter_map(|item| {
+            let full_name = item.get("full_name")?.as_str()?.to_string();
+            let url = item.get("html_url")?.as_str()?.to_string();
+            if !url.starts_with("https://")
+            {
+                return None;
+            }
+            Some(ExternalPackageEntry {
+                provider: "github".to_string(),
+                name: full_name,
+                description: item
+                    .get("description")
+                    .and_then(serde_json::Value::as_str)
+                    .filter(|description| !description.trim().is_empty())
+                    .map(str::to_string),
+                url,
+                version: None,
+                author: None,
+                stars: item
+                    .get("stargazers_count")
+                    .and_then(serde_json::Value::as_u64)
+                    .unwrap_or(0),
+                downloads: 0,
+                updated_at: item
+                    .get("updated_at")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_string),
+                license: item
+                    .get("license")
+                    .and_then(|license| license.get("spdx_id"))
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_string),
+            })
+        })
+        .take(limit)
+        .collect();
+}
+
+fn percent_encode(value: &str) -> String
+{
+    let mut encoded = String::new();
+    for byte in value.as_bytes()
+    {
+        if byte.is_ascii_alphanumeric() || matches!(*byte, b'-' | b'_' | b'.' | b'~')
+        {
+            encoded.push(*byte as char);
+        }
+        else
+        {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    return encoded;
 }

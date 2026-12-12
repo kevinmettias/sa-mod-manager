@@ -30,134 +30,6 @@ fn extract_with_seven_zip(
     return Ok(());
 }
 
-/// 7-Zip has no per-entry hook for symlinks/reparse points. After extraction,
-/// reject and remove any link entry so a hostile archive cannot make later
-/// manager writes escape the game folder.
-fn reject_reparse_points(root: &Path) -> Result<(), AppError>
-{
-    let found = find_reparse_points(root)?;
-    if found.is_empty()
-    {
-        return Ok(());
-    }
-    for path in &found
-    {
-        if path.is_dir()
-        {
-            let _ = fs::remove_dir_all(path);
-        }
-        else
-        {
-            let _ = fs::remove_file(path);
-        }
-    }
-    return Err(AppError::Tool(format!(
-        "archive extracted {} reparse point(s) (symlink/junction); removed them and refused the package: {}",
-        found.len(),
-        found
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
-    )));
-}
-
-/// Names Windows treats as devices, never files.
-const WINDOWS_RESERVED_NAMES: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6",
-    "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7",
-    "LPT8", "LPT9",
-];
-
-/// Why an archive entry path is unsafe to materialize on Windows, if it is.
-fn entry_name_hazard(name: &str) -> Option<String>
-{
-    for component in name.replace('\\', "/").split('/')
-    {
-        if component.is_empty() || component == "."
-        {
-            continue;
-        }
-        if component.contains(':')
-        {
-            return Some(format!("`{component}` contains a colon (alternate data stream)"));
-        }
-        if component.ends_with(' ') || component.ends_with('.')
-        {
-            return Some(format!("`{component}` ends with a space or dot"));
-        }
-        let stem = component
-            .split('.')
-            .next()
-            .unwrap_or("")
-            .trim_end_matches([' ', '.'])
-            .to_ascii_uppercase();
-        if WINDOWS_RESERVED_NAMES.contains(&stem.as_str())
-        {
-            return Some(format!("`{component}` uses reserved device name {stem}"));
-        }
-    }
-    return None;
-}
-
-/// Reject reserved names and case-insensitive duplicates before extraction, so
-/// two entries cannot silently overwrite each other on Windows or target a
-/// device instead of a file.
-fn validate_archive_entry_paths<'a>(
-    package: &Path,
-    names: impl Iterator<Item = &'a str>,
-) -> Result<(), AppError>
-{
-    let mut seen: BTreeSet<String> = BTreeSet::new();
-    for name in names
-    {
-        if let Some(reason) = entry_name_hazard(name)
-        {
-            return Err(AppError::Tool(format!(
-                "{} has an unsafe entry `{name}`: {reason}; refusing to extract",
-                package.display()
-            )));
-        }
-        // The file the entry lands on: `.` and empty components are dropped
-        // (`./b.txt` and `a//b.txt` are `b.txt` and `a/b.txt`), and case is
-        // folded beyond ASCII, as NTFS folds `Ä`/`ä` and Cyrillic letters.
-        let key = name
-            .replace('\\', "/")
-            .split('/')
-            .filter(|component| !component.is_empty() && *component != ".")
-            .collect::<Vec<_>>()
-            .join("/")
-            .to_lowercase();
-        if key.is_empty()
-        {
-            continue;
-        }
-        if !seen.insert(key)
-        {
-            return Err(AppError::Tool(format!(
-                "{} has case-colliding entries matching `{name}`; refusing to extract an ambiguous archive",
-                package.display()
-            )));
-        }
-    }
-    return Ok(());
-}
-
-fn validate_native_zip_entries(package: &Path) -> Result<(), AppError>
-{
-    let mut archive = open_zip(package)?;
-    let count = archive.len();
-    let mut names = Vec::new();
-    for index in 0..count
-    {
-        let entry = archive
-            .by_index(index)
-            .map_err(|err| zip_entry_error(package, &err))?;
-        names.push(entry.name().to_string());
-    }
-    return validate_archive_entry_paths(package, names.iter().map(String::as_str));
-}
-
 /// List a `.7z`/`.rar` before extraction, enforcing the same guarantees the
 /// native zip path enforces per entry: reject any entry whose path escapes the
 /// target, and charge the declared uncompressed sizes and entry count against
@@ -243,6 +115,13 @@ fn seven_zip_preflight(
     return Ok(());
 }
 
+/// Names Windows treats as devices, never files.
+const WINDOWS_RESERVED_NAMES: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6",
+    "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7",
+    "LPT8", "LPT9",
+];
+
 fn parse_seven_zip_listing_line(
     line: &str,
     package: &Path,
@@ -288,21 +167,6 @@ fn ensure_contained_entry(entry_path: &str, package: &Path) -> Result<(), AppErr
     return Ok(());
 }
 
-/// Strip a 7-Zip `-slt` property key case-insensitively (tolerant of casing and
-/// leading-byte quirks) so listing parsing does not hinge on exact key casing.
-fn strip_listing_key<'a>(line: &'a str, key: &str) -> Option<&'a str>
-{
-    let head = line.get(..key.len())?;
-    return if head.eq_ignore_ascii_case(key)
-    {
-        Some(&line[key.len()..])
-    }
-    else
-    {
-        None
-    };
-}
-
 fn seven_zip_extract_error(package: &Path, stderr: &[u8]) -> AppError
 {
     let text = String::from_utf8_lossy(stderr);
@@ -329,6 +193,142 @@ fn seven_zip_extract_error(package: &Path, stderr: &[u8]) -> AppError
         package.display(),
         stderr_snippet(&text)
     ));
+}
+
+/// 7-Zip has no per-entry hook for symlinks/reparse points. After extraction,
+/// reject and remove any link entry so a hostile archive cannot make later
+/// manager writes escape the game folder.
+fn reject_reparse_points(root: &Path) -> Result<(), AppError>
+{
+    let found = find_reparse_points(root)?;
+    if found.is_empty()
+    {
+        return Ok(());
+    }
+    for path in &found
+    {
+        if path.is_dir()
+        {
+            let _ = fs::remove_dir_all(path);
+        }
+        else
+        {
+            let _ = fs::remove_file(path);
+        }
+    }
+    return Err(AppError::Tool(format!(
+        "archive extracted {} reparse point(s) (symlink/junction); removed them and refused the package: {}",
+        found.len(),
+        found
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    )));
+}
+
+fn validate_native_zip_entries(package: &Path) -> Result<(), AppError>
+{
+    let mut archive = open_zip(package)?;
+    let count = archive.len();
+    let mut names = Vec::new();
+    for index in 0..count
+    {
+        let entry = archive
+            .by_index(index)
+            .map_err(|err| zip_entry_error(package, &err))?;
+        names.push(entry.name().to_string());
+    }
+    return validate_archive_entry_paths(package, names.iter().map(String::as_str));
+}
+
+/// Why an archive entry path is unsafe to materialize on Windows, if it is.
+fn entry_name_hazard(name: &str) -> Option<String>
+{
+    for component in name.replace('\\', "/").split('/')
+    {
+        if component.is_empty() || component == "."
+        {
+            continue;
+        }
+        if component.contains(':')
+        {
+            return Some(format!("`{component}` contains a colon (alternate data stream)"));
+        }
+        if component.ends_with(' ') || component.ends_with('.')
+        {
+            return Some(format!("`{component}` ends with a space or dot"));
+        }
+        let stem = component
+            .split('.')
+            .next()
+            .unwrap_or("")
+            .trim_end_matches([' ', '.'])
+            .to_ascii_uppercase();
+        if WINDOWS_RESERVED_NAMES.contains(&stem.as_str())
+        {
+            return Some(format!("`{component}` uses reserved device name {stem}"));
+        }
+    }
+    return None;
+}
+
+/// Reject reserved names and case-insensitive duplicates before extraction, so
+/// two entries cannot silently overwrite each other on Windows or target a
+/// device instead of a file.
+fn validate_archive_entry_paths<'a>(
+    package: &Path,
+    names: impl Iterator<Item = &'a str>,
+) -> Result<(), AppError>
+{
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    for name in names
+    {
+        if let Some(reason) = entry_name_hazard(name)
+        {
+            return Err(AppError::Tool(format!(
+                "{} has an unsafe entry `{name}`: {reason}; refusing to extract",
+                package.display()
+            )));
+        }
+        // The file the entry lands on: `.` and empty components are dropped
+        // (`./b.txt` and `a//b.txt` are `b.txt` and `a/b.txt`), and case is
+        // folded beyond ASCII, as NTFS folds `Ä`/`ä` and Cyrillic letters.
+        let key = name
+            .replace('\\', "/")
+            .split('/')
+            .filter(|component| !component.is_empty() && *component != ".")
+            .collect::<Vec<_>>()
+            .join("/")
+            .to_lowercase();
+        if key.is_empty()
+        {
+            continue;
+        }
+        if !seen.insert(key)
+        {
+            return Err(AppError::Tool(format!(
+                "{} has case-colliding entries matching `{name}`; refusing to extract an ambiguous archive",
+                package.display()
+            )));
+        }
+    }
+    return Ok(());
+}
+
+/// Strip a 7-Zip `-slt` property key case-insensitively (tolerant of casing and
+/// leading-byte quirks) so listing parsing does not hinge on exact key casing.
+fn strip_listing_key<'a>(line: &'a str, key: &str) -> Option<&'a str>
+{
+    let head = line.get(..key.len())?;
+    return if head.eq_ignore_ascii_case(key)
+    {
+        Some(&line[key.len()..])
+    }
+    else
+    {
+        None
+    };
 }
 
 /// Upper bounds on a single package's extraction, shared across nested archives

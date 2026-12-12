@@ -21,44 +21,6 @@ fn apply_one_file(
     return sha256_file(&file.destination);
 }
 
-fn restore_backup(destination: &Path, backup: &Path) -> Result<(), AppError>
-{
-    copy_file_atomic(backup, destination)?;
-    let _ = fs::remove_file(backup);
-    return Ok(());
-}
-
-fn remove_installed(destination: &Path) -> Result<(), AppError>
-{
-    fs::remove_file(destination)?;
-    return Ok(());
-}
-
-/// Health of one recorded bootstrap install: whether its files are still the
-/// bytes it wrote, missing, or changed by something else.
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct BootstrapInstallStatus
-{
-    pub(crate) mod_id: String,
-    pub(crate) installed_unix: u64,
-    /// The install never completed; `bootstrap-uninstall` restores what it
-    /// can and clears the record.
-    pub(crate) in_progress: bool,
-    /// `installing` or `installed`; the same fact as `in_progress`, named.
-    pub(crate) state: String,
-    pub(crate) files: Vec<BootstrapInstalledFile>,
-    pub(crate) changed: usize,
-    pub(crate) missing: usize,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct BootstrapInstalledFile
-{
-    pub(crate) destination: String,
-    /// `unchanged`, `changed` or `missing`.
-    pub(crate) state: String,
-}
-
 /// Read every bootstrap install manifest and verify its recorded files. Used by
 /// `bootstrap-status` and by doctor; never writes.
 pub(crate) fn collect_bootstrap_installs(game_root: &Path) -> Vec<BootstrapInstallStatus>
@@ -119,6 +81,49 @@ pub(crate) fn collect_bootstrap_installs(game_root: &Path) -> Vec<BootstrapInsta
     return statuses;
 }
 
+fn installed_file_state(file: &BootstrapManifestFile, destination: &Path) -> String
+{
+    if !destination.exists()
+    {
+        return "missing".to_string();
+    }
+    let Some(expected) = &file.sha256 else
+    {
+        return "unchanged".to_string();
+    };
+    return match sha256_file(destination)
+    {
+        Ok(actual) if &actual == expected => "unchanged".to_string(),
+        Ok(_) => "changed".to_string(),
+        Err(_) => "missing".to_string(),
+    };
+}
+
+/// Health of one recorded bootstrap install: whether its files are still the
+/// bytes it wrote, missing, or changed by something else.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct BootstrapInstallStatus
+{
+    pub(crate) mod_id: String,
+    pub(crate) installed_unix: u64,
+    /// The install never completed; `bootstrap-uninstall` restores what it
+    /// can and clears the record.
+    pub(crate) in_progress: bool,
+    /// `installing` or `installed`; the same fact as `in_progress`, named.
+    pub(crate) state: String,
+    pub(crate) files: Vec<BootstrapInstalledFile>,
+    pub(crate) changed: usize,
+    pub(crate) missing: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct BootstrapInstalledFile
+{
+    pub(crate) destination: String,
+    /// `unchanged`, `changed` or `missing`.
+    pub(crate) state: String,
+}
+
 /// The mod id owning each destination recorded by another bootstrap install.
 /// Comparing case-folded paths prevents two providers from silently trading a
 /// runtime file; the user must uninstall the recorded provider first.
@@ -158,24 +163,6 @@ fn normalized_path(path: &Path) -> String
         .to_string()
         .replace('\\', "/")
         .to_ascii_lowercase();
-}
-
-fn installed_file_state(file: &BootstrapManifestFile, destination: &Path) -> String
-{
-    if !destination.exists()
-    {
-        return "missing".to_string();
-    }
-    let Some(expected) = &file.sha256 else
-    {
-        return "unchanged".to_string();
-    };
-    return match sha256_file(destination)
-    {
-        Ok(actual) if &actual == expected => "unchanged".to_string(),
-        Ok(_) => "changed".to_string(),
-        Err(_) => "missing".to_string(),
-    };
 }
 
 /// Undo one row of an interrupted install. A file still holding the bytes the
@@ -251,6 +238,19 @@ fn recover_interrupted_file(
     };
 }
 
+fn restore_backup(destination: &Path, backup: &Path) -> Result<(), AppError>
+{
+    copy_file_atomic(backup, destination)?;
+    let _ = fs::remove_file(backup);
+    return Ok(());
+}
+
+fn remove_installed(destination: &Path) -> Result<(), AppError>
+{
+    fs::remove_file(destination)?;
+    return Ok(());
+}
+
 fn ensure_unchanged_since_install(
     file: &BootstrapManifestFile,
     destination: &Path,
@@ -302,24 +302,6 @@ fn state_relative(game_root: &Path, path: &Path) -> String
         .replace('\\', "/");
 }
 
-fn file_name(path: &Path) -> String
-{
-    return path
-        .file_name()
-        .map(|name| name.to_string_lossy().to_string())
-        .unwrap_or_else(|| "file".to_string());
-}
-
-enum UndoAction
-{
-    Remove(PathBuf),
-    Restore
-    {
-        destination: PathBuf,
-        backup: PathBuf,
-    },
-}
-
 /// Undo in-process work after a failed file, returning how many actions could
 /// not be completed. Zero means every touched destination is back to its
 /// previous state, so the in-progress manifest can be discarded.
@@ -347,4 +329,22 @@ fn undo_actions(undo: Vec<UndoAction>) -> usize
         }
     }
     return failures;
+}
+
+enum UndoAction
+{
+    Remove(PathBuf),
+    Restore
+    {
+        destination: PathBuf,
+        backup: PathBuf,
+    },
+}
+
+fn file_name(path: &Path) -> String
+{
+    return path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "file".to_string());
 }

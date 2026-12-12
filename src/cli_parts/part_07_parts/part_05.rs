@@ -72,55 +72,6 @@ fn handle_update_plan_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-fn print_update_plan_text(plan: &UpdatePlan)
-{
-    println!("plan: {} (profile {})", plan.plan_id, plan.profile);
-    if plan.items.is_empty()
-    {
-        println!("  no confirmed updates are available");
-    }
-    for item in &plan.items
-    {
-        println!(
-            "  {}  {} -> {}{}  ({})",
-            item.mod_id,
-            item.from_version
-                .clone()
-                .unwrap_or_else(|| "(unknown)".to_string()),
-            item.to_version,
-            if item.is_dependency
-            {
-                "  [dependency]"
-            }
-            else
-            {
-                ""
-            },
-            item.source_kind
-        );
-        if let Some(page) = &item.page_url
-        {
-            println!("    page: {page}");
-        }
-        if let Some(size) = item.download.size
-        {
-            println!("    size: {}", human_bytes(size));
-        }
-        if let Some(compatibility) = &item.compatibility
-        {
-            println!("    compatibility: {compatibility}");
-        }
-    }
-    for skipped in &plan.skipped
-    {
-        println!("  skipped: {skipped}");
-    }
-    for note in &plan.notes
-    {
-        println!("  note: {note}");
-    }
-}
-
 fn handle_update_all_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut profile: Option<String> = None;
@@ -293,4 +244,53 @@ fn update_progress_printer(json: bool) -> impl Fn(UpdateApplyProgress)
             println!("progress: {}", progress.stage);
         }
     };
+}
+
+fn print_update_plan_text(plan: &UpdatePlan)
+{
+    println!("plan: {} (profile {})", plan.plan_id, plan.profile);
+    if plan.items.is_empty()
+    {
+        println!("  no confirmed updates are available");
+    }
+    for item in &plan.items
+    {
+        println!(
+            "  {}  {} -> {}{}  ({})",
+            item.mod_id,
+            item.from_version
+                .clone()
+                .unwrap_or_else(|| "(unknown)".to_string()),
+            item.to_version,
+            if item.is_dependency
+            {
+                "  [dependency]"
+            }
+            else
+            {
+                ""
+            },
+            item.source_kind
+        );
+        if let Some(page) = &item.page_url
+        {
+            println!("    page: {page}");
+        }
+        if let Some(size) = item.download.size
+        {
+            println!("    size: {}", human_bytes(size));
+        }
+        if let Some(compatibility) = &item.compatibility
+        {
+            println!("    compatibility: {compatibility}");
+        }
+    }
+    for skipped in &plan.skipped
+    {
+        println!("  skipped: {skipped}");
+    }
+    for note in &plan.notes
+    {
+        println!("  note: {note}");
+    }
 }

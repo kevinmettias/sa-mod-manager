@@ -20,65 +20,6 @@ fn record_modloader_target(
     owned.insert(folder.to_ascii_lowercase());
 }
 
-/// Warn when an enabled profile mod's install-root source is missing from disk
-/// (deleted library, moved folder). The run would silently skip it; preflight
-/// says the same at run time, this surfaces it in the health report.
-fn collect_profile_source_findings(game_root: &Path, findings: &mut Vec<Finding>)
-{
-    let profile_name = read_active_profile(game_root);
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let Ok(profile) = read_profile_json(&path) else {
-        return;
-    };
-    for entry in profile.mods.iter().filter(|entry| entry.enabled)
-    {
-        let Ok(config) = read_mod_config_json(&entry.config) else {
-            continue;
-        };
-        let source_root = config
-            .source_root
-            .clone()
-            .unwrap_or_else(|| config.package.clone());
-        for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
-        {
-            // `optional` marks where a root came from, not whether a run
-            // copies it; every enabled root is deployed and must be checked.
-            if !root.enabled
-            {
-                continue;
-            }
-            let Ok(relative) = path_from_package_root(&root.source) else {
-                continue;
-            };
-            let source = if root.source == "."
-            {
-                source_root.clone()
-            }
-            else
-            {
-                source_root.join(relative)
-            };
-            if !source.exists()
-            {
-                FindingDraft::new(
-                    "profile",
-                    "profile.missing_source",
-                    Severity::Warning,
-                    &format!(
-                        "{}: install root `{}` source is missing",
-                        config.id, root.source
-                    ),
-                )
-                .detail(source.display().to_string())
-                .fix("Re-import the package or restore its library from trash.")
-                .push(findings);
-            }
-        }
-    }
-}
-
 fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
 {
     let mut findings = Vec::new();
@@ -429,4 +370,63 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             latest_journal,
             last_run,
         });
+}
+
+/// Warn when an enabled profile mod's install-root source is missing from disk
+/// (deleted library, moved folder). The run would silently skip it; preflight
+/// says the same at run time, this surfaces it in the health report.
+fn collect_profile_source_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let profile_name = read_active_profile(game_root);
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let Ok(profile) = read_profile_json(&path) else {
+        return;
+    };
+    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    {
+        let Ok(config) = read_mod_config_json(&entry.config) else {
+            continue;
+        };
+        let source_root = config
+            .source_root
+            .clone()
+            .unwrap_or_else(|| config.package.clone());
+        for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
+        {
+            // `optional` marks where a root came from, not whether a run
+            // copies it; every enabled root is deployed and must be checked.
+            if !root.enabled
+            {
+                continue;
+            }
+            let Ok(relative) = path_from_package_root(&root.source) else {
+                continue;
+            };
+            let source = if root.source == "."
+            {
+                source_root.clone()
+            }
+            else
+            {
+                source_root.join(relative)
+            };
+            if !source.exists()
+            {
+                FindingDraft::new(
+                    "profile",
+                    "profile.missing_source",
+                    Severity::Warning,
+                    &format!(
+                        "{}: install root `{}` source is missing",
+                        config.id, root.source
+                    ),
+                )
+                .detail(source.display().to_string())
+                .fix("Re-import the package or restore its library from trash.")
+                .push(findings);
+            }
+        }
+    }
 }

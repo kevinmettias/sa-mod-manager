@@ -154,40 +154,6 @@ fn print_save_profile_record(record: &SaveProfileRecord) -> Result<(), AppError>
     return Ok(());
 }
 
-/// Print the current baseline difference, as JSON or a human list.
-fn print_baseline_diff(game_root: &Path, json: OutputMode) -> Result<(), AppError>
-{
-
-    let Some(diff) = diff_baseline(game_root)? else {
-        println!("no baseline yet; run `baseline create`");
-        return Ok(());
-    };
-    if json.is_json()
-    {
-        let text = serde_json::to_string_pretty(&diff)
-            .map_err(|err| AppError::Tool(format!("serialize baseline diff: {err}")))?;
-        println!("{text}");
-        return Ok(());
-    }
-    println!(
-        "baseline {} file(s), {} unchanged, {} changed, {} missing",
-        diff.baseline_files,
-        diff.unchanged,
-        diff.changed.len(),
-        diff.missing.len()
-    );
-    for path in &diff.changed
-    {
-        println!("  changed {path}");
-    }
-    for path in &diff.missing
-    {
-        println!("  missing {path}");
-    }
-    return Ok(());
-
-}
-
 /// List the manager trash batches, as JSON or a human list.
 fn print_trash_list(game_root: &Path, json: OutputMode) -> Result<(), AppError>
 {
@@ -428,4 +394,38 @@ fn handle_baseline_command(arguments: Vec<String>) -> Result<(), AppError>
             "unknown baseline subcommand `{other}`; expected create or diff"
         ))),
     };
+}
+
+/// Print the current baseline difference, as JSON or a human list.
+fn print_baseline_diff(game_root: &Path, json: OutputMode) -> Result<(), AppError>
+{
+
+    let Some(diff) = diff_baseline(game_root)? else {
+        println!("no baseline yet; run `baseline create`");
+        return Ok(());
+    };
+    if json.is_json()
+    {
+        let text = serde_json::to_string_pretty(&diff)
+            .map_err(|err| AppError::Tool(format!("serialize baseline diff: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "baseline {} file(s), {} unchanged, {} changed, {} missing",
+        diff.baseline_files,
+        diff.unchanged,
+        diff.changed.len(),
+        diff.missing.len()
+    );
+    for path in &diff.changed
+    {
+        println!("  changed {path}");
+    }
+    for path in &diff.missing
+    {
+        println!("  missing {path}");
+    }
+    return Ok(());
+
 }

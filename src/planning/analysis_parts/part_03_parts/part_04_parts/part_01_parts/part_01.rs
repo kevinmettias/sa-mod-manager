@@ -1,48 +1,3 @@
-/// The name an ordering line actually gives ("Load after Proper Fixes.").
-/// Generic continuations ("this", "the game") and missing names yield `None`,
-/// so the instruction stays evidence-only.
-fn order_target_from_line(line: &str, markers: &[&str]) -> Option<String>
-{
-    const SEPARATORS: [char; 10] = ['.', ',', ';', '!', '?', '(', ')', '[', ']', ':'];
-    for marker in markers
-    {
-        let Some(index) = order_phrase_index(line, &[*marker]) else {
-            continue;
-        };
-        let tail = line[index + marker.len()..].trim_start_matches([' ', ':', '-', '>']);
-        let target = tail
-            .split(SEPARATORS)
-            .next()
-            .unwrap_or("")
-            .trim()
-            .trim_matches(['\'', '"']);
-        if target.is_empty() || target.len() > MATCH_MAX_TARGET_CHARS
-        {
-            continue;
-        }
-        let lower = target.to_ascii_lowercase();
-        let generic = [
-            "this",
-            "the game",
-            "everything",
-            "everything else",
-            "all mods",
-            "all other mods",
-            "other mods",
-            "mod loader",
-            "cleo",
-            "it",
-            "them",
-        ];
-        if generic.contains(&lower.as_str())
-        {
-            continue;
-        }
-        return Some(target.to_string());
-    }
-    return None;
-}
-
 pub(crate) fn load_after_target_from_line(line: &str) -> Option<String>
 {
     return order_target_from_line(line, &["priority after", "load after", "loads after"]);
@@ -152,11 +107,6 @@ fn has_cleo_mention(line: &str) -> bool
         || line.contains("cleo dir")
 }
 
-fn has_modloader_mention(line: &str) -> bool
-{
-    return line.contains("modloader") || line.contains("mod loader") || line.contains("mod-loader");
-}
-
 /// Whether a line's "mod loader" can be San Andreas's ModLoader, the folder a
 /// `modloader` target means. Other games have no ModLoader: in a GTA V readme
 /// the words name Lenny's Mod Loader, and that game maps the target to its
@@ -167,10 +117,10 @@ fn names_sa_modloader(line: &str, adapter: Option<GameAdapterId>) -> bool
         && adapter.is_none_or(GameAdapterId::has_sa_runtime_mechanics);
 }
 
-/// Target strategy for a folder the author places in the game folder: a direct
-/// managed copy at the game root, not the bootstrap kind a literal "game root"
-/// would select.
-const README_PLACEMENT_TARGET_STRATEGY: &str = "game directory (readme placement)";
+fn has_modloader_mention(line: &str) -> bool
+{
+    return line.contains("modloader") || line.contains("mod loader") || line.contains("mod-loader");
+}
 
 /// A high-confidence readme sentence that places a named package folder in the
 /// game folder outranks the detector's loader mirror for that same folder: the
@@ -267,12 +217,10 @@ fn apply_readme_placement_instructions(report: &mut PackageReport)
     ));
 }
 
-fn path_is_under_source(path: &str, source: &str) -> bool
-{
-    let path = path.to_ascii_lowercase();
-    let source = source.to_ascii_lowercase();
-    return path == source || path.starts_with(&format!("{source}/"));
-}
+/// Target strategy for a folder the author places in the game folder: a direct
+/// managed copy at the game root, not the bootstrap kind a literal "game root"
+/// would select.
+const README_PLACEMENT_TARGET_STRATEGY: &str = "game directory (readme placement)";
 
 /// Loader proxies and game executables are runtime content a run never copies;
 /// keeping them out of the merged candidate's file list also keeps the folder
@@ -427,6 +375,15 @@ fn apply_readme_author_sources(report: &mut PackageReport)
     });
 }
 
+/// A sentence choosing between quoted alternatives ("Extract the "2K" or "4K"
+/// folder") must keep the alternative grouping; an "and" list is cumulative
+/// ("Extract the "CLEO" and "modloader" folders to your GTA SA folder").
+fn instruction_lists_alternatives(text: &str) -> bool
+{
+    let lowered = format!(" {} ", text.to_ascii_lowercase());
+    return lowered.contains(" or ") || lowered.contains(" ou ");
+}
+
 /// A sentence offering optional content ("optional urbanizations", Portuguese
 /// "opcionais", an "extras" folder) is a choice, not the package install; its
 /// quoted source must not be taken out of the option list.
@@ -438,11 +395,54 @@ fn instruction_mentions_optional_content(text: &str) -> bool
         .any(|word| lowered.contains(word));
 }
 
-/// A sentence choosing between quoted alternatives ("Extract the "2K" or "4K"
-/// folder") must keep the alternative grouping; an "and" list is cumulative
-/// ("Extract the "CLEO" and "modloader" folders to your GTA SA folder").
-fn instruction_lists_alternatives(text: &str) -> bool
+/// The name an ordering line actually gives ("Load after Proper Fixes.").
+/// Generic continuations ("this", "the game") and missing names yield `None`,
+/// so the instruction stays evidence-only.
+fn order_target_from_line(line: &str, markers: &[&str]) -> Option<String>
 {
-    let lowered = format!(" {} ", text.to_ascii_lowercase());
-    return lowered.contains(" or ") || lowered.contains(" ou ");
+    const SEPARATORS: [char; 10] = ['.', ',', ';', '!', '?', '(', ')', '[', ']', ':'];
+    for marker in markers
+    {
+        let Some(index) = order_phrase_index(line, &[*marker]) else {
+            continue;
+        };
+        let tail = line[index + marker.len()..].trim_start_matches([' ', ':', '-', '>']);
+        let target = tail
+            .split(SEPARATORS)
+            .next()
+            .unwrap_or("")
+            .trim()
+            .trim_matches(['\'', '"']);
+        if target.is_empty() || target.len() > MATCH_MAX_TARGET_CHARS
+        {
+            continue;
+        }
+        let lower = target.to_ascii_lowercase();
+        let generic = [
+            "this",
+            "the game",
+            "everything",
+            "everything else",
+            "all mods",
+            "all other mods",
+            "other mods",
+            "mod loader",
+            "cleo",
+            "it",
+            "them",
+        ];
+        if generic.contains(&lower.as_str())
+        {
+            continue;
+        }
+        return Some(target.to_string());
+    }
+    return None;
+}
+
+fn path_is_under_source(path: &str, source: &str) -> bool
+{
+    let path = path.to_ascii_lowercase();
+    let source = source.to_ascii_lowercase();
+    return path == source || path.starts_with(&format!("{source}/"));
 }

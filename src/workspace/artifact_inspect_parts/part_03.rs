@@ -1,100 +1,4 @@
 
-fn inspect_emulator(
-    path: &Path,
-    declared: Option<&str>,
-    notes: &mut Vec<String>,
-) -> EmulatorInspection
-{
-    let metadata = match fs::metadata(path)
-    {
-        Ok(metadata) => metadata,
-        Err(err) =>
-        {
-            notes.push(format!("cannot read emulator state metadata: {err}"));
-            return EmulatorInspection { format: None, valid: false, summary: None };
-        }
-    };
-    if !metadata.is_file()
-    {
-        notes.push("emulator state is not a regular file".to_string());
-        return EmulatorInspection { format: None, valid: false, summary: None };
-    }
-    let bytes = metadata.len();
-    if bytes == 0
-    {
-        notes.push("emulator state is empty".to_string());
-        return EmulatorInspection { format: None, valid: false, summary: None };
-    }
-    if bytes > MAX_EMULATOR_STATE_BYTES
-    {
-        notes.push(format!(
-            "emulator state is {bytes} bytes, above the {MAX_EMULATOR_STATE_BYTES}-byte inspection bound"
-        ));
-        return EmulatorInspection { format: None, valid: false, summary: None };
-    }
-    let inferred = emulator_format_from_extension(path);
-    let format = declared
-        .map(str::to_string)
-        .or_else(|| inferred.clone());
-    if declared.is_some() && inferred.is_some() && declared != inferred.as_deref()
-    {
-        notes.push(format!(
-            "declared format `{}` does not match the `{}` extension; storing the declared format",
-            declared.unwrap_or_default(),
-            inferred.as_deref().unwrap_or_default()
-        ));
-    }
-    let container = container_name(path);
-    let mut core = None;
-    let mut entries = None;
-    let mut version_marker = None;
-    let mut state_version = None;
-    let mut layout_sha256 = None;
-    let mut memory_entries = Vec::new();
-    let mut valid = true;
-    let pcsx2_shape = format.as_deref() == Some("pcsx2-p2s")
-        || inferred.as_deref() == Some("pcsx2-p2s");
-    if pcsx2_shape
-    {
-        match inspect_pcsx2_state(path, notes)
-        {
-            Ok(state) => apply_pcsx2_summary(
-                state,
-                Pcsx2Slots {
-                    core: &mut core,
-                    entries: &mut entries,
-                    version_marker: &mut version_marker,
-                    state_version: &mut state_version,
-                    layout_sha256: &mut layout_sha256,
-                    memory_entries: &mut memory_entries,
-                },
-            ),
-            Err(()) =>
-            {
-                valid = false;
-            }
-        }
-    }
-    notes.push(
-        "emulator state is opaque machine state; the manager records its identity and format but does not interpret or restore it"
-            .to_string(),
-    );
-    return EmulatorInspection {
-        format,
-        valid,
-        summary: Some(EmulatorStateSummary {
-            bytes,
-            container,
-            core,
-            entries,
-            version_marker,
-            state_version,
-            layout_sha256,
-            memory_entries,
-        }),
-    };
-}
-
 /// Validate an artifact without modifying or copying it.
 pub(crate) fn inspect_artifact(
     provider: &str,
@@ -234,6 +138,102 @@ pub(crate) fn inspect_artifact(
     });
 }
 
+fn inspect_emulator(
+    path: &Path,
+    declared: Option<&str>,
+    notes: &mut Vec<String>,
+) -> EmulatorInspection
+{
+    let metadata = match fs::metadata(path)
+    {
+        Ok(metadata) => metadata,
+        Err(err) =>
+        {
+            notes.push(format!("cannot read emulator state metadata: {err}"));
+            return EmulatorInspection { format: None, valid: false, summary: None };
+        }
+    };
+    if !metadata.is_file()
+    {
+        notes.push("emulator state is not a regular file".to_string());
+        return EmulatorInspection { format: None, valid: false, summary: None };
+    }
+    let bytes = metadata.len();
+    if bytes == 0
+    {
+        notes.push("emulator state is empty".to_string());
+        return EmulatorInspection { format: None, valid: false, summary: None };
+    }
+    if bytes > MAX_EMULATOR_STATE_BYTES
+    {
+        notes.push(format!(
+            "emulator state is {bytes} bytes, above the {MAX_EMULATOR_STATE_BYTES}-byte inspection bound"
+        ));
+        return EmulatorInspection { format: None, valid: false, summary: None };
+    }
+    let inferred = emulator_format_from_extension(path);
+    let format = declared
+        .map(str::to_string)
+        .or_else(|| inferred.clone());
+    if declared.is_some() && inferred.is_some() && declared != inferred.as_deref()
+    {
+        notes.push(format!(
+            "declared format `{}` does not match the `{}` extension; storing the declared format",
+            declared.unwrap_or_default(),
+            inferred.as_deref().unwrap_or_default()
+        ));
+    }
+    let container = container_name(path);
+    let mut core = None;
+    let mut entries = None;
+    let mut version_marker = None;
+    let mut state_version = None;
+    let mut layout_sha256 = None;
+    let mut memory_entries = Vec::new();
+    let mut valid = true;
+    let pcsx2_shape = format.as_deref() == Some("pcsx2-p2s")
+        || inferred.as_deref() == Some("pcsx2-p2s");
+    if pcsx2_shape
+    {
+        match inspect_pcsx2_state(path, notes)
+        {
+            Ok(state) => apply_pcsx2_summary(
+                state,
+                Pcsx2Slots {
+                    core: &mut core,
+                    entries: &mut entries,
+                    version_marker: &mut version_marker,
+                    state_version: &mut state_version,
+                    layout_sha256: &mut layout_sha256,
+                    memory_entries: &mut memory_entries,
+                },
+            ),
+            Err(()) =>
+            {
+                valid = false;
+            }
+        }
+    }
+    notes.push(
+        "emulator state is opaque machine state; the manager records its identity and format but does not interpret or restore it"
+            .to_string(),
+    );
+    return EmulatorInspection {
+        format,
+        valid,
+        summary: Some(EmulatorStateSummary {
+            bytes,
+            container,
+            core,
+            entries,
+            version_marker,
+            state_version,
+            layout_sha256,
+            memory_entries,
+        }),
+    };
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -244,41 +244,6 @@ mod tests
     const SAMPLE_DURATION_MILLIS: u64 = 1000;
     const SAMPLE_ENTRY_BYTES: u64 = 16;
     const SAMPLE_MEMORY_BYTES: u64 = 128;
-
-    fn fixture(name: &str) -> PathBuf
-    {
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-artifact-inspect-{}-{}-{name}",
-            std::process::id(),
-            unix_now()
-        ));
-        fs::create_dir_all(&root).fixture("fixture");
-        return root;
-    }
-
-    const TRACE_TOML: &str = r#"
-profile = "Gamepad"
-
-[[arrivals]]
-at = "100000000"
-
-[arrivals.token]
-Jump = {}
-phase = "pressed"
-origin = "observed"
-
-[[arrivals]]
-at = "1000000000"
-
-[arrivals.token]
-Fire = {}
-
-[[sticks]]
-side = "Left"
-horizontal = 0.5
-vertical = 0.0
-at = "500000000"
-"#;
 
     #[test]
     fn validates_a_canonical_trace_and_rejects_a_broken_one()
@@ -316,6 +281,30 @@ at = "500000000"
         assert!(report.notes.iter().any(|note| note.contains("opaque")));
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    const TRACE_TOML: &str = r#"
+profile = "Gamepad"
+
+[[arrivals]]
+at = "100000000"
+
+[arrivals.token]
+Jump = {}
+phase = "pressed"
+origin = "observed"
+
+[[arrivals]]
+at = "1000000000"
+
+[arrivals.token]
+Fire = {}
+
+[[sticks]]
+side = "Left"
+horizontal = 0.5
+vertical = 0.0
+at = "500000000"
+"#;
 
     #[test]
     fn validates_emulator_state_identity_without_interpreting_it()
@@ -415,5 +404,16 @@ at = "500000000"
             .fixture("inspect");
         assert!(!report.valid);
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-artifact-inspect-{}-{}-{name}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).fixture("fixture");
+        return root;
     }
 }

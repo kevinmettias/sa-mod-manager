@@ -201,23 +201,6 @@ mod tests
     const GENERATED_SPREAD: u64 = 8;
     const THIRD_OFFSET: usize = 3;
 
-    fn ids(values: &[&str]) -> Vec<String>
-    {
-        return values.iter().map(|value| value.to_string()).collect();
-    }
-
-    fn constraint(id: &str, before: &str, after: &str) -> LoadOrderConstraint
-    {
-        return LoadOrderConstraint {
-            id: id.to_string(),
-            before: before.to_string(),
-            after: after.to_string(),
-            reason: "test".to_string(),
-            evidence: "test".to_string(),
-            source: "user".to_string(),
-        };
-    }
-
     #[test]
     fn no_constraints_keep_the_current_order()
     {
@@ -294,38 +277,6 @@ mod tests
         assert_eq!(solution.applied, vec!["x-y".to_string()]);
     }
 
-    fn next_seed(seed: &mut u64) -> u64
-    {
-        *seed = seed
-            .wrapping_mul(LCG_MULTIPLIER)
-            .wrapping_add(LCG_INCREMENT);
-        return *seed >> LCG_SHIFT;
-    }
-
-    /// Edges only point from a lower to a higher index: acyclic by
-    /// construction, so any reported cycle is the solver's bug.
-    fn random_dag_edges(ordered: &[String], state: &mut u64) -> Vec<LoadOrderConstraint>
-    {
-        let mut constraints = Vec::new();
-        for before in 0..ordered.len()
-        {
-            for after in (before + 1)..ordered.len()
-            {
-                if !next_seed(state).is_multiple_of(EVERY_FOURTH)
-                {
-                    continue;
-                }
-                let constraint_value_3 = constraint(
-                    &format!("e{before}-{after}"),
-                    &ordered[before],
-                    &ordered[after],
-                );
-                constraints.push(constraint_value_3);
-            }
-        }
-        return constraints;
-    }
-
     #[test]
     fn every_acyclic_random_graph_is_emitted_with_its_edges_satisfied()
     {
@@ -356,6 +307,30 @@ mod tests
             let repeated = solve_load_order(&ordered, &constraints);
             assert_eq!(solution.order, repeated.order, "same input, same order");
         }
+    }
+
+        /// Edges only point from a lower to a higher index: acyclic by
+    /// construction, so any reported cycle is the solver's bug.
+    fn random_dag_edges(ordered: &[String], state: &mut u64) -> Vec<LoadOrderConstraint>
+    {
+        let mut constraints = Vec::new();
+        for before in 0..ordered.len()
+        {
+            for after in (before + 1)..ordered.len()
+            {
+                if !next_seed(state).is_multiple_of(EVERY_FOURTH)
+                {
+                    continue;
+                }
+                let constraint_value_3 = constraint(
+                    &format!("e{before}-{after}"),
+                    &ordered[before],
+                    &ordered[after],
+                );
+                constraints.push(constraint_value_3);
+            }
+        }
+        return constraints;
     }
 
     #[test]
@@ -395,12 +370,37 @@ mod tests
         );
     }
 
-    #[test]
+#[test]
     fn constraints_with_missing_mods_are_not_applied()
     {
         let ordered = ids(&["a"]);
         let solution = solve_load_order(&ordered, &[constraint("gone", "a", "missing")]);
         assert!(solution.applied.is_empty());
         assert_eq!(solution.order, ordered);
+    }
+
+    fn ids(values: &[&str]) -> Vec<String>
+    {
+        return values.iter().map(|value| value.to_string()).collect();
+    }
+
+    fn constraint(id: &str, before: &str, after: &str) -> LoadOrderConstraint
+    {
+        return LoadOrderConstraint {
+            id: id.to_string(),
+            before: before.to_string(),
+            after: after.to_string(),
+            reason: "test".to_string(),
+            evidence: "test".to_string(),
+            source: "user".to_string(),
+        };
+    }
+
+    fn next_seed(seed: &mut u64) -> u64
+    {
+        *seed = seed
+            .wrapping_mul(LCG_MULTIPLIER)
+            .wrapping_add(LCG_INCREMENT);
+        return *seed >> LCG_SHIFT;
     }
 }

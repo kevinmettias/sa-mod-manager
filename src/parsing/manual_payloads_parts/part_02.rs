@@ -4,28 +4,6 @@ mod tests
 {
     use super::*;
 
-    fn entry(path: &str) -> PackageEntry
-    {
-        return PackageEntry {
-            path: path.to_string(),
-            size: 1,
-            is_dir: false,
-        };
-    }
-
-    fn candidate(path: &str) -> InstallCandidate
-    {
-        return InstallCandidate {
-            source_root: path.to_string(),
-            target_strategy: "game root".to_string(),
-            file_count: 1,
-            total_bytes: 1,
-            component_paths: BTreeSet::new(),
-            notes: BTreeSet::new(),
-            file_paths: vec![path.to_string()],
-        };
-    }
-
     #[test]
     fn uncovered_archive_assets_become_manual_payloads()
     {
@@ -349,5 +327,27 @@ mod tests
             "metadata files are not payloads: {:?}",
             payloads.iter().map(|payload| payload.path.as_str()).collect::<Vec<_>>()
         );
+    }
+
+    fn entry(path: &str) -> PackageEntry
+    {
+        return PackageEntry {
+            path: path.to_string(),
+            size: 1,
+            is_dir: false,
+        };
+    }
+
+    fn candidate(path: &str) -> InstallCandidate
+    {
+        return InstallCandidate {
+            source_root: path.to_string(),
+            target_strategy: "game root".to_string(),
+            file_count: 1,
+            total_bytes: 1,
+            component_paths: BTreeSet::new(),
+            notes: BTreeSet::new(),
+            file_paths: vec![path.to_string()],
+        };
     }
 }

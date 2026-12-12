@@ -50,162 +50,6 @@ pub(crate) struct ModRollbackReport
 static NEXT_VERSION: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
-fn library_root(game_root: &Path, mod_id: &str) -> PathBuf
-{
-    return state_directory(game_root)
-        .join("library")
-        .join(safe_name(mod_id));
-}
-
-fn versions_root(game_root: &Path, mod_id: &str) -> PathBuf
-{
-    return library_root(game_root, mod_id).join("versions");
-}
-
-fn index_path(game_root: &Path, mod_id: &str) -> PathBuf
-{
-    return versions_root(game_root, mod_id).join("index.json");
-}
-
-fn read_index(game_root: &Path, mod_id: &str) -> Result<ModVersionIndex, AppError>
-{
-    let path = index_path(game_root, mod_id);
-    if !path.is_file()
-    {
-        return Ok(ModVersionIndex {
-            version: 1,
-            mod_id: mod_id.to_string(),
-            entries: Vec::new(),
-        });
-    }
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read version index {}", path.display()))?;
-    return serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid version index {}: {err}", path.display())));
-}
-
-fn write_index(game_root: &Path, index: &ModVersionIndex) -> Result<(), AppError>
-{
-    let path = index_path(game_root, &index.mod_id);
-    if let Some(parent) = path.parent()
-    {
-        fs::create_dir_all(parent)?;
-    }
-    let text = serde_json::to_string_pretty(index)
-        .map_err(|err| AppError::Tool(format!("serialize version index: {err}")))?;
-    write_text_atomic(&path, &format!("{text}\n"))?;
-    return Ok(());
-}
-
-/// Snapshot a directory tree through the shared content-addressed store.
-///
-/// Every file is hashed and stored once, then hardlinked into the snapshot, so
-/// two versions that share content share one copy on disk. The snapshot never
-/// hardlinks the *live* source: an in-place edit to the library source (an
-/// external tool, a hand edit) must not silently rewrite captured history. If
-/// the store link cannot be created, the object is copied.
-fn snapshot_tree(
-    game_root: &Path,
-    source: &Path,
-    target: &Path,
-) -> Result<(usize, u64, String), AppError>
-{
-    fs::create_dir_all(target)?;
-    let store = super::content_store::ContentStore::with_hex_names(
-        state_directory(game_root).join("backup-store"),
-    );
-    let files = collect_files_recursive(source)?;
-    let mut entries = Vec::with_capacity(files.len());
-    let mut bytes = 0u64;
-    for file in files
-    {
-        let Ok(relative) = file.strip_prefix(source) else {
-            continue;
-        };
-        let destination = target.join(relative);
-        if let Some(parent) = destination.parent()
-        {
-            fs::create_dir_all(parent)?;
-        }
-        let length = fs::metadata(&file)
-            .with_context(|| format!("read metadata {}", file.display()))?
-            .len();
-        let sha256 = sha256_file(&file)?;
-        let object = store.ensure(&file, &sha256)?;
-        if fs::hard_link(&object, &destination).is_err()
-        {
-            copy_file_atomic(&object, &destination)?;
-        }
-        entries.push(TreeFile {
-            path: relative.to_string_lossy().replace('\\', "/"),
-            size: length,
-            sha256,
-        });
-        bytes += length;
-    }
-    let count = entries.len();
-    let digest = tree_digest(&mut entries);
-    return Ok((count, bytes, digest));
-}
-
-/// Materialize a captured tree as independent files. Restoring never
-/// hardlinks the snapshot into the live library source: a later in-place write
-/// to the live file must not change the captured version it came from.
-fn restore_tree(source: &Path, target: &Path) -> Result<(usize, u64), AppError>
-{
-    fs::create_dir_all(target)?;
-    let files = collect_files_recursive(source)?;
-    let mut count = 0usize;
-    let mut bytes = 0u64;
-    for file in files
-    {
-        let Ok(relative) = file.strip_prefix(source) else {
-            continue;
-        };
-        let destination = target.join(relative);
-        if let Some(parent) = destination.parent()
-        {
-            fs::create_dir_all(parent)?;
-        }
-        let length = fs::metadata(&file)
-            .with_context(|| format!("read metadata {}", file.display()))?
-            .len();
-        copy_file_atomic(&file, &destination)?;
-        count += 1;
-        bytes += length;
-    }
-    return Ok((count, bytes));
-}
-
-/// A captured-version key that identifies the release and source tree, e.g.
-/// `1.2.0-a1b2c3d4-1766000000-0`, so history is readable and two captures of
-/// different trees never share a key.
-fn next_key(
-    versions: &Path,
-    release_version: Option<&str>,
-    tree_sha256: Option<&str>,
-) -> String
-{
-    let version = release_version
-        .map(safe_name)
-        .filter(|version| !version.is_empty())
-        .unwrap_or_else(|| "unversioned".to_string());
-    let hash = tree_sha256
-        .and_then(|hash| hash.strip_prefix("sha256:"))
-        .and_then(|hash| hash.get(..SHORT_HASH_CHARS))
-        .unwrap_or("nohash");
-    return loop
-    {
-        // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
-        let sequence = NEXT_VERSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let key = format!("{version}-{hash}-{}-{sequence}", unix_now());
-        if !versions.join(&key).exists()
-        {
-            break key;
-        }
-    };
-}
-
 /// Snapshot the current library source and its config as a rollback point.
 /// Returns `None` when the mod has no library source yet (a first import).
 pub(crate) fn capture_current_version(
@@ -274,6 +118,99 @@ pub(crate) fn capture_current_version(
     index.entries.push(entry.clone());
     write_index(game_root, &index)?;
     return Ok(Some(entry));
+}
+
+/// A captured-version key that identifies the release and source tree, e.g.
+/// `1.2.0-a1b2c3d4-1766000000-0`, so history is readable and two captures of
+/// different trees never share a key.
+fn next_key(
+    versions: &Path,
+    release_version: Option<&str>,
+    tree_sha256: Option<&str>,
+) -> String
+{
+    let version = release_version
+        .map(safe_name)
+        .filter(|version| !version.is_empty())
+        .unwrap_or_else(|| "unversioned".to_string());
+    let hash = tree_sha256
+        .and_then(|hash| hash.strip_prefix("sha256:"))
+        .and_then(|hash| hash.get(..SHORT_HASH_CHARS))
+        .unwrap_or("nohash");
+    return loop
+    {
+        // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
+        let sequence = NEXT_VERSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let key = format!("{version}-{hash}-{}-{sequence}", unix_now());
+        if !versions.join(&key).exists()
+        {
+            break key;
+        }
+    };
+}
+
+/// Snapshot a directory tree through the shared content-addressed store.
+///
+/// Every file is hashed and stored once, then hardlinked into the snapshot, so
+/// two versions that share content share one copy on disk. The snapshot never
+/// hardlinks the *live* source: an in-place edit to the library source (an
+/// external tool, a hand edit) must not silently rewrite captured history. If
+/// the store link cannot be created, the object is copied.
+fn snapshot_tree(
+    game_root: &Path,
+    source: &Path,
+    target: &Path,
+) -> Result<(usize, u64, String), AppError>
+{
+    fs::create_dir_all(target)?;
+    let store = super::content_store::ContentStore::with_hex_names(
+        state_directory(game_root).join("backup-store"),
+    );
+    let files = collect_files_recursive(source)?;
+    let mut entries = Vec::with_capacity(files.len());
+    let mut bytes = 0u64;
+    for file in files
+    {
+        let Ok(relative) = file.strip_prefix(source) else {
+            continue;
+        };
+        let destination = target.join(relative);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let length = fs::metadata(&file)
+            .with_context(|| format!("read metadata {}", file.display()))?
+            .len();
+        let sha256 = sha256_file(&file)?;
+        let object = store.ensure(&file, &sha256)?;
+        if fs::hard_link(&object, &destination).is_err()
+        {
+            copy_file_atomic(&object, &destination)?;
+        }
+        entries.push(TreeFile {
+            path: relative.to_string_lossy().replace('\\', "/"),
+            size: length,
+            sha256,
+        });
+        bytes += length;
+    }
+    let count = entries.len();
+    let digest = tree_digest(&mut entries);
+    return Ok((count, bytes, digest));
+}
+
+fn write_index(game_root: &Path, index: &ModVersionIndex) -> Result<(), AppError>
+{
+    let path = index_path(game_root, &index.mod_id);
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(index)
+        .map_err(|err| AppError::Tool(format!("serialize version index: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(());
 }
 
 pub(crate) fn list_mod_versions(
@@ -398,6 +335,35 @@ pub(crate) fn restore_mod_version(
     });
 }
 
+/// Materialize a captured tree as independent files. Restoring never
+/// hardlinks the snapshot into the live library source: a later in-place write
+/// to the live file must not change the captured version it came from.
+fn restore_tree(source: &Path, target: &Path) -> Result<(usize, u64), AppError>
+{
+    fs::create_dir_all(target)?;
+    let files = collect_files_recursive(source)?;
+    let mut count = 0usize;
+    let mut bytes = 0u64;
+    for file in files
+    {
+        let Ok(relative) = file.strip_prefix(source) else {
+            continue;
+        };
+        let destination = target.join(relative);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let length = fs::metadata(&file)
+            .with_context(|| format!("read metadata {}", file.display()))?
+            .len();
+        copy_file_atomic(&file, &destination)?;
+        count += 1;
+        bytes += length;
+    }
+    return Ok((count, bytes));
+}
+
 fn directory_bytes(path: &Path) -> u64
 {
     return collect_files_recursive(path)
@@ -441,6 +407,40 @@ fn protected_captured_keys(game_root: &Path, mod_id: &str) -> BTreeSet<String>
         }
     }
     return keys;
+}
+
+fn library_root(game_root: &Path, mod_id: &str) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("library")
+        .join(safe_name(mod_id));
+}
+
+fn versions_root(game_root: &Path, mod_id: &str) -> PathBuf
+{
+    return library_root(game_root, mod_id).join("versions");
+}
+
+fn index_path(game_root: &Path, mod_id: &str) -> PathBuf
+{
+    return versions_root(game_root, mod_id).join("index.json");
+}
+
+fn read_index(game_root: &Path, mod_id: &str) -> Result<ModVersionIndex, AppError>
+{
+    let path = index_path(game_root, mod_id);
+    if !path.is_file()
+    {
+        return Ok(ModVersionIndex {
+            version: 1,
+            mod_id: mod_id.to_string(),
+            entries: Vec::new(),
+        });
+    }
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read version index {}", path.display()))?;
+    return serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid version index {}: {err}", path.display())));
 }
 
 /// Keep the newest `keep` captured versions per mod; older version directories

@@ -152,36 +152,6 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     return result;
 }
 
-fn handle_config_new_command(arguments: Vec<String>) -> Result<(), AppError>
-{
-    let mut arguments = arguments;
-    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
-    arguments.retain(|arg| arg != "--all-options");
-    let mut cursor = CliArguments::new(arguments);
-    let package = cursor.required("package path")?;
-    let mut options = options_from_cli_arguments(cursor)?;
-    let package_path = PathBuf::from(package);
-    let report = analyze_package(&package_path, &options.game_root)?;
-    if include_all_options
-    {
-        options.includes.extend(detected_option_sources(&report));
-    }
-    let plan = build_install_plan(&report, &options);
-    return write_mod_config_json(&report, &plan);
-}
-
-/// The facts needed to re-verify the plan a deployment was authorized for.
-struct DeploymentVerification<'a>
-{
-    game_root: &'a Path,
-    operation_id: &'a str,
-    package_path: &'a Path,
-    include_all_options: OptionSelection,
-    authorized_digest: Option<&'a String>,
-    package_id: &'a str,
-    planned_operations: usize,
-}
-
 /// Record the deployment's success and whether its package plan still hashes
 /// to the digest the owner authorized.
 fn verify_authorized_deployment(verification: DeploymentVerification<'_>)
@@ -227,6 +197,36 @@ fn verify_authorized_deployment(verification: DeploymentVerification<'_>)
             evidence: Vec::new(),
         },
     );
+}
+
+/// The facts needed to re-verify the plan a deployment was authorized for.
+struct DeploymentVerification<'a>
+{
+    game_root: &'a Path,
+    operation_id: &'a str,
+    package_path: &'a Path,
+    include_all_options: OptionSelection,
+    authorized_digest: Option<&'a String>,
+    package_id: &'a str,
+    planned_operations: usize,
+}
+
+fn handle_config_new_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut arguments = arguments;
+    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
+    arguments.retain(|arg| arg != "--all-options");
+    let mut cursor = CliArguments::new(arguments);
+    let package = cursor.required("package path")?;
+    let mut options = options_from_cli_arguments(cursor)?;
+    let package_path = PathBuf::from(package);
+    let report = analyze_package(&package_path, &options.game_root)?;
+    if include_all_options
+    {
+        options.includes.extend(detected_option_sources(&report));
+    }
+    let plan = build_install_plan(&report, &options);
+    return write_mod_config_json(&report, &plan);
 }
 
 fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>

@@ -291,15 +291,6 @@ struct Pcsx2State
     memory_entries: Vec<EmulatorMemoryEntry>,
 }
 
-fn is_emulator_memory_entry(name: &str) -> bool
-{
-    return name == "eeMemory.bin"
-        || name == "iopMemory.bin"
-        || name == "Scratchpad.bin"
-        || name.starts_with("vu") && name.contains("Memory")
-        || name.contains("Memory.bin");
-}
-
 fn inspect_pcsx2_state(
     path: &Path,
     notes: &mut Vec<String>,
@@ -392,6 +383,15 @@ fn inspect_pcsx2_state(
         layout_sha256,
         memory_entries,
     });
+}
+
+fn is_emulator_memory_entry(name: &str) -> bool
+{
+    return name == "eeMemory.bin"
+        || name == "iopMemory.bin"
+        || name == "Scratchpad.bin"
+        || name.starts_with("vu") && name.contains("Memory")
+        || name.contains("Memory.bin");
 }
 
 struct EmulatorInspection

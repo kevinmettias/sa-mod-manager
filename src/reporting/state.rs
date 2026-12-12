@@ -111,14 +111,6 @@ pub(crate) fn safe_profile_name(input: &str) -> SafeProfileName
     return SafeProfileName { name: safe, note };
 }
 
-/// Characters a normalized profile/mod name keeps unchanged between
-/// alphanumeric runs. Named so the branch reads as its meaning rather than as
-/// a three-way operator chain.
-fn is_safe_name_separator(ch: char) -> bool
-{
-    return ch == '-' || ch == '_' || ch == '.';
-}
-
 pub(crate) fn safe_name(value: &str) -> String
 {
     let mut out = String::new();
@@ -152,6 +144,14 @@ pub(crate) fn safe_name(value: &str) -> String
     } else {
         trimmed
     };
+}
+
+/// Characters a normalized profile/mod name keeps unchanged between
+/// alphanumeric runs. Named so the branch reads as its meaning rather than as
+/// a three-way operator chain.
+fn is_safe_name_separator(ch: char) -> bool
+{
+    return ch == '-' || ch == '_' || ch == '.';
 }
 
 #[cfg(test)]

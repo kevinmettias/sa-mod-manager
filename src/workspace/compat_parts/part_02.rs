@@ -49,16 +49,6 @@ pub(crate) fn collect_profile_conflict_report(
     });
 }
 
-/// A mod is shadowed when it provides at least one copyable target and wins
-/// none of them, with no undecided claim among them: something else lands
-/// every file it offers. Sole-provider targets count as wins, so a mod with any
-/// unshared content is not reported.
-fn is_copyable_target(adapter: Option<GameAdapterId>, target: &str) -> bool
-{
-    let protected = protected_target_kind(adapter, target).is_some();
-    return !protected && !documentation_target(target);
-}
-
 fn shadowed_mods(
     entries: &[ContentEntry],
     winners: &BTreeMap<String, String>,
@@ -137,6 +127,16 @@ fn shadowed_mods(
     return shadowed;
 }
 
+/// A mod is shadowed when it provides at least one copyable target and wins
+/// none of them, with no undecided claim among them: something else lands
+/// every file it offers. Sole-provider targets count as wins, so a mod with any
+/// unshared content is not reported.
+fn is_copyable_target(adapter: Option<GameAdapterId>, target: &str) -> bool
+{
+    let protected = protected_target_kind(adapter, target).is_some();
+    return !protected && !documentation_target(target);
+}
+
 /// Classify a shared target an ordinary run never copies: the game executable
 /// and loader proxies are runtime-layer files, and adapter save names are user
 /// data. Everything else is ordinary copied content. Callers that already know
@@ -185,14 +185,6 @@ fn documentation_file_name(name: &str) -> bool
     return is_readme_name(name) || is_legal_document_name(name) || is_system_metadata_name(name);
 }
 
-/// Whether load order can meaningfully decide this conflict. Protected targets
-/// are never copied and documentation has no functional effect, so neither is
-/// an ordering choice.
-fn is_orderable_conflict(conflict: &ProfileConflict) -> bool
-{
-    return conflict.protected.is_none() && !conflict.documentation;
-}
-
 /// Preflight warnings for shared files: what a run would overwrite, and what it
 /// can never copy because it is runtime or save data the user installs by hand.
 pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<String>
@@ -236,6 +228,25 @@ pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<Strin
         ));
     }
     return warnings;
+}
+
+pub(crate) fn collect_mod_conflict_summary(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<ModConflictReport, AppError>
+{
+    let report = collect_profile_conflict_report(game_root, profile_name)?;
+    let steps = suggest_step_choices(game_root, profile_name)?;
+    let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
+    let bootstrap = collect_bootstrap_collisions(game_root, profile_name)?;
+    return Ok(ModConflictReport {
+        mods: summarize_conflicts(&report.conflicts),
+        pairs: summarize_conflict_pairs(&report.conflicts),
+        steps: summarize_step_suggestions(&steps),
+        cross_kind,
+        bootstrap,
+        shadowed: report.shadowed,
+    });
 }
 
 /// How many conflicting files one mod wins and loses: the per-mod view of the
@@ -300,50 +311,6 @@ pub(crate) struct ModConflictReport
     pub(crate) shadowed: Vec<ShadowedMod>,
 }
 
-pub(crate) fn collect_mod_conflict_summary(
-    game_root: &Path,
-    profile_name: &str,
-) -> Result<ModConflictReport, AppError>
-{
-    let report = collect_profile_conflict_report(game_root, profile_name)?;
-    let steps = suggest_step_choices(game_root, profile_name)?;
-    let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
-    let bootstrap = collect_bootstrap_collisions(game_root, profile_name)?;
-    return Ok(ModConflictReport {
-        mods: summarize_conflicts(&report.conflicts),
-        pairs: summarize_conflict_pairs(&report.conflicts),
-        steps: summarize_step_suggestions(&steps),
-        cross_kind,
-        bootstrap,
-        shadowed: report.shadowed,
-    });
-}
-
-fn summarize_step_suggestions(report: &StepSuggestionReport) -> StepConflictSummary
-{
-    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-    for suggestion in &report.suggestions
-    {
-        *counts.entry(suggestion.suggested.clone()).or_insert(0) += 1;
-    }
-    let mut suggested_providers: Vec<SuggestedProvider> = counts
-        .into_iter()
-        .map(|(mod_id, targets)| SuggestedProvider { mod_id, targets })
-        .collect();
-    suggested_providers.sort_by(|left, right| {
-        right
-            .targets
-            .cmp(&left.targets)
-            .then_with(|| left.mod_id.cmp(&right.mod_id))
-    });
-    return StepConflictSummary {
-        shared: report.shared,
-        decided: report.shared.saturating_sub(report.undecided),
-        undecided: report.undecided,
-        suggested_providers,
-    };
-}
-
 /// Winner/loser pairs whose winner load order actually decides. Targets fixed
 /// by a `winners` override are left out: moving the loser cannot flip them, so
 /// they would make a pair's file count promise more than the action delivers.
@@ -389,6 +356,39 @@ fn summarize_conflict_pairs(conflicts: &[ProfileConflict]) -> Vec<ConflictPairSu
             .then_with(|| left.loser.cmp(&right.loser))
     });
     return pairs;
+}
+
+/// Whether load order can meaningfully decide this conflict. Protected targets
+/// are never copied and documentation has no functional effect, so neither is
+/// an ordering choice.
+fn is_orderable_conflict(conflict: &ProfileConflict) -> bool
+{
+    return conflict.protected.is_none() && !conflict.documentation;
+}
+
+fn summarize_step_suggestions(report: &StepSuggestionReport) -> StepConflictSummary
+{
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for suggestion in &report.suggestions
+    {
+        *counts.entry(suggestion.suggested.clone()).or_insert(0) += 1;
+    }
+    let mut suggested_providers: Vec<SuggestedProvider> = counts
+        .into_iter()
+        .map(|(mod_id, targets)| SuggestedProvider { mod_id, targets })
+        .collect();
+    suggested_providers.sort_by(|left, right| {
+        right
+            .targets
+            .cmp(&left.targets)
+            .then_with(|| left.mod_id.cmp(&right.mod_id))
+    });
+    return StepConflictSummary {
+        shared: report.shared,
+        decided: report.shared.saturating_sub(report.undecided),
+        undecided: report.undecided,
+        suggested_providers,
+    };
 }
 
 /// Move `loser` immediately after `winner` in the profile's load order, so the

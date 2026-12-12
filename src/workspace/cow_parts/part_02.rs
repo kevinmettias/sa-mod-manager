@@ -19,45 +19,6 @@ fn clone_supported(directory: &Path) -> bool
     return supported;
 }
 
-/// Only large, immutable game assets are hardlinked. Anything the game or the
-/// manager may rewrite (executables, loaders, configs, data tables, logs) is a
-/// real copy, so an in-place write cannot reach the base install.
-fn should_link(relative: &Path, bytes: u64) -> bool
-{
-    let extension = relative
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    // Anything the game or a tool commonly rewrites stays a copy, even when
-    // large (data tables, configs, executables, loaders, scripts).
-    if matches!(
-        extension.as_str(),
-        "ini" | "cfg" | "dat" | "log" | "txt" | "json" | "xml" | "set" | "exe" | "dll" | "asi"
-            | "cs" | "lua" | "b" | "md"
-    )
-    {
-        return false;
-    }
-    if bytes >= HARDLINK_MIN_BYTES
-    {
-        return true;
-    }
-    return matches!(
-        extension.as_str(),
-        "img" | "txd" | "dff" | "ipl" | "ide" | "col" | "ifp" | "gxt" | "wav" | "mp3" | "ogg"
-            | "rpf" | "vpp_pc" | "bnk" | "awc" | "wad" | "bsa"
-    );
-}
-
-/// Whether a base file may be hardlinked, hash-checked, or block-cloned.
-struct PlacementOptions
-{
-    hardlink: bool,
-    hash_links: bool,
-    clone: bool,
-}
-
 fn place_base_file(
     source: &Path,
     destination: &Path,
@@ -110,6 +71,45 @@ fn place_base_file(
     return Ok(("copy", bytes, sha256));
 }
 
+/// Whether a base file may be hardlinked, hash-checked, or block-cloned.
+struct PlacementOptions
+{
+    hardlink: bool,
+    hash_links: bool,
+    clone: bool,
+}
+
+/// Only large, immutable game assets are hardlinked. Anything the game or the
+/// manager may rewrite (executables, loaders, configs, data tables, logs) is a
+/// real copy, so an in-place write cannot reach the base install.
+fn should_link(relative: &Path, bytes: u64) -> bool
+{
+    let extension = relative
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    // Anything the game or a tool commonly rewrites stays a copy, even when
+    // large (data tables, configs, executables, loaders, scripts).
+    if matches!(
+        extension.as_str(),
+        "ini" | "cfg" | "dat" | "log" | "txt" | "json" | "xml" | "set" | "exe" | "dll" | "asi"
+            | "cs" | "lua" | "b" | "md"
+    )
+    {
+        return false;
+    }
+    if bytes >= HARDLINK_MIN_BYTES
+    {
+        return true;
+    }
+    return matches!(
+        extension.as_str(),
+        "img" | "txd" | "dff" | "ipl" | "ide" | "col" | "ifp" | "gxt" | "wav" | "mp3" | "ogg"
+            | "rpf" | "vpp_pc" | "bnk" | "awc" | "wad" | "bsa"
+    );
+}
+
 /// Base ModLoader folders not requested by the profile are left out of the
 /// environment; the profile's overlay supplies its own folders. `.data`,
 /// `.profiles` and files directly under `modloader` (the ini) are kept. Names
@@ -140,55 +140,6 @@ fn skip_base_modloader(relative: &Path) -> bool
 fn base_relative_key(relative: &Path) -> String
 {
     return entry_key(&relative.to_string_lossy());
-}
-
-/// The identity of a manifest path. The environment lives on a
-/// case-insensitive file system, so `data/Mod.dat` and `data/mod.dat` are one
-/// file: whichever entry wrote it last owns it.
-fn entry_key(path: &str) -> String
-{
-    return path.replace('\\', "/").to_lowercase();
-}
-
-fn force_default_profile(text: &str) -> String
-{
-    let mut lines: Vec<String> = Vec::new();
-    let mut replaced = false;
-    for line in text.lines()
-    {
-        let trimmed = line.trim();
-        if !replaced
-            && trimmed
-                .split('=')
-                .next()
-                .map(|key| key.trim().eq_ignore_ascii_case("profile"))
-                .unwrap_or(false)
-        {
-            lines.push("Profile = Default".to_string());
-            replaced = true;
-            continue;
-        }
-        lines.push(line.to_string());
-    }
-    let mut result = lines.join("\n");
-    if !replaced
-    {
-        result.push_str("\n\n[Folder.Config]\nProfile = Default");
-    }
-    result.push('\n');
-    return result;
-}
-
-/// Apply the profile's line patches inside the environment, as a run applies
-/// them to the game. A patched file is written through a staging file, never
-/// in place through a link into the install, and becomes an overlay entry the
-/// launch check verifies.
-/// The environment being built: its staging root and the profile it mirrors.
-struct EnvironmentBuild<'a>
-{
-    root: &'a Path,
-    game_root: &'a Path,
-    profile_name: &'a str,
 }
 
 fn apply_environment_patches(
@@ -248,6 +199,67 @@ fn apply_environment_patches(
         log_info!("patched {target} in the environment: {} line edit(s)", rendered.applied);
     }
     return Ok(());
+}
+
+/// Re-render the environment's ModLoader profile and record the new
+/// `modloader.ini` identity in the manifest.
+///
+/// A profile's disabled/priority set can change without any game content
+/// changing, and rebuilding a multi-gigabyte environment to rewrite one ini is
+/// wasteful. The environment must already exist; only the manager-owned runtime
+/// file and its manifest entry are replaced.
+pub(crate) fn refresh_environment_modloader(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CowEntry, AppError>
+{
+    let _lock = acquire_run_lock(game_root)?;
+    let root = environment_root(game_root, profile_name);
+    if !root.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "environment for `{profile_name}` is not built"
+        )));
+    }
+    let entry = activate_environment_modloader(&root, game_root, profile_name)?.ok_or_else(
+        || AppError::Tool("could not render the ModLoader profile".to_string()),
+    )?;
+    let mut manifest = read_manifest(game_root, profile_name)?.ok_or_else(|| {
+        AppError::Usage(format!(
+            "environment manifest is missing for `{profile_name}`"
+        ))
+    })?;
+    manifest
+        .overlay
+        .retain(|existing| entry_key(&existing.path) != entry_key(&entry.path));
+    manifest.overlay.push(entry.clone());
+    finalize_stats(&mut manifest);
+    manifest.recipe_sha256 = recipe_digest(
+        manifest.profile_hash.as_deref(),
+        manifest.game_version.as_deref(),
+        &manifest.base,
+        &manifest.overlay,
+    );
+    let text = serde_json::to_string_pretty(&manifest)
+        .map_err(|err| AppError::Tool(format!("serialize environment manifest: {err}")))?;
+        let manifest_path_value = manifest_path(game_root, profile_name);
+    write_text_atomic(
+        &manifest_path_value,
+        &format!("{text}\n"),
+    )?;
+    return Ok(entry);
+}
+
+/// Apply the profile's line patches inside the environment, as a run applies
+/// them to the game. A patched file is written through a staging file, never
+/// in place through a link into the install, and becomes an overlay entry the
+/// launch check verifies.
+/// The environment being built: its staging root and the profile it mirrors.
+struct EnvironmentBuild<'a>
+{
+    root: &'a Path,
+    game_root: &'a Path,
+    profile_name: &'a str,
 }
 
 /// Render the profile as a native ModLoader profile inside the environment and
@@ -330,62 +342,33 @@ fn activate_environment_modloader(
     }));
 }
 
-/// Re-render the environment's ModLoader profile and record the new
-/// `modloader.ini` identity in the manifest.
-///
-/// A profile's disabled/priority set can change without any game content
-/// changing, and rebuilding a multi-gigabyte environment to rewrite one ini is
-/// wasteful. The environment must already exist; only the manager-owned runtime
-/// file and its manifest entry are replaced.
-pub(crate) fn refresh_environment_modloader(
-    game_root: &Path,
-    profile_name: &str,
-) -> Result<CowEntry, AppError>
+fn force_default_profile(text: &str) -> String
 {
-    let _lock = acquire_run_lock(game_root)?;
-    let root = environment_root(game_root, profile_name);
-    if !root.is_dir()
+    let mut lines: Vec<String> = Vec::new();
+    let mut replaced = false;
+    for line in text.lines()
     {
-        return Err(AppError::Usage(format!(
-            "environment for `{profile_name}` is not built"
-        )));
+        let trimmed = line.trim();
+        if !replaced
+            && trimmed
+                .split('=')
+                .next()
+                .map(|key| key.trim().eq_ignore_ascii_case("profile"))
+                .unwrap_or(false)
+        {
+            lines.push("Profile = Default".to_string());
+            replaced = true;
+            continue;
+        }
+        lines.push(line.to_string());
     }
-    let entry = activate_environment_modloader(&root, game_root, profile_name)?.ok_or_else(
-        || AppError::Tool("could not render the ModLoader profile".to_string()),
-    )?;
-    let mut manifest = read_manifest(game_root, profile_name)?.ok_or_else(|| {
-        AppError::Usage(format!(
-            "environment manifest is missing for `{profile_name}`"
-        ))
-    })?;
-    manifest
-        .overlay
-        .retain(|existing| entry_key(&existing.path) != entry_key(&entry.path));
-    manifest.overlay.push(entry.clone());
-    finalize_stats(&mut manifest);
-    manifest.recipe_sha256 = recipe_digest(
-        manifest.profile_hash.as_deref(),
-        manifest.game_version.as_deref(),
-        &manifest.base,
-        &manifest.overlay,
-    );
-    let text = serde_json::to_string_pretty(&manifest)
-        .map_err(|err| AppError::Tool(format!("serialize environment manifest: {err}")))?;
-        let manifest_path_value = manifest_path(game_root, profile_name);
-    write_text_atomic(
-        &manifest_path_value,
-        &format!("{text}\n"),
-    )?;
-    return Ok(entry);
-}
-
-/// Facts about one placed base file.
-struct BaseEntryFacts<'a>
-{
-    kind: &'a str,
-    bytes: u64,
-    metadata: &'a fs::Metadata,
-    nlink: Option<u64>,
+    let mut result = lines.join("\n");
+    if !replaced
+    {
+        result.push_str("\n\n[Folder.Config]\nProfile = Default");
+    }
+    result.push('\n');
+    return result;
 }
 
 fn base_entry(
@@ -408,6 +391,30 @@ fn base_entry(
         sha256: None,
         mod_id: None,
     };
+}
+
+/// Facts about one placed base file.
+struct BaseEntryFacts<'a>
+{
+    kind: &'a str,
+    bytes: u64,
+    metadata: &'a fs::Metadata,
+    nlink: Option<u64>,
+}
+
+/// Build an environment that is a true write barrier: no base file is
+/// hardlinked. Large assets are block-cloned where supported and copied where
+/// not.
+pub(crate) fn build_environment(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CowBuildReport, AppError>
+{
+    return build_environment_with_options(
+        game_root,
+        profile_name,
+        CowBuildOptions::default(),
+    );
 }
 
 /// Build a copy-on-write environment for one profile: a separate game root made
@@ -443,17 +450,10 @@ impl Default for CowBuildOptions
     }
 }
 
-/// Build an environment that is a true write barrier: no base file is
-/// hardlinked. Large assets are block-cloned where supported and copied where
-/// not.
-pub(crate) fn build_environment(
-    game_root: &Path,
-    profile_name: &str,
-) -> Result<CowBuildReport, AppError>
+/// The identity of a manifest path. The environment lives on a
+/// case-insensitive file system, so `data/Mod.dat` and `data/mod.dat` are one
+/// file: whichever entry wrote it last owns it.
+fn entry_key(path: &str) -> String
 {
-    return build_environment_with_options(
-        game_root,
-        profile_name,
-        CowBuildOptions::default(),
-    );
+    return path.replace('\\', "/").to_lowercase();
 }

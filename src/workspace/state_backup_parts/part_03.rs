@@ -23,11 +23,6 @@ fn object_store(target: StateBackupTarget<'_>) -> super::ContentStore
     return super::ContentStore::with_hex_names(scope_root(target).join("objects"));
 }
 
-fn snapshot_directory(target: StateBackupTarget<'_>, id: &str) -> PathBuf
-{
-    return scope_root(target).join(id);
-}
-
 fn write_manifest(
     directory: &Path,
     manifest: &StateBackupManifest,
@@ -37,28 +32,6 @@ fn write_manifest(
         .map_err(|err| AppError::Tool(format!("serialize state backup manifest: {err}")))?;
     write_text_atomic(&directory.join("manifest.json"), &format!("{text}\n"))?;
     return Ok(());
-}
-
-fn read_manifest(directory: &Path) -> Result<StateBackupManifest, AppError>
-{
-    let path = directory.join("manifest.json");
-    let text = read_capped(&path, MANIFEST_MAX_BYTES)
-        .with_context(|| format!("read state backup manifest {}", path.display()))?;
-    let manifest: StateBackupManifest = serde_json::from_str(&text).map_err(|err| {
-        AppError::Usage(format!(
-            "invalid state backup manifest {}: {err}",
-            path.display()
-        ))
-    })?;
-    if manifest.version != MANIFEST_VERSION
-    {
-        return Err(AppError::Usage(format!(
-            "state backup {} uses unsupported version {}",
-            path.display(),
-            manifest.version
-        )));
-    }
-    return Ok(manifest);
 }
 
 fn latest_complete_manifest(
@@ -80,6 +53,11 @@ fn latest_complete_manifest(
         }
     }
     return Ok(latest);
+}
+
+fn snapshot_directory(target: StateBackupTarget<'_>, id: &str) -> PathBuf
+{
+    return scope_root(target).join(id);
 }
 
 fn entry_from_manifest(manifest: &StateBackupManifest) -> StateBackupEntry
@@ -140,6 +118,36 @@ fn game_root_string(target: StateBackupTarget<'_>) -> Option<String>
     };
 }
 
+fn gc_objects(target: StateBackupTarget<'_>) -> Result<(), AppError>
+{
+    let root = scope_root(target);
+    let mut referenced: BTreeSet<String> = BTreeSet::new();
+    if let Ok(entries) = fs::read_dir(&root)
+    {
+        for entry in entries.flatten()
+        {
+            if !entry.path().is_dir()
+            {
+                continue;
+            }
+            collect_referenced_hashes(&entry.path(), &mut referenced);
+        }
+    }
+    let objects = root.join("objects");
+    let Ok(entries) = fs::read_dir(&objects) else {
+        return Ok(());
+    };
+    for entry in entries.flatten()
+    {
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if !referenced.contains(&name)
+        {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+    return Ok(());
+}
+
 struct RestoreGuard;
 
 impl RestoreGuard
@@ -177,34 +185,26 @@ fn collect_referenced_hashes(directory: &Path, referenced: &mut BTreeSet<String>
     }
 }
 
-fn gc_objects(target: StateBackupTarget<'_>) -> Result<(), AppError>
+fn read_manifest(directory: &Path) -> Result<StateBackupManifest, AppError>
 {
-    let root = scope_root(target);
-    let mut referenced: BTreeSet<String> = BTreeSet::new();
-    if let Ok(entries) = fs::read_dir(&root)
+    let path = directory.join("manifest.json");
+    let text = read_capped(&path, MANIFEST_MAX_BYTES)
+        .with_context(|| format!("read state backup manifest {}", path.display()))?;
+    let manifest: StateBackupManifest = serde_json::from_str(&text).map_err(|err| {
+        AppError::Usage(format!(
+            "invalid state backup manifest {}: {err}",
+            path.display()
+        ))
+    })?;
+    if manifest.version != MANIFEST_VERSION
     {
-        for entry in entries.flatten()
-        {
-            if !entry.path().is_dir()
-            {
-                continue;
-            }
-            collect_referenced_hashes(&entry.path(), &mut referenced);
-        }
+        return Err(AppError::Usage(format!(
+            "state backup {} uses unsupported version {}",
+            path.display(),
+            manifest.version
+        )));
     }
-    let objects = root.join("objects");
-    let Ok(entries) = fs::read_dir(&objects) else {
-        return Ok(());
-    };
-    for entry in entries.flatten()
-    {
-        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-        if !referenced.contains(&name)
-        {
-            let _ = fs::remove_file(entry.path());
-        }
-    }
-    return Ok(());
+    return Ok(manifest);
 }
 
 #[cfg(test)]
@@ -216,47 +216,6 @@ mod tests
     const SAMPLE_FILE_BYTES: usize = 1024;
     const SAMPLE_FILLER: u8 = 9;
     const SAMPLE_MIN_FILES: usize = 2;
-
-    fn test_backup_root()
-    {
-        static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-        BASE.get_or_init(|| {
-            let base = std::env::temp_dir().join(format!(
-                "samm-state-backups-{}-{}",
-                std::process::id(),
-                snapshot_id()
-            ));
-            // SAFETY: test-only process environment setup; called once before
-            // the backup root is read.
-            unsafe {
-                std::env::set_var("SA_MOD_MANAGER_STATE_BACKUP_ROOT", &base);
-            }
-            return base;
-        });
-    }
-
-    fn fixture(name: &str) -> PathBuf
-    {
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-state-backup-{name}-{}-{}",
-            std::process::id(),
-            snapshot_id()
-        ));
-        fs::create_dir_all(root.join(".sa-mod-manager").join("profiles"))
-            .fixture("create state");
-        fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"one")
-            .fixture("write profile");
-        fs::write(root.join(".sa-mod-manager").join("active-profile"), b"p\n")
-            .fixture("write active profile");
-        fs::create_dir_all(root.join(".sa-mod-manager").join("library").join("huge"))
-            .fixture("create library");
-        fs::write(
-            root.join(".sa-mod-manager").join("library").join("huge").join("blob"),
-            vec![SAMPLE_FILLER; SAMPLE_FILE_BYTES],
-        )
-        .fixture("write library blob");
-        return root;
-    }
 
     #[test]
     fn snapshot_excludes_large_content_and_restores_control_files()
@@ -341,5 +300,46 @@ mod tests
         assert!(!verify.ok);
         assert!(!verify.corrupt.is_empty());
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn test_backup_root()
+    {
+        static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        BASE.get_or_init(|| {
+            let base = std::env::temp_dir().join(format!(
+                "samm-state-backups-{}-{}",
+                std::process::id(),
+                snapshot_id()
+            ));
+            // SAFETY: test-only process environment setup; called once before
+            // the backup root is read.
+            unsafe {
+                std::env::set_var("SA_MOD_MANAGER_STATE_BACKUP_ROOT", &base);
+            }
+            return base;
+        });
+    }
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-state-backup-{name}-{}-{}",
+            std::process::id(),
+            snapshot_id()
+        ));
+        fs::create_dir_all(root.join(".sa-mod-manager").join("profiles"))
+            .fixture("create state");
+        fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"one")
+            .fixture("write profile");
+        fs::write(root.join(".sa-mod-manager").join("active-profile"), b"p\n")
+            .fixture("write active profile");
+        fs::create_dir_all(root.join(".sa-mod-manager").join("library").join("huge"))
+            .fixture("create library");
+        fs::write(
+            root.join(".sa-mod-manager").join("library").join("huge").join("blob"),
+            vec![SAMPLE_FILLER; SAMPLE_FILE_BYTES],
+        )
+        .fixture("write library blob");
+        return root;
     }
 }

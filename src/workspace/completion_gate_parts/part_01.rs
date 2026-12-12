@@ -363,20 +363,6 @@ fn collect_runtime_item(game_root: &Path, profile_name: &str, items: &mut Vec<Ga
     });
 }
 
-/// The first `limit` evidence lines, plus a line saying how many were left out.
-/// The item's detail already counts them; a list that quietly stops at five
-/// reads as if it were the whole set.
-fn capped_evidence(mut entries: Vec<String>, limit: usize, more_suffix: &str) -> Vec<String>
-{
-    let total = entries.len();
-    entries.truncate(limit);
-    if total > limit
-    {
-        entries.push(format!("… {} more {more_suffix}", total - limit));
-    }
-    return entries;
-}
-
 /// One line per undecided external-tool target: who can write it and which
 /// provider the current load order would pick, so the rung carries the decision
 /// rather than only its count.
@@ -424,4 +410,18 @@ fn step_suggestion_evidence(
         limit,
         "undecided external-tool target(s); run `step-suggest` for the full list",
     );
+}
+
+/// The first `limit` evidence lines, plus a line saying how many were left out.
+/// The item's detail already counts them; a list that quietly stops at five
+/// reads as if it were the whole set.
+fn capped_evidence(mut entries: Vec<String>, limit: usize, more_suffix: &str) -> Vec<String>
+{
+    let total = entries.len();
+    entries.truncate(limit);
+    if total > limit
+    {
+        entries.push(format!("… {} more {more_suffix}", total - limit));
+    }
+    return entries;
 }

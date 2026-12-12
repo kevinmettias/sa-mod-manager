@@ -162,140 +162,6 @@ struct DisplaySetRequest<'a>
     clear: bool,
 }
 
-/// Write manual display overrides for one mod.
-fn set_mod_display(request: DisplaySetRequest<'_>) -> Result<(), AppError>
-{
-    let game_root = request.game_root;
-    let json = request.json;
-    let id = request.id;
-    let name = request.name;
-    let author = request.author;
-    let summary = request.summary;
-    let description = request.description;
-    let thumbnail = request.thumbnail;
-    let clear = request.clear;
-    let id = id.ok_or_else(|| usage_error("mod display set needs a mod id"))?;
-    set_mod_display_override(
-        game_root,
-        &id,
-        ModDisplayOverride {
-            display_name: name.as_deref(),
-            author: author.as_deref(),
-            summary: summary.as_deref(),
-            description: description.as_deref(),
-            thumbnail: thumbnail.as_deref(),
-            clear,
-        },
-    )?;
-    if json
-    {
-        print_json_report(&serde_json::json!({
-            "mod": id,
-            "updated": true,
-            "cleared": clear,
-        }))?;
-    }
-    else
-    {
-        println!("display metadata updated for {id}");
-    }
-    return Ok(());
-
-}
-
-/// Print one mod's effective display fields.
-fn show_mod_display(request: DisplayShowRequest<'_>) -> Result<(), AppError>
-{
-    let game_root = request.game_root;
-    let json = request.json;
-    let id = request.id;
-    let id = id.ok_or_else(|| usage_error("mod display show needs a mod id"))?;
-    let state_root = state_directory(game_root);
-    let config_path = state_root.join("mods").join(&id).join("mod.json");
-    let config = read_mod_config_json(&config_path)?;
-    let records = read_display_meta(&state_root);
-    let meta = read_mod_meta(&state_root);
-    let display =
-        effective_display(&state_root, &config, records.get(&id), meta.get(&id));
-    if json
-    {
-        print_json_report(&display)?;
-    }
-    else
-    {
-        println!("{}  [{}]", display.title, id);
-        if let Some(author) = display.author.as_deref()
-        {
-            println!("author: {author}");
-        }
-        if let Some(version) = display.version.as_deref()
-        {
-            println!("version: {version}");
-        }
-        if let Some(page) = display.page_url.as_deref()
-        {
-            println!("page: {page}");
-        }
-        if let Some(summary) = display.summary.as_deref()
-        {
-            println!("summary: {summary}");
-        }
-        if let Some(description) = display.description.as_deref()
-        {
-            println!();
-            println!("{description}");
-        }
-        if let Some(thumbnail) = display.thumbnail_path.as_deref()
-        {
-            println!();
-            println!("thumbnail: {}", thumbnail.display());
-        }
-    }
-    return Ok(());
-
-}
-
-/// Update every mod's display record from local package/readme metadata,
-/// optionally refreshing hosted metadata for confirmed sources.
-fn backfill_mod_display(request: DisplayBackfillRequest<'_>) -> Result<(), AppError>
-{
-    let game_root = request.game_root;
-    let json = request.json;
-    let network = request.network;
-    let report = backfill_display_metadata(game_root)?;
-    if network
-    {
-        let _ = refresh_display_metadata(
-            game_root,
-            None,
-            DisplayRefreshOptions {
-                network: true,
-                require_confirmed: false,
-                force: false,
-            },
-        );
-    }
-    if json
-    {
-        print_json_report(&report)?;
-    }
-    else
-    {
-        println!(
-            "display metadata: {} updated, {} pruned, {} error(s)",
-            report.updated,
-            report.skipped,
-            report.errors.len()
-        );
-        for error in report.errors
-        {
-            println!("  error: {error}");
-        }
-    }
-    return Ok(());
-
-}
-
 fn handle_mod_display_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -394,6 +260,140 @@ fn handle_mod_display_command(arguments: Vec<String>) -> Result<(), AppError>
             )))
         }
     };
+}
+
+/// Update every mod's display record from local package/readme metadata,
+/// optionally refreshing hosted metadata for confirmed sources.
+fn backfill_mod_display(request: DisplayBackfillRequest<'_>) -> Result<(), AppError>
+{
+    let game_root = request.game_root;
+    let json = request.json;
+    let network = request.network;
+    let report = backfill_display_metadata(game_root)?;
+    if network
+    {
+        let _ = refresh_display_metadata(
+            game_root,
+            None,
+            DisplayRefreshOptions {
+                network: true,
+                require_confirmed: false,
+                force: false,
+            },
+        );
+    }
+    if json
+    {
+        print_json_report(&report)?;
+    }
+    else
+    {
+        println!(
+            "display metadata: {} updated, {} pruned, {} error(s)",
+            report.updated,
+            report.skipped,
+            report.errors.len()
+        );
+        for error in report.errors
+        {
+            println!("  error: {error}");
+        }
+    }
+    return Ok(());
+
+}
+
+/// Print one mod's effective display fields.
+fn show_mod_display(request: DisplayShowRequest<'_>) -> Result<(), AppError>
+{
+    let game_root = request.game_root;
+    let json = request.json;
+    let id = request.id;
+    let id = id.ok_or_else(|| usage_error("mod display show needs a mod id"))?;
+    let state_root = state_directory(game_root);
+    let config_path = state_root.join("mods").join(&id).join("mod.json");
+    let config = read_mod_config_json(&config_path)?;
+    let records = read_display_meta(&state_root);
+    let meta = read_mod_meta(&state_root);
+    let display =
+        effective_display(&state_root, &config, records.get(&id), meta.get(&id));
+    if json
+    {
+        print_json_report(&display)?;
+    }
+    else
+    {
+        println!("{}  [{}]", display.title, id);
+        if let Some(author) = display.author.as_deref()
+        {
+            println!("author: {author}");
+        }
+        if let Some(version) = display.version.as_deref()
+        {
+            println!("version: {version}");
+        }
+        if let Some(page) = display.page_url.as_deref()
+        {
+            println!("page: {page}");
+        }
+        if let Some(summary) = display.summary.as_deref()
+        {
+            println!("summary: {summary}");
+        }
+        if let Some(description) = display.description.as_deref()
+        {
+            println!();
+            println!("{description}");
+        }
+        if let Some(thumbnail) = display.thumbnail_path.as_deref()
+        {
+            println!();
+            println!("thumbnail: {}", thumbnail.display());
+        }
+    }
+    return Ok(());
+
+}
+
+/// Write manual display overrides for one mod.
+fn set_mod_display(request: DisplaySetRequest<'_>) -> Result<(), AppError>
+{
+    let game_root = request.game_root;
+    let json = request.json;
+    let id = request.id;
+    let name = request.name;
+    let author = request.author;
+    let summary = request.summary;
+    let description = request.description;
+    let thumbnail = request.thumbnail;
+    let clear = request.clear;
+    let id = id.ok_or_else(|| usage_error("mod display set needs a mod id"))?;
+    set_mod_display_override(
+        game_root,
+        &id,
+        ModDisplayOverride {
+            display_name: name.as_deref(),
+            author: author.as_deref(),
+            summary: summary.as_deref(),
+            description: description.as_deref(),
+            thumbnail: thumbnail.as_deref(),
+            clear,
+        },
+    )?;
+    if json
+    {
+        print_json_report(&serde_json::json!({
+            "mod": id,
+            "updated": true,
+            "cleared": clear,
+        }))?;
+    }
+    else
+    {
+        println!("display metadata updated for {id}");
+    }
+    return Ok(());
+
 }
 
 fn handle_mod_refresh_metadata_command(arguments: Vec<String>) -> Result<(), AppError>

@@ -81,6 +81,54 @@ fn source_with_extensions(report: &PackageReport, extensions: &[&str]) -> Option
     return Some(common.join("/"));
 }
 
+fn source_named_like(report: &PackageReport, names: &[&str]) -> Option<String>
+{
+    return package_source_candidates(report)
+        .into_iter()
+        .find(|candidate| {
+            let name = file_name(&candidate.to_ascii_lowercase()).to_string();
+            names.iter().any(|expected| &name == expected)
+        })
+}
+
+fn package_source_candidates(report: &PackageReport) -> Vec<String>
+{
+    let mut candidates = BTreeSet::new();
+    for entry in &report.entries
+    {
+        let path = normalize_path(&entry.path);
+        let parts = path
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>();
+        for depth in 1..=parts.len().min(MAX_TARGET_PATH_DEPTH)
+        {
+            candidates.insert(parts[..depth].join("/"));
+        }
+    }
+    return candidates.into_iter().collect()
+}
+
+fn source_with_game_mirror(report: &PackageReport) -> Option<String>
+{
+    let mut roots = BTreeSet::new();
+    for entry in &report.entries
+    {
+        let path = normalize_path(&entry.path);
+        let parts = path.split('/').collect::<Vec<_>>();
+        if parts.iter().any(|part| {
+            matches!(
+                part.to_ascii_lowercase().as_str(),
+                "data" | "models" | "text" | "anim" | "audio"
+            )
+        })
+        {
+            roots.insert(top_level_or_parent_source(&path));
+        }
+    }
+    return shortest_source(roots)
+}
+
 /// Whether the target path begins with the folder's name, so the folder is a
 /// destination segment rather than the source.
 fn target_names_folder(target: &str, folder: &str) -> bool
@@ -151,54 +199,6 @@ fn source_containing_named_file(report: &PackageReport, names: &[String]) -> Opt
         roots.insert(top_level_or_parent_source(&path));
     }
     return shortest_source(roots);
-}
-
-fn source_named_like(report: &PackageReport, names: &[&str]) -> Option<String>
-{
-    return package_source_candidates(report)
-        .into_iter()
-        .find(|candidate| {
-            let name = file_name(&candidate.to_ascii_lowercase()).to_string();
-            names.iter().any(|expected| &name == expected)
-        })
-}
-
-fn package_source_candidates(report: &PackageReport) -> Vec<String>
-{
-    let mut candidates = BTreeSet::new();
-    for entry in &report.entries
-    {
-        let path = normalize_path(&entry.path);
-        let parts = path
-            .split('/')
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>();
-        for depth in 1..=parts.len().min(MAX_TARGET_PATH_DEPTH)
-        {
-            candidates.insert(parts[..depth].join("/"));
-        }
-    }
-    return candidates.into_iter().collect()
-}
-
-fn source_with_game_mirror(report: &PackageReport) -> Option<String>
-{
-    let mut roots = BTreeSet::new();
-    for entry in &report.entries
-    {
-        let path = normalize_path(&entry.path);
-        let parts = path.split('/').collect::<Vec<_>>();
-        if parts.iter().any(|part| {
-            matches!(
-                part.to_ascii_lowercase().as_str(),
-                "data" | "models" | "text" | "anim" | "audio"
-            )
-        })
-        {
-            roots.insert(top_level_or_parent_source(&path));
-        }
-    }
-    return shortest_source(roots)
 }
 
 fn requirement_target_from_line(line: &str, raw: &str) -> Option<String>

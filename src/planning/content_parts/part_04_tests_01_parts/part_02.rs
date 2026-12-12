@@ -106,15 +106,6 @@
         };
     }
 
-    fn write_file(path: &Path, contents: &str)
-    {
-        if let Some(parent) = path.parent()
-        {
-            fs::create_dir_all(parent).fixture("the test fixture is created before this assertion reads it");
-        }
-        fs::write(path, contents).fixture("the test fixture is created before this assertion reads it");
-    }
-
     fn content_entry_fixture(target: &str) -> ContentEntry
     {
         return ContentEntry {
@@ -171,4 +162,13 @@
             format!("mod{:03}", MOD_COUNT - 1)
         );
         fs::remove_dir_all(&base).fixture("the test fixture is created before this assertion reads it");
+    }
+
+    fn write_file(path: &Path, contents: &str)
+    {
+        if let Some(parent) = path.parent()
+        {
+            fs::create_dir_all(parent).fixture("the test fixture is created before this assertion reads it");
+        }
+        fs::write(path, contents).fixture("the test fixture is created before this assertion reads it");
     }

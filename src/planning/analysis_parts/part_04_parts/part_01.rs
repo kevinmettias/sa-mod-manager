@@ -83,14 +83,6 @@ struct GameAssetFolderMention<'a>
     folder: &'a str,
 }
 
-fn has_game_asset_folder_mention(mention: GameAssetFolderMention<'_>) -> bool
-{
-    let line = mention.line;
-    let folder = mention.folder;
-    return has_line_token(LineNeedle { line, needle: folder })
-        && (line.contains("folder") || line.contains("directory") || line.contains("copy"));
-}
-
 /// The game asset folders a line names as sources. A line naming several
 /// ("models,anim,data folders") is one sentence with several sources and must
 /// not be reduced to a single source/target pair.
@@ -102,6 +94,14 @@ fn asset_folders_named_in_line(line: &str) -> Vec<&'static str>
             has_game_asset_folder_mention(GameAssetFolderMention { line, folder })
         })
         .collect();
+}
+
+fn has_game_asset_folder_mention(mention: GameAssetFolderMention<'_>) -> bool
+{
+    let line = mention.line;
+    let folder = mention.folder;
+    return has_line_token(LineNeedle { line, needle: folder })
+        && (line.contains("folder") || line.contains("directory") || line.contains("copy"));
 }
 
 struct LineNeedle<'a>
@@ -143,6 +143,26 @@ fn mentions_name(line: &str, name: &str) -> bool
     return !words.is_empty() && has_line_token(LineNeedle { line, needle: &words });
 }
 
+/// Whether the line names this entry: `Some(true)` when it names the file
+/// itself, `Some(false)` when it names only a folder containing it. An
+/// extensionless file's name is an ordinary word in the line ("WEAPONS" in
+/// "weapons.img"), so only a folder name may claim it.
+fn archive_entry_names(line_lower: &str, path_lower: &str) -> Option<bool>
+{
+    let has_extension = path_lower
+        .rsplit('/')
+        .next()
+        .and_then(|name| name.rsplit_once('.'))
+        .is_some_and(|(stem, extension)| !stem.is_empty() && !extension.is_empty());
+    let names_file = has_extension && mentions_file_stem(line_lower, &file_stem(path_lower));
+    let names_folder = names_containing_folder(line_lower, path_lower);
+    if !names_file && !names_folder
+    {
+        return None;
+    }
+    return Some(names_file);
+}
+
 /// Whether the line names the stem as a whole word. Short stems are ordinary
 /// words (`wad`, `hud`) and match prose too readily.
 fn mentions_file_stem(line_lower: &str, stem: &str) -> bool
@@ -168,26 +188,6 @@ fn mentions_file_stem(line_lower: &str, stem: &str) -> bool
         start = index + stem.len();
     }
     return false;
-}
-
-/// Whether the line names this entry: `Some(true)` when it names the file
-/// itself, `Some(false)` when it names only a folder containing it. An
-/// extensionless file's name is an ordinary word in the line ("WEAPONS" in
-/// "weapons.img"), so only a folder name may claim it.
-fn archive_entry_names(line_lower: &str, path_lower: &str) -> Option<bool>
-{
-    let has_extension = path_lower
-        .rsplit('/')
-        .next()
-        .and_then(|name| name.rsplit_once('.'))
-        .is_some_and(|(stem, extension)| !stem.is_empty() && !extension.is_empty());
-    let names_file = has_extension && mentions_file_stem(line_lower, &file_stem(path_lower));
-    let names_folder = names_containing_folder(line_lower, path_lower);
-    if !names_file && !names_folder
-    {
-        return None;
-    }
-    return Some(names_file);
 }
 
 /// Whether the line actually moves content into an archive. A step header

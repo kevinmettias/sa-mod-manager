@@ -346,13 +346,7 @@ pub mod api
     };
     use std::path::Path;
 
-    fn json<Payload: serde::Serialize>(value: &Payload) -> Result<String, String>
-    {
-        return serde_json::to_string_pretty(value)
-            .map_err(|err| format!("serialize API result: {err}"));
-    }
-
-    /// The portable experiment record for a profile, as JSON.
+        /// The portable experiment record for a profile, as JSON.
     pub fn experiment_record(
         game_root: &Path,
         profile: &str,
@@ -436,6 +430,12 @@ pub mod api
         let report = verify_environment(game_root, profile)
             .map_err(|err| err.to_string())?;
         return json(&report);
+    }
+
+fn json<Payload: serde::Serialize>(value: &Payload) -> Result<String, String>
+    {
+        return serde_json::to_string_pretty(value)
+            .map_err(|err| format!("serialize API result: {err}"));
     }
 
     #[cfg(test)]

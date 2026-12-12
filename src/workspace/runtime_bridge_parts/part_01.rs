@@ -47,39 +47,14 @@ pub(crate) struct RuntimeBridgeStatus
     pub(crate) notes: Vec<String>,
 }
 
-fn runtime_root(game_root: &Path) -> PathBuf
+fn response_path(game_root: &Path, id: &str) -> PathBuf
 {
-    return state_directory(game_root).join("runtime");
-}
-
-fn bridge_path(game_root: &Path) -> PathBuf
-{
-    return runtime_root(game_root).join("bridge.json");
-}
-
-fn requests_root(game_root: &Path) -> PathBuf
-{
-    return runtime_root(game_root).join("requests");
+    return responses_root(game_root).join(format!("{}.json", safe_name(id)));
 }
 
 fn responses_root(game_root: &Path) -> PathBuf
 {
     return runtime_root(game_root).join("responses");
-}
-
-fn artifacts_root(game_root: &Path) -> PathBuf
-{
-    return runtime_root(game_root).join("artifacts");
-}
-
-fn request_path(game_root: &Path, id: &str) -> PathBuf
-{
-    return requests_root(game_root).join(format!("{}.json", safe_name(id)));
-}
-
-fn response_path(game_root: &Path, id: &str) -> PathBuf
-{
-    return responses_root(game_root).join(format!("{}.json", safe_name(id)));
 }
 
 /// Read and validate the bridge manifest. A missing manifest is a normal state,
@@ -204,42 +179,6 @@ pub(crate) fn runtime_bridge_status(
     return status;
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub(crate) struct RuntimeCaptureRequest
-{
-    pub(crate) version: u32,
-    pub(crate) id: String,
-    pub(crate) created_unix: u64,
-    pub(crate) profile: String,
-    pub(crate) save_set: String,
-    pub(crate) reason: String,
-    /// The only directory the manager will read a response's artifact from.
-    pub(crate) artifact_root: String,
-    pub(crate) make_active: bool,
-    #[serde(default)]
-    pub(crate) capabilities: Vec<String>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct RuntimeCaptureRequestReport
-{
-    pub(crate) request: RuntimeCaptureRequest,
-    pub(crate) path: String,
-}
-
-/// Ask an active bridge to capture the live save state into a manager-owned
-/// staging directory.
-/// One runtime-capture request: which install and profile, which save set,
-/// why, and whether the captured revision becomes active.
-pub(crate) struct RuntimeCaptureSpec<'a>
-{
-    pub(crate) game_root: &'a Path,
-    pub(crate) profile: &'a str,
-    pub(crate) save_set: &'a str,
-    pub(crate) reason: &'a str,
-    pub(crate) make_active: bool,
-}
-
 pub(crate) fn request_runtime_capture(
     request: RuntimeCaptureSpec<'_>,
 ) -> Result<RuntimeCaptureRequestReport, AppError>
@@ -307,20 +246,6 @@ pub(crate) fn read_runtime_request(
         .with_context(|| format!("read runtime request {}", path.display()))?;
     return serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid runtime request: {err}")));
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct RuntimeHookConfig
-{
-    pub(crate) game_root: PathBuf,
-    pub(crate) adapter: String,
-    pub(crate) profile: Option<String>,
-    /// The game process the hook stands beside; its creation time is recorded.
-    pub(crate) pid: u32,
-    pub(crate) save_roots: Vec<PathBuf>,
-    /// Process one poll and return, for tests and one-shot integrations.
-    pub(crate) once: bool,
-    pub(crate) heartbeat_secs: u64,
 }
 
 fn write_hook_manifest(config: &RuntimeHookConfig) -> Result<(), AppError>
@@ -396,4 +321,79 @@ fn hook_capture(
         tree.tree_sha256,
         staging.display().to_string(),
     ));
+}
+
+fn runtime_root(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("runtime");
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct RuntimeCaptureRequest
+{
+    pub(crate) version: u32,
+    pub(crate) id: String,
+    pub(crate) created_unix: u64,
+    pub(crate) profile: String,
+    pub(crate) save_set: String,
+    pub(crate) reason: String,
+    /// The only directory the manager will read a response's artifact from.
+    pub(crate) artifact_root: String,
+    pub(crate) make_active: bool,
+    #[serde(default)]
+    pub(crate) capabilities: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct RuntimeCaptureRequestReport
+{
+    pub(crate) request: RuntimeCaptureRequest,
+    pub(crate) path: String,
+}
+
+/// Ask an active bridge to capture the live save state into a manager-owned
+/// staging directory.
+/// One runtime-capture request: which install and profile, which save set,
+/// why, and whether the captured revision becomes active.
+pub(crate) struct RuntimeCaptureSpec<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) profile: &'a str,
+    pub(crate) save_set: &'a str,
+    pub(crate) reason: &'a str,
+    pub(crate) make_active: bool,
+}
+
+fn bridge_path(game_root: &Path) -> PathBuf
+{
+    return runtime_root(game_root).join("bridge.json");
+}
+
+fn requests_root(game_root: &Path) -> PathBuf
+{
+    return runtime_root(game_root).join("requests");
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct RuntimeHookConfig
+{
+    pub(crate) game_root: PathBuf,
+    pub(crate) adapter: String,
+    pub(crate) profile: Option<String>,
+    /// The game process the hook stands beside; its creation time is recorded.
+    pub(crate) pid: u32,
+    pub(crate) save_roots: Vec<PathBuf>,
+    /// Process one poll and return, for tests and one-shot integrations.
+    pub(crate) once: bool,
+    pub(crate) heartbeat_secs: u64,
+}
+
+fn artifacts_root(game_root: &Path) -> PathBuf
+{
+    return runtime_root(game_root).join("artifacts");
+}
+
+fn request_path(game_root: &Path, id: &str) -> PathBuf
+{
+    return requests_root(game_root).join(format!("{}.json", safe_name(id)));
 }

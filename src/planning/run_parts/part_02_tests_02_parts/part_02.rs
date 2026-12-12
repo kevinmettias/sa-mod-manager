@@ -121,38 +121,7 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
-    /// One mod whose payload root is `payload`, deployed to `modloader/m`.
-    fn single_payload_mod(game_root: &Path, files: &[(&str, &[u8])]) -> PathBuf
-    {
-        let source = game_root.join("sources").join("m");
-        for (relative, bytes) in files
-        {
-            let path = source.join("payload").join(relative);
-            fs::create_dir_all(path.parent().fixture("parent")).fixture("create fixture");
-            fs::write(&path, bytes).fixture("write fixture");
-        }
-        let config = game_root
-            .join(".sa-mod-manager")
-            .join("mods")
-            .join("m")
-            .join("mod.json");
-        write_test_mod_config(
-            &config,
-            "m",
-            &source,
-            TestModConfigRoot {
-                source: "payload",
-                target: "modloader/m",
-            },
-        );
-        write_profile_entries(
-            game_root,
-            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
-        );
-        return config;
-    }
-
-    #[test]
+#[test]
     fn a_winner_rule_never_drops_a_file_its_winner_does_not_provide()
     {
         // `modloader/shared/*.dat -> b` decides which copy of a .dat both
@@ -437,4 +406,35 @@
         assert!(!prior.join("a.txt").exists(), "the run's file is removed");
         assert!(prior.is_dir(), "a folder that existed before the run is kept");
         remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
+        /// One mod whose payload root is `payload`, deployed to `modloader/m`.
+    fn single_payload_mod(game_root: &Path, files: &[(&str, &[u8])]) -> PathBuf
+    {
+        let source = game_root.join("sources").join("m");
+        for (relative, bytes) in files
+        {
+            let path = source.join("payload").join(relative);
+            fs::create_dir_all(path.parent().fixture("parent")).fixture("create fixture");
+            fs::write(&path, bytes).fixture("write fixture");
+        }
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        write_test_mod_config(
+            &config,
+            "m",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/m",
+            },
+        );
+        write_profile_entries(
+            game_root,
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
+        );
+        return config;
     }

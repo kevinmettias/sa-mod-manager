@@ -93,15 +93,6 @@ pub(crate) struct EmulatorContext
     pub(crate) host_extensions: Vec<String>,
 }
 
-fn emulator_context_path(path: &Path) -> PathBuf
-{
-    let name = path
-        .file_name()
-        .and_then(OsStr::to_str)
-        .unwrap_or("state");
-    return path.with_file_name(format!("{name}.context.json"));
-}
-
 fn read_emulator_context(
     path: &Path,
     notes: &mut Vec<String>,
@@ -148,6 +139,15 @@ fn read_emulator_context(
             .unwrap_or_default()
     ));
     return Ok(Some(context));
+}
+
+fn emulator_context_path(path: &Path) -> PathBuf
+{
+    let name = path
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or("state");
+    return path.with_file_name(format!("{name}.context.json"));
 }
 
 #[derive(Clone, Debug, Serialize)]

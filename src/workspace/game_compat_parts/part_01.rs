@@ -68,11 +68,6 @@ pub(crate) struct GameCompatEvaluation
     pub(crate) evidence: Option<String>,
 }
 
-fn version_path(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root).join("game").join("version.json");
-}
-
 pub(crate) fn read_game_version_info(
     game_root: &Path,
 ) -> Result<Option<GameVersionInfo>, AppError>
@@ -87,63 +82,6 @@ pub(crate) fn read_game_version_info(
     let info = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid game version {}: {err}", path.display())))?;
     return Ok(Some(info));
-}
-
-fn write_game_version_info(game_root: &Path, info: &GameVersionInfo) -> Result<(), AppError>
-{
-    let path = version_path(game_root);
-    if let Some(parent) = path.parent()
-    {
-        fs::create_dir_all(parent)?;
-    }
-    let text = serde_json::to_string_pretty(info)
-        .map_err(|err| AppError::Tool(format!("serialize game version: {err}")))?;
-    write_text_atomic(&path, &format!("{text}\n"))?;
-    return Ok(());
-}
-
-struct SaVariant
-{
-    id: &'static str,
-    numeric: Option<&'static str>,
-    display: String,
-}
-
-fn sa_variant(version: GameVersion) -> SaVariant
-{
-    return match version
-    {
-        GameVersion::Us10 => SaVariant {
-            id: "sa-1.0-us",
-            numeric: Some("1.0"),
-            display: "1.0 US".to_string(),
-        },
-        GameVersion::Eu10 => SaVariant {
-            id: "sa-1.0-eu",
-            numeric: Some("1.0"),
-            display: "1.0 EU".to_string(),
-        },
-        GameVersion::Eu11 => SaVariant {
-            id: "sa-1.01-eu",
-            numeric: Some("1.01"),
-            display: "1.01 EU".to_string(),
-        },
-        GameVersion::Steam => SaVariant {
-            id: "sa-steam",
-            numeric: Some("3.0"),
-            display: "steam (older, CLEO-compatible)".to_string(),
-        },
-        GameVersion::Unrecognized => SaVariant {
-            id: "sa-unknown",
-            numeric: None,
-            display: "unrecognized".to_string(),
-        },
-        GameVersion::Unreadable => SaVariant {
-            id: "sa-unknown",
-            numeric: None,
-            display: "unreadable".to_string(),
-        },
-    };
 }
 
 fn exe_fingerprint(path: &Path) -> Option<String>
@@ -226,6 +164,50 @@ pub(crate) fn detect_game_version_info(
     return Ok(info);
 }
 
+struct SaVariant
+{
+    id: &'static str,
+    numeric: Option<&'static str>,
+    display: String,
+}
+
+fn sa_variant(version: GameVersion) -> SaVariant
+{
+    return match version
+    {
+        GameVersion::Us10 => SaVariant {
+            id: "sa-1.0-us",
+            numeric: Some("1.0"),
+            display: "1.0 US".to_string(),
+        },
+        GameVersion::Eu10 => SaVariant {
+            id: "sa-1.0-eu",
+            numeric: Some("1.0"),
+            display: "1.0 EU".to_string(),
+        },
+        GameVersion::Eu11 => SaVariant {
+            id: "sa-1.01-eu",
+            numeric: Some("1.01"),
+            display: "1.01 EU".to_string(),
+        },
+        GameVersion::Steam => SaVariant {
+            id: "sa-steam",
+            numeric: Some("3.0"),
+            display: "steam (older, CLEO-compatible)".to_string(),
+        },
+        GameVersion::Unrecognized => SaVariant {
+            id: "sa-unknown",
+            numeric: None,
+            display: "unrecognized".to_string(),
+        },
+        GameVersion::Unreadable => SaVariant {
+            id: "sa-unknown",
+            numeric: None,
+            display: "unreadable".to_string(),
+        },
+    };
+}
+
 /// Evaluate every imported mod against a detected game version. Used when the
 /// version changes, so compatibility state and badges do not have to wait for a
 /// manual content scan or `mod compat --all --check`.
@@ -302,85 +284,17 @@ pub(crate) fn refresh_game_version(
     });
 }
 
-enum RangeMatch
+fn write_game_version_info(game_root: &Path, info: &GameVersionInfo) -> Result<(), AppError>
 {
-    Match,
-    NoMatch,
-    Unknown,
-}
-
-fn combine(current: RangeMatch, next: RangeMatch) -> RangeMatch
-{
-    return match (current, next)
+    let path = version_path(game_root);
+    if let Some(parent) = path.parent()
     {
-        (RangeMatch::NoMatch, _) | (_, RangeMatch::NoMatch) => RangeMatch::NoMatch,
-        (RangeMatch::Unknown, _) | (_, RangeMatch::Unknown) => RangeMatch::Unknown,
-        _ => RangeMatch::Match,
-    };
-}
-
-fn range_matches(range: &GameVersionRange, info: &GameVersionInfo) -> RangeMatch
-{
-    let mut result = RangeMatch::Match;
-    if let Some(adapter) = &range.adapter
-        && !adapter.trim().is_empty()
-        && !adapter.eq_ignore_ascii_case(&info.adapter)
-    {
-        return RangeMatch::NoMatch;
+        fs::create_dir_all(parent)?;
     }
-    if !range.variants.is_empty()
-    {
-        let matched = range
-            .variants
-            .iter()
-            .any(|variant| variant.eq_ignore_ascii_case(&info.variant));
-        result = combine(
-            result,
-            if matched
-            {
-                RangeMatch::Match
-            }
-            else
-            {
-                RangeMatch::NoMatch
-            },
-        );
-    }
-    if range.min_build.is_some() || range.max_build.is_some()
-    {
-        let build = info.build_id;
-        let matched = build.map(|build| {
-            let above = range.min_build.map(|min| build >= min).unwrap_or(true);
-            let below = range.max_build.map(|max| build <= max).unwrap_or(true);
-            above && below
-        });
-        result = combine(
-            result,
-            match matched
-            {
-                Some(true) => RangeMatch::Match,
-                Some(false) => RangeMatch::NoMatch,
-                None => RangeMatch::Unknown,
-            },
-        );
-    }
-    if let Some(predicate) = range.predicate.as_deref().map(str::trim).filter(|p| !p.is_empty())
-    {
-        let matched = info
-            .numeric_version
-            .as_deref()
-            .and_then(|version| version_satisfies(predicate, version));
-        result = combine(
-            result,
-            match matched
-            {
-                Some(true) => RangeMatch::Match,
-                Some(false) => RangeMatch::NoMatch,
-                None => RangeMatch::Unknown,
-            },
-        );
-    }
-    return result;
+    let text = serde_json::to_string_pretty(info)
+        .map_err(|err| AppError::Tool(format!("serialize game version: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(());
 }
 
 pub(crate) fn evaluate_mod_game_compat(
@@ -457,4 +371,90 @@ pub(crate) fn evaluate_mod_game_compat(
         ),
         evidence: compatibility.evidence.clone(),
     };
+}
+
+enum RangeMatch
+{
+    Match,
+    NoMatch,
+    Unknown,
+}
+
+fn range_matches(range: &GameVersionRange, info: &GameVersionInfo) -> RangeMatch
+{
+    let mut result = RangeMatch::Match;
+    if let Some(adapter) = &range.adapter
+        && !adapter.trim().is_empty()
+        && !adapter.eq_ignore_ascii_case(&info.adapter)
+    {
+        return RangeMatch::NoMatch;
+    }
+    if !range.variants.is_empty()
+    {
+        let matched = range
+            .variants
+            .iter()
+            .any(|variant| variant.eq_ignore_ascii_case(&info.variant));
+        result = combine(
+            result,
+            if matched
+            {
+                RangeMatch::Match
+            }
+            else
+            {
+                RangeMatch::NoMatch
+            },
+        );
+    }
+    if range.min_build.is_some() || range.max_build.is_some()
+    {
+        let build = info.build_id;
+        let matched = build.map(|build| {
+            let above = range.min_build.map(|min| build >= min).unwrap_or(true);
+            let below = range.max_build.map(|max| build <= max).unwrap_or(true);
+            above && below
+        });
+        result = combine(
+            result,
+            match matched
+            {
+                Some(true) => RangeMatch::Match,
+                Some(false) => RangeMatch::NoMatch,
+                None => RangeMatch::Unknown,
+            },
+        );
+    }
+    if let Some(predicate) = range.predicate.as_deref().map(str::trim).filter(|p| !p.is_empty())
+    {
+        let matched = info
+            .numeric_version
+            .as_deref()
+            .and_then(|version| version_satisfies(predicate, version));
+        result = combine(
+            result,
+            match matched
+            {
+                Some(true) => RangeMatch::Match,
+                Some(false) => RangeMatch::NoMatch,
+                None => RangeMatch::Unknown,
+            },
+        );
+    }
+    return result;
+}
+
+fn combine(current: RangeMatch, next: RangeMatch) -> RangeMatch
+{
+    return match (current, next)
+    {
+        (RangeMatch::NoMatch, _) | (_, RangeMatch::NoMatch) => RangeMatch::NoMatch,
+        (RangeMatch::Unknown, _) | (_, RangeMatch::Unknown) => RangeMatch::Unknown,
+        _ => RangeMatch::Match,
+    };
+}
+
+fn version_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("game").join("version.json");
 }

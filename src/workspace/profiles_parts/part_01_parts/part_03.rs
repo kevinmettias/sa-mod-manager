@@ -62,14 +62,14 @@ impl ProfileRootEnabledState
     }
 }
 
-fn profiles_directory(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root).join("profiles");
-}
-
 fn profile_json_path(game_root: &Path, profile_name: &str) -> PathBuf
 {
     return profiles_directory(game_root).join(format!("{profile_name}.json"));
+}
+
+fn profiles_directory(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("profiles");
 }
 
 fn active_profile_path(game_root: &Path) -> PathBuf

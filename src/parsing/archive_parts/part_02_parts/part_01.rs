@@ -139,6 +139,14 @@ fn is_native_zip_supported(package: &Path) -> bool
     return !native_zip_rejects(package);
 }
 
+fn package_extension(package: &Path) -> Option<String>
+{
+    return package
+        .extension()
+        .and_then(OsStr::to_str)
+        .map(|ext| ext.to_ascii_lowercase());
+}
+
 /// Whether the native zip reader refuses this archive as an unsupported zip
 /// feature (as opposed to a missing file or a corrupt archive, which must keep
 /// reporting their own error). The refusal surfaces when an entry reader is
@@ -166,14 +174,6 @@ fn native_zip_rejects(package: &Path) -> bool
         }
     }
     return false;
-}
-
-fn package_extension(package: &Path) -> Option<String>
-{
-    return package
-        .extension()
-        .and_then(OsStr::to_str)
-        .map(|ext| ext.to_ascii_lowercase());
 }
 
 fn seven_zip_missing_message(package: &str) -> String
@@ -347,26 +347,6 @@ fn read_zip_text_file(
     return Ok(Some(text_from_bytes(&bytes, max_bytes)));
 }
 
-/// The index of the zip entry the listing reports as `listed_path`. Listings
-/// normalize separators to `/`, but some writers (Windows PowerShell 5.1
-/// `Compress-Archive`) store `\`, and `ZipArchive::by_name` matches the raw
-/// stored name exactly; without this a listed file could not be read.
-fn zip_entry_index<R: std::io::Read + std::io::Seek>(
-    archive: &zip::ZipArchive<R>,
-    listed_path: &str,
-) -> Option<usize>
-{
-    if let Some(index) = archive.index_for_name(listed_path)
-    {
-        return Some(index);
-    }
-    return (0..archive.len()).find(|&index| {
-        archive
-            .name_for_index(index)
-            .is_some_and(|name| name.replace('\\', "/") == listed_path)
-    });
-}
-
 fn read_zip_bytes_file(
     package: &Path,
     entry_path: &str,
@@ -392,6 +372,26 @@ fn read_zip_bytes_file(
     let limit = max_bytes.saturating_add(1) as u64;
     entry.by_ref().take(limit).read_to_end(&mut bytes)?;
     return Ok(Some(bytes));
+}
+
+/// The index of the zip entry the listing reports as `listed_path`. Listings
+/// normalize separators to `/`, but some writers (Windows PowerShell 5.1
+/// `Compress-Archive`) store `\`, and `ZipArchive::by_name` matches the raw
+/// stored name exactly; without this a listed file could not be read.
+fn zip_entry_index<R: std::io::Read + std::io::Seek>(
+    archive: &zip::ZipArchive<R>,
+    listed_path: &str,
+) -> Option<usize>
+{
+    if let Some(index) = archive.index_for_name(listed_path)
+    {
+        return Some(index);
+    }
+    return (0..archive.len()).find(|&index| {
+        archive
+            .name_for_index(index)
+            .is_some_and(|name| name.replace('\\', "/") == listed_path)
+    });
 }
 
 fn read_external_archive_text_file(

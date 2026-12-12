@@ -67,46 +67,6 @@ pub(crate) fn build_oiv_package(
     return Ok(output.to_path_buf());
 }
 
-fn oiv_file_is_content(file: &Path, includes: &[String]) -> bool
-{
-    let name = file
-        .file_name()
-        .and_then(OsStr::to_str)
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let extension = file
-        .extension()
-        .and_then(OsStr::to_str)
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if DEFAULT_OIV_EXTENSIONS.contains(&extension.as_str())
-    {
-        return true;
-    }
-    return includes.iter().any(|include| {
-        let token = include.trim().trim_start_matches('.').to_ascii_lowercase();
-        !token.is_empty() && (token == extension || token == name)
-    });
-}
-
-fn mod_source_root(game_root: &Path, mod_id: &str) -> Result<PathBuf, AppError>
-{
-    let path = state_directory(game_root)
-        .join("mods")
-        .join(safe_name(mod_id))
-        .join("mod.json");
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read mod config {}", path.display()))?;
-    let value: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
-    let Some(source) = value.get("source_root").and_then(serde_json::Value::as_str) else {
-        return Err(AppError::Usage(format!(
-            "mod `{mod_id}` has no source_root; import it first"
-        )));
-    };
-    return Ok(PathBuf::from(source));
-}
-
 /// A game-relative path that must not escape the install root.
 fn validate_relative_path(value: &str, label: &str) -> Result<String, AppError>
 {
@@ -135,6 +95,28 @@ fn normalize_relative_destination(value: &str) -> Result<String, AppError>
         .collect::<Vec<_>>()
         .join("/");
     return Ok(if text.is_empty() { String::new() } else { format!("{text}/") });
+}
+
+fn oiv_file_is_content(file: &Path, includes: &[String]) -> bool
+{
+    let name = file
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let extension = file
+        .extension()
+        .and_then(OsStr::to_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if DEFAULT_OIV_EXTENSIONS.contains(&extension.as_str())
+    {
+        return true;
+    }
+    return includes.iter().any(|include| {
+        let token = include.trim().trim_start_matches('.').to_ascii_lowercase();
+        !token.is_empty() && (token == extension || token == name)
+    });
 }
 
 fn write_assembly(
@@ -223,6 +205,24 @@ fn xml_escape(value: &str) -> String
         .replace('"', "&quot;");
 }
 
+fn mod_source_root(game_root: &Path, mod_id: &str) -> Result<PathBuf, AppError>
+{
+    let path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read mod config {}", path.display()))?;
+    let value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    let Some(source) = value.get("source_root").and_then(serde_json::Value::as_str) else {
+        return Err(AppError::Usage(format!(
+            "mod `{mod_id}` has no source_root; import it first"
+        )));
+    };
+    return Ok(PathBuf::from(source));
+}
+
 /// Decode the predefined XML entities a writer escapes into attribute values
 /// and element text, so a destination read back names the real file
 /// (`Drum & Bass.wav`, not `Drum &amp; Bass.wav`). `&amp;` is replaced last so
@@ -247,21 +247,6 @@ fn xml_unescape(value: &str) -> String
 mod tests
 {
     use super::*;
-
-    fn test_root(name: &str) -> PathBuf
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-oiv-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        if root.exists()
-        {
-            fs::remove_dir_all(&root).expect("create fixture");
-        }
-        fs::create_dir_all(&root).expect("create fixture");
-        return root;
-    }
 
     #[test]
     fn builds_assembly_and_copies_content_files_only()
@@ -371,5 +356,20 @@ mod tests
             "common/data/models/car&co.wdr"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn test_root(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-oiv-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        if root.exists()
+        {
+            fs::remove_dir_all(&root).expect("create fixture");
+        }
+        fs::create_dir_all(&root).expect("create fixture");
+        return root;
     }
 }

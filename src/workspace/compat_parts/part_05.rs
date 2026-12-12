@@ -60,6 +60,30 @@ pub(crate) fn suggest_step_choices(
     });
 }
 
+fn profile_load_orders(profile: &ProfileJson) -> BTreeMap<String, i32>
+{
+    return profile
+        .mods
+        .iter()
+        .map(|entry| (entry.id.clone(), entry.load_order))
+        .collect();
+}
+
+fn latest_provider(providers: &[String], load_orders: &BTreeMap<String, i32>) -> Option<String>
+{
+    return providers
+        .iter()
+        .max_by(|left, right| {
+            let left_key = (load_orders.get(*left).copied().unwrap_or_default(), *left);
+            let right_key = (
+                load_orders.get(*right).copied().unwrap_or_default(),
+                *right,
+            );
+            left_key.cmp(&right_key)
+        })
+        .cloned();
+}
+
 /// Record every suggested decision in one profile write and return how many
 /// were recorded.
 pub(crate) fn apply_step_suggestions(
@@ -91,30 +115,6 @@ pub(crate) fn apply_step_suggestions(
     }
     write_profile_json(game_root, &profile)?;
     return Ok(suggestions.len());
-}
-
-fn profile_load_orders(profile: &ProfileJson) -> BTreeMap<String, i32>
-{
-    return profile
-        .mods
-        .iter()
-        .map(|entry| (entry.id.clone(), entry.load_order))
-        .collect();
-}
-
-fn latest_provider(providers: &[String], load_orders: &BTreeMap<String, i32>) -> Option<String>
-{
-    return providers
-        .iter()
-        .max_by(|left, right| {
-            let left_key = (load_orders.get(*left).copied().unwrap_or_default(), *left);
-            let right_key = (
-                load_orders.get(*right).copied().unwrap_or_default(),
-                *right,
-            );
-            left_key.cmp(&right_key)
-        })
-        .cloned();
 }
 
 /// `step_choices` entries that no longer match profile content: the target is
@@ -323,22 +323,6 @@ pub(crate) fn winner_override_problems(
     return Ok(problems);
 }
 
-/// Adopted mods point at the live game folders; their files already are the
-/// destination, so they never copy and cannot "replace" anything in a run.
-/// Manager libraries also live under the game root, so the state dir is excluded.
-fn identity_mod_ids<'a>(mods: &'a [IndexedMod], game_root: &Path) -> BTreeSet<&'a str>
-{
-    let state = state_directory(game_root);
-    return mods
-        .iter()
-        .filter(|indexed| {
-            indexed.source_root.starts_with(game_root)
-                && !indexed.source_root.starts_with(&state)
-        })
-        .map(|indexed| indexed.id.as_str())
-        .collect();
-}
-
 /// Saints Row hazards visible from content alone: SR2 `Mods/` content that
 /// Juiced is not installed to load, and wholesale vanilla `.vpp_pc` replacements
 /// (huge backups, all-or-nothing changes).
@@ -423,4 +407,20 @@ pub(crate) fn collect_saints_row_warnings(
     warnings.sort();
     warnings.dedup();
     return Ok(warnings);
+}
+
+/// Adopted mods point at the live game folders; their files already are the
+/// destination, so they never copy and cannot "replace" anything in a run.
+/// Manager libraries also live under the game root, so the state dir is excluded.
+fn identity_mod_ids<'a>(mods: &'a [IndexedMod], game_root: &Path) -> BTreeSet<&'a str>
+{
+    let state = state_directory(game_root);
+    return mods
+        .iter()
+        .filter(|indexed| {
+            indexed.source_root.starts_with(game_root)
+                && !indexed.source_root.starts_with(&state)
+        })
+        .map(|indexed| indexed.id.as_str())
+        .collect();
 }

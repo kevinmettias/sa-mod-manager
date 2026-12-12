@@ -1,51 +1,4 @@
 
-/// One `save_session list` invocation.
-fn save_session_list(options: SaveSessionCommandOptions) -> Result<(), AppError>
-{
-    let _save_set = options.save_set;
-    let _revision = options.revision;
-    let _session_id = options.session_id;
-    let game_root = options.game_root;
-    let json = options.json;
-    let _backend = options.backend;
-
-            let sessions = list_sessions(&game_root);
-            if json
-            {
-                print_json_report(&sessions)?;
-                return Ok(());
-            }
-            if sessions.is_empty()
-            {
-                println!("(no save sessions)");
-            }
-            for session in sessions
-            {
-                println!(
-                    "{} {} set={} revision={} state={}{}{}",
-                    session.session_id,
-                    session.backend,
-                    session.save_set,
-                    session.revision,
-                    session.state,
-                    session
-                        .game.exit_code
-                        .map(|code| format!(" exit={code}"))
-                        .unwrap_or_default(),
-                    session
-                        .result_diff
-                        .as_ref()
-                        .map(|diff| format!(
-                            " +{} ~{} -{} save file(s)",
-                            diff.added, diff.changed, diff.removed
-                        ))
-                        .unwrap_or_default()
-                );
-            }
-            return Ok(());
-
-}
-
 fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -134,6 +87,53 @@ fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
             "unknown saves session subcommand `{other}`; expected begin, end, recover, or list"
         ))),
     };
+}
+
+/// One `save_session list` invocation.
+fn save_session_list(options: SaveSessionCommandOptions) -> Result<(), AppError>
+{
+    let _save_set = options.save_set;
+    let _revision = options.revision;
+    let _session_id = options.session_id;
+    let game_root = options.game_root;
+    let json = options.json;
+    let _backend = options.backend;
+
+            let sessions = list_sessions(&game_root);
+            if json
+            {
+                print_json_report(&sessions)?;
+                return Ok(());
+            }
+            if sessions.is_empty()
+            {
+                println!("(no save sessions)");
+            }
+            for session in sessions
+            {
+                println!(
+                    "{} {} set={} revision={} state={}{}{}",
+                    session.session_id,
+                    session.backend,
+                    session.save_set,
+                    session.revision,
+                    session.state,
+                    session
+                        .game.exit_code
+                        .map(|code| format!(" exit={code}"))
+                        .unwrap_or_default(),
+                    session
+                        .result_diff
+                        .as_ref()
+                        .map(|diff| format!(
+                            " +{} ~{} -{} save file(s)",
+                            diff.added, diff.changed, diff.removed
+                        ))
+                        .unwrap_or_default()
+                );
+            }
+            return Ok(());
+
 }
 
 fn print_saves_discovery(policy: &ResolvedSavePolicy) -> Result<(), AppError>

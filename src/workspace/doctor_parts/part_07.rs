@@ -130,6 +130,16 @@ fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Vec<Finding>)
     }
 }
 
+fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let names: Vec<&str> = GameAdapterId::GtaIv
+        .runtime_log_files()
+        .iter()
+        .map(|log| log.path)
+        .collect();
+    collect_scripthook_log_findings(game_root, &names, "gta-iv", findings);
+}
+
 /// Report script-loader logs: presence is informational, error/exception lines
 /// are warnings with the offending lines as evidence.
 fn collect_scripthook_log_findings(
@@ -173,16 +183,6 @@ fn collect_scripthook_log_findings(
         .fix("Fix or remove the named script under scripts/, then relaunch.")
         .push(findings);
     }
-}
-
-fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
-{
-    let names: Vec<&str> = GameAdapterId::GtaIv
-        .runtime_log_files()
-        .iter()
-        .map(|log| log.path)
-        .collect();
-    collect_scripthook_log_findings(game_root, &names, "gta-iv", findings);
 }
 
 /// Report `winners` overrides that stop a destination from being copied (two

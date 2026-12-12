@@ -48,26 +48,6 @@ pub(crate) struct ImgInfo
     pub(crate) sample: Vec<ImgEntry>,
 }
 
-fn u16_le(bytes: &[u8], offset: usize) -> u16
-{
-    let mut array = [0u8; U16_BYTES];
-    array.copy_from_slice(&bytes[offset..offset + U16_BYTES]);
-    return u16::from_le_bytes(array);
-}
-
-fn u32_le(bytes: &[u8], offset: usize) -> u32
-{
-    let mut array = [0u8; U32_BYTES];
-    array.copy_from_slice(&bytes[offset..offset + U32_BYTES]);
-    return u32::from_le_bytes(array);
-}
-
-fn padded_name(raw: &[u8]) -> String
-{
-    let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
-    return String::from_utf8_lossy(&raw[..end]).trim().to_string();
-}
-
 /// Inspect a `VER2` IMG. `limit` bounds the returned sample; `filter` matches
 /// names case-insensitively.
 pub(crate) fn inspect_img_archive(
@@ -184,57 +164,6 @@ pub(crate) fn inspect_img_archive(
     });
 }
 
-#[derive(Clone, Debug)]
-struct DirectoryEntry
-{
-    raw: [u8; ENTRY_BYTES],
-    name: String,
-    offset_sectors: u32,
-    streaming_sectors: u16,
-    archive_sectors: u16,
-}
-
-impl DirectoryEntry
-{
-    fn sectors(&self) -> u64
-    {
-        return if self.archive_sectors == 0
-        {
-            u64::from(self.streaming_sectors)
-        }
-        else
-        {
-            u64::from(self.archive_sectors)
-        };
-    }
-
-    fn bytes(&self) -> u64
-    {
-        return self.sectors().saturating_mul(SECTOR_BYTES);
-    }
-
-    fn data_offset(&self) -> u64
-    {
-        return u64::from(self.offset_sectors).saturating_mul(SECTOR_BYTES);
-    }
-}
-
-/// Whether an out-of-bounds directory entry is an error or is reported as-is.
-#[derive(Clone, Copy)]
-enum BoundsCheck
-{
-    Enforced,
-    Lenient,
-}
-
-impl BoundsCheck
-{
-    fn enforces(self) -> bool
-    {
-        return matches!(self, BoundsCheck::Enforced);
-    }
-}
-
 fn read_directory(path: &Path) -> Result<(u64, Vec<DirectoryEntry>), AppError>
 {
     return read_directory_inner(path, BoundsCheck::Enforced);
@@ -245,82 +174,6 @@ fn read_directory(path: &Path) -> Result<(u64, Vec<DirectoryEntry>), AppError>
 fn read_directory_lenient(path: &Path) -> Result<(u64, Vec<DirectoryEntry>), AppError>
 {
     return read_directory_inner(path, BoundsCheck::Lenient);
-}
-
-fn read_directory_inner(
-    path: &Path,
-    bounds: BoundsCheck,
-) -> Result<(u64, Vec<DirectoryEntry>), AppError>
-{
-    let mut file = fs::File::open(path)
-        .with_context(|| format!("open IMG {}", path.display()))?;
-    let file_bytes = file
-        .metadata()
-        .with_context(|| format!("metadata {}", path.display()))?
-        .len();
-    let mut header = [0u8; HEADER_BYTES];
-    file.read_exact(&mut header)
-        .with_context(|| format!("read IMG header {}", path.display()))?;
-    if &header[..U32_BYTES] != VER2_MAGIC
-    {
-        return Err(AppError::Usage(format!(
-            "{} is not a VER2 IMG archive; only VER2 directories can be transformed here",
-            path.display()
-        )));
-    }
-    let entries = u32_le(&header, U32_BYTES);
-    if entries > MAX_ENTRIES
-    {
-        return Err(AppError::Usage(format!(
-            "IMG {} declares {entries} entries, above the safety cap",
-            path.display()
-        )));
-    }
-    let directory_bytes = u64::from(entries)
-        .checked_mul(ENTRY_BYTES as u64)
-        .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
-    if directory_bytes > file_bytes.saturating_sub(HEADER_BYTES as u64)
-    {
-        return Err(AppError::Usage(format!(
-            "IMG {} declares {entries} entries but the file is too small for its directory",
-            path.display()
-        )));
-    }
-    file.seek(SeekFrom::Start(HEADER_BYTES as u64))?;
-    let mut directory = vec![0u8; directory_bytes as usize];
-    file.read_exact(&mut directory)
-        .with_context(|| format!("read IMG directory {}", path.display()))?;
-    let mut parsed = Vec::with_capacity(entries as usize);
-    for index in 0..entries as usize
-    {
-        let start = index * ENTRY_BYTES;
-        let mut raw = [0u8; ENTRY_BYTES];
-        raw.copy_from_slice(&directory[start..start + ENTRY_BYTES]);
-        let offset_sectors = u32_le(&raw, 0);
-        let streaming_sectors = u16_le(&raw, ENTRY_STREAMING_AT);
-        let archive_sectors = u16_le(&raw, ENTRY_ARCHIVE_AT);
-        let entry = DirectoryEntry {
-            name: padded_name(&raw[ENTRY_NAME_AT..ENTRY_NAME_AT + NAME_BYTES]),
-            offset_sectors,
-            streaming_sectors,
-            archive_sectors,
-            raw,
-        };
-        let end = entry
-            .data_offset()
-            .saturating_add(entry.bytes());
-        if bounds.enforces() && end > file_bytes
-        {
-            return Err(AppError::Usage(format!(
-                "IMG {} entry `{}` points outside the archive ({} > {file_bytes}); refusing to transform a corrupt directory",
-                path.display(),
-                entry.name,
-                end
-            )));
-        }
-        parsed.push(entry);
-    }
-    return Ok((file_bytes, parsed));
 }
 
 fn validate_new_name(name: &str) -> Result<(), AppError>
@@ -349,6 +202,57 @@ fn validate_new_name(name: &str) -> Result<(), AppError>
         )));
     }
     return Ok(());
+}
+
+#[derive(Clone, Debug)]
+struct DirectoryEntry
+{
+    raw: [u8; ENTRY_BYTES],
+    name: String,
+    offset_sectors: u32,
+    streaming_sectors: u16,
+    archive_sectors: u16,
+}
+
+impl DirectoryEntry
+{
+    fn bytes(&self) -> u64
+    {
+        return self.sectors().saturating_mul(SECTOR_BYTES);
+    }
+
+    fn sectors(&self) -> u64
+    {
+        return if self.archive_sectors == 0
+        {
+            u64::from(self.streaming_sectors)
+        }
+        else
+        {
+            u64::from(self.archive_sectors)
+        };
+    }
+
+    fn data_offset(&self) -> u64
+    {
+        return u64::from(self.offset_sectors).saturating_mul(SECTOR_BYTES);
+    }
+}
+
+/// Whether an out-of-bounds directory entry is an error or is reported as-is.
+#[derive(Clone, Copy)]
+enum BoundsCheck
+{
+    Enforced,
+    Lenient,
+}
+
+impl BoundsCheck
+{
+    fn enforces(self) -> bool
+    {
+        return matches!(self, BoundsCheck::Enforced);
+    }
 }
 
 fn find_entry<'a>(
@@ -452,4 +356,100 @@ fn temporary_sibling(output: &Path) -> PathBuf
         std::process::id(),
         unix_now()
     ));
+}
+
+fn u16_le(bytes: &[u8], offset: usize) -> u16
+{
+    let mut array = [0u8; U16_BYTES];
+    array.copy_from_slice(&bytes[offset..offset + U16_BYTES]);
+    return u16::from_le_bytes(array);
+}
+
+fn u32_le(bytes: &[u8], offset: usize) -> u32
+{
+    let mut array = [0u8; U32_BYTES];
+    array.copy_from_slice(&bytes[offset..offset + U32_BYTES]);
+    return u32::from_le_bytes(array);
+}
+
+fn padded_name(raw: &[u8]) -> String
+{
+    let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
+    return String::from_utf8_lossy(&raw[..end]).trim().to_string();
+}
+
+fn read_directory_inner(
+    path: &Path,
+    bounds: BoundsCheck,
+) -> Result<(u64, Vec<DirectoryEntry>), AppError>
+{
+    let mut file = fs::File::open(path)
+        .with_context(|| format!("open IMG {}", path.display()))?;
+    let file_bytes = file
+        .metadata()
+        .with_context(|| format!("metadata {}", path.display()))?
+        .len();
+    let mut header = [0u8; HEADER_BYTES];
+    file.read_exact(&mut header)
+        .with_context(|| format!("read IMG header {}", path.display()))?;
+    if &header[..U32_BYTES] != VER2_MAGIC
+    {
+        return Err(AppError::Usage(format!(
+            "{} is not a VER2 IMG archive; only VER2 directories can be transformed here",
+            path.display()
+        )));
+    }
+    let entries = u32_le(&header, U32_BYTES);
+    if entries > MAX_ENTRIES
+    {
+        return Err(AppError::Usage(format!(
+            "IMG {} declares {entries} entries, above the safety cap",
+            path.display()
+        )));
+    }
+    let directory_bytes = u64::from(entries)
+        .checked_mul(ENTRY_BYTES as u64)
+        .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
+    if directory_bytes > file_bytes.saturating_sub(HEADER_BYTES as u64)
+    {
+        return Err(AppError::Usage(format!(
+            "IMG {} declares {entries} entries but the file is too small for its directory",
+            path.display()
+        )));
+    }
+    file.seek(SeekFrom::Start(HEADER_BYTES as u64))?;
+    let mut directory = vec![0u8; directory_bytes as usize];
+    file.read_exact(&mut directory)
+        .with_context(|| format!("read IMG directory {}", path.display()))?;
+    let mut parsed = Vec::with_capacity(entries as usize);
+    for index in 0..entries as usize
+    {
+        let start = index * ENTRY_BYTES;
+        let mut raw = [0u8; ENTRY_BYTES];
+        raw.copy_from_slice(&directory[start..start + ENTRY_BYTES]);
+        let offset_sectors = u32_le(&raw, 0);
+        let streaming_sectors = u16_le(&raw, ENTRY_STREAMING_AT);
+        let archive_sectors = u16_le(&raw, ENTRY_ARCHIVE_AT);
+        let entry = DirectoryEntry {
+            name: padded_name(&raw[ENTRY_NAME_AT..ENTRY_NAME_AT + NAME_BYTES]),
+            offset_sectors,
+            streaming_sectors,
+            archive_sectors,
+            raw,
+        };
+        let end = entry
+            .data_offset()
+            .saturating_add(entry.bytes());
+        if bounds.enforces() && end > file_bytes
+        {
+            return Err(AppError::Usage(format!(
+                "IMG {} entry `{}` points outside the archive ({} > {file_bytes}); refusing to transform a corrupt directory",
+                path.display(),
+                entry.name,
+                end
+            )));
+        }
+        parsed.push(entry);
+    }
+    return Ok((file_bytes, parsed));
 }

@@ -47,29 +47,6 @@ pub(crate) fn main()
     }
 }
 
-/// Rewrite the value of every `--game <path>` to the install's own root, so a
-/// wrapper folder (Steam's GTA IV CE) names the folder the game runs from no
-/// matter which command parses the flag.
-fn normalize_game_flag_values(arguments: &mut [String])
-{
-    let mut index = 0;
-    while index + 1 < arguments.len()
-    {
-        if arguments[index] == GAME_FLAG
-        {
-            let given = PathBuf::from(&arguments[index + 1]);
-            let root = crate::game::install_root_for(&given);
-            if root != given
-            {
-                arguments[index + 1] = root.display().to_string();
-            }
-            index += PAIR_STEP;
-            continue;
-        }
-        index += 1;
-    }
-}
-
 fn run() -> Result<(), AppError>
 {
     let mut shell_arguments: Vec<String> = env::args().skip(1).collect();
@@ -141,6 +118,29 @@ fn run() -> Result<(), AppError>
 
     let command_arguments: Vec<String> = shell_arguments.collect();
     return dispatch_command(&command, command_arguments);
+}
+
+/// Rewrite the value of every `--game <path>` to the install's own root, so a
+/// wrapper folder (Steam's GTA IV CE) names the folder the game runs from no
+/// matter which command parses the flag.
+fn normalize_game_flag_values(arguments: &mut [String])
+{
+    let mut index = 0;
+    while index + 1 < arguments.len()
+    {
+        if arguments[index] == GAME_FLAG
+        {
+            let given = PathBuf::from(&arguments[index + 1]);
+            let root = crate::game::install_root_for(&given);
+            if root != given
+            {
+                arguments[index + 1] = root.display().to_string();
+            }
+            index += PAIR_STEP;
+            continue;
+        }
+        index += 1;
+    }
 }
 
 /// Remove global `--verbose`/`--quiet` flags (usable anywhere on the line) and

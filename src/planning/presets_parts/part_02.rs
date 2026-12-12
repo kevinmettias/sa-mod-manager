@@ -197,14 +197,6 @@ defaultcameraangleintlad=0
         assert!(mixed.unmatched_selectors.is_empty());
     }
 
-    fn next_seed(seed: &mut u64) -> u64
-    {
-        *seed = seed
-            .wrapping_mul(LCG_MULTIPLIER)
-            .wrapping_add(LCG_INCREMENT);
-        return *seed >> LCG_SHIFT;
-    }
-
     #[test]
     fn mixing_random_updates_preserves_untouched_lines_and_is_idempotent()
     {
@@ -269,6 +261,14 @@ defaultcameraangleintlad=0
             assert_eq!(again.text, mixed.text, "seed {seed}: mixing is idempotent");
             assert_eq!(again.applied, 0, "seed {seed}: second mix changes nothing");
         }
+    }
+
+    fn next_seed(seed: &mut u64) -> u64
+    {
+        *seed = seed
+            .wrapping_mul(LCG_MULTIPLIER)
+            .wrapping_add(LCG_INCREMENT);
+        return *seed >> LCG_SHIFT;
     }
 
     #[test]

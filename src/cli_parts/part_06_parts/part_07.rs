@@ -353,14 +353,6 @@ fn import_composed_package(
     return Ok(());
 }
 
-/// ` [apply: X]` for a recorded provider decision, empty otherwise.
-fn apply_suffix(chosen: Option<&str>) -> String
-{
-    return chosen
-        .map(|chosen| format!(" [apply: {chosen}]"))
-        .unwrap_or_default();
-}
-
 /// Note that retention pruned snapshot directories still listed in the
 /// append-only provenance log.
 fn print_pruned_snapshot_note(pruned: usize)
@@ -428,4 +420,12 @@ pub(crate) fn print_shared_non_file_conflicts(
             );
         }
     }
+}
+
+/// ` [apply: X]` for a recorded provider decision, empty otherwise.
+fn apply_suffix(chosen: Option<&str>) -> String
+{
+    return chosen
+        .map(|chosen| format!(" [apply: {chosen}]"))
+        .unwrap_or_default();
 }

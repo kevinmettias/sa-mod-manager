@@ -214,20 +214,6 @@ fn first_existing_executable(
     return None;
 }
 
-/// The first of `names` that exists under `root`.
-fn first_executable_named(root: &Path, names: &[String]) -> Option<PathBuf>
-{
-    for name in names
-    {
-        let path = root.join(name);
-        if path.exists()
-        {
-            return Some(path);
-        }
-    }
-    return None;
-}
-
 /// Best-effort check for whether a process id is currently alive.
 ///
 /// Used to tell an install that is genuinely still running from one whose
@@ -277,6 +263,20 @@ pub(crate) fn current_program_start_ticks() -> Option<u64>
     return {
         None;
     };
+}
+
+/// The first of `names` that exists under `root`.
+fn first_executable_named(root: &Path, names: &[String]) -> Option<PathBuf>
+{
+    for name in names
+    {
+        let path = root.join(name);
+        if path.exists()
+        {
+            return Some(path);
+        }
+    }
+    return None;
 }
 
 /// Minimal, dependency-free FFI to `kernel32` for process liveness and the

@@ -116,17 +116,6 @@ mod tests
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
 
-    fn fixture() -> PathBuf
-    {
-        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        return std::env::temp_dir().join(format!(
-            "sa-mod-manager-content-store-{}-{}-{}",
-            std::process::id(),
-            unix_now(),
-            unique
-        ));
-    }
-
     #[test]
     fn stores_verifies_and_deduplicates()
     {
@@ -177,6 +166,17 @@ mod tests
         assert!(format!("{error}").contains("hash mismatch"));
         assert!(!store.contains("sha256:0000"));
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn fixture() -> PathBuf
+    {
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        return std::env::temp_dir().join(format!(
+            "sa-mod-manager-content-store-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
     }
 
 }

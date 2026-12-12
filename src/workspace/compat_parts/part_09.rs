@@ -4,19 +4,6 @@ mod asset_conflict_tests
 {
     use super::*;
 
-    fn conflict(target: &str) -> ProfileConflict
-    {
-        return ProfileConflict {
-            target: target.to_string(),
-            providers: vec!["a".to_string(), "b".to_string()],
-            winner: "b".to_string(),
-            winner_override: None,
-            protected: None,
-            documentation: false,
-            mergeable: false,
-        };
-    }
-
     #[test]
     fn conflicts_group_by_adapter_asset_family()
     {
@@ -43,22 +30,25 @@ mod asset_conflict_tests
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
+
+    fn conflict(target: &str) -> ProfileConflict
+    {
+        return ProfileConflict {
+            target: target.to_string(),
+            providers: vec!["a".to_string(), "b".to_string()],
+            winner: "b".to_string(),
+            winner_override: None,
+            protected: None,
+            documentation: false,
+            mergeable: false,
+        };
+    }
 }
 
 #[cfg(test)]
 mod shadowed_mod_tests
 {
     use super::*;
-
-    fn entry(target: &str, providers: &[&str]) -> ContentEntry
-    {
-        return ContentEntry {
-            target: target.to_string(),
-            category: ContentCategory::Data,
-            providers: providers.iter().map(|id| id.to_string()).collect(),
-            claims: Vec::new(),
-        };
-    }
 
     #[test]
     fn only_a_mod_that_wins_none_of_its_copyable_targets_is_shadowed()
@@ -89,5 +79,15 @@ mod shadowed_mod_tests
             shadowed_mods(&entries, &winners, None).is_empty(),
             "conflicting winner claims are a different problem, not shadowing"
         );
+    }
+
+    fn entry(target: &str, providers: &[&str]) -> ContentEntry
+    {
+        return ContentEntry {
+            target: target.to_string(),
+            category: ContentCategory::Data,
+            providers: providers.iter().map(|id| id.to_string()).collect(),
+            claims: Vec::new(),
+        };
     }
 }

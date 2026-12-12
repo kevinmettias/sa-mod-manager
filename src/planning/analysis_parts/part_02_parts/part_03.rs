@@ -387,6 +387,29 @@ fn readme_instruction_from_line(
     ));
 }
 
+/// The instruction line plus a wrapped following line (when the line trails
+/// off with a connector), normalized for matching.
+fn readme_local_context(context: &ReadmeLineContext, line: &str) -> String
+{
+    return match &context.continuation
+    {
+        Some(continuation) => format!("{line} {}", normalize_readme_line(continuation)),
+        None => line.to_string(),
+    };
+}
+
+struct ReadmeContextParts<'a>
+{
+    line: &'a str,
+    paragraph: &'a str,
+    section: &'a Option<String>,
+}
+
+/// A normalized paragraph longer than this is a notes document, not one
+/// installation thought; its distant paths must not become this line's source
+/// or destination.
+const MAX_INSTRUCTION_PARAGRAPH_CHARS: usize = 400;
+
 /// Whether a readme under one install option inferred a source inside a
 /// different option of the same package: the readme describes its own variant,
 /// so the sibling's files are not its payload.
@@ -416,27 +439,4 @@ fn source_belongs_to_another_option(
     return options
         .iter()
         .any(|option| option != owner && path_is_under_folder(&source, option));
-}
-
-struct ReadmeContextParts<'a>
-{
-    line: &'a str,
-    paragraph: &'a str,
-    section: &'a Option<String>,
-}
-
-/// A normalized paragraph longer than this is a notes document, not one
-/// installation thought; its distant paths must not become this line's source
-/// or destination.
-const MAX_INSTRUCTION_PARAGRAPH_CHARS: usize = 400;
-
-/// The instruction line plus a wrapped following line (when the line trails
-/// off with a connector), normalized for matching.
-fn readme_local_context(context: &ReadmeLineContext, line: &str) -> String
-{
-    return match &context.continuation
-    {
-        Some(continuation) => format!("{line} {}", normalize_readme_line(continuation)),
-        None => line.to_string(),
-    };
 }

@@ -218,7 +218,25 @@ mod strategy_boundary_tests
     /// How deep an `include!` chain the source scan follows.
     const MAX_INCLUDE_DEPTH: usize = 8;
 
-    /// Read a module's source and every file it pulls in with `include!`, so
+#[test]
+    fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
+    {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        for (name, relative) in STRATEGY_CONSUMERS
+        {
+            let source = read_source_tree(&root, relative);
+            let offending: Vec<&str> = source
+                .lines()
+                .filter(|line| line.contains("GameAdapterId::"))
+                .collect();
+            assert!(
+                offending.is_empty(),
+                "{name} matches game ids directly; ask the GameAdapterId strategy instead: {offending:?}"
+            );
+        }
+    }
+
+        /// Read a module's source and every file it pulls in with `include!`, so
     /// the scan follows a module after it is split into parts.
     fn read_source_tree(root: &std::path::Path, relative: &str) -> String
     {
@@ -262,55 +280,12 @@ mod strategy_boundary_tests
         }
         return combined;
     }
-
-    #[test]
-    fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
-    {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        for (name, relative) in STRATEGY_CONSUMERS
-        {
-            let source = read_source_tree(&root, relative);
-            let offending: Vec<&str> = source
-                .lines()
-                .filter(|line| line.contains("GameAdapterId::"))
-                .collect();
-            assert!(
-                offending.is_empty(),
-                "{name} matches game ids directly; ask the GameAdapterId strategy instead: {offending:?}"
-            );
-        }
-    }
 }
 
 #[cfg(test)]
 mod readme_path_tests
 {
     use super::*;
-
-    fn relative(adapter: GameAdapterId, line: &str) -> Option<String>
-    {
-        let root = Path::new("C:/GameRoot");
-        return adapter
-            .readme_path_target(root, line)
-            .and_then(|path| {
-                path.strip_prefix(root)
-                    .ok()
-                    .map(|relative| relative.to_path_buf())
-            })
-            .map(|path| {
-                let relative = path
-                    .to_string_lossy()
-                    .replace(std::path::MAIN_SEPARATOR, "/");
-                if relative.is_empty()
-                {
-                    ".".to_string()
-                }
-                else
-                {
-                    relative
-                }
-            });
-    }
 
     #[test]
     fn a_path_followed_by_an_em_dash_and_prose_still_resolves()
@@ -393,6 +368,31 @@ mod readme_path_tests
             relative(GameAdapterId::GtaV, "install the scripts folder manually"),
             None
         );
+    }
+
+    fn relative(adapter: GameAdapterId, line: &str) -> Option<String>
+    {
+        let root = Path::new("C:/GameRoot");
+        return adapter
+            .readme_path_target(root, line)
+            .and_then(|path| {
+                path.strip_prefix(root)
+                    .ok()
+                    .map(|relative| relative.to_path_buf())
+            })
+            .map(|path| {
+                let relative = path
+                    .to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                if relative.is_empty()
+                {
+                    ".".to_string()
+                }
+                else
+                {
+                    relative
+                }
+            });
     }
 }
 

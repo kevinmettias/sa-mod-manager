@@ -1,77 +1,4 @@
 
-/// Record missing linked artifacts and damaged object references for a revision.
-fn scan_save_revision(
-    scan: RevisionScan<'_>,
-    missing_artifacts: &mut Vec<String>,
-    damaged: &mut Vec<String>,
-)
-{
-    let RevisionScan {
-        revision,
-        set_name,
-        set_path,
-        objects,
-    } = scan;
-    let Some(id) = revision.get("id").and_then(serde_json::Value::as_str) else {
-        return;
-    };
-    let revision_dir = set_path.join("revisions").join(id);
-    if let Some(artifacts) = revision
-        .get("linked_artifacts")
-        .and_then(serde_json::Value::as_array)
-    {
-        for artifact in artifacts
-        {
-            let Some(artifact_path) = artifact
-                .get("path")
-                .and_then(serde_json::Value::as_str)
-            else
-            {
-                continue;
-            };
-            if !Path::new(artifact_path).exists()
-            {
-                missing_artifacts.push(format!("{set_name}: {id} ({artifact_path})"));
-            }
-        }
-    }
-    let Some(roots) = revision.get("roots").and_then(serde_json::Value::as_array)
-    else
-    {
-        return;
-    };
-    for (root_index, root) in roots.iter().enumerate()
-    {
-        let Some(files) = root.get("files").and_then(serde_json::Value::as_array)
-        else
-        {
-            continue;
-        };
-        for file in files
-        {
-            let Some(sha) = file.get("sha256").and_then(serde_json::Value::as_str) else {
-                continue;
-            };
-            let Some(relative) = file.get("path").and_then(serde_json::Value::as_str) else {
-                continue;
-            };
-            if objects.join(safe_name(sha)).is_file()
-            {
-                continue;
-            }
-            let legacy = revision_dir
-                .join("roots")
-                .join(root_index.to_string())
-                .join(relative);
-            if legacy.is_file()
-            {
-                continue;
-            }
-            damaged.push(format!("{set_name}: {id} ({relative})"));
-        }
-    }
-}
-
 fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
     let sets_root = super::save_sets::save_sets_root(game_root);
@@ -164,6 +91,79 @@ fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Finding>)
         suppressed: false,
         suggested_fix: Some("saves set capture".to_string()),
     });
+}
+
+/// Record missing linked artifacts and damaged object references for a revision.
+fn scan_save_revision(
+    scan: RevisionScan<'_>,
+    missing_artifacts: &mut Vec<String>,
+    damaged: &mut Vec<String>,
+)
+{
+    let RevisionScan {
+        revision,
+        set_name,
+        set_path,
+        objects,
+    } = scan;
+    let Some(id) = revision.get("id").and_then(serde_json::Value::as_str) else {
+        return;
+    };
+    let revision_dir = set_path.join("revisions").join(id);
+    if let Some(artifacts) = revision
+        .get("linked_artifacts")
+        .and_then(serde_json::Value::as_array)
+    {
+        for artifact in artifacts
+        {
+            let Some(artifact_path) = artifact
+                .get("path")
+                .and_then(serde_json::Value::as_str)
+            else
+            {
+                continue;
+            };
+            if !Path::new(artifact_path).exists()
+            {
+                missing_artifacts.push(format!("{set_name}: {id} ({artifact_path})"));
+            }
+        }
+    }
+    let Some(roots) = revision.get("roots").and_then(serde_json::Value::as_array)
+    else
+    {
+        return;
+    };
+    for (root_index, root) in roots.iter().enumerate()
+    {
+        let Some(files) = root.get("files").and_then(serde_json::Value::as_array)
+        else
+        {
+            continue;
+        };
+        for file in files
+        {
+            let Some(sha) = file.get("sha256").and_then(serde_json::Value::as_str) else {
+                continue;
+            };
+            let Some(relative) = file.get("path").and_then(serde_json::Value::as_str) else {
+                continue;
+            };
+            if objects.join(safe_name(sha)).is_file()
+            {
+                continue;
+            }
+            let legacy = revision_dir
+                .join("roots")
+                .join(root_index.to_string())
+                .join(relative);
+            if legacy.is_file()
+            {
+                continue;
+            }
+            damaged.push(format!("{set_name}: {id} ({relative})"));
+        }
+    }
 }
 
 /// A version-history index entry whose snapshot directory is gone cannot be

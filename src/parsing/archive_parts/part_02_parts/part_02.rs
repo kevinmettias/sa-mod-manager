@@ -1,10 +1,4 @@
 
-fn is_symlink_mode(mode: Option<u32>) -> bool
-{
-    return mode.map(|value| value & MODE_TYPE_MASK == MODE_SYMLINK)
-        .unwrap_or(false);
-}
-
 fn open_zip(package: &Path) -> Result<zip::ZipArchive<fs::File>, AppError>
 {
     let file = fs::File::open(package)?;
@@ -54,6 +48,12 @@ fn extract_zip_entry(
     let written = io::copy(&mut entry.by_ref().take(limit), &mut out)?;
     context.budget.take_bytes(written, context.package)?;
     return Ok(());
+}
+
+fn is_symlink_mode(mode: Option<u32>) -> bool
+{
+    return mode.map(|value| value & MODE_TYPE_MASK == MODE_SYMLINK)
+        .unwrap_or(false);
 }
 
 fn text_from_bytes(bytes: &[u8], max_bytes: usize) -> String

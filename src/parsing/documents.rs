@@ -22,21 +22,92 @@ pub(crate) fn document_text(path: &str, text: &str) -> String
     return text.to_string();
 }
 
-/// Groups whose entire contents are markup metadata, not document text.
-fn is_skipped_group_start(bytes: &[u8]) -> bool
+fn html_to_text(html: &str) -> String
 {
-    let rest = &bytes[1..];
-    let prefixes: [&[u8]; ESCAPE_PREFIX_COUNT] = [
-        b"\\fonttbl",
-        b"\\colortbl",
-        b"\\stylesheet",
-        b"\\info",
-        b"\\pict",
-        b"\\*",
-    ];
-    return prefixes.iter().any(|prefix| {
-        rest.len() >= prefix.len() && rest[..prefix.len()].eq_ignore_ascii_case(prefix)
-    });
+    let chars: Vec<char> = html.chars().collect();
+    let mut output = String::new();
+    let mut index = 0usize;
+    while index < chars.len()
+    {
+        if chars[index] != '<'
+        {
+            output.push(chars[index]);
+            index += 1;
+            continue;
+        }
+        let mut end = index + 1;
+        while end < chars.len() && chars[end] != '>'
+        {
+            end += 1;
+        }
+        let tag: String = chars[index + 1..end.min(chars.len())].iter().collect();
+        let trimmed = tag.trim().trim_start_matches('/').to_ascii_lowercase();
+        let name = trimmed
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('/')
+            .to_string();
+        if name == "script" || name == "style"
+        {
+            index = skip_element(&chars, end, &name);
+            continue;
+        }
+        if is_block_tag(&name)
+        {
+            output.push('\n');
+        }
+        index = end.saturating_add(1);
+    }
+    return normalize_plain_text(&decode_entities(&output));
+}
+
+/// Move past a `<script>`/`<style>` element's content, returning the index of
+/// its closing tag (which the main loop then consumes).
+fn skip_element(chars: &[char], start: usize, name: &str) -> usize
+{
+    let rest: String = chars[start.min(chars.len())..].iter().collect();
+    let close = format!("</{name}");
+    let Some(position) = rest.to_ascii_lowercase().find(&close) else {
+        return start.min(chars.len());
+    };
+    let consumed = rest[..position].chars().count();
+    return (start + consumed).min(chars.len());
+}
+
+/// Whether escaped control sequences also emit their literal text.
+#[derive(Clone, Copy)]
+enum ControlText
+{
+    Keep,
+    Drop,
+}
+
+impl ControlText
+{
+    fn keeps(self) -> bool
+    {
+        return matches!(self, ControlText::Keep);
+    }
+}
+
+fn is_block_tag(name: &str) -> bool
+{
+    return matches!(
+        name,
+        "br" | "p" | "div" | "li" | "tr" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+    );
+}
+
+fn decode_entities(value: &str) -> String
+{
+    return value
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'");
 }
 
 /// Strip RTF control words and groups, keeping paragraphs and text. Hex escapes
@@ -103,20 +174,21 @@ pub(crate) fn rich_text_to_text(rich_text: &str) -> String
     return normalize_plain_text(&output);
 }
 
-/// Whether escaped control sequences also emit their literal text.
-#[derive(Clone, Copy)]
-enum ControlText
+/// Groups whose entire contents are markup metadata, not document text.
+fn is_skipped_group_start(bytes: &[u8]) -> bool
 {
-    Keep,
-    Drop,
-}
-
-impl ControlText
-{
-    fn keeps(self) -> bool
-    {
-        return matches!(self, ControlText::Keep);
-    }
+    let rest = &bytes[1..];
+    let prefixes: [&[u8]; ESCAPE_PREFIX_COUNT] = [
+        b"\\fonttbl",
+        b"\\colortbl",
+        b"\\stylesheet",
+        b"\\info",
+        b"\\pict",
+        b"\\*",
+    ];
+    return prefixes.iter().any(|prefix| {
+        rest.len() >= prefix.len() && rest[..prefix.len()].eq_ignore_ascii_case(prefix)
+    });
 }
 
 /// Consume one backslash sequence, returning the index after it.
@@ -192,78 +264,6 @@ fn push_control_text(word: &str, output: &mut String)
         _ =>
         {}
     }
-}
-
-fn html_to_text(html: &str) -> String
-{
-    let chars: Vec<char> = html.chars().collect();
-    let mut output = String::new();
-    let mut index = 0usize;
-    while index < chars.len()
-    {
-        if chars[index] != '<'
-        {
-            output.push(chars[index]);
-            index += 1;
-            continue;
-        }
-        let mut end = index + 1;
-        while end < chars.len() && chars[end] != '>'
-        {
-            end += 1;
-        }
-        let tag: String = chars[index + 1..end.min(chars.len())].iter().collect();
-        let trimmed = tag.trim().trim_start_matches('/').to_ascii_lowercase();
-        let name = trimmed
-            .split_whitespace()
-            .next()
-            .unwrap_or("")
-            .trim_end_matches('/')
-            .to_string();
-        if name == "script" || name == "style"
-        {
-            index = skip_element(&chars, end, &name);
-            continue;
-        }
-        if is_block_tag(&name)
-        {
-            output.push('\n');
-        }
-        index = end.saturating_add(1);
-    }
-    return normalize_plain_text(&decode_entities(&output));
-}
-
-/// Move past a `<script>`/`<style>` element's content, returning the index of
-/// its closing tag (which the main loop then consumes).
-fn skip_element(chars: &[char], start: usize, name: &str) -> usize
-{
-    let rest: String = chars[start.min(chars.len())..].iter().collect();
-    let close = format!("</{name}");
-    let Some(position) = rest.to_ascii_lowercase().find(&close) else {
-        return start.min(chars.len());
-    };
-    let consumed = rest[..position].chars().count();
-    return (start + consumed).min(chars.len());
-}
-
-fn is_block_tag(name: &str) -> bool
-{
-    return matches!(
-        name,
-        "br" | "p" | "div" | "li" | "tr" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
-    );
-}
-
-fn decode_entities(value: &str) -> String
-{
-    return value
-        .replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'");
 }
 
 /// Collapse runs of blank lines and trailing spaces introduced by markup.

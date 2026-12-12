@@ -38,43 +38,6 @@ fn index_content_root(
     return Ok(true);
 }
 
-/// Where the file for a materialized target lives on disk inside an indexed
-/// mod, using the same target mapping as the content index. Generic: any game
-/// adapter's roots resolve the same way, so conflict detail works per provider.
-pub(crate) fn locate_source_for_target(indexed: &IndexedMod, target: &str) -> Option<PathBuf>
-{
-    let wanted = normalize_path(target).to_ascii_lowercase();
-    for root in &indexed.roots
-    {
-        if root.kind.eq_ignore_ascii_case("bootstrap")
-        {
-            continue;
-        }
-        let Ok(relative_source) = path_from_package_root(&root.source) else {
-            continue;
-        };
-        let source_abs = indexed.source_root.join(&relative_source);
-        if !source_abs.exists()
-        {
-            continue;
-        }
-        let Ok(files) = collect_files_recursive(&source_abs) else {
-            continue;
-        };
-        for file in files
-        {
-            let Some(candidate) = target_path_for(&source_abs, &file, &root.target) else {
-                continue;
-            };
-            if normalize_path(&candidate).to_ascii_lowercase() == wanted
-            {
-                return Some(file);
-            }
-        }
-    }
-    return None;
-}
-
 fn index_content_file(
     context: ContentRootIndexContext<'_>,
     file: &Path,
@@ -101,39 +64,6 @@ fn index_content_file(
         .or_insert_with(|| (target.clone(), category, Vec::new()));
     let (_, _, providers) = entry;
     push_provider(providers, &context.indexed.id);
-}
-
-/// The materialized target for one source file: `target_root` joined with the
-/// file's path relative to the root's source, normalized to forward slashes so
-/// two mods writing the same logical path compare equal across platforms.
-fn target_path_for(source_abs: &Path, file: &Path, target_root: &str) -> Option<String>
-{
-    let relative = file.strip_prefix(source_abs).ok()?;
-    // A single-file root (for example a root DLL/ASI) has no relative part; the
-    // file's own name is the target, not an empty path.
-    let relative_str = if relative.as_os_str().is_empty()
-    {
-        file.file_name().and_then(OsStr::to_str)?.to_string()
-    }
-    else
-    {
-        relative.to_string_lossy().replace('\\', "/")
-    };
-    // Resolve the target folder the way a run does, so `./data` and `data`
-    // are one folder; a target the run refuses (`..`, a drive) places nothing.
-    let base = path_from_package_root(target_root)
-        .ok()?
-        .to_string_lossy()
-        .replace('\\', "/");
-    let combined = if base.is_empty()
-    {
-        relative_str
-    }
-    else
-    {
-        format!("{}/{relative_str}", base.trim_end_matches('/'))
-    };
-    return Some(combined);
 }
 
 /// Whether a materialized target is CLEO runtime user data — per-script save
@@ -171,6 +101,53 @@ fn categorize_content_target(target: ContentCategoryTarget<'_>) -> ContentCatego
     };
 }
 
+/// Append `id` as a provider unless it already wrote this target through another
+/// root, so a mod that maps two sources onto one file is counted once.
+fn push_provider(providers: &mut Vec<String>, id: &str)
+{
+    if providers.last().map(String::as_str) != Some(id)
+    {
+        providers.push(id.to_string());
+    }
+}
+
+/// Where the file for a materialized target lives on disk inside an indexed
+/// mod, using the same target mapping as the content index. Generic: any game
+/// adapter's roots resolve the same way, so conflict detail works per provider.
+pub(crate) fn locate_source_for_target(indexed: &IndexedMod, target: &str) -> Option<PathBuf>
+{
+    let wanted = normalize_path(target).to_ascii_lowercase();
+    for root in &indexed.roots
+    {
+        if root.kind.eq_ignore_ascii_case("bootstrap")
+        {
+            continue;
+        }
+        let Ok(relative_source) = path_from_package_root(&root.source) else {
+            continue;
+        };
+        let source_abs = indexed.source_root.join(&relative_source);
+        if !source_abs.exists()
+        {
+            continue;
+        }
+        let Ok(files) = collect_files_recursive(&source_abs) else {
+            continue;
+        };
+        for file in files
+        {
+            let Some(candidate) = target_path_for(&source_abs, &file, &root.target) else {
+                continue;
+            };
+            if normalize_path(&candidate).to_ascii_lowercase() == wanted
+            {
+                return Some(file);
+            }
+        }
+    }
+    return None;
+}
+
 /// Sort a materialized file into a viewer bucket. The install root's `kind` wins
 /// for loader subsystems (that is the modder's own declaration); direct/managed
 /// roots are classified by the target path so `data/`, `models/`, `.gxt`, etc.
@@ -181,12 +158,35 @@ struct ContentCategoryTarget<'a>
     target_lower: &'a str,
 }
 
-/// Append `id` as a provider unless it already wrote this target through another
-/// root, so a mod that maps two sources onto one file is counted once.
-fn push_provider(providers: &mut Vec<String>, id: &str)
+/// The materialized target for one source file: `target_root` joined with the
+/// file's path relative to the root's source, normalized to forward slashes so
+/// two mods writing the same logical path compare equal across platforms.
+fn target_path_for(source_abs: &Path, file: &Path, target_root: &str) -> Option<String>
 {
-    if providers.last().map(String::as_str) != Some(id)
+    let relative = file.strip_prefix(source_abs).ok()?;
+    // A single-file root (for example a root DLL/ASI) has no relative part; the
+    // file's own name is the target, not an empty path.
+    let relative_str = if relative.as_os_str().is_empty()
     {
-        providers.push(id.to_string());
+        file.file_name().and_then(OsStr::to_str)?.to_string()
     }
+    else
+    {
+        relative.to_string_lossy().replace('\\', "/")
+    };
+    // Resolve the target folder the way a run does, so `./data` and `data`
+    // are one folder; a target the run refuses (`..`, a drive) places nothing.
+    let base = path_from_package_root(target_root)
+        .ok()?
+        .to_string_lossy()
+        .replace('\\', "/");
+    let combined = if base.is_empty()
+    {
+        relative_str
+    }
+    else
+    {
+        format!("{}/{relative_str}", base.trim_end_matches('/'))
+    };
+    return Some(combined);
 }

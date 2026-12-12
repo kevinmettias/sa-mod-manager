@@ -42,9 +42,49 @@ impl BaselineDiff
     }
 }
 
-fn baseline_path(game_root: &Path) -> PathBuf
+/// Capture the current vanilla files. Returns the path and count.
+pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppError>
 {
-    return state_directory(game_root).join("baseline.json");
+    ensure_state(game_root)?;
+    before_game_state_write(game_root, "baseline", StateWriteKind::Destructive)?;
+    let mut files = Vec::new();
+    for path in baseline_paths(game_root)?
+    {
+        let metadata = fs::metadata(&path)?;
+        let relative = path
+            .strip_prefix(game_root)
+            .unwrap_or(&path)
+            .display()
+            .to_string()
+            .replace('\\', "/");
+        let mtime_unix = metadata
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|duration| duration.as_secs())
+            .unwrap_or(0);
+        files.push(BaselineFile {
+            path: relative,
+            size: metadata.len(),
+            mtime_unix,
+            sha256: cached_content_hash(game_root, &path)?,
+        });
+    }
+    let document = BaselineDocument {
+        version: 1,
+        created_unix: unix_now(),
+        game_root: game_root.display().to_string(),
+        files,
+    };
+    let text = serde_json::to_string_pretty(&document)
+        .map_err(|err| AppError::Tool(format!("serialize baseline: {err}")))?;
+    let path = baseline_path(game_root);
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    if let Err(err) = flush_hash_cache(game_root)
+    {
+        log_warn!("could not persist the hash cache: {err}");
+    }
+    return Ok((path, document.files.len()));
 }
 
 /// Tracked vanilla files: executable, core data/config, IMG archives and GXT
@@ -111,51 +151,6 @@ fn baseline_paths(game_root: &Path) -> Result<Vec<PathBuf>, AppError>
     return Ok(paths);
 }
 
-/// Capture the current vanilla files. Returns the path and count.
-pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppError>
-{
-    ensure_state(game_root)?;
-    before_game_state_write(game_root, "baseline", StateWriteKind::Destructive)?;
-    let mut files = Vec::new();
-    for path in baseline_paths(game_root)?
-    {
-        let metadata = fs::metadata(&path)?;
-        let relative = path
-            .strip_prefix(game_root)
-            .unwrap_or(&path)
-            .display()
-            .to_string()
-            .replace('\\', "/");
-        let mtime_unix = metadata
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|duration| duration.as_secs())
-            .unwrap_or(0);
-        files.push(BaselineFile {
-            path: relative,
-            size: metadata.len(),
-            mtime_unix,
-            sha256: cached_content_hash(game_root, &path)?,
-        });
-    }
-    let document = BaselineDocument {
-        version: 1,
-        created_unix: unix_now(),
-        game_root: game_root.display().to_string(),
-        files,
-    };
-    let text = serde_json::to_string_pretty(&document)
-        .map_err(|err| AppError::Tool(format!("serialize baseline: {err}")))?;
-    let path = baseline_path(game_root);
-    write_text_atomic(&path, &format!("{text}\n"))?;
-    if let Err(err) = flush_hash_cache(game_root)
-    {
-        log_warn!("could not persist the hash cache: {err}");
-    }
-    return Ok((path, document.files.len()));
-}
-
 /// Compare current files with the stored baseline. `None` when no baseline
 /// exists yet.
 pub(crate) fn diff_baseline(game_root: &Path) -> Result<Option<BaselineDiff>, AppError>
@@ -196,6 +191,11 @@ pub(crate) fn diff_baseline(game_root: &Path) -> Result<Option<BaselineDiff>, Ap
         log_warn!("could not persist the hash cache: {err}");
     }
     return Ok(Some(diff));
+}
+
+fn baseline_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("baseline.json");
 }
 
 #[cfg(test)]

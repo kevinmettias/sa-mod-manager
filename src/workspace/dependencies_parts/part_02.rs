@@ -158,27 +158,6 @@ pub(crate) fn fetch_dependency(
 const MAX_DOWNLOAD_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const DOWNLOAD_BUFFER_BYTES: usize = 64 * 1024;
 
-fn normalize_hash(value: &str) -> String
-{
-    let trimmed = value.trim();
-    let lower = trimmed.to_ascii_lowercase();
-    return if lower.starts_with("sha256:") {
-        lower
-    } else {
-        format!("sha256:{lower}")
-    };
-}
-
-fn hex_lower(bytes: &[u8]) -> String
-{
-    let mut out = String::with_capacity(bytes.len() * HEX_CHARS_PER_BYTE);
-    for byte in bytes
-    {
-        out.push_str(&format!("{byte:02x}"));
-    }
-    return out;
-}
-
 fn download_file_name(url: &str, id: &str) -> String
 {
     let base = url.split(['?', '#']).next().unwrap_or(url);
@@ -191,14 +170,15 @@ fn download_file_name(url: &str, id: &str) -> String
     };
 }
 
-/// A fetched dependency's provenance record.
-struct FetchRecord<'a>
+fn normalize_hash(value: &str) -> String
 {
-    id: &'a str,
-    url: &'a str,
-    sha256: &'a str,
-    bytes: u64,
-    path: &'a Path,
+    let trimmed = value.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    return if lower.starts_with("sha256:") {
+        lower
+    } else {
+        format!("sha256:{lower}")
+    };
 }
 
 fn record_fetch(
@@ -233,6 +213,26 @@ fn record_fetch(
         .open(provenance.join("fetch.jsonl"))?;
     writeln!(file, "{text}")?;
     return Ok(());
+}
+
+/// A fetched dependency's provenance record.
+struct FetchRecord<'a>
+{
+    id: &'a str,
+    url: &'a str,
+    sha256: &'a str,
+    bytes: u64,
+    path: &'a Path,
+}
+
+fn hex_lower(bytes: &[u8]) -> String
+{
+    let mut out = String::with_capacity(bytes.len() * HEX_CHARS_PER_BYTE);
+    for byte in bytes
+    {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    return out;
 }
 
 pub(crate) fn print_dependencies(

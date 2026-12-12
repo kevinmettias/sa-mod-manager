@@ -222,17 +222,6 @@ pub(crate) struct ConfigFilter<'a>
     pub(crate) from_mod: Option<&'a str>,
 }
 
-/// Config extensions whose content can be key=value settings. Binary tables
-/// (`.dat` token files, `.set` blobs) are not listed; a file that parses to no
-/// settings is skipped, so the list is exactly what the preset tools can read.
-fn is_config_extension(target: &str) -> bool
-{
-    let extension = target
-        .rsplit_once('.')
-        .map(|(_, extension)| extension.to_ascii_lowercase());
-    return matches!(extension.as_deref(), Some("ini" | "cfg" | "conf"));
-}
-
 pub(crate) fn list_profile_configs(
     game_root: &Path,
     profile: &str,
@@ -309,6 +298,17 @@ pub(crate) fn list_profile_configs(
     }
     configs.sort_by(|left, right| left.target.cmp(&right.target));
     return Ok(configs);
+}
+
+/// Config extensions whose content can be key=value settings. Binary tables
+/// (`.dat` token files, `.set` blobs) are not listed; a file that parses to no
+/// settings is skipped, so the list is exactly what the preset tools can read.
+fn is_config_extension(target: &str) -> bool
+{
+    let extension = target
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_ascii_lowercase());
+    return matches!(extension.as_deref(), Some("ini" | "cfg" | "conf"));
 }
 
 /// One picked file, with its provenance: which mod it came from and where that

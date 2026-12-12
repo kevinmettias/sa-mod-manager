@@ -60,135 +60,6 @@ pub(crate) struct EngineReport
     pub(crate) notes: Vec<String>,
 }
 
-fn u16_at(bytes: &[u8], offset: usize) -> Option<u16>
-{
-    let slice = bytes.get(offset..offset + U16_BYTES)?;
-    let array = <[u8; U16_BYTES]>::try_from(slice).ok()?;
-    return Some(u16::from_le_bytes(array));
-}
-
-fn u32_at(bytes: &[u8], offset: usize) -> Option<u32>
-{
-    let slice = bytes.get(offset..offset + U32_BYTES)?;
-    let array = <[u8; U32_BYTES]>::try_from(slice).ok()?;
-    return Some(u32::from_le_bytes(array));
-}
-
-fn u64_at(bytes: &[u8], offset: usize) -> Option<u64>
-{
-    let slice = bytes.get(offset..offset + U64_BYTES)?;
-    let array = <[u8; U64_BYTES]>::try_from(slice).ok()?;
-    return Some(u64::from_le_bytes(array));
-}
-
-fn machine_name(machine: u16) -> String
-{
-    return match machine
-    {
-        MACHINE_X86 => "x86".to_string(),
-        MACHINE_X86_64 => "x86-64".to_string(),
-        MACHINE_ARM64 => "arm64".to_string(),
-        other => format!("unknown-{other:#06x}"),
-    };
-}
-
-fn subsystem_name(subsystem: u16) -> String
-{
-    return match subsystem
-    {
-        SUBSYSTEM_WINDOWS_GUI => "windows-gui".to_string(),
-        SUBSYSTEM_WINDOWS_CONSOLE => "windows-console".to_string(),
-        other => format!("subsystem-{other}"),
-    };
-}
-
-fn inspect_pe(bytes: &[u8], path: &Path, file_bytes: u64) -> Result<EngineImage, AppError>
-{
-    if bytes.get(..U16_BYTES) != Some(b"MZ")
-    {
-        return Err(AppError::Usage(format!(
-            "{} is not a PE image (no MZ header)",
-            path.display()
-        )));
-    }
-    let pe_offset = u32_at(bytes, PE_HEADER_OFFSET_AT).ok_or_else(|| {
-        AppError::Usage(format!("{} has no PE header offset", path.display()))
-    })? as usize;
-    if bytes.get(pe_offset..pe_offset + U32_BYTES) != Some(b"PE\0\0")
-    {
-        return Err(AppError::Usage(format!(
-            "{} has no PE signature",
-            path.display()
-        )));
-    }
-    let coff = pe_offset + U32_BYTES;
-    let machine = u16_at(bytes, coff).ok_or_else(|| {
-        AppError::Usage(format!("{} has a truncated COFF header", path.display()))
-    })?;
-    let timestamp = u32_at(bytes, coff + COFF_TIMESTAMP_AT).unwrap_or(0);
-    let characteristics = u16_at(bytes, coff + COFF_CHARACTERISTICS_AT).unwrap_or(0);
-    let optional = coff + COFF_OPTIONAL_AT;
-    let magic = u16_at(bytes, optional).ok_or_else(|| {
-        AppError::Usage(format!("{} has no optional header", path.display()))
-    })?;
-    let (is_64_bit, image_base) = match magic
-    {
-        PE32_MAGIC =>
-        {
-            let base = u32_at(bytes, optional + PE32_IMAGE_BASE_AT).unwrap_or(0);
-            (false, format!("{base:#010x}"))
-        }
-        PE32_PLUS_MAGIC =>
-        {
-            let base = u64_at(bytes, optional + PE32_PLUS_IMAGE_BASE_AT).unwrap_or(0);
-            (true, format!("{base:#018x}"))
-        }
-        other =>
-        {
-            return Err(AppError::Usage(format!(
-                "{} has unsupported optional-header magic {other:#06x}",
-                path.display()
-            )));
-        }
-    };
-    let subsystem = u16_at(bytes, optional + OPTIONAL_SUBSYSTEM_AT).unwrap_or(0);
-    let major = u16_at(bytes, optional + OPTIONAL_MAJOR_LINKER_AT).unwrap_or(0);
-    let minor = u16_at(bytes, optional + OPTIONAL_MINOR_LINKER_AT).unwrap_or(0);
-    return Ok(EngineImage {
-        path: path.display().to_string(),
-        bytes: file_bytes,
-        machine: machine_name(machine),
-        is_64_bit,
-        large_address_aware: characteristics & CHARACTERISTICS_LARGE_ADDRESS_AWARE != 0,
-        subsystem: subsystem_name(subsystem),
-        subsystem_version: format!("{major}.{minor}"),
-        image_base,
-        timestamp_unix: u64::from(timestamp),
-    });
-}
-
-const RENDERER_FILES: &[&str] = &[
-    "d3d8.dll",
-    "d3d9.dll",
-    "d3d10.dll",
-    "d3d11.dll",
-    "d3d12.dll",
-    "dxgi.dll",
-    "vulkan-1.dll",
-    "opengl32.dll",
-    "enbseries.ini",
-    "ReShade.ini",
-];
-
-const LOADER_FILES: &[&str] = &[
-    "dinput8.dll",
-    "vorbisFile.dll",
-    "modloader.asi",
-    "CLEO.asi",
-    "ScriptHookV.dll",
-    "ScriptHook.dll",
-];
-
 /// Inspect the installed game's executable and runtime layer files without
 /// launching or changing anything.
 pub(crate) fn inspect_engine(game_root: &Path) -> Result<EngineReport, AppError>
@@ -258,6 +129,135 @@ pub(crate) fn inspect_engine(game_root: &Path) -> Result<EngineReport, AppError>
     });
 }
 
+fn inspect_pe(bytes: &[u8], path: &Path, file_bytes: u64) -> Result<EngineImage, AppError>
+{
+    if bytes.get(..U16_BYTES) != Some(b"MZ")
+    {
+        return Err(AppError::Usage(format!(
+            "{} is not a PE image (no MZ header)",
+            path.display()
+        )));
+    }
+    let pe_offset = u32_at(bytes, PE_HEADER_OFFSET_AT).ok_or_else(|| {
+        AppError::Usage(format!("{} has no PE header offset", path.display()))
+    })? as usize;
+    if bytes.get(pe_offset..pe_offset + U32_BYTES) != Some(b"PE\0\0")
+    {
+        return Err(AppError::Usage(format!(
+            "{} has no PE signature",
+            path.display()
+        )));
+    }
+    let coff = pe_offset + U32_BYTES;
+    let machine = u16_at(bytes, coff).ok_or_else(|| {
+        AppError::Usage(format!("{} has a truncated COFF header", path.display()))
+    })?;
+    let timestamp = u32_at(bytes, coff + COFF_TIMESTAMP_AT).unwrap_or(0);
+    let characteristics = u16_at(bytes, coff + COFF_CHARACTERISTICS_AT).unwrap_or(0);
+    let optional = coff + COFF_OPTIONAL_AT;
+    let magic = u16_at(bytes, optional).ok_or_else(|| {
+        AppError::Usage(format!("{} has no optional header", path.display()))
+    })?;
+    let (is_64_bit, image_base) = match magic
+    {
+        PE32_MAGIC =>
+        {
+            let base = u32_at(bytes, optional + PE32_IMAGE_BASE_AT).unwrap_or(0);
+            (false, format!("{base:#010x}"))
+        }
+        PE32_PLUS_MAGIC =>
+        {
+            let base = u64_at(bytes, optional + PE32_PLUS_IMAGE_BASE_AT).unwrap_or(0);
+            (true, format!("{base:#018x}"))
+        }
+        other =>
+        {
+            return Err(AppError::Usage(format!(
+                "{} has unsupported optional-header magic {other:#06x}",
+                path.display()
+            )));
+        }
+    };
+    let subsystem = u16_at(bytes, optional + OPTIONAL_SUBSYSTEM_AT).unwrap_or(0);
+    let major = u16_at(bytes, optional + OPTIONAL_MAJOR_LINKER_AT).unwrap_or(0);
+    let minor = u16_at(bytes, optional + OPTIONAL_MINOR_LINKER_AT).unwrap_or(0);
+    return Ok(EngineImage {
+        path: path.display().to_string(),
+        bytes: file_bytes,
+        machine: machine_name(machine),
+        is_64_bit,
+        large_address_aware: characteristics & CHARACTERISTICS_LARGE_ADDRESS_AWARE != 0,
+        subsystem: subsystem_name(subsystem),
+        subsystem_version: format!("{major}.{minor}"),
+        image_base,
+        timestamp_unix: u64::from(timestamp),
+    });
+}
+
+fn u32_at(bytes: &[u8], offset: usize) -> Option<u32>
+{
+    let slice = bytes.get(offset..offset + U32_BYTES)?;
+    let array = <[u8; U32_BYTES]>::try_from(slice).ok()?;
+    return Some(u32::from_le_bytes(array));
+}
+
+fn u16_at(bytes: &[u8], offset: usize) -> Option<u16>
+{
+    let slice = bytes.get(offset..offset + U16_BYTES)?;
+    let array = <[u8; U16_BYTES]>::try_from(slice).ok()?;
+    return Some(u16::from_le_bytes(array));
+}
+
+fn u64_at(bytes: &[u8], offset: usize) -> Option<u64>
+{
+    let slice = bytes.get(offset..offset + U64_BYTES)?;
+    let array = <[u8; U64_BYTES]>::try_from(slice).ok()?;
+    return Some(u64::from_le_bytes(array));
+}
+
+fn machine_name(machine: u16) -> String
+{
+    return match machine
+    {
+        MACHINE_X86 => "x86".to_string(),
+        MACHINE_X86_64 => "x86-64".to_string(),
+        MACHINE_ARM64 => "arm64".to_string(),
+        other => format!("unknown-{other:#06x}"),
+    };
+}
+
+const RENDERER_FILES: &[&str] = &[
+    "d3d8.dll",
+    "d3d9.dll",
+    "d3d10.dll",
+    "d3d11.dll",
+    "d3d12.dll",
+    "dxgi.dll",
+    "vulkan-1.dll",
+    "opengl32.dll",
+    "enbseries.ini",
+    "ReShade.ini",
+];
+
+const LOADER_FILES: &[&str] = &[
+    "dinput8.dll",
+    "vorbisFile.dll",
+    "modloader.asi",
+    "CLEO.asi",
+    "ScriptHookV.dll",
+    "ScriptHook.dll",
+];
+
+fn subsystem_name(subsystem: u16) -> String
+{
+    return match subsystem
+    {
+        SUBSYSTEM_WINDOWS_GUI => "windows-gui".to_string(),
+        SUBSYSTEM_WINDOWS_CONSOLE => "windows-console".to_string(),
+        other => format!("subsystem-{other}"),
+    };
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -277,6 +277,39 @@ mod tests
     {
         is_64_bit: bool,
         large_address_aware: bool,
+    }
+
+    #[test]
+    fn reads_bitness_laa_and_subsystem()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-engine-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).fixture("fixture");
+        let path = root.join("gta_sa.exe");
+        fs::write(
+            &path,
+            synthetic_pe(SyntheticPe {
+                is_64_bit: false,
+                large_address_aware: true,
+            }),
+        )
+        .fixture("exe");
+        let report = inspect_engine(&root).fixture("inspect");
+        assert_eq!(report.image.machine, "x86");
+        assert!(!report.image.is_64_bit);
+        assert!(report.image.large_address_aware);
+        assert_eq!(report.image.subsystem, "windows-gui");
+        assert_eq!(report.image.subsystem_version, "5.1");
+        assert!(
+            report
+                .notes
+                .iter()
+                .any(|note| note.contains("32-bit image"))
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     fn synthetic_pe(shape: SyntheticPe) -> Vec<u8>
@@ -313,38 +346,5 @@ mod tests
         bytes[optional + OPTIONAL_SUBSYSTEM_AT..optional + OPTIONAL_SUBSYSTEM_AT + U16_BYTES]
             .copy_from_slice(&SUBSYSTEM_WINDOWS_GUI.to_le_bytes());
         return bytes;
-    }
-
-    #[test]
-    fn reads_bitness_laa_and_subsystem()
-    {
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-engine-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        fs::create_dir_all(&root).fixture("fixture");
-        let path = root.join("gta_sa.exe");
-        fs::write(
-            &path,
-            synthetic_pe(SyntheticPe {
-                is_64_bit: false,
-                large_address_aware: true,
-            }),
-        )
-        .fixture("exe");
-        let report = inspect_engine(&root).fixture("inspect");
-        assert_eq!(report.image.machine, "x86");
-        assert!(!report.image.is_64_bit);
-        assert!(report.image.large_address_aware);
-        assert_eq!(report.image.subsystem, "windows-gui");
-        assert_eq!(report.image.subsystem_version, "5.1");
-        assert!(
-            report
-                .notes
-                .iter()
-                .any(|note| note.contains("32-bit image"))
-        );
-        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

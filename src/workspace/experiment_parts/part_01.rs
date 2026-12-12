@@ -258,13 +258,6 @@ pub(crate) struct ExperimentReport
     pub(crate) record: ExperimentRecord,
 }
 
-fn experiment_design_path(game_root: &Path, profile_name: &str) -> PathBuf
-{
-    return state_directory(game_root)
-        .join("experiments")
-        .join(format!("{}-design.json", safe_name(profile_name)));
-}
-
 /// The operator-authored methodology for this profile, if one was recorded.
 /// The manager does not invent a hypothesis or a measurement procedure.
 pub(crate) fn read_experiment_design(
@@ -322,13 +315,6 @@ fn save_revision_content_sha256(
     return Ok(sha256_bytes(canonical.as_bytes()));
 }
 
-fn experiment_results_path(game_root: &Path, profile_name: &str) -> PathBuf
-{
-    return state_directory(game_root)
-        .join("experiments")
-        .join(format!("{}-results.json", safe_name(profile_name)));
-}
-
 pub(crate) fn read_experiment_results(
     game_root: &Path,
     profile_name: &str,
@@ -365,4 +351,18 @@ pub(crate) fn write_experiment_results(
         .map_err(|err| AppError::Tool(format!("serialize experiment results: {err}")))?;
     write_text_atomic(&path, &format!("{text}\n"))?;
     return Ok(path);
+}
+
+fn experiment_design_path(game_root: &Path, profile_name: &str) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("experiments")
+        .join(format!("{}-design.json", safe_name(profile_name)));
+}
+
+fn experiment_results_path(game_root: &Path, profile_name: &str) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("experiments")
+        .join(format!("{}-results.json", safe_name(profile_name)));
 }

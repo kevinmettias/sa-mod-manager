@@ -67,6 +67,69 @@ fn alternative_satisfied(expression: &str, version: &[u64]) -> Option<bool>
     return Some(satisfied);
 }
 
+fn is_maven_range(expression: &str) -> bool
+{
+    let first = expression.chars().next();
+    let last = expression.chars().next_back();
+    let opens = matches!(first, Some('[') | Some('('));
+    let closes = matches!(last, Some(']') | Some(')'));
+    return opens && closes;
+}
+
+/// `[1.20,1.21)`, `(1.20,)`, `[,1.21]`, `[1.20]`. An open bracket excludes
+/// its bound; an empty bound leaves that side unbounded.
+fn maven_range_satisfied(range: &str, version: &[u64]) -> Option<bool>
+{
+    if range.len() < RANGE_BRACKETS_BYTES
+    {
+        return None;
+    }
+    let lower_inclusive = range.starts_with('[');
+    let upper_inclusive = range.ends_with(']');
+    let inner = &range[1..range.len() - 1];
+    let Some((lower, upper)) = inner.split_once(',') else
+    {
+        let bound = parse_version(inner.trim())?;
+        return Some(compare_versions(version, &bound) == Ordering::Equal);
+    };
+    let lower = lower.trim();
+    let upper = upper.trim();
+    if !lower.is_empty()
+    {
+        let bound = parse_version(lower)?;
+        let ordering = compare_versions(version, &bound);
+        let below = ordering == Ordering::Less;
+        let excluded = ordering == Ordering::Equal && !lower_inclusive;
+        if below || excluded
+        {
+            return Some(false);
+        }
+    }
+    if !upper.is_empty()
+    {
+        let bound = parse_version(upper)?;
+        let ordering = compare_versions(version, &bound);
+        let above = ordering == Ordering::Greater;
+        let excluded = ordering == Ordering::Equal && !upper_inclusive;
+        if above || excluded
+        {
+            return Some(false);
+        }
+    }
+    return Some(true);
+}
+
+/// Join an operator to a bound written with a space (`>= 1.2`).
+fn compress_operator_spacing(expression: &str) -> String
+{
+    let mut compact = expression.split_whitespace().collect::<Vec<_>>().join(" ");
+    for operator in [">=", "<=", ">", "<", "^", "~", "="]
+    {
+        compact = compact.replace(&format!("{operator} "), operator);
+    }
+    return compact;
+}
+
 /// A predicate term: `>=`, `<=`, `>`, `<`, `=`, tilde, caret, wildcard or an
 /// exact version.
 fn term_satisfied(term: &str, version: &[u64]) -> Option<bool>
@@ -206,110 +269,53 @@ fn prefix_matches(prefix: &[u64], version: &[u64]) -> bool
     return in_range(version, prefix, &upper);
 }
 
-fn in_range(version: &[u64], lower: &[u64], upper: &[u64]) -> bool
+pub(crate) fn compare_versions_text(left: &str, right: &str) -> Option<Ordering>
 {
-    let below_upper = compare_versions(version, upper) == Ordering::Less;
-    let at_or_above_lower = compare_versions(version, lower) != Ordering::Less;
-    return below_upper && at_or_above_lower;
+    let left = parse_version(normalize_release(left))?;
+    let right = parse_version(normalize_release(right))?;
+    return Some(compare_versions(&left, &right));
 }
 
-fn is_maven_range(expression: &str) -> bool
+/// Compare two release labels under a declared scheme. `None` means the pair
+/// cannot be ordered, so no update badge may be derived from it.
+pub(crate) fn compare_release_versions(
+    scheme: VersionScheme,
+    left: &str,
+    right: &str,
+) -> Option<Ordering>
 {
-    let first = expression.chars().next();
-    let last = expression.chars().next_back();
-    let opens = matches!(first, Some('[') | Some('('));
-    let closes = matches!(last, Some(']') | Some(')'));
-    return opens && closes;
-}
-
-/// `[1.20,1.21)`, `(1.20,)`, `[,1.21]`, `[1.20]`. An open bracket excludes
-/// its bound; an empty bound leaves that side unbounded.
-fn maven_range_satisfied(range: &str, version: &[u64]) -> Option<bool>
-{
-    if range.len() < RANGE_BRACKETS_BYTES
+    return match scheme
     {
-        return None;
-    }
-    let lower_inclusive = range.starts_with('[');
-    let upper_inclusive = range.ends_with(']');
-    let inner = &range[1..range.len() - 1];
-    let Some((lower, upper)) = inner.split_once(',') else
-    {
-        let bound = parse_version(inner.trim())?;
-        return Some(compare_versions(version, &bound) == Ordering::Equal);
+        VersionScheme::Numeric | VersionScheme::Calver => compare_versions_text(left, right),
+        VersionScheme::Semver => compare_semver(left, right),
+        VersionScheme::BuildId => Some(parse_build_id(left)?.cmp(&parse_build_id(right)?)),
+        VersionScheme::Unknown => {
+            if normalize_release(left).eq_ignore_ascii_case(normalize_release(right))
+            {
+                Some(Ordering::Equal)
+            }
+            else
+            {
+                None
+            }
+        }
     };
-    let lower = lower.trim();
-    let upper = upper.trim();
-    if !lower.is_empty()
-    {
-        let bound = parse_version(lower)?;
-        let ordering = compare_versions(version, &bound);
-        let below = ordering == Ordering::Less;
-        let excluded = ordering == Ordering::Equal && !lower_inclusive;
-        if below || excluded
-        {
-            return Some(false);
-        }
-    }
-    if !upper.is_empty()
-    {
-        let bound = parse_version(upper)?;
-        let ordering = compare_versions(version, &bound);
-        let above = ordering == Ordering::Greater;
-        let excluded = ordering == Ordering::Equal && !upper_inclusive;
-        if above || excluded
-        {
-            return Some(false);
-        }
-    }
-    return Some(true);
 }
 
-/// Join an operator to a bound written with a space (`>= 1.2`).
-fn compress_operator_spacing(expression: &str) -> String
+fn compare_semver(left: &str, right: &str) -> Option<Ordering>
 {
-    let mut compact = expression.split_whitespace().collect::<Vec<_>>().join(" ");
-    for operator in [">=", "<=", ">", "<", "^", "~", "="]
+    let left_parts = split_main_prerelease(normalize_release(left));
+    let right_parts = split_main_prerelease(normalize_release(right));
+    let left_main = parse_version(left_parts.main)?;
+    let right_main = parse_version(right_parts.main)?;
+    let main = compare_versions(&left_main, &right_main);
+    if main != Ordering::Equal
     {
-        compact = compact.replace(&format!("{operator} "), operator);
+        return Some(main);
     }
-    return compact;
-}
-
-/// A dotted numeric version. A leading `v` is ignored; anything else that is
-/// not a decimal component (a pre-release suffix, a branch name) is unknown.
-fn parse_version(text: &str) -> Option<Vec<u64>>
-{
-    let text = text.trim();
-    let text = text.strip_prefix('v').unwrap_or(text);
-    if text.is_empty()
-    {
-        return None;
-    }
-    let mut parts = Vec::new();
-    for part in text.split('.')
-    {
-        let digits = part.parse::<u64>().ok()?;
-        parts.push(digits);
-    }
-    return Some(parts);
-}
-
-/// Numeric comparison with missing components read as zero.
-fn compare_versions(left: &[u64], right: &[u64]) -> Ordering
-{
-    let length = left.len().max(right.len());
-    for index in 0..length
-    {
-        let left_part = left.get(index).copied().unwrap_or(0);
-        let right_part = right.get(index).copied().unwrap_or(0);
-        match left_part.cmp(&right_part)
-        {
-            Ordering::Equal => continue,
-            other => return other,
-        }
-    }
-    return Ordering::Equal;
+    return Some(
+        prerelease_rank(left_parts.prerelease)?.cmp(&prerelease_rank(right_parts.prerelease)?),
+    );
 }
 
 /// How a release version is compared. `Unknown` never claims one release is
@@ -332,33 +338,6 @@ pub(crate) enum VersionRelation
     Same,
     Older,
     Unknown,
-}
-
-/// Normalize a release label: trim, drop a leading `v`, and strip range
-/// brackets so `[1.2.3]` compares like `1.2.3`.
-fn normalize_release(text: &str) -> &str
-{
-    let trimmed = text.trim();
-    let trimmed = trimmed
-        .strip_prefix('v')
-        .or_else(|| trimmed.strip_prefix('V'))
-        .unwrap_or(trimmed);
-    return trimmed
-        .trim_matches(|character| matches!(character, '[' | ']' | '(' | ')'))
-        .trim();
-}
-
-pub(crate) fn compare_versions_text(left: &str, right: &str) -> Option<Ordering>
-{
-    let left = parse_version(normalize_release(left))?;
-    let right = parse_version(normalize_release(right))?;
-    return Some(compare_versions(&left, &right));
-}
-
-struct MainAndPrerelease<'a>
-{
-    main: &'a str,
-    prerelease: Option<&'a str>,
 }
 
 fn split_main_prerelease(text: &str) -> MainAndPrerelease<'_>
@@ -404,20 +383,10 @@ fn prerelease_rank(prerelease: Option<&str>) -> Option<u64>
     return None;
 }
 
-fn compare_semver(left: &str, right: &str) -> Option<Ordering>
+struct MainAndPrerelease<'a>
 {
-    let left_parts = split_main_prerelease(normalize_release(left));
-    let right_parts = split_main_prerelease(normalize_release(right));
-    let left_main = parse_version(left_parts.main)?;
-    let right_main = parse_version(right_parts.main)?;
-    let main = compare_versions(&left_main, &right_main);
-    if main != Ordering::Equal
-    {
-        return Some(main);
-    }
-    return Some(
-        prerelease_rank(left_parts.prerelease)?.cmp(&prerelease_rank(right_parts.prerelease)?),
-    );
+    main: &'a str,
+    prerelease: Option<&'a str>,
 }
 
 fn parse_build_id(text: &str) -> Option<u64>
@@ -433,28 +402,59 @@ fn parse_build_id(text: &str) -> Option<u64>
     return digits.parse::<u64>().ok();
 }
 
-/// Compare two release labels under a declared scheme. `None` means the pair
-/// cannot be ordered, so no update badge may be derived from it.
-pub(crate) fn compare_release_versions(
-    scheme: VersionScheme,
-    left: &str,
-    right: &str,
-) -> Option<Ordering>
+fn in_range(version: &[u64], lower: &[u64], upper: &[u64]) -> bool
 {
-    return match scheme
+    let below_upper = compare_versions(version, upper) == Ordering::Less;
+    let at_or_above_lower = compare_versions(version, lower) != Ordering::Less;
+    return below_upper && at_or_above_lower;
+}
+
+/// A dotted numeric version. A leading `v` is ignored; anything else that is
+/// not a decimal component (a pre-release suffix, a branch name) is unknown.
+fn parse_version(text: &str) -> Option<Vec<u64>>
+{
+    let text = text.trim();
+    let text = text.strip_prefix('v').unwrap_or(text);
+    if text.is_empty()
     {
-        VersionScheme::Numeric | VersionScheme::Calver => compare_versions_text(left, right),
-        VersionScheme::Semver => compare_semver(left, right),
-        VersionScheme::BuildId => Some(parse_build_id(left)?.cmp(&parse_build_id(right)?)),
-        VersionScheme::Unknown => {
-            if normalize_release(left).eq_ignore_ascii_case(normalize_release(right))
-            {
-                Some(Ordering::Equal)
-            }
-            else
-            {
-                None
-            }
+        return None;
+    }
+    let mut parts = Vec::new();
+    for part in text.split('.')
+    {
+        let digits = part.parse::<u64>().ok()?;
+        parts.push(digits);
+    }
+    return Some(parts);
+}
+
+/// Numeric comparison with missing components read as zero.
+fn compare_versions(left: &[u64], right: &[u64]) -> Ordering
+{
+    let length = left.len().max(right.len());
+    for index in 0..length
+    {
+        let left_part = left.get(index).copied().unwrap_or(0);
+        let right_part = right.get(index).copied().unwrap_or(0);
+        match left_part.cmp(&right_part)
+        {
+            Ordering::Equal => continue,
+            other => return other,
         }
-    };
+    }
+    return Ordering::Equal;
+}
+
+/// Normalize a release label: trim, drop a leading `v`, and strip range
+/// brackets so `[1.2.3]` compares like `1.2.3`.
+fn normalize_release(text: &str) -> &str
+{
+    let trimmed = text.trim();
+    let trimmed = trimmed
+        .strip_prefix('v')
+        .or_else(|| trimmed.strip_prefix('V'))
+        .unwrap_or(trimmed);
+    return trimmed
+        .trim_matches(|character| matches!(character, '[' | ']' | '(' | ')'))
+        .trim();
 }

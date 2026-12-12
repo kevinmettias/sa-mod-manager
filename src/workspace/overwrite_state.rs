@@ -32,15 +32,6 @@ pub(crate) struct ModOverwriteState
 
 const MAX_EXAMPLES: usize = 10;
 
-/// Record one example target, keeping the list bounded.
-fn push_example(examples: &mut Vec<String>, target: &str)
-{
-    if examples.len() < MAX_EXAMPLES
-    {
-        examples.push(target.to_string());
-    }
-}
-
 pub(crate) fn collect_overwrite_states(
     game_root: &Path,
     profile_name: &str,
@@ -105,6 +96,15 @@ pub(crate) fn collect_overwrite_states(
     return Ok(states);
 }
 
+/// Record one example target, keeping the list bounded.
+fn push_example(examples: &mut Vec<String>, target: &str)
+{
+    if examples.len() < MAX_EXAMPLES
+    {
+        examples.push(target.to_string());
+    }
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -112,6 +112,25 @@ mod tests
 
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
+
+    #[test]
+    fn later_mod_wins_and_the_other_is_fully_overridden()
+    {
+        let root = fixture();
+        let states = collect_overwrite_states(&root, "p").fixture("states");
+        let a = states.get("a").fixture("a");
+        let b = states.get("b").fixture("b");
+        assert_eq!(a.losses, 1);
+        assert!(a.overwritten);
+        assert!(a.full);
+        assert!(!a.overwrites_others);
+        assert_eq!(b.wins, 1);
+        assert!(b.overwrites_others);
+        assert!(!b.overwritten);
+        assert!(!b.both);
+        assert!(b.win_examples.iter().any(|target| target.contains("shared.dat")));
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 
     fn fixture() -> PathBuf
     {
@@ -163,24 +182,5 @@ mod tests
         profile.mods = entries;
         write_profile_json(&root, &profile).fixture("write profile");
         return root;
-    }
-
-    #[test]
-    fn later_mod_wins_and_the_other_is_fully_overridden()
-    {
-        let root = fixture();
-        let states = collect_overwrite_states(&root, "p").fixture("states");
-        let a = states.get("a").fixture("a");
-        let b = states.get("b").fixture("b");
-        assert_eq!(a.losses, 1);
-        assert!(a.overwritten);
-        assert!(a.full);
-        assert!(!a.overwrites_others);
-        assert_eq!(b.wins, 1);
-        assert!(b.overwrites_others);
-        assert!(!b.overwritten);
-        assert!(!b.both);
-        assert!(b.win_examples.iter().any(|target| target.contains("shared.dat")));
-        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

@@ -91,6 +91,103 @@ pub(crate) fn analyze_package_with_options(
 /// Depth cap for deep inspection; matches the extractor's nested-archive cap.
 const DEEP_INSPECT_MAX_DEPTH: usize = 3;
 
+fn package_kind_or_error(package: &Path) -> Result<PackageKind, AppError>
+{
+    // A later volume of a split archive cannot be read on its own; point at the
+    // first volume rather than failing with the extractor's raw error.
+    if let MultiVolumePart::Later(number) = multi_volume_part(package)
+    {
+        return Err(AppError::Usage(format!(
+            "`{}` is volume {number} of a multi-volume archive; import the first volume (…part1) and keep every part beside it",
+            package.display()
+        )));
+    }
+    if let Some(kind) = PackageKind::from_path(package)
+    {
+        return Ok(kind);
+    }
+    // A known external-tool container is a deliberate hand-off, not an unknown
+    // format: name the tool so the refusal is actionable.
+    let extension = package
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if let Some(container) = external_container(&extension)
+    {
+        return Err(AppError::Usage(format!(
+            "`{}` is a .{extension} package: {}; import it with {} on the game install instead",
+            package.display(),
+            container.guidance,
+            container.tool
+        )));
+    }
+    return Err(AppError::Usage(format!(
+        "unsupported package type; expected folder, .zip, .7z, .rar, or .wrap: {}",
+        package.display()
+    )));
+}
+
+/// A nested package being inspected and the extraction context it runs in.
+struct NestedPackage<'a>
+{
+    package: &'a Path,
+    entries: &'a [PackageEntry],
+    depth: usize,
+}
+
+struct Extraction<'a>
+{
+    work: &'a Path,
+    budget: &'a ExtractBudget,
+}
+
+fn package_entries(package: &Path) -> Result<Vec<PackageEntry>, AppError>
+{
+    if package.is_dir()
+    {
+        return list_folder_entries(package);
+    }
+    return list_archive_entries(package);
+}
+
+fn list_folder_entries(root: &Path) -> Result<Vec<PackageEntry>, AppError>
+{
+    let mut entries = Vec::new();
+    list_folder_entries_inner(root, root, &mut entries)?;
+    entries.sort_by(|left, right| left.path.cmp(&right.path));
+    return Ok(entries);
+}
+
+fn empty_package_report(
+    package: &Path,
+    game_root: &Path,
+    kind: PackageKind,
+    entries: Vec<PackageEntry>,
+) -> PackageReport
+{
+    return PackageReport {
+        package: package.to_path_buf(),
+        game_root: game_root.to_path_buf(),
+        kind,
+        entries,
+        readmes: Vec::new(),
+        readme_documents: Vec::new(),
+        readme_instructions: Vec::new(),
+        readme_insights: Vec::new(),
+        manifest_roots: Vec::new(),
+        component_paths: BTreeSet::new(),
+        install_candidates: Vec::new(),
+        option_groups: Vec::new(),
+        conditional_sources: Vec::new(),
+        context_hints: BTreeSet::new(),
+        risks: BTreeSet::new(),
+        manual_payloads: Vec::new(),
+        package_metadata: Vec::new(),
+        shape: None,
+        nested: Vec::new(),
+    };
+}
+
 fn collect_nested_archive_inspections(report: &mut PackageReport) -> Result<(), AppError>
 {
     let work = state_directory(&report.game_root)
@@ -118,20 +215,43 @@ fn collect_nested_archive_inspections(report: &mut PackageReport) -> Result<(), 
     return outcome;
 }
 
-/// A nested package being inspected and the extraction context it runs in.
-struct NestedPackage<'a>
-{
-    package: &'a Path,
-    entries: &'a [PackageEntry],
-    depth: usize,
-}
-
-struct Extraction<'a>
-{
-    work: &'a Path,
-    budget: &'a ExtractBudget,
-}
-
+/// Cap on how many entries we enumerate from one archive listing. Matches the
+/// extraction entry cap: a listing bigger than what we would ever extract is
+/// hostile, and building the entry vector unbounded would let it dictate memory.
+const MAX_LISTED_ENTRIES: usize = 500_000;
+/// How many readmes are parsed per package. Documents whose content declares
+/// installation come first (see `classify_entries`); the rest is a bounded
+/// sample, because parsing every option readme let their "copy Optionals -> ."
+/// prose collide with the real plan.
+const README_SAMPLE_LIMIT: usize = 12;
+const INJECTABLE_TABLE_MIN_NUMBERS: usize = 8;
+const LANGUAGE_PACK_MIN_HITS: usize = 2;
+const LANGUAGE_PACK_BASE_CONFIDENCE: f32 = 0.62;
+const LANGUAGE_PACK_HIT_CONFIDENCE: f32 = 0.06;
+const LANGUAGE_PACK_MAX_CONFIDENCE: f32 = 0.86;
+const SAVED_OVERRIDE_CONFIDENCE: f32 = 0.80;
+const EXPLICIT_CLEO_CONFIDENCE: f32 = 0.88;
+const CLEO_TEXT_CONFIDENCE: f32 = 0.74;
+const ROOT_HINT_CONFIDENCE: f32 = 0.66;
+const WRAP_HINT_CONFIDENCE: f32 = 0.62;
+const GTA3_IMG_CONFIDENCE: f32 = 0.82;
+const COPY_SCORE_BASE: f32 = 0.35;
+const COPY_SCORE_VERB_BONUS: f32 = 0.25;
+const COPY_SCORE_TARGET_BONUS: f32 = 0.25;
+const COPY_SCORE_SOURCE_BONUS: f32 = 0.12;
+const COPY_SCORE_CONTENT_BONUS: f32 = 0.06;
+const COPY_SCORE_CONTEXT_BONUS: f32 = 0.06;
+const COPY_SCORE_AMBIGUITY_PENALTY: f32 = 0.05;
+const COPY_SCORE_MAX: f32 = 0.97;
+const CONFIDENCE_PERCENT_SCALE: f32 = 100.0;
+const MAX_TARGET_PATH_DEPTH: usize = 3;
+const MIN_SOURCE_NAME_LEN: usize = 2;
+const SHORT_LINE_WORD_LIMIT: usize = 3;
+const MANIFEST_README_MAX_BYTES: usize = 64 * 1024;
+#[cfg(test)]
+const REVIEW_CONFIDENCE_ASSERTION: f32 = 0.85;
+const BASIC_COPY_PROPOSAL_CONFIDENCE: f32 = 0.78;
+const STRONG_COPY_PROPOSAL_CONFIDENCE: f32 = 0.90;
 fn inspect_nested_entries(
     nested: NestedPackage<'_>,
     extraction: Extraction<'_>,
@@ -192,96 +312,6 @@ fn inspect_nested_entries(
     return Ok(());
 }
 
-fn package_kind_or_error(package: &Path) -> Result<PackageKind, AppError>
-{
-    // A later volume of a split archive cannot be read on its own; point at the
-    // first volume rather than failing with the extractor's raw error.
-    if let MultiVolumePart::Later(number) = multi_volume_part(package)
-    {
-        return Err(AppError::Usage(format!(
-            "`{}` is volume {number} of a multi-volume archive; import the first volume (…part1) and keep every part beside it",
-            package.display()
-        )));
-    }
-    if let Some(kind) = PackageKind::from_path(package)
-    {
-        return Ok(kind);
-    }
-    // A known external-tool container is a deliberate hand-off, not an unknown
-    // format: name the tool so the refusal is actionable.
-    let extension = package
-        .extension()
-        .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
-    if let Some(container) = external_container(&extension)
-    {
-        return Err(AppError::Usage(format!(
-            "`{}` is a .{extension} package: {}; import it with {} on the game install instead",
-            package.display(),
-            container.guidance,
-            container.tool
-        )));
-    }
-    return Err(AppError::Usage(format!(
-        "unsupported package type; expected folder, .zip, .7z, .rar, or .wrap: {}",
-        package.display()
-    )));
-}
-
-fn package_entries(package: &Path) -> Result<Vec<PackageEntry>, AppError>
-{
-    if package.is_dir()
-    {
-        return list_folder_entries(package);
-    }
-    return list_archive_entries(package);
-}
-
-fn list_folder_entries(root: &Path) -> Result<Vec<PackageEntry>, AppError>
-{
-    let mut entries = Vec::new();
-    list_folder_entries_inner(root, root, &mut entries)?;
-    entries.sort_by(|left, right| left.path.cmp(&right.path));
-    return Ok(entries);
-}
-
-/// Cap on how many entries we enumerate from one archive listing. Matches the
-/// extraction entry cap: a listing bigger than what we would ever extract is
-/// hostile, and building the entry vector unbounded would let it dictate memory.
-const MAX_LISTED_ENTRIES: usize = 500_000;
-/// How many readmes are parsed per package. Documents whose content declares
-/// installation come first (see `classify_entries`); the rest is a bounded
-/// sample, because parsing every option readme let their "copy Optionals -> ."
-/// prose collide with the real plan.
-const README_SAMPLE_LIMIT: usize = 12;
-const INJECTABLE_TABLE_MIN_NUMBERS: usize = 8;
-const LANGUAGE_PACK_MIN_HITS: usize = 2;
-const LANGUAGE_PACK_BASE_CONFIDENCE: f32 = 0.62;
-const LANGUAGE_PACK_HIT_CONFIDENCE: f32 = 0.06;
-const LANGUAGE_PACK_MAX_CONFIDENCE: f32 = 0.86;
-const SAVED_OVERRIDE_CONFIDENCE: f32 = 0.80;
-const EXPLICIT_CLEO_CONFIDENCE: f32 = 0.88;
-const CLEO_TEXT_CONFIDENCE: f32 = 0.74;
-const ROOT_HINT_CONFIDENCE: f32 = 0.66;
-const WRAP_HINT_CONFIDENCE: f32 = 0.62;
-const GTA3_IMG_CONFIDENCE: f32 = 0.82;
-const COPY_SCORE_BASE: f32 = 0.35;
-const COPY_SCORE_VERB_BONUS: f32 = 0.25;
-const COPY_SCORE_TARGET_BONUS: f32 = 0.25;
-const COPY_SCORE_SOURCE_BONUS: f32 = 0.12;
-const COPY_SCORE_CONTENT_BONUS: f32 = 0.06;
-const COPY_SCORE_CONTEXT_BONUS: f32 = 0.06;
-const COPY_SCORE_AMBIGUITY_PENALTY: f32 = 0.05;
-const COPY_SCORE_MAX: f32 = 0.97;
-const CONFIDENCE_PERCENT_SCALE: f32 = 100.0;
-const MAX_TARGET_PATH_DEPTH: usize = 3;
-const MIN_SOURCE_NAME_LEN: usize = 2;
-const SHORT_LINE_WORD_LIMIT: usize = 3;
-const MANIFEST_README_MAX_BYTES: usize = 64 * 1024;
-#[cfg(test)]
-const REVIEW_CONFIDENCE_ASSERTION: f32 = 0.85;
-const BASIC_COPY_PROPOSAL_CONFIDENCE: f32 = 0.78;
-const STRONG_COPY_PROPOSAL_CONFIDENCE: f32 = 0.90;
 fn list_archive_entries(package: &Path) -> Result<Vec<PackageEntry>, AppError>
 {
     if let Some(entries) = list_archive_entries_native(package)?
@@ -419,35 +449,5 @@ fn strip_listing_key<'a>(line: &'a str, key: &str) -> Option<&'a str>
     else
     {
         None
-    };
-}
-
-fn empty_package_report(
-    package: &Path,
-    game_root: &Path,
-    kind: PackageKind,
-    entries: Vec<PackageEntry>,
-) -> PackageReport
-{
-    return PackageReport {
-        package: package.to_path_buf(),
-        game_root: game_root.to_path_buf(),
-        kind,
-        entries,
-        readmes: Vec::new(),
-        readme_documents: Vec::new(),
-        readme_instructions: Vec::new(),
-        readme_insights: Vec::new(),
-        manifest_roots: Vec::new(),
-        component_paths: BTreeSet::new(),
-        install_candidates: Vec::new(),
-        option_groups: Vec::new(),
-        conditional_sources: Vec::new(),
-        context_hints: BTreeSet::new(),
-        risks: BTreeSet::new(),
-        manual_payloads: Vec::new(),
-        package_metadata: Vec::new(),
-        shape: None,
-        nested: Vec::new(),
     };
 }

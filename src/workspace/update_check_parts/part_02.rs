@@ -200,13 +200,6 @@ struct UpdateIndexFile
     items: BTreeMap<String, UpdateCheckItem>,
 }
 
-fn cache_index_path(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root)
-        .join("update")
-        .join("index.json");
-}
-
 /// Summarize the last complete check in one file so the UI can load all badges
 /// with a single read. The per-mod cache files remain authoritative and are
 /// still written for incremental checks.
@@ -251,6 +244,37 @@ pub(crate) fn read_update_cache(
     return read_update_cache_from_files(game_root);
 }
 
+/// Installed providers this mod declares it requires, from its own `requires`
+/// list and package metadata. Used for the dependency-update badge.
+pub(crate) fn required_dependency_ids(
+    config: &ModConfigJson,
+) -> std::collections::BTreeSet<String>
+{
+    let mut ids = std::collections::BTreeSet::new();
+    for id in &config.requires
+    {
+        ids.insert(id.clone());
+    }
+    for metadata in &config.package_metadata
+    {
+        for dependency in &metadata.dependencies
+        {
+            if crate::parsing::declares_requirement(&metadata.format, dependency)
+            {
+                ids.insert(dependency.id.clone());
+            }
+        }
+    }
+    return ids;
+}
+
+fn cache_index_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("update")
+        .join("index.json");
+}
+
 fn read_update_cache_from_files(
     game_root: &Path,
 ) -> BTreeMap<String, UpdateCheckItem>
@@ -280,51 +304,10 @@ fn read_update_cache_from_files(
     return cache;
 }
 
-/// Installed providers this mod declares it requires, from its own `requires`
-/// list and package metadata. Used for the dependency-update badge.
-pub(crate) fn required_dependency_ids(
-    config: &ModConfigJson,
-) -> std::collections::BTreeSet<String>
-{
-    let mut ids = std::collections::BTreeSet::new();
-    for id in &config.requires
-    {
-        ids.insert(id.clone());
-    }
-    for metadata in &config.package_metadata
-    {
-        for dependency in &metadata.dependencies
-        {
-            if crate::parsing::declares_requirement(&metadata.format, dependency)
-            {
-                ids.insert(dependency.id.clone());
-            }
-        }
-    }
-    return ids;
-}
-
 #[cfg(test)]
 mod tests
 {
     use super::*;
-
-    fn fixture(config: &str) -> PathBuf
-    {
-        static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
-            std::sync::atomic::AtomicU64::new(0);
-        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-update-check-{}-{}-{}",
-            std::process::id(),
-            unix_now(),
-            unique
-        ));
-        let dir = state_directory(&root).join("mods").join("m");
-        std::fs::create_dir_all(&dir).fixture("create fixture");
-        std::fs::write(dir.join("mod.json"), config).fixture("write config");
-        return root;
-    }
 
     #[test]
     fn a_confirmed_manual_source_reports_an_update()
@@ -444,5 +427,22 @@ mod tests
         fs::write(&path, "{not json").fixture("break index");
         assert!(read_update_cache(&root).is_empty());
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn fixture(config: &str) -> PathBuf
+    {
+        static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-update-check-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let dir = state_directory(&root).join("mods").join("m");
+        std::fs::create_dir_all(&dir).fixture("create fixture");
+        std::fs::write(dir.join("mod.json"), config).fixture("write config");
+        return root;
     }
 }

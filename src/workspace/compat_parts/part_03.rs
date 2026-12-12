@@ -97,23 +97,6 @@ pub(crate) struct UndecidedConflict
     pub(crate) claims: Vec<String>,
 }
 
-/// Whether every losing provider's file is byte-identical to the winner's.
-/// Such a target is still a conflict for materialization (one copy lands), but
-/// there is no content to review or patch, so it is counted separately instead
-/// of being listed as a line-level difference.
-fn all_copies_are_identical(differences: &[ProviderDifference]) -> bool
-{
-    let mut losers = differences
-        .iter()
-        .filter(|difference| difference.role == "loser")
-        .peekable();
-    if losers.peek().is_none()
-    {
-        return false;
-    }
-    return losers.all(|difference| difference.comparison == "identical");
-}
-
 /// Line-level evidence behind every text/config conflict in one pass: the same
 /// per-provider comparison `explain --diff` prints for one target, run over
 /// the whole profile so a 160-file conflict list can be reviewed without 160
@@ -205,6 +188,23 @@ pub(crate) fn collect_conflict_differences(
     });
 }
 
+/// Whether every losing provider's file is byte-identical to the winner's.
+/// Such a target is still a conflict for materialization (one copy lands), but
+/// there is no content to review or patch, so it is counted separately instead
+/// of being listed as a line-level difference.
+fn all_copies_are_identical(differences: &[ProviderDifference]) -> bool
+{
+    let mut losers = differences
+        .iter()
+        .filter(|difference| difference.role == "loser")
+        .peekable();
+    if losers.peek().is_none()
+    {
+        return false;
+    }
+    return losers.all(|difference| difference.comparison == "identical");
+}
+
 /// Two enabled mods whose external-tool steps name the same package-relative
 /// path are alternatives in practice: applying both writes the same
 /// destination twice, and the manager cannot materialize either step, so it
@@ -264,6 +264,51 @@ fn priority_order_evidence(
     return Some(evidence);
 }
 
+fn oiv_payload_targets(package: &Path) -> OivPayloadTargets
+{
+    let Ok(summary) = inspect_oiv_package(package) else {
+        return OivPayloadTargets::Unreadable;
+    };
+    return OivPayloadTargets::Found(
+        summary
+            .targets
+            .iter()
+            .map(|target| oiv_target_label(&target.archive, &target.destination))
+            .collect(),
+    );
+}
+
+/// What an OpenIV payload yields for the step-target report.
+enum OivPayloadTargets
+{
+    Found(Vec<String>),
+    Unreadable,
+}
+
+/// Every bootstrap file provided by more than one enabled mod, keyed
+/// case-insensitively because Windows resolves both spellings to one file.
+pub(crate) fn collect_bootstrap_collisions(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<BootstrapCollision>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let mut per_mod: Vec<(String, Vec<String>)> = Vec::new();
+    for indexed in &mods
+    {
+        per_mod.push((indexed.id.clone(), indexed_bootstrap_targets(indexed)));
+    }
+    let mut collisions = bootstrap_collisions_from(&per_mod);
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    if let Ok(profile) = read_profile_json(&profile_path)
+    {
+        apply_bootstrap_choices(&mut collisions, &step_choices_from_profile(&profile));
+    }
+    return Ok(collisions);
+}
+
 /// The bootstrap file targets one indexed mod provides.
 fn indexed_bootstrap_targets(indexed: &crate::planning::IndexedMod) -> Vec<String>
 {
@@ -302,51 +347,6 @@ fn indexed_bootstrap_targets(indexed: &crate::planning::IndexedMod) -> Vec<Strin
         }
     }
     return targets;
-}
-
-/// What an OpenIV payload yields for the step-target report.
-enum OivPayloadTargets
-{
-    Found(Vec<String>),
-    Unreadable,
-}
-
-fn oiv_payload_targets(package: &Path) -> OivPayloadTargets
-{
-    let Ok(summary) = inspect_oiv_package(package) else {
-        return OivPayloadTargets::Unreadable;
-    };
-    return OivPayloadTargets::Found(
-        summary
-            .targets
-            .iter()
-            .map(|target| oiv_target_label(&target.archive, &target.destination))
-            .collect(),
-    );
-}
-
-/// Every bootstrap file provided by more than one enabled mod, keyed
-/// case-insensitively because Windows resolves both spellings to one file.
-pub(crate) fn collect_bootstrap_collisions(
-    game_root: &Path,
-    profile_name: &str,
-) -> Result<Vec<BootstrapCollision>, AppError>
-{
-    let mods = indexed_mods(game_root, profile_name)?;
-    let mut per_mod: Vec<(String, Vec<String>)> = Vec::new();
-    for indexed in &mods
-    {
-        per_mod.push((indexed.id.clone(), indexed_bootstrap_targets(indexed)));
-    }
-    let mut collisions = bootstrap_collisions_from(&per_mod);
-    let profile_path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    if let Ok(profile) = read_profile_json(&profile_path)
-    {
-        apply_bootstrap_choices(&mut collisions, &step_choices_from_profile(&profile));
-    }
-    return Ok(collisions);
 }
 
 fn bootstrap_target_path(target_root: &str, relative: &str) -> String

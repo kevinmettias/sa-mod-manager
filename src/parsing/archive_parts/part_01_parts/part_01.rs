@@ -94,68 +94,6 @@ fn extract_nested_archives(root: &Path, budget: &mut ExtractBudget) -> Result<()
     return Ok(());
 }
 
-/// `parent/name`, or `parent/name-2`, `-3`... when that is taken.
-fn unique_child(parent: &Path, name: &str) -> PathBuf
-{
-    let mut candidate = parent.join(name);
-    let mut suffix = FIRST_SUFFIX;
-    while candidate.exists()
-    {
-        candidate = parent.join(format!("{name}-{suffix}"));
-        suffix += 1;
-    }
-    return candidate;
-}
-
-/// Whether moving `from`'s tree into `into` would replace anything: a file
-/// meeting an existing entry, or a directory meeting an existing file.
-fn merge_would_overwrite(from: &Path, into: &Path) -> Result<bool, AppError>
-{
-    for entry in fs::read_dir(from)?
-    {
-        let entry = entry?;
-        let destination = into.join(entry.file_name());
-        if !destination.exists()
-        {
-            continue;
-        }
-        if entry.file_type()?.is_dir() && destination.is_dir()
-        {
-            if merge_would_overwrite(&entry.path(), &destination)?
-            {
-                return Ok(true);
-            }
-            continue;
-        }
-        return Ok(true);
-    }
-    return Ok(false);
-}
-
-/// Move `from`'s tree into `into` (checked first by [`merge_would_overwrite`])
-/// and remove the emptied `from`.
-fn merge_directory_into(from: &Path, into: &Path) -> Result<(), AppError>
-{
-    fs::create_dir_all(into)?;
-    for entry in fs::read_dir(from)?
-    {
-        let entry = entry?;
-        let source = entry.path();
-        let destination = into.join(entry.file_name());
-        if entry.file_type()?.is_dir() && destination.is_dir()
-        {
-            merge_directory_into(&source, &destination)?;
-        }
-        else
-        {
-            fs::rename(&source, &destination)
-                .with_context(|| format!("move {} to {}", source.display(), destination.display()))?;
-        }
-    }
-    fs::remove_dir(from).with_context(|| format!("remove {}", from.display()))?;
-    return Ok(());
-}
-
 fn find_inner_archives(root: &Path) -> Result<Vec<PathBuf>, AppError>
 {
     let mut archives = Vec::new();
@@ -170,6 +108,19 @@ fn find_inner_archives(root: &Path) -> Result<Vec<PathBuf>, AppError>
         }
     }
     return Ok(archives);
+}
+
+/// `parent/name`, or `parent/name-2`, `-3`... when that is taken.
+fn unique_child(parent: &Path, name: &str) -> PathBuf
+{
+    let mut candidate = parent.join(name);
+    let mut suffix = FIRST_SUFFIX;
+    while candidate.exists()
+    {
+        candidate = parent.join(format!("{name}-{suffix}"));
+        suffix += 1;
+    }
+    return candidate;
 }
 
 /// Whether a package entry path names an archive the manager can inspect.
@@ -294,28 +245,6 @@ pub(crate) fn list_archive_entries_native(
     return Ok(Some(entries));
 }
 
-/// Reject a listed archive entry whose path would extract outside the target —
-/// absolute, drive-qualified (`C:\…`), or containing a `..` component. This is
-/// the 7-Zip-path equivalent of the native backend's `enclosed_name()` guard.
-struct SevenZipListingTotals
-{
-    bytes: u64,
-    entries: usize,
-}
-
-fn zip_entry_error(package: &Path, err: &zip::result::ZipError) -> AppError
-{
-    let text = err.to_string();
-    if text.to_ascii_lowercase().contains("password")
-    {
-        return AppError::Tool(format!(
-            "{} contains an encrypted entry, which is not supported: {text}",
-            package.display()
-        ));
-    }
-    return AppError::Tool(format!("failed to read zip entry: {text}"));
-}
-
 pub(crate) fn read_package_text_file(
     package: &Path,
     entry_path: &str,
@@ -352,6 +281,15 @@ pub(crate) fn read_package_bytes_file(
     return read_external_archive_bytes_file(package, entry_path, max_bytes);
 }
 
+/// Reject a listed archive entry whose path would extract outside the target —
+/// absolute, drive-qualified (`C:\…`), or containing a `..` component. This is
+/// the 7-Zip-path equivalent of the native backend's `enclosed_name()` guard.
+struct SevenZipListingTotals
+{
+    bytes: u64,
+    entries: usize,
+}
+
 pub(crate) fn missing_7zip_error_for_package(package: &Path) -> AppError
 {
     return AppError::Tool(seven_zip_missing_message(&package.display().to_string()));
@@ -367,6 +305,21 @@ pub(crate) fn list_archive_failed_error_detail(package: &Path, stderr: &[u8]) ->
         package.display(),
         stderr_snippet(&String::from_utf8_lossy(stderr))
     ));
+}
+
+/// A compact, single-line tail of a tool's stderr for use in an error message:
+/// the last non-empty line, length-capped, so we keep the diagnostic without
+/// dumping a multi-line banner.
+fn stderr_snippet(text: &str) -> String
+{
+    return match text.lines().rev().find(|line| !line.trim().is_empty())
+    {
+        Some(line) => {
+            let capped: String = line.trim().chars().take(MAX_LINE_CHARS).collect();
+            format!(": {capped}")
+        }
+        None => String::new(),
+    };
 }
 
 pub(crate) fn copy_tree_contents(source: &Path, target: &Path) -> Result<(), AppError>
@@ -401,19 +354,66 @@ pub(crate) fn collect_files_recursive(root: &Path) -> Result<Vec<PathBuf>, AppEr
     return Ok(files);
 }
 
-/// A compact, single-line tail of a tool's stderr for use in an error message:
-/// the last non-empty line, length-capped, so we keep the diagnostic without
-/// dumping a multi-line banner.
-fn stderr_snippet(text: &str) -> String
+/// Whether moving `from`'s tree into `into` would replace anything: a file
+/// meeting an existing entry, or a directory meeting an existing file.
+fn merge_would_overwrite(from: &Path, into: &Path) -> Result<bool, AppError>
 {
-    return match text.lines().rev().find(|line| !line.trim().is_empty())
+    for entry in fs::read_dir(from)?
     {
-        Some(line) => {
-            let capped: String = line.trim().chars().take(MAX_LINE_CHARS).collect();
-            format!(": {capped}")
+        let entry = entry?;
+        let destination = into.join(entry.file_name());
+        if !destination.exists()
+        {
+            continue;
         }
-        None => String::new(),
-    };
+        if entry.file_type()?.is_dir() && destination.is_dir()
+        {
+            if merge_would_overwrite(&entry.path(), &destination)?
+            {
+                return Ok(true);
+            }
+            continue;
+        }
+        return Ok(true);
+    }
+    return Ok(false);
+}
+
+/// Move `from`'s tree into `into` (checked first by [`merge_would_overwrite`])
+/// and remove the emptied `from`.
+fn merge_directory_into(from: &Path, into: &Path) -> Result<(), AppError>
+{
+    fs::create_dir_all(into)?;
+    for entry in fs::read_dir(from)?
+    {
+        let entry = entry?;
+        let source = entry.path();
+        let destination = into.join(entry.file_name());
+        if entry.file_type()?.is_dir() && destination.is_dir()
+        {
+            merge_directory_into(&source, &destination)?;
+        }
+        else
+        {
+            fs::rename(&source, &destination)
+                .with_context(|| format!("move {} to {}", source.display(), destination.display()))?;
+        }
+    }
+    fs::remove_dir(from).with_context(|| format!("remove {}", from.display()))?;
+    return Ok(());
+}
+
+fn zip_entry_error(package: &Path, err: &zip::result::ZipError) -> AppError
+{
+    let text = err.to_string();
+    if text.to_ascii_lowercase().contains("password")
+    {
+        return AppError::Tool(format!(
+            "{} contains an encrypted entry, which is not supported: {text}",
+            package.display()
+        ));
+    }
+    return AppError::Tool(format!("failed to read zip entry: {text}"));
 }
 
 fn extract_archive_raw(

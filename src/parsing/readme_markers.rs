@@ -8,15 +8,6 @@ pub(crate) fn has_conflict_marker(line: &str) -> bool
     return mentions_conflict(line) && !is_conditional_conflict_advice(line);
 }
 
-fn mentions_conflict(line: &str) -> bool
-{
-    return line.contains("conflict")
-        || line.contains("incompatible")
-        || line.contains("not compatible")
-        || line.contains("do not use with")
-        || line.contains("dont use with");
-}
-
 /// Conditional advice about mods in general — "If any mod causes conflict with
 /// this one…", "If you find any bugs…" — is not a declaration that a named mod
 /// is incompatible. Storing it as a conflict entry lets preflight accuse an
@@ -41,4 +32,13 @@ pub(crate) fn is_conditional_conflict_advice(line: &str) -> bool
     .any(|phrase| line.contains(phrase));
     let mentions_conflict = mentions_conflict(line) || line.contains("bug");
     return unspecific_actor && mentions_conflict;
+}
+
+fn mentions_conflict(line: &str) -> bool
+{
+    return line.contains("conflict")
+        || line.contains("incompatible")
+        || line.contains("not compatible")
+        || line.contains("do not use with")
+        || line.contains("dont use with");
 }

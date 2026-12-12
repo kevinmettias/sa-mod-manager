@@ -225,47 +225,6 @@ pub(crate) fn require_authorized_import(
     return Ok((operation, preview));
 }
 
-fn profile_document_digest(
-    game_root: &Path,
-    profile_name: &str,
-) -> Result<String, AppError>
-{
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    return sha256_file(&path);
-}
-
-fn patch_plan_digest(
-    profile_digest: &str,
-    target: &str,
-    operations: &[serde_json::Value],
-) -> Result<String, AppError>
-{
-    let canonical = serde_json::json!({
-        "profile_digest": profile_digest,
-        "target": target,
-        "operations": operations,
-    });
-    let canonical = serde_json::to_string(&canonical)
-        .map_err(|err| AppError::Tool(format!("serialize patch digest: {err}")))?;
-    return Ok(sha256_bytes(canonical.as_bytes()));
-}
-
-fn validate_patch_operations(
-    target: &str,
-    operations: &[serde_json::Value],
-) -> Result<Vec<LinePatch>, AppError>
-{
-    let mut extra: BTreeMap<String, serde_json::Value> = BTreeMap::new();
-    extra.insert(
-        "patches".to_string(),
-        serde_json::json!({ target: operations }),
-    );
-    let mut parsed = parse_profile_patches(&extra)?;
-    return Ok(parsed.remove(target).unwrap_or_default());
-}
-
 /// Propose adding a validated set of line/key patches to one profile target.
 pub(crate) fn propose_patch_operation(
     game_root: &Path,
@@ -408,6 +367,47 @@ pub(crate) fn propose_patch_operation(
     operation.phases.push(phase_value_9);
     let path = write_operation(game_root, &operation)?.display().to_string();
     return Ok(OperationReport { operation, path });
+}
+
+fn validate_patch_operations(
+    target: &str,
+    operations: &[serde_json::Value],
+) -> Result<Vec<LinePatch>, AppError>
+{
+    let mut extra: BTreeMap<String, serde_json::Value> = BTreeMap::new();
+    extra.insert(
+        "patches".to_string(),
+        serde_json::json!({ target: operations }),
+    );
+    let mut parsed = parse_profile_patches(&extra)?;
+    return Ok(parsed.remove(target).unwrap_or_default());
+}
+
+fn profile_document_digest(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<String, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    return sha256_file(&path);
+}
+
+fn patch_plan_digest(
+    profile_digest: &str,
+    target: &str,
+    operations: &[serde_json::Value],
+) -> Result<String, AppError>
+{
+    let canonical = serde_json::json!({
+        "profile_digest": profile_digest,
+        "target": target,
+        "operations": operations,
+    });
+    let canonical = serde_json::to_string(&canonical)
+        .map_err(|err| AppError::Tool(format!("serialize patch digest: {err}")))?;
+    return Ok(sha256_bytes(canonical.as_bytes()));
 }
 
 /// Check that an operation authorizes this exact profile patch.

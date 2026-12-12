@@ -153,6 +153,13 @@ pub(crate) fn compose_package(
     return Ok(report);
 }
 
+/// The asset family of a target path, as the adapter defines it.
+fn target_family(adapter: GameAdapterId, target: &str) -> Option<&'static str>
+{
+    let extension = target.rsplit('.').next().unwrap_or("");
+    return adapter.asset_family(extension);
+}
+
 /// `<output>.compose.json`, beside the package folder.
 fn sibling_manifest_path(output: &Path) -> PathBuf
 {
@@ -184,13 +191,6 @@ fn provenance_readme(report: &ComposeReport) -> String
     }
     text.push_str(&format!("\nmanifest: {}\n", report.manifest));
     return text;
-}
-
-/// The asset family of a target path, as the adapter defines it.
-fn target_family(adapter: GameAdapterId, target: &str) -> Option<&'static str>
-{
-    let extension = target.rsplit('.').next().unwrap_or("");
-    return adapter.asset_family(extension);
 }
 
 /// A compose target as a relative path under the output package; absolute

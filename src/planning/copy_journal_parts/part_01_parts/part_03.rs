@@ -61,6 +61,15 @@ fn copy_and_hash(source: &Path, dest: &Path) -> Result<String, AppError>
     return Ok(format!("fnv64:{hash:016x}"));
 }
 
+/// A staging path alongside `dest` (same directory, hence same filesystem, so
+/// the follow-up rename stays atomic).
+fn temporary_sibling(dest: &Path) -> PathBuf
+{
+    let mut name = dest.as_os_str().to_os_string();
+    name.push(".sa-tmp");
+    return PathBuf::from(name);
+}
+
 fn stream_copy_to_temporary_file(source: &Path, temp: &Path) -> Result<u64, AppError>
 {
     let mut input = fs::File::open(source).with_context(|| format!("open {}", source.display()))?;
@@ -92,15 +101,6 @@ fn stream_copy_to_temporary_file(source: &Path, temp: &Path) -> Result<u64, AppE
         .sync_all()
         .with_context(|| format!("sync {}", temp.display()))?;
     return Ok(hash);
-}
-
-/// A staging path alongside `dest` (same directory, hence same filesystem, so
-/// the follow-up rename stays atomic).
-fn temporary_sibling(dest: &Path) -> PathBuf
-{
-    let mut name = dest.as_os_str().to_os_string();
-    name.push(".sa-tmp");
-    return PathBuf::from(name);
 }
 
 fn write_backup_line(

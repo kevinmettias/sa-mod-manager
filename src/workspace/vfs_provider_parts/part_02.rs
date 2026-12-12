@@ -82,14 +82,6 @@ pub(crate) mod api
         }
     }
 
-    fn wide(value: &OsStr) -> Vec<u16>
-    {
-        return value
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
-    }
-
     fn decode_error(buffer: &[u16]) -> String
     {
         let end = buffer
@@ -97,22 +89,6 @@ pub(crate) mod api
             .position(|unit| *unit == 0)
             .unwrap_or(buffer.len());
         return String::from_utf16_lossy(&buffer[..end]);
-    }
-
-    fn resolve(module: *mut c_void, name: &[u8]) -> Result<*const c_void, String>
-    {
-        // SAFETY: module is a live module handle owned by VfsProviderApi; name is a NUL-terminated export string from a static constant.
-        let procedure = unsafe { GetProcAddress(module, name.as_ptr()) };
-        if procedure.is_null()
-        {
-            let text = name
-                .iter()
-                .take_while(|byte| **byte != 0)
-                .map(|byte| *byte as char)
-                .collect::<String>();
-            return Err(format!("provider does not export {text}"));
-        }
-        return Ok(procedure);
     }
 
     pub(crate) fn open() -> Result<VfsProviderApi, AppError>
@@ -211,6 +187,30 @@ pub(crate) mod api
             }
         }
         return result;
+    }
+
+    fn wide(value: &OsStr) -> Vec<u16>
+    {
+        return value
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+    }
+
+    fn resolve(module: *mut c_void, name: &[u8]) -> Result<*const c_void, String>
+    {
+        // SAFETY: module is a live module handle owned by VfsProviderApi; name is a NUL-terminated export string from a static constant.
+        let procedure = unsafe { GetProcAddress(module, name.as_ptr()) };
+        if procedure.is_null()
+        {
+            let text = name
+                .iter()
+                .take_while(|byte| **byte != 0)
+                .map(|byte| *byte as char)
+                .collect::<String>();
+            return Err(format!("provider does not export {text}"));
+        }
+        return Ok(procedure);
     }
 
     impl VfsProviderApi

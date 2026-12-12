@@ -201,54 +201,6 @@ struct RecordPrune<'a>
     bytes: &'a mut u64,
 }
 
-fn prune_record_dir(
-    game_root: &Path,
-    prune: RecordPrune<'_>,
-) -> Result<(), AppError>
-{
-    let RecordPrune {
-        directory,
-        kind,
-        keep,
-        dry_run,
-        removed,
-        bytes,
-    } = prune;
-    let Ok(entries) = fs::read_dir(directory) else {
-        return Ok(());
-    };
-    let mut files: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file())
-        .collect();
-    if files.len() <= keep
-    {
-        return Ok(());
-    }
-    // Order by modification time, then by file name so equal timestamps keep a
-    // deterministic retention order.
-    files.sort_by_key(|path| {
-        (
-            fs::metadata(path)
-                .and_then(|metadata| metadata.modified())
-                .ok(),
-            path.file_name().map(|name| name.to_os_string()),
-        )
-    });
-    let remove_count = files.len() - keep;
-    for path in files.into_iter().take(remove_count)
-    {
-        *bytes += fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
-        if !dry_run
-        {
-            super::trash::move_paths_to_trash(game_root, kind, &[path])?;
-        }
-        *removed += 1;
-    }
-    return Ok(());
-}
-
 /// Keep the newest `keep` update plans and batches; older files go to trash.
 pub(crate) fn prune_records(
     game_root: &Path,
@@ -297,6 +249,54 @@ pub(crate) fn prune_records(
         },
     )?;
     return Ok((plans, batches, bytes));
+}
+
+fn prune_record_dir(
+    game_root: &Path,
+    prune: RecordPrune<'_>,
+) -> Result<(), AppError>
+{
+    let RecordPrune {
+        directory,
+        kind,
+        keep,
+        dry_run,
+        removed,
+        bytes,
+    } = prune;
+    let Ok(entries) = fs::read_dir(directory) else {
+        return Ok(());
+    };
+    let mut files: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file())
+        .collect();
+    if files.len() <= keep
+    {
+        return Ok(());
+    }
+    // Order by modification time, then by file name so equal timestamps keep a
+    // deterministic retention order.
+    files.sort_by_key(|path| {
+        (
+            fs::metadata(path)
+                .and_then(|metadata| metadata.modified())
+                .ok(),
+            path.file_name().map(|name| name.to_os_string()),
+        )
+    });
+    let remove_count = files.len() - keep;
+    for path in files.into_iter().take(remove_count)
+    {
+        *bytes += fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
+        if !dry_run
+        {
+            super::trash::move_paths_to_trash(game_root, kind, &[path])?;
+        }
+        *removed += 1;
+    }
+    return Ok(());
 }
 
 #[cfg(test)]

@@ -59,36 +59,6 @@ impl CrossKindCollision
     }
 }
 
-/// Apply recorded decisions to collisions; a choice naming a provider that no
-/// longer copies or writes the file is ignored here and reported as stale by
-/// `stale_step_choices`.
-/// The recorded decision for a target, canonicalized to the provider spelling;
-/// a choice naming a provider that no longer offers the file is ignored here
-/// and reported as stale by `stale_step_choices`.
-fn chosen_provider(
-    target: &str,
-    providers: &[String],
-    choices: &BTreeMap<String, String>,
-) -> Option<String>
-{
-    let chosen = choices.get(&target.to_ascii_lowercase())?;
-    return providers
-        .iter()
-        .find(|provider| provider.eq_ignore_ascii_case(chosen))
-        .cloned();
-}
-
-fn apply_cross_kind_choices(
-    collisions: &mut [CrossKindCollision],
-    choices: &BTreeMap<String, String>,
-)
-{
-    for collision in collisions
-    {
-        collision.chosen = chosen_provider(&collision.target, &collision.providers(), choices);
-    }
-}
-
 fn apply_bootstrap_choices(
     collisions: &mut [BootstrapCollision],
     choices: &BTreeMap<String, String>,
@@ -164,6 +134,17 @@ fn cross_kind_collisions_from(
     return collisions;
 }
 
+fn apply_cross_kind_choices(
+    collisions: &mut [CrossKindCollision],
+    choices: &BTreeMap<String, String>,
+)
+{
+    for collision in collisions
+    {
+        collision.chosen = chosen_provider(&collision.target, &collision.providers(), choices);
+    }
+}
+
 /// Every game file two enabled mods' external steps would write, read from the
 /// packages' own manifests (OpenIV `.oiv` today). Removal and save steps are
 /// excluded for the same reason they are excluded from path collisions.
@@ -193,6 +174,66 @@ pub(crate) fn collect_manual_step_inventory(
     );
 }
 
+/// Record which mod's package the user will apply for one shared target. The
+/// target must currently be shared and the mod must be one of its providers,
+/// so a typo cannot silently create a decision for nothing.
+pub(crate) fn set_step_choice(
+    game_root: &Path,
+    profile_name: &str,
+    target: &str,
+    mod_id: &str,
+) -> Result<ManualStepTarget, AppError>
+{
+    let report = collect_manual_step_targets(game_root, profile_name)?;
+    let target = target.trim();
+    if target.is_empty()
+    {
+        return Err(AppError::Usage(
+            "step choice needs an external-tool target, copy-vs-step file, or duplicated bootstrap file".to_string(),
+        ));
+    }
+    let resolved = match report
+        .targets
+        .into_iter()
+        .find(|shared| shared.target.eq_ignore_ascii_case(target))
+    {
+        Some(shared) => (shared.target, shared.providers),
+        None => resolve_non_step_choice_target(game_root, profile_name, target)?,
+    };
+    let Some(provider) = resolved
+        .1
+        .iter()
+        .find(|provider| provider.eq_ignore_ascii_case(mod_id.trim()))
+        .cloned()
+    else {
+        return Err(AppError::Usage(format!(
+            "`{mod_id}` does not copy or write `{}` (providers: {})",
+            resolved.0,
+            resolved.1.join(", ")
+        )));
+    };
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let entry = profile
+        .extra
+        .entry("step_choices".to_string())
+        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+    let Some(object) = entry.as_object_mut() else {
+        return Err(AppError::Usage(
+            "profile step_choices field is not an object".to_string(),
+        ));
+    };
+    object.insert(
+        resolved.0.clone(),
+        serde_json::Value::String(provider.clone()),
+    );
+    write_profile_json(game_root, &profile)?;
+    return Ok(ManualStepTarget {
+        target: resolved.0,
+        providers: resolved.1,
+        chosen: Some(provider),
+    });
+}
+
 /// Whether a step-target inventory keeps targets with a single provider.
 #[derive(Clone, Copy)]
 enum SingleProviderFilter
@@ -207,6 +248,107 @@ impl SingleProviderFilter
     {
         return matches!(self, SingleProviderFilter::Include);
     }
+}
+
+/// Resolve a decision target that is not a shared external-tool step: a
+/// copy-vs-step file (providers are copies plus the step's mod) or a duplicated
+/// runtime/bootstrap file (providers are the mods that ship it).
+fn resolve_non_step_choice_target(
+    game_root: &Path,
+    profile_name: &str,
+    target: &str,
+) -> Result<(String, Vec<String>), AppError>
+{
+    let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
+    if let Some(collision) = cross_kind
+        .into_iter()
+        .find(|collision| collision.target.eq_ignore_ascii_case(target))
+    {
+        let providers = collision.providers();
+        return Ok((collision.target, providers));
+    }
+    let bootstrap = collect_bootstrap_collisions(game_root, profile_name)?;
+    let Some(collision) = bootstrap
+        .into_iter()
+        .find(|collision| collision.target.eq_ignore_ascii_case(target))
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "`{target}` is not a shared external-tool target, copy-vs-step file, or duplicated bootstrap file in profile {profile_name}"
+        )));
+    };
+    return Ok((collision.target, collision.providers));
+}
+
+/// Forget the decision for one target (matched case-insensitively), returning
+/// the target text that was removed.
+pub(crate) fn clear_step_choice(
+    game_root: &Path,
+    profile_name: &str,
+    target: &str,
+) -> Result<String, AppError>
+{
+    let target = target.trim();
+    if target.is_empty()
+    {
+        return Err(AppError::Usage(
+            "step choice needs an archive::destination target".to_string(),
+        ));
+    }
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let Some(object) = profile
+        .extra
+        .get_mut("step_choices")
+        .and_then(serde_json::Value::as_object_mut)
+    else {
+        return Err(AppError::Usage(format!(
+            "profile {profile_name} has no step choices"
+        )));
+    };
+    let stored = object
+        .keys()
+        .find(|stored| stored.eq_ignore_ascii_case(target))
+        .cloned();
+    let Some(stored) = stored else {
+        return Err(AppError::Usage(format!(
+            "no step choice for `{target}` in profile {profile_name}"
+        )));
+    };
+    object.remove(&stored);
+    // Clearing the last decision removes the field entirely, so a profile the
+    // user never annotated round-trips byte-identically.
+    let empty = profile
+        .extra
+        .get("step_choices")
+        .and_then(serde_json::Value::as_object)
+        .map(|object| object.is_empty())
+        .unwrap_or(false);
+    if empty
+    {
+        profile.extra.remove("step_choices");
+    }
+    write_profile_json(game_root, &profile)?;
+    return Ok(stored);
+}
+
+
+/// Apply recorded decisions to collisions; a choice naming a provider that no
+/// longer copies or writes the file is ignored here and reported as stale by
+/// `stale_step_choices`.
+/// The recorded decision for a target, canonicalized to the provider spelling;
+/// a choice naming a provider that no longer offers the file is ignored here
+/// and reported as stale by `stale_step_choices`.
+fn chosen_provider(
+    target: &str,
+    providers: &[String],
+    choices: &BTreeMap<String, String>,
+) -> Option<String>
+{
+    let chosen = choices.get(&target.to_ascii_lowercase())?;
+    return providers
+        .iter()
+        .find(|provider| provider.eq_ignore_ascii_case(chosen))
+        .cloned();
 }
 
 fn collect_step_targets(
@@ -291,7 +433,6 @@ fn manual_step_targets_from(
     return shared;
 }
 
-
 /// The profile's per-target decisions for shared external-tool steps:
 /// `archive::destination` → mod id whose package should be applied. The
 /// manager never applies the steps itself; the map records the user's choice
@@ -314,145 +455,4 @@ fn step_choices_from_profile(profile: &ProfileJson) -> BTreeMap<String, String>
                 .collect()
         })
         .unwrap_or_default();
-}
-
-/// Record which mod's package the user will apply for one shared target. The
-/// target must currently be shared and the mod must be one of its providers,
-/// so a typo cannot silently create a decision for nothing.
-pub(crate) fn set_step_choice(
-    game_root: &Path,
-    profile_name: &str,
-    target: &str,
-    mod_id: &str,
-) -> Result<ManualStepTarget, AppError>
-{
-    let report = collect_manual_step_targets(game_root, profile_name)?;
-    let target = target.trim();
-    if target.is_empty()
-    {
-        return Err(AppError::Usage(
-            "step choice needs an external-tool target, copy-vs-step file, or duplicated bootstrap file".to_string(),
-        ));
-    }
-    let resolved = match report
-        .targets
-        .into_iter()
-        .find(|shared| shared.target.eq_ignore_ascii_case(target))
-    {
-        Some(shared) => (shared.target, shared.providers),
-        None => resolve_non_step_choice_target(game_root, profile_name, target)?,
-    };
-    let Some(provider) = resolved
-        .1
-        .iter()
-        .find(|provider| provider.eq_ignore_ascii_case(mod_id.trim()))
-        .cloned()
-    else {
-        return Err(AppError::Usage(format!(
-            "`{mod_id}` does not copy or write `{}` (providers: {})",
-            resolved.0,
-            resolved.1.join(", ")
-        )));
-    };
-    let mut profile = load_profile_for_edit(game_root, profile_name)?;
-    let entry = profile
-        .extra
-        .entry("step_choices".to_string())
-        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
-    let Some(object) = entry.as_object_mut() else {
-        return Err(AppError::Usage(
-            "profile step_choices field is not an object".to_string(),
-        ));
-    };
-    object.insert(
-        resolved.0.clone(),
-        serde_json::Value::String(provider.clone()),
-    );
-    write_profile_json(game_root, &profile)?;
-    return Ok(ManualStepTarget {
-        target: resolved.0,
-        providers: resolved.1,
-        chosen: Some(provider),
-    });
-}
-
-/// Resolve a decision target that is not a shared external-tool step: a
-/// copy-vs-step file (providers are copies plus the step's mod) or a duplicated
-/// runtime/bootstrap file (providers are the mods that ship it).
-fn resolve_non_step_choice_target(
-    game_root: &Path,
-    profile_name: &str,
-    target: &str,
-) -> Result<(String, Vec<String>), AppError>
-{
-    let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
-    if let Some(collision) = cross_kind
-        .into_iter()
-        .find(|collision| collision.target.eq_ignore_ascii_case(target))
-    {
-        let providers = collision.providers();
-        return Ok((collision.target, providers));
-    }
-    let bootstrap = collect_bootstrap_collisions(game_root, profile_name)?;
-    let Some(collision) = bootstrap
-        .into_iter()
-        .find(|collision| collision.target.eq_ignore_ascii_case(target))
-    else
-    {
-        return Err(AppError::Usage(format!(
-            "`{target}` is not a shared external-tool target, copy-vs-step file, or duplicated bootstrap file in profile {profile_name}"
-        )));
-    };
-    return Ok((collision.target, collision.providers));
-}
-
-/// Forget the decision for one target (matched case-insensitively), returning
-/// the target text that was removed.
-pub(crate) fn clear_step_choice(
-    game_root: &Path,
-    profile_name: &str,
-    target: &str,
-) -> Result<String, AppError>
-{
-    let target = target.trim();
-    if target.is_empty()
-    {
-        return Err(AppError::Usage(
-            "step choice needs an archive::destination target".to_string(),
-        ));
-    }
-    let mut profile = load_profile_for_edit(game_root, profile_name)?;
-    let Some(object) = profile
-        .extra
-        .get_mut("step_choices")
-        .and_then(serde_json::Value::as_object_mut)
-    else {
-        return Err(AppError::Usage(format!(
-            "profile {profile_name} has no step choices"
-        )));
-    };
-    let stored = object
-        .keys()
-        .find(|stored| stored.eq_ignore_ascii_case(target))
-        .cloned();
-    let Some(stored) = stored else {
-        return Err(AppError::Usage(format!(
-            "no step choice for `{target}` in profile {profile_name}"
-        )));
-    };
-    object.remove(&stored);
-    // Clearing the last decision removes the field entirely, so a profile the
-    // user never annotated round-trips byte-identically.
-    let empty = profile
-        .extra
-        .get("step_choices")
-        .and_then(serde_json::Value::as_object)
-        .map(|object| object.is_empty())
-        .unwrap_or(false);
-    if empty
-    {
-        profile.extra.remove("step_choices");
-    }
-    write_profile_json(game_root, &profile)?;
-    return Ok(stored);
 }

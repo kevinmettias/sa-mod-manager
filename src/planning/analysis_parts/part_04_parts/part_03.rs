@@ -298,6 +298,71 @@ fn mark_plugin_config_siblings(
     }
 }
 
+/// Whether a CLEO script in this config's folder shares the given stem (or
+/// any CLEO script when `stem` is None).
+fn cleo_script_beside(entries: &[PackageEntry], file_lower: &str, stem: Option<&str>) -> bool
+{
+    let Some((folder, _)) = file_lower.rsplit_once('/') else
+    {
+        return false;
+    };
+    return entries.iter().filter(|entry| !entry.is_dir).any(|entry| {
+        let path = normalize_path(&entry.path).to_ascii_lowercase();
+        return path.rsplit_once('/').is_some_and(|(other, name)| {
+            other == folder
+                && has_cleo_script_extension(name)
+                && stem.is_none_or(|stem| plugin_stem(name) == Some(stem))
+        });
+    });
+}
+
+/// Remove a config file from a coarse folder candidate so it can be placed
+/// beside its CLEO script. Returns false when no coarse root owns it or it
+/// already sits under its own parent.
+fn detach_config_from_coarse(
+    roots: &mut BTreeMap<String, InstallCandidate>,
+    file_lower: &str,
+    size: u64,
+) -> bool
+{
+    let Some((parent, _)) = file_lower.rsplit_once('/') else
+    {
+        return false;
+    };
+    for candidate in roots.values_mut()
+    {
+        let owns = candidate
+            .file_paths
+            .iter()
+            .any(|file| normalize_path(file).to_ascii_lowercase() == file_lower);
+        if !owns || candidate.source_root.eq_ignore_ascii_case(parent)
+        {
+            continue;
+        }
+        candidate
+            .file_paths
+            .retain(|file| normalize_path(file).to_ascii_lowercase() != file_lower);
+        candidate.file_count = candidate.file_count.saturating_sub(1);
+        candidate.total_bytes = candidate.total_bytes.saturating_sub(size);
+        return true;
+    }
+    return false;
+}
+
+/// The destination strategy an existing candidate already uses for a source
+/// folder. A config discovered later in that folder joins the folder's plan
+/// instead of creating a second root that the planner then has to absorb.
+fn matching_candidate_strategy(
+    roots: &BTreeMap<String, InstallCandidate>,
+    source: &str,
+) -> Option<String>
+{
+    return roots
+        .values()
+        .find(|candidate| candidate.source_root == source)
+        .map(|candidate| candidate.target_strategy.clone());
+}
+
 /// A package that ships the Mod Loader runtime itself (`modloader.asi` beside
 /// `modloader/.data`) is a runtime distribution, not a mod: the tree holds the
 /// loader's own plugins and config templates, read from the game's `modloader/`
@@ -350,69 +415,15 @@ fn mark_loader_distribution(
     );
 }
 
-/// Remove a config file from a coarse folder candidate so it can be placed
-/// beside its CLEO script. Returns false when no coarse root owns it or it
-/// already sits under its own parent.
-fn detach_config_from_coarse(
-    roots: &mut BTreeMap<String, InstallCandidate>,
-    file_lower: &str,
-    size: u64,
-) -> bool
+fn has_line_token(needle: LineNeedle<'_>) -> bool
 {
-    let Some((parent, _)) = file_lower.rsplit_once('/') else
-    {
-        return false;
-    };
-    for candidate in roots.values_mut()
-    {
-        let owns = candidate
-            .file_paths
-            .iter()
-            .any(|file| normalize_path(file).to_ascii_lowercase() == file_lower);
-        if !owns || candidate.source_root.eq_ignore_ascii_case(parent)
-        {
-            continue;
-        }
-        candidate
-            .file_paths
-            .retain(|file| normalize_path(file).to_ascii_lowercase() != file_lower);
-        candidate.file_count = candidate.file_count.saturating_sub(1);
-        candidate.total_bytes = candidate.total_bytes.saturating_sub(size);
-        return true;
-    }
-    return false;
-}
-
-/// Whether a CLEO script in this config's folder shares the given stem (or
-/// any CLEO script when `stem` is None).
-fn cleo_script_beside(entries: &[PackageEntry], file_lower: &str, stem: Option<&str>) -> bool
-{
-    let Some((folder, _)) = file_lower.rsplit_once('/') else
-    {
-        return false;
-    };
-    return entries.iter().filter(|entry| !entry.is_dir).any(|entry| {
-        let path = normalize_path(&entry.path).to_ascii_lowercase();
-        return path.rsplit_once('/').is_some_and(|(other, name)| {
-            other == folder
-                && has_cleo_script_extension(name)
-                && stem.is_none_or(|stem| plugin_stem(name) == Some(stem))
-        });
-    });
-}
-
-/// The destination strategy an existing candidate already uses for a source
-/// folder. A config discovered later in that folder joins the folder's plan
-/// instead of creating a second root that the planner then has to absorb.
-fn matching_candidate_strategy(
-    roots: &BTreeMap<String, InstallCandidate>,
-    source: &str,
-) -> Option<String>
-{
-    return roots
-        .values()
-        .find(|candidate| candidate.source_root == source)
-        .map(|candidate| candidate.target_strategy.clone());
+    let line = needle.line;
+    let token = needle.needle;
+    return line
+        .split_whitespace()
+        .map(trim_name_edges)
+        .any(|part| part == token)
+        || line.contains(&format!(" {token} "));
 }
 
 fn merge_install_candidate(
@@ -438,15 +449,4 @@ fn merge_install_candidate(
             existing.file_paths.extend(candidate.file_paths.iter().cloned());
         })
         .or_insert(candidate);
-}
-
-fn has_line_token(needle: LineNeedle<'_>) -> bool
-{
-    let line = needle.line;
-    let token = needle.needle;
-    return line
-        .split_whitespace()
-        .map(trim_name_edges)
-        .any(|part| part == token)
-        || line.contains(&format!(" {token} "));
 }

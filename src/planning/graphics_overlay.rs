@@ -23,11 +23,6 @@ pub(crate) fn is_graphics_overlay_file(name: &str) -> bool
     return matches!(extension, "fx" | "fxh" | "bmp" | "png" | "tga" | "ini");
 }
 
-fn appears_once(counts: &BTreeMap<String, usize>, name: &str) -> bool
-{
-    return counts.get(name).copied().unwrap_or(0) == 1;
-}
-
 /// Route each unique ENB/ReShade engine file to the game root. Only a file
 /// name that appears once in the package is routed: duplicated copies are
 /// variant packs whose choice belongs to the option system, and leaving them
@@ -82,12 +77,9 @@ pub(crate) fn mark_graphics_overlay_root_files(
     }
 }
 
-/// A shader file anywhere in the package, or a root-level `Shaders`/`Textures`
-/// pair, marks a ReShade shader distribution.
-fn is_shader_file(path: &str) -> bool
+fn appears_once(counts: &BTreeMap<String, usize>, name: &str) -> bool
 {
-    let lower = path.to_ascii_lowercase();
-    return lower.ends_with(".fx") || lower.ends_with(".fxh");
+    return counts.get(name).copied().unwrap_or(0) == 1;
 }
 
 /// ReShade looks for shaders under `reshade-shaders/Shaders` and
@@ -152,6 +144,14 @@ pub(crate) fn reshade_shader_operations(
         });
     }
     return operations;
+}
+
+/// A shader file anywhere in the package, or a root-level `Shaders`/`Textures`
+/// pair, marks a ReShade shader distribution.
+fn is_shader_file(path: &str) -> bool
+{
+    let lower = path.to_ascii_lowercase();
+    return lower.ends_with(".fx") || lower.ends_with(".fxh");
 }
 
 #[cfg(test)]

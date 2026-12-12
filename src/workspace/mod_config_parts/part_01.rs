@@ -104,21 +104,51 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     return Ok(());
 }
 
-/// Merge human-owned fields into the generated config and serialize it.
-fn merged_config_text(
-    existing: &serde_json::Value,
-    generated: serde_json::Value,
-    refresh_roots: RootRefresh,
-) -> Result<String, AppError>
+fn write_mod_config_header(
+    file: &mut Vec<u8>,
+    report: &PackageReport,
+    plan: &InstallPlan,
+    source_root: Option<&Path>,
+) -> Result<(), AppError>
 {
-    let merging = merge_mod_config(existing, generated, refresh_roots);
-    let merged = merging.value;
-    for note in &merging.notes
+    writeln!(file, "{{")?;
+    writeln!(file, "  \"version\": 1,")?;
+    writeln!(file, "  \"id\": \"{}\",", json_escape(&plan.package_id))?;
+    writeln!(
+        file,
+        "  \"name\": \"{}\",",
+        json_escape(&plan.package_id.replace('_', " "))
+    )?;
+    writeln!(
+        file,
+        "  \"package\": \"{}\",",
+        json_escape(&report.package.display().to_string())
+    )?;
+    if let Some(source_root) = source_root
     {
-        crate::progressln!("preserved: {note}");
+        writeln!(
+            file,
+            "  \"source_root\": \"{}\",",
+            json_escape(&source_root.display().to_string())
+        )?;
     }
-    return serde_json::to_string_pretty(&merged)
-        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")));
+    writeln!(file, "  \"enabled\": true,")?;
+    writeln!(file, "  \"default_load_order\": 100,")?;
+    if let Some(shape) = report.shape
+    {
+        writeln!(file, "  \"shape\": \"{}\",", shape.as_str())?;
+        writeln!(
+            file,
+            "  \"review\": \"{}\",",
+            if shape.needs_review() {
+                "needs-review"
+            } else {
+                "auto"
+            }
+        )?;
+    }
+    writeln!(file, "  \"install_roots\": [")?;
+    return Ok(());
 }
 
 /// Fields a human owns after import: re-importing a newer package must not
@@ -150,6 +180,36 @@ struct RootMergeContext<'a>
     planner_snapshot: Option<&'a serde_json::Value>,
     refresh_roots: bool,
     notes: &'a mut Vec<String>,
+}
+
+/// Merge human-owned fields into the generated config and serialize it.
+fn merged_config_text(
+    existing: &serde_json::Value,
+    generated: serde_json::Value,
+    refresh_roots: RootRefresh,
+) -> Result<String, AppError>
+{
+    let merging = merge_mod_config(existing, generated, refresh_roots);
+    let merged = merging.value;
+    for note in &merging.notes
+    {
+        crate::progressln!("preserved: {note}");
+    }
+    return serde_json::to_string_pretty(&merged)
+        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")));
+}
+
+/// The mod.json a version rollback writes: the captured version's
+/// package-derived fields (roots, options, release version) with the user's
+/// current decisions (review, update source, enabled, requires...) kept, as
+/// an import of that version would keep them. Roots are refreshed from the
+/// captured copy because they describe the captured source.
+pub(crate) fn merge_restored_mod_config(
+    current: &serde_json::Value,
+    captured: serde_json::Value,
+) -> serde_json::Value
+{
+    return merge_mod_config(current, captured, RootRefresh::Refresh).value;
 }
 
 fn merge_root_field(
@@ -188,6 +248,12 @@ fn merge_root_field(
     }
 }
 
+struct MergedModConfig
+{
+    value: serde_json::Value,
+    notes: Vec<String>,
+}
+
 fn root_map(
     roots: Option<&serde_json::Value>,
 ) -> BTreeMap<String, &serde_json::Value>
@@ -205,25 +271,6 @@ fn root_map(
                 .collect()
         })
         .unwrap_or_default();
-}
-
-/// The mod.json a version rollback writes: the captured version's
-/// package-derived fields (roots, options, release version) with the user's
-/// current decisions (review, update source, enabled, requires...) kept, as
-/// an import of that version would keep them. Roots are refreshed from the
-/// captured copy because they describe the captured source.
-pub(crate) fn merge_restored_mod_config(
-    current: &serde_json::Value,
-    captured: serde_json::Value,
-) -> serde_json::Value
-{
-    return merge_mod_config(current, captured, RootRefresh::Refresh).value;
-}
-
-struct MergedModConfig
-{
-    value: serde_json::Value,
-    notes: Vec<String>,
 }
 
 fn merge_mod_config(
@@ -381,51 +428,4 @@ fn merge_mod_config(
         }
     }
     return MergedModConfig { value: serde_json::Value::Object(merged), notes };
-}
-
-fn write_mod_config_header(
-    file: &mut Vec<u8>,
-    report: &PackageReport,
-    plan: &InstallPlan,
-    source_root: Option<&Path>,
-) -> Result<(), AppError>
-{
-    writeln!(file, "{{")?;
-    writeln!(file, "  \"version\": 1,")?;
-    writeln!(file, "  \"id\": \"{}\",", json_escape(&plan.package_id))?;
-    writeln!(
-        file,
-        "  \"name\": \"{}\",",
-        json_escape(&plan.package_id.replace('_', " "))
-    )?;
-    writeln!(
-        file,
-        "  \"package\": \"{}\",",
-        json_escape(&report.package.display().to_string())
-    )?;
-    if let Some(source_root) = source_root
-    {
-        writeln!(
-            file,
-            "  \"source_root\": \"{}\",",
-            json_escape(&source_root.display().to_string())
-        )?;
-    }
-    writeln!(file, "  \"enabled\": true,")?;
-    writeln!(file, "  \"default_load_order\": 100,")?;
-    if let Some(shape) = report.shape
-    {
-        writeln!(file, "  \"shape\": \"{}\",", shape.as_str())?;
-        writeln!(
-            file,
-            "  \"review\": \"{}\",",
-            if shape.needs_review() {
-                "needs-review"
-            } else {
-                "auto"
-            }
-        )?;
-    }
-    writeln!(file, "  \"install_roots\": [")?;
-    return Ok(());
 }

@@ -50,14 +50,6 @@ pub(crate) fn export_loot_userlist(
     });
 }
 
-fn is_exportable_loot_edge(constraint: &ConstraintReport) -> bool
-{
-    return constraint.source != "loot"
-        && !constraint.before.is_empty()
-        && !constraint.after.is_empty()
-        && constraint.before != constraint.after;
-}
-
 /// A LOOT userlist with one `plugins:` entry per rule subject. Single-quoted
 /// scalars keep plugin names with spaces or colons unambiguous; a quote inside
 /// a name is doubled, the YAML single-quoted escape.
@@ -93,23 +85,18 @@ fn yaml_single_quoted(value: &str) -> String
     return format!("'{}'", value.replace('\'', "''"));
 }
 
+fn is_exportable_loot_edge(constraint: &ConstraintReport) -> bool
+{
+    return constraint.source != "loot"
+        && !constraint.before.is_empty()
+        && !constraint.after.is_empty()
+        && constraint.before != constraint.after;
+}
+
 #[cfg(test)]
 mod loot_export_tests
 {
     use super::*;
-
-    fn edge(before: &str, after: &str, source: &str) -> ConstraintReport
-    {
-        return ConstraintReport {
-            id: format!("{before}->{after}"),
-            before: before.to_string(),
-            after: after.to_string(),
-            source: source.to_string(),
-            reason: String::new(),
-            evidence: String::new(),
-            status: "applied".to_string(),
-        };
-    }
 
     #[test]
     fn loot_userlist_renders_after_edges_and_skips_imported_rules()
@@ -135,5 +122,18 @@ mod loot_export_tests
         let document = render_loot_userlist(&constraints);
         assert!(document.contains("'Bob''s Mod: HD'"));
         assert!(document.contains("      - 'Other Mod'"));
+    }
+
+    fn edge(before: &str, after: &str, source: &str) -> ConstraintReport
+    {
+        return ConstraintReport {
+            id: format!("{before}->{after}"),
+            before: before.to_string(),
+            after: after.to_string(),
+            source: source.to_string(),
+            reason: String::new(),
+            evidence: String::new(),
+            status: "applied".to_string(),
+        };
     }
 }

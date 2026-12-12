@@ -128,23 +128,7 @@ struct SourceStatsIndex
 
 impl SourceStatsIndex
 {
-    fn new(report: &PackageReport) -> Self
-    {
-        let mut entries: Vec<(String, u64)> = report
-            .entries
-            .iter()
-            .filter(|entry| !entry.is_dir)
-            .map(|entry| (normalize_path(&entry.path), entry.size))
-            .collect();
-        entries.sort_by(|left, right| left.0.cmp(&right.0));
-        let total = SourceStats {
-            file_count: entries.len(),
-            total_bytes: entries.iter().map(|(_, size)| size).sum(),
-        };
-        return Self { entries, total };
-    }
-
-    /// Every file under `source`, relative to it, for overlay detection.
+        /// Every file under `source`, relative to it, for overlay detection.
     fn relative_paths(&self, source: &str) -> BTreeSet<String>
     {
         let source = normalize_path(source);
@@ -163,6 +147,22 @@ impl SourceStatsIndex
             .filter(|relative| !relative.is_empty() && !is_documentation_file_name(relative))
             .map(str::to_string)
             .collect();
+    }
+
+fn new(report: &PackageReport) -> Self
+    {
+        let mut entries: Vec<(String, u64)> = report
+            .entries
+            .iter()
+            .filter(|entry| !entry.is_dir)
+            .map(|entry| (normalize_path(&entry.path), entry.size))
+            .collect();
+        entries.sort_by(|left, right| left.0.cmp(&right.0));
+        let total = SourceStats {
+            file_count: entries.len(),
+            total_bytes: entries.iter().map(|(_, size)| size).sum(),
+        };
+        return Self { entries, total };
     }
 
     fn stats(&self, source: &str) -> SourceStats
@@ -260,6 +260,45 @@ fn add_candidate_operations(
     }
 }
 
+/// A wrapper-shaped package (everything under one top-level folder) should
+/// install that folder's contents, not a copy of the wrapper itself. Only the
+/// package-root source is rewritten; an explicit inner source is left alone.
+fn wrapper_stripped_source(
+    source: String,
+    shape: Option<PackageShape>,
+    entries: &[PackageEntry],
+) -> String
+{
+    if shape != Some(PackageShape::WrapperFolder) || source != "."
+    {
+        return source;
+    }
+    return common_top_folder(entries).unwrap_or(source);
+}
+
+
+fn common_top_folder(entries: &[PackageEntry]) -> Option<String>
+{
+    let mut top: Option<String> = None;
+    for entry in entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let normalized = normalize_path(&entry.path);
+        let first = normalized.split('/').next()?;
+        if first.is_empty() || !normalized.contains('/')
+        {
+            // A file at the package root means this is not a pure wrapper.
+            return None;
+        }
+        match &top
+        {
+            Some(existing) if existing != first => return None,
+            Some(_) => {}
+            None => top = Some(first.to_string()),
+        }
+    }
+    return top;
+}
+
 fn push_split_operations(
     candidate: &InstallCandidate,
     source: &str,
@@ -309,43 +348,46 @@ fn push_split_operations(
     }
 }
 
-
-/// A wrapper-shaped package (everything under one top-level folder) should
-/// install that folder's contents, not a copy of the wrapper itself. Only the
-/// package-root source is rewritten; an explicit inner source is left alone.
-fn wrapper_stripped_source(
-    source: String,
-    shape: Option<PackageShape>,
-    entries: &[PackageEntry],
-) -> String
+/// An operation whose target is not inside a `modloader/` tree is a direct
+/// game-tree copy. GTA IV/V (and any adapter without ModLoader) route
+/// game-tree payloads with the ModLoaderContent component; calling them
+/// `modloader` would claim a runtime that does not exist.
+fn honest_target_kind(kind: TargetKind, target_root: &Path, game_root: &Path) -> TargetKind
 {
-    if shape != Some(PackageShape::WrapperFolder) || source != "."
+    if kind != TargetKind::ModLoader
     {
-        return source;
+        return kind;
     }
-    return common_top_folder(entries).unwrap_or(source);
+    let Ok(relative) = target_root.strip_prefix(game_root) else {
+        return kind;
+    };
+    let first = relative
+        .components()
+        .next()
+        .map(|component| component.as_os_str().to_string_lossy().to_ascii_lowercase());
+    let under_modloader = first.map(|first| first == "modloader").unwrap_or(false);
+    return if under_modloader
+    {
+        kind
+    }
+    else
+    {
+        TargetKind::DirectManaged
+    };
 }
 
-fn common_top_folder(entries: &[PackageEntry]) -> Option<String>
+/// The caller's includes that select an option folder inside an optional
+/// payload root (the payload is a choice; install only what was chosen).
+fn selected_option_sources(source: &str, context: &PlanBuildContext<'_>) -> Vec<String>
 {
-    let mut top: Option<String> = None;
-    for entry in entries.iter().filter(|entry| !entry.is_dir)
-    {
-        let normalized = normalize_path(&entry.path);
-        let first = normalized.split('/').next()?;
-        if first.is_empty() || !normalized.contains('/')
-        {
-            // A file at the package root means this is not a pure wrapper.
-            return None;
-        }
-        match &top
-        {
-            Some(existing) if existing != first => return None,
-            Some(_) => {}
-            None => top = Some(first.to_string()),
-        }
-    }
-    return top;
+    return context
+        .options
+        .includes
+        .iter()
+        .map(|include| normalize_path(include))
+        .filter(|include| path_is_under_folder(include, source))
+        .filter(|include| is_optional_source(include, &context.report.option_groups))
+        .collect();
 }
 
 fn is_optional_source(source: &str, option_groups: &[String]) -> bool
@@ -368,20 +410,6 @@ fn is_optional_source(source: &str, option_groups: &[String]) -> bool
             "optional" | "optionals" | "optional files" | "bonus" | "recommended" | "settings"
         )
     });
-}
-
-/// The caller's includes that select an option folder inside an optional
-/// payload root (the payload is a choice; install only what was chosen).
-fn selected_option_sources(source: &str, context: &PlanBuildContext<'_>) -> Vec<String>
-{
-    return context
-        .options
-        .includes
-        .iter()
-        .map(|include| normalize_path(include))
-        .filter(|include| path_is_under_folder(include, source))
-        .filter(|include| is_optional_source(include, &context.report.option_groups))
-        .collect();
 }
 
 fn target_kind(candidate: &InstallCandidate) -> TargetKind
@@ -423,34 +451,6 @@ fn target_kind(candidate: &InstallCandidate) -> TargetKind
         || candidate.target_strategy.contains("modloader")
     {
         TargetKind::ModLoader
-    }
-    else
-    {
-        TargetKind::DirectManaged
-    };
-}
-
-/// An operation whose target is not inside a `modloader/` tree is a direct
-/// game-tree copy. GTA IV/V (and any adapter without ModLoader) route
-/// game-tree payloads with the ModLoaderContent component; calling them
-/// `modloader` would claim a runtime that does not exist.
-fn honest_target_kind(kind: TargetKind, target_root: &Path, game_root: &Path) -> TargetKind
-{
-    if kind != TargetKind::ModLoader
-    {
-        return kind;
-    }
-    let Ok(relative) = target_root.strip_prefix(game_root) else {
-        return kind;
-    };
-    let first = relative
-        .components()
-        .next()
-        .map(|component| component.as_os_str().to_string_lossy().to_ascii_lowercase());
-    let under_modloader = first.map(|first| first == "modloader").unwrap_or(false);
-    return if under_modloader
-    {
-        kind
     }
     else
     {

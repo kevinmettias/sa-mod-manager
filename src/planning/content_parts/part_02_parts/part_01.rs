@@ -211,6 +211,44 @@ pub(crate) fn parse_modloader_priorities_for(text: &str, profile: &str) -> ModLo
     return priorities;
 }
 
+fn apply_priority_section(section: &IniSection, priorities: &mut ModLoaderPriorities)
+{
+    for (key, value) in &section.entries
+    {
+        if !key.eq_ignore_ascii_case("defaultpriority")
+        {
+            apply_modloader_priority_value(ModLoaderPriorityEntry { key, value }, priorities);
+        }
+    }
+}
+
+fn apply_modloader_priority_value(entry: ModLoaderPriorityEntry<'_>, priorities: &mut ModLoaderPriorities)
+{
+    let key = entry.key;
+    let value = entry.value;
+    let Ok(number) = value.parse::<i32>() else {
+        return;
+    };
+    if key.eq_ignore_ascii_case("default")
+    {
+        priorities.default = number;
+    }
+    else
+    {
+        priorities
+            .by_folder
+            .insert(key.to_ascii_lowercase(), number);
+    }
+}
+
+/// One `[name]` section of an ini with its `key = value` lines, inline `;`
+/// comments stripped.
+struct IniSection
+{
+    name: String,
+    entries: Vec<(String, String)>,
+}
+
 /// `profile` followed by the profiles it inherits through `Parents` in its
 /// `[Profiles.<name>.Config]`, nearest first. `$None` and other `$` values
 /// name no profile; a cycle stops at the first repeat.
@@ -242,76 +280,18 @@ fn modloader_profile_chain(sections: &[IniSection], profile: &str) -> Vec<String
     return chain;
 }
 
-fn apply_priority_section(section: &IniSection, priorities: &mut ModLoaderPriorities)
-{
-    for (key, value) in &section.entries
-    {
-        if !key.eq_ignore_ascii_case("defaultpriority")
-        {
-            apply_modloader_priority_value(ModLoaderPriorityEntry { key, value }, priorities);
-        }
-    }
-}
-
-/// One `[name]` section of an ini with its `key = value` lines, inline `;`
-/// comments stripped.
-struct IniSection
-{
-    name: String,
-    entries: Vec<(String, String)>,
-}
-
-fn ini_sections(text: &str) -> Vec<IniSection>
-{
-    let mut sections: Vec<IniSection> = vec![IniSection {
-        name: String::new(),
-        entries: Vec::new(),
-    }];
-    for raw in text.lines()
-    {
-        let line = raw.split(';').next().unwrap_or("").trim();
-        if let Some(name) = line.strip_prefix('[').and_then(|text| text.strip_suffix(']'))
-        {
-            sections.push(IniSection {
-                name: name.trim().to_string(),
-                entries: Vec::new(),
-            });
-            continue;
-        }
-        if let Some((key, value)) = line.split_once('=')
-            && let Some(section) = sections.last_mut()
-        {
-            section
-                .entries
-                .push((key.trim().to_string(), value.trim().to_string()));
-        }
-    }
-    return sections;
-}
-
 struct ModLoaderPriorityEntry<'a>
 {
     key: &'a str,
     value: &'a str,
 }
 
-fn apply_modloader_priority_value(entry: ModLoaderPriorityEntry<'_>, priorities: &mut ModLoaderPriorities)
+/// Read and summarize `<game_root>/modloader/modloader.log`, if present.
+pub(crate) fn read_modloader_log(game_root: &Path) -> Option<ModLoaderLogSummary>
 {
-    let key = entry.key;
-    let value = entry.value;
-    let Ok(number) = value.parse::<i32>() else {
-        return;
-    };
-    if key.eq_ignore_ascii_case("default")
-    {
-        priorities.default = number;
-    }
-    else
-    {
-        priorities
-            .by_folder
-            .insert(key.to_ascii_lowercase(), number);
-    }
+    let path = game_root.join("modloader").join("modloader.log");
+    let text = read_capped(&path, MAX_MODLOADER_LOG_BYTES).ok()?;
+    return Some(parse_modloader_log(&text));
 }
 // --- ModLoader log (#3) ---------------------------------------------------
 
@@ -347,14 +327,6 @@ impl ModLoaderLogSummary
     {
         return self.errors.is_empty() && self.warnings.is_empty();
     }
-}
-
-/// Read and summarize `<game_root>/modloader/modloader.log`, if present.
-pub(crate) fn read_modloader_log(game_root: &Path) -> Option<ModLoaderLogSummary>
-{
-    let path = game_root.join("modloader").join("modloader.log");
-    let text = read_capped(&path, MAX_MODLOADER_LOG_BYTES).ok()?;
-    return Some(parse_modloader_log(&text));
 }
 
 /// Scrape a ModLoader log into a summary. Heuristic and deliberately
@@ -447,4 +419,32 @@ fn is_log_warning_line(lower: &str) -> bool
     ]
     .iter()
     .any(|needle| lower.contains(needle));
+}
+
+fn ini_sections(text: &str) -> Vec<IniSection>
+{
+    let mut sections: Vec<IniSection> = vec![IniSection {
+        name: String::new(),
+        entries: Vec::new(),
+    }];
+    for raw in text.lines()
+    {
+        let line = raw.split(';').next().unwrap_or("").trim();
+        if let Some(name) = line.strip_prefix('[').and_then(|text| text.strip_suffix(']'))
+        {
+            sections.push(IniSection {
+                name: name.trim().to_string(),
+                entries: Vec::new(),
+            });
+            continue;
+        }
+        if let Some((key, value)) = line.split_once('=')
+            && let Some(section) = sections.last_mut()
+        {
+            section
+                .entries
+                .push((key.trim().to_string(), value.trim().to_string()));
+        }
+    }
+    return sections;
 }

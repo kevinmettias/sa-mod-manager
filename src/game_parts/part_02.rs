@@ -245,11 +245,6 @@ pub(crate) fn compat_rule_applies(install: Option<&GameInstall>, scope: Option<&
     };
 }
 
-fn install_id(adapter: GameAdapterId, root: &Path) -> String
-{
-    return safe_name(&format!("{}-{}", adapter.as_str(), root.display()));
-}
-
 /// Discover installs directly under each root and one level below it. This is
 /// deliberately bounded: Steam's `common` folder is the intended root, and we
 /// never walk an entire drive.
@@ -280,6 +275,14 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     installs.sort_by(|left, right| left.id.cmp(&right.id));
     installs.dedup_by(|left, right| left.id == right.id);
     return installs;
+}
+
+fn addon_package_reason(path: &str) -> Option<String>
+{
+    let folder = addon_package_folder(path)?;
+    return Some(format!(
+        "add-on DLC folder `{folder}`: copy it under mods/update/x64/dlcpacks/ (or insert `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to dlclist.xml with OpenIV"
+    ));
 }
 
 /// Which catalog/hazard checks apply to a detected install: the SA runtime
@@ -324,14 +327,6 @@ impl GameAdapterId
     }
 }
 
-fn addon_package_reason(path: &str) -> Option<String>
-{
-    let folder = addon_package_folder(path)?;
-    return Some(format!(
-        "add-on DLC folder `{folder}`: copy it under mods/update/x64/dlcpacks/ (or insert `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to dlclist.xml with OpenIV"
-    ));
-}
-
 /// The dlc pack name of an add-on archive: `<name>/dlc.rpf` or
 /// `.../dlcpacks/<name>/dlc.rpf`. A generic `Files/dlc.rpf` names no pack, so
 /// it gets no registration guidance.
@@ -361,6 +356,11 @@ fn addon_package_folder(path: &str) -> Option<String>
         return Some(folder.to_string());
     }
     return None;
+}
+
+fn install_id(adapter: GameAdapterId, root: &Path) -> String
+{
+    return safe_name(&format!("{}-{}", adapter.as_str(), root.display()));
 }
 
 /// A runtime log whose tail helps explain a failed run.

@@ -72,17 +72,6 @@
         target: &'a str,
     }
 
-    fn write_test_profile(game_root: &Path, first_config: &Path, second_config: &Path)
-    {
-        write_profile_entries(
-            game_root,
-            &[
-                test_profile_entry("first", TestModState::Enabled, FIRST_LOAD_ORDER, first_config),
-                test_profile_entry("second", TestModState::Enabled, SECOND_LOAD_ORDER, second_config),
-            ],
-        );
-    }
-
     fn write_test_mod_config(
         path: &Path,
         id: &str,
@@ -119,6 +108,17 @@
             json_escape(root.target)
         );
         fs::write(path, text).fixture("the test fixture is created before this assertion reads it");
+    }
+
+    fn write_test_profile(game_root: &Path, first_config: &Path, second_config: &Path)
+    {
+        write_profile_entries(
+            game_root,
+            &[
+                test_profile_entry("first", TestModState::Enabled, FIRST_LOAD_ORDER, first_config),
+                test_profile_entry("second", TestModState::Enabled, SECOND_LOAD_ORDER, second_config),
+            ],
+        );
     }
 
     fn write_profile_entries(game_root: &Path, entries: &[ProfileModEntry])

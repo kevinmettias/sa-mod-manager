@@ -296,6 +296,37 @@ mod usage_coverage_tests
         include_str!("../part_03_parts/part_04.rs"),
     );
 
+    #[test]
+    fn every_dispatched_command_has_a_usage_line()
+    {
+        let labels = usage_labels();
+        let missing: Vec<&str> = dispatch_commands()
+            .into_iter()
+            .filter(|command| !labels.contains(command))
+            .collect();
+        assert!(missing.is_empty(), "commands without usage lines: {missing:?}");
+    }
+
+    fn usage_labels() -> Vec<&'static str>
+    {
+        let mut labels = Vec::new();
+        for line in USAGE.lines()
+        {
+            let Some(rest) = line.trim_start().strip_prefix("\"  ") else {
+                continue;
+            };
+            let label = rest
+                .split(|character: char| character.is_whitespace())
+                .next()
+                .unwrap_or("");
+            if !label.is_empty() && !labels.contains(&label)
+            {
+                labels.push(label);
+            }
+        }
+        return labels;
+    }
+
     fn dispatch_commands() -> Vec<&'static str>
     {
         let mut commands = Vec::new();
@@ -321,36 +352,5 @@ mod usage_coverage_tests
             }
         }
         return commands;
-    }
-
-    fn usage_labels() -> Vec<&'static str>
-    {
-        let mut labels = Vec::new();
-        for line in USAGE.lines()
-        {
-            let Some(rest) = line.trim_start().strip_prefix("\"  ") else {
-                continue;
-            };
-            let label = rest
-                .split(|character: char| character.is_whitespace())
-                .next()
-                .unwrap_or("");
-            if !label.is_empty() && !labels.contains(&label)
-            {
-                labels.push(label);
-            }
-        }
-        return labels;
-    }
-
-    #[test]
-    fn every_dispatched_command_has_a_usage_line()
-    {
-        let labels = usage_labels();
-        let missing: Vec<&str> = dispatch_commands()
-            .into_iter()
-            .filter(|command| !labels.contains(command))
-            .collect();
-        assert!(missing.is_empty(), "commands without usage lines: {missing:?}");
     }
 }

@@ -152,16 +152,6 @@ pub(crate) struct OperationReport
     pub(crate) path: String,
 }
 
-fn operations_root(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root).join("operations");
-}
-
-fn operation_path(game_root: &Path, id: &str) -> PathBuf
-{
-    return operations_root(game_root).join(format!("{}.json", safe_name(id)));
-}
-
 fn write_operation(game_root: &Path, operation: &PackageOperation) -> Result<PathBuf, AppError>
 {
     fs::create_dir_all(operations_root(game_root))?;
@@ -256,17 +246,6 @@ pub(crate) fn update_plan_digest(plan: &UpdatePlan) -> Result<String, AppError>
     return Ok(sha256_bytes(canonical.as_bytes()));
 }
 
-/// What an authorization digest binds: the operation kind and target, the
-/// profile, and the target's identity and digest.
-struct AuthorizationTarget<'a>
-{
-    kind: &'a str,
-    target: &'a str,
-    profile: &'a str,
-    target_id: &'a str,
-    target_digest: &'a str,
-}
-
 fn authorization_digest(
     request: AuthorizationTarget<'_>,
 ) -> Result<String, AppError>
@@ -315,6 +294,17 @@ pub(crate) fn update_batch_digest(batch: &UpdateBatch) -> Result<String, AppErro
     return Ok(sha256_bytes(canonical.as_bytes()));
 }
 
+/// What an authorization digest binds: the operation kind and target, the
+/// profile, and the target's identity and digest.
+struct AuthorizationTarget<'a>
+{
+    kind: &'a str,
+    target: &'a str,
+    profile: &'a str,
+    target_id: &'a str,
+    target_digest: &'a str,
+}
+
 fn phase(
     kind: OperationPhaseKind,
     outcome: OperationOutcome,
@@ -329,4 +319,14 @@ fn phase(
         summary: summary.into(),
         evidence,
     };
+}
+
+fn operations_root(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("operations");
+}
+
+fn operation_path(game_root: &Path, id: &str) -> PathBuf
+{
+    return operations_root(game_root).join(format!("{}.json", safe_name(id)));
 }

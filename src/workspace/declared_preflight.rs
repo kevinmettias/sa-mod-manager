@@ -115,22 +115,6 @@ mod tests
 {
     use super::*;
 
-    fn requirement(status: &str) -> DeclaredRequirement
-    {
-        return DeclaredRequirement {
-            dependent: "app".to_string(),
-            dependency: "librarymod".to_string(),
-            version: Some(">=2.0".to_string()),
-            kind: "requires".to_string(),
-            mandatory: true,
-            evidence: "fabric.mod.json".to_string(),
-            provider: Some("library".to_string()),
-            provider_version: Some("1.0.0".to_string()),
-            provider_enabled: true,
-            status: status.to_string(),
-        };
-    }
-
     #[test]
     fn a_version_mismatch_blocks_and_names_both_versions()
     {
@@ -158,5 +142,21 @@ mod tests
             !outcome.warnings[0].contains("deps --satisfy"),
             "the remedy is not a command that cannot help"
         );
+    }
+
+    fn requirement(status: &str) -> DeclaredRequirement
+    {
+        return DeclaredRequirement {
+            dependent: "app".to_string(),
+            dependency: "librarymod".to_string(),
+            version: Some(">=2.0".to_string()),
+            kind: "requires".to_string(),
+            mandatory: true,
+            evidence: "fabric.mod.json".to_string(),
+            provider: Some("library".to_string()),
+            provider_version: Some("1.0.0".to_string()),
+            provider_enabled: true,
+            status: status.to_string(),
+        };
     }
 }

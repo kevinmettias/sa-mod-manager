@@ -42,6 +42,43 @@ struct BatchItemState
 
 
 
+fn record_applied_import(import: AppliedImport<'_>) -> Result<(), AppError>
+{
+    let AppliedImport { game_root, batch, item, rollback_key, applied } = import;
+        let version_result =
+            set_mod_release_version(game_root, &item.mod_id, Some(&item.to_version), None);
+        let status = if version_result.is_ok()
+        {
+            "applied"
+        }
+        else
+        {
+            "applied-version-write-failed"
+        };
+        set_batch_item(
+            batch,
+            &item.mod_id,
+            BatchItemState {
+                status: status.to_string(),
+                error: version_result.err().map(|err| format!("{err}")),
+                captured_key: rollback_key,
+            },
+        );
+        write_batch(game_root, batch)?;
+        applied.insert(item.mod_id.clone());
+        return Ok(());
+}
+
+/// What one successfully imported update writes back to the batch.
+struct AppliedImport<'a>
+{
+    game_root: &'a Path,
+    batch: &'a mut UpdateBatch,
+    item: &'a UpdatePlanItem,
+    rollback_key: Option<String>,
+    applied: &'a mut BTreeSet<String>,
+}
+
 /// Update the pre-recorded batch entry for a planned mod.
 fn set_batch_item(
 
@@ -83,43 +120,6 @@ fn set_batch_item(
 
     }
 
-}
-
-/// What one successfully imported update writes back to the batch.
-struct AppliedImport<'a>
-{
-    game_root: &'a Path,
-    batch: &'a mut UpdateBatch,
-    item: &'a UpdatePlanItem,
-    rollback_key: Option<String>,
-    applied: &'a mut BTreeSet<String>,
-}
-
-fn record_applied_import(import: AppliedImport<'_>) -> Result<(), AppError>
-{
-    let AppliedImport { game_root, batch, item, rollback_key, applied } = import;
-        let version_result =
-            set_mod_release_version(game_root, &item.mod_id, Some(&item.to_version), None);
-        let status = if version_result.is_ok()
-        {
-            "applied"
-        }
-        else
-        {
-            "applied-version-write-failed"
-        };
-        set_batch_item(
-            batch,
-            &item.mod_id,
-            BatchItemState {
-                status: status.to_string(),
-                error: version_result.err().map(|err| format!("{err}")),
-                captured_key: rollback_key,
-            },
-        );
-        write_batch(game_root, batch)?;
-        applied.insert(item.mod_id.clone());
-        return Ok(());
 }
 
 /// One item's terminal failure: record it, free the id, and stop the rest of

@@ -1,93 +1,4 @@
 
-/// Whether `text` contains `token` as a whole version (not part of `1.0.7` or
-/// `1.01` when asking for `1.0`).
-fn has_version_token(text: &str, token: &str) -> bool
-{
-    let bytes = text.as_bytes();
-    return text.match_indices(token).any(|(index, _)| {
-        let after = index + token.len();
-        let before_digit = index > 0 && bytes[index - 1].is_ascii_digit();
-        let before_dot_digit =
-            index > 1
-            && bytes[index - 1] == b'.'
-            && bytes[index - VERSION_FRAGMENT_CHARS].is_ascii_digit();
-        let after_digit = bytes.get(after).map(u8::is_ascii_digit).unwrap_or(false);
-        let after_dot_digit = bytes.get(after) == Some(&b'.')
-            && bytes.get(after + 1).map(u8::is_ascii_digit).unwrap_or(false);
-        !(before_digit || before_dot_digit || after_digit || after_dot_digit)
-    });
-}
-
-/// Canonical SA variant ids named by one line. A bare 1.0 names both regional
-/// builds; 1.01 only has the EU variant in the canonical set.
-fn variants_in_line(line: &str) -> Vec<&'static str>
-{
-    let lower = line.to_ascii_lowercase();
-    let steam = lower.contains("steam") || has_version_token(&lower, "3.0");
-    let v101 = has_version_token(&lower, "1.01");
-    let v10 = has_version_token(&lower, "1.0");
-    let us = lower.contains(" us") || lower.contains("(us") || lower.contains("usa");
-    let eu = lower.contains(" eu") || lower.contains("europe");
-    let mut variants = Vec::new();
-    if steam
-    {
-        variants.push("sa-steam");
-    }
-    if v101
-    {
-        variants.push("sa-1.01-eu");
-    }
-    if v10
-    {
-        if us && !eu
-        {
-            variants.push("sa-1.0-us");
-        }
-        else if eu && !us
-        {
-            variants.push("sa-1.0-eu");
-        }
-        else
-        {
-            variants.push("sa-1.0-us");
-            variants.push("sa-1.0-eu");
-        }
-    }
-    return variants;
-}
-
-/// Split one readme line into clauses so "requires 1.0 US. Not for Steam."
-/// yields a supported 1.0-US statement and a separate Steam statement. A period
-/// only ends a clause when whitespace or the end follows, so `1.0.7` survives.
-fn clauses(line: &str) -> Vec<&str>
-{
-    let mut clauses = Vec::new();
-    let mut start = 0usize;
-    let mut iter = line.char_indices().peekable();
-    while let Some((index, character)) = iter.next()
-    {
-        let boundary = match character
-        {
-            ';' | ',' | '!' | '?' => true,
-            '.' => iter
-                .peek()
-                .map(|(_, next)| next.is_whitespace())
-                .unwrap_or(true),
-            _ => false,
-        };
-        if boundary
-        {
-            clauses.push(&line[start..index]);
-            start = index + character.len_utf8();
-        }
-    }
-    if start < line.len()
-    {
-        clauses.push(&line[start..]);
-    }
-    return clauses;
-}
-
 /// A compatibility statement from one readme document: explicit version
 /// mentions paired with "requires"/"works with" (supported) or "not
 /// compatible"/"do not use" (unsupported). Always `origin: "readme"`,
@@ -200,6 +111,95 @@ pub(crate) fn compat_from_readme_text(
         confidence: CONFIDENCE_UNKNOWN,
         evidence: Some(evidence.join("; ")),
         confirmed: false,
+    });
+}
+
+/// Split one readme line into clauses so "requires 1.0 US. Not for Steam."
+/// yields a supported 1.0-US statement and a separate Steam statement. A period
+/// only ends a clause when whitespace or the end follows, so `1.0.7` survives.
+fn clauses(line: &str) -> Vec<&str>
+{
+    let mut clauses = Vec::new();
+    let mut start = 0usize;
+    let mut iter = line.char_indices().peekable();
+    while let Some((index, character)) = iter.next()
+    {
+        let boundary = match character
+        {
+            ';' | ',' | '!' | '?' => true,
+            '.' => iter
+                .peek()
+                .map(|(_, next)| next.is_whitespace())
+                .unwrap_or(true),
+            _ => false,
+        };
+        if boundary
+        {
+            clauses.push(&line[start..index]);
+            start = index + character.len_utf8();
+        }
+    }
+    if start < line.len()
+    {
+        clauses.push(&line[start..]);
+    }
+    return clauses;
+}
+
+/// Canonical SA variant ids named by one line. A bare 1.0 names both regional
+/// builds; 1.01 only has the EU variant in the canonical set.
+fn variants_in_line(line: &str) -> Vec<&'static str>
+{
+    let lower = line.to_ascii_lowercase();
+    let steam = lower.contains("steam") || has_version_token(&lower, "3.0");
+    let v101 = has_version_token(&lower, "1.01");
+    let v10 = has_version_token(&lower, "1.0");
+    let us = lower.contains(" us") || lower.contains("(us") || lower.contains("usa");
+    let eu = lower.contains(" eu") || lower.contains("europe");
+    let mut variants = Vec::new();
+    if steam
+    {
+        variants.push("sa-steam");
+    }
+    if v101
+    {
+        variants.push("sa-1.01-eu");
+    }
+    if v10
+    {
+        if us && !eu
+        {
+            variants.push("sa-1.0-us");
+        }
+        else if eu && !us
+        {
+            variants.push("sa-1.0-eu");
+        }
+        else
+        {
+            variants.push("sa-1.0-us");
+            variants.push("sa-1.0-eu");
+        }
+    }
+    return variants;
+}
+
+/// Whether `text` contains `token` as a whole version (not part of `1.0.7` or
+/// `1.01` when asking for `1.0`).
+fn has_version_token(text: &str, token: &str) -> bool
+{
+    let bytes = text.as_bytes();
+    return text.match_indices(token).any(|(index, _)| {
+        let after = index + token.len();
+        let before_digit = index > 0 && bytes[index - 1].is_ascii_digit();
+        let before_dot_digit =
+            index > 1
+            && bytes[index - 1] == b'.'
+            && bytes[index - VERSION_FRAGMENT_CHARS].is_ascii_digit();
+        let after_digit = bytes.get(after).map(u8::is_ascii_digit).unwrap_or(false);
+        let after_dot_digit = bytes.get(after) == Some(&b'.')
+            && bytes.get(after + 1).map(u8::is_ascii_digit).unwrap_or(false);
+        !(before_digit || before_dot_digit || after_digit || after_dot_digit)
     });
 }
 

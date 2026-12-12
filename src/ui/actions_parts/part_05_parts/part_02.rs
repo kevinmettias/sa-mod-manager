@@ -132,16 +132,6 @@ impl SanAndreasModUi
         self.refresh();
     }
 
-    fn steam_intercept_request(&self) -> Result<(PathBuf, PathBuf), AppError>
-    {
-        let manager = std::env::current_exe()?;
-        let shim = manager
-            .parent()
-            .map(|parent| parent.join("sa-mod-manager-shim.exe"))
-            .unwrap_or_else(|| PathBuf::from("sa-mod-manager-shim.exe"));
-        return Ok((manager, shim));
-    }
-
     pub(super) fn set_allow_cloud_saves(&mut self, allow: bool)
     {
         match update_user_config(serde_json::json!({"allow_cloud_saves": allow}))
@@ -370,6 +360,16 @@ impl SanAndreasModUi
             }
             Err(err) => self.record_error(err),
         }
+    }
+
+    fn steam_intercept_request(&self) -> Result<(PathBuf, PathBuf), AppError>
+    {
+        let manager = std::env::current_exe()?;
+        let shim = manager
+            .parent()
+            .map(|parent| parent.join("sa-mod-manager-shim.exe"))
+            .unwrap_or_else(|| PathBuf::from("sa-mod-manager-shim.exe"));
+        return Ok((manager, shim));
     }
 
 }

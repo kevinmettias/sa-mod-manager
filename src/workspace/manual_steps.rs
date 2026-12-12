@@ -6,19 +6,26 @@ use crate::prelude::{
 };
 use super::mod_config::manual_payloads_not_planned;
 
-/// Whether `path` is `group` or lives below it.
-fn path_inside(path: &str, group: &str) -> bool
+/// The manual steps this plan leaves for a person: everything the plan does
+/// not cover, minus steps that belong to an option the plan did not select.
+/// The config writer and the import summary both use this so they cannot
+/// disagree about what a run will ask the owner to do.
+pub(crate) fn final_manual_payloads(
+    report: &PackageReport,
+    plan: &InstallPlan,
+) -> Vec<ManualPayload>
 {
-    return path == group || path.starts_with(&format!("{group}/"));
-}
-
-/// The parent folder of an option path, empty at the top level.
-fn parent_path(path: &str) -> &str
-{
-    return path
-        .rsplit_once('/')
-        .map(|(parent, _)| parent)
-        .unwrap_or("");
+    let mut payloads: Vec<ManualPayload> = manual_payloads_not_planned(report, plan)
+        .into_iter()
+        .filter(|payload| !payload_in_unselected_option(report, plan, payload))
+        .cloned()
+        .collect();
+    // A refined readme root can leave part of a coarse package root out of the
+    // plan; record those files as manual steps rather than dropping them.
+    let recovered_manual_payloads_value = recovered_manual_payloads(report, &payloads, plan);
+    payloads.extend(recovered_manual_payloads_value);
+    payloads.retain(|payload| !payload_in_unselected_option(report, plan, payload));
+    return payloads;
 }
 
 /// A manual step inside an option folder the stored plan did not select: it
@@ -90,25 +97,18 @@ fn payload_in_unselected_option(
     return groups.iter().any(|group| path_inside(&path, group));
 }
 
-/// The manual steps this plan leaves for a person: everything the plan does
-/// not cover, minus steps that belong to an option the plan did not select.
-/// The config writer and the import summary both use this so they cannot
-/// disagree about what a run will ask the owner to do.
-pub(crate) fn final_manual_payloads(
-    report: &PackageReport,
-    plan: &InstallPlan,
-) -> Vec<ManualPayload>
+/// The parent folder of an option path, empty at the top level.
+fn parent_path(path: &str) -> &str
 {
-    let mut payloads: Vec<ManualPayload> = manual_payloads_not_planned(report, plan)
-        .into_iter()
-        .filter(|payload| !payload_in_unselected_option(report, plan, payload))
-        .cloned()
-        .collect();
-    // A refined readme root can leave part of a coarse package root out of the
-    // plan; record those files as manual steps rather than dropping them.
-    let recovered_manual_payloads_value = recovered_manual_payloads(report, &payloads, plan);
-    payloads.extend(recovered_manual_payloads_value);
-    payloads.retain(|payload| !payload_in_unselected_option(report, plan, payload));
-    return payloads;
+    return path
+        .rsplit_once('/')
+        .map(|(parent, _)| parent)
+        .unwrap_or("");
+}
+
+/// Whether `path` is `group` or lives below it.
+fn path_inside(path: &str, group: &str) -> bool
+{
+    return path == group || path.starts_with(&format!("{group}/"));
 }
 

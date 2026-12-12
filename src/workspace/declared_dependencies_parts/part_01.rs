@@ -109,88 +109,6 @@ pub(crate) fn collect_declared_requirements(
     return requirements_with_enabled(game_root, profile_name, &BTreeSet::new());
 }
 
-/// The profile's declared requirements as they would read with the library
-/// mods in `extra` enabled as well (none for the profile as it stands).
-fn requirements_with_enabled(
-    game_root: &Path,
-    profile_name: &str,
-    extra: &BTreeSet<String>,
-) -> Result<Vec<DeclaredRequirement>, AppError>
-{
-    let profile = load_profile_for_edit(game_root, profile_name)?;
-    // A mod the run skips (disabled in its mod.json, or needs-review) supplies
-    // nothing to the run, so it does not satisfy a declared requirement.
-    let mut enabled: BTreeSet<String> = profile
-        .mods
-        .iter()
-        .filter(|entry| entry.enabled)
-        .filter(|entry| {
-            read_mod_config_json(&entry.config)
-                .map(|config| crate::planning::mod_config_deploys(&config))
-                .unwrap_or(true)
-        })
-        .map(|entry| entry.id.clone())
-        .collect();
-    enabled.extend(extra.iter().cloned());
-    let library = library_configs(game_root);
-    let matchable = library_matchable(&profile, &library);
-    let versions = provider_versions(&library);
-    let scope = DependencyScope {
-        matchable: &matchable,
-        enabled: &enabled,
-        versions: &versions,
-    };
-    let mut dependents: Vec<&str> = profile
-        .mods
-        .iter()
-        .filter(|entry| entry.enabled)
-        .map(|entry| entry.id.as_str())
-        .collect();
-    for id in extra
-    {
-        if !dependents.contains(&id.as_str())
-        {
-            dependents.push(id);
-        }
-    }
-    let mut requirements = Vec::new();
-    for dependent in dependents
-    {
-        let Some(config) = library.iter().find(|config| config.id == dependent) else {
-            continue;
-        };
-        let declared_for_mod_value = declared_for_mod(dependent, config, &scope);
-        requirements.extend(declared_for_mod_value);
-    }
-    requirements.sort_by(|left, right| {
-        left.dependent
-            .cmp(&right.dependent)
-            .then_with(|| left.dependency.cmp(&right.dependency))
-    });
-    return Ok(requirements);
-}
-
-fn declared_for_mod(
-    dependent: &str,
-    config: &ModConfigJson,
-    scope: &DependencyScope<'_>,
-) -> Vec<DeclaredRequirement>
-{
-    let mut requirements = Vec::new();
-    for metadata in &config.package_metadata
-    {
-        for dependency in &metadata.dependencies
-        {
-            if let Some(requirement) =
-                evaluate_declared(dependent, metadata, dependency, scope)
-            {
-                requirements.push(requirement);
-            }
-        }
-    }
-    return requirements;
-}
-
 /// Enable imported mods that provide a mandatory requirement the profile
 /// leaves disabled. Nothing is downloaded: a missing provider is reported, not
 /// fetched.
@@ -314,90 +232,6 @@ fn enable_providers(
     return Ok(enabled);
 }
 
-fn library_configs(game_root: &Path) -> Vec<ModConfigJson>
-{
-    let mut configs = Vec::new();
-    let Ok(entries) = fs::read_dir(state_directory(game_root).join("mods")) else {
-        return configs;
-    };
-    for entry in entries.filter_map(|entry| entry.ok())
-    {
-        if let Ok(config) = read_mod_config_json(&entry.path().join("mod.json"))
-        {
-            configs.push(config);
-        }
-    }
-    // Directory order is not specified by the filesystem; sort so which of two
-    // mods that declare the same id is chosen as the provider is deterministic.
-    configs.sort_by(|left, right| left.id.cmp(&right.id));
-    return configs;
-}
-
-/// Every imported mod plus any profile member whose config is missing, so a
-/// disabled provider still matches by id.
-fn library_matchable(profile: &ProfileJson, library: &[ModConfigJson]) -> Vec<MatchableMod>
-{
-    let mut matchable: Vec<MatchableMod> = library
-        .iter()
-        .map(|config| matchable_for(&config.id, Some(config)))
-        .collect();
-    for entry in &profile.mods
-    {
-        if !matchable.iter().any(|candidate| candidate.id == entry.id)
-        {
-            let matchable_for_value = matchable_for(&entry.id, None);
-            matchable.push(matchable_for_value);
-        }
-    }
-    return matchable;
-}
-
-/// The profile's provider candidates and enabled ids, shared by every
-/// declaration evaluated for one profile.
-struct DependencyScope<'a>
-{
-    matchable: &'a [MatchableMod],
-    enabled: &'a BTreeSet<String>,
-    versions: &'a [ProviderVersion],
-}
-
-/// One metadata document's own version for one of its declared ids.
-struct ProviderVersion
-{
-    format: String,
-    /// The ecosystem id the document declares, lowercased for matching.
-    id: String,
-    /// The manager's library id for the package carrying the document.
-    mod_id: String,
-    version: String,
-}
-
-fn provider_versions(library: &[ModConfigJson]) -> Vec<ProviderVersion>
-{
-    let mut versions = Vec::new();
-    for config in library
-    {
-        for metadata in &config.package_metadata
-        {
-            let Some(id) = &metadata.id else
-            {
-                continue;
-            };
-            let Some(version) = &metadata.version else
-            {
-                continue;
-            };
-            versions.push(ProviderVersion {
-                format: metadata.format.clone(),
-                id: id.to_ascii_lowercase(),
-                mod_id: config.id.clone(),
-                version: version.clone(),
-            });
-        }
-    }
-    return versions;
-}
-
 /// The provider's version for `dependency_id`, read from metadata of the same
 /// ecosystem. The ecosystem id is the primary match (a package can declare
 /// several ids); the library id is the fallback when the provider document does
@@ -424,6 +258,172 @@ fn provider_version<'a>(
         .iter()
         .find(|row| row.format == format && row.mod_id == provider_id);
     return by_mod.map(|row| row.version.as_str());
+}
+
+/// The profile's declared requirements as they would read with the library
+/// mods in `extra` enabled as well (none for the profile as it stands).
+fn requirements_with_enabled(
+    game_root: &Path,
+    profile_name: &str,
+    extra: &BTreeSet<String>,
+) -> Result<Vec<DeclaredRequirement>, AppError>
+{
+    let profile = load_profile_for_edit(game_root, profile_name)?;
+    // A mod the run skips (disabled in its mod.json, or needs-review) supplies
+    // nothing to the run, so it does not satisfy a declared requirement.
+    let mut enabled: BTreeSet<String> = profile
+        .mods
+        .iter()
+        .filter(|entry| entry.enabled)
+        .filter(|entry| {
+            read_mod_config_json(&entry.config)
+                .map(|config| crate::planning::mod_config_deploys(&config))
+                .unwrap_or(true)
+        })
+        .map(|entry| entry.id.clone())
+        .collect();
+    enabled.extend(extra.iter().cloned());
+    let library = library_configs(game_root);
+    let matchable = library_matchable(&profile, &library);
+    let versions = provider_versions(&library);
+    let scope = DependencyScope {
+        matchable: &matchable,
+        enabled: &enabled,
+        versions: &versions,
+    };
+    let mut dependents: Vec<&str> = profile
+        .mods
+        .iter()
+        .filter(|entry| entry.enabled)
+        .map(|entry| entry.id.as_str())
+        .collect();
+    for id in extra
+    {
+        if !dependents.contains(&id.as_str())
+        {
+            dependents.push(id);
+        }
+    }
+    let mut requirements = Vec::new();
+    for dependent in dependents
+    {
+        let Some(config) = library.iter().find(|config| config.id == dependent) else {
+            continue;
+        };
+        let declared_for_mod_value = declared_for_mod(dependent, config, &scope);
+        requirements.extend(declared_for_mod_value);
+    }
+    requirements.sort_by(|left, right| {
+        left.dependent
+            .cmp(&right.dependent)
+            .then_with(|| left.dependency.cmp(&right.dependency))
+    });
+    return Ok(requirements);
+}
+
+fn declared_for_mod(
+    dependent: &str,
+    config: &ModConfigJson,
+    scope: &DependencyScope<'_>,
+) -> Vec<DeclaredRequirement>
+{
+    let mut requirements = Vec::new();
+    for metadata in &config.package_metadata
+    {
+        for dependency in &metadata.dependencies
+        {
+            if let Some(requirement) =
+                evaluate_declared(dependent, metadata, dependency, scope)
+            {
+                requirements.push(requirement);
+            }
+        }
+    }
+    return requirements;
+}
+
+fn library_configs(game_root: &Path) -> Vec<ModConfigJson>
+{
+    let mut configs = Vec::new();
+    let Ok(entries) = fs::read_dir(state_directory(game_root).join("mods")) else {
+        return configs;
+    };
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        if let Ok(config) = read_mod_config_json(&entry.path().join("mod.json"))
+        {
+            configs.push(config);
+        }
+    }
+    // Directory order is not specified by the filesystem; sort so which of two
+    // mods that declare the same id is chosen as the provider is deterministic.
+    configs.sort_by(|left, right| left.id.cmp(&right.id));
+    return configs;
+}
+
+/// The profile's provider candidates and enabled ids, shared by every
+/// declaration evaluated for one profile.
+struct DependencyScope<'a>
+{
+    matchable: &'a [MatchableMod],
+    enabled: &'a BTreeSet<String>,
+    versions: &'a [ProviderVersion],
+}
+
+/// One metadata document's own version for one of its declared ids.
+struct ProviderVersion
+{
+    format: String,
+    /// The ecosystem id the document declares, lowercased for matching.
+    id: String,
+    /// The manager's library id for the package carrying the document.
+    mod_id: String,
+    version: String,
+}
+
+/// Every imported mod plus any profile member whose config is missing, so a
+/// disabled provider still matches by id.
+fn library_matchable(profile: &ProfileJson, library: &[ModConfigJson]) -> Vec<MatchableMod>
+{
+    let mut matchable: Vec<MatchableMod> = library
+        .iter()
+        .map(|config| matchable_for(&config.id, Some(config)))
+        .collect();
+    for entry in &profile.mods
+    {
+        if !matchable.iter().any(|candidate| candidate.id == entry.id)
+        {
+            let matchable_for_value = matchable_for(&entry.id, None);
+            matchable.push(matchable_for_value);
+        }
+    }
+    return matchable;
+}
+
+fn provider_versions(library: &[ModConfigJson]) -> Vec<ProviderVersion>
+{
+    let mut versions = Vec::new();
+    for config in library
+    {
+        for metadata in &config.package_metadata
+        {
+            let Some(id) = &metadata.id else
+            {
+                continue;
+            };
+            let Some(version) = &metadata.version else
+            {
+                continue;
+            };
+            versions.push(ProviderVersion {
+                format: metadata.format.clone(),
+                id: id.to_ascii_lowercase(),
+                mod_id: config.id.clone(),
+                version: version.clone(),
+            });
+        }
+    }
+    return versions;
 }
 
 /// Where a declared dependency was found: the providing mod if any, whether it

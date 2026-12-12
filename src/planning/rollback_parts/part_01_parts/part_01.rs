@@ -81,17 +81,26 @@ struct RollbackJournal
     created_directories: Vec<PathBuf>,
 }
 
-/// The identity rollback uses for a destination path: forward slashes and
-/// lowercase, matching the case-insensitive file systems the supported games
-/// run on. NTFS folds case beyond ASCII (`Ä`/`ä`, Cyrillic), so the fold is
-/// Unicode: two spellings of one file must be one identity, or the first
-/// spelling's stale hash reads as a conflict.
-fn destination_identity(path: &Path) -> String
+fn ensure_journal_allowed(game_root: &Path, journal_path: &Path) -> Result<(), AppError>
 {
-    return path
-        .to_string_lossy()
-        .replace('\\', "/")
-        .to_lowercase();
+    let journals_root = state_directory(game_root).join("journals");
+    let root = journals_root
+        .canonicalize()
+        .with_context(|| format!("resolve journals directory {}", journals_root.display()))?;
+    let journal = journal_path
+        .canonicalize()
+        .with_context(|| format!("resolve journal path {}", journal_path.display()))?;
+    return if journal.starts_with(&root)
+    {
+        Ok(())
+    }
+    else
+    {
+        Err(AppError::Usage(format!(
+            "journal must be under manager journals: {}",
+            journals_root.display()
+        )))
+    };
 }
 
 /// Destinations a rollback leaves as they are. A journal names a file by the
@@ -115,62 +124,6 @@ impl KeptDestinations
     {
         return self.identities.contains(&kept_identity(dest));
     }
-}
-
-fn kept_identity(dest: &Path) -> String
-{
-    let absolute = std::path::absolute(dest).unwrap_or_else(|_| dest.to_path_buf());
-    return destination_identity(&absolute);
-}
-
-/// Which rollback record owns a destination the first time it is written.
-#[derive(Clone, Copy)]
-enum RecordedDestination
-{
-    Backup,
-    NewFile,
-}
-
-enum RollbackAction
-{
-    Backup(usize),
-    NewFile(usize),
-}
-
-struct BackupEntry
-{
-    dest: PathBuf,
-    backup: PathBuf,
-    backup_hash: Option<String>,
-    copied_hash: Option<String>,
-}
-
-struct NewFileEntry
-{
-    dest: PathBuf,
-    copied_hash: Option<String>,
-}
-
-fn ensure_journal_allowed(game_root: &Path, journal_path: &Path) -> Result<(), AppError>
-{
-    let journals_root = state_directory(game_root).join("journals");
-    let root = journals_root
-        .canonicalize()
-        .with_context(|| format!("resolve journals directory {}", journals_root.display()))?;
-    let journal = journal_path
-        .canonicalize()
-        .with_context(|| format!("resolve journal path {}", journal_path.display()))?;
-    return if journal.starts_with(&root)
-    {
-        Ok(())
-    }
-    else
-    {
-        Err(AppError::Usage(format!(
-            "journal must be under manager journals: {}",
-            journals_root.display()
-        )))
-    };
 }
 
 fn parse_rollback_journal(content: &str) -> Result<RollbackJournal, AppError>
@@ -207,6 +160,34 @@ fn parse_rollback_journal(content: &str) -> Result<RollbackJournal, AppError>
     }
     attach_copy_hashes(&mut journal);
     return Ok(journal);
+}
+
+/// Which rollback record owns a destination the first time it is written.
+#[derive(Clone, Copy)]
+enum RecordedDestination
+{
+    Backup,
+    NewFile,
+}
+
+enum RollbackAction
+{
+    Backup(usize),
+    NewFile(usize),
+}
+
+struct BackupEntry
+{
+    dest: PathBuf,
+    backup: PathBuf,
+    backup_hash: Option<String>,
+    copied_hash: Option<String>,
+}
+
+struct NewFileEntry
+{
+    dest: PathBuf,
+    copied_hash: Option<String>,
 }
 
 fn parse_rollback_line(
@@ -305,6 +286,16 @@ fn parse_rollback_line(
     return Ok(());
 }
 
+fn malformed_journal_line_error(entry: MalformedJournalLine<'_>) -> AppError
+{
+    let kind = entry.kind;
+    let line = entry.line;
+    let preview: String = line.chars().take(PREVIEW_CHARS).collect();
+    return AppError::Usage(format!(
+        "rollback journal is corrupt: malformed `{kind}` entry `{preview}`; refusing to roll back a partially recorded transaction"
+    ));
+}
+
 fn split_escaped_fields(value: &str) -> Vec<String>
 {
     let mut fields = Vec::new();
@@ -342,25 +333,15 @@ fn split_escaped_fields(value: &str) -> Vec<String>
     return fields;
 }
 
-struct MalformedJournalLine<'a>
-{
-    kind: &'a str,
-    line: &'a str,
-}
-
 fn is_escaped_field_empty(field: &str) -> bool
 {
     return unescape_value(field).is_empty();
 }
 
-fn malformed_journal_line_error(entry: MalformedJournalLine<'_>) -> AppError
+struct MalformedJournalLine<'a>
 {
-    let kind = entry.kind;
-    let line = entry.line;
-    let preview: String = line.chars().take(PREVIEW_CHARS).collect();
-    return AppError::Usage(format!(
-        "rollback journal is corrupt: malformed `{kind}` entry `{preview}`; refusing to roll back a partially recorded transaction"
-    ));
+    kind: &'a str,
+    line: &'a str,
 }
 
 fn attach_copy_hashes(journal: &mut RollbackJournal)
@@ -451,4 +432,23 @@ fn destination_already_matches_backup(dest: &Path, expected: Option<&str>) -> Re
         return Ok(false);
     }
     return Ok(file_hash(dest)? == expected);
+}
+
+fn kept_identity(dest: &Path) -> String
+{
+    let absolute = std::path::absolute(dest).unwrap_or_else(|_| dest.to_path_buf());
+    return destination_identity(&absolute);
+}
+
+/// The identity rollback uses for a destination path: forward slashes and
+/// lowercase, matching the case-insensitive file systems the supported games
+/// run on. NTFS folds case beyond ASCII (`Ä`/`ä`, Cyrillic), so the fold is
+/// Unicode: two spellings of one file must be one identity, or the first
+/// spelling's stale hash reads as a conflict.
+fn destination_identity(path: &Path) -> String
+{
+    return path
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_lowercase();
 }

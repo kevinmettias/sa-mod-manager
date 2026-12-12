@@ -9,55 +9,6 @@ mod tests
     const SAMPLE_GENERATION: u64 = 2;
     const SAMPLE_TWO: usize = 2;
 
-    fn info() -> GameVersionInfo
-    {
-        return GameVersionInfo {
-            adapter: "gta-sa".to_string(),
-            variant: "sa-1.0-us".to_string(),
-            numeric_version: Some("1.0".to_string()),
-            display: "1.0 US".to_string(),
-            ..Default::default()
-        };
-    }
-
-    fn config(compatibility: ModGameCompatibility) -> ModConfigJson
-    {
-        return ModConfigJson {
-            id: "m".to_string(),
-            name: None,
-            package: PathBuf::from("x"),
-            source_root: None,
-            enabled: true,
-            shape: None,
-            review: None,
-            requires: Vec::new(),
-            conflicts: Vec::new(),
-            priority_above: Vec::new(),
-            manual_payloads: Vec::new(),
-            package_metadata: Vec::new(),
-            available_options: Vec::new(),
-            included_options: Vec::new(),
-            notes: Vec::new(),
-            readme_order: Vec::new(),
-            readme_conflicts: Vec::new(),
-            install_roots: Vec::new(),
-            release_version: None,
-            version_scheme: None,
-            update_source: None,
-            update_policy: None,
-            game_compatibility: Some(compatibility),
-        };
-    }
-
-    fn range(variants: &[&str], predicate: Option<&str>) -> GameVersionRange
-    {
-        return GameVersionRange {
-            variants: variants.iter().map(|variant| variant.to_string()).collect(),
-            predicate: predicate.map(str::to_string),
-            ..Default::default()
-        };
-    }
-
     #[test]
     fn evaluates_supported_unsupported_and_unknown()
     {
@@ -110,6 +61,55 @@ mod tests
             &info,
         );
         assert_eq!(none.status, GameCompatStatus::NotDeclared);
+    }
+
+    fn info() -> GameVersionInfo
+    {
+        return GameVersionInfo {
+            adapter: "gta-sa".to_string(),
+            variant: "sa-1.0-us".to_string(),
+            numeric_version: Some("1.0".to_string()),
+            display: "1.0 US".to_string(),
+            ..Default::default()
+        };
+    }
+
+    fn config(compatibility: ModGameCompatibility) -> ModConfigJson
+    {
+        return ModConfigJson {
+            id: "m".to_string(),
+            name: None,
+            package: PathBuf::from("x"),
+            source_root: None,
+            enabled: true,
+            shape: None,
+            review: None,
+            requires: Vec::new(),
+            conflicts: Vec::new(),
+            priority_above: Vec::new(),
+            manual_payloads: Vec::new(),
+            package_metadata: Vec::new(),
+            available_options: Vec::new(),
+            included_options: Vec::new(),
+            notes: Vec::new(),
+            readme_order: Vec::new(),
+            readme_conflicts: Vec::new(),
+            install_roots: Vec::new(),
+            release_version: None,
+            version_scheme: None,
+            update_source: None,
+            update_policy: None,
+            game_compatibility: Some(compatibility),
+        };
+    }
+
+    fn range(variants: &[&str], predicate: Option<&str>) -> GameVersionRange
+    {
+        return GameVersionRange {
+            variants: variants.iter().map(|variant| variant.to_string()).collect(),
+            predicate: predicate.map(str::to_string),
+            ..Default::default()
+        };
     }
 
     #[test]

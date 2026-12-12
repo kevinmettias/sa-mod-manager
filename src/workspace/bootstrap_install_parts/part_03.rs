@@ -15,29 +15,6 @@ mod tests
         source: PathBuf,
     }
 
-    fn fixture(name: &str) -> BootstrapFixture
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-bootstrap-install-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        fs::create_dir_all(root.join("source")).fixture("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
-        let source = root.join("source");
-        let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("m")).fixture("create fixture");
-        fs::write(
-            state.join("mods").join("m").join("mod.json"),
-            format!(
-                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":".","target":".","kind":"bootstrap","enabled":true,"optional":false}}]}}"#,
-                source.display().to_string().replace('\\', "\\\\")
-            ),
-        )
-        .fixture("write fixture");
-        return BootstrapFixture { root, source };
-    }
-
     #[test]
     fn installs_and_uninstalls_a_new_runtime_file()
     {
@@ -383,5 +360,28 @@ mod tests
         assert_eq!(fs::read(root.join("loader.asi")).fixture("read"), b"second");
         uninstall_bootstrap(&root, "m2", DryRun::Apply).fixture("uninstall second provider");
         remove_fixture_tree(&root);
+    }
+
+    fn fixture(name: &str) -> BootstrapFixture
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-install-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("source")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        let source = root.join("source");
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("m")).fixture("create fixture");
+        fs::write(
+            state.join("mods").join("m").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":".","target":".","kind":"bootstrap","enabled":true,"optional":false}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .fixture("write fixture");
+        return BootstrapFixture { root, source };
     }
 }

@@ -134,21 +134,6 @@ pub(crate) fn before_global_state_write(
     return Ok(());
 }
 
-fn snapshot_due(kind: StateWriteKind) -> bool
-{
-    // atomic-ordering: allow: the flag only suppresses an advisory automatic snapshot; a stale read costs one skipped snapshot, never data
-    if RESTORING.load(Ordering::Relaxed)
-    {
-        return false;
-    }
-    return match crate::settings::state_backup_mode()
-    {
-        "off" => false,
-        "destructive-only" => kind == StateWriteKind::Destructive,
-        _ => true,
-    };
-}
-
 pub(crate) fn create_state_backup(
     target: StateBackupTarget<'_>,
     reason: &str,
@@ -156,78 +141,6 @@ pub(crate) fn create_state_backup(
 ) -> Result<StateBackupEntry, AppError>
 {
     return create_state_backup_inner(target, reason, trigger, Pruning::Prune);
-}
-
-/// Whether a new state backup also prunes older ones.
-#[derive(Clone, Copy)]
-enum Pruning
-{
-    Prune,
-    Keep,
-}
-
-impl Pruning
-{
-    fn prunes(self) -> bool
-    {
-        return matches!(self, Pruning::Prune);
-    }
-}
-
-fn create_state_backup_inner(
-    target: StateBackupTarget<'_>,
-    reason: &str,
-    trigger: &str,
-    pruning: Pruning,
-) -> Result<StateBackupEntry, AppError>
-{
-    let prune = pruning.prunes();
-    let plan = plan_files(target)?;
-    let digest = aggregate_digest(&plan);
-    if let Some(latest) = latest_complete_manifest(target)?
-        && latest.digest == digest
-    {
-        return Ok(entry_from_manifest(&latest));
-    }
-    let id = snapshot_id();
-    let directory = snapshot_directory(target, &id);
-    fs::create_dir_all(&directory)?;
-    let scope = scope_key(target);
-    let manifest = StateBackupManifest {
-        version: MANIFEST_VERSION,
-        id: id.clone(),
-        scope: scope.to_string(),
-        game_root: game_root_string(target),
-        reason: reason.to_string(),
-        created_unix: unix_now(),
-        trigger: trigger.to_string(),
-        in_progress: true,
-        files: plan
-            .iter()
-            .map(|file| StateBackupFile {
-                scope: file.scope.clone(),
-                path: file.path.clone(),
-                sha256: file.sha256.clone(),
-                size: file.size,
-            })
-            .collect(),
-        digest: digest.clone(),
-    };
-    write_manifest(&directory, &manifest)?;
-    let store = object_store(target);
-    for file in &plan
-    {
-        store.ensure(&file.source, &file.sha256)?;
-    }
-    let mut complete = manifest;
-    complete.in_progress = false;
-    write_manifest(&directory, &complete)?;
-    if prune
-    {
-        let keep = crate::settings::state_backup_keep();
-        let _ = prune_state_backups(target, keep)?;
-    }
-    return Ok(entry_from_manifest(&complete));
 }
 
 pub(crate) fn list_state_backups(
@@ -270,6 +183,22 @@ pub(crate) fn list_state_backups(
     }
     backups.sort_by(|left, right| right.id.cmp(&left.id));
     return Ok(backups);
+}
+
+/// Whether a new state backup also prunes older ones.
+#[derive(Clone, Copy)]
+enum Pruning
+{
+    Prune,
+    Keep,
+}
+
+impl Pruning
+{
+    fn prunes(self) -> bool
+    {
+        return matches!(self, Pruning::Prune);
+    }
 }
 
 pub(crate) fn verify_state_backup(
@@ -424,4 +353,75 @@ pub(crate) fn prune_state_backups(
     }
     gc_objects(target)?;
     return Ok(moved);
+}
+
+fn snapshot_due(kind: StateWriteKind) -> bool
+{
+    // atomic-ordering: allow: the flag only suppresses an advisory automatic snapshot; a stale read costs one skipped snapshot, never data
+    if RESTORING.load(Ordering::Relaxed)
+    {
+        return false;
+    }
+    return match crate::settings::state_backup_mode()
+    {
+        "off" => false,
+        "destructive-only" => kind == StateWriteKind::Destructive,
+        _ => true,
+    };
+}
+
+fn create_state_backup_inner(
+    target: StateBackupTarget<'_>,
+    reason: &str,
+    trigger: &str,
+    pruning: Pruning,
+) -> Result<StateBackupEntry, AppError>
+{
+    let prune = pruning.prunes();
+    let plan = plan_files(target)?;
+    let digest = aggregate_digest(&plan);
+    if let Some(latest) = latest_complete_manifest(target)?
+        && latest.digest == digest
+    {
+        return Ok(entry_from_manifest(&latest));
+    }
+    let id = snapshot_id();
+    let directory = snapshot_directory(target, &id);
+    fs::create_dir_all(&directory)?;
+    let scope = scope_key(target);
+    let manifest = StateBackupManifest {
+        version: MANIFEST_VERSION,
+        id: id.clone(),
+        scope: scope.to_string(),
+        game_root: game_root_string(target),
+        reason: reason.to_string(),
+        created_unix: unix_now(),
+        trigger: trigger.to_string(),
+        in_progress: true,
+        files: plan
+            .iter()
+            .map(|file| StateBackupFile {
+                scope: file.scope.clone(),
+                path: file.path.clone(),
+                sha256: file.sha256.clone(),
+                size: file.size,
+            })
+            .collect(),
+        digest: digest.clone(),
+    };
+    write_manifest(&directory, &manifest)?;
+    let store = object_store(target);
+    for file in &plan
+    {
+        store.ensure(&file.source, &file.sha256)?;
+    }
+    let mut complete = manifest;
+    complete.in_progress = false;
+    write_manifest(&directory, &complete)?;
+    if prune
+    {
+        let keep = crate::settings::state_backup_keep();
+        let _ = prune_state_backups(target, keep)?;
+    }
+    return Ok(entry_from_manifest(&complete));
 }

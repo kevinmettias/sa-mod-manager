@@ -98,6 +98,99 @@ struct DeployedTarget
     base_mod: String,
 }
 
+/// Apply an ordered recipe of losing providers to one config the profile
+/// deploys. Each pick sees the result of the previous ones, exactly like
+/// `preset mix-plan`, but contributes `set-key` profile patches instead of a
+/// new file — multi-source ReShade/ENB remixing recorded in one pass.
+pub(crate) fn mix_profile_preset_plan(
+    request: MixProfilePresetPlanRequest<'_>,
+) -> Result<PresetProfileMixPlan, AppError>
+{
+    if request.picks.is_empty()
+    {
+        return Err(AppError::Usage(
+            "preset mix-profile plan has no picks".to_string(),
+        ));
+    }
+    let target = normalize_path(request.target);
+    let mods = profile_mods(request.game_root, request.profile)?;
+    let deployed = deployed_target(request.game_root, request.profile, &mods, &target)?;
+    let base_mod = deployed.base_mod.clone();
+    let by_id: BTreeMap<String, &IndexedMod> = mods
+        .iter()
+        .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
+        .collect();
+    let base_source = source_for(&by_id, &base_mod, &target)?;
+    let mut text = read_preset_document(&base_source)?.text;
+    let mut recipes = Vec::new();
+    let mut recorded: Vec<LinePatch> = Vec::new();
+    for pick in request.picks
+    {
+        let overlay_id = resolve_overlay_provider(&deployed, &target, Some(&pick.from))?;
+        let overlay_source = source_for(&by_id, &overlay_id, &target)?;
+        let overlay_text = read_preset_document(&overlay_source)?.text;
+        let overlay_entries = parse_preset(&overlay_text);
+        let mix = selected_mix_patches(&text, &overlay_entries, &pick.only);
+        let patches = mix.patches;
+        let unmatched_selectors = mix.unmatched_selectors;
+        let outcome = apply_line_patches(&text, &patches);
+        text = outcome.text;
+        recipes.push(PresetProfileMixPickReport {
+            overlay_mod: overlay_id,
+            operations: patches.len(),
+            unmatched_keys: outcome.unmatched,
+            unmatched_selectors,
+        });
+        recorded.extend(patches);
+    }
+    if !request.dry_run
+    {
+        for patch in &recorded
+        {
+            record_preset_patch(request.game_root, request.profile, &target, patch)?;
+        }
+    }
+    let operations = recorded.len();
+    return Ok(PresetProfileMixPlan {
+        profile: request.profile.to_string(),
+        target,
+        base_mod,
+        picks: recipes,
+        operations,
+        applied: !request.dry_run,
+    });
+}
+
+/// Settings that differ between a deployed config's winner and a losing
+/// provider's copy — the inspect-before-mixing counterpart of
+/// `mix_profile_preset`.
+pub(crate) fn diff_profile_preset(
+    request: PresetProfileDiffRequest<'_>,
+) -> Result<PresetProfileDifference, AppError>
+{
+    let game_root = request.game_root;
+    let mods = profile_mods(game_root, request.profile)?;
+    let target = normalize_path(request.target);
+    let deployed = deployed_target(game_root, request.profile, &mods, &target)?;
+    let base_mod = deployed.base_mod.clone();
+    let overlay_mod = resolve_overlay_provider(&deployed, &target, request.overlay_mod)?;
+    let by_id: BTreeMap<String, &IndexedMod> = mods
+        .iter()
+        .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
+        .collect();
+    let base_source = source_for(&by_id, &base_mod, &target)?;
+    let overlay_source = source_for(&by_id, &overlay_mod, &target)?;
+    let base_text = read_preset_document(&base_source)?.text;
+    let overlay_text = read_preset_document(&overlay_source)?.text;
+    let overlay_entries = parse_preset(&overlay_text);
+    return Ok(PresetProfileDifference {
+        target,
+        base_mod,
+        overlay_mod,
+        differences: crate::planning::diff_presets(&base_text, &overlay_entries),
+    });
+}
+
 fn deployed_target(
     game_root: &Path,
     profile: &str,
@@ -127,6 +220,38 @@ fn deployed_target(
         providers: entry.providers.clone(),
         base_mod,
     });
+}
+
+/// One pick's contribution in a profile mix plan.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetProfileMixPickReport
+{
+    pub(crate) overlay_mod: String,
+    pub(crate) operations: usize,
+    pub(crate) unmatched_keys: Vec<String>,
+    pub(crate) unmatched_selectors: Vec<String>,
+}
+
+/// The outcome of a multi-provider remix of one deployed config.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetProfileMixPlan
+{
+    pub(crate) profile: String,
+    pub(crate) target: String,
+    pub(crate) base_mod: String,
+    pub(crate) picks: Vec<PresetProfileMixPickReport>,
+    pub(crate) operations: usize,
+    pub(crate) applied: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MixProfilePresetPlanRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) profile: &'a str,
+    pub(crate) target: &'a str,
+    pub(crate) picks: &'a [PresetMixPlanPick],
+    pub(crate) dry_run: bool,
 }
 
 /// Resolve the losing provider a mix or diff reads from: a named one, or the
@@ -203,118 +328,6 @@ fn record_preset_patch(
     return Ok(());
 }
 
-/// One pick's contribution in a profile mix plan.
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct PresetProfileMixPickReport
-{
-    pub(crate) overlay_mod: String,
-    pub(crate) operations: usize,
-    pub(crate) unmatched_keys: Vec<String>,
-    pub(crate) unmatched_selectors: Vec<String>,
-}
-
-/// The outcome of a multi-provider remix of one deployed config.
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct PresetProfileMixPlan
-{
-    pub(crate) profile: String,
-    pub(crate) target: String,
-    pub(crate) base_mod: String,
-    pub(crate) picks: Vec<PresetProfileMixPickReport>,
-    pub(crate) operations: usize,
-    pub(crate) applied: bool,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct MixProfilePresetPlanRequest<'a>
-{
-    pub(crate) game_root: &'a Path,
-    pub(crate) profile: &'a str,
-    pub(crate) target: &'a str,
-    pub(crate) picks: &'a [PresetMixPlanPick],
-    pub(crate) dry_run: bool,
-}
-
-/// Apply an ordered recipe of losing providers to one config the profile
-/// deploys. Each pick sees the result of the previous ones, exactly like
-/// `preset mix-plan`, but contributes `set-key` profile patches instead of a
-/// new file — multi-source ReShade/ENB remixing recorded in one pass.
-pub(crate) fn mix_profile_preset_plan(
-    request: MixProfilePresetPlanRequest<'_>,
-) -> Result<PresetProfileMixPlan, AppError>
-{
-    if request.picks.is_empty()
-    {
-        return Err(AppError::Usage(
-            "preset mix-profile plan has no picks".to_string(),
-        ));
-    }
-    let target = normalize_path(request.target);
-    let mods = profile_mods(request.game_root, request.profile)?;
-    let deployed = deployed_target(request.game_root, request.profile, &mods, &target)?;
-    let base_mod = deployed.base_mod.clone();
-    let by_id: BTreeMap<String, &IndexedMod> = mods
-        .iter()
-        .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
-        .collect();
-    let base_source = source_for(&by_id, &base_mod, &target)?;
-    let mut text = read_preset_document(&base_source)?.text;
-    let mut recipes = Vec::new();
-    let mut recorded: Vec<LinePatch> = Vec::new();
-    for pick in request.picks
-    {
-        let overlay_id = resolve_overlay_provider(&deployed, &target, Some(&pick.from))?;
-        let overlay_source = source_for(&by_id, &overlay_id, &target)?;
-        let overlay_text = read_preset_document(&overlay_source)?.text;
-        let overlay_entries = parse_preset(&overlay_text);
-        let mix = selected_mix_patches(&text, &overlay_entries, &pick.only);
-        let patches = mix.patches;
-        let unmatched_selectors = mix.unmatched_selectors;
-        let outcome = apply_line_patches(&text, &patches);
-        text = outcome.text;
-        recipes.push(PresetProfileMixPickReport {
-            overlay_mod: overlay_id,
-            operations: patches.len(),
-            unmatched_keys: outcome.unmatched,
-            unmatched_selectors,
-        });
-        recorded.extend(patches);
-    }
-    if !request.dry_run
-    {
-        for patch in &recorded
-        {
-            record_preset_patch(request.game_root, request.profile, &target, patch)?;
-        }
-    }
-    let operations = recorded.len();
-    return Ok(PresetProfileMixPlan {
-        profile: request.profile.to_string(),
-        target,
-        base_mod,
-        picks: recipes,
-        operations,
-        applied: !request.dry_run,
-    });
-}
-
-fn source_for(
-    by_id: &BTreeMap<String, &IndexedMod>,
-    mod_id: &str,
-    target: &str,
-) -> Result<std::path::PathBuf, AppError>
-{
-    let Some(indexed) = by_id.get(&mod_id.to_ascii_lowercase()) else {
-        return Err(AppError::Usage(format!("mod `{mod_id}` is not enabled")));
-    };
-    let Some(source) = locate_source_for_target(indexed, target) else {
-        return Err(AppError::Usage(format!(
-            "`{mod_id}` no longer provides a source file for `{target}`"
-        )));
-    };
-    return Ok(source);
-}
-
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PresetProfileDiffRequest<'a>
 {
@@ -335,34 +348,21 @@ pub(crate) struct PresetProfileDifference
     pub(crate) differences: Vec<crate::planning::PresetDifference>,
 }
 
-/// Settings that differ between a deployed config's winner and a losing
-/// provider's copy — the inspect-before-mixing counterpart of
-/// `mix_profile_preset`.
-pub(crate) fn diff_profile_preset(
-    request: PresetProfileDiffRequest<'_>,
-) -> Result<PresetProfileDifference, AppError>
+fn source_for(
+    by_id: &BTreeMap<String, &IndexedMod>,
+    mod_id: &str,
+    target: &str,
+) -> Result<std::path::PathBuf, AppError>
 {
-    let game_root = request.game_root;
-    let mods = profile_mods(game_root, request.profile)?;
-    let target = normalize_path(request.target);
-    let deployed = deployed_target(game_root, request.profile, &mods, &target)?;
-    let base_mod = deployed.base_mod.clone();
-    let overlay_mod = resolve_overlay_provider(&deployed, &target, request.overlay_mod)?;
-    let by_id: BTreeMap<String, &IndexedMod> = mods
-        .iter()
-        .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
-        .collect();
-    let base_source = source_for(&by_id, &base_mod, &target)?;
-    let overlay_source = source_for(&by_id, &overlay_mod, &target)?;
-    let base_text = read_preset_document(&base_source)?.text;
-    let overlay_text = read_preset_document(&overlay_source)?.text;
-    let overlay_entries = parse_preset(&overlay_text);
-    return Ok(PresetProfileDifference {
-        target,
-        base_mod,
-        overlay_mod,
-        differences: crate::planning::diff_presets(&base_text, &overlay_entries),
-    });
+    let Some(indexed) = by_id.get(&mod_id.to_ascii_lowercase()) else {
+        return Err(AppError::Usage(format!("mod `{mod_id}` is not enabled")));
+    };
+    let Some(source) = locate_source_for_target(indexed, target) else {
+        return Err(AppError::Usage(format!(
+            "`{mod_id}` no longer provides a source file for `{target}`"
+        )));
+    };
+    return Ok(source);
 }
 
 #[cfg(test)]
@@ -373,7 +373,39 @@ mod tests
     use crate::prelude::{state_directory, unix_now};
     use std::fs;
 
-    /// Two mods shipping `data/a.ini`; the profile's winner rule makes the
+#[test]
+    fn a_profile_mix_starts_from_the_file_the_winner_rule_deploys()
+    {
+        // The base was always the last provider in load order, so with a
+        // winner rule the mix and diff read the file the run does not deploy,
+        // and refused the real loser as "the winner".
+        let root = claimed_fixture();
+
+        let difference = diff_profile_preset(PresetProfileDiffRequest {
+            game_root: &root,
+            profile: "p",
+            target: "data/a.ini",
+            overlay_mod: None,
+        })
+        .fixture("diff");
+        assert_eq!(difference.base_mod, "early");
+        assert_eq!(difference.overlay_mod, "late");
+
+        let mix = mix_profile_preset(MixProfilePresetRequest {
+            game_root: &root,
+            profile: "p",
+            target: "data/a.ini",
+            overlay_mod: Some("late"),
+            selectors: &[],
+            dry_run: true,
+        })
+        .fixture("mix from the losing provider");
+        assert_eq!(mix.base_mod, "early");
+        assert_eq!(mix.operations, 1, "Owner differs between the two copies");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+        /// Two mods shipping `data/a.ini`; the profile's winner rule makes the
     /// earlier one, `early`, the provider a run deploys.
     fn claimed_fixture() -> std::path::PathBuf
     {
@@ -425,37 +457,5 @@ mod tests
         )
         .fixture("write fixture");
         return root;
-    }
-
-    #[test]
-    fn a_profile_mix_starts_from_the_file_the_winner_rule_deploys()
-    {
-        // The base was always the last provider in load order, so with a
-        // winner rule the mix and diff read the file the run does not deploy,
-        // and refused the real loser as "the winner".
-        let root = claimed_fixture();
-
-        let difference = diff_profile_preset(PresetProfileDiffRequest {
-            game_root: &root,
-            profile: "p",
-            target: "data/a.ini",
-            overlay_mod: None,
-        })
-        .fixture("diff");
-        assert_eq!(difference.base_mod, "early");
-        assert_eq!(difference.overlay_mod, "late");
-
-        let mix = mix_profile_preset(MixProfilePresetRequest {
-            game_root: &root,
-            profile: "p",
-            target: "data/a.ini",
-            overlay_mod: Some("late"),
-            selectors: &[],
-            dry_run: true,
-        })
-        .fixture("mix from the losing provider");
-        assert_eq!(mix.base_mod, "early");
-        assert_eq!(mix.operations, 1, "Owner differs between the two copies");
-        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

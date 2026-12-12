@@ -72,38 +72,6 @@ fn print_journal_mods(journal: &str)
     }
 }
 
-/// The active profile's enabled root-target overrides, keyed by lowercase mod
-/// id and then by install-root source.
-fn active_profile_root_overrides(game_root: &Path) -> BTreeMap<String, BTreeMap<String, String>>
-{
-    let profile_name = read_active_profile(game_root);
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let Ok(profile) = read_profile_json(&path) else {
-        return BTreeMap::new();
-    };
-    let mut overrides: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
-    for entry in profile.mods.iter().filter(|entry| entry.enabled)
-    {
-        let targets: BTreeMap<String, String> = entry
-            .root_overrides
-            .iter()
-            .filter_map(|(source, root_override)| {
-                root_override
-                    .target
-                    .clone()
-                    .map(|target| (source.clone(), target))
-            })
-            .collect();
-        if !targets.is_empty()
-        {
-            overrides.insert(entry.id.to_ascii_lowercase(), targets);
-        }
-    }
-    return overrides;
-}
-
 /// ModLoader folders present in the game but not referenced by any manager mod.
 fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
@@ -212,6 +180,38 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
         "Run `adopt --merge --apply --profile {profile}` to model them in this profile without copying files."
     ))
     .push(findings);
+}
+
+/// The active profile's enabled root-target overrides, keyed by lowercase mod
+/// id and then by install-root source.
+fn active_profile_root_overrides(game_root: &Path) -> BTreeMap<String, BTreeMap<String, String>>
+{
+    let profile_name = read_active_profile(game_root);
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let Ok(profile) = read_profile_json(&path) else {
+        return BTreeMap::new();
+    };
+    let mut overrides: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    {
+        let targets: BTreeMap<String, String> = entry
+            .root_overrides
+            .iter()
+            .filter_map(|(source, root_override)| {
+                root_override
+                    .target
+                    .clone()
+                    .map(|target| (source.clone(), target))
+            })
+            .collect();
+        if !targets.is_empty()
+        {
+            overrides.insert(entry.id.to_ascii_lowercase(), targets);
+        }
+    }
+    return overrides;
 }
 
 /// Imported mods whose source contains one of the named bootstrap files. A

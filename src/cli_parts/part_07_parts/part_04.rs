@@ -23,37 +23,6 @@ fn confirmed_source_ids(mods_root: &Path) -> Vec<String>
     return ids;
 }
 
-/// Apply the readme compatibility heuristic to every mod with a source tree.
-fn scan_mods_compat(game_root: &Path, mods_root: &Path) -> Result<(usize, usize), AppError>
-{
-    let Ok(entries) = fs::read_dir(mods_root) else {
-        return Ok((0, 0));
-    };
-    let mut scanned = 0usize;
-    let mut with_metadata = 0usize;
-    for entry in entries.flatten()
-    {
-        let path = entry.path().join("mod.json");
-        if !path.is_file()
-        {
-            continue;
-        }
-        let config = read_mod_config_json(&path)?;
-        let Some(root) = config.source_root.clone().filter(|path| path.is_dir()) else {
-            continue;
-        };
-        apply_readme_compat_heuristic(game_root, &config.id, &root)?;
-        scanned += 1;
-        if read_mod_config_json(&path)?
-            .game_compatibility
-            .is_some()
-        {
-            with_metadata += 1;
-        }
-    }
-    return Ok((scanned, with_metadata));
-}
-
 fn handle_mod_compat_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut id: Option<String> = None;
@@ -260,12 +229,35 @@ fn handle_mod_compat_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-fn print_json_report<T: Serialize>(value: &T) -> Result<(), AppError>
+/// Apply the readme compatibility heuristic to every mod with a source tree.
+fn scan_mods_compat(game_root: &Path, mods_root: &Path) -> Result<(usize, usize), AppError>
 {
-    let text = serde_json::to_string_pretty(value)
-        .map_err(|err| AppError::Tool(format!("serialize report: {err}")))?;
-    println!("{text}");
-    return Ok(());
+    let Ok(entries) = fs::read_dir(mods_root) else {
+        return Ok((0, 0));
+    };
+    let mut scanned = 0usize;
+    let mut with_metadata = 0usize;
+    for entry in entries.flatten()
+    {
+        let path = entry.path().join("mod.json");
+        if !path.is_file()
+        {
+            continue;
+        }
+        let config = read_mod_config_json(&path)?;
+        let Some(root) = config.source_root.clone().filter(|path| path.is_dir()) else {
+            continue;
+        };
+        apply_readme_compat_heuristic(game_root, &config.id, &root)?;
+        scanned += 1;
+        if read_mod_config_json(&path)?
+            .game_compatibility
+            .is_some()
+        {
+            with_metadata += 1;
+        }
+    }
+    return Ok((scanned, with_metadata));
 }
 
 /// `environment build|status|verify <profile>`: the copy-on-write game root.
@@ -454,4 +446,12 @@ fn active_profile_name(game_root: &Path) -> String
     {
         safe_name(trimmed)
     };
+}
+
+fn print_json_report<T: Serialize>(value: &T) -> Result<(), AppError>
+{
+    let text = serde_json::to_string_pretty(value)
+        .map_err(|err| AppError::Tool(format!("serialize report: {err}")))?;
+    println!("{text}");
+    return Ok(());
 }

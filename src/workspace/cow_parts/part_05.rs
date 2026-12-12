@@ -19,39 +19,6 @@ pub(crate) fn launch_environment(
     return launch_environment_with_pid_hook(game_root, profile_name, wait, |_| Ok(()));
 }
 
-/// The file-level reason an environment failed verification, short enough for
-/// a launch error and specific enough to name the first paths at fault.
-fn describe_verify(report: &CowVerifyReport) -> String
-{
-    let mut parts = Vec::new();
-    let mut add = |label: &str, items: &[String]|
-    {
-        if items.is_empty()
-        {
-            return;
-        }
-        let shown = items.iter().take(ERROR_SAMPLE_LIMIT).cloned().collect::<Vec<_>>().join(", ");
-        let remainder = items.len().saturating_sub(ERROR_SAMPLE_LIMIT);
-        if remainder == 0
-        {
-            parts.push(format!("{label}: {shown}"));
-        }
-        else
-        {
-            parts.push(format!("{label}: {shown} (+{remainder} more)"));
-        }
-    };
-    add("missing", &report.missing);
-    add("changed", &report.changed);
-    add("unsafe unexpected", &report.unsafe_unexpected);
-    if parts.is_empty()
-    {
-        return "no file details".to_string();
-    }
-
-    return parts.join("; ");
-}
-
 /// Launch the environment and invoke `on_spawn` with the game PID before
 /// waiting. A managed save session uses this to persist process ownership
 /// before the game can run; if the callback fails the child is terminated so an
@@ -135,6 +102,39 @@ pub(crate) fn launch_environment_with_pid_hook(
     });
 }
 
+/// The file-level reason an environment failed verification, short enough for
+/// a launch error and specific enough to name the first paths at fault.
+fn describe_verify(report: &CowVerifyReport) -> String
+{
+    let mut parts = Vec::new();
+    let mut add = |label: &str, items: &[String]|
+    {
+        if items.is_empty()
+        {
+            return;
+        }
+        let shown = items.iter().take(ERROR_SAMPLE_LIMIT).cloned().collect::<Vec<_>>().join(", ");
+        let remainder = items.len().saturating_sub(ERROR_SAMPLE_LIMIT);
+        if remainder == 0
+        {
+            parts.push(format!("{label}: {shown}"));
+        }
+        else
+        {
+            parts.push(format!("{label}: {shown} (+{remainder} more)"));
+        }
+    };
+    add("missing", &report.missing);
+    add("changed", &report.changed);
+    add("unsafe unexpected", &report.unsafe_unexpected);
+    if parts.is_empty()
+    {
+        return "no file details".to_string();
+    }
+
+    return parts.join("; ");
+}
+
 /// Unexpected content that can execute or change the running game, as opposed
 /// to logs, caches and configuration a game legitimately creates.
 fn is_unsafe_runtime_file(path: &str) -> bool
@@ -192,34 +192,6 @@ fn is_volatile_environment_file(path: &str) -> bool
         name.as_str(),
         "debug.txt" | "juiced.ini" | "sr2_pc_d3d9.log" | "modloader.ini" | "modloader.log"
     );
-}
-
-/// Identify the installed game version for the environment manifest. Only a
-/// change between two recorded values counts, matching the game-update rule
-/// used for mods.
-fn current_game_generation(game_root: &Path) -> Option<u64>
-{
-    return super::game_compat::read_game_version_info(game_root)
-        .ok()
-        .flatten()
-        .map(|info| info.generation);
-}
-
-fn current_game_version(game_root: &Path) -> Option<String>
-{
-    let info = super::game_compat::read_game_version_info(game_root)
-        .ok()
-        .flatten()?;
-    let mut key = format!("{}:{}:{}", info.adapter, info.variant, info.display);
-    if let Some(numeric) = info.numeric_version.as_deref()
-    {
-        key.push_str(&format!(":v{numeric}"));
-    }
-    if let Some(build) = info.build_id
-    {
-        key.push_str(&format!(":b{build}"));
-    }
-    return Some(key);
 }
 
 pub(crate) fn environment_status(
@@ -285,6 +257,34 @@ pub(crate) fn environment_status(
         write_isolated,
         manifest,
     });
+}
+
+fn current_game_version(game_root: &Path) -> Option<String>
+{
+    let info = super::game_compat::read_game_version_info(game_root)
+        .ok()
+        .flatten()?;
+    let mut key = format!("{}:{}:{}", info.adapter, info.variant, info.display);
+    if let Some(numeric) = info.numeric_version.as_deref()
+    {
+        key.push_str(&format!(":v{numeric}"));
+    }
+    if let Some(build) = info.build_id
+    {
+        key.push_str(&format!(":b{build}"));
+    }
+    return Some(key);
+}
+
+/// Identify the installed game version for the environment manifest. Only a
+/// change between two recorded values counts, matching the game-update rule
+/// used for mods.
+fn current_game_generation(game_root: &Path) -> Option<u64>
+{
+    return super::game_compat::read_game_version_info(game_root)
+        .ok()
+        .flatten()
+        .map(|info| info.generation);
 }
 
 #[cfg(test)]

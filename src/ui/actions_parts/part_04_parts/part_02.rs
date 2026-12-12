@@ -93,24 +93,6 @@ fn classify_pending_run_record(
     };
 }
 
-fn is_pending_run_match_for_current_session(
-    record: &PendingRunRecord,
-    current_pid: Option<u32>,
-) -> bool
-{
-    return current_pid.is_some() && record.status == PendingRunStatus::Running && record.pid == current_pid;
-}
-
-fn forget_pending_run(game_root: &Path, journal: &Path) -> Result<(), AppError>
-{
-    let path = pending_record_path(game_root, journal);
-    if path.exists()
-    {
-        fs::remove_file(path)?;
-    }
-    return Ok(());
-}
-
 fn validate_pending_journal(game_root: &Path, journal: &Path) -> Result<(), AppError>
 {
     let journals_root = state_directory(game_root).join("journals");
@@ -136,9 +118,22 @@ fn validate_pending_journal(game_root: &Path, journal: &Path) -> Result<(), AppE
     return Ok(());
 }
 
-fn pending_runs_directory(game_root: &Path) -> PathBuf
+fn is_pending_run_match_for_current_session(
+    record: &PendingRunRecord,
+    current_pid: Option<u32>,
+) -> bool
 {
-    return state_directory(game_root).join("pending-runs");
+    return current_pid.is_some() && record.status == PendingRunStatus::Running && record.pid == current_pid;
+}
+
+fn forget_pending_run(game_root: &Path, journal: &Path) -> Result<(), AppError>
+{
+    let path = pending_record_path(game_root, journal);
+    if path.exists()
+    {
+        fs::remove_file(path)?;
+    }
+    return Ok(());
 }
 
 fn pending_record_path(game_root: &Path, journal: &Path) -> PathBuf
@@ -149,6 +144,11 @@ fn pending_record_path(game_root: &Path, journal: &Path) -> PathBuf
         .map(safe_name)
         .unwrap_or_else(|| format!("pending-{}", unix_now()));
     return pending_runs_directory(game_root).join(format!("{name}.pending"));
+}
+
+fn pending_runs_directory(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("pending-runs");
 }
 
 fn is_child_program_running(pid: u32) -> bool

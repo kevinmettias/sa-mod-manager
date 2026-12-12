@@ -110,17 +110,75 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
     });
 }
 
-/// Saints Row mods live as folders under the game-root `Mods/` directory (loaded
-/// by Juiced on SR2). Each subfolder becomes one identity root.
-/// Juiced ships its own content as `JUICED - <name>` folders under `Mods/`.
-/// These are patch data, not user mods; match the exact patch naming so a user
-/// mod like "JuicedFix" stays a mod.
-/// Match a `Mods/` folder to an already-imported manager mod by safe-id
-/// equality; a matched folder reuses that mod's config instead of creating a
-/// duplicate local package.
-fn matched_manager_mod(name: &str, known: &BTreeMap<String, String>) -> Option<String>
+fn collect_loose_adopt(
+    game_root: &Path,
+    install: &GameInstall,
+    folders: &[&str],
+) -> AdoptReport
 {
-    return known.get(&safe_name(name)).cloned();
+    let mut candidates = Vec::new();
+    for relative in folders
+    {
+        let root = game_root.join(relative);
+        let files = collect_files_recursive(&root).unwrap_or_default();
+        if files.is_empty()
+        {
+            continue;
+        }
+        let bytes = files
+            .iter()
+            .filter_map(|file| fs::metadata(file).ok())
+            .map(|metadata| metadata.len())
+            .sum();
+        candidates.push(AdoptCandidate {
+            folder: relative.to_string(),
+            path: root.display().to_string(),
+            files: files.len(),
+            bytes,
+            matched_mod: None,
+            confidence: 0.0,
+            evidence: vec![format!("{relative}/ tree")],
+        });
+    }
+    let mut bootstrap = Vec::new();
+    let bootstrap_items = install.adapter.adopt_bootstrap_items();
+    for (label, relative) in bootstrap_items
+    {
+        if game_root.join(relative).exists()
+        {
+            bootstrap.push(format!("{label}: {relative}"));
+        }
+    }
+    let mut root_asis = Vec::new();
+    if let Ok(entries) = fs::read_dir(game_root)
+    {
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.to_ascii_lowercase().ends_with(".asi")
+            {
+                root_asis.push(name);
+            }
+        }
+    }
+    root_asis.sort();
+    return AdoptReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        profile: read_active_profile(game_root),
+        candidates,
+        bootstrap,
+        root_asis,
+        cleo_files: 0,
+        direct_changes: Vec::new(),
+        warnings: vec![
+            format!("adapter: {}", install.adapter.as_str()),
+            format!("variants: {}", install.variants.len()),
+            "Adopted folders are referenced in place; nothing is copied.".to_string(),
+            "update/ content (RPFs, DLC packs) is not adopted; apply archive edits with OpenIV."
+                .to_string(),
+        ],
+    };
 }
 
 fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
@@ -217,75 +275,17 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
     };
 }
 
-fn collect_loose_adopt(
-    game_root: &Path,
-    install: &GameInstall,
-    folders: &[&str],
-) -> AdoptReport
+/// Saints Row mods live as folders under the game-root `Mods/` directory (loaded
+/// by Juiced on SR2). Each subfolder becomes one identity root.
+/// Juiced ships its own content as `JUICED - <name>` folders under `Mods/`.
+/// These are patch data, not user mods; match the exact patch naming so a user
+/// mod like "JuicedFix" stays a mod.
+/// Match a `Mods/` folder to an already-imported manager mod by safe-id
+/// equality; a matched folder reuses that mod's config instead of creating a
+/// duplicate local package.
+fn matched_manager_mod(name: &str, known: &BTreeMap<String, String>) -> Option<String>
 {
-    let mut candidates = Vec::new();
-    for relative in folders
-    {
-        let root = game_root.join(relative);
-        let files = collect_files_recursive(&root).unwrap_or_default();
-        if files.is_empty()
-        {
-            continue;
-        }
-        let bytes = files
-            .iter()
-            .filter_map(|file| fs::metadata(file).ok())
-            .map(|metadata| metadata.len())
-            .sum();
-        candidates.push(AdoptCandidate {
-            folder: relative.to_string(),
-            path: root.display().to_string(),
-            files: files.len(),
-            bytes,
-            matched_mod: None,
-            confidence: 0.0,
-            evidence: vec![format!("{relative}/ tree")],
-        });
-    }
-    let mut bootstrap = Vec::new();
-    let bootstrap_items = install.adapter.adopt_bootstrap_items();
-    for (label, relative) in bootstrap_items
-    {
-        if game_root.join(relative).exists()
-        {
-            bootstrap.push(format!("{label}: {relative}"));
-        }
-    }
-    let mut root_asis = Vec::new();
-    if let Ok(entries) = fs::read_dir(game_root)
-    {
-        for entry in entries.filter_map(|entry| entry.ok())
-        {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.to_ascii_lowercase().ends_with(".asi")
-            {
-                root_asis.push(name);
-            }
-        }
-    }
-    root_asis.sort();
-    return AdoptReport {
-        version: 1,
-        game_root: game_root.display().to_string(),
-        profile: read_active_profile(game_root),
-        candidates,
-        bootstrap,
-        root_asis,
-        cleo_files: 0,
-        direct_changes: Vec::new(),
-        warnings: vec![
-            format!("adapter: {}", install.adapter.as_str()),
-            format!("variants: {}", install.variants.len()),
-            "Adopted folders are referenced in place; nothing is copied.".to_string(),
-            "update/ content (RPFs, DLC packs) is not adopted; apply archive edits with OpenIV."
-                .to_string(),
-        ],
-    };
+    return known.get(&safe_name(name)).cloned();
 }
 
 fn manager_mod_folders(game_root: &Path) -> BTreeMap<String, (String, String)>
@@ -320,24 +320,6 @@ fn manager_mod_folders(game_root: &Path) -> BTreeMap<String, (String, String)>
         }
     }
     return folders;
-}
-
-fn manager_mod_ids(game_root: &Path) -> BTreeMap<String, String>
-{
-    let mut ids = BTreeMap::new();
-    let mods_root = state_directory(game_root).join("mods");
-    let Ok(entries) = fs::read_dir(&mods_root) else {
-        return ids;
-    };
-    for entry in entries.filter_map(|entry| entry.ok())
-    {
-        let config_path = entry.path().join("mod.json");
-        if let Ok(config) = read_mod_config_json(&config_path)
-        {
-            ids.insert(safe_name(&config.id), config.id);
-        }
-    }
-    return ids;
 }
 
 fn modloader_candidates(
@@ -424,4 +406,22 @@ fn modloader_candidates(
         candidate.evidence = vec![format!("folder name matched manager mod id: {mod_id}")];
     }
     return Ok(candidates);
+}
+
+fn manager_mod_ids(game_root: &Path) -> BTreeMap<String, String>
+{
+    let mut ids = BTreeMap::new();
+    let mods_root = state_directory(game_root).join("mods");
+    let Ok(entries) = fs::read_dir(&mods_root) else {
+        return ids;
+    };
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let config_path = entry.path().join("mod.json");
+        if let Ok(config) = read_mod_config_json(&config_path)
+        {
+            ids.insert(safe_name(&config.id), config.id);
+        }
+    }
+    return ids;
 }

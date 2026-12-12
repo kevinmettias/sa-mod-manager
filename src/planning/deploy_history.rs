@@ -29,12 +29,6 @@ pub(crate) struct DeployEvent
 
 const DEPLOY_HISTORY_VERSION: usize = 500;
 
-fn history_path(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root)
-        .join("deploy-history.jsonl");
-}
-
 /// Normalize the journal identity so a forward-slash invocation and a
 /// backslash invocation pair as one transaction.
 pub(crate) fn journal_identity(journal: &Path) -> String
@@ -93,30 +87,6 @@ pub(crate) fn read_deploy_history(game_root: &Path) -> Vec<DeployEvent>
         .collect();
 }
 
-fn read_lines(path: &Path) -> Vec<String>
-{
-    let Ok(text) = fs::read_to_string(path) else
-    {
-        return Vec::new();
-    };
-    return text
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(str::to_string)
-        .collect();
-}
-
-/// The most recent prepared event for `profile` and whether its journal was
-/// rolled back. Evidence is profile-scoped: another profile's deploy must not
-/// make this one look validated.
-pub(crate) struct DeployEvidence
-{
-    pub(crate) journal: String,
-    /// The profile revision recorded with the prepare, when the record has one.
-    pub(crate) manifest_hash: Option<String>,
-    pub(crate) rolled_back: bool,
-}
-
 pub(crate) fn latest_deploy_evidence(
     history: &[DeployEvent],
     profile: &str,
@@ -136,6 +106,36 @@ pub(crate) fn latest_deploy_evidence(
         manifest_hash: prepared.manifest_hash.clone(),
         rolled_back,
     });
+}
+
+fn history_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("deploy-history.jsonl");
+}
+
+/// The most recent prepared event for `profile` and whether its journal was
+/// rolled back. Evidence is profile-scoped: another profile's deploy must not
+/// make this one look validated.
+pub(crate) struct DeployEvidence
+{
+    pub(crate) journal: String,
+    /// The profile revision recorded with the prepare, when the record has one.
+    pub(crate) manifest_hash: Option<String>,
+    pub(crate) rolled_back: bool,
+}
+
+fn read_lines(path: &Path) -> Vec<String>
+{
+    let Ok(text) = fs::read_to_string(path) else
+    {
+        return Vec::new();
+    };
+    return text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(str::to_string)
+        .collect();
 }
 
 #[cfg(test)]

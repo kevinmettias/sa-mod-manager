@@ -227,25 +227,6 @@ fn readme_proposal_state(
     };
 }
 
-/// The arguments a UI launch passes once the run has materialized `profile`:
-/// the managed ModLoader profile the run wrote is activated the same way
-/// `prepare-run --launch` activates it.
-fn launch_arguments_after_run(game_root: &Path, profile: &str, mut launch_args: Vec<String>) -> Vec<String>
-{
-    crate::planning::add_modloader_profile_argument(game_root, profile, &mut launch_args);
-    return launch_args;
-}
-
-/// A profile to materialize and launch.
-struct LaunchProfileRequest<'a>
-{
-    game_root: &'a Path,
-    profile: &'a str,
-    activate: bool,
-    variant: Option<&'a str>,
-    force: bool,
-}
-
 fn materialize_and_launch_profile(
     request: LaunchProfileRequest<'_>,
 ) -> Result<(ActiveRun, std::process::Child), AppError>
@@ -375,6 +356,25 @@ fn materialize_and_launch_profile(
             }
         }
     };
+}
+
+/// A profile to materialize and launch.
+struct LaunchProfileRequest<'a>
+{
+    game_root: &'a Path,
+    profile: &'a str,
+    activate: bool,
+    variant: Option<&'a str>,
+    force: bool,
+}
+
+/// The arguments a UI launch passes once the run has materialized `profile`:
+/// the managed ModLoader profile the run wrote is activated the same way
+/// `prepare-run --launch` activates it.
+fn launch_arguments_after_run(game_root: &Path, profile: &str, mut launch_args: Vec<String>) -> Vec<String>
+{
+    crate::planning::add_modloader_profile_argument(game_root, profile, &mut launch_args);
+    return launch_args;
 }
 
 fn remember_pending_run(

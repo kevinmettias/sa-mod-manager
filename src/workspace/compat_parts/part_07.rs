@@ -150,99 +150,6 @@ fn target_matches_query(target: &str, normalized: &str) -> bool
     return target == normalized || target.ends_with(normalized) || basename == normalized;
 }
 
-/// External-tool targets whose label matches an explain query, so a conflict
-/// reported as `archive::destination` can be explained too.
-fn external_step_matches(
-    game_root: &Path,
-    profile_name: &str,
-    normalized: &str,
-) -> Result<Vec<ManualStepTarget>, AppError>
-{
-    if normalized.is_empty()
-    {
-        return Ok(Vec::new());
-    }
-    let report = collect_manual_step_inventory(game_root, profile_name)?;
-    let matches: Vec<ManualStepTarget> = report
-        .targets
-        .into_iter()
-        .filter(|target| {
-            let label = target.target.to_ascii_lowercase();
-            let destination = label.rsplit("::").next().unwrap_or(&label);
-            let basename = destination.rsplit('/').next().unwrap_or(destination);
-            label == normalized
-                || label.ends_with(normalized)
-                || destination == normalized
-                || basename == normalized
-        })
-        .collect();
-    return Ok(matches);
-}
-
-/// Largest pair of binary files the conflict review will read to prove them
-/// identical. Above this, reading gigabytes of game archive on every review
-/// would cost more than the answer is worth, so the target stays reported as
-/// `binary` — identity is only ever claimed when proven.
-const BINARY_COMPARE_LIMIT_BYTES: u64 = 32 * 1024 * 1024;
-
-/// The inputs that decide how one provider's copy compares to the winner's.
-/// Bundled so the classification reads as one question and keeps the parameter
-/// count honest.
-struct ProviderComparison<'a>
-{
-    target: &'a str,
-    winner_source: Option<&'a Path>,
-    winner_text: Option<&'a str>,
-    source: Option<&'a Path>,
-    text: Option<&'a str>,
-}
-
-/// Whether two files hold the same bytes: `None` when the comparison was not
-/// attempted (unreadable, or larger than the review limit).
-fn files_are_identical(left: &Path, right: &Path) -> Option<bool>
-{
-    let left_metadata = fs::metadata(left).ok()?;
-    let right_metadata = fs::metadata(right).ok()?;
-    if left_metadata.len() != right_metadata.len()
-    {
-        return Some(false);
-    }
-    if left_metadata.len() > BINARY_COMPARE_LIMIT_BYTES
-    {
-        return None;
-    }
-    let left_bytes = fs::read(left).ok()?;
-    let right_bytes = fs::read(right).ok()?;
-    return Some(left_bytes == right_bytes);
-}
-
-fn provider_comparison(context: &ProviderComparison<'_>) -> &'static str
-{
-    let Some(source) = context.source else {
-        return "missing";
-    };
-    if let Some(loser) = context.text
-    {
-        let same_as_winner = context
-            .winner_text
-            .map(|winner| winner == loser)
-            .unwrap_or(false);
-        return if same_as_winner { "identical" } else { "text" };
-    }
-    if is_text_conflict_target(context.target)
-    {
-        return "too-large";
-    }
-    let proven = context
-        .winner_source
-        .and_then(|winner| files_are_identical(winner, source));
-    return match proven
-    {
-        Some(true) => "identical",
-        _ => "binary",
-    };
-}
-
 fn provider_differences(
     mods: &[IndexedMod],
     target: &str,
@@ -307,6 +214,114 @@ fn provider_differences(
         });
     }
     return differences;
+}
+
+/// Largest pair of binary files the conflict review will read to prove them
+/// identical. Above this, reading gigabytes of game archive on every review
+/// would cost more than the answer is worth, so the target stays reported as
+/// `binary` — identity is only ever claimed when proven.
+const BINARY_COMPARE_LIMIT_BYTES: u64 = 32 * 1024 * 1024;
+
+/// The inputs that decide how one provider's copy compares to the winner's.
+/// Bundled so the classification reads as one question and keeps the parameter
+/// count honest.
+struct ProviderComparison<'a>
+{
+    target: &'a str,
+    winner_source: Option<&'a Path>,
+    winner_text: Option<&'a str>,
+    source: Option<&'a Path>,
+    text: Option<&'a str>,
+}
+
+fn conflict_text(target: &str, source: Option<&Path>) -> Option<String>
+{
+    let path = source?;
+    if !is_text_conflict_target(target)
+    {
+        return None;
+    }
+    let metadata = fs::metadata(path).ok()?;
+    if metadata.len() > MAX_CONFLICT_TEXT_BYTES
+    {
+        return None;
+    }
+    return Some(read_text_keeping_lines(path));
+}
+
+fn provider_comparison(context: &ProviderComparison<'_>) -> &'static str
+{
+    let Some(source) = context.source else {
+        return "missing";
+    };
+    if let Some(loser) = context.text
+    {
+        let same_as_winner = context
+            .winner_text
+            .map(|winner| winner == loser)
+            .unwrap_or(false);
+        return if same_as_winner { "identical" } else { "text" };
+    }
+    if is_text_conflict_target(context.target)
+    {
+        return "too-large";
+    }
+    let proven = context
+        .winner_source
+        .and_then(|winner| files_are_identical(winner, source));
+    return match proven
+    {
+        Some(true) => "identical",
+        _ => "binary",
+    };
+}
+
+/// Whether two files hold the same bytes: `None` when the comparison was not
+/// attempted (unreadable, or larger than the review limit).
+fn files_are_identical(left: &Path, right: &Path) -> Option<bool>
+{
+    let left_metadata = fs::metadata(left).ok()?;
+    let right_metadata = fs::metadata(right).ok()?;
+    if left_metadata.len() != right_metadata.len()
+    {
+        return Some(false);
+    }
+    if left_metadata.len() > BINARY_COMPARE_LIMIT_BYTES
+    {
+        return None;
+    }
+    let left_bytes = fs::read(left).ok()?;
+    let right_bytes = fs::read(right).ok()?;
+    return Some(left_bytes == right_bytes);
+}
+
+/// External-tool targets whose label matches an explain query, so a conflict
+/// reported as `archive::destination` can be explained too.
+fn external_step_matches(
+    game_root: &Path,
+    profile_name: &str,
+    normalized: &str,
+) -> Result<Vec<ManualStepTarget>, AppError>
+{
+    if normalized.is_empty()
+    {
+        return Ok(Vec::new());
+    }
+    let report = collect_manual_step_inventory(game_root, profile_name)?;
+    let matches: Vec<ManualStepTarget> = report
+        .targets
+        .into_iter()
+        .filter(|target| {
+            let label = target.target.to_ascii_lowercase();
+            let destination = label.rsplit("::").next().unwrap_or(&label);
+            let basename = destination.rsplit('/').next().unwrap_or(destination);
+            label == normalized
+                || label.ends_with(normalized)
+                || destination == normalized
+                || basename == normalized
+        })
+        .collect();
+    return Ok(matches);
 }
 
 /// The line-level evidence for one mod in one conflict: the matching target's
@@ -403,18 +418,6 @@ pub(crate) fn single_value_patch_document(
     return serde_json::Value::Object(document);
 }
 
-fn is_text_conflict_target(target: &str) -> bool
-{
-    let extension = target.rsplit_once('.').map(|(_, extension)| extension);
-    let Some(extension) = extension else {
-        return false;
-    };
-    let extension = extension.to_ascii_lowercase();
-    return CONFLICT_TEXT_EXTENSIONS
-        .iter()
-        .any(|known| *known == extension);
-}
-
 pub(crate) fn is_config_conflict_target(target: &str) -> bool
 {
     let extension = target
@@ -426,17 +429,14 @@ pub(crate) fn is_config_conflict_target(target: &str) -> bool
     );
 }
 
-fn conflict_text(target: &str, source: Option<&Path>) -> Option<String>
+fn is_text_conflict_target(target: &str) -> bool
 {
-    let path = source?;
-    if !is_text_conflict_target(target)
-    {
-        return None;
-    }
-    let metadata = fs::metadata(path).ok()?;
-    if metadata.len() > MAX_CONFLICT_TEXT_BYTES
-    {
-        return None;
-    }
-    return Some(read_text_keeping_lines(path));
+    let extension = target.rsplit_once('.').map(|(_, extension)| extension);
+    let Some(extension) = extension else {
+        return false;
+    };
+    let extension = extension.to_ascii_lowercase();
+    return CONFLICT_TEXT_EXTENSIONS
+        .iter()
+        .any(|known| *known == extension);
 }

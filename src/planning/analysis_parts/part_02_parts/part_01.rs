@@ -324,9 +324,28 @@ fn readme_paragraph_context(lines: &[&str], index: usize) -> String
         .join(" ");
 }
 
-fn has_readme_line_paragraph_text(line: &str) -> bool
+/// The paragraph as the author wrote it (case and punctuation preserved), for
+/// evidence that will be shown back to the user.
+fn readme_paragraph_context_original(lines: &[&str], index: usize) -> String
 {
-    return !line.trim().is_empty();
+    let mut start = index;
+    while start > 0 && has_readme_line_paragraph_text(lines[start - 1])
+    {
+        start -= 1;
+    }
+    let mut end = index;
+    while end + 1 < lines.len() && has_readme_line_paragraph_text(lines[end + 1])
+    {
+        end += 1;
+    }
+    return lines[start..=end]
+        .iter()
+        .map(|line| line.trim())
+        .filter(|line| {
+            !line.is_empty() && !is_readme_section_heading(&normalize_readme_line(line))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
 }
 
 /// The next non-empty line when this line ends in a connector, so a readme that
@@ -362,28 +381,9 @@ fn readme_line_continuation(lines: &[&str], index: usize) -> Option<String>
     return None;
 }
 
-/// The paragraph as the author wrote it (case and punctuation preserved), for
-/// evidence that will be shown back to the user.
-fn readme_paragraph_context_original(lines: &[&str], index: usize) -> String
+fn has_readme_line_paragraph_text(line: &str) -> bool
 {
-    let mut start = index;
-    while start > 0 && has_readme_line_paragraph_text(lines[start - 1])
-    {
-        start -= 1;
-    }
-    let mut end = index;
-    while end + 1 < lines.len() && has_readme_line_paragraph_text(lines[end + 1])
-    {
-        end += 1;
-    }
-    return lines[start..=end]
-        .iter()
-        .map(|line| line.trim())
-        .filter(|line| {
-            !line.is_empty() && !is_readme_section_heading(&normalize_readme_line(line))
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
+    return !line.trim().is_empty();
 }
 
 struct ReadmeLineInputs<'a>

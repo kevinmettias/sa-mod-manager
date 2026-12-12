@@ -105,13 +105,6 @@ pub(crate) fn humanize_mod_name(raw: &str) -> String
     };
 }
 
-fn humanize_mod_name_fallback(raw: &str) -> String
-{
-    let cleaned = raw.replace(['_', '-', '.'], " ");
-    let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
-    return if cleaned.is_empty() { raw.to_string() } else { cleaned };
-}
-
 fn strip_leading_numeric_prefix(value: &str) -> String
 {
     let digits = value
@@ -242,6 +235,13 @@ fn known_acronym(lower: &str) -> Option<&'static str>
     };
 }
 
+fn humanize_mod_name_fallback(raw: &str) -> String
+{
+    let cleaned = raw.replace(['_', '-', '.'], " ");
+    let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    return if cleaned.is_empty() { raw.to_string() } else { cleaned };
+}
+
 /// Undo the common UTF-8-decoded-as-Latin-1 mix-up found in old readmes.
 /// Legitimate Latin-1 text (for example `café`) does not form valid UTF-8 when
 /// its characters are narrowed to bytes, so it is left untouched.
@@ -333,22 +333,18 @@ pub(crate) fn strip_display_markup(text: &str) -> String
     return trim_blank_lines(&result);
 }
 
-fn trim_blank_lines(text: &str) -> String
+fn starts_with_ignore_ascii_case(value: &str, prefix: &str) -> bool
 {
-    let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
-    let mut collapsed: Vec<&str> = Vec::new();
-    let mut previous_blank = true;
-    for line in lines
-    {
-        let blank = line.trim().is_empty();
-        if blank && previous_blank
-        {
-            continue;
-        }
-        collapsed.push(line);
-        previous_blank = blank;
-    }
-    return collapsed.join("\n").trim().to_string();
+    return value
+        .get(..prefix.len())
+        .is_some_and(|head| head.eq_ignore_ascii_case(prefix));
+}
+
+fn find_ignore_ascii_case(value: &str, needle: &str) -> Option<usize>
+{
+    let lower_value = value.to_ascii_lowercase();
+    let lower_needle = needle.to_ascii_lowercase();
+    return lower_value.find(&lower_needle);
 }
 
 fn decode_entities(text: &str) -> String
@@ -369,18 +365,22 @@ fn decode_entities(text: &str) -> String
     return result;
 }
 
-fn starts_with_ignore_ascii_case(value: &str, prefix: &str) -> bool
+fn trim_blank_lines(text: &str) -> String
 {
-    return value
-        .get(..prefix.len())
-        .is_some_and(|head| head.eq_ignore_ascii_case(prefix));
-}
-
-fn find_ignore_ascii_case(value: &str, needle: &str) -> Option<usize>
-{
-    let lower_value = value.to_ascii_lowercase();
-    let lower_needle = needle.to_ascii_lowercase();
-    return lower_value.find(&lower_needle);
+    let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+    let mut collapsed: Vec<&str> = Vec::new();
+    let mut previous_blank = true;
+    for line in lines
+    {
+        let blank = line.trim().is_empty();
+        if blank && previous_blank
+        {
+            continue;
+        }
+        collapsed.push(line);
+        previous_blank = blank;
+    }
+    return collapsed.join("\n").trim().to_string();
 }
 
 /// First sentence(s) that fit `max` characters, with an ellipsis when the text

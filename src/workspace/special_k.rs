@@ -94,6 +94,47 @@ pub(crate) struct SpecialKLogFile
     pub(crate) modified_unix: u64,
 }
 
+fn read_entry_list(path: &Path) -> Vec<String>
+{
+    let Ok(text) = fs::read_to_string(path) else
+    {
+        return Vec::new();
+    };
+    return text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with(';') && !line.starts_with('#'))
+        .map(str::to_string)
+        .collect();
+}
+
+fn matching_entries(entries: &[String], normalized_root: &str) -> Vec<String>
+{
+    return entries
+        .iter()
+        .filter(|entry| normalized_root.contains(&normalize_entry(entry)))
+        .cloned()
+        .collect();
+}
+
+/// Normalize an SK blacklist/whitelist entry: SK writes escaped backslashes in
+/// some files, and matching is against a case-folded, slash-normalized path.
+fn normalize_entry(entry: &str) -> String
+{
+    let unescaped = entry.replace("\\\\", "\\");
+    return normalize_path_text(&unescaped);
+}
+
+/// The names a Special K profile could use for one install: Steam's manifest
+/// name, when present, and the install's common folder name.
+pub(crate) struct SteamInstanceNames
+{
+    pub(crate) instance_id: String,
+    pub(crate) root: PathBuf,
+    pub(crate) manifest_name: Option<String>,
+    pub(crate) common_folder: Option<String>,
+}
+
 /// Collect per-game Special K log inventories, plus a crash-log tail where one
 /// exists. Games without an SK profile are omitted (they never ran under SK).
 pub(crate) fn collect_special_k_logs(
@@ -187,16 +228,6 @@ fn tail_lines(path: &Path, limit: usize) -> Vec<String>
     return lines[start..].to_vec();
 }
 
-/// The names a Special K profile could use for one install: Steam's manifest
-/// name, when present, and the install's common folder name.
-pub(crate) struct SteamInstanceNames
-{
-    pub(crate) instance_id: String,
-    pub(crate) root: PathBuf,
-    pub(crate) manifest_name: Option<String>,
-    pub(crate) common_folder: Option<String>,
-}
-
 /// Build the profile-matching names for Special K from Steam status rows. One
 /// owner for the mapping keeps doctor, the support bundle and the CLI report
 /// agreeing on how a game is named.
@@ -226,78 +257,6 @@ pub(crate) fn default_special_k_roots() -> Vec<PathBuf>
     roots.push(PathBuf::from(r"C:\Program Files\Special K"));
     roots.dedup();
     return roots;
-}
-
-fn read_entry_list(path: &Path) -> Vec<String>
-{
-    let Ok(text) = fs::read_to_string(path) else
-    {
-        return Vec::new();
-    };
-    return text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with(';') && !line.starts_with('#'))
-        .map(str::to_string)
-        .collect();
-}
-
-fn profile_folder_names(profiles: &Path) -> Vec<String>
-{
-    let Ok(entries) = fs::read_dir(profiles) else
-    {
-        return Vec::new();
-    };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter(|entry| entry.path().is_dir())
-        .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
-        .collect();
-    names.sort();
-    return names;
-}
-
-fn profile_for_instance(instance: &SteamInstanceNames, profiles: &[String]) -> Option<String>
-{
-    let mut candidates = Vec::new();
-    if let Some(name) = &instance.manifest_name
-    {
-        candidates.push(name.clone());
-    }
-    if let Some(folder) = &instance.common_folder
-    {
-        candidates.push(folder.clone());
-    }
-    return profiles
-        .iter()
-        .find(|profile| {
-            candidates
-                .iter()
-                .any(|candidate| candidate.eq_ignore_ascii_case(profile))
-        })
-        .cloned();
-}
-
-fn matching_entries(entries: &[String], normalized_root: &str) -> Vec<String>
-{
-    return entries
-        .iter()
-        .filter(|entry| normalized_root.contains(&normalize_entry(entry)))
-        .cloned()
-        .collect();
-}
-
-/// Normalize an SK blacklist/whitelist entry: SK writes escaped backslashes in
-/// some files, and matching is against a case-folded, slash-normalized path.
-fn normalize_entry(entry: &str) -> String
-{
-    let unescaped = entry.replace("\\\\", "\\");
-    return normalize_path_text(&unescaped);
-}
-
-fn normalize_path_text(value: &str) -> String
-{
-    return value.replace('\\', "/").to_ascii_lowercase();
 }
 
 /// Format one instance row for the text report.
@@ -379,24 +338,53 @@ pub(crate) fn render_special_k_logs(games: &[SpecialKGameLogs]) -> String
 ");
 }
 
+fn profile_folder_names(profiles: &Path) -> Vec<String>
+{
+    let Ok(entries) = fs::read_dir(profiles) else
+    {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
+        .collect();
+    names.sort();
+    return names;
+}
+
+fn profile_for_instance(instance: &SteamInstanceNames, profiles: &[String]) -> Option<String>
+{
+    let mut candidates = Vec::new();
+    if let Some(name) = &instance.manifest_name
+    {
+        candidates.push(name.clone());
+    }
+    if let Some(folder) = &instance.common_folder
+    {
+        candidates.push(folder.clone());
+    }
+    return profiles
+        .iter()
+        .find(|profile| {
+            candidates
+                .iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case(profile))
+        })
+        .cloned();
+}
+
+fn normalize_path_text(value: &str) -> String
+{
+    return value.replace('\\', "/").to_ascii_lowercase();
+}
+
 #[cfg(test)]
 mod tests
 {
     use crate::prelude::FixtureValue;
     use super::*;
     use std::env;
-
-    fn fixture_root(name: &str) -> PathBuf
-    {
-        return env::temp_dir().join(format!(
-            "sa-mod-manager-special-k-{name}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|duration| duration.as_nanos())
-                .unwrap_or(0)
-        ));
-    }
 
     #[test]
     fn blacklist_entries_match_escaped_paths_and_profiles_are_found()
@@ -494,5 +482,17 @@ mod tests
             vec!["first line".to_string(), "Exception caught".to_string(), "Game crashed".to_string()]
         );
         fs::remove_dir_all(&special_k).fixture("remove fixture");
+    }
+
+    fn fixture_root(name: &str) -> PathBuf
+    {
+        return env::temp_dir().join(format!(
+            "sa-mod-manager-special-k-{name}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or(0)
+        ));
     }
 }

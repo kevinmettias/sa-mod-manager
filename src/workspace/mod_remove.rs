@@ -106,6 +106,19 @@ impl LibraryRetention
     }
 }
 
+fn directory_size(path: &Path) -> u64
+{
+    return collect_files_recursive(path)
+        .map(|files| {
+            files
+                .iter()
+                .filter_map(|file| fs::metadata(file).ok())
+                .map(|metadata| metadata.len())
+                .sum()
+        })
+        .unwrap_or(0);
+}
+
 /// Remove the mod's library/config folders and drop it from every profile.
 /// `keep_library` leaves the extracted source in place (re-import is cheap).
 pub(crate) fn remove_mod(
@@ -219,19 +232,6 @@ fn forget_mod_records(game_root: &Path, removal: &mut ModRemoval) -> Result<(), 
         super::mod_meta::write_mod_meta(&state, &meta)?;
     }
     return Ok(());
-}
-
-fn directory_size(path: &Path) -> u64
-{
-    return collect_files_recursive(path)
-        .map(|files| {
-            files
-                .iter()
-                .filter_map(|file| fs::metadata(file).ok())
-                .map(|metadata| metadata.len())
-                .sum()
-        })
-        .unwrap_or(0);
 }
 
 #[cfg(test)]

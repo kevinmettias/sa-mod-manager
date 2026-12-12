@@ -321,53 +321,6 @@ fn handle_profile_import_patches_command(arguments: Vec<String>) -> Result<(), A
 
 const PATCH_PREVIEW_LINE_LIMIT: usize = 200;
 
-fn print_patch_preview(report: &PatchPreview)
-{
-    println!("profile: {}", report.profile);
-    println!("target : {}", report.target);
-    println!("file   : {}", report.file);
-    if !report.exists
-    {
-        println!(
-            "the file does not exist yet; a run would journal patch_missing and skip it"
-        );
-        return;
-    }
-    println!(
-        "operations: {}; applied: {}; unmatched: {}",
-        report.operations,
-        report.applied,
-        report.unmatched.len()
-    );
-    for unmatched in &report.unmatched
-    {
-        println!("  unmatched: {unmatched}");
-    }
-    print_preview_lines("would add or change", &report.added, '+');
-    print_preview_lines("would remove", &report.removed, '-');
-    if report.added.is_empty() && report.removed.is_empty()
-    {
-        println!("the patches would not change the file");
-    }
-}
-
-fn print_preview_lines(label: &str, lines: &[LineAt], sign: char)
-{
-    if lines.is_empty()
-    {
-        return;
-    }
-    println!("{label} ({} line(s)):", lines.len());
-    for line in lines.iter().take(PATCH_PREVIEW_LINE_LIMIT)
-    {
-        println!("  {sign} L{}: {}", line.line, line.text);
-    }
-    if lines.len() > PATCH_PREVIEW_LINE_LIMIT
-    {
-        println!("  ... and {} more", lines.len() - PATCH_PREVIEW_LINE_LIMIT);
-    }
-}
-
 fn handle_profile_patches_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
@@ -441,4 +394,51 @@ fn handle_profile_patches_command(arguments: Vec<String>) -> Result<(), AppError
         }
     }
     return Ok(());
+}
+
+fn print_patch_preview(report: &PatchPreview)
+{
+    println!("profile: {}", report.profile);
+    println!("target : {}", report.target);
+    println!("file   : {}", report.file);
+    if !report.exists
+    {
+        println!(
+            "the file does not exist yet; a run would journal patch_missing and skip it"
+        );
+        return;
+    }
+    println!(
+        "operations: {}; applied: {}; unmatched: {}",
+        report.operations,
+        report.applied,
+        report.unmatched.len()
+    );
+    for unmatched in &report.unmatched
+    {
+        println!("  unmatched: {unmatched}");
+    }
+    print_preview_lines("would add or change", &report.added, '+');
+    print_preview_lines("would remove", &report.removed, '-');
+    if report.added.is_empty() && report.removed.is_empty()
+    {
+        println!("the patches would not change the file");
+    }
+}
+
+fn print_preview_lines(label: &str, lines: &[LineAt], sign: char)
+{
+    if lines.is_empty()
+    {
+        return;
+    }
+    println!("{label} ({} line(s)):", lines.len());
+    for line in lines.iter().take(PATCH_PREVIEW_LINE_LIMIT)
+    {
+        println!("  {sign} L{}: {}", line.line, line.text);
+    }
+    if lines.len() > PATCH_PREVIEW_LINE_LIMIT
+    {
+        println!("  ... and {} more", lines.len() - PATCH_PREVIEW_LINE_LIMIT);
+    }
 }

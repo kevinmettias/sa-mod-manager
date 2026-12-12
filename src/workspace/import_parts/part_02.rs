@@ -203,6 +203,50 @@ fn import_package_with_options_as_inner(
     return Ok(());
 }
 
+fn stage_import_source(
+    package: &Path,
+    library_root: &Path,
+    package_id: &str,
+) -> Result<PathBuf, AppError>
+{
+    let staged_source = unique_import_staging_path(library_root, package_id);
+    fs::create_dir_all(&staged_source)?;
+
+    let import_result = if package.is_dir() {
+        copy_tree_contents(package, &staged_source)
+    } else {
+        extract_archive_to_directory(package, &staged_source)
+    };
+
+    if let Err(err) = import_result
+    {
+        remove_directory_if_exists(&staged_source)?;
+        return Err(err);
+    }
+
+    return Ok(staged_source);
+}
+
+fn unique_import_staging_path(library_root: &Path, package_id: &str) -> PathBuf
+{
+    let base = format!(".pending-source-{}-{}", safe_name(package_id), unix_now());
+    for suffix in 0..MAX_IMPORT_STAGING_COLLISIONS
+    {
+        // literal: allow domain threshold is documented by the surrounding code
+        let name = if suffix == 0 {
+            base.clone()
+        } else {
+            format!("{base}-{suffix}")
+        };
+        let candidate = library_root.join(name);
+        if !candidate.exists()
+        {
+            return candidate;
+        }
+    }
+    return library_root.join(format!("{base}-fallback"));
+}
+
 /// Record the local, readable presentation for a freshly imported mod, then
 /// enrich it from an already-confirmed hosted source. Hosted failures are
 /// warnings and never turn a successful import into a failure.
@@ -297,50 +341,6 @@ fn installer_payload(entries: &[PackageEntry]) -> bool
         has_content |= CONTENT.contains(&extension.as_str());
     }
     return has_installer && !has_content;
-}
-
-fn stage_import_source(
-    package: &Path,
-    library_root: &Path,
-    package_id: &str,
-) -> Result<PathBuf, AppError>
-{
-    let staged_source = unique_import_staging_path(library_root, package_id);
-    fs::create_dir_all(&staged_source)?;
-
-    let import_result = if package.is_dir() {
-        copy_tree_contents(package, &staged_source)
-    } else {
-        extract_archive_to_directory(package, &staged_source)
-    };
-
-    if let Err(err) = import_result
-    {
-        remove_directory_if_exists(&staged_source)?;
-        return Err(err);
-    }
-
-    return Ok(staged_source);
-}
-
-fn unique_import_staging_path(library_root: &Path, package_id: &str) -> PathBuf
-{
-    let base = format!(".pending-source-{}-{}", safe_name(package_id), unix_now());
-    for suffix in 0..MAX_IMPORT_STAGING_COLLISIONS
-    {
-        // literal: allow domain threshold is documented by the surrounding code
-        let name = if suffix == 0 {
-            base.clone()
-        } else {
-            format!("{base}-{suffix}")
-        };
-        let candidate = library_root.join(name);
-        if !candidate.exists()
-        {
-            return candidate;
-        }
-    }
-    return library_root.join(format!("{base}-fallback"));
 }
 
 /// Swap in a staged source with no control files to restore: a test helper

@@ -250,6 +250,16 @@ fn handle_preset_mix_profile(request: PresetProfileMixRequest<'_>) -> Result<(),
     return Ok(());
 }
 
+fn write_profile_mix_plan(path: &Path, picks: &[PresetMixPlanPick]) -> Result<(), AppError>
+{
+    let document = preset_mix_plan_document(picks);
+    let text = serde_json::to_string_pretty(&document)
+        .map_err(|err| AppError::Tool(format!("serialize preset mix plan: {err}")))?;
+    write_text_atomic(path, &format!("{text}\n"))?;
+    println!("plan: {}", path.display());
+    return Ok(());
+}
+
 fn report_preset_profile_mix_plan(
     request: &PresetProfileMixRequest<'_>,
     report: &PresetProfileMixPlan,
@@ -292,16 +302,6 @@ fn report_preset_profile_mix_plan(
     {
         println!("dry run: no patches written");
     }
-    return Ok(());
-}
-
-fn write_profile_mix_plan(path: &Path, picks: &[PresetMixPlanPick]) -> Result<(), AppError>
-{
-    let document = preset_mix_plan_document(picks);
-    let text = serde_json::to_string_pretty(&document)
-        .map_err(|err| AppError::Tool(format!("serialize preset mix plan: {err}")))?;
-    write_text_atomic(path, &format!("{text}\n"))?;
-    println!("plan: {}", path.display());
     return Ok(());
 }
 

@@ -46,6 +46,21 @@ fn plugin_key(plugin: &mut LootPluginRule, scope: usize, line: KeyLine<'_>) -> O
     };
 }
 
+fn append_plugin_item(plugin: &mut LootPluginRule, field: ListField, item: &str)
+{
+    let Some(value) = unquote(item) else {
+        return;
+    };
+    match field
+    {
+        ListField::After => plugin.after.push(value),
+        ListField::Before => plugin.before.push(value),
+        ListField::Required => plugin.required.push(value),
+        ListField::Ignore =>
+        {}
+    }
+}
+
 fn group_key(group: &mut LootGroupRule, scope: usize, line: KeyLine<'_>) -> Option<PendingList>
 {
     return match line.key.trim()
@@ -79,21 +94,6 @@ fn group_key(group: &mut LootGroupRule, scope: usize, line: KeyLine<'_>) -> Opti
     };
 }
 
-fn append_plugin_item(plugin: &mut LootPluginRule, field: ListField, item: &str)
-{
-    let Some(value) = unquote(item) else {
-        return;
-    };
-    match field
-    {
-        ListField::After => plugin.after.push(value),
-        ListField::Before => plugin.before.push(value),
-        ListField::Required => plugin.required.push(value),
-        ListField::Ignore =>
-        {}
-    }
-}
-
 fn append_group_item(group: &mut LootGroupRule, field: ListField, item: &str)
 {
     if field != ListField::After
@@ -117,23 +117,6 @@ fn section_for(content: &str) -> Section
         "groups" => Section::Groups,
         _ => Section::Ignore,
     };
-}
-
-/// A `- item` line, returning the text after the dash. Only a dash followed by
-/// whitespace (or alone) is a list item.
-fn list_item(content: &str) -> Option<&str>
-{
-    let rest = content.strip_prefix('-')?;
-    if rest.is_empty()
-    {
-        return Some("");
-    }
-    let first = rest.as_bytes()[0];
-    if first == b' ' || first == b'\t'
-    {
-        return Some(rest.trim_start());
-    }
-    return None;
 }
 
 /// Split `key: value` at the first colon outside quotes. The value is `None`
@@ -174,6 +157,23 @@ fn split_at_key(content: &str, colon: usize) -> Option<(&str, Option<&str>)>
         return Some((key, None));
     }
     return Some((key, Some(value)));
+}
+
+/// A `- item` line, returning the text after the dash. Only a dash followed by
+/// whitespace (or alone) is a list item.
+fn list_item(content: &str) -> Option<&str>
+{
+    let rest = content.strip_prefix('-')?;
+    if rest.is_empty()
+    {
+        return Some("");
+    }
+    let first = rest.as_bytes()[0];
+    if first == b' ' || first == b'\t'
+    {
+        return Some(rest.trim_start());
+    }
+    return None;
 }
 
 /// Drop a YAML comment: `#` at the start of a value or after whitespace,

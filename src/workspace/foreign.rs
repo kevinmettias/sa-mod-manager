@@ -169,31 +169,6 @@ mod tests
     use super::*;
     use std::io::Write;
 
-    fn fixture_root(name: &str) -> std::path::PathBuf
-    {
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-foreign-{name}-{}-{}",
-            std::process::id(),
-            crate::prelude::unix_now()
-        ));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).fixture("create fixture");
-        return root;
-    }
-
-    fn write_zip(path: &Path, entries: &[(&str, &str)])
-    {
-        let file = fs::File::create(path).fixture("create fixture");
-        let mut zip = zip::ZipWriter::new(file);
-        let options = zip::write::SimpleFileOptions::default();
-        for (name, text) in entries
-        {
-            zip.start_file(*name, options).fixture("write fixture");
-            zip.write_all(text.as_bytes()).fixture("write fixture");
-        }
-        zip.finish().fixture("finish fixture");
-    }
-
     #[test]
     fn installed_ini_lists_mods_and_their_files()
     {
@@ -288,6 +263,31 @@ ModName=Other
         assert_eq!(plain.entries, 1);
         fs::remove_dir_all(&directory).fixture("remove fixture");
     }
+
+    fn write_zip(path: &Path, entries: &[(&str, &str)])
+    {
+        let file = fs::File::create(path).fixture("create fixture");
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, text) in entries
+        {
+            zip.start_file(*name, options).fixture("write fixture");
+            zip.write_all(text.as_bytes()).fixture("write fixture");
+        }
+        zip.finish().fixture("finish fixture");
+    }
+
+    fn fixture_root(name: &str) -> std::path::PathBuf
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-foreign-{name}-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).fixture("create fixture");
+        return root;
+    }
 }
 
 /// One mod recorded in Fluffy Manager's `installed.ini`.
@@ -358,28 +358,6 @@ pub(crate) fn parse_installed_ini(text: &str) -> Vec<ForeignInstalledMod>
     return mods;
 }
 
-fn is_foreign_comment_or_blank(line: &str) -> bool
-{
-    return line.is_empty() || line.starts_with(';') || line.starts_with('#');
-}
-
-/// A Mod Organizer 2 `modlist.txt` is recognizable by its first content line:
-/// a `#` header comment is followed by `+`, `-` or `*` entries. Fluffy's
-/// `installed.ini` always begins with a `[Section]` header instead.
-fn looks_like_mod_organizer_list(text: &str) -> bool
-{
-    for line in text.lines()
-    {
-        let line = line.trim();
-        if is_foreign_comment_or_blank(line)
-        {
-            continue;
-        }
-        return line.starts_with('+') || line.starts_with('-') || line.starts_with('*');
-    }
-    return false;
-}
-
 /// Read and parse a Fluffy Manager `installed.ini`. A Mod Organizer modlist is
 /// refused with the command that does read it: parsing it as an ini would
 /// otherwise yield an empty, silently wrong state.
@@ -398,18 +376,21 @@ pub(crate) fn read_installed_ini(path: &Path) -> Result<Vec<ForeignInstalledMod>
     return Ok(parse_installed_ini(text));
 }
 
-/// Differences between a foreign manager's installed file set and what a
-/// profile's plan would write: what a switch would drop and what it would add.
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct ForeignStateDiff
+/// A Mod Organizer 2 `modlist.txt` is recognizable by its first content line:
+/// a `#` header comment is followed by `+`, `-` or `*` entries. Fluffy's
+/// `installed.ini` always begins with a `[Section]` header instead.
+fn looks_like_mod_organizer_list(text: &str) -> bool
 {
-    pub(crate) profile: String,
-    pub(crate) installed_files: usize,
-    pub(crate) plan_targets: usize,
-    /// Installed by the other manager but not written by our plan.
-    pub(crate) only_installed: Vec<String>,
-    /// Written by our plan but not installed by the other manager.
-    pub(crate) only_plan: Vec<String>,
+    for line in text.lines()
+    {
+        let line = line.trim();
+        if is_foreign_comment_or_blank(line)
+        {
+            continue;
+        }
+        return line.starts_with('+') || line.starts_with('-') || line.starts_with('*');
+    }
+    return false;
 }
 
 /// Compare an `installed.ini` with the plan targets of a profile. `None` for
@@ -456,4 +437,23 @@ pub(crate) fn diff_foreign_state(
         only_installed,
         only_plan,
     });
+}
+
+/// Differences between a foreign manager's installed file set and what a
+/// profile's plan would write: what a switch would drop and what it would add.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ForeignStateDiff
+{
+    pub(crate) profile: String,
+    pub(crate) installed_files: usize,
+    pub(crate) plan_targets: usize,
+    /// Installed by the other manager but not written by our plan.
+    pub(crate) only_installed: Vec<String>,
+    /// Written by our plan but not installed by the other manager.
+    pub(crate) only_plan: Vec<String>,
+}
+
+fn is_foreign_comment_or_blank(line: &str) -> bool
+{
+    return line.is_empty() || line.starts_with(';') || line.starts_with('#');
 }

@@ -272,123 +272,6 @@ fn handle_save_artifact_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-/// Report the runtime bridge's handshake state.
-fn save_runtime_status(game_root: &Path, json: OutputMode, profile: &str, positional: &[String]) -> Result<(), AppError>
-{
-    if !positional.is_empty()
-    {
-        return Err(usage_error("saves runtime status takes no positional argument"));
-    }
-    let status = runtime_bridge_status(game_root, Some(profile));
-    if json.is_json()
-    {
-        print_json_report(&status)?;
-        return Ok(());
-    }
-    println!("bridge: {}", status.path);
-    println!(
-        "present: {}; valid: {}; alive: {}; stale: {}; active: {}",
-        status.present, status.valid, status.alive, status.stale, status.active
-    );
-    if let Some(adapter) = &status.adapter
-    {
-        println!(
-            "adapter: {adapter}; pid: {}; heartbeat age: {}",
-            status.pid.map(|pid| pid.to_string()).unwrap_or_else(|| "?".to_string()),
-            status
-                .heartbeat_age_secs
-                .map(|age| format!("{age}s"))
-                .unwrap_or_else(|| "?".to_string())
-        );
-    }
-    if !status.capabilities.is_empty()
-    {
-        println!("capabilities: {}", status.capabilities.join(", "));
-    }
-    for note in &status.notes
-    {
-        println!("  {note}");
-    }
-    return Ok(());
-
-}
-
-/// Ask the running game's bridge to capture its runtime state.
-struct SaveRuntimeRequestOptions<'a>
-{
-    game_root: &'a Path,
-    json: bool,
-    profile: &'a str,
-    reason: &'a str,
-    make_active: bool,
-    positional: &'a [String],
-}
-
-fn save_runtime_request(options: SaveRuntimeRequestOptions<'_>) -> Result<(), AppError>
-{
-    let game_root = options.game_root;
-    let json = options.json;
-    let profile = options.profile;
-    let reason = options.reason;
-    let make_active = options.make_active;
-    let positional = options.positional;
-    if positional.len() != 1
-    {
-        return Err(usage_error(
-            "saves runtime request needs one save-set name",
-        ));
-    }
-    let report = request_runtime_capture(RuntimeCaptureSpec {
-        game_root,
-        profile,
-        save_set: &positional[0],
-        reason,
-        make_active,
-    })?;
-    if json
-    {
-        print_json_report(&report)?;
-        return Ok(());
-    }
-    println!("runtime capture request: {}", report.request.id);
-    println!("request file: {}", report.path);
-    println!("staging directory: {}", report.request.artifact_root);
-    println!(
-        "the bridge must write its response to the runtime responses directory"
-    );
-    return Ok(());
-
-}
-
-/// Ingest the bridge's response as a save-set revision.
-fn save_runtime_ingest(game_root: &Path, json: OutputMode, positional: &[String]) -> Result<(), AppError>
-{
-    if positional.len() != 1
-    {
-        return Err(usage_error("saves runtime ingest needs one request id"));
-    }
-    let report = ingest_runtime_response(game_root, &positional[0])?;
-    if json.is_json()
-    {
-        print_json_report(&report)?;
-        return Ok(());
-    }
-    println!(
-        "ingested runtime capture {} as revision {}{}",
-        report.request_id,
-        report.revision,
-        if report.made_active { " (active)" } else { "" }
-    );
-    println!(
-        "artifact: {} ({}); format: {}",
-        report.artifact_root,
-        report.sha256,
-        report.format.as_deref().unwrap_or("unspecified")
-    );
-    return Ok(());
-
-}
-
 fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -457,4 +340,121 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
             )))
         }
     };
+}
+
+/// Ask the running game's bridge to capture its runtime state.
+struct SaveRuntimeRequestOptions<'a>
+{
+    game_root: &'a Path,
+    json: bool,
+    profile: &'a str,
+    reason: &'a str,
+    make_active: bool,
+    positional: &'a [String],
+}
+
+/// Report the runtime bridge's handshake state.
+fn save_runtime_status(game_root: &Path, json: OutputMode, profile: &str, positional: &[String]) -> Result<(), AppError>
+{
+    if !positional.is_empty()
+    {
+        return Err(usage_error("saves runtime status takes no positional argument"));
+    }
+    let status = runtime_bridge_status(game_root, Some(profile));
+    if json.is_json()
+    {
+        print_json_report(&status)?;
+        return Ok(());
+    }
+    println!("bridge: {}", status.path);
+    println!(
+        "present: {}; valid: {}; alive: {}; stale: {}; active: {}",
+        status.present, status.valid, status.alive, status.stale, status.active
+    );
+    if let Some(adapter) = &status.adapter
+    {
+        println!(
+            "adapter: {adapter}; pid: {}; heartbeat age: {}",
+            status.pid.map(|pid| pid.to_string()).unwrap_or_else(|| "?".to_string()),
+            status
+                .heartbeat_age_secs
+                .map(|age| format!("{age}s"))
+                .unwrap_or_else(|| "?".to_string())
+        );
+    }
+    if !status.capabilities.is_empty()
+    {
+        println!("capabilities: {}", status.capabilities.join(", "));
+    }
+    for note in &status.notes
+    {
+        println!("  {note}");
+    }
+    return Ok(());
+
+}
+
+fn save_runtime_request(options: SaveRuntimeRequestOptions<'_>) -> Result<(), AppError>
+{
+    let game_root = options.game_root;
+    let json = options.json;
+    let profile = options.profile;
+    let reason = options.reason;
+    let make_active = options.make_active;
+    let positional = options.positional;
+    if positional.len() != 1
+    {
+        return Err(usage_error(
+            "saves runtime request needs one save-set name",
+        ));
+    }
+    let report = request_runtime_capture(RuntimeCaptureSpec {
+        game_root,
+        profile,
+        save_set: &positional[0],
+        reason,
+        make_active,
+    })?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!("runtime capture request: {}", report.request.id);
+    println!("request file: {}", report.path);
+    println!("staging directory: {}", report.request.artifact_root);
+    println!(
+        "the bridge must write its response to the runtime responses directory"
+    );
+    return Ok(());
+
+}
+
+/// Ingest the bridge's response as a save-set revision.
+fn save_runtime_ingest(game_root: &Path, json: OutputMode, positional: &[String]) -> Result<(), AppError>
+{
+    if positional.len() != 1
+    {
+        return Err(usage_error("saves runtime ingest needs one request id"));
+    }
+    let report = ingest_runtime_response(game_root, &positional[0])?;
+    if json.is_json()
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "ingested runtime capture {} as revision {}{}",
+        report.request_id,
+        report.revision,
+        if report.made_active { " (active)" } else { "" }
+    );
+    println!(
+        "artifact: {} ({}); format: {}",
+        report.artifact_root,
+        report.sha256,
+        report.format.as_deref().unwrap_or("unspecified")
+    );
+    return Ok(());
+
 }

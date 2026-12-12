@@ -95,30 +95,64 @@ pub(crate) fn collect_steam_status(roots: &[(String, PathBuf)]) -> Vec<SteamGame
     return statuses;
 }
 
-/// The Steam library an install belongs to: the nearest `steamapps` ancestor
-/// and the `common/<folder>` it lives under. Nested game roots (GTA IV's
-/// `GTAIV` under `Grand Theft Auto IV`) still resolve to their common folder.
-fn steam_library_for(root: &Path) -> Option<SteamLibrary>
+/// The manifest whose `installdir` matches the common folder, with its fields.
+fn find_app_manifest(
+    steamapps: &Path,
+    install_folder: &str,
+) -> Option<(String, BTreeMap<String, String>)>
 {
-    let mut current = Some(root);
-    while let Some(path) = current
+    let entries = fs::read_dir(steamapps).ok()?;
+    for entry in entries.flatten()
     {
-        if path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.eq_ignore_ascii_case("steamapps"))
+        let path = entry.path();
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        if !is_app_manifest(&path)
         {
-            let library_root = path.parent()?.to_path_buf();
-            let common = path.join("common");
-            let install_folder = common_folder_of(&common, root)?;
-            return Some(SteamLibrary {
-                root: library_root,
-                install_folder,
-            });
+            continue;
         }
-        current = path.parent();
+        let Ok(text) = fs::read_to_string(&path) else
+        {
+            continue;
+        };
+        let fields = parse_app_state(&text);
+        let Some(found_folder) = fields.get("installdir") else
+        {
+            continue;
+        };
+        if !found_folder.eq_ignore_ascii_case(install_folder)
+        {
+            continue;
+        }
+        let app_id = fields
+            .get("appid")
+            .cloned()
+            .or_else(|| name.strip_prefix("appmanifest_")?.strip_suffix(".acf").map(str::to_string))?;
+        return Some((app_id, fields));
     }
     return None;
+}
+
+/// Whether a directory entry is one of Steam's `appmanifest_<id>.acf` files.
+fn is_app_manifest(path: &Path) -> bool
+{
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else
+    {
+        return false;
+    };
+    let extension_is_acf = path.extension().and_then(|ext| ext.to_str()) == Some("acf");
+    return name.starts_with("appmanifest_") && extension_is_acf;
+}
+
+/// Installed workshop items: Steam keeps one folder per item under
+/// `steamapps/workshop/content/<appid>`.
+fn workshop_item_count(steamapps: &Path, app_id: &str) -> usize
+{
+    let content = steamapps.join("workshop").join("content").join(app_id);
+    let Ok(entries) = fs::read_dir(content) else
+    {
+        return 0;
+    };
+    return entries.flatten().filter(|entry| entry.path().is_dir()).count();
 }
 
 /// The Steam library root an install lives in.
@@ -172,23 +206,6 @@ pub(crate) fn collect_steam_library_roots(registered_roots: &[PathBuf]) -> Vec<P
     return libraries;
 }
 
-/// Paths as the registry and Steam write them differ in separators and
-/// casing; compare one canonical spelling.
-fn comparable_path(path: &str) -> String
-{
-    return path
-        .replace('\\', "/")
-        .trim_end_matches('/')
-        .to_ascii_lowercase();
-}
-
-fn same_path(left: &Path, right: &Path) -> bool
-{
-    return left
-        .to_string_lossy()
-        .eq_ignore_ascii_case(&right.to_string_lossy());
-}
-
 /// `"path" "D:\SteamLibrary"` rows of a `libraryfolders.vdf`.
 fn parse_library_paths(text: &str) -> Vec<PathBuf>
 {
@@ -231,6 +248,13 @@ pub(crate) struct SteamLibraryInventory
     pub(crate) installs: Vec<SteamLibraryInstall>,
 }
 
+fn same_path(left: &Path, right: &Path) -> bool
+{
+    return left
+        .to_string_lossy()
+        .eq_ignore_ascii_case(&right.to_string_lossy());
+}
+
 /// Supported game installs found in each Steam library, marking the ones the
 /// manager already knows. Read-only: registration stays an explicit command.
 pub(crate) fn collect_steam_library_inventory(
@@ -266,6 +290,16 @@ pub(crate) fn collect_steam_library_inventory(
     return inventory;
 }
 
+/// Paths as the registry and Steam write them differ in separators and
+/// casing; compare one canonical spelling.
+fn comparable_path(path: &str) -> String
+{
+    return path
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase();
+}
+
 /// Text rendering for `steam libraries`; the CLI handles only JSON.
 pub(crate) fn render_steam_libraries(inventory: &[SteamLibraryInventory]) -> String
 {
@@ -295,104 +329,6 @@ pub(crate) fn render_steam_libraries(inventory: &[SteamLibraryInventory]) -> Str
     }
     return rows.join("
 ");
-}
-
-/// The name of the `common` child folder that contains the game root.
-fn common_folder_of(common: &Path, root: &Path) -> Option<String>
-{
-    let entries = fs::read_dir(common).ok()?;
-    for entry in entries.flatten()
-    {
-        let path = entry.path();
-        if path.is_dir() && root.starts_with(&path)
-        {
-            return path.file_name()?.to_str().map(str::to_string);
-        }
-    }
-    return None;
-}
-
-/// Whether a directory entry is one of Steam's `appmanifest_<id>.acf` files.
-fn is_app_manifest(path: &Path) -> bool
-{
-    let Some(name) = path.file_name().and_then(|name| name.to_str()) else
-    {
-        return false;
-    };
-    let extension_is_acf = path.extension().and_then(|ext| ext.to_str()) == Some("acf");
-    return name.starts_with("appmanifest_") && extension_is_acf;
-}
-
-/// The manifest whose `installdir` matches the common folder, with its fields.
-fn find_app_manifest(
-    steamapps: &Path,
-    install_folder: &str,
-) -> Option<(String, BTreeMap<String, String>)>
-{
-    let entries = fs::read_dir(steamapps).ok()?;
-    for entry in entries.flatten()
-    {
-        let path = entry.path();
-        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
-        if !is_app_manifest(&path)
-        {
-            continue;
-        }
-        let Ok(text) = fs::read_to_string(&path) else
-        {
-            continue;
-        };
-        let fields = parse_app_state(&text);
-        let Some(found_folder) = fields.get("installdir") else
-        {
-            continue;
-        };
-        if !found_folder.eq_ignore_ascii_case(install_folder)
-        {
-            continue;
-        }
-        let app_id = fields
-            .get("appid")
-            .cloned()
-            .or_else(|| name.strip_prefix("appmanifest_")?.strip_suffix(".acf").map(str::to_string))?;
-        return Some((app_id, fields));
-    }
-    return None;
-}
-
-/// Installed workshop items: Steam keeps one folder per item under
-/// `steamapps/workshop/content/<appid>`.
-fn workshop_item_count(steamapps: &Path, app_id: &str) -> usize
-{
-    let content = steamapps.join("workshop").join("content").join(app_id);
-    let Ok(entries) = fs::read_dir(content) else
-    {
-        return 0;
-    };
-    return entries.flatten().filter(|entry| entry.path().is_dir()).count();
-}
-
-/// One installed Steam Workshop item from Steam's own manifest.
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct WorkshopItem
-{
-    pub(crate) id: String,
-    pub(crate) bytes: u64,
-    pub(crate) updated_unix: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) manifest: Option<String>,
-    /// The downloaded content folder, when Steam has it on disk.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) content_folder: Option<String>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct WorkshopInventory
-{
-    pub(crate) app_id: String,
-    pub(crate) library: String,
-    pub(crate) items: Vec<WorkshopItem>,
-    pub(crate) total_bytes: u64,
 }
 
 /// Read Steam's installed-item manifest for one app. Steam owns the item list;
@@ -434,4 +370,68 @@ pub(crate) fn collect_workshop_inventory(
         items,
         total_bytes,
     });
+}
+
+/// The Steam library an install belongs to: the nearest `steamapps` ancestor
+/// and the `common/<folder>` it lives under. Nested game roots (GTA IV's
+/// `GTAIV` under `Grand Theft Auto IV`) still resolve to their common folder.
+fn steam_library_for(root: &Path) -> Option<SteamLibrary>
+{
+    let mut current = Some(root);
+    while let Some(path) = current
+    {
+        if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.eq_ignore_ascii_case("steamapps"))
+        {
+            let library_root = path.parent()?.to_path_buf();
+            let common = path.join("common");
+            let install_folder = common_folder_of(&common, root)?;
+            return Some(SteamLibrary {
+                root: library_root,
+                install_folder,
+            });
+        }
+        current = path.parent();
+    }
+    return None;
+}
+
+/// One installed Steam Workshop item from Steam's own manifest.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct WorkshopItem
+{
+    pub(crate) id: String,
+    pub(crate) bytes: u64,
+    pub(crate) updated_unix: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) manifest: Option<String>,
+    /// The downloaded content folder, when Steam has it on disk.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) content_folder: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct WorkshopInventory
+{
+    pub(crate) app_id: String,
+    pub(crate) library: String,
+    pub(crate) items: Vec<WorkshopItem>,
+    pub(crate) total_bytes: u64,
+}
+
+/// The name of the `common` child folder that contains the game root.
+fn common_folder_of(common: &Path, root: &Path) -> Option<String>
+{
+    let entries = fs::read_dir(common).ok()?;
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if path.is_dir() && root.starts_with(&path)
+        {
+            return path.file_name()?.to_str().map(str::to_string);
+        }
+    }
+    return None;
 }

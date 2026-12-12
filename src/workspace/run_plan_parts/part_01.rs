@@ -58,42 +58,16 @@ struct PlacementScope<'a>
     mod_id: &'a str,
 }
 
-/// Record each planned file's placement and detect overwritten destinations.
-fn record_plan_placements(
-    plan: &mut RunPlan,
-    files: &[PathBuf],
-    scope: PlacementScope<'_>,
-    destinations: &mut BTreeMap<String, String>,
-)
+pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<RunPlan, AppError>
 {
-    let PlacementScope {
-        source,
-        target_root,
-        single_file,
-        mod_id,
-    } = scope;
-    for file in files
-    {
-        let destination = install_root_destination(file, source, target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
-        plan.placements.push(RunPlanPlacement {
-            mod_id: mod_id.to_string(),
-            source: file.clone(),
-            destination: destination.clone(),
-        });
-        let key = destination
-            .to_string_lossy()
-            .replace('\\', "/")
-            .to_ascii_lowercase();
-        let Some(previous) = destinations.insert(key.clone(), mod_id.to_string())
-        else
-        {
-            continue;
-        };
-        if previous != mod_id && !plan.overwrites.contains(&key)
-        {
-            plan.overwrites.push(key);
-        }
-    }
+    return collect_run_plan_with_identity(
+        game_root,
+        profile_name,
+        PlanDetail {
+            check_identical: false,
+            include_runtime: false,
+        },
+    );
 }
 
 /// Per-file tallies for a preview: the total, and each reason a planned file is
@@ -135,24 +109,15 @@ pub(crate) struct RunPlanFileCounts
     pub(crate) review_blocked: usize,
 }
 
-/// The files one install root contributes to a preview.
-fn source_files_for_preview(
-    source: &Path,
-    entry_id: &str,
-    plan: &mut RunPlan,
-) -> Vec<PathBuf>
+/// The same preview, optionally hashing each destination to report what the
+/// run would skip as already identical and what it would replace.
+pub(crate) fn collect_run_plan_with_identity(
+    game_root: &Path,
+    profile_name: &str,
+    detail: PlanDetail,
+) -> Result<RunPlan, AppError>
 {
-    if !source.exists()
-    {
-        plan.missing_sources
-            .push(format!("{entry_id}: {}", source.display()));
-        return Vec::new();
-    }
-    if source.is_file()
-    {
-        return vec![source.to_path_buf()];
-    }
-    return collect_files_recursive(source).unwrap_or_default();
+    return collect_run_plan_with_options(game_root, profile_name, detail);
 }
 
 /// A read-only preview of what a profile run would copy: roots, sizes, and
@@ -163,29 +128,6 @@ pub(crate) struct PlanDetail
 {
     pub(crate) check_identical: bool,
     pub(crate) include_runtime: bool,
-}
-
-pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<RunPlan, AppError>
-{
-    return collect_run_plan_with_identity(
-        game_root,
-        profile_name,
-        PlanDetail {
-            check_identical: false,
-            include_runtime: false,
-        },
-    );
-}
-
-/// The same preview, optionally hashing each destination to report what the
-/// run would skip as already identical and what it would replace.
-pub(crate) fn collect_run_plan_with_identity(
-    game_root: &Path,
-    profile_name: &str,
-    detail: PlanDetail,
-) -> Result<RunPlan, AppError>
-{
-    return collect_run_plan_with_options(game_root, profile_name, detail);
 }
 
 /// The same preview with runtime-layer files included: a loader proxy DLL or
@@ -204,6 +146,64 @@ pub(crate) fn collect_run_plan_including_runtime(
             include_runtime: true,
         },
     );
+}
+
+/// Record each planned file's placement and detect overwritten destinations.
+fn record_plan_placements(
+    plan: &mut RunPlan,
+    files: &[PathBuf],
+    scope: PlacementScope<'_>,
+    destinations: &mut BTreeMap<String, String>,
+)
+{
+    let PlacementScope {
+        source,
+        target_root,
+        single_file,
+        mod_id,
+    } = scope;
+    for file in files
+    {
+        let destination = install_root_destination(file, source, target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
+        plan.placements.push(RunPlanPlacement {
+            mod_id: mod_id.to_string(),
+            source: file.clone(),
+            destination: destination.clone(),
+        });
+        let key = destination
+            .to_string_lossy()
+            .replace('\\', "/")
+            .to_ascii_lowercase();
+        let Some(previous) = destinations.insert(key.clone(), mod_id.to_string())
+        else
+        {
+            continue;
+        };
+        if previous != mod_id && !plan.overwrites.contains(&key)
+        {
+            plan.overwrites.push(key);
+        }
+    }
+}
+
+/// The files one install root contributes to a preview.
+fn source_files_for_preview(
+    source: &Path,
+    entry_id: &str,
+    plan: &mut RunPlan,
+) -> Vec<PathBuf>
+{
+    if !source.exists()
+    {
+        plan.missing_sources
+            .push(format!("{entry_id}: {}", source.display()));
+        return Vec::new();
+    }
+    if source.is_file()
+    {
+        return vec![source.to_path_buf()];
+    }
+    return collect_files_recursive(source).unwrap_or_default();
 }
 
 fn collect_run_plan_with_options(

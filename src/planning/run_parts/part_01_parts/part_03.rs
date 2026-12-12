@@ -53,6 +53,13 @@ struct WinnerRules<'a>
     provides: &'a WinnerProvides,
 }
 
+/// The profile's `winners` rules (target pattern → mod id), as a run reads
+/// them.
+pub(crate) fn profile_winners(profile: &ProfileJson) -> BTreeMap<String, String>
+{
+    return extract_profile_winners(&profile.extra);
+}
+
 /// Profile `winners` map: destination pattern → mod id that should win.
 fn extract_profile_winners(
     extra: &BTreeMap<String, serde_json::Value>,
@@ -72,13 +79,6 @@ fn extract_profile_winners(
                 .collect()
         })
         .unwrap_or_default();
-}
-
-/// The profile's `winners` rules (target pattern → mod id), as a run reads
-/// them.
-pub(crate) fn profile_winners(profile: &ProfileJson) -> BTreeMap<String, String>
-{
-    return extract_profile_winners(&profile.extra);
 }
 
 /// The profile's `skip_files` patterns, as a run reads them: files no run

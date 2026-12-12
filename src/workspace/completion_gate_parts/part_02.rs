@@ -246,54 +246,6 @@ struct DeployItemStatus
     evidence: Vec<String>,
 }
 
-/// A deploy that was rolled back is good evidence only for the profile revision
-/// that was deployed: a profile edited since is not validated by it.
-fn rolled_back_deploy_item(
-    evidence: &DeployEvidence,
-    current_hash: Option<&str>,
-    last_run: &str,
-    journals: usize,
-) -> DeployItemStatus
-{
-    let name = journal_name(&evidence.journal);
-    let recorded = evidence.manifest_hash.as_deref();
-    let stale = matches!(
-        (recorded, current_hash),
-        (Some(old), Some(new)) if old != new
-    );
-    let status = if stale
-    {
-        GateStatus::Attention
-    }
-    else
-    {
-        GateStatus::Ok
-    };
-    let note = if stale
-    {
-        format!(
-            ", but the profile changed since (deploy revision {} → {}); re-run prepare-run for the current profile",
-            short_revision(recorded.unwrap_or("")),
-            short_revision(current_hash.unwrap_or("")),
-        )
-    }
-    else if recorded.is_some()
-    {
-        " (current profile revision)".to_string()
-    }
-    else
-    {
-        " (profile revision not recorded)".to_string()
-    };
-    return DeployItemStatus {
-        status,
-        detail: format!(
-            "deploy and restore recorded for {name}{note}; last run: {last_run}; {journals} retained journal(s)"
-        ),
-        evidence: vec![evidence.journal.clone()],
-    };
-}
-
 fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
 {
     let journals = retained_journals(game_root);
@@ -370,6 +322,54 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
         detail,
         evidence: evidence_list,
     });
+}
+
+/// A deploy that was rolled back is good evidence only for the profile revision
+/// that was deployed: a profile edited since is not validated by it.
+fn rolled_back_deploy_item(
+    evidence: &DeployEvidence,
+    current_hash: Option<&str>,
+    last_run: &str,
+    journals: usize,
+) -> DeployItemStatus
+{
+    let name = journal_name(&evidence.journal);
+    let recorded = evidence.manifest_hash.as_deref();
+    let stale = matches!(
+        (recorded, current_hash),
+        (Some(old), Some(new)) if old != new
+    );
+    let status = if stale
+    {
+        GateStatus::Attention
+    }
+    else
+    {
+        GateStatus::Ok
+    };
+    let note = if stale
+    {
+        format!(
+            ", but the profile changed since (deploy revision {} → {}); re-run prepare-run for the current profile",
+            short_revision(recorded.unwrap_or("")),
+            short_revision(current_hash.unwrap_or("")),
+        )
+    }
+    else if recorded.is_some()
+    {
+        " (current profile revision)".to_string()
+    }
+    else
+    {
+        " (profile revision not recorded)".to_string()
+    };
+    return DeployItemStatus {
+        status,
+        detail: format!(
+            "deploy and restore recorded for {name}{note}; last run: {last_run}; {journals} retained journal(s)"
+        ),
+        evidence: vec![evidence.journal.clone()],
+    };
 }
 
 /// The isolation and recipe facts the environment gate judges.

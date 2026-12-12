@@ -72,6 +72,64 @@ fn apply_manifest(
     return Ok(restored);
 }
 
+fn destination_for(
+    target: StateBackupTarget<'_>,
+    file: &StateBackupFile,
+) -> Result<PathBuf, AppError>
+{
+    return match target
+    {
+        StateBackupTarget::Game(game_root) => game_snapshot_destination(game_root, file),
+        StateBackupTarget::Global =>
+        {
+            if file.scope != "global"
+            {
+                return Err(AppError::Usage(format!(
+                    "state backup entry {} has scope {} in a global snapshot",
+                    file.path, file.scope
+                )));
+            }
+            let Some((_, path)) = global_paths()
+                .into_iter()
+                .find(|(name, _)| name == &file.path)
+            else {
+                return Err(AppError::Usage(format!(
+                    "unknown global state file in backup: {}",
+                    file.path
+                )));
+            };
+            return Ok(path);
+        }
+    };
+}
+
+/// Resolve a backup entry inside a game snapshot, refusing escapes.
+fn game_snapshot_destination(
+    game_root: &Path,
+    file: &StateBackupFile,
+) -> Result<PathBuf, AppError>
+{
+    if file.scope != "game"
+    {
+        return Err(AppError::Usage(format!(
+            "state backup entry {} has scope {} in a game snapshot",
+            file.path, file.scope
+        )));
+    }
+    let relative = Path::new(&file.path);
+    if relative.is_absolute()
+        || relative
+            .components()
+            .any(|component| matches!(component, std::path::Component::ParentDir))
+    {
+        return Err(AppError::Usage(format!(
+            "state backup path escapes the game root: {}",
+            file.path
+        )));
+    }
+    return Ok(game_root.join(relative));
+}
+
 fn remove_extras(
     target: StateBackupTarget<'_>,
     manifest: &StateBackupManifest,
@@ -110,69 +168,6 @@ fn remove_extras(
         }
     }
     return Ok(extras.len());
-}
-
-fn ensure_restore_allowed(game_root: &Path) -> Result<(), AppError>
-{
-    if crate::workspace::active_session(game_root).is_some()
-    {
-        return Err(AppError::Usage(
-            "a managed save session is active; finish or recover it before restoring state"
-                .to_string(),
-        ));
-    }
-    let state = state_directory(game_root);
-    let pending = state.join("pending-runs");
-    if fs::read_dir(&pending)
-        .map(|entries| entries.flatten().next().is_some())
-        .unwrap_or(false)
-    {
-        return Err(AppError::Usage(
-            "a pending game run exists; clean it up before restoring state".to_string(),
-        ));
-    }
-    let deployments = state.join("deployments");
-    if let Ok(entries) = fs::read_dir(&deployments)
-    {
-        for entry in entries.flatten()
-        {
-            if entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with(".building-")
-            {
-                return Err(AppError::Usage(
-                    "an environment build is in progress; wait for it before restoring state"
-                        .to_string(),
-                ));
-            }
-        }
-    }
-    let batches = state.join("update").join("batches");
-    if let Ok(entries) = fs::read_dir(&batches)
-    {
-        for entry in entries.flatten()
-        {
-            let Ok(text) = fs::read_to_string(entry.path()) else {
-                continue;
-            };
-            let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
-                continue;
-            };
-            let status = value.get("status").and_then(serde_json::Value::as_str);
-            if matches!(
-                status,
-                Some("running" | "applying" | "rollback-running")
-            )
-            {
-                return Err(AppError::Usage(
-                    "an update batch is in progress; finish or roll it back before restoring state"
-                        .to_string(),
-                ));
-            }
-        }
-    }
-    return Ok(());
 }
 
 fn plan_files(target: StateBackupTarget<'_>) -> Result<Vec<PlannedFile>, AppError>
@@ -330,6 +325,79 @@ fn blocked_file(path: &Path, state: &Path) -> bool
     return false;
 }
 
+fn scope_root(target: StateBackupTarget<'_>) -> PathBuf
+{
+    let base = state_backup_base();
+    return match target
+    {
+        StateBackupTarget::Game(game_root) => base.join("games").join(game_root_key(game_root)),
+        StateBackupTarget::Global => base.join("global"),
+    };
+}
+
+fn ensure_restore_allowed(game_root: &Path) -> Result<(), AppError>
+{
+    if crate::workspace::active_session(game_root).is_some()
+    {
+        return Err(AppError::Usage(
+            "a managed save session is active; finish or recover it before restoring state"
+                .to_string(),
+        ));
+    }
+    let state = state_directory(game_root);
+    let pending = state.join("pending-runs");
+    if fs::read_dir(&pending)
+        .map(|entries| entries.flatten().next().is_some())
+        .unwrap_or(false)
+    {
+        return Err(AppError::Usage(
+            "a pending game run exists; clean it up before restoring state".to_string(),
+        ));
+    }
+    let deployments = state.join("deployments");
+    if let Ok(entries) = fs::read_dir(&deployments)
+    {
+        for entry in entries.flatten()
+        {
+            if entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".building-")
+            {
+                return Err(AppError::Usage(
+                    "an environment build is in progress; wait for it before restoring state"
+                        .to_string(),
+                ));
+            }
+        }
+    }
+    let batches = state.join("update").join("batches");
+    if let Ok(entries) = fs::read_dir(&batches)
+    {
+        for entry in entries.flatten()
+        {
+            let Ok(text) = fs::read_to_string(entry.path()) else {
+                continue;
+            };
+            let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+                continue;
+            };
+            let status = value.get("status").and_then(serde_json::Value::as_str);
+            if matches!(
+                status,
+                Some("running" | "applying" | "rollback-running")
+            )
+            {
+                return Err(AppError::Usage(
+                    "an update batch is in progress; finish or roll it back before restoring state"
+                        .to_string(),
+                ));
+            }
+        }
+    }
+    return Ok(());
+}
+
 fn global_paths() -> Vec<(String, PathBuf)>
 {
     let mut paths = Vec::new();
@@ -359,74 +427,6 @@ fn global_paths() -> Vec<(String, PathBuf)>
         }
     }
     return paths;
-}
-
-fn destination_for(
-    target: StateBackupTarget<'_>,
-    file: &StateBackupFile,
-) -> Result<PathBuf, AppError>
-{
-    return match target
-    {
-        StateBackupTarget::Game(game_root) => game_snapshot_destination(game_root, file),
-        StateBackupTarget::Global =>
-        {
-            if file.scope != "global"
-            {
-                return Err(AppError::Usage(format!(
-                    "state backup entry {} has scope {} in a global snapshot",
-                    file.path, file.scope
-                )));
-            }
-            let Some((_, path)) = global_paths()
-                .into_iter()
-                .find(|(name, _)| name == &file.path)
-            else {
-                return Err(AppError::Usage(format!(
-                    "unknown global state file in backup: {}",
-                    file.path
-                )));
-            };
-            return Ok(path);
-        }
-    };
-}
-
-/// Resolve a backup entry inside a game snapshot, refusing escapes.
-fn game_snapshot_destination(
-    game_root: &Path,
-    file: &StateBackupFile,
-) -> Result<PathBuf, AppError>
-{
-    if file.scope != "game"
-    {
-        return Err(AppError::Usage(format!(
-            "state backup entry {} has scope {} in a game snapshot",
-            file.path, file.scope
-        )));
-    }
-    let relative = Path::new(&file.path);
-    if relative.is_absolute()
-        || relative
-            .components()
-            .any(|component| matches!(component, std::path::Component::ParentDir))
-    {
-        return Err(AppError::Usage(format!(
-            "state backup path escapes the game root: {}",
-            file.path
-        )));
-    }
-    return Ok(game_root.join(relative));
-}
-
-fn scope_root(target: StateBackupTarget<'_>) -> PathBuf
-{
-    let base = state_backup_base();
-    return match target
-    {
-        StateBackupTarget::Game(game_root) => base.join("games").join(game_root_key(game_root)),
-        StateBackupTarget::Global => base.join("global"),
-    };
 }
 
 fn state_backup_base() -> PathBuf

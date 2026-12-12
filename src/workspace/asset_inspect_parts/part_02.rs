@@ -266,6 +266,15 @@ pub(crate) struct ImgRemoveReport
     pub(crate) entries: u32,
 }
 
+fn read_entry_bytes(path: &Path, entry: &DirectoryEntry) -> Result<Vec<u8>, AppError>
+{
+    let mut file = fs::File::open(path)?;
+    file.seek(SeekFrom::Start(entry.data_offset()))?;
+    let mut bytes = vec![0u8; entry.bytes() as usize];
+    file.read_exact(&mut bytes)?;
+    return Ok(bytes);
+}
+
 /// Remove one entry into a derived archive. Every remaining entry is copied and
 /// independently compared with its source range; the source is never written.
 pub(crate) fn remove_img_entry(
@@ -381,13 +390,12 @@ pub(crate) fn remove_img_entry(
     });
 }
 
-fn read_entry_bytes(path: &Path, entry: &DirectoryEntry) -> Result<Vec<u8>, AppError>
+fn hex_lower(bytes: &[u8]) -> String
 {
-    let mut file = fs::File::open(path)?;
-    file.seek(SeekFrom::Start(entry.data_offset()))?;
-    let mut bytes = vec![0u8; entry.bytes() as usize];
-    file.read_exact(&mut bytes)?;
-    return Ok(bytes);
+    return bytes
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
 }
 
 fn entry_range_sha256(path: &Path, entry: &DirectoryEntry) -> Result<String, AppError>
@@ -406,14 +414,6 @@ fn entry_range_sha256(path: &Path, entry: &DirectoryEntry) -> Result<String, App
         remaining -= take as u64;
     }
     return Ok(format!("sha256:{}", hex_lower(&hasher.finalize())));
-}
-
-fn hex_lower(bytes: &[u8]) -> String
-{
-    return bytes
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
 }
 
 /// Extracted entry identity and bytes.

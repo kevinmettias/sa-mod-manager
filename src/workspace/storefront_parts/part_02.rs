@@ -1,50 +1,4 @@
 
-fn parse_nexus_search(
-    value: &serde_json::Value,
-    domain: &str,
-    limit: usize,
-) -> Vec<ExternalPackageEntry>
-{
-    let items = value
-        .as_array()
-        .or_else(|| value.get("mods").and_then(serde_json::Value::as_array));
-    let Some(items) = items
-    else
-    {
-        return Vec::new();
-    };
-    return items
-        .iter()
-        .filter_map(|item| {
-            let mod_id = item.get("mod_id").and_then(serde_json::Value::as_u64)?;
-            let name = item.get("name")?.as_str()?.to_string();
-            let text = |field: &str| {
-                item.get(field)
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_string)
-            };
-            Some(ExternalPackageEntry {
-                provider: "nexus".to_string(),
-                name,
-                description: text("summary").or_else(|| text("description")),
-                url: format!("https://www.nexusmods.com/{domain}/mods/{mod_id}"),
-                version: text("version"),
-                author: text("author"),
-                stars: 0,
-                downloads: item
-                    .get("downloads")
-                    .and_then(serde_json::Value::as_u64)
-                    .unwrap_or(0),
-                updated_at: text("updated_time").or_else(|| text("uploaded_time")),
-                license: None,
-            })
-        })
-        .take(limit)
-        .collect();
-}
-
 /// Search Nexus Mods for a game domain. Requires the configured API key; the
 /// key is sent only in the `apikey` header and never logged.
 pub(crate) fn search_nexus_packages(
@@ -112,6 +66,52 @@ pub(crate) fn search_nexus_packages(
     let value: serde_json::Value = serde_json::from_str(&text)
         .map_err(|err| AppError::Tool(format!("Nexus response is not JSON: {err}")))?;
     return Ok(parse_nexus_search(&value, &domain, limit));
+}
+
+fn parse_nexus_search(
+    value: &serde_json::Value,
+    domain: &str,
+    limit: usize,
+) -> Vec<ExternalPackageEntry>
+{
+    let items = value
+        .as_array()
+        .or_else(|| value.get("mods").and_then(serde_json::Value::as_array));
+    let Some(items) = items
+    else
+    {
+        return Vec::new();
+    };
+    return items
+        .iter()
+        .filter_map(|item| {
+            let mod_id = item.get("mod_id").and_then(serde_json::Value::as_u64)?;
+            let name = item.get("name")?.as_str()?.to_string();
+            let text = |field: &str| {
+                item.get(field)
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+            };
+            Some(ExternalPackageEntry {
+                provider: "nexus".to_string(),
+                name,
+                description: text("summary").or_else(|| text("description")),
+                url: format!("https://www.nexusmods.com/{domain}/mods/{mod_id}"),
+                version: text("version"),
+                author: text("author"),
+                stars: 0,
+                downloads: item
+                    .get("downloads")
+                    .and_then(serde_json::Value::as_u64)
+                    .unwrap_or(0),
+                updated_at: text("updated_time").or_else(|| text("uploaded_time")),
+                license: None,
+            })
+        })
+        .take(limit)
+        .collect();
 }
 
 #[derive(Clone, Debug, Serialize)]

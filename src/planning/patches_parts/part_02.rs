@@ -1,105 +1,4 @@
 
-/// Split a key/value line into its parts, accepting `key=value`,
-/// `key: value` (colon only before the first whitespace) and
-/// whitespace-separated token tables. Comments and section headers are skipped.
-fn parse_key_line(line: &str) -> Option<KeyLineParts<'_>>
-{
-    let trimmed = line.trim_start();
-    let is_special = trimmed.is_empty()
-        || trimmed.starts_with('[')
-        || trimmed.starts_with('#')
-        || trimmed.starts_with(';')
-        || trimmed.starts_with("//");
-    if is_special
-    {
-        return None;
-    }
-    let prefix = &line[..line.len() - trimmed.len()];
-    if let Some(index) = trimmed.find('=')
-    {
-        return split_key_parts(prefix, trimmed, index, 1);
-    }
-    // A ':' is only a key separator before the first whitespace; a later one is
-    // part of the value (a URL or a Windows path).
-    let colon = trimmed
-        .find(':')
-        .filter(|index| !trimmed[..*index].contains(char::is_whitespace));
-    if let Some(index) = colon
-    {
-        return split_key_parts(prefix, trimmed, index, 1);
-    }
-    let token_end = trimmed.find(char::is_whitespace)?;
-    let key = &trimmed[..token_end];
-    let rest = &trimmed[token_end..];
-    let separator_len = rest.len() - rest.trim_start().len();
-    return Some(KeyLineParts {
-        prefix,
-        key,
-        separator: &rest[..separator_len],
-        value: &rest[separator_len..],
-    });
-}
-
-fn split_key_parts<'a>(
-    prefix: &'a str,
-    trimmed: &'a str,
-    index: usize,
-    separator_len: usize,
-) -> Option<KeyLineParts<'a>>
-{
-    let key = trimmed[..index].trim_end();
-    if key.is_empty()
-    {
-        return None;
-    }
-    let value_start = index + separator_len;
-    let value = trimmed[value_start..].trim_start();
-    let separator_end = value_start + (trimmed[value_start..].len() - value.len());
-    return Some(KeyLineParts {
-        prefix,
-        key,
-        separator: &trimmed[key.len()..separator_end],
-        value,
-    });
-}
-
-/// Replace every matching key line (within the requested section) or append the
-/// key when none matched. Returns whether the file was changed.
-/// Apply a whole run of `set-key` patches with one index of the key lines.
-struct SetKeyPatchResult
-{
-    applied: usize,
-    unmatched: Vec<String>,
-}
-
-/// Semantics match [`apply_set_key`]: every matching line in scope is replaced,
-/// and a key with no match is inserted by the normal placement rules.
-/// A key this pass has inserted but not yet written to the text.
-struct PendingInsert<'a>
-{
-    section: Option<&'a str>,
-    key: &'a str,
-    value: &'a str,
-    created_section: Option<String>,
-}
-
-/// Where a not-yet-written insert lands, creating a missing section at the end.
-fn pending_insert_section(
-    section: Option<&str>,
-    sections_present: &mut BTreeSet<String>,
-    trailing_section: &mut Option<String>,
-) -> Option<String>
-{
-    let Some(section) = section else {
-        return trailing_section.clone();
-    };
-    if sections_present.insert(section.to_ascii_lowercase())
-    {
-        *trailing_section = Some(section.to_string());
-    }
-    return Some(section.to_string());
-}
-
 fn apply_set_key_patches(
     lines: &mut Vec<String>,
     patches: &[LinePatch],
@@ -214,6 +113,43 @@ fn apply_set_key_patches(
     return SetKeyPatchResult { applied, unmatched: Vec::new() };
 }
 
+/// Where a not-yet-written insert lands, creating a missing section at the end.
+fn pending_insert_section(
+    section: Option<&str>,
+    sections_present: &mut BTreeSet<String>,
+    trailing_section: &mut Option<String>,
+) -> Option<String>
+{
+    let Some(section) = section else {
+        return trailing_section.clone();
+    };
+    if sections_present.insert(section.to_ascii_lowercase())
+    {
+        *trailing_section = Some(section.to_string());
+    }
+    return Some(section.to_string());
+}
+
+/// Replace every matching key line (within the requested section) or append the
+/// key when none matched. Returns whether the file was changed.
+/// Apply a whole run of `set-key` patches with one index of the key lines.
+struct SetKeyPatchResult
+{
+    applied: usize,
+    unmatched: Vec<String>,
+}
+
+/// Semantics match [`apply_set_key`]: every matching line in scope is replaced,
+/// and a key with no match is inserted by the normal placement rules.
+/// A key this pass has inserted but not yet written to the text.
+struct PendingInsert<'a>
+{
+    section: Option<&'a str>,
+    key: &'a str,
+    value: &'a str,
+    created_section: Option<String>,
+}
+
 fn apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: &str) -> bool
 {
     let key = patch.key.as_deref().unwrap_or_default();
@@ -258,6 +194,71 @@ fn apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: 
     return true;
 }
 
+fn remove_key_lines(lines: &mut Vec<String>, patch: &LinePatch) -> usize
+{
+    let key = patch.key.as_deref().unwrap_or_default();
+    let wanted_section = patch.section.as_deref();
+    let mut current_section: Option<String> = None;
+    let before = lines.len();
+    lines.retain(|line| {
+        if let Some(section) = section_header_name(line)
+        {
+            current_section = Some(section.to_string());
+            return true;
+        }
+        if !section_matches(wanted_section, current_section.as_deref())
+        {
+            return true;
+        }
+        let Some(parts) = parse_key_line(line) else {
+            return true;
+        };
+        return !parts.key.eq_ignore_ascii_case(key);
+    });
+    return before - lines.len();
+}
+
+/// Split a key/value line into its parts, accepting `key=value`,
+/// `key: value` (colon only before the first whitespace) and
+/// whitespace-separated token tables. Comments and section headers are skipped.
+fn parse_key_line(line: &str) -> Option<KeyLineParts<'_>>
+{
+    let trimmed = line.trim_start();
+    let is_special = trimmed.is_empty()
+        || trimmed.starts_with('[')
+        || trimmed.starts_with('#')
+        || trimmed.starts_with(';')
+        || trimmed.starts_with("//");
+    if is_special
+    {
+        return None;
+    }
+    let prefix = &line[..line.len() - trimmed.len()];
+    if let Some(index) = trimmed.find('=')
+    {
+        return split_key_parts(prefix, trimmed, index, 1);
+    }
+    // A ':' is only a key separator before the first whitespace; a later one is
+    // part of the value (a URL or a Windows path).
+    let colon = trimmed
+        .find(':')
+        .filter(|index| !trimmed[..*index].contains(char::is_whitespace));
+    if let Some(index) = colon
+    {
+        return split_key_parts(prefix, trimmed, index, 1);
+    }
+    let token_end = trimmed.find(char::is_whitespace)?;
+    let key = &trimmed[..token_end];
+    let rest = &trimmed[token_end..];
+    let separator_len = rest.len() - rest.trim_start().len();
+    return Some(KeyLineParts {
+        prefix,
+        key,
+        separator: &rest[..separator_len],
+        value: &rest[separator_len..],
+    });
+}
+
 /// One key line to append when no existing line matched.
 struct InsertedKey<'a>
 {
@@ -265,6 +266,29 @@ struct InsertedKey<'a>
     value: &'a str,
     section: Option<&'a str>,
     separator: &'a str,
+}
+
+fn split_key_parts<'a>(
+    prefix: &'a str,
+    trimmed: &'a str,
+    index: usize,
+    separator_len: usize,
+) -> Option<KeyLineParts<'a>>
+{
+    let key = trimmed[..index].trim_end();
+    if key.is_empty()
+    {
+        return None;
+    }
+    let value_start = index + separator_len;
+    let value = trimmed[value_start..].trim_start();
+    let separator_end = value_start + (trimmed[value_start..].len() - value.len());
+    return Some(KeyLineParts {
+        prefix,
+        key,
+        separator: &trimmed[key.len()..separator_end],
+        value,
+    });
 }
 
 fn insert_key_line(lines: &mut Vec<String>, inserted: InsertedKey<'_>)
@@ -303,28 +327,4 @@ fn insert_key_line(lines: &mut Vec<String>, inserted: InsertedKey<'_>)
     }
     lines.push(format!("[{section}]"));
     lines.push(new_line);
-}
-
-fn remove_key_lines(lines: &mut Vec<String>, patch: &LinePatch) -> usize
-{
-    let key = patch.key.as_deref().unwrap_or_default();
-    let wanted_section = patch.section.as_deref();
-    let mut current_section: Option<String> = None;
-    let before = lines.len();
-    lines.retain(|line| {
-        if let Some(section) = section_header_name(line)
-        {
-            current_section = Some(section.to_string());
-            return true;
-        }
-        if !section_matches(wanted_section, current_section.as_deref())
-        {
-            return true;
-        }
-        let Some(parts) = parse_key_line(line) else {
-            return true;
-        };
-        return !parts.key.eq_ignore_ascii_case(key);
-    });
-    return before - lines.len();
 }

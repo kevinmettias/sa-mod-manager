@@ -5,62 +5,6 @@ mod tests
     use super::*;
     use crate::workspace::update_check::DownloadInfo;
 
-    fn fixture() -> PathBuf
-    {
-        static NEXT: std::sync::atomic::AtomicU64 =
-            std::sync::atomic::AtomicU64::new(0);
-        let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-operation-{}-{}-{unique}",
-            std::process::id(),
-            unix_now()
-        ));
-        let plan = UpdatePlan {
-            version: 1,
-            plan_id: "plan-1".to_string(),
-            created_unix: 1,
-            profile: "p".to_string(),
-            items: vec![UpdatePlanItem {
-                mod_id: "alpha".to_string(),
-                from_version: Some("1".to_string()),
-                to_version: "2".to_string(),
-                source_kind: "github".to_string(),
-                page_url: None,
-                include: true,
-                is_dependency: false,
-                dependency_of: Vec::new(),
-                confidence: Some(1.0),
-                download: DownloadInfo {
-                    size: Some(SAMPLE_DOWNLOAD_SIZE),
-                    url: Some("https://example.invalid/alpha.zip".to_string()),
-                    name: Some("alpha.zip".to_string()),
-                    sha256: Some("sha256:abc".to_string()),
-                },
-                compatibility: None,
-            }],
-            skipped: vec!["beta: no source".to_string()],
-            notes: Vec::new(),
-        };
-        write_update_plan(&root, &plan).fixture("write plan");
-        return root;
-    }
-
-    fn write_batch_fixture(root: &Path, batch_id: &str)
-    {
-        let path = state_directory(root)
-            .join("update")
-            .join("batches")
-            .join(format!("{batch_id}.json"));
-        fs::create_dir_all(path.parent().fixture("batch dir")).fixture("batches");
-        fs::write(
-            &path,
-            format!(
-                r#"{{"version":1,"batch_id":"{batch_id}","plan_id":"plan-1","created_unix":1,"profile":"p","items":[{{"mod_id":"alpha","from_version":"1","to_version":"2","captured_key":"version-key","status":"applied"}}],"status":"applied","notes":[]}}"#
-            ),
-        )
-        .fixture("batch");
-    }
-
     #[test]
     fn proposes_and_authorizes_a_batch_rollback()
     {
@@ -92,6 +36,22 @@ mod tests
             .expect_err("changed batch");
         assert!(format!("{error}").contains("no longer matches"), "{error}");
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn write_batch_fixture(root: &Path, batch_id: &str)
+    {
+        let path = state_directory(root)
+            .join("update")
+            .join("batches")
+            .join(format!("{batch_id}.json"));
+        fs::create_dir_all(path.parent().fixture("batch dir")).fixture("batches");
+        fs::write(
+            &path,
+            format!(
+                r#"{{"version":1,"batch_id":"{batch_id}","plan_id":"plan-1","created_unix":1,"profile":"p","items":[{{"mod_id":"alpha","from_version":"1","to_version":"2","captured_key":"version-key","status":"applied"}}],"status":"applied","notes":[]}}"#
+            ),
+        )
+        .fixture("batch");
     }
 
     #[test]
@@ -429,5 +389,45 @@ mod tests
             ]
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn fixture() -> PathBuf
+    {
+        static NEXT: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-operation-{}-{}-{unique}",
+            std::process::id(),
+            unix_now()
+        ));
+        let plan = UpdatePlan {
+            version: 1,
+            plan_id: "plan-1".to_string(),
+            created_unix: 1,
+            profile: "p".to_string(),
+            items: vec![UpdatePlanItem {
+                mod_id: "alpha".to_string(),
+                from_version: Some("1".to_string()),
+                to_version: "2".to_string(),
+                source_kind: "github".to_string(),
+                page_url: None,
+                include: true,
+                is_dependency: false,
+                dependency_of: Vec::new(),
+                confidence: Some(1.0),
+                download: DownloadInfo {
+                    size: Some(SAMPLE_DOWNLOAD_SIZE),
+                    url: Some("https://example.invalid/alpha.zip".to_string()),
+                    name: Some("alpha.zip".to_string()),
+                    sha256: Some("sha256:abc".to_string()),
+                },
+                compatibility: None,
+            }],
+            skipped: vec!["beta: no source".to_string()],
+            notes: Vec::new(),
+        };
+        write_update_plan(&root, &plan).fixture("write plan");
+        return root;
     }
 }

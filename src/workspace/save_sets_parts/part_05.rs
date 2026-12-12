@@ -304,6 +304,27 @@ pub(crate) fn profile_save_set(profile: &ProfileJson) -> Option<String>
         .filter(|name| !name.trim().is_empty());
 }
 
+pub(crate) fn set_profile_save_set(
+    game_root: &Path,
+    profile_name: &str,
+    set: Option<&str>,
+) -> Result<(), AppError>
+{
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    match set
+    {
+        Some(set) =>
+        {
+            bind_profile_save_set(&mut profile, game_root, set)?;
+        }
+        None =>
+        {
+            profile.extra.remove("save_set");
+        }
+    }
+    return write_profile_json(game_root, &profile);
+}
+
 /// Bind a profile to a save set, refusing one whose active revision is
 /// machine state rather than save files.
 fn bind_profile_save_set(
@@ -342,27 +363,6 @@ fn bind_profile_save_set(
         serde_json::Value::String(name),
     );
     return Ok(());
-}
-
-pub(crate) fn set_profile_save_set(
-    game_root: &Path,
-    profile_name: &str,
-    set: Option<&str>,
-) -> Result<(), AppError>
-{
-    let mut profile = load_profile_for_edit(game_root, profile_name)?;
-    match set
-    {
-        Some(set) =>
-        {
-            bind_profile_save_set(&mut profile, game_root, set)?;
-        }
-        None =>
-        {
-            profile.extra.remove("save_set");
-        }
-    }
-    return write_profile_json(game_root, &profile);
 }
 
 /// The implicit vault an environment launch uses before the user binds a set.

@@ -99,22 +99,6 @@ const SAMPLE_THREE_02: usize = 3;
         );
     }
 
-    fn shared_candidate(source: &str, files: &[&str]) -> InstallCandidate
-    {
-        return InstallCandidate {
-            source_root: source.to_string(),
-            target_strategy: "modloader/<mod>".to_string(),
-            file_count: files.len(),
-            total_bytes: 1,
-            component_paths: BTreeSet::new(),
-            notes: BTreeSet::new(),
-            file_paths: files
-                .iter()
-                .map(|file| format!("{source}/{file}"))
-                .collect(),
-        };
-    }
-
     #[test]
     fn a_file_name_subset_is_an_overlay_unless_it_names_an_edition()
     {
@@ -455,4 +439,20 @@ const SAMPLE_THREE_02: usize = 3;
         let sources = detected_option_sources(&report);
         assert!(sources.iter().any(|source| source.to_ascii_lowercase().contains("optional")));
         remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
+    }
+
+    fn shared_candidate(source: &str, files: &[&str]) -> InstallCandidate
+    {
+        return InstallCandidate {
+            source_root: source.to_string(),
+            target_strategy: "modloader/<mod>".to_string(),
+            file_count: files.len(),
+            total_bytes: 1,
+            component_paths: BTreeSet::new(),
+            notes: BTreeSet::new(),
+            file_paths: files
+                .iter()
+                .map(|file| format!("{source}/{file}"))
+                .collect(),
+        };
     }

@@ -395,11 +395,6 @@ fn compact_value(value: &serde_json::Value) -> String
     return serde_json::to_string(value).unwrap_or_default();
 }
 
-fn canonical_event(event: &ReplayEvent) -> String
-{
-    return serde_json::to_string(event).unwrap_or_default();
-}
-
 fn replay_digest(profile: &str, events: &[ReplayEvent]) -> String
 {
     let mut hasher = Sha256::new();
@@ -444,4 +439,9 @@ pub(crate) fn write_replay_jsonl(
     write_text_atomic(output, &text)
         .with_context(|| format!("write replay stream {}", output.display()))?;
     return Ok(());
+}
+
+fn canonical_event(event: &ReplayEvent) -> String
+{
+    return serde_json::to_string(event).unwrap_or_default();
 }

@@ -31,21 +31,6 @@ impl Drop for RunLock
 /// contender by itself: only the OS lock does.
 const OS_LOCK_MARKER: &str = "lock=os";
 
-fn run_lock_path(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root).join("run.lock");
-}
-
-struct RunLockFields
-{
-    pid: Option<u32>,
-    start_ticks: Option<u64>,
-    os_locked: bool,
-}
-
-const RUN_IN_PROGRESS: &str =
-    "another run is already in progress; wait for it to finish or clean it up first";
-
 pub(crate) fn acquire_run_lock(game_root: &Path) -> Result<RunLock, AppError>
 {
     use std::io::{Read, Seek, SeekFrom};
@@ -94,6 +79,21 @@ pub(crate) fn acquire_run_lock(game_root: &Path) -> Result<RunLock, AppError>
     file.write_all(record.as_bytes())?;
     file.sync_all()?;
     return Ok(RunLock { file });
+}
+
+struct RunLockFields
+{
+    pid: Option<u32>,
+    start_ticks: Option<u64>,
+    os_locked: bool,
+}
+
+const RUN_IN_PROGRESS: &str =
+    "another run is already in progress; wait for it to finish or clean it up first";
+
+fn run_lock_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("run.lock");
 }
 
 fn parse_run_lock(text: &str) -> RunLockFields

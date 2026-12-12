@@ -164,23 +164,6 @@ fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
 /// pointing at `--json` for the rest.
 const MANUAL_STEP_TARGETS_SHOWN: usize = 25;
 
-/// Read `--lines N`: a positive count of line differences printed per target.
-fn parse_line_limit(iter: &mut impl Iterator<Item = String>) -> Result<usize, AppError>
-{
-    let value = iter
-        .next()
-        .ok_or_else(|| usage_error("--lines needs a number"))?;
-    let parsed = value
-        .trim()
-        .parse::<usize>()
-        .map_err(|err| usage_error(&format!("--lines needs a whole number of line differences: {err}")))?;
-    if parsed == 0
-    {
-        return Err(usage_error("--lines needs a number of at least 1"));
-    }
-    return Ok(parsed);
-}
-
 fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
@@ -451,4 +434,21 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     return Ok(());
+}
+
+/// Read `--lines N`: a positive count of line differences printed per target.
+fn parse_line_limit(iter: &mut impl Iterator<Item = String>) -> Result<usize, AppError>
+{
+    let value = iter
+        .next()
+        .ok_or_else(|| usage_error("--lines needs a number"))?;
+    let parsed = value
+        .trim()
+        .parse::<usize>()
+        .map_err(|err| usage_error(&format!("--lines needs a whole number of line differences: {err}")))?;
+    if parsed == 0
+    {
+        return Err(usage_error("--lines needs a number of at least 1"));
+    }
+    return Ok(parsed);
 }

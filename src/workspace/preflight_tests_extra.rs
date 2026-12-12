@@ -174,35 +174,6 @@ fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
-/// A mod whose library source holds `files`, deployed to `data/`.
-fn data_mod(root: &std::path::Path, id: &str, files: &[&str], load_order: i32) -> ProfileModEntry
-{
-    let state = state_directory(root);
-    let source = state.join("library").join(id).join("source");
-    fs::create_dir_all(source.join("payload")).fixture("create fixture");
-    for file in files
-    {
-        fs::write(source.join("payload").join(file), id).fixture("write fixture");
-    }
-    let config_path = state.join("mods").join(id).join("mod.json");
-    fs::create_dir_all(config_path.parent().fixture("config parent")).fixture("create fixture");
-    fs::write(
-        &config_path,
-        format!(
-            r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"payload","target":"data","kind":"game","enabled":true,"optional":false}}]}}"#,
-            source.display().to_string().replace('\\', "\\\\")
-        ),
-    )
-    .fixture("write fixture");
-    return ProfileModEntry {
-        id: id.to_string(),
-        enabled: true,
-        load_order,
-        config: config_path,
-        root_overrides: std::collections::BTreeMap::new(),
-    };
-}
-
 #[test]
 fn a_winner_rule_is_judged_like_the_run_applies_it()
 {
@@ -245,4 +216,33 @@ fn a_winner_rule_is_judged_like_the_run_applies_it()
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+}
+
+/// A mod whose library source holds `files`, deployed to `data/`.
+fn data_mod(root: &std::path::Path, id: &str, files: &[&str], load_order: i32) -> ProfileModEntry
+{
+    let state = state_directory(root);
+    let source = state.join("library").join(id).join("source");
+    fs::create_dir_all(source.join("payload")).fixture("create fixture");
+    for file in files
+    {
+        fs::write(source.join("payload").join(file), id).fixture("write fixture");
+    }
+    let config_path = state.join("mods").join(id).join("mod.json");
+    fs::create_dir_all(config_path.parent().fixture("config parent")).fixture("create fixture");
+    fs::write(
+        &config_path,
+        format!(
+            r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"payload","target":"data","kind":"game","enabled":true,"optional":false}}]}}"#,
+            source.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .fixture("write fixture");
+    return ProfileModEntry {
+        id: id.to_string(),
+        enabled: true,
+        load_order,
+        config: config_path,
+        root_overrides: std::collections::BTreeMap::new(),
+    };
 }

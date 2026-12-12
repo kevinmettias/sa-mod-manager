@@ -33,29 +33,7 @@
             .fixture("the test fixture is created before this assertion reads it");
     }
 
-    /// Each operation as source -> target (files), for assertion messages.
-    fn describe(plan: &InstallPlan) -> Vec<String>
-    {
-        return plan
-            .operations
-            .iter()
-            .map(|operation| format!("{} -> {} ({})", operation.source_root, operation.target_root.display(), operation.file_count))
-            .collect();
-    }
-
-    fn plan_without_includes(report: &PackageReport, root: &Path) -> InstallPlan
-    {
-        let options = CommandOptions {
-            game_root: root.to_path_buf(),
-            profile: "default".to_string(),
-            includes: BTreeSet::new(),
-            excludes: BTreeSet::new(),
-            write_manifest: false,
-        };
-        return build_install_plan(report, &options);
-    }
-
-    #[test]
+#[test]
     fn a_package_root_payload_leaves_an_unselected_option_out()
     {
         // A payload rooted at the package itself (`.`) never counted any
@@ -418,4 +396,26 @@
         );
         remove_directory_if_exists(&root)
             .fixture("the test fixture is created before this assertion reads it");
+    }
+
+        /// Each operation as source -> target (files), for assertion messages.
+    fn describe(plan: &InstallPlan) -> Vec<String>
+    {
+        return plan
+            .operations
+            .iter()
+            .map(|operation| format!("{} -> {} ({})", operation.source_root, operation.target_root.display(), operation.file_count))
+            .collect();
+    }
+
+    fn plan_without_includes(report: &PackageReport, root: &Path) -> InstallPlan
+    {
+        let options = CommandOptions {
+            game_root: root.to_path_buf(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        return build_install_plan(report, &options);
     }

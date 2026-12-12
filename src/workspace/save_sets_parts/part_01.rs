@@ -148,15 +148,30 @@ pub(crate) fn save_objects_root(game_root: &Path) -> PathBuf
     return save_sets_root(game_root).join("objects");
 }
 
-fn save_content_store(game_root: &Path) -> super::content_store::ContentStore
-{
-    return super::content_store::ContentStore::new(save_objects_root(game_root));
-}
-
 #[cfg(test)]
 fn save_object_path(game_root: &Path, sha256: &str) -> PathBuf
 {
     return save_content_store(game_root).object_path(sha256);
+}
+
+fn ensure_objects_from_manifest(
+    game_root: &Path,
+    manifest: &SaveRootManifest,
+    source_root: &Path,
+) -> Result<(), AppError>
+{
+    for file in &manifest.files
+    {
+        if !manifest_path_is_safe(&file.path)
+        {
+            return Err(AppError::Usage(format!(
+                "unsafe save path in manifest: {}",
+                file.path
+            )));
+        }
+        ensure_save_object(game_root, &source_root.join(&file.path), &file.sha256)?;
+    }
+    return Ok(());
 }
 
 /// Store a file once by its SHA-256 (shared content-addressed store).
@@ -181,41 +196,11 @@ fn ensure_save_object(
     return Ok(());
 }
 
-fn ensure_objects_from_manifest(
-    game_root: &Path,
-    manifest: &SaveRootManifest,
-    source_root: &Path,
-) -> Result<(), AppError>
-{
-    for file in &manifest.files
-    {
-        if !manifest_path_is_safe(&file.path)
-        {
-            return Err(AppError::Usage(format!(
-                "unsafe save path in manifest: {}",
-                file.path
-            )));
-        }
-        ensure_save_object(game_root, &source_root.join(&file.path), &file.sha256)?;
-    }
-    return Ok(());
-}
-
 pub(crate) fn revision_directory(game_root: &Path, set: &str, revision: &str) -> PathBuf
 {
     return save_set_directory(game_root, set)
         .join("revisions")
         .join(safe_name(revision));
-}
-
-fn index_path(game_root: &Path, name: &str) -> PathBuf
-{
-    return save_set_directory(game_root, name).join("index.json");
-}
-
-fn meta_path(game_root: &Path, name: &str) -> PathBuf
-{
-    return save_set_directory(game_root, name).join("set.json");
 }
 
 pub(crate) fn read_save_set_index(
@@ -244,15 +229,6 @@ pub(crate) fn write_save_set_index(
     let text = serde_json::to_string_pretty(index)
         .map_err(|err| AppError::Tool(format!("serialize save-set index: {err}")))?;
     return write_text_atomic(&path, &format!("{text}\n"));
-}
-
-fn read_meta(game_root: &Path, name: &str) -> Result<SaveSetMeta, AppError>
-{
-    let path = meta_path(game_root, name);
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read save-set metadata {}", path.display()))?;
-    return serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid save-set metadata: {err}")));
 }
 
 fn write_meta(game_root: &Path, meta: &SaveSetMeta) -> Result<(), AppError>
@@ -312,6 +288,15 @@ pub(crate) fn list_save_sets(
     return Ok(sets);
 }
 
+fn read_meta(game_root: &Path, name: &str) -> Result<SaveSetMeta, AppError>
+{
+    let path = meta_path(game_root, name);
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read save-set metadata {}", path.display()))?;
+    return serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid save-set metadata: {err}")));
+}
+
 pub(crate) fn find_revision<'a>(
     index: &'a SaveSetIndex,
     revision: Option<&str>,
@@ -325,6 +310,11 @@ pub(crate) fn find_revision<'a>(
     return index.revisions.iter().find(|entry| entry.id == id);
 }
 
+fn revision_id() -> String
+{
+    return format!("rev-{}-{}", unix_now(), unique_suffix());
+}
+
 fn unique_suffix() -> String
 {
     // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
@@ -334,11 +324,6 @@ fn unique_suffix() -> String
         .map(|duration| duration.subsec_nanos())
         .unwrap_or(0);
     return format!("{}-{}-{}", std::process::id(), nanos, sequence);
-}
-
-fn revision_id() -> String
-{
-    return format!("rev-{}-{}", unix_now(), unique_suffix());
 }
 
 /// Build a manifest of every file under `root`. Missing roots yield an empty
@@ -395,22 +380,6 @@ pub(crate) fn manifest_for_roots(
     return Ok(manifests);
 }
 
-fn manifest_path_is_safe(path: &str) -> bool
-{
-    if path.trim().is_empty()
-    {
-        return false;
-    }
-    let candidate = Path::new(path);
-    if candidate.is_absolute()
-    {
-        return false;
-    }
-    return !candidate
-        .components()
-        .any(|component| matches!(component, std::path::Component::ParentDir));
-}
-
 /// Copy the files a manifest names from `root` into `target`. Used for capture
 /// and session snapshots; never writes to `root`.
 pub(crate) fn copy_manifest_files(
@@ -437,4 +406,35 @@ pub(crate) fn copy_manifest_files(
         copy_file_atomic(&source, &destination)?;
     }
     return Ok(());
+}
+
+fn save_content_store(game_root: &Path) -> super::content_store::ContentStore
+{
+    return super::content_store::ContentStore::new(save_objects_root(game_root));
+}
+
+fn index_path(game_root: &Path, name: &str) -> PathBuf
+{
+    return save_set_directory(game_root, name).join("index.json");
+}
+
+fn meta_path(game_root: &Path, name: &str) -> PathBuf
+{
+    return save_set_directory(game_root, name).join("set.json");
+}
+
+fn manifest_path_is_safe(path: &str) -> bool
+{
+    if path.trim().is_empty()
+    {
+        return false;
+    }
+    let candidate = Path::new(path);
+    if candidate.is_absolute()
+    {
+        return false;
+    }
+    return !candidate
+        .components()
+        .any(|component| matches!(component, std::path::Component::ParentDir));
 }

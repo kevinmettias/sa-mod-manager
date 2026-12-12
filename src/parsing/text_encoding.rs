@@ -161,19 +161,6 @@ fn windows1252_character(byte: u8) -> char
     return char::from(byte);
 }
 
-fn windows1252_byte(character: char) -> Option<u8>
-{
-    let code = character as u32;
-    if code <= u32::from(u8::MAX)
-    {
-        return Some(code as u8);
-    }
-    return WINDOWS_1252_SPECIAL
-        .iter()
-        .find(|(_, mapped)| *mapped == character)
-        .map(|(byte, _)| *byte);
-}
-
 /// Encode text in the given encoding. Lossy for Windows-1252: a character the
 /// code page cannot represent becomes `?`. Code that writes a user-owned file
 /// should use [`encode_text_strict`] so that loss is an error.
@@ -331,16 +318,24 @@ pub(crate) fn read_text_keeping_lines(path: &Path) -> String
     return decode_text_keeping_lines(&bytes);
 }
 
+fn windows1252_byte(character: char) -> Option<u8>
+{
+    let code = character as u32;
+    if code <= u32::from(u8::MAX)
+    {
+        return Some(code as u8);
+    }
+    return WINDOWS_1252_SPECIAL
+        .iter()
+        .find(|(_, mapped)| *mapped == character)
+        .map(|(byte, _)| *byte);
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
 
-
-    fn utf16le_bom(text: &str) -> Vec<u8>
-    {
-        return encode_text(text, TextEncoding::Utf16LeBom);
-    }
 
     #[test]
     fn a_utf8_bom_is_not_part_of_inspected_text_but_round_trips_on_write()
@@ -398,6 +393,11 @@ mod tests
     fn utf16le_with_bom_decodes()
     {
         assert_eq!(decode_text(&utf16le_bom("build 42")), "build 42");
+    }
+
+    fn utf16le_bom(text: &str) -> Vec<u8>
+    {
+        return encode_text(text, TextEncoding::Utf16LeBom);
     }
 
     #[test]

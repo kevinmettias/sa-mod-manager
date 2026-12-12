@@ -54,19 +54,6 @@ mod tests
         }
     }
 
-    fn operation(kind: TargetKind, target: &str, files: usize) -> InstallOperation
-    {
-        return InstallOperation {
-            source_root: "Pack".to_string(),
-            target_kind: kind,
-            target_root: PathBuf::from(target),
-            file_count: files,
-            total_bytes: files as u64,
-            notes: Vec::new(),
-            optional: true,
-        };
-    }
-
     #[test]
     fn an_option_variant_is_retargeted_onto_the_modloader_tree_it_variants()
     {
@@ -87,6 +74,19 @@ mod tests
             !is_option_overlay(&small, &direct, &large),
             "only a ModLoader tree owns the overlay destination"
         );
+    }
+
+    fn operation(kind: TargetKind, target: &str, files: usize) -> InstallOperation
+    {
+        return InstallOperation {
+            source_root: "Pack".to_string(),
+            target_kind: kind,
+            target_root: PathBuf::from(target),
+            file_count: files,
+            total_bytes: files as u64,
+            notes: Vec::new(),
+            optional: true,
+        };
     }
 
     #[test]
@@ -183,19 +183,6 @@ mod tests
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
 
-    fn candidate_with(component: Component) -> InstallCandidate
-    {
-        return InstallCandidate {
-            source_root: "pkg".to_string(),
-            target_strategy: "CLEO".to_string(),
-            file_count: 1,
-            total_bytes: 1,
-            component_paths: BTreeSet::from([component]),
-            notes: BTreeSet::new(),
-            file_paths: vec!["pkg/file".to_string()],
-        };
-    }
-
     #[test]
     fn source_stats_index_matches_exact_and_prefix_but_not_lookalikes()
     {
@@ -219,6 +206,17 @@ mod tests
             index.stats("."),
             SourceStats { file_count: EXPECTED_ROOT_ENTRY_COUNT, total_bytes: EXPECTED_ROOT_BYTES }
         );
+    }
+
+    fn index_of(paths: &[(&str, u64)]) -> SourceStatsIndex
+    {
+        let mut entries: Vec<(String, u64)> = paths
+            .iter()
+            .map(|(path, size)| (normalize_path(path), *size))
+            .collect();
+        entries.sort_by(|left, right| left.0.cmp(&right.0));
+        let total = SourceStats { file_count: entries.len(), total_bytes: entries.iter().map(|(_, size)| size).sum() };
+        return SourceStatsIndex { entries, total };
     }
 
     #[test]
@@ -245,6 +243,19 @@ mod tests
         assert_eq!(operations.len(), SAMPLE_COUNT);
         assert_eq!(operations[0].source_root, "modloader");
         assert_eq!(operations[1].target_kind, TargetKind::Cleo);
+    }
+
+    fn test_operation(source: &str, target: PathBuf, kind: TargetKind) -> InstallOperation
+    {
+        return InstallOperation {
+            source_root: source.to_string(),
+            target_kind: kind,
+            target_root: target,
+            file_count: 1,
+            total_bytes: 1,
+            notes: Vec::new(),
+            optional: false,
+        };
     }
 
     #[test]
@@ -312,27 +323,16 @@ mod tests
         assert!(!same_target_root(&game.join("modloader"), &game.join("CLEO")));
     }
 
-    fn test_operation(source: &str, target: PathBuf, kind: TargetKind) -> InstallOperation
+    fn candidate_with(component: Component) -> InstallCandidate
     {
-        return InstallOperation {
-            source_root: source.to_string(),
-            target_kind: kind,
-            target_root: target,
+        return InstallCandidate {
+            source_root: "pkg".to_string(),
+            target_strategy: "CLEO".to_string(),
             file_count: 1,
             total_bytes: 1,
-            notes: Vec::new(),
-            optional: false,
+            component_paths: BTreeSet::from([component]),
+            notes: BTreeSet::new(),
+            file_paths: vec!["pkg/file".to_string()],
         };
-    }
-
-    fn index_of(paths: &[(&str, u64)]) -> SourceStatsIndex
-    {
-        let mut entries: Vec<(String, u64)> = paths
-            .iter()
-            .map(|(path, size)| (normalize_path(path), *size))
-            .collect();
-        entries.sort_by(|left, right| left.0.cmp(&right.0));
-        let total = SourceStats { file_count: entries.len(), total_bytes: entries.iter().map(|(_, size)| size).sum() };
-        return SourceStatsIndex { entries, total };
     }
 }

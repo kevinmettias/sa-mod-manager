@@ -93,18 +93,6 @@ pub(crate) fn create_profile(game_root: &Path, name: &str) -> Result<(), AppErro
     return Ok(());
 }
 
-/// Per-profile files kept beside the profile json and keyed by its name: its
-/// separators and its ModLoader priority overrides. A copy, rename or delete
-/// of the profile carries them with it.
-fn profile_companion_files(game_root: &Path, profile: &str) -> [PathBuf; COMPANION_COUNT]
-{
-    let state = state_directory(game_root);
-    return [
-        super::separators::separators_path(&state, profile),
-        super::modloader_priority::overrides_path(&state, profile),
-    ];
-}
-
 /// Give `dest` the companion files of `source`, replacing any it had.
 fn copy_profile_companions(game_root: &Path, source: &str, dest: &str) -> Result<(), AppError>
 {
@@ -124,18 +112,6 @@ fn copy_profile_companions(game_root: &Path, source: &str, dest: &str) -> Result
         copy_file_atomic(&from, &to)
             .with_context(|| format!("copy {} to {}", from.display(), to.display()))?;
     }
-    return Ok(());
-}
-
-/// Move a profile's companion files to the trash, recoverable with the
-/// profile json the caller trashes beside them.
-fn retire_profile_companions(game_root: &Path, profile: &str) -> Result<(), AppError>
-{
-    let present: Vec<PathBuf> = profile_companion_files(game_root, profile)
-        .into_iter()
-        .filter(|path| path.is_file())
-        .collect();
-    crate::workspace::trash::move_paths_to_trash(game_root, "profiles", &present)?;
     return Ok(());
 }
 
@@ -201,41 +177,6 @@ pub(crate) fn write_profile_json_file(
     return write_text_atomic(path, &format!("{text}\n"));
 }
 
-/// The profile-format version this manager writes; kept in sync with the reader's
-/// `CURRENT_PROFILE_VERSION` so a written profile always round-trips.
-const CURRENT_PROFILE_VERSION: u32 = 1;
-
-#[derive(Serialize)]
-struct ProfileDocument<'a>
-{
-    version: u32,
-    name: &'a str,
-    game_root: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    variant: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    launch_executable: Option<&'a str>,
-    launch_args: &'a [String],
-    launch_env: &'a BTreeMap<String, String>,
-    mods: Vec<ProfileModDocument<'a>>,
-    /// User-authored ordering rules for this profile only.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    load_order_rules: Vec<crate::prelude::ProfileOrderRule>,
-    /// Preserved unmodeled fields, re-emitted alongside the known ones.
-    #[serde(flatten)]
-    extra: &'a BTreeMap<String, serde_json::Value>,
-}
-
-#[derive(Serialize)]
-struct ProfileModDocument<'a>
-{
-    id: &'a str,
-    enabled: bool,
-    load_order: i32,
-    config: String,
-    root_overrides: &'a BTreeMap<String, ProfileRootOverride>,
-}
-
 fn profile_mod_document(entry: &ProfileModEntry) -> ProfileModDocument<'_>
 {
     return ProfileModDocument {
@@ -297,6 +238,41 @@ pub(crate) fn add_mod_to_profile_json(
             .then_with(|| left.id.cmp(&right.id))
     });
     return write_profile_json(game_root, &profile);
+}
+
+/// The profile-format version this manager writes; kept in sync with the reader's
+/// `CURRENT_PROFILE_VERSION` so a written profile always round-trips.
+const CURRENT_PROFILE_VERSION: u32 = 1;
+
+#[derive(Serialize)]
+struct ProfileDocument<'a>
+{
+    version: u32,
+    name: &'a str,
+    game_root: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variant: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    launch_executable: Option<&'a str>,
+    launch_args: &'a [String],
+    launch_env: &'a BTreeMap<String, String>,
+    mods: Vec<ProfileModDocument<'a>>,
+    /// User-authored ordering rules for this profile only.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    load_order_rules: Vec<crate::prelude::ProfileOrderRule>,
+    /// Preserved unmodeled fields, re-emitted alongside the known ones.
+    #[serde(flatten)]
+    extra: &'a BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize)]
+struct ProfileModDocument<'a>
+{
+    id: &'a str,
+    enabled: bool,
+    load_order: i32,
+    config: String,
+    root_overrides: &'a BTreeMap<String, ProfileRootOverride>,
 }
 
 /// Add or remove a file pattern from the profile's ModLoader `IgnoreFiles` list.
@@ -397,4 +373,28 @@ pub(crate) fn set_profile_skip_file(
         profile.extra.remove("skip_files");
     }
     return write_profile_json(game_root, &profile);
+}
+
+/// Per-profile files kept beside the profile json and keyed by its name: its
+/// separators and its ModLoader priority overrides. A copy, rename or delete
+/// of the profile carries them with it.
+fn profile_companion_files(game_root: &Path, profile: &str) -> [PathBuf; COMPANION_COUNT]
+{
+    let state = state_directory(game_root);
+    return [
+        super::separators::separators_path(&state, profile),
+        super::modloader_priority::overrides_path(&state, profile),
+    ];
+}
+
+/// Move a profile's companion files to the trash, recoverable with the
+/// profile json the caller trashes beside them.
+fn retire_profile_companions(game_root: &Path, profile: &str) -> Result<(), AppError>
+{
+    let present: Vec<PathBuf> = profile_companion_files(game_root, profile)
+        .into_iter()
+        .filter(|path| path.is_file())
+        .collect();
+    crate::workspace::trash::move_paths_to_trash(game_root, "profiles", &present)?;
+    return Ok(());
 }

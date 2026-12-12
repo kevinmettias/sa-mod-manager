@@ -246,21 +246,6 @@
         remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
-    fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8>
-    {
-        let mut bytes = Vec::new();
-        {
-            let mut zip = zip::ZipWriter::new(io::Cursor::new(&mut bytes));
-            for (name, content) in entries
-            {
-                zip.start_file(*name, SimpleFileOptions::default()).fixture("start entry");
-                zip.write_all(content).fixture("write entry");
-            }
-            zip.finish().fixture("finish zip");
-        }
-        return bytes;
-    }
-
     #[test]
     fn sibling_nested_archives_do_not_overwrite_each_other()
     {
@@ -400,7 +385,7 @@
         remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
-    /// A structurally valid single-entry zip whose compression method is
+        /// A structurally valid single-entry zip whose compression method is
     /// unusual (9 = Deflate64), the shape the native reader refuses.
     fn write_zip_with_method(path: &Path, method: u16)
     {
@@ -455,6 +440,21 @@
         push_u32(&mut bytes, central_offset);
         push_u16(&mut bytes, 0);
         fs::write(path, bytes).fixture("the test fixture is created before this assertion reads it");
+    }
+
+fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8>
+    {
+        let mut bytes = Vec::new();
+        {
+            let mut zip = zip::ZipWriter::new(io::Cursor::new(&mut bytes));
+            for (name, content) in entries
+            {
+                zip.start_file(*name, SimpleFileOptions::default()).fixture("start entry");
+                zip.write_all(content).fixture("write entry");
+            }
+            zip.finish().fixture("finish zip");
+        }
+        return bytes;
     }
 
     fn write_zip_package(path: &Path, entries: &[(&str, &str)])

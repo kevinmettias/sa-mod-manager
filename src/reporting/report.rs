@@ -18,79 +18,6 @@ pub(crate) fn print_report(report: &PackageReport)
     print_report_readme_insights(report);
 }
 
-/// Readme insights were only written into mod.json at import, so `analyze`
-/// could not show a choice or dependency the readme spelled out. Print them
-/// when present.
-fn print_report_readme_insights(report: &PackageReport)
-{
-    if report.readme_insights.is_empty()
-    {
-        return;
-    }
-    println!("readme insights:");
-    for insight in &report.readme_insights
-    {
-        println!(
-            "  [{}] {} ({}:{}) {:.0}%",
-            insight.kind,
-            insight.title,
-            insight.source_readme,
-            insight.line_number,
-            insight.confidence * PERCENT,
-        );
-        println!("    {}", insight.detail);
-    }
-}
-
-fn print_report_package_metadata(report: &PackageReport)
-{
-    println!("declared metadata:");
-    if report.package_metadata.is_empty()
-    {
-        println!("  none");
-        return;
-    }
-    for metadata in &report.package_metadata
-    {
-        println!(
-            "  {} [{}] id={} version={}",
-            metadata.source,
-            metadata.format,
-            metadata.id.as_deref().unwrap_or("unknown"),
-            metadata.version.as_deref().unwrap_or("unknown")
-        );
-        for dependency in &metadata.dependencies
-        {
-            println!(
-                "    {} {} {}{}",
-                dependency.kind,
-                dependency.id,
-                dependency.version.as_deref().unwrap_or(""),
-                if dependency.mandatory { "" } else { " (optional)" }
-            );
-        }
-    }
-}
-
-fn print_report_manual_payloads(report: &PackageReport)
-{
-    println!("manual payloads:");
-    if report.manual_payloads.is_empty()
-    {
-        println!("  none");
-        return;
-    }
-    for payload in &report.manual_payloads
-    {
-        println!("  {} [{}]", payload.path, payload.tool);
-        println!("    {}", payload.reason);
-        if let Some(evidence) = &payload.readme_evidence
-        {
-            println!("    readme: {evidence}");
-        }
-    }
-}
-
 fn print_report_header(report: &PackageReport)
 {
     println!("package : {}", report.package.display());
@@ -323,6 +250,79 @@ fn print_report_candidate(candidate: &InstallCandidate)
     for note in &candidate.notes
     {
         println!("    note: {note}");
+    }
+}
+
+fn print_report_manual_payloads(report: &PackageReport)
+{
+    println!("manual payloads:");
+    if report.manual_payloads.is_empty()
+    {
+        println!("  none");
+        return;
+    }
+    for payload in &report.manual_payloads
+    {
+        println!("  {} [{}]", payload.path, payload.tool);
+        println!("    {}", payload.reason);
+        if let Some(evidence) = &payload.readme_evidence
+        {
+            println!("    readme: {evidence}");
+        }
+    }
+}
+
+fn print_report_package_metadata(report: &PackageReport)
+{
+    println!("declared metadata:");
+    if report.package_metadata.is_empty()
+    {
+        println!("  none");
+        return;
+    }
+    for metadata in &report.package_metadata
+    {
+        println!(
+            "  {} [{}] id={} version={}",
+            metadata.source,
+            metadata.format,
+            metadata.id.as_deref().unwrap_or("unknown"),
+            metadata.version.as_deref().unwrap_or("unknown")
+        );
+        for dependency in &metadata.dependencies
+        {
+            println!(
+                "    {} {} {}{}",
+                dependency.kind,
+                dependency.id,
+                dependency.version.as_deref().unwrap_or(""),
+                if dependency.mandatory { "" } else { " (optional)" }
+            );
+        }
+    }
+}
+
+/// Readme insights were only written into mod.json at import, so `analyze`
+/// could not show a choice or dependency the readme spelled out. Print them
+/// when present.
+fn print_report_readme_insights(report: &PackageReport)
+{
+    if report.readme_insights.is_empty()
+    {
+        return;
+    }
+    println!("readme insights:");
+    for insight in &report.readme_insights
+    {
+        println!(
+            "  [{}] {} ({}:{}) {:.0}%",
+            insight.kind,
+            insight.title,
+            insight.source_readme,
+            insight.line_number,
+            insight.confidence * PERCENT,
+        );
+        println!("    {}", insight.detail);
     }
 }
 

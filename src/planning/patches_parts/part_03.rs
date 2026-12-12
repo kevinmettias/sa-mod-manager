@@ -9,39 +9,6 @@ mod tests
     const SAMPLE_APPLIED_WIDE: usize = 4;
     const SAMPLE_APPLIED_NARROW: usize = 3;
 
-    fn patch(
-        operation: PatchOperation,
-        match_text: Option<&str>,
-        line: Option<&str>,
-    ) -> LinePatch
-    {
-        return LinePatch {
-            operation,
-            match_text: match_text.map(str::to_string),
-            line: line.map(str::to_string),
-            key: None,
-            value: None,
-            section: None,
-        };
-    }
-
-    fn key_patch(
-        operation: PatchOperation,
-        key: &str,
-        value: Option<&str>,
-        section: Option<&str>,
-    ) -> LinePatch
-    {
-        return LinePatch {
-            operation,
-            match_text: None,
-            line: None,
-            key: Some(key.to_string()),
-            value: value.map(str::to_string),
-            section: section.map(str::to_string),
-        };
-    }
-
     #[test]
     fn key_and_section_matching_ignores_case_and_keeps_file_spelling()
     {
@@ -396,5 +363,38 @@ mod tests
             elapsed < TIME_LIMIT,
             "a large preset mix took {elapsed:?}; the indexed path is not being used"
         );
+    }
+
+    fn patch(
+        operation: PatchOperation,
+        match_text: Option<&str>,
+        line: Option<&str>,
+    ) -> LinePatch
+    {
+        return LinePatch {
+            operation,
+            match_text: match_text.map(str::to_string),
+            line: line.map(str::to_string),
+            key: None,
+            value: None,
+            section: None,
+        };
+    }
+
+    fn key_patch(
+        operation: PatchOperation,
+        key: &str,
+        value: Option<&str>,
+        section: Option<&str>,
+    ) -> LinePatch
+    {
+        return LinePatch {
+            operation,
+            match_text: None,
+            line: None,
+            key: Some(key.to_string()),
+            value: value.map(str::to_string),
+            section: section.map(str::to_string),
+        };
     }
 }

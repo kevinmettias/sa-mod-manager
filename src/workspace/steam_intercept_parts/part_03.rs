@@ -1,4 +1,64 @@
 
+pub(crate) fn current_launch_option(text: &str, app_id: &str) -> Option<String>
+{
+    let location = locate_launch_option(text, app_id).ok()?;
+    let (start, end) = location.value?;
+    let raw = text.get(start..end)?;
+    let tokens = tokenize_vdf(raw).ok()?;
+    return tokens.first().map(|token| token.value.clone());
+}
+
+#[derive(Default)]
+struct LaunchOptionLocation
+{
+    value: Option<(usize, usize)>,
+    property_start: Option<usize>,
+    app_open: Option<usize>,
+    apps_close: Option<usize>,
+}
+
+/// Return the byte edit that sets one app's LaunchOptions value.
+fn launch_option_edit(
+    text: &str,
+    app_id: &str,
+    value: &str,
+) -> Result<(usize, usize, String), AppError>
+{
+    let location = locate_launch_option(text, app_id)?;
+    let quoted = quote_vdf(value);
+    if let Some((start, end)) = location.value
+    {
+        return Ok((start, end, quoted));
+    }
+    if let Some(open) = location.app_open
+    {
+        let indent = line_indent(text, open);
+        let insertion = format!("\n{indent}\t\"LaunchOptions\"\t\t{quoted}");
+        return Ok((open + 1, open + 1, insertion));
+    }
+    if let Some(close) = location.apps_close
+    {
+        let indent = line_indent(text, close);
+        let insertion = format!(
+            "\n{indent}\t\"{app_id}\"\n{indent}\t{{\n{indent}\t\t\"LaunchOptions\"\t\t{quoted}\n{indent}\t}}"
+        );
+        return Ok((close, close, insertion));
+    }
+    return Err(AppError::Usage(format!(
+        "Steam config has no apps section for app {app_id}; launch the game once so Steam \
+         creates it"
+    )));
+}
+
+/// The VDF path being walked and the location it records into.
+struct VdfLocationContext<'a>
+{
+    path: &'a mut Vec<String>,
+    target: &'a [String],
+    apps_path: &'a [String],
+    location: &'a mut LaunchOptionLocation,
+}
+
 fn quote_vdf(value: &str) -> String
 {
     let mut quoted = String::from("\"");
@@ -17,13 +77,46 @@ fn quote_vdf(value: &str) -> String
     return quoted;
 }
 
-#[derive(Default)]
-struct LaunchOptionLocation
+fn line_indent(text: &str, offset: usize) -> String
 {
-    value: Option<(usize, usize)>,
-    property_start: Option<usize>,
-    app_open: Option<usize>,
-    apps_close: Option<usize>,
+    let line_start = text[..offset].rfind('\n').map(|index| index + 1).unwrap_or(0);
+    return text[line_start..offset]
+        .chars()
+        .take_while(|character| *character == '\t' || *character == ' ')
+        .collect();
+}
+
+/// Remove the whole `LaunchOptions` property line when the key did not exist
+/// before installation.
+fn launch_option_removal_edit(
+    text: &str,
+    app_id: &str,
+) -> Result<Option<(usize, usize, String)>, AppError>
+{
+    let location = locate_launch_option(text, app_id)?;
+    let Some(property_start) = location.property_start else {
+        return Ok(None);
+    };
+    let line_start = text[..property_start]
+        .rfind('\n')
+        .map(|index| index + 1)
+        .unwrap_or(0);
+    let line_end = text[property_start..]
+        .find('\n')
+        .map(|index| property_start + index + 1)
+        .unwrap_or(text.len());
+    return Ok(Some((line_start, line_end, String::new())));
+}
+
+fn apply_edits(text: &str, mut edits: Vec<(usize, usize, String)>) -> String
+{
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.0));
+    let mut updated = text.to_string();
+    for (start, end, replacement) in edits
+    {
+        updated.replace_range(start..end, &replacement);
+    }
+    return updated;
 }
 
 fn locate_launch_option(
@@ -65,15 +158,6 @@ fn locate_launch_option(
         },
     )?;
     return Ok(location);
-}
-
-/// The VDF path being walked and the location it records into.
-struct VdfLocationContext<'a>
-{
-    path: &'a mut Vec<String>,
-    target: &'a [String],
-    apps_path: &'a [String],
-    location: &'a mut LaunchOptionLocation,
 }
 
 fn parse_vdf_object(
@@ -159,90 +243,6 @@ fn parse_vdf_object(
         )));
     }
     return Err(AppError::Usage("truncated Steam config object".to_string()));
-}
-
-pub(crate) fn current_launch_option(text: &str, app_id: &str) -> Option<String>
-{
-    let location = locate_launch_option(text, app_id).ok()?;
-    let (start, end) = location.value?;
-    let raw = text.get(start..end)?;
-    let tokens = tokenize_vdf(raw).ok()?;
-    return tokens.first().map(|token| token.value.clone());
-}
-
-/// Return the byte edit that sets one app's LaunchOptions value.
-fn launch_option_edit(
-    text: &str,
-    app_id: &str,
-    value: &str,
-) -> Result<(usize, usize, String), AppError>
-{
-    let location = locate_launch_option(text, app_id)?;
-    let quoted = quote_vdf(value);
-    if let Some((start, end)) = location.value
-    {
-        return Ok((start, end, quoted));
-    }
-    if let Some(open) = location.app_open
-    {
-        let indent = line_indent(text, open);
-        let insertion = format!("\n{indent}\t\"LaunchOptions\"\t\t{quoted}");
-        return Ok((open + 1, open + 1, insertion));
-    }
-    if let Some(close) = location.apps_close
-    {
-        let indent = line_indent(text, close);
-        let insertion = format!(
-            "\n{indent}\t\"{app_id}\"\n{indent}\t{{\n{indent}\t\t\"LaunchOptions\"\t\t{quoted}\n{indent}\t}}"
-        );
-        return Ok((close, close, insertion));
-    }
-    return Err(AppError::Usage(format!(
-        "Steam config has no apps section for app {app_id}; launch the game once so Steam \
-         creates it"
-    )));
-}
-
-/// Remove the whole `LaunchOptions` property line when the key did not exist
-/// before installation.
-fn launch_option_removal_edit(
-    text: &str,
-    app_id: &str,
-) -> Result<Option<(usize, usize, String)>, AppError>
-{
-    let location = locate_launch_option(text, app_id)?;
-    let Some(property_start) = location.property_start else {
-        return Ok(None);
-    };
-    let line_start = text[..property_start]
-        .rfind('\n')
-        .map(|index| index + 1)
-        .unwrap_or(0);
-    let line_end = text[property_start..]
-        .find('\n')
-        .map(|index| property_start + index + 1)
-        .unwrap_or(text.len());
-    return Ok(Some((line_start, line_end, String::new())));
-}
-
-fn line_indent(text: &str, offset: usize) -> String
-{
-    let line_start = text[..offset].rfind('\n').map(|index| index + 1).unwrap_or(0);
-    return text[line_start..offset]
-        .chars()
-        .take_while(|character| *character == '\t' || *character == ' ')
-        .collect();
-}
-
-fn apply_edits(text: &str, mut edits: Vec<(usize, usize, String)>) -> String
-{
-    edits.sort_by_key(|edit| std::cmp::Reverse(edit.0));
-    let mut updated = text.to_string();
-    for (start, end, replacement) in edits
-    {
-        updated.replace_range(start..end, &replacement);
-    }
-    return updated;
 }
 
 #[cfg(test)]

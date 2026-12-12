@@ -180,17 +180,12 @@ impl SessionState
 
 impl SaveSession
 {
-    fn session_state(&self) -> Option<SessionState>
-    {
-        return SessionState::parse(&self.state);
-    }
-
     fn is_finalized(&self) -> bool
     {
         return self.session_state() == Some(SessionState::Finalized);
     }
 
-    /// Move to `next`, refusing to leave the terminal state.
+        /// Move to `next`, refusing to leave the terminal state.
     fn transition(&mut self, next: SessionState) -> Result<(), AppError>
     {
         if let Some(current) = self.session_state()
@@ -204,6 +199,11 @@ impl SaveSession
         }
         self.state = next.as_str().to_string();
         return Ok(());
+    }
+
+fn session_state(&self) -> Option<SessionState>
+    {
+        return SessionState::parse(&self.state);
     }
 }
 
@@ -266,11 +266,6 @@ static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64
 pub(crate) fn sessions_root(game_root: &Path) -> PathBuf
 {
     return state_directory(game_root).join("sessions");
-}
-
-fn session_path(game_root: &Path, session_id: &str) -> PathBuf
-{
-    return sessions_root(game_root).join(format!("{}.json", safe_name(session_id)));
 }
 
 fn session_directory(game_root: &Path, session_id: &str) -> PathBuf
@@ -349,12 +344,6 @@ fn new_session_id() -> String
     );
 }
 
-pub(crate) struct SaveSessionLock
-{
-    path: PathBuf,
-    keep: bool,
-}
-
 /// Clear a stale session lock so the next attempt can take it; error while a
 /// live session holds it.
 fn clear_stale_session_lock(path: &Path, game_root: &Path, attempt: usize) -> Result<(), AppError>
@@ -370,6 +359,12 @@ fn clear_stale_session_lock(path: &Path, game_root: &Path, attempt: usize) -> Re
         "another managed save session is active (`{}`); finish or recover it first",
         record.session_id
     )));
+}
+
+pub(crate) struct SaveSessionLock
+{
+    path: PathBuf,
+    keep: bool,
 }
 
 /// Clear a stale acquisition guard or wait out a live one; error when the
@@ -415,6 +410,11 @@ fn clear_stale_root_lock(
         root_path.display(),
         record.session_id
     )));
+}
+
+fn session_path(game_root: &Path, session_id: &str) -> PathBuf
+{
+    return sessions_root(game_root).join(format!("{}.json", safe_name(session_id)));
 }
 
 impl SaveSessionLock

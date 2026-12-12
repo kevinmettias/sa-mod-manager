@@ -1,4 +1,43 @@
 
+/// Run a cooperative external hook beside a game process. It writes a
+/// heartbeat manifest, processes capture requests into manager-owned staging,
+/// and never injects into or alters the game. `once` exists for tests and
+/// one-shot integrations; otherwise it runs until terminated.
+pub(crate) fn run_runtime_hook(config: RuntimeHookConfig) -> Result<(), AppError>
+{
+    if config.save_roots.is_empty()
+    {
+        return Err(AppError::Usage(
+            "runtime hook needs at least one save root".to_string(),
+        ));
+    }
+    for root in &config.save_roots
+    {
+        if !root.is_dir()
+        {
+            return Err(AppError::Usage(format!(
+                "runtime hook save root is not a directory: {}",
+                root.display()
+            )));
+        }
+    }
+    let heartbeat = config.heartbeat_secs.max(1);
+    return loop
+    {
+        write_hook_manifest(&config)?;
+        let handled = process_hook_requests(&config)?;
+        if config.once
+        {
+            if handled == 0
+            {
+                log_warn!("runtime hook one-shot poll found no pending request");
+            }
+            break Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_secs(heartbeat));
+    };
+}
+
 fn process_hook_requests(config: &RuntimeHookConfig) -> Result<usize, AppError>
 {
     let request_dir = requests_root(&config.game_root);
@@ -72,45 +111,6 @@ fn process_hook_requests(config: &RuntimeHookConfig) -> Result<usize, AppError>
         handled += 1;
     }
     return Ok(handled);
-}
-
-/// Run a cooperative external hook beside a game process. It writes a
-/// heartbeat manifest, processes capture requests into manager-owned staging,
-/// and never injects into or alters the game. `once` exists for tests and
-/// one-shot integrations; otherwise it runs until terminated.
-pub(crate) fn run_runtime_hook(config: RuntimeHookConfig) -> Result<(), AppError>
-{
-    if config.save_roots.is_empty()
-    {
-        return Err(AppError::Usage(
-            "runtime hook needs at least one save root".to_string(),
-        ));
-    }
-    for root in &config.save_roots
-    {
-        if !root.is_dir()
-        {
-            return Err(AppError::Usage(format!(
-                "runtime hook save root is not a directory: {}",
-                root.display()
-            )));
-        }
-    }
-    let heartbeat = config.heartbeat_secs.max(1);
-    return loop
-    {
-        write_hook_manifest(&config)?;
-        let handled = process_hook_requests(&config)?;
-        if config.once
-        {
-            if handled == 0
-            {
-                log_warn!("runtime hook one-shot poll found no pending request");
-            }
-            break Ok(());
-        }
-        std::thread::sleep(std::time::Duration::from_secs(heartbeat));
-    };
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -18,22 +18,6 @@ pub(crate) fn record_session_game_pid(
     return Ok(());
 }
 
-/// A game that is still running must never have its saves captured or
-/// overwritten. Unknown ownership fails closed by refusing to proceed.
-fn ensure_game_process_stopped(session: &SaveSession) -> Result<(), AppError>
-{
-    if let Some(pid) = session.game.pid
-        && process_is_alive_with_identity(pid, session.game.pid_start)
-    {
-        return Err(AppError::Usage(format!(
-            "the game launched by save session `{}` (pid {pid}) is still running; wait for it \
-             to exit before ending or recovering the session",
-            session.session_id
-        )));
-    }
-    return Ok(());
-}
-
 /// Record the launched game's exit code on the session journal. This is
 /// gameplay evidence: a clean exit (0) along with the captured save diff makes
 /// a representative play checkable after the fact.
@@ -70,22 +54,6 @@ pub(crate) fn run_managed_save_session<T>(
         run: run_result,
         ended,
     });
-}
-
-/// Whether ending a session leaves the live saves in place or restores them.
-#[derive(Clone, Copy)]
-pub(crate) enum LiveSaves
-{
-    Keep,
-    Restore,
-}
-
-impl LiveSaves
-{
-    fn keeps(self) -> bool
-    {
-        return matches!(self, LiveSaves::Keep);
-    }
 }
 
 pub(crate) fn end_save_session(
@@ -255,4 +223,36 @@ pub(crate) fn end_save_session(
         restored_files,
         save_diff,
     });
+}
+
+/// Whether ending a session leaves the live saves in place or restores them.
+#[derive(Clone, Copy)]
+pub(crate) enum LiveSaves
+{
+    Keep,
+    Restore,
+}
+
+impl LiveSaves
+{
+    fn keeps(self) -> bool
+    {
+        return matches!(self, LiveSaves::Keep);
+    }
+}
+
+/// A game that is still running must never have its saves captured or
+/// overwritten. Unknown ownership fails closed by refusing to proceed.
+fn ensure_game_process_stopped(session: &SaveSession) -> Result<(), AppError>
+{
+    if let Some(pid) = session.game.pid
+        && process_is_alive_with_identity(pid, session.game.pid_start)
+    {
+        return Err(AppError::Usage(format!(
+            "the game launched by save session `{}` (pid {pid}) is still running; wait for it \
+             to exit before ending or recovering the session",
+            session.session_id
+        )));
+    }
+    return Ok(());
 }

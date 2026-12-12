@@ -156,36 +156,6 @@ pub(crate) fn plan_load_order_with(
     });
 }
 
-fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Vec<ProfileModEntry>, AppError>
-{
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let profile = read_profile_json(&path)?;
-    let mut enabled: Vec<ProfileModEntry> =
-        profile.mods.into_iter().filter(|entry| entry.enabled).collect();
-    enabled.sort_by(|left, right| {
-        left.load_order
-            .cmp(&right.load_order)
-            .then_with(|| left.id.cmp(&right.id))
-    });
-    return Ok(enabled);
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct LootImportReport
-{
-    pub(crate) profile: String,
-    pub(crate) rules: usize,
-    pub(crate) applied: bool,
-    pub(crate) persisted_rules: usize,
-    pub(crate) order: Vec<OrderedMod>,
-    pub(crate) constraints: Vec<ConstraintReport>,
-    pub(crate) unmatched: Vec<String>,
-    pub(crate) unmatched_groups: Vec<String>,
-    pub(crate) cycle: Vec<String>,
-}
-
 /// Import one or more LOOT documents (a masterlist and a userlist, say) as
 /// solver constraints and preview or apply the resulting order. Documents are
 /// merged the way LOOT merges them (rules union, later group assignment wins),
@@ -244,6 +214,36 @@ pub(crate) fn import_loot_order(
         unmatched_groups: batch.unmatched_groups,
         cycle: report.cycle,
     });
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct LootImportReport
+{
+    pub(crate) profile: String,
+    pub(crate) rules: usize,
+    pub(crate) applied: bool,
+    pub(crate) persisted_rules: usize,
+    pub(crate) order: Vec<OrderedMod>,
+    pub(crate) constraints: Vec<ConstraintReport>,
+    pub(crate) unmatched: Vec<String>,
+    pub(crate) unmatched_groups: Vec<String>,
+    pub(crate) cycle: Vec<String>,
+}
+
+fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Vec<ProfileModEntry>, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path)?;
+    let mut enabled: Vec<ProfileModEntry> =
+        profile.mods.into_iter().filter(|entry| entry.enabled).collect();
+    enabled.sort_by(|left, right| {
+        left.load_order
+            .cmp(&right.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    return Ok(enabled);
 }
 
 struct LootRuleBatch

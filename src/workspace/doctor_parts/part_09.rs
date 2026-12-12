@@ -1,20 +1,6 @@
 
 impl FindingDraft
 {
-    fn new(category: &str, id: &str, severity: Severity, title: &str) -> Self
-    {
-        return Self {
-            category: category.to_string(),
-            id: id.to_string(),
-            severity,
-            title: title.to_string(),
-            detail: String::new(),
-            evidence: Vec::new(),
-            suppressed: false,
-            suggested_fix: None,
-        };
-    }
-
     fn detail(mut self, detail: impl Into<String>) -> Self
     {
         self.detail = detail.into();
@@ -37,6 +23,20 @@ impl FindingDraft
     {
         self.suggested_fix = Some(fix.into());
         return self;
+    }
+
+    fn new(category: &str, id: &str, severity: Severity, title: &str) -> Self
+    {
+        return Self {
+            category: category.to_string(),
+            id: id.to_string(),
+            severity,
+            title: title.to_string(),
+            detail: String::new(),
+            evidence: Vec::new(),
+            suppressed: false,
+            suggested_fix: None,
+        };
     }
 
     fn push(self, findings: &mut Vec<Finding>)

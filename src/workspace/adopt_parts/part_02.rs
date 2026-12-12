@@ -35,14 +35,6 @@ fn loose_name_match(
     );
 }
 
-/// Whether `name` is `prefix` followed by a separator and more.
-fn extends_name(name: &str, prefix: &str) -> bool
-{
-    return name
-        .strip_prefix(prefix)
-        .is_some_and(|rest| rest.len() > 1 && rest.starts_with(['_', '-', '.']));
-}
-
 fn single(mut matches: Vec<String>) -> Option<String>
 {
     if matches.len() != 1
@@ -50,6 +42,14 @@ fn single(mut matches: Vec<String>) -> Option<String>
         return None;
     }
     return matches.pop();
+}
+
+/// Whether `name` is `prefix` followed by a separator and more.
+fn extends_name(name: &str, prefix: &str) -> bool
+{
+    return name
+        .strip_prefix(prefix)
+        .is_some_and(|rest| rest.len() > 1 && rest.starts_with(['_', '-', '.']));
 }
 
 struct BootstrapInventory
@@ -153,6 +153,34 @@ pub(crate) struct AdoptApply
     pub(crate) identity_roots: usize,
 }
 
+fn adopt_existing_matched(request: AdoptMatchRequest<'_>) -> Result<Option<()>, AppError>
+{
+    let path = request.state.join("mods").join(request.id).join("mod.json");
+    let live_folder_value = live_folder(request.candidate, request.roots);
+    let overrides = identity_root_overrides(&path, &live_folder_value)?;
+    if overrides.is_empty()
+    {
+        return Ok(None);
+    }
+    if apply_identity_overrides(request.entries, request.id, &overrides)
+    {
+        return Ok(Some(()));
+    }
+    return Ok(None);
+}
+
+/// Give an already-matched profile entry an identity-root override, when its
+/// recorded roots do not already own the live folder. `None` means nothing was
+/// adopted (no override applies, or the entry already had it).
+struct AdoptMatchRequest<'a>
+{
+    state: &'a Path,
+    candidate: &'a AdoptCandidate,
+    id: &'a str,
+    roots: AdoptRoots,
+    entries: &'a mut [ProfileModEntry],
+}
+
 /// Per-profile root overrides that make a matched mod's payload live in the
 /// game-relative folder it was matched to (`wanted`, from `live_folder`), when
 /// none of its roots targets that folder. Empty when the mod already owns it or
@@ -185,34 +213,6 @@ fn identity_root_overrides(
         overrides.insert(root.source.clone(), wanted.clone());
     }
     return Ok(overrides);
-}
-
-/// Give an already-matched profile entry an identity-root override, when its
-/// recorded roots do not already own the live folder. `None` means nothing was
-/// adopted (no override applies, or the entry already had it).
-struct AdoptMatchRequest<'a>
-{
-    state: &'a Path,
-    candidate: &'a AdoptCandidate,
-    id: &'a str,
-    roots: AdoptRoots,
-    entries: &'a mut [ProfileModEntry],
-}
-
-fn adopt_existing_matched(request: AdoptMatchRequest<'_>) -> Result<Option<()>, AppError>
-{
-    let path = request.state.join("mods").join(request.id).join("mod.json");
-    let live_folder_value = live_folder(request.candidate, request.roots);
-    let overrides = identity_root_overrides(&path, &live_folder_value)?;
-    if overrides.is_empty()
-    {
-        return Ok(None);
-    }
-    if apply_identity_overrides(request.entries, request.id, &overrides)
-    {
-        return Ok(Some(()));
-    }
-    return Ok(None);
 }
 
 /// Apply identity-root overrides to an existing profile entry; returns whether

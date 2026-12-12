@@ -68,57 +68,60 @@ const DOWNLOAD_BUFFER_BYTES: usize = 64 * 1024;
 const PROGRESS_REPORT_BYTES: u64 = 256 * 1024;
 const NEXUS_MAX_BACKOFF_SECS: u64 = 30;
 
-/// The wait before retrying a rate-limited request: `Retry-After` wins, then
-/// `X-RL-Reset` (seconds), then exponential 1/2/4s, capped.
-fn throttle_backoff_seconds(
-    retry_after: Option<&str>,
-    rate_limit_reset: Option<&str>,
-    attempt: u32,
-) -> u64
+pub(crate) fn fetch_nexus_release(
+    domain: &str,
+    mod_id: u64,
+    api_key: &str,
+) -> Result<NexusRelease, AppError>
 {
-    let parse = |value: Option<&str>| {
-        value
-            .map(str::trim)
-            .and_then(|value| value.parse::<u64>().ok())
-    };
-    return parse(retry_after)
-        .or_else(|| parse(rate_limit_reset))
-        .unwrap_or(1u64 << attempt.min(BACKOFF_MAX_SHIFT))
-        .min(NEXUS_MAX_BACKOFF_SECS); // literal: allow backoff cap is a local tuning constant
-}
-
-/// Run an HTTP call, retrying a 429 up to `NEXUS_MAX_ATTEMPTS` with the
-/// rate-limit backoff. Other errors are returned unchanged.
-fn retry_rate_limited<T>(
-    mut call: impl FnMut() -> Result<T, Box<ureq::Error>>,
-) -> Result<T, Box<ureq::Error>>
-{
-    let mut attempt = 0;
-    return loop
+    if api_key.trim().is_empty()
     {
-        match call()
+        return Err(AppError::Usage("a Nexus API key is required".to_string()));
+    }
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(std::time::Duration::from_secs(NEXUS_METADATA_CONNECT_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(NEXUS_METADATA_TIMEOUT_SECS))
+        .user_agent("sa-mod-manager")
+        .https_only(true)
+        .build();
+    let mod_url = format!("https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}.json");
+    let nexus_get_json_value_2 = nexus_get_json(&agent, &mod_url, api_key);
+    let (version, name) = parse_nexus_mod(&nexus_get_json_value_2?)?;
+    let files_url = format!(
+        "https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}/files.json"
+    );
+    let nexus_get_json_value = nexus_get_json(&agent, &files_url, api_key);
+    let files = parse_nexus_files(&nexus_get_json_value?);
+    let file = select_nexus_main_file(&files).cloned();
+    let mut download_url = None;
+    let mut manual = file.is_none();
+    if let Some(file) = &file
+    {
+        let link_url = format!(
+            "https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}/files/{}/download_link.json",
+            file.file_id
+        );
+        match nexus_get_json(&agent, &link_url, api_key)
         {
-            Ok(value) => break Ok(value),
-            Err(err) =>
-            {
-                match *err
-                {
-                    ureq::Error::Status(HTTP_TOO_MANY_REQUESTS, limited)
-                        if attempt + 1 < NEXUS_MAX_ATTEMPTS =>
-                    {
-                        let delay = throttle_backoff_seconds(
-                            limited.header("Retry-After"),
-                            limited.header("X-RL-Reset"),
-                            attempt,
-                        );
-                        std::thread::sleep(std::time::Duration::from_secs(delay));
-                        attempt += 1;
-                    }
-                    other => return Err(Box::new(other)),
-                }
+            Ok(value) => {
+                download_url = parse_nexus_download_link(&value);
+                manual = download_url.is_none();
+            }
+            Err(_) => {
+                // Free accounts have no manager download link; the page handoff
+                // is the supported route.
+                manual = true;
             }
         }
-    };
+    }
+    return Ok(NexusRelease {
+        version,
+        name,
+        page_url: format!("https://www.nexusmods.com/{domain}/mods/{mod_id}"),
+        file,
+        download_url,
+        manual,
+    });
 }
 
 fn nexus_get_json(
@@ -183,60 +186,57 @@ fn nexus_get_json(
         .map_err(|err| AppError::Tool(format!("Nexus response is not JSON: {err}")));
 }
 
-pub(crate) fn fetch_nexus_release(
-    domain: &str,
-    mod_id: u64,
-    api_key: &str,
-) -> Result<NexusRelease, AppError>
+/// Run an HTTP call, retrying a 429 up to `NEXUS_MAX_ATTEMPTS` with the
+/// rate-limit backoff. Other errors are returned unchanged.
+fn retry_rate_limited<T>(
+    mut call: impl FnMut() -> Result<T, Box<ureq::Error>>,
+) -> Result<T, Box<ureq::Error>>
 {
-    if api_key.trim().is_empty()
+    let mut attempt = 0;
+    return loop
     {
-        return Err(AppError::Usage("a Nexus API key is required".to_string()));
-    }
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(NEXUS_METADATA_CONNECT_TIMEOUT_SECS))
-        .timeout(std::time::Duration::from_secs(NEXUS_METADATA_TIMEOUT_SECS))
-        .user_agent("sa-mod-manager")
-        .https_only(true)
-        .build();
-    let mod_url = format!("https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}.json");
-    let nexus_get_json_value_2 = nexus_get_json(&agent, &mod_url, api_key);
-    let (version, name) = parse_nexus_mod(&nexus_get_json_value_2?)?;
-    let files_url = format!(
-        "https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}/files.json"
-    );
-    let nexus_get_json_value = nexus_get_json(&agent, &files_url, api_key);
-    let files = parse_nexus_files(&nexus_get_json_value?);
-    let file = select_nexus_main_file(&files).cloned();
-    let mut download_url = None;
-    let mut manual = file.is_none();
-    if let Some(file) = &file
-    {
-        let link_url = format!(
-            "https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}/files/{}/download_link.json",
-            file.file_id
-        );
-        match nexus_get_json(&agent, &link_url, api_key)
+        match call()
         {
-            Ok(value) => {
-                download_url = parse_nexus_download_link(&value);
-                manual = download_url.is_none();
-            }
-            Err(_) => {
-                // Free accounts have no manager download link; the page handoff
-                // is the supported route.
-                manual = true;
+            Ok(value) => break Ok(value),
+            Err(err) =>
+            {
+                match *err
+                {
+                    ureq::Error::Status(HTTP_TOO_MANY_REQUESTS, limited)
+                        if attempt + 1 < NEXUS_MAX_ATTEMPTS =>
+                    {
+                        let delay = throttle_backoff_seconds(
+                            limited.header("Retry-After"),
+                            limited.header("X-RL-Reset"),
+                            attempt,
+                        );
+                        std::thread::sleep(std::time::Duration::from_secs(delay));
+                        attempt += 1;
+                    }
+                    other => return Err(Box::new(other)),
+                }
             }
         }
-    }
-    return Ok(NexusRelease {
-        version,
-        name,
-        page_url: format!("https://www.nexusmods.com/{domain}/mods/{mod_id}"),
-        file,
-        download_url,
-        manual,
-    });
+    };
+}
+
+/// The wait before retrying a rate-limited request: `Retry-After` wins, then
+/// `X-RL-Reset` (seconds), then exponential 1/2/4s, capped.
+fn throttle_backoff_seconds(
+    retry_after: Option<&str>,
+    rate_limit_reset: Option<&str>,
+    attempt: u32,
+) -> u64
+{
+    let parse = |value: Option<&str>| {
+        value
+            .map(str::trim)
+            .and_then(|value| value.parse::<u64>().ok())
+    };
+    return parse(retry_after)
+        .or_else(|| parse(rate_limit_reset))
+        .unwrap_or(1u64 << attempt.min(BACKOFF_MAX_SHIFT))
+        .min(NEXUS_MAX_BACKOFF_SECS); // literal: allow backoff cap is a local tuning constant
 }
 
 /// A version found by scanning a mod's page, plus the conditional-GET state
@@ -250,6 +250,59 @@ pub(crate) struct PageVersion
     pub(crate) etag: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) last_modified: Option<String>,
+}
+
+/// Read the first plausible version after a label. With a pattern, the first
+/// occurrence of the pattern wins; without one, the first occurrence of the
+/// word "version" wins. Conservative by design: a page with no version token
+/// reports none rather than guessing.
+pub(crate) fn extract_page_version(
+    text: &str,
+    pattern: Option<&str>,
+) -> Option<(String, String)>
+{
+    let lower = text.to_ascii_lowercase();
+    if let Some(pattern) = pattern.map(str::trim).filter(|pattern| !pattern.is_empty())
+    {
+        let marker = pattern.to_ascii_lowercase();
+        let mut search = 0;
+        while let Some(found) = lower[search..].find(&marker)
+        {
+            let value_start = search + found + marker.len();
+            if let Some((end, token)) = read_version_token(text, value_start)
+            {
+                return Some((token, page_evidence(text, value_start, end)));
+            }
+            search = value_start;
+            if search >= lower.len()
+            {
+                break;
+            }
+        }
+        return None;
+    }
+    let mut search = 0;
+    while let Some(found) = lower[search..].find("version")
+    {
+        let label_start = search + found;
+        let value_start = label_start + "version".len();
+        if let Some((end, token)) = read_version_token(text, value_start)
+        {
+            if let Some(tag) = containing_tag_name(text, label_start)
+                && is_markup_noise_tag(&tag)
+            {
+                search = value_start;
+                continue;
+            }
+            return Some((token, page_evidence(text, value_start, end)));
+        }
+        search = value_start;
+        if search >= lower.len()
+        {
+            break;
+        }
+    }
+    return None;
 }
 
 fn read_version_token(text: &str, start: usize) -> Option<(usize, String)>
@@ -365,59 +418,6 @@ fn is_markup_noise_tag(name: &str) -> bool
         "svg" | "path" | "use" | "symbol" | "defs" | "g" | "mask" | "clippath"
             | "lineargradient" | "radialgradient"
     );
-}
-
-/// Read the first plausible version after a label. With a pattern, the first
-/// occurrence of the pattern wins; without one, the first occurrence of the
-/// word "version" wins. Conservative by design: a page with no version token
-/// reports none rather than guessing.
-pub(crate) fn extract_page_version(
-    text: &str,
-    pattern: Option<&str>,
-) -> Option<(String, String)>
-{
-    let lower = text.to_ascii_lowercase();
-    if let Some(pattern) = pattern.map(str::trim).filter(|pattern| !pattern.is_empty())
-    {
-        let marker = pattern.to_ascii_lowercase();
-        let mut search = 0;
-        while let Some(found) = lower[search..].find(&marker)
-        {
-            let value_start = search + found + marker.len();
-            if let Some((end, token)) = read_version_token(text, value_start)
-            {
-                return Some((token, page_evidence(text, value_start, end)));
-            }
-            search = value_start;
-            if search >= lower.len()
-            {
-                break;
-            }
-        }
-        return None;
-    }
-    let mut search = 0;
-    while let Some(found) = lower[search..].find("version")
-    {
-        let label_start = search + found;
-        let value_start = label_start + "version".len();
-        if let Some((end, token)) = read_version_token(text, value_start)
-        {
-            if let Some(tag) = containing_tag_name(text, label_start)
-                && is_markup_noise_tag(&tag)
-            {
-                search = value_start;
-                continue;
-            }
-            return Some((token, page_evidence(text, value_start, end)));
-        }
-        search = value_start;
-        if search >= lower.len()
-        {
-            break;
-        }
-    }
-    return None;
 }
 
 /// The cache key includes the scan pattern: changing `--pattern` must not

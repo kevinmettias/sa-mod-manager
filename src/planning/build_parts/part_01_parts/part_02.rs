@@ -384,6 +384,36 @@ fn drop_alternative_source_operations(
     });
 }
 
+/// A confirmed author folder root absorbs the finer splits inside it whose
+/// destination differs; the folder copy already carries those files.
+fn absorb_refined_operations(
+    operations: &mut Vec<InstallOperation>,
+    warnings: &mut Vec<String>,
+    source: &str,
+    target_root: &Path,
+)
+{
+    let absorbed: Vec<usize> = operations
+        .iter()
+        .enumerate()
+        .filter(|(_, operation)| {
+            source_strictly_contains(source, &operation.source_root)
+                && !same_target_root(&operation.target_root, target_root)
+        })
+        .map(|(candidate_index, _)| candidate_index)
+        .collect();
+    if absorbed.is_empty()
+    {
+        return;
+    }
+    drop_refined_operations(
+        operations,
+        warnings,
+        &absorbed,
+        &format!("the author's folder root {source}"),
+    );
+}
+
 /// Remove the coarse operations a more specific readme instruction replaces,
 /// reporting each removal so the plan explains why it changed.
 /// Whether an operation's payload lies inside the author's named folder: it is
@@ -415,34 +445,4 @@ fn operation_payload_within_folder(
         .file_paths
         .iter()
         .all(|path| path_is_under_folder(&normalize_path(path), folder));
-}
-
-/// A confirmed author folder root absorbs the finer splits inside it whose
-/// destination differs; the folder copy already carries those files.
-fn absorb_refined_operations(
-    operations: &mut Vec<InstallOperation>,
-    warnings: &mut Vec<String>,
-    source: &str,
-    target_root: &Path,
-)
-{
-    let absorbed: Vec<usize> = operations
-        .iter()
-        .enumerate()
-        .filter(|(_, operation)| {
-            source_strictly_contains(source, &operation.source_root)
-                && !same_target_root(&operation.target_root, target_root)
-        })
-        .map(|(candidate_index, _)| candidate_index)
-        .collect();
-    if absorbed.is_empty()
-    {
-        return;
-    }
-    drop_refined_operations(
-        operations,
-        warnings,
-        &absorbed,
-        &format!("the author's folder root {source}"),
-    );
 }

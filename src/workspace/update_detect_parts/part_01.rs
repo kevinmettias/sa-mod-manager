@@ -36,227 +36,86 @@ pub(crate) struct UpdateDetectReport
     pub(crate) written: Vec<String>,
 }
 
-/// The HTTPS body of a URL, without query or fragment. Non-HTTPS URLs are not
-/// candidates: update sources must never be fetched in the clear.
-fn url_body(url: &str) -> Option<&str>
+/// Find an update source for each imported mod from its readme/notes links.
+/// `write` stores the candidate unconfirmed; nothing is queried here.
+pub(crate) fn detect_update_sources(
+    game_root: &Path,
+    mod_id: Option<&str>,
+    write: DryRun,
+) -> Result<UpdateDetectReport, AppError>
 {
-    let lower = url.to_ascii_lowercase();
-    if !lower.starts_with("https://")
+    let write = !write.is_check();
+    ensure_state(game_root)?;
+    let mods_root = state_directory(game_root).join("mods");
+    let mut configs: Vec<(String, PathBuf)> = Vec::new();
+    if let Ok(entries) = fs::read_dir(&mods_root)
     {
-        return None;
-    }
-    let body = url.get("https://".len()..)?;
-    return Some(body.split(['?', '#']).next().unwrap_or(body));
-}
-
-fn nexus_source(url: &str) -> Option<ModUpdateSource>
-{
-    let body = url_body(url)?;
-    let lower = body.to_ascii_lowercase();
-    let after = lower
-        .strip_prefix("www.nexusmods.com/")
-        .or_else(|| lower.strip_prefix("nexusmods.com/"))?;
-    let mut segments = after.split('/');
-    let domain = segments.next().filter(|domain| !domain.is_empty())?;
-    if segments.next()? != "mods"
-    {
-        return None;
-    }
-    let mod_id: u64 = segments
-        .next()?
-        .chars()
-        .take_while(|character| character.is_ascii_digit())
-        .collect::<String>()
-        .parse()
-        .ok()?;
-    return Some(ModUpdateSource {
-        kind: "nexus".to_string(),
-        page_url: Some(url.to_string()),
-        nexus_game: Some(domain.to_string()),
-        nexus_mod_id: Some(mod_id),
-        confirmed: false,
-        confidence: Some(CONFIDENCE_NEXUS_URL),
-        ..Default::default()
-    });
-}
-
-fn github_source(url: &str) -> Option<ModUpdateSource>
-{
-    let body = url_body(url)?;
-    let lower = body.to_ascii_lowercase();
-    let after = lower
-        .strip_prefix("www.github.com/")
-        .or_else(|| lower.strip_prefix("github.com/"))?;
-    let mut segments = after.split('/');
-    let owner = segments.next().filter(|owner| !owner.is_empty())?;
-    if matches!(
-        owner,
-        "topics"
-            | "features"
-            | "marketplace"
-            | "sponsors"
-            | "settings"
-            | "orgs"
-            | "users"
-            | "site"
-            | "collections"
-            | "trending"
-            | "about"
-            | "pricing"
-            | "login"
-            | "join"
-            | "new"
-            | "explore"
-            | "notifications"
-            | "apps"
-            | "codespaces"
-            | "issues"
-            | "pulls"
-            | "search"
-    )
-    {
-        return None;
-    }
-    let repo = segments
-        .next()
-        .filter(|repo| !repo.is_empty())?
-        .trim_end_matches(".git");
-    if repo.is_empty()
-    {
-        return None;
-    }
-    if let Some(tail) = segments.next()
-        && !matches!(tail, "releases" | "tags")
-    {
-        return None;
-    }
-    return Some(ModUpdateSource {
-        kind: "github".to_string(),
-        page_url: Some(format!("https://github.com/{owner}/{repo}")),
-        github_owner: Some(owner.to_string()),
-        github_repo: Some(repo.to_string()),
-        confirmed: false,
-        confidence: Some(CONFIDENCE_GITHUB_URL),
-        ..Default::default()
-    });
-}
-
-/// Tokens used to decide whether a linked repository could be the mod's own.
-/// Generic words are dropped so a shared "pack"/"mod" never creates a match.
-/// Words that never identify a mod on their own.
-const STOPWORDS: [&str; 14] = [
-    "the", "and", "for", "with", "from", "pack", "packs", "mod", "mods", "final",
-    "version", "manual", "gta", "gtasa",
-];
-
-/// Record a distinctive token, plus its stem when it ends in `mod`.
-fn insert_token(tokens: &mut BTreeSet<String>, token: &str)
-{
-    if token.len() < MIN_STEM_CHARS || STOPWORDS.contains(&token)
-    {
-        return;
-    }
-    tokens.insert(token.to_string());
-    if let Some(stem) = token.strip_suffix("mod")
-        && stem.len() >= MIN_STEM_CHARS
-    {
-        tokens.insert(stem.to_string());
-    }
-}
-
-fn mod_tokens(config: &ModConfigJson) -> BTreeSet<String>
-{
-    let mut tokens = BTreeSet::new();
-    let name = config.name.as_deref().unwrap_or("");
-    for text in [config.id.as_str(), name]
-    {
-        for token in text.split(|character: char| !character.is_ascii_alphanumeric())
+        for entry in entries.flatten()
         {
-            insert_token(&mut tokens, &token.to_ascii_lowercase());
-        }
-    }
-    return tokens;
-}
-
-fn github_matches_mod(tokens: &BTreeSet<String>, owner: &str, repo: &str) -> bool
-{
-    let candidate = format!("{owner}{repo}").to_ascii_lowercase();
-    return tokens.iter().any(|token| {
-        token.len() >= MIN_MATCH_CHARS && (candidate.contains(token.as_str()) || candidate == *token)
-    });
-}
-
-/// Nexus ids embedded in an archive id (e.g. `...-2888-2-1`) identify the
-/// mod's own page. A readme link to a different id is usually a dependency or a
-/// bundled companion mod, not this mod's page.
-fn nexus_id_conflicts(config: &ModConfigJson, nexus_id: u64) -> bool
-{
-    let ids: Vec<u64> = config
-        .id
-        .split(|character: char| !character.is_ascii_digit())
-        .filter(|token| (MIN_TOKEN_CHARS..=MAX_TOKEN_CHARS).contains(&token.len()))
-        .filter_map(|token| token.parse().ok())
-        .collect();
-    return !ids.is_empty() && !ids.contains(&nexus_id);
-}
-
-/// A line that credits or declares a bundled/library dependency rather than
-/// pointing at the mod's own downloads.
-fn credit_or_dependency_line(line: &str) -> bool
-{
-    const MARKERS: [&str; 18] = [
-        "credit", "thanks", "thank ", "based on", "powered by", "uses ", "using ",
-        "library", "libraries", "dependency", "dependencies", "requires", "required",
-        "require ", "made with", "built with", "tools used", "template",
-    ];
-    let lower = line.to_ascii_lowercase();
-    return MARKERS.iter().any(|marker| lower.contains(marker));
-}
-
-/// Every URL in a mod's readme-like files, with the file name and the line as
-/// evidence. Bounded so a package with hundreds of documentation files stays
-/// cheap.
-fn readme_urls(source_root: &Path) -> Vec<(String, String, String)>
-{
-    let mut urls = Vec::new();
-    let mut seen = BTreeSet::new();
-    for (evidence, text) in super::readme_scan::readme_documents(source_root)
-    {
-        for line in text.lines()
-        {
-            let Some(url) = external_download_url(line, None) else {
-                continue;
-            };
-            if seen.insert(url.clone())
+            let path = entry.path().join("mod.json");
+            if path.is_file()
             {
-                let line = line.trim().chars().take(MAX_SNIPPET_CHARS).collect::<String>();
-                urls.push((url, evidence.clone(), line));
+                configs.push((entry.file_name().to_string_lossy().to_string(), path));
             }
         }
     }
-    return urls;
-}
-
-/// A Nexus mod id embedded in an archive or folder name (`...-233008-...`,
-/// `storyline_improvement-2952-v1`). Years and timestamps are rejected.
-fn embedded_nexus_id(mod_id: &str) -> Option<u64>
-{
-    for token in mod_id.split(|character: char| !character.is_ascii_digit())
+    configs.sort_by(|left, right| left.0.cmp(&right.0));
+    let mut report = UpdateDetectReport {
+        version: 1,
+        candidates: Vec::new(),
+        skipped: Vec::new(),
+        written: Vec::new(),
+    };
+    let nexus_domain = super::update_check::default_nexus_domain(game_root);
+    let mut found_requested = false;
+    for (dir_id, path) in configs
     {
-        if !(MIN_TOKEN_CHARS..=MAX_TOKEN_CHARS).contains(&token.len()) || token.starts_with('0')
+        let config = match read_mod_config_json(&path)
+        {
+            Ok(config) => config,
+            Err(err) =>
+            {
+                report.skipped.push(format!("{dir_id}: {err}"));
+                continue;
+            }
+        };
+        if let Some(only) = mod_id
+            && config.id != only
+            && dir_id != only
         {
             continue;
         }
-        let Ok(id) = token.parse::<u64>() else {
+        found_requested = true;
+        if config.update_source.is_some()
+        {
+            report
+                .skipped
+                .push(format!("{}: already has an update source", config.id));
+            continue;
+        }
+        let Some((source, evidence)) = detect_candidate(&config, nexus_domain) else {
+            report
+                .skipped
+                .push(format!("{}: no Nexus or GitHub link found", config.id));
             continue;
         };
-        if (MIN_NEXUS_YEAR..=MAX_NEXUS_YEAR).contains(&id)
+        if write
         {
-            continue;
+            set_mod_update_source(game_root, &config.id, Some(&source))?;
+            report.written.push(config.id.clone());
         }
-        return Some(id);
+        report.candidates.push(DetectedUpdateSource {
+            mod_id: config.id.clone(),
+            source,
+            evidence,
+        });
     }
-    return None;
+    if let Some(only) = mod_id
+        && !found_requested
+    {
+        return Err(AppError::Usage(format!("no imported mod `{only}`")));
+    }
+    return Ok(report);
 }
 
 fn detect_candidate(
@@ -351,84 +210,225 @@ fn detect_candidate(
     return None;
 }
 
-/// Find an update source for each imported mod from its readme/notes links.
-/// `write` stores the candidate unconfirmed; nothing is queried here.
-pub(crate) fn detect_update_sources(
-    game_root: &Path,
-    mod_id: Option<&str>,
-    write: DryRun,
-) -> Result<UpdateDetectReport, AppError>
+/// Every URL in a mod's readme-like files, with the file name and the line as
+/// evidence. Bounded so a package with hundreds of documentation files stays
+/// cheap.
+fn readme_urls(source_root: &Path) -> Vec<(String, String, String)>
 {
-    let write = !write.is_check();
-    ensure_state(game_root)?;
-    let mods_root = state_directory(game_root).join("mods");
-    let mut configs: Vec<(String, PathBuf)> = Vec::new();
-    if let Ok(entries) = fs::read_dir(&mods_root)
+    let mut urls = Vec::new();
+    let mut seen = BTreeSet::new();
+    for (evidence, text) in super::readme_scan::readme_documents(source_root)
     {
-        for entry in entries.flatten()
+        for line in text.lines()
         {
-            let path = entry.path().join("mod.json");
-            if path.is_file()
-            {
-                configs.push((entry.file_name().to_string_lossy().to_string(), path));
-            }
-        }
-    }
-    configs.sort_by(|left, right| left.0.cmp(&right.0));
-    let mut report = UpdateDetectReport {
-        version: 1,
-        candidates: Vec::new(),
-        skipped: Vec::new(),
-        written: Vec::new(),
-    };
-    let nexus_domain = super::update_check::default_nexus_domain(game_root);
-    let mut found_requested = false;
-    for (dir_id, path) in configs
-    {
-        let config = match read_mod_config_json(&path)
-        {
-            Ok(config) => config,
-            Err(err) =>
-            {
-                report.skipped.push(format!("{dir_id}: {err}"));
+            let Some(url) = external_download_url(line, None) else {
                 continue;
+            };
+            if seen.insert(url.clone())
+            {
+                let line = line.trim().chars().take(MAX_SNIPPET_CHARS).collect::<String>();
+                urls.push((url, evidence.clone(), line));
             }
-        };
-        if let Some(only) = mod_id
-            && config.id != only
-            && dir_id != only
-        {
-            continue;
         }
-        found_requested = true;
-        if config.update_source.is_some()
-        {
-            report
-                .skipped
-                .push(format!("{}: already has an update source", config.id));
-            continue;
-        }
-        let Some((source, evidence)) = detect_candidate(&config, nexus_domain) else {
-            report
-                .skipped
-                .push(format!("{}: no Nexus or GitHub link found", config.id));
-            continue;
-        };
-        if write
-        {
-            set_mod_update_source(game_root, &config.id, Some(&source))?;
-            report.written.push(config.id.clone());
-        }
-        report.candidates.push(DetectedUpdateSource {
-            mod_id: config.id.clone(),
-            source,
-            evidence,
-        });
     }
-    if let Some(only) = mod_id
-        && !found_requested
+    return urls;
+}
+
+/// Tokens used to decide whether a linked repository could be the mod's own.
+/// Generic words are dropped so a shared "pack"/"mod" never creates a match.
+/// Words that never identify a mod on their own.
+const STOPWORDS: [&str; 14] = [
+    "the", "and", "for", "with", "from", "pack", "packs", "mod", "mods", "final",
+    "version", "manual", "gta", "gtasa",
+];
+
+fn mod_tokens(config: &ModConfigJson) -> BTreeSet<String>
+{
+    let mut tokens = BTreeSet::new();
+    let name = config.name.as_deref().unwrap_or("");
+    for text in [config.id.as_str(), name]
     {
-        return Err(AppError::Usage(format!("no imported mod `{only}`")));
+        for token in text.split(|character: char| !character.is_ascii_alphanumeric())
+        {
+            insert_token(&mut tokens, &token.to_ascii_lowercase());
+        }
     }
-    return Ok(report);
+    return tokens;
+}
+
+/// Record a distinctive token, plus its stem when it ends in `mod`.
+fn insert_token(tokens: &mut BTreeSet<String>, token: &str)
+{
+    if token.len() < MIN_STEM_CHARS || STOPWORDS.contains(&token)
+    {
+        return;
+    }
+    tokens.insert(token.to_string());
+    if let Some(stem) = token.strip_suffix("mod")
+        && stem.len() >= MIN_STEM_CHARS
+    {
+        tokens.insert(stem.to_string());
+    }
+}
+
+/// A line that credits or declares a bundled/library dependency rather than
+/// pointing at the mod's own downloads.
+fn credit_or_dependency_line(line: &str) -> bool
+{
+    const MARKERS: [&str; 18] = [
+        "credit", "thanks", "thank ", "based on", "powered by", "uses ", "using ",
+        "library", "libraries", "dependency", "dependencies", "requires", "required",
+        "require ", "made with", "built with", "tools used", "template",
+    ];
+    let lower = line.to_ascii_lowercase();
+    return MARKERS.iter().any(|marker| lower.contains(marker));
+}
+
+fn nexus_source(url: &str) -> Option<ModUpdateSource>
+{
+    let body = url_body(url)?;
+    let lower = body.to_ascii_lowercase();
+    let after = lower
+        .strip_prefix("www.nexusmods.com/")
+        .or_else(|| lower.strip_prefix("nexusmods.com/"))?;
+    let mut segments = after.split('/');
+    let domain = segments.next().filter(|domain| !domain.is_empty())?;
+    if segments.next()? != "mods"
+    {
+        return None;
+    }
+    let mod_id: u64 = segments
+        .next()?
+        .chars()
+        .take_while(|character| character.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .ok()?;
+    return Some(ModUpdateSource {
+        kind: "nexus".to_string(),
+        page_url: Some(url.to_string()),
+        nexus_game: Some(domain.to_string()),
+        nexus_mod_id: Some(mod_id),
+        confirmed: false,
+        confidence: Some(CONFIDENCE_NEXUS_URL),
+        ..Default::default()
+    });
+}
+
+/// Nexus ids embedded in an archive id (e.g. `...-2888-2-1`) identify the
+/// mod's own page. A readme link to a different id is usually a dependency or a
+/// bundled companion mod, not this mod's page.
+fn nexus_id_conflicts(config: &ModConfigJson, nexus_id: u64) -> bool
+{
+    let ids: Vec<u64> = config
+        .id
+        .split(|character: char| !character.is_ascii_digit())
+        .filter(|token| (MIN_TOKEN_CHARS..=MAX_TOKEN_CHARS).contains(&token.len()))
+        .filter_map(|token| token.parse().ok())
+        .collect();
+    return !ids.is_empty() && !ids.contains(&nexus_id);
+}
+
+fn github_source(url: &str) -> Option<ModUpdateSource>
+{
+    let body = url_body(url)?;
+    let lower = body.to_ascii_lowercase();
+    let after = lower
+        .strip_prefix("www.github.com/")
+        .or_else(|| lower.strip_prefix("github.com/"))?;
+    let mut segments = after.split('/');
+    let owner = segments.next().filter(|owner| !owner.is_empty())?;
+    if matches!(
+        owner,
+        "topics"
+            | "features"
+            | "marketplace"
+            | "sponsors"
+            | "settings"
+            | "orgs"
+            | "users"
+            | "site"
+            | "collections"
+            | "trending"
+            | "about"
+            | "pricing"
+            | "login"
+            | "join"
+            | "new"
+            | "explore"
+            | "notifications"
+            | "apps"
+            | "codespaces"
+            | "issues"
+            | "pulls"
+            | "search"
+    )
+    {
+        return None;
+    }
+    let repo = segments
+        .next()
+        .filter(|repo| !repo.is_empty())?
+        .trim_end_matches(".git");
+    if repo.is_empty()
+    {
+        return None;
+    }
+    if let Some(tail) = segments.next()
+        && !matches!(tail, "releases" | "tags")
+    {
+        return None;
+    }
+    return Some(ModUpdateSource {
+        kind: "github".to_string(),
+        page_url: Some(format!("https://github.com/{owner}/{repo}")),
+        github_owner: Some(owner.to_string()),
+        github_repo: Some(repo.to_string()),
+        confirmed: false,
+        confidence: Some(CONFIDENCE_GITHUB_URL),
+        ..Default::default()
+    });
+}
+
+fn github_matches_mod(tokens: &BTreeSet<String>, owner: &str, repo: &str) -> bool
+{
+    let candidate = format!("{owner}{repo}").to_ascii_lowercase();
+    return tokens.iter().any(|token| {
+        token.len() >= MIN_MATCH_CHARS && (candidate.contains(token.as_str()) || candidate == *token)
+    });
+}
+
+/// A Nexus mod id embedded in an archive or folder name (`...-233008-...`,
+/// `storyline_improvement-2952-v1`). Years and timestamps are rejected.
+fn embedded_nexus_id(mod_id: &str) -> Option<u64>
+{
+    for token in mod_id.split(|character: char| !character.is_ascii_digit())
+    {
+        if !(MIN_TOKEN_CHARS..=MAX_TOKEN_CHARS).contains(&token.len()) || token.starts_with('0')
+        {
+            continue;
+        }
+        let Ok(id) = token.parse::<u64>() else {
+            continue;
+        };
+        if (MIN_NEXUS_YEAR..=MAX_NEXUS_YEAR).contains(&id)
+        {
+            continue;
+        }
+        return Some(id);
+    }
+    return None;
+}
+
+/// The HTTPS body of a URL, without query or fragment. Non-HTTPS URLs are not
+/// candidates: update sources must never be fetched in the clear.
+fn url_body(url: &str) -> Option<&str>
+{
+    let lower = url.to_ascii_lowercase();
+    if !lower.starts_with("https://")
+    {
+        return None;
+    }
+    let body = url.get("https://".len()..)?;
+    return Some(body.split(['?', '#']).next().unwrap_or(body));
 }

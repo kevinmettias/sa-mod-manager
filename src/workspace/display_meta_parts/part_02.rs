@@ -104,22 +104,6 @@ fn looks_like_readme_title(line: &str) -> bool
     return true;
 }
 
-/// cp1251/UTF-8 mix-ups show up as runs of Latin-1 supplement characters
-/// (`Ã`, `Ã‘`, `Ãƒ`) rather than real Cyrillic or accented words.
-fn looks_like_mojibake(line: &str) -> bool
-{
-    let count = line.chars().count();
-    if count == 0
-    {
-        return false;
-    }
-    let suspicious = line
-        .chars()
-        .filter(|character| matches!(*character as u32, LATIN1_EXTENDED_FIRST..=LATIN1_EXTENDED_LAST))
-        .count();
-    return suspicious * SUSPICIOUS_CHAR_MULTIPLIER > count;
-}
-
 fn looks_like_instruction(lower: &str) -> bool
 {
     let trimmed = lower.trim_start();
@@ -151,6 +135,22 @@ fn looks_like_instruction(lower: &str) -> bool
         return true;
     }
     return false;
+}
+
+/// cp1251/UTF-8 mix-ups show up as runs of Latin-1 supplement characters
+/// (`Ã`, `Ã‘`, `Ãƒ`) rather than real Cyrillic or accented words.
+fn looks_like_mojibake(line: &str) -> bool
+{
+    let count = line.chars().count();
+    if count == 0
+    {
+        return false;
+    }
+    let suspicious = line
+        .chars()
+        .filter(|character| matches!(*character as u32, LATIN1_EXTENDED_FIRST..=LATIN1_EXTENDED_LAST))
+        .count();
+    return suspicious * SUSPICIOUS_CHAR_MULTIPLIER > count;
 }
 
 /// Readmes are full of ASCII banners, separator rules, file lists and install

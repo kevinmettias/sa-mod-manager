@@ -202,36 +202,6 @@ mod tests
         assert!(ecosystem_platform_dependencies("unknown").is_empty());
     }
 
-    fn subrecord(kind: &[u8; U32_BYTES], data: &[u8]) -> Vec<u8>
-    {
-        let mut bytes = kind.to_vec();
-        bytes.extend_from_slice(&(data.len() as u16).to_le_bytes());
-        bytes.extend_from_slice(data);
-        return bytes;
-    }
-
-    fn bethesda_plugin(masters: &[&str]) -> Vec<u8>
-    {
-        let mut data = Vec::new();
-        let mut hedr = SAMPLE_HEIGHT.to_le_bytes().to_vec();
-        hedr.extend_from_slice(&[0u8; SAMPLE_HEDR_PADDING_BYTES]);
-        let subrecord_value_2 = subrecord(b"HEDR", &hedr);
-        data.extend(subrecord_value_2);
-        for master in masters
-        {
-            let mut name = master.as_bytes().to_vec();
-            name.push(0);
-            let subrecord_value = subrecord(b"MAST", &name);
-            data.extend(subrecord_value);
-        }
-        let mut header = b"TES4".to_vec();
-        header.extend_from_slice(&(data.len() as u32).to_le_bytes());
-        header.extend_from_slice(&0u32.to_le_bytes());
-        header.extend_from_slice(&[0u8; SAMPLE_HEADER_PADDING_BYTES]);
-        header.extend_from_slice(&data);
-        return header;
-    }
-
     #[test]
     fn fluffy_modinfo_names_the_mod()
     {
@@ -274,6 +244,36 @@ mod tests
             .dependencies
             .iter()
             .all(|dependency| dependency.kind == "after" && dependency.mandatory));
+    }
+
+    fn bethesda_plugin(masters: &[&str]) -> Vec<u8>
+    {
+        let mut data = Vec::new();
+        let mut hedr = SAMPLE_HEIGHT.to_le_bytes().to_vec();
+        hedr.extend_from_slice(&[0u8; SAMPLE_HEDR_PADDING_BYTES]);
+        let subrecord_value_2 = subrecord(b"HEDR", &hedr);
+        data.extend(subrecord_value_2);
+        for master in masters
+        {
+            let mut name = master.as_bytes().to_vec();
+            name.push(0);
+            let subrecord_value = subrecord(b"MAST", &name);
+            data.extend(subrecord_value);
+        }
+        let mut header = b"TES4".to_vec();
+        header.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        header.extend_from_slice(&0u32.to_le_bytes());
+        header.extend_from_slice(&[0u8; SAMPLE_HEADER_PADDING_BYTES]);
+        header.extend_from_slice(&data);
+        return header;
+    }
+
+    fn subrecord(kind: &[u8; U32_BYTES], data: &[u8]) -> Vec<u8>
+    {
+        let mut bytes = kind.to_vec();
+        bytes.extend_from_slice(&(data.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(data);
+        return bytes;
     }
 
     #[test]

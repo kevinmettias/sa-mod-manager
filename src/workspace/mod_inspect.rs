@@ -97,6 +97,40 @@ pub(crate) fn list_imported_mods(game_root: &Path) -> Result<Vec<ImportedMod>, A
     return Ok(mods);
 }
 
+fn profile_membership(state: &Path) -> Result<Vec<(String, Vec<String>)>, AppError>
+{
+    let mut profiles = Vec::new();
+    let Ok(entries) = fs::read_dir(state.join("profiles")) else {
+        return Ok(profiles);
+    };
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let path = entry.path();
+        if path.extension().and_then(OsStr::to_str) != Some("json")
+        {
+            continue;
+        }
+        let Ok(profile) = read_profile_json(&path) else {
+            continue;
+        };
+        profiles.push((
+            profile.name,
+            profile.mods.into_iter().map(|member| member.id).collect(),
+        ));
+    }
+    return Ok(profiles);
+}
+
+/// One game file an `.oiv` manual step declares it writes.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ImportedStepTarget
+{
+    /// Package-relative path of the `.oiv` that writes it.
+    pub(crate) file: String,
+    pub(crate) archive: String,
+    pub(crate) destination: String,
+}
+
 pub(crate) fn inspect_imported_mod(
     game_root: &Path,
     mod_id: &str,
@@ -110,22 +144,6 @@ pub(crate) fn inspect_imported_mod(
     let mut item = mods.remove(found);
     enrich_step_targets(&mut item);
     return Ok(Some(item));
-}
-
-/// One game file an `.oiv` manual step declares it writes.
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct ImportedStepTarget
-{
-    /// Package-relative path of the `.oiv` that writes it.
-    pub(crate) file: String,
-    pub(crate) archive: String,
-    pub(crate) destination: String,
-}
-
-/// Whether a manual step is an OpenIV package whose manifest can be read.
-fn is_openiv_manual_step(payload: &ManualPayload) -> bool
-{
-    return payload.path.to_ascii_lowercase().ends_with(".oiv");
 }
 
 /// Read each OpenIV payload's manifest so `mod info` can show what the step
@@ -162,28 +180,10 @@ fn enrich_step_targets(item: &mut ImportedMod)
     }
 }
 
-fn profile_membership(state: &Path) -> Result<Vec<(String, Vec<String>)>, AppError>
+/// Whether a manual step is an OpenIV package whose manifest can be read.
+fn is_openiv_manual_step(payload: &ManualPayload) -> bool
 {
-    let mut profiles = Vec::new();
-    let Ok(entries) = fs::read_dir(state.join("profiles")) else {
-        return Ok(profiles);
-    };
-    for entry in entries.filter_map(|entry| entry.ok())
-    {
-        let path = entry.path();
-        if path.extension().and_then(OsStr::to_str) != Some("json")
-        {
-            continue;
-        }
-        let Ok(profile) = read_profile_json(&path) else {
-            continue;
-        };
-        profiles.push((
-            profile.name,
-            profile.mods.into_iter().map(|member| member.id).collect(),
-        ));
-    }
-    return Ok(profiles);
+    return payload.path.to_ascii_lowercase().ends_with(".oiv");
 }
 
 #[cfg(test)]

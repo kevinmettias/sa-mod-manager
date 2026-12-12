@@ -296,18 +296,6 @@ pub(crate) fn is_runtime_layer_file(file: &Path) -> bool
     return is_protected_runtime_file(file);
 }
 
-/// Whether the adapter treats this file name as game save data, which belongs
-/// in the user's save folder and is never materialized.
-pub(crate) fn is_save_file(file: &Path, game_root: &Path) -> bool
-{
-    let Some(name) = file.file_name().and_then(OsStr::to_str) else
-    {
-        return false;
-    };
-    return discover_install_at(game_root)
-        .is_some_and(|install| install.adapter.is_save_file_name(name));
-}
-
 /// Runtime-layer files must never be materialized by an ordinary mod copy,
 /// whatever install root they arrive through. A folder root can include files
 /// no detector classified individually (a loader DLL beside a trainer ASI), so
@@ -325,6 +313,18 @@ fn is_protected_runtime_file(file: &Path) -> bool
         || crate::constants::game_executable_names()
             .iter()
             .any(|known| *known == name);
+}
+
+/// Whether the adapter treats this file name as game save data, which belongs
+/// in the user's save folder and is never materialized.
+pub(crate) fn is_save_file(file: &Path, game_root: &Path) -> bool
+{
+    let Some(name) = file.file_name().and_then(OsStr::to_str) else
+    {
+        return false;
+    };
+    return discover_install_at(game_root)
+        .is_some_and(|install| install.adapter.is_save_file_name(name));
 }
 
 /// Whether a profile `skip_files` pattern matches this relative source path.

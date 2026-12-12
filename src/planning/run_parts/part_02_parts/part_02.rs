@@ -36,6 +36,20 @@ fn disabled_modloader_folders(
     return Ok(ignore.into_iter().collect());
 }
 
+/// The `modloader/<folder>` sandbox folders a mod config installs into, after the
+/// profile's per-root overrides are applied.
+fn modloader_folders_of(
+    config: &ModConfigJson,
+    overrides: &BTreeMap<String, ProfileRootOverride>,
+) -> BTreeSet<String>
+{
+    let roots = effective_install_roots(&config.install_roots, overrides);
+    return roots
+        .iter()
+        .filter_map(|root| modloader_folder_from_target(&root.target))
+        .collect();
+}
+
 /// Per-file exclusion globs declared by the profile's hand-added `ignore_files`
 /// array (preserved verbatim in the profile's `extra` map). Each becomes a
 /// `[Profiles.<name>.IgnoreFiles]` entry; ModLoader matches them against a file's
@@ -68,27 +82,6 @@ fn extract_ignore_files(extra: &BTreeMap<String, serde_json::Value>) -> Vec<Stri
         .unwrap_or_default();
 }
 
-/// The `-modprof` profile name to activate for this run, or `None` when no
-/// managed profile is present to activate. Decided by the just-written
-/// `modloader.ini` itself — the presence of our `[Profiles.<name>.Priority]`
-/// section is exactly the condition for activating it — so the launch argument
-/// can never disagree with what was written, and an unreadable/absent ini simply
-/// means "don't pass -modprof" (a no-op for the game either way).
-/// Whether the user's launch args already pick a ModLoader mode (`-nomods`,
-/// `-mod`, or `-modprof`). ModLoader treats these as mutually exclusive, so the
-/// manager must not append its own `-modprof` on top — it would be ignored, and
-/// silently overriding an explicit `-nomods` would be worse. Matched
-/// case-insensitively, like ModLoader's own `_wcsicmp` parsing.
-fn should_launch_args_select_modloader_mode(args: &[String]) -> bool
-{
-    return args.iter().any(|arg| {
-        let arg = arg.trim();
-        arg.eq_ignore_ascii_case("-nomods")
-            || arg.eq_ignore_ascii_case("-mod")
-            || arg.eq_ignore_ascii_case("-modprof")
-    });
-}
-
 /// Append `-modprof <managed>` for a launch after a run, so ModLoader applies
 /// the profile's managed section (priorities, IgnoreMods, IgnoreFiles) the run
 /// wrote, unless the user's own arguments already choose a ModLoader mode
@@ -111,6 +104,27 @@ pub(crate) fn add_modloader_profile_argument(
     }
 }
 
+/// The `-modprof` profile name to activate for this run, or `None` when no
+/// managed profile is present to activate. Decided by the just-written
+/// `modloader.ini` itself — the presence of our `[Profiles.<name>.Priority]`
+/// section is exactly the condition for activating it — so the launch argument
+/// can never disagree with what was written, and an unreadable/absent ini simply
+/// means "don't pass -modprof" (a no-op for the game either way).
+/// Whether the user's launch args already pick a ModLoader mode (`-nomods`,
+/// `-mod`, or `-modprof`). ModLoader treats these as mutually exclusive, so the
+/// manager must not append its own `-modprof` on top — it would be ignored, and
+/// silently overriding an explicit `-nomods` would be worse. Matched
+/// case-insensitively, like ModLoader's own `_wcsicmp` parsing.
+fn should_launch_args_select_modloader_mode(args: &[String]) -> bool
+{
+    return args.iter().any(|arg| {
+        let arg = arg.trim();
+        arg.eq_ignore_ascii_case("-nomods")
+            || arg.eq_ignore_ascii_case("-mod")
+            || arg.eq_ignore_ascii_case("-modprof")
+    });
+}
+
 fn modloader_run_profile(game_root: &Path, profile_name: &str) -> Option<String>
 {
     let managed = modloader_managed_profile_name(profile_name);
@@ -126,20 +140,6 @@ fn modloader_run_profile(game_root: &Path, profile_name: &str) -> Option<String>
         })
         .unwrap_or(false);
     return has_section.then_some(managed);
-}
-
-/// The `modloader/<folder>` sandbox folders a mod config installs into, after the
-/// profile's per-root overrides are applied.
-fn modloader_folders_of(
-    config: &ModConfigJson,
-    overrides: &BTreeMap<String, ProfileRootOverride>,
-) -> BTreeSet<String>
-{
-    let roots = effective_install_roots(&config.install_roots, overrides);
-    return roots
-        .iter()
-        .filter_map(|root| modloader_folder_from_target(&root.target))
-        .collect();
 }
 
 #[cfg(test)]

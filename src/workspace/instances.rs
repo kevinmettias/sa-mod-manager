@@ -213,23 +213,19 @@ pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
     return Ok(root);
 }
 
-fn read_registry_file(path: &Path) -> RegistryFile
+/// Remove an instance from the registry (the files on disk are untouched).
+pub(crate) fn unregister_instance(id: &str) -> Result<bool, AppError>
 {
-    return fs::read_to_string(path)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
-}
-
-fn write_registry_file(path: &Path, file: &RegistryFile) -> Result<(), AppError>
-{
-    before_global_state_write("instance-registry", StateWriteKind::Routine)?;
-    let text = serde_json::to_string_pretty(file)
-        .map_err(|err| AppError::Tool(format!("failed to serialize instance registry: {err}")))?;
-    // Atomic replace: a crash mid-write must not corrupt the registry that every
-    // later launch reads to find the selected install.
-    write_text_atomic(path, &format!("{text}\n"))?;
-    return Ok(());
+    let Some(path) = instance_registry_path() else {
+        return Ok(false);
+    };
+    let mut file = read_registry_file(&path);
+    if !remove_instance_from_registry(&mut file, id)
+    {
+        return Ok(false);
+    }
+    write_registry_file(&path, &file)?;
+    return Ok(true);
 }
 
 /// Drop one recorded instance by id. Clears `last_used` when it pointed at the
@@ -247,21 +243,6 @@ fn remove_instance_from_registry(file: &mut RegistryFile, id: &str) -> bool
         file.last_used = file.instances.first().map(|item| item.id.clone());
     }
     return true;
-}
-
-/// Remove an instance from the registry (the files on disk are untouched).
-pub(crate) fn unregister_instance(id: &str) -> Result<bool, AppError>
-{
-    let Some(path) = instance_registry_path() else {
-        return Ok(false);
-    };
-    let mut file = read_registry_file(&path);
-    if !remove_instance_from_registry(&mut file, id)
-    {
-        return Ok(false);
-    }
-    write_registry_file(&path, &file)?;
-    return Ok(true);
 }
 
 /// Render the registry for humans (used by tests).
@@ -285,6 +266,25 @@ pub(crate) fn render_instances(instances: &[GameInstance]) -> String
         ));
     }
     return out;
+}
+
+fn read_registry_file(path: &Path) -> RegistryFile
+{
+    return fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+}
+
+fn write_registry_file(path: &Path, file: &RegistryFile) -> Result<(), AppError>
+{
+    before_global_state_write("instance-registry", StateWriteKind::Routine)?;
+    let text = serde_json::to_string_pretty(file)
+        .map_err(|err| AppError::Tool(format!("failed to serialize instance registry: {err}")))?;
+    // Atomic replace: a crash mid-write must not corrupt the registry that every
+    // later launch reads to find the selected install.
+    write_text_atomic(path, &format!("{text}\n"))?;
+    return Ok(());
 }
 
 #[cfg(test)]

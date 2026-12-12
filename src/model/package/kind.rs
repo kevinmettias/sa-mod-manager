@@ -44,11 +44,6 @@ pub(crate) enum MultiVolumePart
     Later(u32),
 }
 
-fn is_volume_number(value: &str) -> bool
-{
-    return !value.is_empty() && value.chars().all(|character| character.is_ascii_digit());
-}
-
 pub(crate) fn multi_volume_part(path: &Path) -> MultiVolumePart
 {
     let Some(name) = path.file_name().map(|name| name.to_string_lossy().to_ascii_lowercase())
@@ -76,6 +71,11 @@ pub(crate) fn multi_volume_part(path: &Path) -> MultiVolumePart
         };
     }
     return MultiVolumePart::Single;
+}
+
+fn is_volume_number(value: &str) -> bool
+{
+    return !value.is_empty() && value.chars().all(|character| character.is_ascii_digit());
 }
 
 /// A container the manager deliberately hands to an external tool. The import

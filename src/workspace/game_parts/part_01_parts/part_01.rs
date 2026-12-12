@@ -54,21 +54,6 @@ fn print_game_infrastructure(game_root: &Path, adapter: Option<GameAdapterId>)
     }
 }
 
-/// The SA checklist: Mod Loader/CLEO artefacts and the executable version.
-fn print_sa_infrastructure(game_root: &Path)
-{
-    for item in crate::workspace::inspect_infrastructure(game_root)
-    {
-        println!(
-            "{:28} {}",
-            item.label,
-            if item.present { "present" } else { "missing" }
-        );
-    }
-    println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));
-    print_game_version(game_root);
-}
-
 /// Another adapter's runtime: the executable it actually launches plus the
 /// entries its own bootstrap strategy names. The SA Mod Loader/CLEO checklist
 /// would otherwise report a healthy GTA IV install as entirely missing.
@@ -89,27 +74,19 @@ fn print_adapter_infrastructure(game_root: &Path, adapter: GameAdapterId)
     }
 }
 
-/// The adapter's own content folders and how many files each holds.
-fn print_adapter_content_folders(game_root: &Path, adapter: GameAdapterId)
+/// The SA checklist: Mod Loader/CLEO artefacts and the executable version.
+fn print_sa_infrastructure(game_root: &Path)
 {
-    let folders: &[&str] = match adapter.adopt_style()
+    for item in crate::workspace::inspect_infrastructure(game_root)
     {
-        crate::game::AdoptStyle::Loose(folders) => folders,
-        _ => &[],
-    };
-    if folders.is_empty()
-    {
-        return;
+        println!(
+            "{:28} {}",
+            item.label,
+            if item.present { "present" } else { "missing" }
+        );
     }
-    println!();
-    for folder in folders
-    {
-        let path = game_root.join(folder);
-        let count = collect_files_recursive(&path)
-            .map(|files| files.len())
-            .unwrap_or(0);
-        println!("{:28} {} file(s)", format!("{folder}/"), count);
-    }
+    println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));
+    print_game_version(game_root);
 }
 
 /// Report the executable version CLEO would detect, and warn if it is one CLEO
@@ -136,6 +113,29 @@ fn print_game_version(game_root: &Path)
              version (CLEO needs 1.0, EU, or the older Steam build), or a packed/Steam exe whose \
              on-disk bytes differ from runtime. CLEO may refuse to load."
         );
+    }
+}
+
+/// The adapter's own content folders and how many files each holds.
+fn print_adapter_content_folders(game_root: &Path, adapter: GameAdapterId)
+{
+    let folders: &[&str] = match adapter.adopt_style()
+    {
+        crate::game::AdoptStyle::Loose(folders) => folders,
+        _ => &[],
+    };
+    if folders.is_empty()
+    {
+        return;
+    }
+    println!();
+    for folder in folders
+    {
+        let path = game_root.join(folder);
+        let count = collect_files_recursive(&path)
+            .map(|files| files.len())
+            .unwrap_or(0);
+        println!("{:28} {} file(s)", format!("{folder}/"), count);
     }
 }
 

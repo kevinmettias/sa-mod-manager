@@ -126,6 +126,16 @@ pub(crate) fn resolve_save_policy(
     };
 }
 
+fn profile_save_policy(game_root: &Path, profile_name: &str) -> Option<SavePolicyFile>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path).ok()?;
+    let value = profile.extra.get("save_policy")?;
+    return serde_json::from_value(value.clone()).ok();
+}
+
 fn apply_policy_file(policy: &mut SavePolicy, file: &SavePolicyFile)
 {
     if let Some(mode) = file.mode
@@ -196,16 +206,6 @@ pub(crate) fn set_profile_save_policy(
         .extra
         .insert("save_policy".to_string(), serde_json::Value::Object(object));
     return write_profile_json(game_root, &profile);
-}
-
-fn profile_save_policy(game_root: &Path, profile_name: &str) -> Option<SavePolicyFile>
-{
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let profile = read_profile_json(&path).ok()?;
-    let value = profile.extra.get("save_policy")?;
-    return serde_json::from_value(value.clone()).ok();
 }
 
 /// Find the save root for a specific adapter, or `GTA San Andreas User Files`

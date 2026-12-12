@@ -60,14 +60,6 @@ mod wincred
         fn CredFree(buffer: *mut c_void);
     }
 
-    fn wide(value: &str) -> Vec<u16>
-    {
-        return std::ffi::OsStr::new(value)
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
-    }
-
     pub(super) fn read(target: &str) -> Option<String>
     {
         let target = wide(target);
@@ -136,6 +128,14 @@ mod wincred
             return Ok(());
         }
         return Ok(());
+    }
+
+    fn wide(value: &str) -> Vec<u16>
+    {
+        return std::ffi::OsStr::new(value)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
     }
 }
 

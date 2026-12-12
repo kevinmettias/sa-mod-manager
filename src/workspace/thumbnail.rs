@@ -86,18 +86,6 @@ pub(crate) fn find_thumbnail_candidate(
     return best.map(|(_, path)| path);
 }
 
-pub(crate) fn is_supported_image(path: &Path) -> bool
-{
-    return matches!(
-        path.extension()
-            .and_then(OsStr::to_str)
-            .unwrap_or("")
-            .to_ascii_lowercase()
-            .as_str(),
-        "png" | "jpg" | "jpeg"
-    );
-}
-
 fn image_name_score(path: &Path) -> u32
 {
     let name = path
@@ -135,6 +123,18 @@ fn image_name_score(path: &Path) -> u32
         score += SCORE_IMAGE_DIRECTORY;
     }
     return score;
+}
+
+pub(crate) fn is_supported_image(path: &Path) -> bool
+{
+    return matches!(
+        path.extension()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .as_str(),
+        "png" | "jpg" | "jpeg"
+    );
 }
 
 /// Cache a normalized PNG thumbnail under `state/cache/thumbnails`. The file
@@ -209,6 +209,20 @@ pub(crate) fn cache_thumbnail(
     });
 }
 
+fn sha256_file_bytes(bytes: &[u8]) -> String
+{
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(SHA256_LABELED_HEX_BYTES);
+    hex.push_str("sha256:");
+    for byte in digest
+    {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    return hex;
+}
+
 pub(crate) fn cache_thumbnail_from_file(
     state_root: &Path,
     mod_id: &str,
@@ -270,20 +284,6 @@ fn decode_image_bytes(bytes: &[u8]) -> Result<DecodedImage, AppError>
         height: rgba.height(),
         rgba: rgba.into_raw(),
     });
-}
-
-fn sha256_file_bytes(bytes: &[u8]) -> String
-{
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    let digest = hasher.finalize();
-    let mut hex = String::with_capacity(SHA256_LABELED_HEX_BYTES);
-    hex.push_str("sha256:");
-    for byte in digest
-    {
-        hex.push_str(&format!("{byte:02x}"));
-    }
-    return hex;
 }
 
 #[cfg(test)]

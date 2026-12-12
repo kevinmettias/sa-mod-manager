@@ -142,26 +142,6 @@ struct VortexImportRecord<'a>
     fetch_metadata: bool,
 }
 
-fn record_vortex_import(record: VortexImportRecord<'_>, report: &mut VortexImportReport)
-{
-    let display_result = apply_vortex_display(VortexDisplayRequest {
-        game_root: record.game_root,
-        mod_id: record.mod_id,
-        download: &record.download,
-        domain: record.domain,
-        fetch_metadata: record.fetch_metadata,
-    });
-    report.entries.push(VortexImportEntry {
-        file: record.download.file_name,
-        game_id: record.download.game_id,
-        display_name: record.download.display_name,
-        status: "imported".to_string(),
-        mod_id: Some(record.mod_id.to_string()),
-        error: display_result.err().map(|err| err.to_string()),
-    });
-    report.imported += 1;
-}
-
 fn existing_package_paths(game_root: &Path) -> BTreeSet<String>
 {
     let mut paths = BTreeSet::new();
@@ -180,6 +160,26 @@ fn existing_package_paths(game_root: &Path) -> BTreeSet<String>
         }
     }
     return paths;
+}
+
+fn record_vortex_import(record: VortexImportRecord<'_>, report: &mut VortexImportReport)
+{
+    let display_result = apply_vortex_display(VortexDisplayRequest {
+        game_root: record.game_root,
+        mod_id: record.mod_id,
+        download: &record.download,
+        domain: record.domain,
+        fetch_metadata: record.fetch_metadata,
+    });
+    report.entries.push(VortexImportEntry {
+        file: record.download.file_name,
+        game_id: record.download.game_id,
+        display_name: record.download.display_name,
+        status: "imported".to_string(),
+        mod_id: Some(record.mod_id.to_string()),
+        error: display_result.err().map(|err| err.to_string()),
+    });
+    report.imported += 1;
 }
 
 /// A Vortex download whose hosted presentation should be filled in.

@@ -37,14 +37,6 @@ fn normalize_readme_line(line: &str) -> String
         .to_ascii_lowercase()
 }
 
-fn is_url_word(word: &str) -> bool
-{
-    let lower = word.to_ascii_lowercase();
-    return lower.starts_with("http://")
-        || lower.starts_with("https://")
-        || lower.starts_with("www.");
-}
-
 /// The line with link tokens removed but its punctuation intact: a literal
 /// path keeps its file extension (`anim.img`), while a URL can still never
 /// masquerade as a destination.
@@ -144,20 +136,6 @@ fn opened_archive_destination(line: &str) -> Option<String>
     return Some(format!("{folder}/{archive_name}"));
 }
 
-fn strip_leading_drive(path: &str) -> String
-{
-    let mut parts = path.split('/');
-    let Some(first) = parts.next() else
-    {
-        return path.to_string();
-    };
-    if is_drive_segment(first)
-    {
-        return parts.collect::<Vec<_>>().join("/");
-    }
-    return path.to_string();
-}
-
 /// The game-relative target for an absolute readme path; a path naming the
 /// game root itself is `"."`, not an empty string.
 fn relative_game_target(game_root: &Path, path: &Path) -> Option<String>
@@ -224,43 +202,6 @@ fn infer_source_from_line(
     return None;
 }
 
-/// Where the candidate's name appears in the normalized line, if it does.
-/// A line that names a payload and a destination matches both; the payload
-/// comes first in prose ("Put X to Y").
-fn candidate_match_position(line: &str, candidate: &str) -> usize
-{
-    let lower = candidate.to_ascii_lowercase().replace('\\', "/");
-    let words = name_words(file_name(&lower));
-    return line.find(&words).unwrap_or(usize::MAX);
-}
-
-fn names_candidate_path(line: &str, candidate: &str) -> bool
-{
-    // A single folder name is the same text as a one-segment path; only a
-    // multi-segment candidate can be the path a line spells out.
-    if !candidate.contains('/') && !candidate.contains('\\')
-    {
-        return false;
-    }
-    let lower = candidate.to_ascii_lowercase().replace('\\', "/");
-    return has_line_path(LinePath { line, path: &lower });
-}
-
-fn source_parent(candidate: &str) -> &str
-{
-    return candidate.rsplit_once('/').map(|(parent, _)| parent).unwrap_or("");
-}
-
-/// The folder a readme sits in, as a package-relative path (empty at the root).
-fn readme_folder(path: &str) -> String
-{
-    let normalized = normalize_path(path);
-    return normalized
-        .rsplit_once('/')
-        .map(|(folder, _)| folder.to_string())
-        .unwrap_or_default();
-}
-
 fn is_source_candidate_match_for_line(context: SourceCandidateLine<'_>) -> bool
 {
     let candidate = context.candidate;
@@ -287,10 +228,41 @@ fn is_source_candidate_match_for_line(context: SourceCandidateLine<'_>) -> bool
         || line.split(|character: char| !character.is_alphanumeric()).any(|token| token.eq_ignore_ascii_case(&compact_name(name)))
 }
 
-struct SourceCandidateLine<'a>
+fn names_candidate_path(line: &str, candidate: &str) -> bool
 {
-    candidate: &'a str,
-    line: &'a str,
+    // A single folder name is the same text as a one-segment path; only a
+    // multi-segment candidate can be the path a line spells out.
+    if !candidate.contains('/') && !candidate.contains('\\')
+    {
+        return false;
+    }
+    let lower = candidate.to_ascii_lowercase().replace('\\', "/");
+    return has_line_path(LinePath { line, path: &lower });
+}
+
+/// Where the candidate's name appears in the normalized line, if it does.
+/// A line that names a payload and a destination matches both; the payload
+/// comes first in prose ("Put X to Y").
+fn candidate_match_position(line: &str, candidate: &str) -> usize
+{
+    let lower = candidate.to_ascii_lowercase().replace('\\', "/");
+    let words = name_words(file_name(&lower));
+    return line.find(&words).unwrap_or(usize::MAX);
+}
+
+fn source_parent(candidate: &str) -> &str
+{
+    return candidate.rsplit_once('/').map(|(parent, _)| parent).unwrap_or("");
+}
+
+/// The folder a readme sits in, as a package-relative path (empty at the root).
+fn readme_folder(path: &str) -> String
+{
+    let normalized = normalize_path(path);
+    return normalized
+        .rsplit_once('/')
+        .map(|(folder, _)| folder.to_string())
+        .unwrap_or_default();
 }
 
 fn infer_target_from_line(
@@ -351,7 +323,49 @@ fn infer_target_from_line(
     return None
 }
 
+fn has_gta3_img_mention(line: &str) -> bool
+{
+    return line.contains("gta3 img")
+        || line.contains("gta3img")
+        || line.contains("gta3 image")
+        || line.contains("img archive")
+        || line.contains("models/gta3")
+        || line.contains("models gta3")
+}
+
+struct SourceCandidateLine<'a>
+{
+    candidate: &'a str,
+    line: &'a str,
+}
+
+fn names_install_folder(line: &str, aliases: &[String]) -> bool
+{
+    return has_game_root_mention(line) || has_game_name_root_mention(line, aliases);
+}
+
 const MIN_GAME_NAME_ALIAS_LENGTH: usize = 4;
+
+/// "in your GTA San Andreas" names the install folder. The game name must not
+/// be followed by a path separator: "GTA San Andreas\modloader" names a
+/// subfolder, not the root.
+fn has_game_name_root_mention(line: &str, aliases: &[String]) -> bool
+{
+    for alias in aliases
+    {
+        let Some(position) = line.find(alias.as_str()) else {
+            continue;
+        };
+        let rest = line[position + alias.len()..].trim_start();
+        let follows_path = matches!(rest.chars().next(), Some('/') | Some('\\'));
+        if follows_path
+        {
+            continue;
+        }
+        return true;
+    }
+    return false;
+}
 
 /// The adapter's own root vocabulary plus the detected display name, so both
 /// "GTA 5 directory" and "Grand Theft Auto V folder" name the install root.
@@ -401,38 +415,24 @@ fn game_name_aliases(display_name: &str) -> Vec<String>
     return aliases;
 }
 
-fn names_install_folder(line: &str, aliases: &[String]) -> bool
+fn is_url_word(word: &str) -> bool
 {
-    return has_game_root_mention(line) || has_game_name_root_mention(line, aliases);
+    let lower = word.to_ascii_lowercase();
+    return lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with("www.");
 }
 
-/// "in your GTA San Andreas" names the install folder. The game name must not
-/// be followed by a path separator: "GTA San Andreas\modloader" names a
-/// subfolder, not the root.
-fn has_game_name_root_mention(line: &str, aliases: &[String]) -> bool
+fn strip_leading_drive(path: &str) -> String
 {
-    for alias in aliases
+    let mut parts = path.split('/');
+    let Some(first) = parts.next() else
     {
-        let Some(position) = line.find(alias.as_str()) else {
-            continue;
-        };
-        let rest = line[position + alias.len()..].trim_start();
-        let follows_path = matches!(rest.chars().next(), Some('/') | Some('\\'));
-        if follows_path
-        {
-            continue;
-        }
-        return true;
+        return path.to_string();
+    };
+    if is_drive_segment(first)
+    {
+        return parts.collect::<Vec<_>>().join("/");
     }
-    return false;
-}
-
-fn has_gta3_img_mention(line: &str) -> bool
-{
-    return line.contains("gta3 img")
-        || line.contains("gta3img")
-        || line.contains("gta3 image")
-        || line.contains("img archive")
-        || line.contains("models/gta3")
-        || line.contains("models gta3")
+    return path.to_string();
 }

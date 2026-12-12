@@ -46,22 +46,6 @@ fn game_version_warnings(game_root: &Path, save_set: &str) -> Vec<String>
     return warnings;
 }
 
-/// Whether a configured launcher is the same executable the game variant would
-/// launch directly. A managed session waits on the process it starts, so a
-/// launcher that spawns the game and exits would end the session too early.
-fn launcher_is_direct_game(launcher: &str, direct: Option<&Path>) -> bool
-{
-    let launcher_name = Path::new(launcher)
-        .file_name()
-        .and_then(OsStr::to_str)
-        .unwrap_or("");
-    let direct_name = direct
-        .and_then(Path::file_name)
-        .and_then(OsStr::to_str)
-        .unwrap_or("");
-    return !direct_name.is_empty() && launcher_name.eq_ignore_ascii_case(direct_name);
-}
-
 pub(crate) fn begin_save_session(
     request: BeginSaveSession<'_>,
 ) -> Result<SaveSession, AppError>
@@ -289,6 +273,22 @@ pub(crate) fn begin_save_session(
     };
 }
 
+/// Whether a configured launcher is the same executable the game variant would
+/// launch directly. A managed session waits on the process it starts, so a
+/// launcher that spawns the game and exits would end the session too early.
+fn launcher_is_direct_game(launcher: &str, direct: Option<&Path>) -> bool
+{
+    let launcher_name = Path::new(launcher)
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or("");
+    let direct_name = direct
+        .and_then(Path::file_name)
+        .and_then(OsStr::to_str)
+        .unwrap_or("");
+    return !direct_name.is_empty() && launcher_name.eq_ignore_ascii_case(direct_name);
+}
+
 /// Keep the locks and leave the session recoverable when pre-session live
 /// changes cannot be captured.
 struct SessionFailureHandoff<'a>
@@ -323,6 +323,35 @@ fn record_external_capture_failure(
     )));
 }
 
+fn finish_materialization(
+    handoff: SessionMaterializedHandoff<'_>,
+) -> Result<SaveSession, AppError>
+{
+    let game_root = handoff.game_root;
+    let mut session = handoff.session;
+    let SessionMaterializedHandoff { lock, root_locks, files, .. } = handoff;
+    session.transition(SessionState::Materialized)?;
+    session.updated_unix = unix_now();
+    session
+        .notes
+        .push(format!("materialized {} file(s)", files));
+    write_session(game_root, &session)?;
+    drop(lock);
+    root_locks.keep();
+    return Ok(session);
+
+}
+
+/// Record a materialized session and hand back its state.
+struct SessionMaterializedHandoff<'a>
+{
+    game_root: &'a Path,
+    session: SaveSession,
+    lock: SaveSessionLock,
+    root_locks: SaveRootLocks,
+    files: usize,
+}
+
 /// Keep the locks and leave the session recoverable when materialization fails.
 fn record_materialize_failure(
     handoff: SessionFailureHandoff<'_>,
@@ -342,35 +371,6 @@ fn record_materialize_failure(
     return Err(AppError::Tool(format!(
         "the save set could not be materialized; session {session_id} was left for recovery: {err}"
     )));
-
-}
-
-/// Record a materialized session and hand back its state.
-struct SessionMaterializedHandoff<'a>
-{
-    game_root: &'a Path,
-    session: SaveSession,
-    lock: SaveSessionLock,
-    root_locks: SaveRootLocks,
-    files: usize,
-}
-
-fn finish_materialization(
-    handoff: SessionMaterializedHandoff<'_>,
-) -> Result<SaveSession, AppError>
-{
-    let game_root = handoff.game_root;
-    let mut session = handoff.session;
-    let SessionMaterializedHandoff { lock, root_locks, files, .. } = handoff;
-    session.transition(SessionState::Materialized)?;
-    session.updated_unix = unix_now();
-    session
-        .notes
-        .push(format!("materialized {} file(s)", files));
-    write_session(game_root, &session)?;
-    drop(lock);
-    root_locks.keep();
-    return Ok(session);
 
 }
 

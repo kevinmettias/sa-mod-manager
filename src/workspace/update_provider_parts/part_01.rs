@@ -150,48 +150,6 @@ pub(crate) fn parse_github_release(
     });
 }
 
-fn github_get_json(owner: &str, repo: &str, suffix: &str) -> Result<serde_json::Value, AppError>
-{
-    let url = format!("https://api.github.com/repos/{owner}/{repo}/{suffix}");
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(GITHUB_TIMEOUT_SECS))
-        .timeout(std::time::Duration::from_secs(GITHUB_TIMEOUT_SECS))
-        .user_agent("sa-mod-manager")
-        .https_only(true)
-        .build();
-    let response = agent
-        .get(&url)
-        .set("Accept", "application/vnd.github+json")
-        .call()
-        .map_err(|err| match err {
-            ureq::Error::Status(code, response) => {
-            let limit = response
-                .header("X-RateLimit-Remaining")
-                .filter(|remaining| *remaining == "0")
-                .and_then(|_| response.header("X-RateLimit-Reset"))
-                .map(|reset| format!(" (rate limited until unix {reset})"))
-                .unwrap_or_default();
-            AppError::Usage(format!(
-                "GitHub API returned {code} for {owner}/{repo}{limit}"
-            ))
-        }
-            ureq::Error::Transport(transport) => {
-                AppError::Tool(format!("GitHub request failed: {transport}"))
-            }
-        })?;
-    if !response.get_url().starts_with("https://")
-    {
-        return Err(AppError::Usage(
-            "GitHub response redirected away from HTTPS".to_string(),
-        ));
-    }
-    let text = response
-        .into_string()
-        .map_err(|err| AppError::Tool(format!("GitHub response could not be read: {err}")))?;
-    return serde_json::from_str(&text)
-        .map_err(|err| AppError::Tool(format!("GitHub response is not JSON: {err}")));
-}
-
 /// Fetch the latest GitHub release for `owner/repo`. HTTPS only; a status error
 /// is reported with the code so a missing repo or rate limit is diagnosable.
 pub(crate) fn fetch_github_release(
@@ -217,22 +175,6 @@ pub(crate) fn parse_github_releases(value: &serde_json::Value) -> Vec<GitHubRele
         .unwrap_or_default();
 }
 
-/// Whether prerelease GitHub versions may satisfy a release match.
-#[derive(Clone, Copy)]
-pub(crate) enum PrereleaseAllowance
-{
-    Allow,
-    StableOnly,
-}
-
-impl PrereleaseAllowance
-{
-    fn allows(self) -> bool
-    {
-        return matches!(self, PrereleaseAllowance::Allow);
-    }
-}
-
 /// Pick the newest release whose tag contains `tag_pattern` (case-insensitive).
 /// GitHub returns releases newest first, so the first match wins.
 pub(crate) fn select_github_release<'a>(
@@ -256,6 +198,22 @@ pub(crate) fn select_github_release<'a>(
             None => true,
         }
     });
+}
+
+/// Whether prerelease GitHub versions may satisfy a release match.
+#[derive(Clone, Copy)]
+pub(crate) enum PrereleaseAllowance
+{
+    Allow,
+    StableOnly,
+}
+
+impl PrereleaseAllowance
+{
+    fn allows(self) -> bool
+    {
+        return matches!(self, PrereleaseAllowance::Allow);
+    }
 }
 
 pub(crate) fn fetch_github_release_matching(
@@ -321,6 +279,22 @@ pub(crate) fn select_github_asset<'a>(
     return release.assets.first();
 }
 
+pub(crate) fn parse_nexus_mod_metadata(value: &serde_json::Value) -> NexusModMetadata
+{
+    return NexusModMetadata {
+        mod_id: value
+            .get("mod_id")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0),
+        name: string_field(value, "name"),
+        author: string_field(value, "author"),
+        version: string_field(value, "version"),
+        summary: string_field(value, "summary"),
+        description: string_field(value, "description"),
+        picture_url: string_field(value, "picture_url"),
+    };
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct NexusFile
 {
@@ -361,22 +335,6 @@ pub(crate) struct NexusModMetadata
     pub(crate) picture_url: Option<String>,
 }
 
-pub(crate) fn parse_nexus_mod_metadata(value: &serde_json::Value) -> NexusModMetadata
-{
-    return NexusModMetadata {
-        mod_id: value
-            .get("mod_id")
-            .and_then(serde_json::Value::as_u64)
-            .unwrap_or(0),
-        name: string_field(value, "name"),
-        author: string_field(value, "author"),
-        version: string_field(value, "version"),
-        summary: string_field(value, "summary"),
-        description: string_field(value, "description"),
-        picture_url: string_field(value, "picture_url"),
-    };
-}
-
 pub(crate) fn fetch_nexus_mod_metadata(
     domain: &str,
     mod_id: u64,
@@ -398,14 +356,6 @@ pub(crate) fn fetch_nexus_mod_metadata(
         &agent, &url, api_key,
     );
     return Ok(parse_nexus_mod_metadata(&nexus_get_json_value?));
-}
-
-fn string_field(value: &serde_json::Value, key: &str) -> Option<String>
-{
-    return value
-        .get(key)
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_string);
 }
 
 pub(crate) fn parse_nexus_mod(
@@ -450,4 +400,54 @@ pub(crate) fn parse_nexus_files(value: &serde_json::Value) -> Vec<NexusFile>
             })
         })
         .collect();
+}
+
+fn github_get_json(owner: &str, repo: &str, suffix: &str) -> Result<serde_json::Value, AppError>
+{
+    let url = format!("https://api.github.com/repos/{owner}/{repo}/{suffix}");
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(std::time::Duration::from_secs(GITHUB_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(GITHUB_TIMEOUT_SECS))
+        .user_agent("sa-mod-manager")
+        .https_only(true)
+        .build();
+    let response = agent
+        .get(&url)
+        .set("Accept", "application/vnd.github+json")
+        .call()
+        .map_err(|err| match err {
+            ureq::Error::Status(code, response) => {
+            let limit = response
+                .header("X-RateLimit-Remaining")
+                .filter(|remaining| *remaining == "0")
+                .and_then(|_| response.header("X-RateLimit-Reset"))
+                .map(|reset| format!(" (rate limited until unix {reset})"))
+                .unwrap_or_default();
+            AppError::Usage(format!(
+                "GitHub API returned {code} for {owner}/{repo}{limit}"
+            ))
+        }
+            ureq::Error::Transport(transport) => {
+                AppError::Tool(format!("GitHub request failed: {transport}"))
+            }
+        })?;
+    if !response.get_url().starts_with("https://")
+    {
+        return Err(AppError::Usage(
+            "GitHub response redirected away from HTTPS".to_string(),
+        ));
+    }
+    let text = response
+        .into_string()
+        .map_err(|err| AppError::Tool(format!("GitHub response could not be read: {err}")))?;
+    return serde_json::from_str(&text)
+        .map_err(|err| AppError::Tool(format!("GitHub response is not JSON: {err}")));
+}
+
+fn string_field(value: &serde_json::Value, key: &str) -> Option<String>
+{
+    return value
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
 }

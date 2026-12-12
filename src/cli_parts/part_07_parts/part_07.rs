@@ -174,36 +174,6 @@ struct EnvironmentPositional<'a>
     mode: &'a mut Option<String>,
 }
 
-/// Accept a positional argument for `environment`/`environment mode`.
-fn accept_environment_positional(
-    value: &str,
-    state: EnvironmentPositional<'_>,
-) -> Result<(), AppError>
-{
-    let EnvironmentPositional {
-        subcommand,
-        profile,
-        mode,
-    } = state;
-    if subcommand == "mode" && profile.is_some()
-    {
-        if mode.is_some()
-        {
-            return Err(usage_error(
-                "environment mode takes native, environment or vfs",
-            ));
-        }
-        *mode = Some(value.to_string());
-        return Ok(());
-    }
-    if profile.is_some()
-    {
-        return Err(usage_error("environment takes exactly one profile"));
-    }
-    *profile = Some(value.to_string());
-    return Ok(());
-}
-
 fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -372,6 +342,36 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             "unknown environment subcommand `{other}`; expected build, status, verify, launch, rebuild, refresh or delete"
         ))),
     };
+}
+
+/// Accept a positional argument for `environment`/`environment mode`.
+fn accept_environment_positional(
+    value: &str,
+    state: EnvironmentPositional<'_>,
+) -> Result<(), AppError>
+{
+    let EnvironmentPositional {
+        subcommand,
+        profile,
+        mode,
+    } = state;
+    if subcommand == "mode" && profile.is_some()
+    {
+        if mode.is_some()
+        {
+            return Err(usage_error(
+                "environment mode takes native, environment or vfs",
+            ));
+        }
+        *mode = Some(value.to_string());
+        return Ok(());
+    }
+    if profile.is_some()
+    {
+        return Err(usage_error("environment takes exactly one profile"));
+    }
+    *profile = Some(value.to_string());
+    return Ok(());
 }
 
 /// The fields every `environment` subcommand needs after argument parsing.

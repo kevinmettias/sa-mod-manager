@@ -14,42 +14,6 @@ pub(crate) struct ModloaderPrune
     pub(crate) reset_active_profile: bool,
 }
 
-/// The `samm_<name>` component a managed `[Profiles...]` section names.
-fn managed_section(line: &str) -> Option<&str>
-{
-    if !(line.starts_with('[') && line.ends_with(']'))
-    {
-        return None;
-    }
-    let inner = &line[1..line.len() - 1];
-    let mut parts = inner.split('.');
-    let root = parts.next()?;
-    let profile = parts.next()?;
-    if !root.eq_ignore_ascii_case("Profiles")
-        || !profile.to_ascii_lowercase().starts_with("samm_")
-    {
-        return None;
-    }
-    return Some(profile);
-}
-
-/// The profile a `Profile = samm_<name>` line activates.
-fn managed_active_profile(line: &str) -> Option<&str>
-{
-    let (key, value) = line.split_once('=')?;
-    if !key.trim().eq_ignore_ascii_case("Profile")
-    {
-        return None;
-    }
-    // ModLoader writes inline `; comments` after values.
-    let value = value.split(';').next().unwrap_or(value).trim();
-    if !value.to_ascii_lowercase().starts_with("samm_")
-    {
-        return None;
-    }
-    return Some(&value[MANAGED_PREFIX_BYTES..]);
-}
-
 pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<ModloaderPrune, AppError>
 {
     let mut result = ModloaderPrune::default();
@@ -109,6 +73,42 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
     rendered.push('\n');
     result.rendered = Some(rendered);
     return Ok(result);
+}
+
+/// The `samm_<name>` component a managed `[Profiles...]` section names.
+fn managed_section(line: &str) -> Option<&str>
+{
+    if !(line.starts_with('[') && line.ends_with(']'))
+    {
+        return None;
+    }
+    let inner = &line[1..line.len() - 1];
+    let mut parts = inner.split('.');
+    let root = parts.next()?;
+    let profile = parts.next()?;
+    if !root.eq_ignore_ascii_case("Profiles")
+        || !profile.to_ascii_lowercase().starts_with("samm_")
+    {
+        return None;
+    }
+    return Some(profile);
+}
+
+/// The profile a `Profile = samm_<name>` line activates.
+fn managed_active_profile(line: &str) -> Option<&str>
+{
+    let (key, value) = line.split_once('=')?;
+    if !key.trim().eq_ignore_ascii_case("Profile")
+    {
+        return None;
+    }
+    // ModLoader writes inline `; comments` after values.
+    let value = value.split(';').next().unwrap_or(value).trim();
+    if !value.to_ascii_lowercase().starts_with("samm_")
+    {
+        return None;
+    }
+    return Some(&value[MANAGED_PREFIX_BYTES..]);
 }
 
 #[cfg(test)]

@@ -119,142 +119,6 @@ fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-fn handle_asset_verify_command(arguments: Vec<String>) -> Result<(), AppError>
-{
-    let mut path: Option<PathBuf> = None;
-    let mut json = false;
-    for argument in arguments
-    {
-        match argument.as_str()
-        {
-            "--json" => json = true,
-            other if other.starts_with('-') =>
-            {
-                return Err(AppError::Usage(format!(
-                    "unexpected argument `{other}`"
-                )));
-            }
-            other =>
-            {
-                if path.is_some()
-                {
-                    return Err(usage_error("asset verify takes one IMG path"));
-                }
-                path = Some(PathBuf::from(other));
-            }
-        }
-    }
-    let path = path.ok_or_else(|| usage_error("asset verify needs an IMG path"))?;
-    let report = verify_img_archive(&path)?;
-    if json
-    {
-        print_json_report(&report)?;
-        if !report.valid
-        {
-            return Err(AppError::Usage(format!(
-                "IMG {} failed structural verification",
-                report.file
-            )));
-        }
-        return Ok(());
-    }
-    println!(
-        "IMG: {} ({} entries, {} bytes) — {}",
-        report.file,
-        report.entries,
-        report.file_bytes,
-        if report.valid { "valid" } else { "invalid" }
-    );
-    for item in &report.out_of_bounds
-    {
-        println!("  out of bounds: {item}");
-    }
-    for index in &report.empty_names
-    {
-        println!("  empty name: entry {index}");
-    }
-    for item in &report.duplicate_names
-    {
-        println!("  duplicate name: {item}");
-    }
-    for item in &report.overlaps
-    {
-        println!("  overlap: {item}");
-    }
-    for note in &report.notes
-    {
-        println!("  {note}");
-    }
-    if !report.valid
-    {
-        return Err(AppError::Usage(format!(
-            "IMG {} failed structural verification",
-            report.file
-        )));
-    }
-    return Ok(());
-}
-
-fn handle_asset_remove_command(arguments: Vec<String>) -> Result<(), AppError>
-{
-    let mut path: Option<PathBuf> = None;
-    let mut entry: Option<String> = None;
-    let mut output: Option<PathBuf> = None;
-    let mut json = false;
-    let mut iter = arguments.into_iter();
-    while let Some(argument) = iter.next()
-    {
-        match argument.as_str()
-        {
-            "--json" => json = true,
-            "--output" => {
-                let Some(value) = iter.next() else {
-                    return Err(usage_error("asset remove --output requires a path"));
-                };
-                output = Some(PathBuf::from(value));
-            }
-            other if other.starts_with('-') =>
-            {
-                return Err(AppError::Usage(format!(
-                    "unexpected argument `{other}`"
-                )));
-            }
-            other =>
-            {
-                if path.is_none()
-                {
-                    path = Some(PathBuf::from(other));
-                }
-                else if entry.is_none()
-                {
-                    entry = Some(other.to_string());
-                }
-                else
-                {
-                    return Err(usage_error(
-                        "asset remove takes an IMG path and one entry name",
-                    ));
-                }
-            }
-        }
-    }
-    let path = path.ok_or_else(|| usage_error("asset remove needs an IMG path"))?;
-    let entry = entry.ok_or_else(|| usage_error("asset remove needs an entry name"))?;
-    let output =
-        output.ok_or_else(|| usage_error("asset remove needs --output <new-file>"))?;
-    let report = remove_img_entry(&path, &entry, &output)?;
-    if json
-    {
-        print_json_report(&report)?;
-        return Ok(());
-    }
-    println!(
-        "removed {} into a derived archive: {} -> {} ({} entries remain)",
-        report.entry, report.source, report.output, report.entries
-    );
-    return Ok(());
-}
-
 fn handle_asset_extract_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
@@ -394,6 +258,142 @@ fn handle_asset_replace_command(arguments: Vec<String>) -> Result<(), AppError>
         report.payload_bytes,
         report.sectors,
         report.payload_sha256
+    );
+    return Ok(());
+}
+
+fn handle_asset_verify_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut json = false;
+    for argument in arguments
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_some()
+                {
+                    return Err(usage_error("asset verify takes one IMG path"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("asset verify needs an IMG path"))?;
+    let report = verify_img_archive(&path)?;
+    if json
+    {
+        print_json_report(&report)?;
+        if !report.valid
+        {
+            return Err(AppError::Usage(format!(
+                "IMG {} failed structural verification",
+                report.file
+            )));
+        }
+        return Ok(());
+    }
+    println!(
+        "IMG: {} ({} entries, {} bytes) — {}",
+        report.file,
+        report.entries,
+        report.file_bytes,
+        if report.valid { "valid" } else { "invalid" }
+    );
+    for item in &report.out_of_bounds
+    {
+        println!("  out of bounds: {item}");
+    }
+    for index in &report.empty_names
+    {
+        println!("  empty name: entry {index}");
+    }
+    for item in &report.duplicate_names
+    {
+        println!("  duplicate name: {item}");
+    }
+    for item in &report.overlaps
+    {
+        println!("  overlap: {item}");
+    }
+    for note in &report.notes
+    {
+        println!("  {note}");
+    }
+    if !report.valid
+    {
+        return Err(AppError::Usage(format!(
+            "IMG {} failed structural verification",
+            report.file
+        )));
+    }
+    return Ok(());
+}
+
+fn handle_asset_remove_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut entry: Option<String> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--output" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("asset remove --output requires a path"));
+                };
+                output = Some(PathBuf::from(value));
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_none()
+                {
+                    path = Some(PathBuf::from(other));
+                }
+                else if entry.is_none()
+                {
+                    entry = Some(other.to_string());
+                }
+                else
+                {
+                    return Err(usage_error(
+                        "asset remove takes an IMG path and one entry name",
+                    ));
+                }
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("asset remove needs an IMG path"))?;
+    let entry = entry.ok_or_else(|| usage_error("asset remove needs an entry name"))?;
+    let output =
+        output.ok_or_else(|| usage_error("asset remove needs --output <new-file>"))?;
+    let report = remove_img_entry(&path, &entry, &output)?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "removed {} into a derived archive: {} -> {} ({} entries remain)",
+        report.entry, report.source, report.output, report.entries
     );
     return Ok(());
 }

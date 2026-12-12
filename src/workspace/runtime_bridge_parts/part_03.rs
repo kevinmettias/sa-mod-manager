@@ -12,40 +12,6 @@ mod tests
     const THIRD_MONEY: i32 = 9_500;
     const THIRD_MISSIONS: u32 = 4;
 
-    fn fixture() -> PathBuf
-    {
-        static NEXT: std::sync::atomic::AtomicU64 =
-            std::sync::atomic::AtomicU64::new(0);
-        let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-runtime-bridge-{}-{}-{unique}",
-            std::process::id(),
-            unix_now()
-        ));
-        fs::create_dir_all(state_directory(&root).join("runtime")).fixture("runtime");
-        return root;
-    }
-
-    fn write_bridge(root: &Path, heartbeat_unix: u64, capabilities: &[&str])
-    {
-        let manifest = serde_json::json!({
-            "version": 1,
-            "adapter": "gta-sa",
-            "pid": std::process::id(),
-            "pid_start": process_start_ticks(std::process::id()),
-            "started_unix": unix_now(),
-            "heartbeat_unix": heartbeat_unix,
-            "capabilities": capabilities,
-            "profile": "p",
-            "save_roots": ["live"],
-        });
-        fs::write(
-            bridge_path(root),
-            serde_json::to_string_pretty(&manifest).fixture("manifest"),
-        )
-        .fixture("write bridge");
-    }
-
     #[test]
     fn refuses_a_stale_or_incapable_bridge()
     {
@@ -266,5 +232,39 @@ mod tests
             .expect_err("arbitrary path");
         assert!(format!("{error}").contains("not the request's staging directory"));
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn fixture() -> PathBuf
+    {
+        static NEXT: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-runtime-bridge-{}-{}-{unique}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(state_directory(&root).join("runtime")).fixture("runtime");
+        return root;
+    }
+
+    fn write_bridge(root: &Path, heartbeat_unix: u64, capabilities: &[&str])
+    {
+        let manifest = serde_json::json!({
+            "version": 1,
+            "adapter": "gta-sa",
+            "pid": std::process::id(),
+            "pid_start": process_start_ticks(std::process::id()),
+            "started_unix": unix_now(),
+            "heartbeat_unix": heartbeat_unix,
+            "capabilities": capabilities,
+            "profile": "p",
+            "save_roots": ["live"],
+        });
+        fs::write(
+            bridge_path(root),
+            serde_json::to_string_pretty(&manifest).fixture("manifest"),
+        )
+        .fixture("write bridge");
     }
 }

@@ -131,100 +131,6 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-/// Report emulator profiles and detected cores.
-fn print_emulator_status(game_root: &Path, json: OutputMode) -> Result<(), AppError>
-{
-    let profiles = read_emulator_profiles(&state_directory(game_root));
-    let detected = detect_emulators();
-    if json.is_json()
-    {
-        print_json_report(&serde_json::json!({
-            "profiles": profiles,
-            "detected": detected,
-        }))?;
-    }
-    else
-    {
-        if profiles.is_empty()
-        {
-            println!("emulator profiles: none registered");
-        }
-        for profile in profiles
-        {
-            println!(
-                "{}  core={} executable={}{}",
-                profile.id,
-                profile.core_id,
-                profile.executable,
-                if profile.passes_state() { " (passes {state})" } else { "" }
-            );
-        }
-        if detected.is_empty()
-        {
-            println!("detected emulators: none in common paths");
-        }
-        for candidate in detected
-        {
-            println!(
-                "detected: {} {} ({})",
-                candidate.core_id, candidate.executable, candidate.source
-            );
-        }
-    }
-    return Ok(());
-
-}
-
-/// Validate a state and launch its registered emulator.
-struct EmulatorLaunchOptions<'a>
-{
-    game_root: &'a Path,
-    json: bool,
-    state: Option<PathBuf>,
-    profile: Option<String>,
-    dry_run: bool,
-}
-
-fn launch_emulator_command(options: EmulatorLaunchOptions<'_>) -> Result<(), AppError>
-{
-    let game_root = options.game_root;
-    let json = options.json;
-    let state = options.state;
-    let profile = options.profile;
-    let dry_run = options.dry_run;
-    let state =
-        state.ok_or_else(|| usage_error("emulator launch needs a state path"))?;
-    let report =
-        launch_emulator_state(game_root, &state, profile.as_deref(), DryRun::from_dry_run(dry_run))?;
-    if json
-    {
-        print_json_report(&report)?;
-    }
-    else
-    {
-        println!("emulator: {}", report.executable);
-        println!("profile : {}", report.profile);
-        println!("core    : {}", report.core_id);
-        println!("state   : {}", report.state);
-        println!("sha256  : {}", report.state_sha256);
-        println!("state loaded: {}", report.state_loaded);
-        if let Some(pid) = report.pid
-        {
-            println!("pid     : {pid}");
-        }
-        if let Some(session) = report.session.as_deref()
-        {
-            println!("session : {session}");
-        }
-        for note in report.notes
-        {
-            println!("note: {note}");
-        }
-    }
-    return Ok(());
-
-}
-
 fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -340,6 +246,100 @@ fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
             )))
         }
     };
+}
+
+/// Validate a state and launch its registered emulator.
+struct EmulatorLaunchOptions<'a>
+{
+    game_root: &'a Path,
+    json: bool,
+    state: Option<PathBuf>,
+    profile: Option<String>,
+    dry_run: bool,
+}
+
+/// Report emulator profiles and detected cores.
+fn print_emulator_status(game_root: &Path, json: OutputMode) -> Result<(), AppError>
+{
+    let profiles = read_emulator_profiles(&state_directory(game_root));
+    let detected = detect_emulators();
+    if json.is_json()
+    {
+        print_json_report(&serde_json::json!({
+            "profiles": profiles,
+            "detected": detected,
+        }))?;
+    }
+    else
+    {
+        if profiles.is_empty()
+        {
+            println!("emulator profiles: none registered");
+        }
+        for profile in profiles
+        {
+            println!(
+                "{}  core={} executable={}{}",
+                profile.id,
+                profile.core_id,
+                profile.executable,
+                if profile.passes_state() { " (passes {state})" } else { "" }
+            );
+        }
+        if detected.is_empty()
+        {
+            println!("detected emulators: none in common paths");
+        }
+        for candidate in detected
+        {
+            println!(
+                "detected: {} {} ({})",
+                candidate.core_id, candidate.executable, candidate.source
+            );
+        }
+    }
+    return Ok(());
+
+}
+
+fn launch_emulator_command(options: EmulatorLaunchOptions<'_>) -> Result<(), AppError>
+{
+    let game_root = options.game_root;
+    let json = options.json;
+    let state = options.state;
+    let profile = options.profile;
+    let dry_run = options.dry_run;
+    let state =
+        state.ok_or_else(|| usage_error("emulator launch needs a state path"))?;
+    let report =
+        launch_emulator_state(game_root, &state, profile.as_deref(), DryRun::from_dry_run(dry_run))?;
+    if json
+    {
+        print_json_report(&report)?;
+    }
+    else
+    {
+        println!("emulator: {}", report.executable);
+        println!("profile : {}", report.profile);
+        println!("core    : {}", report.core_id);
+        println!("state   : {}", report.state);
+        println!("sha256  : {}", report.state_sha256);
+        println!("state loaded: {}", report.state_loaded);
+        if let Some(pid) = report.pid
+        {
+            println!("pid     : {pid}");
+        }
+        if let Some(session) = report.session.as_deref()
+        {
+            println!("session : {session}");
+        }
+        for note in report.notes
+        {
+            println!("note: {note}");
+        }
+    }
+    return Ok(());
+
 }
 
 /// Whether the Vortex listing includes site-extension archives.

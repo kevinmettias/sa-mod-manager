@@ -110,101 +110,6 @@ fn readme_multi_folder_instructions(
     return instructions;
 }
 
-/// Where one named source goes: a folder keeps its authored name under the
-/// destination root, a file goes to the destination root itself. A source that
-/// does not resolve aborts the whole sentence rather than applying a partial
-/// plan.
-fn multi_source_placement(
-    item: &MultiSource,
-    inherited: &MultiFolderTarget,
-    candidates: &[String],
-    document_folder: &str,
-) -> Option<(String, String)>
-{
-    return match item
-    {
-        MultiSource::Folder(name) =>
-        {
-            multi_folder_placement(name, inherited, candidates, document_folder)
-        }
-        MultiSource::File(path) => multi_file_placement(path, inherited),
-    };
-}
-
-fn multi_folder_placement(
-    name: &str,
-    inherited: &MultiFolderTarget,
-    candidates: &[String],
-    document_folder: &str,
-) -> Option<(String, String)>
-{
-    let words = name_words(&name.to_ascii_lowercase());
-    let source = listed_folder_source(&words, candidates, document_folder)?;
-    let target = multi_placement_target(inherited, name)?;
-    return Some((source, target));
-}
-
-fn multi_file_placement(path: &str, inherited: &MultiFolderTarget) -> Option<(String, String)>
-{
-    let target = multi_placement_target(inherited, ".")?;
-    return Some((path.to_string(), target));
-}
-
-fn multi_placement_target(inherited: &MultiFolderTarget, keep_name: &str) -> Option<String>
-{
-    return match inherited
-    {
-        MultiFolderTarget::Named(target) => Some(target.clone()),
-        MultiFolderTarget::KeepFolderName => Some(keep_name.to_string()),
-        MultiFolderTarget::Unknown => None,
-    };
-}
-
-fn push_named_folder(items: &mut Vec<MultiSource>, name: String)
-{
-    let duplicate = items.iter().any(|item| match item
-    {
-        MultiSource::Folder(existing) => existing.eq_ignore_ascii_case(&name),
-        MultiSource::File(_) => false,
-    });
-    if !duplicate
-    {
-        items.push(MultiSource::Folder(name));
-    }
-}
-
-fn push_named_file(items: &mut Vec<MultiSource>, path: String)
-{
-    let duplicate = items.iter().any(|item| match item
-    {
-        MultiSource::File(existing) => existing.eq_ignore_ascii_case(&path),
-        MultiSource::Folder(_) => false,
-    });
-    if !duplicate
-    {
-        items.push(MultiSource::File(path));
-    }
-}
-
-/// The package file a quoted name refers to: the full path or its file name
-/// matches, case-insensitively.
-fn package_file_for_name(entries: &[PackageEntry], name: &str) -> Option<String>
-{
-    let wanted = name_words(&name.to_ascii_lowercase());
-    let mut matches = entries
-        .iter()
-        .filter(|entry| !entry.is_dir)
-        .map(|entry| normalize_path(&entry.path))
-        .filter(|path| {
-            let full = name_words(&path.to_ascii_lowercase());
-            let file = name_words(file_name(&path.to_ascii_lowercase()));
-            return full == wanted || file == wanted;
-        })
-        .collect::<Vec<_>>();
-    matches.sort();
-    return matches.into_iter().next();
-}
-
 /// Add every folder path the package stores to the source candidates. A named
 /// folder can be a real source even when the detector makes no candidate for it
 /// (a menu's data folder is not installable content by itself).
@@ -225,6 +130,25 @@ fn push_package_folders(candidates: &mut Vec<String>, entries: &[PackageEntry])
         }
         candidates.push(parent.to_string());
     }
+}
+
+/// The package file a quoted name refers to: the full path or its file name
+/// matches, case-insensitively.
+fn package_file_for_name(entries: &[PackageEntry], name: &str) -> Option<String>
+{
+    let wanted = name_words(&name.to_ascii_lowercase());
+    let mut matches = entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .map(|entry| normalize_path(&entry.path))
+        .filter(|path| {
+            let full = name_words(&path.to_ascii_lowercase());
+            let file = name_words(file_name(&path.to_ascii_lowercase()));
+            return full == wanted || file == wanted;
+        })
+        .collect::<Vec<_>>();
+    matches.sort();
+    return matches.into_iter().next();
 }
 
 /// Package sources a cumulative install sentence names without quotes: a
@@ -296,6 +220,103 @@ fn multi_folder_target(line: &str, aliases: &[String], adapter: Option<GameAdapt
     return MultiFolderTarget::Unknown;
 }
 
+/// Where one named source goes: a folder keeps its authored name under the
+/// destination root, a file goes to the destination root itself. A source that
+/// does not resolve aborts the whole sentence rather than applying a partial
+/// plan.
+fn multi_source_placement(
+    item: &MultiSource,
+    inherited: &MultiFolderTarget,
+    candidates: &[String],
+    document_folder: &str,
+) -> Option<(String, String)>
+{
+    return match item
+    {
+        MultiSource::Folder(name) =>
+        {
+            multi_folder_placement(name, inherited, candidates, document_folder)
+        }
+        MultiSource::File(path) => multi_file_placement(path, inherited),
+    };
+}
+
+fn multi_folder_placement(
+    name: &str,
+    inherited: &MultiFolderTarget,
+    candidates: &[String],
+    document_folder: &str,
+) -> Option<(String, String)>
+{
+    let words = name_words(&name.to_ascii_lowercase());
+    let source = listed_folder_source(&words, candidates, document_folder)?;
+    let target = multi_placement_target(inherited, name)?;
+    return Some((source, target));
+}
+
+fn multi_file_placement(path: &str, inherited: &MultiFolderTarget) -> Option<(String, String)>
+{
+    let target = multi_placement_target(inherited, ".")?;
+    return Some((path.to_string(), target));
+}
+
+/// An instruction kept for human review: it names something the parser cannot
+/// place safely, so no source or destination is claimed.
+fn review_only_instruction(
+    context: &ReadmeInstructionContext<'_>,
+    reason: String,
+) -> ReadmeInstruction
+{
+    return readme_instruction(
+        context,
+        ReadmeInstructionDraft {
+            action: ReadmeAction::Copy,
+            source: None,
+            target: None,
+            confidence: ConfidenceScore {
+                value: crate::settings::readme_review_confidence(),
+                reasons: vec![reason],
+            },
+        },
+    );
+}
+
+fn multi_placement_target(inherited: &MultiFolderTarget, keep_name: &str) -> Option<String>
+{
+    return match inherited
+    {
+        MultiFolderTarget::Named(target) => Some(target.clone()),
+        MultiFolderTarget::KeepFolderName => Some(keep_name.to_string()),
+        MultiFolderTarget::Unknown => None,
+    };
+}
+
+fn push_named_folder(items: &mut Vec<MultiSource>, name: String)
+{
+    let duplicate = items.iter().any(|item| match item
+    {
+        MultiSource::Folder(existing) => existing.eq_ignore_ascii_case(&name),
+        MultiSource::File(_) => false,
+    });
+    if !duplicate
+    {
+        items.push(MultiSource::Folder(name));
+    }
+}
+
+fn push_named_file(items: &mut Vec<MultiSource>, path: String)
+{
+    let duplicate = items.iter().any(|item| match item
+    {
+        MultiSource::File(existing) => existing.eq_ignore_ascii_case(&path),
+        MultiSource::Folder(_) => false,
+    });
+    if !duplicate
+    {
+        items.push(MultiSource::File(path));
+    }
+}
+
 /// The package folder a listed asset name refers to, preferring the folder
 /// beside the readme and then the shallowest match.
 fn listed_folder_source(
@@ -325,25 +346,4 @@ fn listed_folder_source(
             .then_with(|| left_path.cmp(right_path))
     });
     return matches.into_iter().next().map(|(_, _, candidate)| candidate);
-}
-
-/// An instruction kept for human review: it names something the parser cannot
-/// place safely, so no source or destination is claimed.
-fn review_only_instruction(
-    context: &ReadmeInstructionContext<'_>,
-    reason: String,
-) -> ReadmeInstruction
-{
-    return readme_instruction(
-        context,
-        ReadmeInstructionDraft {
-            action: ReadmeAction::Copy,
-            source: None,
-            target: None,
-            confidence: ConfidenceScore {
-                value: crate::settings::readme_review_confidence(),
-                reasons: vec![reason],
-            },
-        },
-    );
 }

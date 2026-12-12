@@ -124,6 +124,16 @@ pub(crate) fn is_readme_name(name: &str) -> bool
         || lower.ends_with(".url");
 }
 
+/// Extensions whose files are read as text: the document formats the readme
+/// parser understands, plus plain-text notes.
+fn is_text_document_extension(extension: &str) -> bool
+{
+    return matches!(
+        extension,
+        "txt" | "text" | "md" | "markdown" | "rtf" | "html" | "htm" | "nfo" | "url"
+    );
+}
+
 /// Whether a file name is a text document the readme scanner can read. Used to
 /// probe documents whose names carry no readme keyword.
 pub(crate) fn is_text_document_name(name: &str) -> bool
@@ -159,16 +169,6 @@ fn is_legal_file_token(token: &str) -> bool
         || token == "lgpl"
         || token == "gpl"
         || token.starts_with("gplv");
-}
-
-/// Extensions whose files are read as text: the document formats the readme
-/// parser understands, plus plain-text notes.
-fn is_text_document_extension(extension: &str) -> bool
-{
-    return matches!(
-        extension,
-        "txt" | "text" | "md" | "markdown" | "rtf" | "html" | "htm" | "nfo" | "url"
-    );
 }
 
 /// A path that is an uninstall/revert artifact rather than install content.

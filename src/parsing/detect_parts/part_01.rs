@@ -51,6 +51,39 @@ pub(crate) fn detect_install_candidate(
     return Some(candidate);
 }
 
+/// A loader or proxy DLL shipped at the package root is the runtime layer, not
+/// mod content. Surfacing it as its own candidate (target strategy "game root"
+/// => bootstrap kind) keeps it out of ordinary materialization while still
+/// reporting that the package needs an explicit bootstrap step.
+fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    if detection.parts.len() != 1
+    {
+        return None;
+    }
+    let name = detection.parts[0];
+    if !crate::constants::loader_proxy_file_names().contains(&name)
+    {
+        return None;
+    }
+    let mut component_paths = BTreeSet::new();
+    component_paths.insert(Component::Asi);
+    let mut notes = BTreeSet::new();
+    notes.insert(
+        "Loader/proxy runtime file is part of the game runtime; install it only as an explicit bootstrap step"
+            .to_string(),
+    );
+    let metadata = CandidateMetadata { component_paths, notes };
+    return Some(install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root: detection.path,
+            target: "game root",
+        },
+        detection.size,
+        metadata,
+    ));
+}
+
 fn detect_modloader_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     // The ModLoader tree can sit under wrapper folders ("To copy to game
@@ -102,6 +135,23 @@ fn modloader_content_candidate(detection: &CandidateDetection) -> InstallCandida
     );
 }
 
+fn modloader_content_source_root(detection: &CandidateDetection) -> String
+{
+    if detection.original_parts.len() > 1
+    {
+        return format!(
+            "{}/{}",
+            detection.original_parts[0], detection.original_parts[1]
+        );
+    }
+    return detection
+        .original_parts
+        .first()
+        .copied()
+        .unwrap_or(detection.path)
+        .to_string();
+}
+
 fn nested_modloader_content_candidate(
     detection: &CandidateDetection,
     index: usize,
@@ -124,23 +174,6 @@ fn nested_modloader_content_candidate(
         detection.size,
         metadata,
     );
-}
-
-fn modloader_content_source_root(detection: &CandidateDetection) -> String
-{
-    if detection.original_parts.len() > 1
-    {
-        return format!(
-            "{}/{}",
-            detection.original_parts[0], detection.original_parts[1]
-        );
-    }
-    return detection
-        .original_parts
-        .first()
-        .copied()
-        .unwrap_or(detection.path)
-        .to_string();
 }
 
 fn modloader_runtime_candidate(detection: &CandidateDetection) -> InstallCandidate
@@ -330,39 +363,6 @@ fn detect_asi_candidate(detection: &CandidateDetection) -> Option<InstallCandida
         ));
     }
     return None;
-}
-
-/// A loader or proxy DLL shipped at the package root is the runtime layer, not
-/// mod content. Surfacing it as its own candidate (target strategy "game root"
-/// => bootstrap kind) keeps it out of ordinary materialization while still
-/// reporting that the package needs an explicit bootstrap step.
-fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
-{
-    if detection.parts.len() != 1
-    {
-        return None;
-    }
-    let name = detection.parts[0];
-    if !crate::constants::loader_proxy_file_names().contains(&name)
-    {
-        return None;
-    }
-    let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::Asi);
-    let mut notes = BTreeSet::new();
-    notes.insert(
-        "Loader/proxy runtime file is part of the game runtime; install it only as an explicit bootstrap step"
-            .to_string(),
-    );
-    let metadata = CandidateMetadata { component_paths, notes };
-    return Some(install_candidate_from_detection(
-        DetectedInstallTarget {
-            source_root: detection.path,
-            target: "game root",
-        },
-        detection.size,
-        metadata,
-    ));
 }
 
 /// ScriptHookDotNet scripts (`MyScript.net.dll`) load from the game's script

@@ -78,39 +78,6 @@ pub(crate) struct SaSaveInfo
     pub(crate) confidence: Vec<String>,
 }
 
-fn u32_at(bytes: &[u8], offset: usize) -> Option<u32>
-{
-    let slice = bytes.get(offset..offset + U32_BYTES)?;
-    let array = <[u8; U32_BYTES]>::try_from(slice).ok()?;
-    return Some(u32::from_le_bytes(array));
-}
-
-fn block_payload_offsets(bytes: &[u8]) -> Vec<usize>
-{
-    let mut offsets = Vec::new();
-    let mut index = 0usize;
-    while index + BLOCK_MARKER_BYTES <= bytes.len()
-    {
-        if &bytes[index..index + BLOCK_MARKER_BYTES] == BLOCK_MARKER
-        {
-            offsets.push(index + BLOCK_MARKER_BYTES);
-            index += BLOCK_MARKER_BYTES;
-        }
-        else
-        {
-            index += 1;
-        }
-    }
-    return offsets;
-}
-
-fn slot_from_name(path: &Path) -> Option<u8>
-{
-    let name = path.file_name()?.to_str()?;
-    let slot = name.strip_prefix("GTASAsf")?.strip_suffix(".b")?;
-    return slot.parse::<u8>().ok();
-}
-
 pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
 {
     let bytes = fs::read(path)
@@ -219,6 +186,78 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
     });
 }
 
+fn slot_from_name(path: &Path) -> Option<u8>
+{
+    let name = path.file_name()?.to_str()?;
+    let slot = name.strip_prefix("GTASAsf")?.strip_suffix(".b")?;
+    return slot.parse::<u8>().ok();
+}
+
+/// Open a save only if the untouched document re-serializes byte for byte and
+/// its checksum verifies. A save the editor cannot reproduce exactly is refused
+/// rather than edited with unknown consequences.
+pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError>
+{
+    let bytes = fs::read(path)
+        .with_context(|| format!("read save file {}", path.display()))?;
+    if bytes.len() != SA_SAVE_BYTES
+    {
+        return Err(AppError::Usage(format!(
+            "{} is {} bytes, not the {SA_SAVE_BYTES}-byte GTA SA save this editor supports",
+            path.display(),
+            bytes.len()
+        )));
+    }
+    let stored = u32_at(&bytes, SA_CHECKSUM_OFFSET).unwrap_or(u32::MAX);
+    if additive_checksum(&bytes) != stored
+    {
+        return Err(AppError::Usage(format!(
+            "{} has an invalid GTA SA checksum; refusing to edit it as a save",
+            path.display()
+        )));
+    }
+    let (name_offset, money_offset) = strict_edit_offsets(&bytes)
+        .with_context(|| format!("inspect save framing {}", path.display()))?;
+    let raw_name = &bytes[name_offset..name_offset + SA_NAME_BYTES];
+    let name_end = raw_name
+        .iter()
+        .position(|byte| *byte == 0)
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "{} has an unterminated save name; refusing an ambiguous field edit",
+                path.display()
+            ))
+        })?;
+    let name = std::str::from_utf8(&raw_name[..name_end])
+        .map_err(|err| {
+            AppError::Usage(format!(
+                "{} has a save name that is not UTF-8; refusing to rewrite it: {err}",
+                path.display()
+            ))
+        })?
+        .to_string();
+    let money = i64::from(u32_at(&bytes, money_offset).unwrap_or_default() as i32);
+    let mut round_trip = bytes.clone();
+    rewrite_checksum(&mut round_trip);
+    if round_trip != bytes
+    {
+        return Err(AppError::Usage(format!(
+            "{} does not round-trip through the editor; refusing to derive from it",
+            path.display()
+        )));
+    }
+    let original_sha256 = sha256_file(path)?;
+    return Ok(SaSaveDocument {
+        source: path.to_path_buf(),
+        original_sha256,
+        original_name: name,
+        original_money: money,
+        bytes,
+        name_offset,
+        money_offset,
+    });
+}
+
 /// Validate the framing around the two fields the editor may change. The
 /// checksum proves integrity, not that a field offset was inferred from the
 /// right block: block 0 has a fixed size, so block 1's marker can be checked at
@@ -285,6 +324,12 @@ fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppError>
     return Ok((name_offset, money_block + U32_BYTES));
 }
 
+fn rewrite_checksum(bytes: &mut [u8])
+{
+    let sum = additive_checksum(bytes);
+    bytes[SA_CHECKSUM_OFFSET..SA_CHECKSUM_OFFSET + U32_BYTES].copy_from_slice(&sum.to_le_bytes());
+}
+
 /// A checksum-valid GTA SA save opened for bounded semantic edits. The bytes
 /// are held in memory; the source file is never written.
 #[derive(Clone, Debug)]
@@ -310,80 +355,35 @@ pub(crate) struct SaSaveEditReport
     pub(crate) changes: Vec<String>,
 }
 
+fn u32_at(bytes: &[u8], offset: usize) -> Option<u32>
+{
+    let slice = bytes.get(offset..offset + U32_BYTES)?;
+    let array = <[u8; U32_BYTES]>::try_from(slice).ok()?;
+    return Some(u32::from_le_bytes(array));
+}
+
+fn block_payload_offsets(bytes: &[u8]) -> Vec<usize>
+{
+    let mut offsets = Vec::new();
+    let mut index = 0usize;
+    while index + BLOCK_MARKER_BYTES <= bytes.len()
+    {
+        if &bytes[index..index + BLOCK_MARKER_BYTES] == BLOCK_MARKER
+        {
+            offsets.push(index + BLOCK_MARKER_BYTES);
+            index += BLOCK_MARKER_BYTES;
+        }
+        else
+        {
+            index += 1;
+        }
+    }
+    return offsets;
+}
+
 fn additive_checksum(bytes: &[u8]) -> u32
 {
     return bytes[..SA_CHECKSUM_OFFSET]
         .iter()
         .fold(0u32, |sum, byte| sum.wrapping_add(u32::from(*byte)));
-}
-
-fn rewrite_checksum(bytes: &mut [u8])
-{
-    let sum = additive_checksum(bytes);
-    bytes[SA_CHECKSUM_OFFSET..SA_CHECKSUM_OFFSET + U32_BYTES].copy_from_slice(&sum.to_le_bytes());
-}
-
-/// Open a save only if the untouched document re-serializes byte for byte and
-/// its checksum verifies. A save the editor cannot reproduce exactly is refused
-/// rather than edited with unknown consequences.
-pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError>
-{
-    let bytes = fs::read(path)
-        .with_context(|| format!("read save file {}", path.display()))?;
-    if bytes.len() != SA_SAVE_BYTES
-    {
-        return Err(AppError::Usage(format!(
-            "{} is {} bytes, not the {SA_SAVE_BYTES}-byte GTA SA save this editor supports",
-            path.display(),
-            bytes.len()
-        )));
-    }
-    let stored = u32_at(&bytes, SA_CHECKSUM_OFFSET).unwrap_or(u32::MAX);
-    if additive_checksum(&bytes) != stored
-    {
-        return Err(AppError::Usage(format!(
-            "{} has an invalid GTA SA checksum; refusing to edit it as a save",
-            path.display()
-        )));
-    }
-    let (name_offset, money_offset) = strict_edit_offsets(&bytes)
-        .with_context(|| format!("inspect save framing {}", path.display()))?;
-    let raw_name = &bytes[name_offset..name_offset + SA_NAME_BYTES];
-    let name_end = raw_name
-        .iter()
-        .position(|byte| *byte == 0)
-        .ok_or_else(|| {
-            AppError::Usage(format!(
-                "{} has an unterminated save name; refusing an ambiguous field edit",
-                path.display()
-            ))
-        })?;
-    let name = std::str::from_utf8(&raw_name[..name_end])
-        .map_err(|err| {
-            AppError::Usage(format!(
-                "{} has a save name that is not UTF-8; refusing to rewrite it: {err}",
-                path.display()
-            ))
-        })?
-        .to_string();
-    let money = i64::from(u32_at(&bytes, money_offset).unwrap_or_default() as i32);
-    let mut round_trip = bytes.clone();
-    rewrite_checksum(&mut round_trip);
-    if round_trip != bytes
-    {
-        return Err(AppError::Usage(format!(
-            "{} does not round-trip through the editor; refusing to derive from it",
-            path.display()
-        )));
-    }
-    let original_sha256 = sha256_file(path)?;
-    return Ok(SaSaveDocument {
-        source: path.to_path_buf(),
-        original_sha256,
-        original_name: name,
-        original_money: money,
-        bytes,
-        name_offset,
-        money_offset,
-    });
 }

@@ -114,6 +114,83 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
 
 const CROSS_KIND_ROWS_SHOWN: usize = 20;
 
+fn print_satisfy_report(report: &DeclaredSatisfyReport, json: OutputMode) -> Result<(), AppError>
+{
+    if json.is_json()
+    {
+        let text = serde_json::to_string_pretty(report)
+            .map_err(|err| AppError::Tool(format!("serialize declared dependencies: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "profile `{}`: {} declared requirement(s); {} provider(s) enabled, {} missing, {} version-mismatched, {} held back by a declared conflict",
+        report.profile,
+        report.requirements,
+        report.enabled.len(),
+        report.missing.len(),
+        report.refused.len(),
+        report.conflicting.len()
+    );
+    for enabled in &report.enabled
+    {
+        println!(
+            "  enabled `{}` for {} -> {}",
+            enabled.provider, enabled.dependent, enabled.dependency
+        );
+    }
+    for requirement in &report.missing
+    {
+        print_declared_line(requirement);
+    }
+    for requirement in &report.refused
+    {
+        print_declared_line(requirement);
+    }
+    for requirement in &report.conflicting
+    {
+        print_declared_line(requirement);
+    }
+    return Ok(());
+}
+
+fn print_declared_requirements(
+    profile: &str,
+    requirements: &[DeclaredRequirement],
+    json: OutputMode,
+) -> Result<(), AppError>
+{
+    if json.is_json()
+    {
+        let text = serde_json::to_string_pretty(requirements)
+            .map_err(|err| AppError::Tool(format!("serialize declared dependencies: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if requirements.is_empty()
+    {
+        println!("profile `{profile}`: no package-declared dependencies");
+        return Ok(());
+    }
+    println!("declared dependencies for profile `{profile}`:");
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for requirement in requirements
+    {
+        *counts.entry(requirement.status.as_str()).or_default() += 1;
+        print_declared_line(requirement);
+    }
+    let summary: Vec<String> = counts
+        .iter()
+        .map(|(status, count)| format!("{count} {status}"))
+        .collect();
+    println!(
+        "{} requirement(s): {}",
+        requirements.len(),
+        summary.join(", ")
+    );
+    return Ok(());
+}
+
 /// Per-mod wins and losses across the profile's conflicting files, ordered by
 /// who loses most, then the winner/loser pairs those losses come from.
 fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
@@ -229,116 +306,6 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
     }
 }
 
-fn print_declared_requirements(
-    profile: &str,
-    requirements: &[DeclaredRequirement],
-    json: OutputMode,
-) -> Result<(), AppError>
-{
-    if json.is_json()
-    {
-        let text = serde_json::to_string_pretty(requirements)
-            .map_err(|err| AppError::Tool(format!("serialize declared dependencies: {err}")))?;
-        println!("{text}");
-        return Ok(());
-    }
-    if requirements.is_empty()
-    {
-        println!("profile `{profile}`: no package-declared dependencies");
-        return Ok(());
-    }
-    println!("declared dependencies for profile `{profile}`:");
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for requirement in requirements
-    {
-        *counts.entry(requirement.status.as_str()).or_default() += 1;
-        print_declared_line(requirement);
-    }
-    let summary: Vec<String> = counts
-        .iter()
-        .map(|(status, count)| format!("{count} {status}"))
-        .collect();
-    println!(
-        "{} requirement(s): {}",
-        requirements.len(),
-        summary.join(", ")
-    );
-    return Ok(());
-}
-
-fn print_satisfy_report(report: &DeclaredSatisfyReport, json: OutputMode) -> Result<(), AppError>
-{
-    if json.is_json()
-    {
-        let text = serde_json::to_string_pretty(report)
-            .map_err(|err| AppError::Tool(format!("serialize declared dependencies: {err}")))?;
-        println!("{text}");
-        return Ok(());
-    }
-    println!(
-        "profile `{}`: {} declared requirement(s); {} provider(s) enabled, {} missing, {} version-mismatched, {} held back by a declared conflict",
-        report.profile,
-        report.requirements,
-        report.enabled.len(),
-        report.missing.len(),
-        report.refused.len(),
-        report.conflicting.len()
-    );
-    for enabled in &report.enabled
-    {
-        println!(
-            "  enabled `{}` for {} -> {}",
-            enabled.provider, enabled.dependent, enabled.dependency
-        );
-    }
-    for requirement in &report.missing
-    {
-        print_declared_line(requirement);
-    }
-    for requirement in &report.refused
-    {
-        print_declared_line(requirement);
-    }
-    for requirement in &report.conflicting
-    {
-        print_declared_line(requirement);
-    }
-    return Ok(());
-}
-
-fn print_declared_line(requirement: &DeclaredRequirement)
-{
-    let version = requirement
-        .version
-        .as_deref()
-        .map(|version| format!(" {version}"))
-        .unwrap_or_default();
-    let provider = requirement
-        .provider
-        .as_deref()
-        .map(|provider| {
-            format!(
-                "; provider `{provider}`{}",
-                if requirement.provider_enabled {
-                    ""
-                } else {
-                    " (disabled)"
-                }
-            )
-        })
-        .unwrap_or_default();
-    println!(
-        "  [{}] {} {} `{}{}`{} ({})",
-        requirement.status,
-        requirement.dependent,
-        requirement.kind,
-        requirement.dependency,
-        version,
-        provider,
-        requirement.evidence
-    );
-}
-
 fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut confirmed = false;
@@ -393,4 +360,37 @@ fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppError>
     })?;
     println!("downloaded: {}", path.display());
     return Ok(());
+}
+
+fn print_declared_line(requirement: &DeclaredRequirement)
+{
+    let version = requirement
+        .version
+        .as_deref()
+        .map(|version| format!(" {version}"))
+        .unwrap_or_default();
+    let provider = requirement
+        .provider
+        .as_deref()
+        .map(|provider| {
+            format!(
+                "; provider `{provider}`{}",
+                if requirement.provider_enabled {
+                    ""
+                } else {
+                    " (disabled)"
+                }
+            )
+        })
+        .unwrap_or_default();
+    println!(
+        "  [{}] {} {} `{}{}`{} ({})",
+        requirement.status,
+        requirement.dependent,
+        requirement.kind,
+        requirement.dependency,
+        version,
+        provider,
+        requirement.evidence
+    );
 }

@@ -154,6 +154,95 @@ fn parse_oiv_assembly(text: &str) -> OivAssembly
     };
 }
 
+fn oiv_nodes(text: &str) -> Vec<OivNode>
+{
+    let mut nodes = Vec::new();
+    let mut position = 0;
+    while position < text.len()
+    {
+        let Some(offset) = text[position..].find('<') else
+        {
+            push_oiv_text(&mut nodes, &text[position..]);
+            break;
+        };
+        let tag_start = position + offset;
+        push_oiv_text(&mut nodes, &text[position..tag_start]);
+        let rest = &text[tag_start..];
+        if let Some(skipped) = oiv_skipped_length(rest)
+        {
+            position = tag_start + skipped;
+            continue;
+        }
+        let Some(end) = rest.find('>') else
+        {
+            break;
+        };
+        nodes.push(OivNode::Tag(parse_oiv_tag(&rest[1..end])));
+        position = tag_start + end + 1;
+    }
+    return nodes;
+}
+
+fn push_oiv_text(nodes: &mut Vec<OivNode>, text: &str)
+{
+    let trimmed = text.trim();
+    if !trimmed.is_empty()
+    {
+        nodes.push(OivNode::Text(xml_unescape(trimmed)));
+    }
+}
+
+/// Length of a construct that is not an element (comment, CDATA, processing
+/// instruction or doctype), or `None` when the text starts with a real tag.
+fn oiv_skipped_length(rest: &str) -> Option<usize>
+{
+    if rest.starts_with("<!--")
+    {
+        return rest.find("-->").map(|end| end + MARKUP_TERMINATOR_BYTES);
+    }
+    if rest.starts_with("<![CDATA[")
+    {
+        return rest.find("]]>").map(|end| end + MARKUP_TERMINATOR_BYTES);
+    }
+    if rest.starts_with("<?")
+    {
+        return rest.find("?>").map(|end| end + PI_TERMINATOR_BYTES);
+    }
+    if rest.starts_with("<!")
+    {
+        return rest.find('>').map(|end| end + 1);
+    }
+    return None;
+}
+
+fn parse_oiv_tag(body: &str) -> OivTag
+{
+    let trimmed = body.trim();
+    if let Some(name) = trimmed.strip_prefix('/')
+    {
+        return OivTag {
+            name: name.trim().to_string(),
+            attributes: String::new(),
+            closing: true,
+            self_closing: false,
+        };
+    }
+    let (body, self_closing) = match trimmed.strip_suffix('/')
+    {
+        Some(stripped) => (stripped.trim_end(), true),
+        None => (trimmed, false),
+    };
+    let name_end = body
+        .find(|character: char| character.is_whitespace())
+        .unwrap_or(body.len());
+    return OivTag {
+        name: body[..name_end].to_string(),
+        attributes: body[name_end..].to_string(),
+        closing: false,
+        self_closing,
+    };
+}
+
 fn apply_oiv_tag(state: &mut OivAssemblyState, tag: &OivTag)
 {
     match (tag.name.as_str(), tag.closing)
@@ -193,6 +282,36 @@ fn apply_oiv_tag(state: &mut OivAssemblyState, tag: &OivTag)
     }
 }
 
+fn oiv_attribute(attributes: &str, wanted: &str) -> Option<String>
+{
+    let pattern = format!("{wanted}=");
+    let mut rest = attributes;
+    while let Some(position) = rest.find(&pattern)
+    {
+        let boundary = position == 0
+            || rest[..position]
+                .chars()
+                .next_back()
+                .map(|character| character.is_whitespace())
+                .unwrap_or(false);
+        if boundary
+        {
+            let after = rest[position + pattern.len()..].trim_start();
+            let quote = after.chars().next();
+            let quoted = quote.filter(|quote| *quote == '"' || *quote == '\'');
+            if let Some(quote) = quoted
+            {
+                let inner = &after[1..];
+                return inner
+                    .find(quote)
+                    .map(|end| xml_unescape(&inner[..end]));
+            }
+        }
+        rest = &rest[position + pattern.len()..];
+    }
+    return None;
+}
+
 fn apply_oiv_text(state: &mut OivAssemblyState, value: &str)
 {
     let value = value.trim();
@@ -230,154 +349,6 @@ fn apply_oiv_text(state: &mut OivAssemblyState, value: &str)
     }
 }
 
-fn normalize_oiv_path(value: &str) -> String
-{
-    let normalized = value.replace(OIV_PATH_SEPARATOR, "/");
-    return normalized.trim_start_matches('/').to_string();
-}
-
-fn oiv_nodes(text: &str) -> Vec<OivNode>
-{
-    let mut nodes = Vec::new();
-    let mut position = 0;
-    while position < text.len()
-    {
-        let Some(offset) = text[position..].find('<') else
-        {
-            push_oiv_text(&mut nodes, &text[position..]);
-            break;
-        };
-        let tag_start = position + offset;
-        push_oiv_text(&mut nodes, &text[position..tag_start]);
-        let rest = &text[tag_start..];
-        if let Some(skipped) = oiv_skipped_length(rest)
-        {
-            position = tag_start + skipped;
-            continue;
-        }
-        let Some(end) = rest.find('>') else
-        {
-            break;
-        };
-        nodes.push(OivNode::Tag(parse_oiv_tag(&rest[1..end])));
-        position = tag_start + end + 1;
-    }
-    return nodes;
-}
-
-/// Length of a construct that is not an element (comment, CDATA, processing
-/// instruction or doctype), or `None` when the text starts with a real tag.
-fn oiv_skipped_length(rest: &str) -> Option<usize>
-{
-    if rest.starts_with("<!--")
-    {
-        return rest.find("-->").map(|end| end + MARKUP_TERMINATOR_BYTES);
-    }
-    if rest.starts_with("<![CDATA[")
-    {
-        return rest.find("]]>").map(|end| end + MARKUP_TERMINATOR_BYTES);
-    }
-    if rest.starts_with("<?")
-    {
-        return rest.find("?>").map(|end| end + PI_TERMINATOR_BYTES);
-    }
-    if rest.starts_with("<!")
-    {
-        return rest.find('>').map(|end| end + 1);
-    }
-    return None;
-}
-
-fn push_oiv_text(nodes: &mut Vec<OivNode>, text: &str)
-{
-    let trimmed = text.trim();
-    if !trimmed.is_empty()
-    {
-        nodes.push(OivNode::Text(xml_unescape(trimmed)));
-    }
-}
-
-fn parse_oiv_tag(body: &str) -> OivTag
-{
-    let trimmed = body.trim();
-    if let Some(name) = trimmed.strip_prefix('/')
-    {
-        return OivTag {
-            name: name.trim().to_string(),
-            attributes: String::new(),
-            closing: true,
-            self_closing: false,
-        };
-    }
-    let (body, self_closing) = match trimmed.strip_suffix('/')
-    {
-        Some(stripped) => (stripped.trim_end(), true),
-        None => (trimmed, false),
-    };
-    let name_end = body
-        .find(|character: char| character.is_whitespace())
-        .unwrap_or(body.len());
-    return OivTag {
-        name: body[..name_end].to_string(),
-        attributes: body[name_end..].to_string(),
-        closing: false,
-        self_closing,
-    };
-}
-
-fn oiv_attribute(attributes: &str, wanted: &str) -> Option<String>
-{
-    let pattern = format!("{wanted}=");
-    let mut rest = attributes;
-    while let Some(position) = rest.find(&pattern)
-    {
-        let boundary = position == 0
-            || rest[..position]
-                .chars()
-                .next_back()
-                .map(|character| character.is_whitespace())
-                .unwrap_or(false);
-        if boundary
-        {
-            let after = rest[position + pattern.len()..].trim_start();
-            let quote = after.chars().next();
-            let quoted = quote.filter(|quote| *quote == '"' || *quote == '\'');
-            if let Some(quote) = quoted
-            {
-                let inner = &after[1..];
-                return inner
-                    .find(quote)
-                    .map(|end| xml_unescape(&inner[..end]));
-            }
-        }
-        rest = &rest[position + pattern.len()..];
-    }
-    return None;
-}
-
-/// Generate an OpenIV `.oiv` package scaffold from an imported mod's source.
-/// This writes files and `assembly.xml` only; it never touches the game or an
-/// RPF. The user reviews/applies it in OpenIV.
-pub(crate) struct OivExportRequest<'a>
-{
-    pub(crate) game_root: &'a Path,
-    pub(crate) mod_id: &'a str,
-    pub(crate) archive: &'a str,
-    pub(crate) destination: &'a str,
-    pub(crate) source_subdir: Option<&'a str>,
-    pub(crate) output: Option<&'a Path>,
-    /// Extra extensions or file names to include beyond the content defaults.
-    pub(crate) includes: &'a [String],
-    pub(crate) all_files: bool,
-}
-
-/// Content extensions packaged by default. Readmes, URLs and images are not
-/// RPF payloads and only bloat the scaffold; `--all-files` overrides this.
-const DEFAULT_OIV_EXTENSIONS: [&str; 22] = [
-    "asi", "dll", "wdr", "wdd", "wtd", "wft", "dff", "txd", "col", "ide", "ipl",
-    "dat", "tbl", "xtbl", "gxt", "lua", "cs", "sco", "ini", "xml", "json", "wpl",
-];
-
 pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppError>
 {
     let source_root = mod_source_root(request.game_root, request.mod_id)?;
@@ -408,6 +379,35 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
         includes: request.includes,
         all_files: request.all_files,
     });
+}
+
+/// Generate an OpenIV `.oiv` package scaffold from an imported mod's source.
+/// This writes files and `assembly.xml` only; it never touches the game or an
+/// RPF. The user reviews/applies it in OpenIV.
+pub(crate) struct OivExportRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) mod_id: &'a str,
+    pub(crate) archive: &'a str,
+    pub(crate) destination: &'a str,
+    pub(crate) source_subdir: Option<&'a str>,
+    pub(crate) output: Option<&'a Path>,
+    /// Extra extensions or file names to include beyond the content defaults.
+    pub(crate) includes: &'a [String],
+    pub(crate) all_files: bool,
+}
+
+/// Content extensions packaged by default. Readmes, URLs and images are not
+/// RPF payloads and only bloat the scaffold; `--all-files` overrides this.
+const DEFAULT_OIV_EXTENSIONS: [&str; 22] = [
+    "asi", "dll", "wdr", "wdd", "wtd", "wft", "dff", "txd", "col", "ide", "ipl",
+    "dat", "tbl", "xtbl", "gxt", "lua", "cs", "sco", "ini", "xml", "json", "wpl",
+];
+
+fn normalize_oiv_path(value: &str) -> String
+{
+    let normalized = value.replace(OIV_PATH_SEPARATOR, "/");
+    return normalized.trim_start_matches('/').to_string();
 }
 
 /// Core builder, kept independent of manager state so it can be tested against

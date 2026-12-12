@@ -82,11 +82,6 @@ pub(crate) struct EmulatorLaunchReport
     pub(crate) notes: Vec<String>,
 }
 
-fn emulator_store_path(state_root: &Path) -> PathBuf
-{
-    return state_root.join("emulators.json");
-}
-
 pub(crate) fn read_emulator_profiles(state_root: &Path) -> Vec<EmulatorProfile>
 {
     let Ok(text) = read_capped(&emulator_store_path(state_root), MAX_CONTROL_FILE_BYTES)
@@ -363,4 +358,9 @@ pub(crate) fn launch_emulator_state(
     )?;
     report.session = Some(path.display().to_string());
     return Ok(report);
+}
+
+fn emulator_store_path(state_root: &Path) -> PathBuf
+{
+    return state_root.join("emulators.json");
 }

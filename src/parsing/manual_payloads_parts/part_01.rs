@@ -114,21 +114,6 @@ pub(crate) fn collect_manual_payloads(
     return payloads;
 }
 
-/// The longest detected option folder containing this path, if any.
-fn option_group_for(path: &str, option_groups: &[String]) -> Option<String>
-{
-    let lower = path.to_ascii_lowercase();
-    return option_groups
-        .iter()
-        .map(|option| normalize_path(option))
-        .filter(|option| {
-            let option = option.to_ascii_lowercase();
-            !option.is_empty()
-                && (lower == option || lower.starts_with(&(option.clone() + "/")))
-        })
-        .max_by_key(|option| option.len());
-}
-
 /// GTA V add-on content ships as `<folder>/dlc.rpf`; installing it means
 /// copying the folder into the dlcpacks tree (or inserting the archive) and
 /// registering the folder in `dlclist.xml`, which lives inside an archive the
@@ -262,6 +247,27 @@ fn is_non_installable_name(name: &str) -> bool
         || is_package_artifact_name(name);
 }
 
+fn is_documentation_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    if is_readme_name(&lower)
+    {
+        return true;
+    }
+    if matches!(lower.as_str(), "docs" | "documentation" | "licenses" | "license")
+    {
+        return true;
+    }
+    let Some((_, extension)) = lower.rsplit_once('.') else {
+        return false;
+    };
+    return matches!(
+        extension,
+        "txt" | "md" | "html" | "htm" | "url" | "lnk" | "pdf" | "doc" | "docx" | "rtf" | "jpg"
+            | "jpeg" | "nfo"
+    );
+}
+
 /// Screenshots, debug symbols, build projects and helper scripts are artifacts
 /// of the package, not game content; they have no install destination and no
 /// manual placement value.
@@ -303,27 +309,6 @@ fn is_optional_folder_name(folder: &str) -> bool
 {
     let lower = folder.to_ascii_lowercase();
     return lower.contains("option") || is_conditional_folder_name(&lower);
-}
-
-fn is_documentation_name(name: &str) -> bool
-{
-    let lower = name.to_ascii_lowercase();
-    if is_readme_name(&lower)
-    {
-        return true;
-    }
-    if matches!(lower.as_str(), "docs" | "documentation" | "licenses" | "license")
-    {
-        return true;
-    }
-    let Some((_, extension)) = lower.rsplit_once('.') else {
-        return false;
-    };
-    return matches!(
-        extension,
-        "txt" | "md" | "html" | "htm" | "url" | "lnk" | "pdf" | "doc" | "docx" | "rtf" | "jpg"
-            | "jpeg" | "nfo"
-    );
 }
 
 /// Package files that neither a plan operation nor a manual payload covers.
@@ -398,12 +383,6 @@ fn source_accounts_path(source: &str, path: &str) -> bool
     return path.starts_with(&format!("{source}/"));
 }
 
-struct ManualRule
-{
-    tool: String,
-    reason: String,
-}
-
 fn manual_rule_for(adapter: &GameAdapterId, path_lower: &str) -> ManualRule
 {
     if let Some((_, extension)) = path_lower.rsplit_once('.')
@@ -418,4 +397,25 @@ fn manual_rule_for(adapter: &GameAdapterId, path_lower: &str) -> ManualRule
         reason: "the plan does not install this file; follow the mod's instructions or place it manually"
             .to_string(),
     };
+}
+
+struct ManualRule
+{
+    tool: String,
+    reason: String,
+}
+
+/// The longest detected option folder containing this path, if any.
+fn option_group_for(path: &str, option_groups: &[String]) -> Option<String>
+{
+    let lower = path.to_ascii_lowercase();
+    return option_groups
+        .iter()
+        .map(|option| normalize_path(option))
+        .filter(|option| {
+            let option = option.to_ascii_lowercase();
+            !option.is_empty()
+                && (lower == option || lower.starts_with(&(option.clone() + "/")))
+        })
+        .max_by_key(|option| option.len());
 }

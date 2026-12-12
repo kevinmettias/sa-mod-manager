@@ -9,51 +9,6 @@ struct SaveRestoreCommandOptions<'a>
     force: bool,
 }
 
-fn restore_saves_command(options: SaveRestoreCommandOptions<'_>) -> Result<(), AppError>
-{
-    let game_root = options.game_root;
-    let policy = options.policy;
-    let positional = options.positional;
-    let yes = options.yes;
-    let force = options.force;
-    let selector = positional.get(1).ok_or_else(|| {
-        usage_error("saves restore needs a snapshot id or directory")
-    })?;
-    if !yes
-    {
-        return Err(usage_error(
-            "saves restore overwrites live saves; re-run with --yes (and --force if newer)",
-        ));
-    }
-    let _lock = acquire_run_lock(game_root)?;
-    let result = restore_save_snapshot(game_root, policy, selector, ForceMode::from_force(force))?;
-    println!("restored snapshot: {}", result.snapshot);
-    println!("files restored   : {}", result.restored);
-    if let Some(safety) = &result.safety_snapshot
-    {
-        println!("pre-restore copy : {safety}");
-    }
-    return Ok(());
-}
-
-/// Print the resolved save policy for the active profile.
-fn print_saves_policy(profile: &str, policy: &ResolvedSavePolicy) -> Result<(), AppError>
-{
-    println!("profile: {profile}");
-    println!("mode: {}", policy.mode.label());
-    println!(
-        "save root: {}",
-        policy
-            .save_root
-            .as_ref()
-            .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "(not found)".to_string())
-    );
-    println!("backup dir: {}", policy.backup_dir.display());
-    println!("retention: {}", policy.retention);
-    return Ok(());
-}
-
 fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     // Save sets and managed sessions have their own flag grammar; dispatch them
@@ -197,88 +152,54 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
     };
 }
 
+fn restore_saves_command(options: SaveRestoreCommandOptions<'_>) -> Result<(), AppError>
+{
+    let game_root = options.game_root;
+    let policy = options.policy;
+    let positional = options.positional;
+    let yes = options.yes;
+    let force = options.force;
+    let selector = positional.get(1).ok_or_else(|| {
+        usage_error("saves restore needs a snapshot id or directory")
+    })?;
+    if !yes
+    {
+        return Err(usage_error(
+            "saves restore overwrites live saves; re-run with --yes (and --force if newer)",
+        ));
+    }
+    let _lock = acquire_run_lock(game_root)?;
+    let result = restore_save_snapshot(game_root, policy, selector, ForceMode::from_force(force))?;
+    println!("restored snapshot: {}", result.snapshot);
+    println!("files restored   : {}", result.restored);
+    if let Some(safety) = &result.safety_snapshot
+    {
+        println!("pre-restore copy : {safety}");
+    }
+    return Ok(());
+}
+
+/// Print the resolved save policy for the active profile.
+fn print_saves_policy(profile: &str, policy: &ResolvedSavePolicy) -> Result<(), AppError>
+{
+    println!("profile: {profile}");
+    println!("mode: {}", policy.mode.label());
+    println!(
+        "save root: {}",
+        policy
+            .save_root
+            .as_ref()
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| "(not found)".to_string())
+    );
+    println!("backup dir: {}", policy.backup_dir.display());
+    println!("retention: {}", policy.retention);
+    return Ok(());
+}
+
 /// Resolve the live save roots for a profile or an explicit root. Save sets are
 /// single-root for now, but the manifest format already carries a root list.
 type ResolvedSaveRoots = (Vec<(String, PathBuf)>, Option<String>, String);
-
-fn save_roots_for_command(
-    game_root: &Path,
-    profile: Option<&str>,
-    save_roots: &[PathBuf],
-) -> Result<ResolvedSaveRoots, AppError>
-{
-    let profile_name = profile
-        .map(safe_name)
-        .unwrap_or_else(|| read_active_profile(game_root));
-    let policy = resolve_save_policy(game_root, &profile_name, &SavePolicyOverrides::default());
-    let adapter = policy.adapter.map(|adapter| adapter.as_str().to_string());
-    if !save_roots.is_empty()
-    {
-        // Roots are positional; labels are stable and only used for evidence.
-        let roots = save_roots
-            .iter()
-            .enumerate()
-            .map(|(index, path)| {
-                (
-                    if index == 0
-                    {
-                        "saves".to_string()
-                    }
-                    else
-                    {
-                        format!("saves-{}", index + 1)
-                    },
-                    path.clone(),
-                )
-            })
-            .collect();
-        return Ok((roots, adapter, profile_name));
-    }
-    let root = policy
-        .save_root
-        .clone()
-        .or_else(|| discover_save_root_for_adapter(policy.adapter, None).ok())
-        .ok_or_else(|| {
-            usage_error(
-                "no save root resolved; pass --save-root or configure the save policy",
-            )
-        })?;
-    return Ok((vec![("saves".to_string(), root)], adapter, profile_name));
-}
-
-fn save_root_sources(roots: &[(String, PathBuf)]) -> Vec<SaveRootSource<'_>>
-{
-    return roots
-        .iter()
-        .map(|(label, path)| SaveRootSource {
-            label: label.as_str(),
-            path: path.as_path(),
-        })
-        .collect();
-}
-
-/// The parsed options one save-set subcommand runs on.
-struct SaveSetCommandOptions
-{
-    profile: Option<String>,
-    save_roots: Vec<PathBuf>,
-    description: Option<String>,
-    label_text: Option<String>,
-    tags: Vec<String>,
-    capture_provider: Option<String>,
-    capture_format: Option<String>,
-    artifact_path: Option<PathBuf>,
-    from_set: Option<String>,
-    revision: Option<String>,
-    positional: Vec<String>,
-    game_root: PathBuf,
-    json: bool,
-    reason: String,
-    from_live: bool,
-    empty: bool,
-    clear: bool,
-    dry_run: bool,
-}
 
 /// One `saves set providers` invocation.
 fn save_set_providers(options: SaveSetCommandOptions) -> Result<(), AppError>
@@ -357,6 +278,29 @@ fn save_set_list(options: SaveSetCommandOptions) -> Result<(), AppError>
 
 }
 
+/// The parsed options one save-set subcommand runs on.
+struct SaveSetCommandOptions
+{
+    profile: Option<String>,
+    save_roots: Vec<PathBuf>,
+    description: Option<String>,
+    label_text: Option<String>,
+    tags: Vec<String>,
+    capture_provider: Option<String>,
+    capture_format: Option<String>,
+    artifact_path: Option<PathBuf>,
+    from_set: Option<String>,
+    revision: Option<String>,
+    positional: Vec<String>,
+    game_root: PathBuf,
+    json: bool,
+    reason: String,
+    from_live: bool,
+    empty: bool,
+    clear: bool,
+    dry_run: bool,
+}
+
 /// One `saves set create` invocation.
 fn save_set_create(options: SaveSetCommandOptions) -> Result<(), AppError>
 {
@@ -415,4 +359,60 @@ fn save_set_create(options: SaveSetCommandOptions) -> Result<(), AppError>
             );
             return Ok(());
 
+}
+
+fn save_roots_for_command(
+    game_root: &Path,
+    profile: Option<&str>,
+    save_roots: &[PathBuf],
+) -> Result<ResolvedSaveRoots, AppError>
+{
+    let profile_name = profile
+        .map(safe_name)
+        .unwrap_or_else(|| read_active_profile(game_root));
+    let policy = resolve_save_policy(game_root, &profile_name, &SavePolicyOverrides::default());
+    let adapter = policy.adapter.map(|adapter| adapter.as_str().to_string());
+    if !save_roots.is_empty()
+    {
+        // Roots are positional; labels are stable and only used for evidence.
+        let roots = save_roots
+            .iter()
+            .enumerate()
+            .map(|(index, path)| {
+                (
+                    if index == 0
+                    {
+                        "saves".to_string()
+                    }
+                    else
+                    {
+                        format!("saves-{}", index + 1)
+                    },
+                    path.clone(),
+                )
+            })
+            .collect();
+        return Ok((roots, adapter, profile_name));
+    }
+    let root = policy
+        .save_root
+        .clone()
+        .or_else(|| discover_save_root_for_adapter(policy.adapter, None).ok())
+        .ok_or_else(|| {
+            usage_error(
+                "no save root resolved; pass --save-root or configure the save policy",
+            )
+        })?;
+    return Ok((vec![("saves".to_string(), root)], adapter, profile_name));
+}
+
+fn save_root_sources(roots: &[(String, PathBuf)]) -> Vec<SaveRootSource<'_>>
+{
+    return roots
+        .iter()
+        .map(|(label, path)| SaveRootSource {
+            label: label.as_str(),
+            path: path.as_path(),
+        })
+        .collect();
 }

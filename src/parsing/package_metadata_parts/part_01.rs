@@ -50,185 +50,6 @@ pub(crate) fn declares_requirement(format: &str, dependency: &DeclaredDependency
     return ordered && dependency.mandatory && matches!(format, "forge" | "neoforge");
 }
 
-/// Bethesda plugin headers declare their master files. A master must load
-/// before the plugin that needs it, so each master becomes an `after`
-/// declaration (this plugin loads after that file).
-fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
-{
-    if bytes.len() < TES4_HEADER_BYTES || &bytes[0..TES4_MAGIC_BYTES] != b"TES4"
-    {
-        return None;
-    }
-    let data_size = u32::from_le_bytes(bytes[TES4_DATA_SIZE_AT..TES4_FLAGS_AT].try_into().ok()?) as usize;
-    let flags = u32::from_le_bytes(bytes[TES4_FLAGS_AT..TES4_FLAGS_AT + U32_BYTES].try_into().ok()?);
-    // Compressed header data (rare) is not decoded here; report nothing rather
-    // than guessing at the master list.
-    if flags & TES4_COMPRESSED_FLAG != 0
-    {
-        return None;
-    }
-    let mut offset = TES4_HEADER_BYTES;
-    let end = TES4_HEADER_BYTES
-        .saturating_add(data_size)
-        .min(bytes.len());
-    let mut masters = Vec::new();
-    let mut version = None;
-    while offset + TES4_RECORD_HEADER_BYTES <= end
-    {
-        let kind = &bytes[offset..offset + U32_BYTES];
-        let size = u16::from_le_bytes(
-            bytes[offset + TES4_FIELD_SIZE_AT..offset + TES4_RECORD_HEADER_BYTES]
-                .try_into()
-                .ok()?,
-        ) as usize;
-        let start = offset + TES4_RECORD_HEADER_BYTES;
-        let Some(data) = bytes.get(start..start.saturating_add(size)) else {
-            break;
-        };
-        if kind == b"MAST"
-        {
-            let name = String::from_utf8_lossy(data)
-                .trim_matches('\0')
-                .trim()
-                .to_string();
-            if !name.is_empty()
-            {
-                masters.push(name);
-            }
-        }
-        else if kind == b"HEDR" && data.len() >= U32_BYTES
-        {
-            let value = f32::from_le_bytes(data[..U32_BYTES].try_into().ok()?);
-            version = Some(format!("{value}"));
-        }
-        offset = start.saturating_add(size);
-    }
-    let file_name = source.rsplit('/').next().unwrap_or(source);
-    let id = file_name
-        .rsplit_once('.')
-        .map(|(stem, _)| stem.to_string())
-        .unwrap_or_else(|| file_name.to_string());
-    let dependencies = masters
-        .into_iter()
-        .map(|master| DeclaredDependency {
-            id: master,
-            version: None,
-            kind: "after".to_string(),
-            mandatory: true,
-        })
-        .collect::<Vec<_>>();
-    if dependencies.is_empty() && version.is_none()
-    {
-        return None;
-    }
-    return Some(PackageMetadata {
-        source: source.to_string(),
-        format: "bethesda".to_string(),
-        id: Some(id),
-        name: Some(file_name.to_string()),
-        version,
-        description: None,
-        author: None,
-        dependencies,
-        screenshot: None,
-    });
-}
-
-/// Read dependency/ordering metadata from the package's own manifests. These
-/// are the well-known formats modding ecosystems already publish; reading them
-/// replaces readme guessing with declared facts, and the generic dependency and
-/// load-order models can consume them whichever game the package belongs to.
-/// Fluffy Manager's `modinfo.ini`: `key: value` lines (name, description,
-/// author, version, screenshot). Only the fields the manager models are kept.
-fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMetadata>
-{
-    let mut name = None;
-    let mut version = None;
-    let mut description = None;
-    let mut author = None;
-    let mut screenshot = None;
-    for raw in text.lines()
-    {
-        let line = raw.trim();
-        if is_metadata_comment_or_blank(line)
-        {
-            continue;
-        }
-        let Some((key, value)) = split_modinfo_line(line) else {
-            continue;
-        };
-        let key = key.trim().to_ascii_lowercase();
-        let value = value.trim();
-        if value.is_empty()
-        {
-            continue;
-        }
-        match key.as_str()
-        {
-            "name" => name = Some(value.to_string()),
-            "version" => version = Some(value.to_string()),
-            "description" => description = Some(value.to_string()),
-            "author" => author = Some(value.to_string()),
-            "screenshot" => screenshot = Some(value.to_string()),
-            _ => {}
-        }
-    }
-    if name.is_none() && version.is_none()
-    {
-        return None;
-    }
-    return Some(PackageMetadata {
-        source: source.to_string(),
-        format: "fluffy-modinfo".to_string(),
-        id: None,
-        name,
-        version,
-        description,
-        author,
-        dependencies: Vec::new(),
-        screenshot,
-    });
-}
-
-fn is_metadata_comment_or_blank(line: &str) -> bool
-{
-    return line.is_empty() || line.starts_with(';') || line.starts_with('#');
-}
-
-/// Fluffy's readme documents `key: value`, but real packages in the wild use
-/// `key=value`; accept whichever separator appears first.
-fn split_modinfo_line(line: &str) -> Option<(&str, &str)>
-{
-    let separator = match (line.find(':'), line.find('='))
-    {
-        (Some(colon), Some(equals)) => colon.min(equals),
-        (Some(colon), None) => colon,
-        (None, Some(equals)) => equals,
-        (None, None) => return None,
-    };
-    let key = line[..separator].trim();
-    if key.is_empty() || key.contains(char::is_whitespace)
-    {
-        return None;
-    }
-    return Some((key, line[separator + 1..].trim()));
-}
-
-/// Presentation metadata parsed from one Bethesda plugin file.
-fn bethesda_plugin_metadata(package: &Path, path: &str) -> Option<PackageMetadata>
-{
-    return match read_package_bytes_file(package, path, MAX_PLUGIN_HEADER_BYTES)
-    {
-        Ok(Some(bytes)) => parse_bethesda_plugin(&bytes, path),
-        Ok(None) => None,
-        Err(err) =>
-        {
-            log_warn!("could not read plugin {path}: {err}");
-            None
-        }
-    };
-}
-
 pub(crate) fn collect_package_metadata(
     package: &Path,
     entries: &[PackageEntry],
@@ -325,6 +146,105 @@ pub(crate) fn collect_package_metadata(
     return metadata;
 }
 
+/// Presentation metadata parsed from one Bethesda plugin file.
+fn bethesda_plugin_metadata(package: &Path, path: &str) -> Option<PackageMetadata>
+{
+    return match read_package_bytes_file(package, path, MAX_PLUGIN_HEADER_BYTES)
+    {
+        Ok(Some(bytes)) => parse_bethesda_plugin(&bytes, path),
+        Ok(None) => None,
+        Err(err) =>
+        {
+            log_warn!("could not read plugin {path}: {err}");
+            None
+        }
+    };
+}
+
+/// Bethesda plugin headers declare their master files. A master must load
+/// before the plugin that needs it, so each master becomes an `after`
+/// declaration (this plugin loads after that file).
+fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
+{
+    if bytes.len() < TES4_HEADER_BYTES || &bytes[0..TES4_MAGIC_BYTES] != b"TES4"
+    {
+        return None;
+    }
+    let data_size = u32::from_le_bytes(bytes[TES4_DATA_SIZE_AT..TES4_FLAGS_AT].try_into().ok()?) as usize;
+    let flags = u32::from_le_bytes(bytes[TES4_FLAGS_AT..TES4_FLAGS_AT + U32_BYTES].try_into().ok()?);
+    // Compressed header data (rare) is not decoded here; report nothing rather
+    // than guessing at the master list.
+    if flags & TES4_COMPRESSED_FLAG != 0
+    {
+        return None;
+    }
+    let mut offset = TES4_HEADER_BYTES;
+    let end = TES4_HEADER_BYTES
+        .saturating_add(data_size)
+        .min(bytes.len());
+    let mut masters = Vec::new();
+    let mut version = None;
+    while offset + TES4_RECORD_HEADER_BYTES <= end
+    {
+        let kind = &bytes[offset..offset + U32_BYTES];
+        let size = u16::from_le_bytes(
+            bytes[offset + TES4_FIELD_SIZE_AT..offset + TES4_RECORD_HEADER_BYTES]
+                .try_into()
+                .ok()?,
+        ) as usize;
+        let start = offset + TES4_RECORD_HEADER_BYTES;
+        let Some(data) = bytes.get(start..start.saturating_add(size)) else {
+            break;
+        };
+        if kind == b"MAST"
+        {
+            let name = String::from_utf8_lossy(data)
+                .trim_matches('\0')
+                .trim()
+                .to_string();
+            if !name.is_empty()
+            {
+                masters.push(name);
+            }
+        }
+        else if kind == b"HEDR" && data.len() >= U32_BYTES
+        {
+            let value = f32::from_le_bytes(data[..U32_BYTES].try_into().ok()?);
+            version = Some(format!("{value}"));
+        }
+        offset = start.saturating_add(size);
+    }
+    let file_name = source.rsplit('/').next().unwrap_or(source);
+    let id = file_name
+        .rsplit_once('.')
+        .map(|(stem, _)| stem.to_string())
+        .unwrap_or_else(|| file_name.to_string());
+    let dependencies = masters
+        .into_iter()
+        .map(|master| DeclaredDependency {
+            id: master,
+            version: None,
+            kind: "after".to_string(),
+            mandatory: true,
+        })
+        .collect::<Vec<_>>();
+    if dependencies.is_empty() && version.is_none()
+    {
+        return None;
+    }
+    return Some(PackageMetadata {
+        source: source.to_string(),
+        format: "bethesda".to_string(),
+        id: Some(id),
+        name: Some(file_name.to_string()),
+        version,
+        description: None,
+        author: None,
+        dependencies,
+        screenshot: None,
+    });
+}
+
 /// A Minecraft resource/data pack declares only its pack format and a display
 /// description; recording it identifies the ecosystem even though there are no
 /// dependencies to resolve.
@@ -350,6 +270,86 @@ fn parse_resource_pack_metadata(text: &str, source: &str) -> Option<PackageMetad
         dependencies: Vec::new(),
         screenshot: None,
     });
+}
+
+/// Read dependency/ordering metadata from the package's own manifests. These
+/// are the well-known formats modding ecosystems already publish; reading them
+/// replaces readme guessing with declared facts, and the generic dependency and
+/// load-order models can consume them whichever game the package belongs to.
+/// Fluffy Manager's `modinfo.ini`: `key: value` lines (name, description,
+/// author, version, screenshot). Only the fields the manager models are kept.
+fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMetadata>
+{
+    let mut name = None;
+    let mut version = None;
+    let mut description = None;
+    let mut author = None;
+    let mut screenshot = None;
+    for raw in text.lines()
+    {
+        let line = raw.trim();
+        if is_metadata_comment_or_blank(line)
+        {
+            continue;
+        }
+        let Some((key, value)) = split_modinfo_line(line) else {
+            continue;
+        };
+        let key = key.trim().to_ascii_lowercase();
+        let value = value.trim();
+        if value.is_empty()
+        {
+            continue;
+        }
+        match key.as_str()
+        {
+            "name" => name = Some(value.to_string()),
+            "version" => version = Some(value.to_string()),
+            "description" => description = Some(value.to_string()),
+            "author" => author = Some(value.to_string()),
+            "screenshot" => screenshot = Some(value.to_string()),
+            _ => {}
+        }
+    }
+    if name.is_none() && version.is_none()
+    {
+        return None;
+    }
+    return Some(PackageMetadata {
+        source: source.to_string(),
+        format: "fluffy-modinfo".to_string(),
+        id: None,
+        name,
+        version,
+        description,
+        author,
+        dependencies: Vec::new(),
+        screenshot,
+    });
+}
+
+fn is_metadata_comment_or_blank(line: &str) -> bool
+{
+    return line.is_empty() || line.starts_with(';') || line.starts_with('#');
+}
+
+/// Fluffy's readme documents `key: value`, but real packages in the wild use
+/// `key=value`; accept whichever separator appears first.
+fn split_modinfo_line(line: &str) -> Option<(&str, &str)>
+{
+    let separator = match (line.find(':'), line.find('='))
+    {
+        (Some(colon), Some(equals)) => colon.min(equals),
+        (Some(colon), None) => colon,
+        (None, Some(equals)) => equals,
+        (None, None) => return None,
+    };
+    let key = line[..separator].trim();
+    if key.is_empty() || key.contains(char::is_whitespace)
+    {
+        return None;
+    }
+    return Some((key, line[separator + 1..].trim()));
 }
 
 fn parse_fabric_metadata(text: &str, source: &str) -> Option<PackageMetadata>
@@ -401,16 +401,19 @@ fn parse_fabric_metadata(text: &str, source: &str) -> Option<PackageMetadata>
     });
 }
 
-fn json_text_value(value: &serde_json::Value) -> Option<String>
+fn metadata_version_text(value: &serde_json::Value) -> Option<String>
 {
     if let Some(text) = value.as_str()
     {
         return Some(text.to_string());
     }
-    return value
-        .get("text")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_string);
+    if let Some(number) = value.as_number()
+    {
+        return Some(number.to_string());
+    }
+    let array = value.as_array()?;
+    let parts: Vec<String> = array.iter().filter_map(metadata_version_text).collect();
+    return (!parts.is_empty()).then(|| parts.join(", "));
 }
 
 fn json_authors(value: Option<&serde_json::Value>) -> Option<String>
@@ -433,17 +436,14 @@ fn json_authors(value: Option<&serde_json::Value>) -> Option<String>
     };
 }
 
-fn metadata_version_text(value: &serde_json::Value) -> Option<String>
+fn json_text_value(value: &serde_json::Value) -> Option<String>
 {
     if let Some(text) = value.as_str()
     {
         return Some(text.to_string());
     }
-    if let Some(number) = value.as_number()
-    {
-        return Some(number.to_string());
-    }
-    let array = value.as_array()?;
-    let parts: Vec<String> = array.iter().filter_map(metadata_version_text).collect();
-    return (!parts.is_empty()).then(|| parts.join(", "));
+    return value
+        .get("text")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
 }

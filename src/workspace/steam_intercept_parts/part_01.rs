@@ -129,6 +129,14 @@ pub(crate) fn discover_steam_intercept_apps(game_roots: &[PathBuf]) -> Vec<Steam
     return apps;
 }
 
+fn steam_app_id_for_root(root: &Path) -> Option<String>
+{
+    return super::steam::collect_steam_status(&[(String::new(), root.to_path_buf())])
+        .into_iter()
+        .next()
+        .and_then(|status| status.app_id);
+}
+
 fn push_intercept_app(apps: &mut Vec<SteamInterceptApp>, app: SteamInterceptApp)
 {
     if apps.iter().any(|known| known.app_id == app.app_id)
@@ -136,14 +144,6 @@ fn push_intercept_app(apps: &mut Vec<SteamInterceptApp>, app: SteamInterceptApp)
         return;
     }
     apps.push(app);
-}
-
-fn steam_app_id_for_root(root: &Path) -> Option<String>
-{
-    return super::steam::collect_steam_status(&[(String::new(), root.to_path_buf())])
-        .into_iter()
-        .next()
-        .and_then(|status| status.app_id);
 }
 
 /// Compose the per-app Steam launch option. `%command%` is literal; Steam

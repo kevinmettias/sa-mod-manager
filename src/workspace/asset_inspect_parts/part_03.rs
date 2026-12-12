@@ -193,30 +193,6 @@ mod tests
     const SAMPLE_ENTRY_BYTES: u64 = 2 * SECTOR_BYTES;
     const SECOND_SECTOR_START: usize = 2 * SECTOR_BYTES as usize;
 
-    fn sample_img() -> Vec<u8>
-    {
-        let entries = SAMPLE_ENTRY_COUNT;
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(VER2_MAGIC);
-        bytes.extend_from_slice(&entries.to_le_bytes());
-        let mut entry = |offset: u32, sectors: u16, name: &str| {
-            bytes.extend_from_slice(&offset.to_le_bytes());
-            bytes.extend_from_slice(&sectors.to_le_bytes());
-            bytes.extend_from_slice(&0u16.to_le_bytes());
-            let mut raw = [0u8; NAME_BYTES];
-            raw[..name.len()].copy_from_slice(name.as_bytes());
-            bytes.extend_from_slice(&raw);
-        };
-        entry(1, 1, "alpha.dff");
-        entry(SECOND_SECTOR, SAMPLE_SECTORS, "beta.txd");
-        bytes.resize(SAMPLE_ARCHIVE_SECTORS * SECTOR_BYTES as usize, 0);
-        bytes[SECTOR_BYTES as usize..SECTOR_BYTES as usize + SAMPLE_PAYLOAD_BYTES]
-            .copy_from_slice(b"alpha-data");
-        bytes[SECOND_SECTOR_START..SECOND_SECTOR_START + SAMPLE_PAYLOAD_BYTES]
-            .copy_from_slice(b"beta-data!");
-        return bytes;
-    }
-
     #[test]
     fn transforms_a_derived_img_and_preserves_every_other_entry()
     {
@@ -374,5 +350,29 @@ mod tests
         assert_eq!(limited.sample.len(), 1);
         assert_eq!(limited.listed, 1);
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn sample_img() -> Vec<u8>
+    {
+        let entries = SAMPLE_ENTRY_COUNT;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(VER2_MAGIC);
+        bytes.extend_from_slice(&entries.to_le_bytes());
+        let mut entry = |offset: u32, sectors: u16, name: &str| {
+            bytes.extend_from_slice(&offset.to_le_bytes());
+            bytes.extend_from_slice(&sectors.to_le_bytes());
+            bytes.extend_from_slice(&0u16.to_le_bytes());
+            let mut raw = [0u8; NAME_BYTES];
+            raw[..name.len()].copy_from_slice(name.as_bytes());
+            bytes.extend_from_slice(&raw);
+        };
+        entry(1, 1, "alpha.dff");
+        entry(SECOND_SECTOR, SAMPLE_SECTORS, "beta.txd");
+        bytes.resize(SAMPLE_ARCHIVE_SECTORS * SECTOR_BYTES as usize, 0);
+        bytes[SECTOR_BYTES as usize..SECTOR_BYTES as usize + SAMPLE_PAYLOAD_BYTES]
+            .copy_from_slice(b"alpha-data");
+        bytes[SECOND_SECTOR_START..SECOND_SECTOR_START + SAMPLE_PAYLOAD_BYTES]
+            .copy_from_slice(b"beta-data!");
+        return bytes;
     }
 }

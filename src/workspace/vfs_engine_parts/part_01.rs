@@ -43,132 +43,6 @@ struct ProbeOutcome
     detail: Option<String>,
 }
 
-/// Run the 32-bit child probe; returns whether it read the virtual file and a
-/// failure detail when it did not.
-fn probe_32bit_mount(probe: X86Probe<'_>) -> ProbeOutcome
-{
-    let X86Probe {
-        api,
-        handle,
-        wow,
-        fake_game,
-        overwrite,
-    } = probe;
-    if !wow.is_file()
-    {
-        return ProbeOutcome {
-            mounted: false,
-            detail: Some("C:\\Windows\\SysWOW64\\cmd.exe was not found".to_string()),
-        };
-    }
-    let pid = match api.launch(
-        handle,
-        wow,
-        Some("/c type mods\\virtual32.txt > probe-result-32.txt"),
-        fake_game,
-    )
-    {
-        Ok(pid) => pid,
-        Err(err) =>
-        {
-            return ProbeOutcome {
-                mounted: false,
-                detail: Some(format!("the 32-bit child could not launch: {err}")),
-            };
-        }
-    };
-    let code = match wait_for_process(pid, PROCESS_WAIT_MS)
-    {
-        Ok(code) => code,
-        Err(err) =>
-        {
-            return ProbeOutcome {
-                mounted: false,
-                detail: Some(format!("the 32-bit child did not exit: {err}")),
-            };
-        }
-    };
-    let overwrite_output = overwrite.join("probe-result-32.txt");
-    let base_output = fake_game.join("probe-result-32.txt");
-    let output = fs::read_to_string(&overwrite_output)
-        .or_else(|_| fs::read_to_string(&base_output))
-        .unwrap_or_default();
-    if output.contains("virtual-content-32")
-    {
-        return ProbeOutcome { mounted: true, detail: None };
-    }
-    return ProbeOutcome {
-        mounted: false,
-        detail: Some(format!(
-            "the 32-bit child did not see the virtual mount (exit {code}); \
-             overwrite output exists={}, base output exists={}, content={:?}",
-            overwrite_output.is_file(),
-            base_output.is_file(),
-            output.trim()
-        )),
-    };
-}
-
-fn wait_for_process(pid: u32, timeout_ms: u32) -> Result<u32, AppError>
-{
-    use std::ffi::c_void;
-
-    #[link(name = "kernel32")]
-    unsafe extern "system"
-    {
-        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
-        fn WaitForSingleObject(handle: *mut c_void, millis: u32) -> u32;
-        fn GetExitCodeProcess(handle: *mut c_void, code: *mut u32) -> i32;
-        fn CloseHandle(handle: *mut c_void) -> i32;
-    }
-
-    const SYNCHRONIZE: u32 = 0x0010_0000;
-    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
-    // SAFETY: pid names the process the caller launched; OpenProcess validates the access mask and returns null on failure, which is checked before use.
-    let handle = unsafe {
-        OpenProcess(
-            SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
-            0,
-            pid,
-        )
-    };
-    if handle.is_null()
-    {
-        return Err(AppError::Tool(format!(
-            "could not open the launched process {pid}: {}",
-            std::io::Error::last_os_error()
-        )));
-    }
-    // SAFETY: handle is the non-null process handle opened above and owned here; waiting does not free or alias it.
-    let waited = unsafe { WaitForSingleObject(handle, timeout_ms) };
-    if waited != 0
-    {
-        // SAFETY: handle is the non-null handle owned only by this scope and is closed exactly once before the error return.
-        unsafe
-        {
-            CloseHandle(handle);
-        }
-        return Err(AppError::Tool(format!(
-            "the launched process {pid} did not exit (wait result {waited})"
-        )));
-    }
-    let mut exit_code = 0u32;
-    // SAFETY: handle is still the open handle owned by this scope; `exit_code` is a live u32 out-parameter.
-    let read = unsafe { GetExitCodeProcess(handle, &mut exit_code) };
-    // SAFETY: handle is the non-null handle owned only by this scope and is closed exactly once before returning.
-    unsafe
-    {
-        CloseHandle(handle);
-    }
-    if read == 0
-    {
-        return Err(AppError::Tool(
-            "could not read the launched process exit code".to_string(),
-        ));
-    }
-    return Ok(exit_code);
-}
-
 /// End-to-end proof that a provider actually mounts and injects: a harmless
 /// `cmd.exe` reads a file that exists only in a virtual directory. The real
 /// game is not started and the game root is a disposable directory.
@@ -328,6 +202,82 @@ pub(crate) fn probe_vfs_provider(
     return result;
 }
 
+/// Run the 32-bit child probe; returns whether it read the virtual file and a
+/// failure detail when it did not.
+fn probe_32bit_mount(probe: X86Probe<'_>) -> ProbeOutcome
+{
+    let X86Probe {
+        api,
+        handle,
+        wow,
+        fake_game,
+        overwrite,
+    } = probe;
+    if !wow.is_file()
+    {
+        return ProbeOutcome {
+            mounted: false,
+            detail: Some("C:\\Windows\\SysWOW64\\cmd.exe was not found".to_string()),
+        };
+    }
+    let pid = match api.launch(
+        handle,
+        wow,
+        Some("/c type mods\\virtual32.txt > probe-result-32.txt"),
+        fake_game,
+    )
+    {
+        Ok(pid) => pid,
+        Err(err) =>
+        {
+            return ProbeOutcome {
+                mounted: false,
+                detail: Some(format!("the 32-bit child could not launch: {err}")),
+            };
+        }
+    };
+    let code = match wait_for_process(pid, PROCESS_WAIT_MS)
+    {
+        Ok(code) => code,
+        Err(err) =>
+        {
+            return ProbeOutcome {
+                mounted: false,
+                detail: Some(format!("the 32-bit child did not exit: {err}")),
+            };
+        }
+    };
+    let overwrite_output = overwrite.join("probe-result-32.txt");
+    let base_output = fake_game.join("probe-result-32.txt");
+    let output = fs::read_to_string(&overwrite_output)
+        .or_else(|_| fs::read_to_string(&base_output))
+        .unwrap_or_default();
+    if output.contains("virtual-content-32")
+    {
+        return ProbeOutcome { mounted: true, detail: None };
+    }
+    return ProbeOutcome {
+        mounted: false,
+        detail: Some(format!(
+            "the 32-bit child did not see the virtual mount (exit {code}); \
+             overwrite output exists={}, base output exists={}, content={:?}",
+            overwrite_output.is_file(),
+            base_output.is_file(),
+            output.trim()
+        )),
+    };
+}
+
+#[cfg(windows)]
+fn safe_relative(target: &str) -> bool
+{
+    let path = Path::new(target);
+    return !path.is_absolute()
+        && !path
+            .components()
+            .any(|component| matches!(component, std::path::Component::ParentDir));
+}
+
 #[cfg(windows)]
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct VfsLaunchReport
@@ -359,32 +309,6 @@ struct VfsLaunchCore
     live_restored: Option<bool>,
 }
 
-#[cfg(windows)]
-fn safe_relative(target: &str) -> bool
-{
-    let path = Path::new(target);
-    return !path.is_absolute()
-        && !path
-            .components()
-            .any(|component| matches!(component, std::path::Component::ParentDir));
-}
-
-/// Whether a launch manages save sets at all.
-#[derive(Clone, Copy)]
-enum SaveManagement
-{
-    Managed,
-    Unmanaged,
-}
-
-impl SaveManagement
-{
-    fn is_managed(self) -> bool
-    {
-        return matches!(self, SaveManagement::Managed);
-    }
-}
-
 /// Per-run save-set precedence: an unmanaged launch has none, an explicit
 /// selection wins, otherwise the profile binding applies (and the caller may
 /// then create the default vault).
@@ -404,6 +328,22 @@ fn pick_save_set(
         return Some(name.to_string());
     }
     return bound;
+}
+
+/// Whether a launch manages save sets at all.
+#[derive(Clone, Copy)]
+enum SaveManagement
+{
+    Managed,
+    Unmanaged,
+}
+
+impl SaveManagement
+{
+    fn is_managed(self) -> bool
+    {
+        return matches!(self, SaveManagement::Managed);
+    }
 }
 
 /// The per-profile create-target (overwrite) root. It must live outside the
@@ -444,4 +384,64 @@ fn save_roots_for_profile(
         .clone()
         .or_else(|| discover_save_root_for_adapter(policy.adapter, None).ok())?;
     return Some(vec![("saves".to_string(), root)]);
+}
+
+fn wait_for_process(pid: u32, timeout_ms: u32) -> Result<u32, AppError>
+{
+    use std::ffi::c_void;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system"
+    {
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+        fn WaitForSingleObject(handle: *mut c_void, millis: u32) -> u32;
+        fn GetExitCodeProcess(handle: *mut c_void, code: *mut u32) -> i32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+
+    const SYNCHRONIZE: u32 = 0x0010_0000;
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
+    // SAFETY: pid names the process the caller launched; OpenProcess validates the access mask and returns null on failure, which is checked before use.
+    let handle = unsafe {
+        OpenProcess(
+            SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
+            0,
+            pid,
+        )
+    };
+    if handle.is_null()
+    {
+        return Err(AppError::Tool(format!(
+            "could not open the launched process {pid}: {}",
+            std::io::Error::last_os_error()
+        )));
+    }
+    // SAFETY: handle is the non-null process handle opened above and owned here; waiting does not free or alias it.
+    let waited = unsafe { WaitForSingleObject(handle, timeout_ms) };
+    if waited != 0
+    {
+        // SAFETY: handle is the non-null handle owned only by this scope and is closed exactly once before the error return.
+        unsafe
+        {
+            CloseHandle(handle);
+        }
+        return Err(AppError::Tool(format!(
+            "the launched process {pid} did not exit (wait result {waited})"
+        )));
+    }
+    let mut exit_code = 0u32;
+    // SAFETY: handle is still the open handle owned by this scope; `exit_code` is a live u32 out-parameter.
+    let read = unsafe { GetExitCodeProcess(handle, &mut exit_code) };
+    // SAFETY: handle is the non-null handle owned only by this scope and is closed exactly once before returning.
+    unsafe
+    {
+        CloseHandle(handle);
+    }
+    if read == 0
+    {
+        return Err(AppError::Tool(
+            "could not read the launched process exit code".to_string(),
+        ));
+    }
+    return Ok(exit_code);
 }

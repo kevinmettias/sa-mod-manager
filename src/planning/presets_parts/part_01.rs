@@ -157,74 +157,6 @@ fn entry_id(entry: &PresetEntry) -> String
     };
 }
 
-/// Case-insensitive identity used to compare a setting across config files:
-/// INI sections and keys are conventionally case-insensitive, so
-/// `DefaultCameraAngleInTLAD` and `DefaultCameraAngleInTLaD` are one setting.
-fn entry_match_key(entry: &PresetEntry) -> String
-{
-    return match &entry.section
-    {
-        Some(section) => format!(
-            "{}/{}",
-            section.to_ascii_lowercase(),
-            entry.key.to_ascii_lowercase()
-        ),
-        None => entry.key.to_ascii_lowercase(),
-    };
-}
-
-/// Whether a `--only` selector names this entry. A selector may be
-/// `Section/Key`, a bare `Key` that matches in any section, `Section/*` for
-/// every setting in one section (adding keys the base lacks), or `*` for
-/// every setting in the overlay.
-fn selector_matches(selector: &str, entry: &PresetEntry) -> bool
-{
-    if selector == "*"
-    {
-        return true;
-    }
-    if let Some(section) = selector.strip_suffix("/*")
-    {
-        return entry
-            .section
-            .as_deref()
-            .is_some_and(|candidate| candidate.eq_ignore_ascii_case(section));
-    }
-    if entry.key.eq_ignore_ascii_case(selector)
-    {
-        return true;
-    }
-    let Some((section, key)) = selector.rsplit_once('/') else
-    {
-        return false;
-    };
-    return entry
-        .section
-        .as_deref()
-        .is_some_and(|candidate| candidate.eq_ignore_ascii_case(section))
-        && entry.key.eq_ignore_ascii_case(key);
-}
-
-const PRESET_MIX_PLAN_VERSION: u32 = 1;
-
-/// One overlay of a `preset mix-plan` document: a source preset and the
-/// settings it contributes. With no `only`, every setting the current result
-/// already has takes the source's value when the values differ.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub(crate) struct PresetMixPlanPick
-{
-    pub(crate) from: String,
-    #[serde(default)]
-    pub(crate) only: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct PresetMixPlanFile
-{
-    version: u32,
-    picks: Vec<PresetMixPlanPick>,
-}
-
 /// Read a reusable mix recipe: ordered overlays, each applied only for the
 /// selectors it names (every shared setting when it names none). Versioned like
 /// the compose plan, so a newer document is refused rather than misread.
@@ -268,15 +200,24 @@ pub(crate) fn preset_mix_plan_document(picks: &[PresetMixPlanPick]) -> serde_jso
     });
 }
 
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct PresetMixPlanPickReport
+const PRESET_MIX_PLAN_VERSION: u32 = 1;
+
+/// One overlay of a `preset mix-plan` document: a source preset and the
+/// settings it contributes. With no `only`, every setting the current result
+/// already has takes the source's value when the values differ.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct PresetMixPlanPick
 {
-    pub(crate) source: String,
-    pub(crate) applied: usize,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) unmatched_keys: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) unmatched_selectors: Vec<String>,
+    pub(crate) from: String,
+    #[serde(default)]
+    pub(crate) only: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct PresetMixPlanFile
+{
+    version: u32,
+    picks: Vec<PresetMixPlanPick>,
 }
 
 /// Apply an ordered mix recipe: each pick is one preset file whose selected
@@ -328,9 +269,14 @@ pub(crate) fn mix_presets(
     };
 }
 
-pub(crate) struct MixPatches
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetMixPlanPickReport
 {
-    pub(crate) patches: Vec<LinePatch>,
+    pub(crate) source: String,
+    pub(crate) applied: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) unmatched_keys: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) unmatched_selectors: Vec<String>,
 }
 
@@ -407,6 +353,60 @@ pub(crate) fn selected_mix_patches(
         .cloned()
         .collect();
     return MixPatches { patches, unmatched_selectors };
+}
+
+/// Case-insensitive identity used to compare a setting across config files:
+/// INI sections and keys are conventionally case-insensitive, so
+/// `DefaultCameraAngleInTLAD` and `DefaultCameraAngleInTLaD` are one setting.
+fn entry_match_key(entry: &PresetEntry) -> String
+{
+    return match &entry.section
+    {
+        Some(section) => format!(
+            "{}/{}",
+            section.to_ascii_lowercase(),
+            entry.key.to_ascii_lowercase()
+        ),
+        None => entry.key.to_ascii_lowercase(),
+    };
+}
+
+pub(crate) struct MixPatches
+{
+    pub(crate) patches: Vec<LinePatch>,
+    pub(crate) unmatched_selectors: Vec<String>,
+}
+
+/// Whether a `--only` selector names this entry. A selector may be
+/// `Section/Key`, a bare `Key` that matches in any section, `Section/*` for
+/// every setting in one section (adding keys the base lacks), or `*` for
+/// every setting in the overlay.
+fn selector_matches(selector: &str, entry: &PresetEntry) -> bool
+{
+    if selector == "*"
+    {
+        return true;
+    }
+    if let Some(section) = selector.strip_suffix("/*")
+    {
+        return entry
+            .section
+            .as_deref()
+            .is_some_and(|candidate| candidate.eq_ignore_ascii_case(section));
+    }
+    if entry.key.eq_ignore_ascii_case(selector)
+    {
+        return true;
+    }
+    let Some((section, key)) = selector.rsplit_once('/') else
+    {
+        return false;
+    };
+    return entry
+        .section
+        .as_deref()
+        .is_some_and(|candidate| candidate.eq_ignore_ascii_case(section))
+        && entry.key.eq_ignore_ascii_case(key);
 }
 
 /// One setting's value and where it was written.

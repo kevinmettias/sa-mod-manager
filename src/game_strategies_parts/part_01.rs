@@ -276,102 +276,6 @@ fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
     );
 }
 
-/// Find the first path segment that names an overlay folder or a root alias.
-/// An overlay folder keeps everything from that segment onward; a root alias is
-/// dropped, leaving the install-relative suffix. Wrapper segments before the
-/// match are ignored, so `Author/Main Files/common` is the `common` tree.
-fn nested_overlay_target(
-    game_root: &Path,
-    source: &str,
-    root_aliases: &[&str],
-    overlay_folders: &[&str],
-) -> Option<PathBuf>
-{
-    let normalized = normalize_path(source);
-    let parts: Vec<&str> = normalized
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect();
-    for (index, part) in parts.iter().enumerate()
-    {
-        let lower = part.to_ascii_lowercase();
-        if root_aliases
-            .iter()
-            .any(|alias| alias.eq_ignore_ascii_case(&lower))
-        {
-            let suffix = parts[index + 1..].join("/");
-            if suffix.is_empty()
-            {
-                return Some(game_root.to_path_buf());
-            }
-            return Some(game_root.join(suffix));
-        }
-        if overlay_folders
-            .iter()
-            .any(|folder| folder.eq_ignore_ascii_case(&lower))
-        {
-            return Some(game_root.join(parts[index..].join("/")));
-        }
-    }
-    return None;
-}
-
-/// Where a game keeps its saves, as data the save module turns into
-/// filesystem candidates: Documents-relative folders in preference order, an
-/// optional Steam cloud app id, and an optional LOCALAPPDATA-relative folder
-/// that outranks Documents (SR2 keeps saves beside its local game data).
-const SA_OVERLAY_FOLDERS: [&str; 7] =
-    ["modloader", "cleo", "data", "models", "text", "anim", "audio"];
-const SA_ROOT_ALIASES: [&str; 3] = ["gta san andreas", "gta sa", "san andreas"];
-const SAINTS_ROW_OVERLAY_FOLDERS: [&str; 3] = ["mods", "packfiles", "cache"];
-
-impl GameAdapterId
-{
-    /// The vocabulary readmes use for this install's root folder (`GTA 5`,
-    /// `GTAV`, `Grand Theft Auto V`), so a prose line that names the game
-    /// folder resolves to the root. The mapping belongs to the adapter, not to
-    /// the generic readme parser.
-    pub(crate) fn root_aliases(self) -> &'static [&'static str]
-    {
-        return match self
-        {
-            GameAdapterId::GtaSa => &SA_ROOT_ALIASES,
-            GameAdapterId::GtaIv => &GTA_IV_ROOT_ALIASES,
-            GameAdapterId::GtaV => &GTA_V_ROOT_ALIASES,
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered =>
-            {
-                &[]
-            }
-        };
-    }
-
-    /// The game-relative destination a readme line spells out as a path, using
-    /// this adapter's overlay folders and install-name aliases. A line such as
-    /// `x:\Grand Theft Auto V\update\x64\dlcpacks` yields `update/x64/dlcpacks`;
-    /// the drive letter, install-name alias and wrapper prose around it are
-    /// ignored. Returns `None` when the line has no path-like token for this
-    /// adapter, so ordinary prose ("copy the data folder") cannot invent a
-    /// destination.
-    pub(crate) fn readme_path_target(self, game_root: &Path, line: &str) -> Option<PathBuf>
-    {
-        let (root_aliases, overlay_folders) = match self
-        {
-            GameAdapterId::GtaSa => (&SA_ROOT_ALIASES[..], &SA_OVERLAY_FOLDERS[..]),
-            GameAdapterId::GtaIv => (&GTA_IV_ROOT_ALIASES[..], &GTA_IV_OVERLAY_FOLDERS[..]),
-            GameAdapterId::GtaV => (&GTA_V_ROOT_ALIASES[..], &GTA_V_OVERLAY_FOLDERS[..]),
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered =>
-            {
-                (&[] as &[&str], &SAINTS_ROW_OVERLAY_FOLDERS[..])
-            }
-        };
-        return absolute_path_target(game_root, line, root_aliases, overlay_folders);
-    }
-}
-
 fn absolute_path_target(
     game_root: &Path,
     line: &str,
@@ -445,10 +349,106 @@ fn absolute_path_target(
     return None;
 }
 
+/// Where a game keeps its saves, as data the save module turns into
+/// filesystem candidates: Documents-relative folders in preference order, an
+/// optional Steam cloud app id, and an optional LOCALAPPDATA-relative folder
+/// that outranks Documents (SR2 keeps saves beside its local game data).
+const SA_OVERLAY_FOLDERS: [&str; 7] =
+    ["modloader", "cleo", "data", "models", "text", "anim", "audio"];
+const SA_ROOT_ALIASES: [&str; 3] = ["gta san andreas", "gta sa", "san andreas"];
+const SAINTS_ROW_OVERLAY_FOLDERS: [&str; 3] = ["mods", "packfiles", "cache"];
+
+impl GameAdapterId
+{
+    /// The vocabulary readmes use for this install's root folder (`GTA 5`,
+    /// `GTAV`, `Grand Theft Auto V`), so a prose line that names the game
+    /// folder resolves to the root. The mapping belongs to the adapter, not to
+    /// the generic readme parser.
+    pub(crate) fn root_aliases(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => &SA_ROOT_ALIASES,
+            GameAdapterId::GtaIv => &GTA_IV_ROOT_ALIASES,
+            GameAdapterId::GtaV => &GTA_V_ROOT_ALIASES,
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered =>
+            {
+                &[]
+            }
+        };
+    }
+
+    /// The game-relative destination a readme line spells out as a path, using
+    /// this adapter's overlay folders and install-name aliases. A line such as
+    /// `x:\Grand Theft Auto V\update\x64\dlcpacks` yields `update/x64/dlcpacks`;
+    /// the drive letter, install-name alias and wrapper prose around it are
+    /// ignored. Returns `None` when the line has no path-like token for this
+    /// adapter, so ordinary prose ("copy the data folder") cannot invent a
+    /// destination.
+    pub(crate) fn readme_path_target(self, game_root: &Path, line: &str) -> Option<PathBuf>
+    {
+        let (root_aliases, overlay_folders) = match self
+        {
+            GameAdapterId::GtaSa => (&SA_ROOT_ALIASES[..], &SA_OVERLAY_FOLDERS[..]),
+            GameAdapterId::GtaIv => (&GTA_IV_ROOT_ALIASES[..], &GTA_IV_OVERLAY_FOLDERS[..]),
+            GameAdapterId::GtaV => (&GTA_V_ROOT_ALIASES[..], &GTA_V_OVERLAY_FOLDERS[..]),
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered =>
+            {
+                (&[] as &[&str], &SAINTS_ROW_OVERLAY_FOLDERS[..])
+            }
+        };
+        return absolute_path_target(game_root, line, root_aliases, overlay_folders);
+    }
+}
+
 /// Whether the text before a game-name alias looks like the start of a path
 /// rather than prose: an absolute drive path or a folder separator. A sentence
 /// such as "This mod is for Grand Theft Auto V" has neither.
 fn path_context_before_alias(prefix: &str) -> bool
 {
     return prefix.is_empty() || prefix.contains(':') || prefix.contains('/');
+}
+
+/// Find the first path segment that names an overlay folder or a root alias.
+/// An overlay folder keeps everything from that segment onward; a root alias is
+/// dropped, leaving the install-relative suffix. Wrapper segments before the
+/// match are ignored, so `Author/Main Files/common` is the `common` tree.
+fn nested_overlay_target(
+    game_root: &Path,
+    source: &str,
+    root_aliases: &[&str],
+    overlay_folders: &[&str],
+) -> Option<PathBuf>
+{
+    let normalized = normalize_path(source);
+    let parts: Vec<&str> = normalized
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    for (index, part) in parts.iter().enumerate()
+    {
+        let lower = part.to_ascii_lowercase();
+        if root_aliases
+            .iter()
+            .any(|alias| alias.eq_ignore_ascii_case(&lower))
+        {
+            let suffix = parts[index + 1..].join("/");
+            if suffix.is_empty()
+            {
+                return Some(game_root.to_path_buf());
+            }
+            return Some(game_root.join(suffix));
+        }
+        if overlay_folders
+            .iter()
+            .any(|folder| folder.eq_ignore_ascii_case(&lower))
+        {
+            return Some(game_root.join(parts[index..].join("/")));
+        }
+    }
+    return None;
 }

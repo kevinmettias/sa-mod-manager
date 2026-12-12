@@ -1,19 +1,6 @@
 
 impl<'a> LootEdges<'a>
 {
-    fn new(matchable: &'a [MatchableMod], evidence: &'a str) -> Self
-    {
-        return LootEdges {
-            matchable,
-            evidence,
-            constraints: Vec::new(),
-            reports: Vec::new(),
-            unmatched: Vec::new(),
-            unmatched_groups: Vec::new(),
-            seen_edges: BTreeSet::new(),
-        };
-    }
-
     fn into_batch(self) -> LootRuleBatch
     {
         return LootRuleBatch {
@@ -24,7 +11,7 @@ impl<'a> LootEdges<'a>
         };
     }
 
-    /// The edge(s) for one plugin rule, `subject <relation> target`. A target
+        /// The edge(s) for one plugin rule, `subject <relation> target`. A target
     /// no enabled mod provides is recorded as a missing rule rather than
     /// dropped.
     fn add_rule(&mut self, subject: &str, relation: LootRelation, target: &str)
@@ -58,6 +45,27 @@ impl<'a> LootEdges<'a>
         }
     }
 
+fn push_missing(&mut self, subject: &str, relation: LootRelation, target: &str)
+    {
+        let oriented = relation.orient(target, subject);
+        let before = oriented.before;
+        let after = oriented.after;
+        let status = match relation
+        {
+            LootRelation::Required => "missing-requirement",
+            _ => LOAD_ORDER_STATUS_MISSING,
+        };
+        self.reports.push(ConstraintReport {
+            id: format!("loot:{}:{subject}:{target}", relation.label()),
+            before,
+            after,
+            source: LOAD_ORDER_CONSTRAINT_LOOT.to_string(),
+            reason: format!("LOOT rule: {subject} {} {target}", relation.label()),
+            evidence: self.evidence.to_string(),
+            status: status.to_string(),
+        });
+    }
+
     fn push_edge(&mut self, rule: LootRuleRef<'_>, edge: Oriented)
     {
         let before = edge.before;
@@ -87,27 +95,6 @@ impl<'a> LootEdges<'a>
         let report = report_for_constraint(&constraint, "");
         self.reports.push(report);
         self.constraints.push(constraint);
-    }
-
-    fn push_missing(&mut self, subject: &str, relation: LootRelation, target: &str)
-    {
-        let oriented = relation.orient(target, subject);
-        let before = oriented.before;
-        let after = oriented.after;
-        let status = match relation
-        {
-            LootRelation::Required => "missing-requirement",
-            _ => LOAD_ORDER_STATUS_MISSING,
-        };
-        self.reports.push(ConstraintReport {
-            id: format!("loot:{}:{subject}:{target}", relation.label()),
-            before,
-            after,
-            source: LOAD_ORDER_CONSTRAINT_LOOT.to_string(),
-            reason: format!("LOOT rule: {subject} {} {target}", relation.label()),
-            evidence: self.evidence.to_string(),
-            status: status.to_string(),
-        });
     }
 
     fn add_group_rules(&mut self, rules: &[LootGroupRule], members: &BTreeMap<String, Vec<String>>)
@@ -175,6 +162,19 @@ impl<'a> LootEdges<'a>
         let report = report_for_constraint(&constraint, "");
         self.reports.push(report);
         self.constraints.push(constraint);
+    }
+
+    fn new(matchable: &'a [MatchableMod], evidence: &'a str) -> Self
+    {
+        return LootEdges {
+            matchable,
+            evidence,
+            constraints: Vec::new(),
+            reports: Vec::new(),
+            unmatched: Vec::new(),
+            unmatched_groups: Vec::new(),
+            seen_edges: BTreeSet::new(),
+        };
     }
 }
 

@@ -112,29 +112,6 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    fn temporary_profile(profile: TemporaryProfile<'_>) -> PathBuf
-    {
-        let name = profile.name;
-        let contents = profile.contents;
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-cfg-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        let path = root
-            .join(".sa-mod-manager")
-            .join("profiles")
-            .join(format!("{name}.json"));
-        fs::create_dir_all(
-            path.parent()
-                .fixture("the test fixture is created before this assertion reads it"),
-        )
-        .fixture("the test fixture is created before this assertion reads it");
-        fs::write(&path, contents)
-            .fixture("the test fixture is created before this assertion reads it");
-        return path;
-    }
-
     #[test]
     fn reads_available_options_and_notes_from_mod_config()
     {
@@ -175,5 +152,28 @@ mod tests
         let config = read_mod_config_json(&dir.join("mod.json")).fixture("read mod config");
         assert_eq!(config.included_options, vec!["en", "Optionals/HD"]);
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn temporary_profile(profile: TemporaryProfile<'_>) -> PathBuf
+    {
+        let name = profile.name;
+        let contents = profile.contents;
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-cfg-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let path = root
+            .join(".sa-mod-manager")
+            .join("profiles")
+            .join(format!("{name}.json"));
+        fs::create_dir_all(
+            path.parent()
+                .fixture("the test fixture is created before this assertion reads it"),
+        )
+        .fixture("the test fixture is created before this assertion reads it");
+        fs::write(&path, contents)
+            .fixture("the test fixture is created before this assertion reads it");
+        return path;
     }
 }

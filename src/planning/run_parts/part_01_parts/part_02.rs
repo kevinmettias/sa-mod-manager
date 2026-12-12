@@ -130,96 +130,6 @@ fn materialize_profile_for_run_inner(
     return Ok(run_state.journal_path);
 }
 
-/// Apply the profile's line patches to the materialized files. Patches are
-/// adapter-neutral: a target path plus ordered line operations. Encoding is
-/// preserved (a UTF-16 config stays UTF-16), unmatched matches are journaled,
-/// and the edit goes through the same backup/journal path as a copy so cleanup
-/// restores the pre-run file.
-fn apply_profile_patches_for_run(
-    profile_extra: &BTreeMap<String, serde_json::Value>,
-    game_root: &Path,
-    backup_root: &Path,
-    journal: &mut fs::File,
-) -> Result<(), AppError>
-{
-    let patches = parse_profile_patches(profile_extra)?;
-    for (target, operations) in patches
-    {
-        let relative = path_from_package_root(&target)?;
-        let dest = game_root.join(&relative);
-        if !dest.is_file()
-        {
-            writeln!(journal, "patch_missing={}", escape_value(&target))?;
-            log_warn!("patch target missing, skipped: {target}");
-            continue;
-        }
-        let rendered = render_profile_patch(&dest, &target, &operations)?;
-        for unmatched in &rendered.unmatched
-        {
-            writeln!(
-                journal,
-                "patch_unmatched={}|{}",
-                escape_value(&target),
-                escape_value(unmatched)
-            )?;
-            log_warn!("patch matched nothing in {target}: {unmatched}");
-        }
-        let Some(content) = rendered.content else {
-            continue;
-        };
-        let mut context = CopyJournalContext {
-            game_root,
-            backup_root,
-            journal,
-        };
-        apply_generated_bytes_with_journal(&content, &dest, &mut context)?;
-        writeln!(
-            journal,
-            "patch_applied={}|{}",
-            escape_value(&target),
-            rendered.applied
-        )?;
-        log_info!("patched {target}: {} line edit(s)", rendered.applied);
-    }
-    return Ok(());
-}
-
-/// One profile patch rendered against the file now at `dest`: the bytes to
-/// write when it changed anything, in the file's own encoding. A run and an
-/// environment build both render through here, so both deploy the same file.
-pub(crate) struct RenderedProfilePatch
-{
-    pub(crate) content: Option<Vec<u8>>,
-    pub(crate) applied: usize,
-    pub(crate) unmatched: Vec<String>,
-}
-
-pub(crate) fn render_profile_patch(
-    dest: &Path,
-    target: &str,
-    operations: &[LinePatch],
-) -> Result<RenderedProfilePatch, AppError>
-{
-    let bytes = fs::read(dest).with_context(|| format!("read patch target {}", dest.display()))?;
-    let decoded = decode_text_with_encoding(&bytes);
-    let outcome = apply_line_patches(&decoded.text, operations);
-    let content = if outcome.text == decoded.text
-    {
-        None
-    }
-    else
-    {
-        Some(encode_text_strict(&outcome.text, decoded.encoding).map_err(|detail| {
-            AppError::Usage(format!("cannot apply profile patch to {target}: {detail}"))
-        })?)
-    };
-    return Ok(RenderedProfilePatch {
-        content,
-        applied: outcome.applied,
-        unmatched: outcome.unmatched,
-    });
-}
-
 fn read_enabled_profile(game_root: &Path, profile_name: &str) -> Result<ProfileJson, AppError>
 {
     let profile_path = state_directory(game_root)
@@ -234,6 +144,16 @@ fn read_enabled_profile(game_root: &Path, profile_name: &str) -> Result<ProfileJ
     });
     validate_profile_mods(&profile)?;
     return Ok(profile);
+}
+
+/// One profile patch rendered against the file now at `dest`: the bytes to
+/// write when it changed anything, in the file's own encoding. A run and an
+/// environment build both render through here, so both deploy the same file.
+pub(crate) struct RenderedProfilePatch
+{
+    pub(crate) content: Option<Vec<u8>>,
+    pub(crate) applied: usize,
+    pub(crate) unmatched: Vec<String>,
 }
 
 fn validate_profile_mods(profile: &ProfileJson) -> Result<(), AppError>
@@ -297,20 +217,6 @@ fn write_run_journal_header(journal: &mut fs::File, header: RunJournalHeader<'_>
     return Ok(());
 }
 
-/// The install and backup roots one run copies between.
-struct RunPaths<'a>
-{
-    game_root: &'a Path,
-    backup_root: &'a Path,
-}
-
-/// The per-run skip and winner rules.
-struct RunRules<'a>
-{
-    skip_files: &'a [String],
-    winners: &'a WinnerRules<'a>,
-}
-
 fn apply_profile_mods_for_run(
     entries: &[ProfileModEntry],
     paths: RunPaths<'_>,
@@ -337,6 +243,100 @@ fn apply_profile_mods_for_run(
     )?;
     }
     return Ok(());
+}
+
+/// Apply the profile's line patches to the materialized files. Patches are
+/// adapter-neutral: a target path plus ordered line operations. Encoding is
+/// preserved (a UTF-16 config stays UTF-16), unmatched matches are journaled,
+/// and the edit goes through the same backup/journal path as a copy so cleanup
+/// restores the pre-run file.
+fn apply_profile_patches_for_run(
+    profile_extra: &BTreeMap<String, serde_json::Value>,
+    game_root: &Path,
+    backup_root: &Path,
+    journal: &mut fs::File,
+) -> Result<(), AppError>
+{
+    let patches = parse_profile_patches(profile_extra)?;
+    for (target, operations) in patches
+    {
+        let relative = path_from_package_root(&target)?;
+        let dest = game_root.join(&relative);
+        if !dest.is_file()
+        {
+            writeln!(journal, "patch_missing={}", escape_value(&target))?;
+            log_warn!("patch target missing, skipped: {target}");
+            continue;
+        }
+        let rendered = render_profile_patch(&dest, &target, &operations)?;
+        for unmatched in &rendered.unmatched
+        {
+            writeln!(
+                journal,
+                "patch_unmatched={}|{}",
+                escape_value(&target),
+                escape_value(unmatched)
+            )?;
+            log_warn!("patch matched nothing in {target}: {unmatched}");
+        }
+        let Some(content) = rendered.content else {
+            continue;
+        };
+        let mut context = CopyJournalContext {
+            game_root,
+            backup_root,
+            journal,
+        };
+        apply_generated_bytes_with_journal(&content, &dest, &mut context)?;
+        writeln!(
+            journal,
+            "patch_applied={}|{}",
+            escape_value(&target),
+            rendered.applied
+        )?;
+        log_info!("patched {target}: {} line edit(s)", rendered.applied);
+    }
+    return Ok(());
+}
+
+/// The install and backup roots one run copies between.
+struct RunPaths<'a>
+{
+    game_root: &'a Path,
+    backup_root: &'a Path,
+}
+
+/// The per-run skip and winner rules.
+struct RunRules<'a>
+{
+    skip_files: &'a [String],
+    winners: &'a WinnerRules<'a>,
+}
+
+pub(crate) fn render_profile_patch(
+    dest: &Path,
+    target: &str,
+    operations: &[LinePatch],
+) -> Result<RenderedProfilePatch, AppError>
+{
+    let bytes = fs::read(dest).with_context(|| format!("read patch target {}", dest.display()))?;
+    let decoded = decode_text_with_encoding(&bytes);
+    let outcome = apply_line_patches(&decoded.text, operations);
+    let content = if outcome.text == decoded.text
+    {
+        None
+    }
+    else
+    {
+        Some(encode_text_strict(&outcome.text, decoded.encoding).map_err(|detail| {
+            AppError::Usage(format!("cannot apply profile patch to {target}: {detail}"))
+        })?)
+    };
+    return Ok(RenderedProfilePatch {
+        content,
+        applied: outcome.applied,
+        unmatched: outcome.unmatched,
+    });
 }
 
 /// For each enabled mod a `winners` rule names, the destinations its run would

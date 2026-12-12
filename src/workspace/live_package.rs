@@ -65,6 +65,91 @@ pub(crate) fn print_root_drift(plan: &InstallPlan, option_groups: &[String], gam
     }
 }
 
+/// A live package's stored roots describe a deployment over the folder itself;
+/// the fresh analysis is a different proposal, not a correction. Report the
+/// stored roots and whether their sources still exist instead of inviting a
+/// refresh that would copy or relocate the folder.
+fn print_live_package_roots(plan: &InstallPlan, game_root: &Path)
+{
+    println!(
+        "roots: the package is a live folder inside the game; its stored roots deploy it in place (import never copies it)"
+    );
+    let matches = stored_mods_for_package(game_root, &plan.package);
+    if matches.is_empty()
+    {
+        println!(
+            "roots: no stored mod config names this folder; use `adopt` to register it in place"
+        );
+        return;
+    }
+    if matches.len() > 1
+    {
+        println!(
+            "roots: {} stored mod configs name this folder; resolve the duplicate first",
+            matches.len()
+        );
+        return;
+    }
+    let config = &matches[0];
+    println!("roots: mod `{}`", config.id);
+    let mut enabled = 0;
+    let mut missing = 0;
+    for root in config.install_roots.iter().filter(|root| root.enabled)
+    {
+        enabled += 1;
+        if !plan.package.join(&root.source).exists()
+        {
+            missing += 1;
+            println!("  missing source: {} -> {}", root.source, root.target);
+        }
+    }
+    if missing == 0
+    {
+        println!("  stored roots: {enabled} enabled; sources present in the live folder");
+    }
+}
+
+pub(crate) struct RootDrift
+{
+    pub(crate) added: Vec<(String, String)>,
+    pub(crate) removed: Vec<(String, String)>,
+    pub(crate) changed: Vec<(String, String, String)>,
+}
+
+impl RootDrift
+{
+    pub(crate) fn is_empty(&self) -> bool
+    {
+        return self.added.is_empty() && self.removed.is_empty() && self.changed.is_empty();
+    }
+}
+
+fn planned_root_pairs(plan: &InstallPlan, game_root: &Path) -> Vec<(String, String)>
+{
+    return plan
+        .operations
+        .iter()
+        .map(|operation| {
+            let target = operation
+                .target_root
+                .strip_prefix(game_root)
+                .map(|relative| relative.display().to_string())
+                .unwrap_or_else(|_| operation.target_root.display().to_string());
+            return (root_key(&operation.source_root), root_key(&target));
+        })
+        .collect();
+}
+
+fn stored_root_pairs(config: &ModConfigJson) -> Vec<(String, String)>
+{
+    return config
+        .install_roots
+        .iter()
+        .filter(|root| root.enabled)
+        .map(|root| (root_key(&root.source), root_key(&root.target)))
+        .collect();
+}
+
 /// The option paths that would re-select the stored roots the preview skipped.
 /// A stored root under an option needs that option included; the deepest
 /// matching option is the smallest selection that keeps it.
@@ -103,47 +188,6 @@ pub(crate) fn suggested_includes(
     return includes;
 }
 
-pub(crate) struct RootDrift
-{
-    pub(crate) added: Vec<(String, String)>,
-    pub(crate) removed: Vec<(String, String)>,
-    pub(crate) changed: Vec<(String, String, String)>,
-}
-
-impl RootDrift
-{
-    pub(crate) fn is_empty(&self) -> bool
-    {
-        return self.added.is_empty() && self.removed.is_empty() && self.changed.is_empty();
-    }
-}
-
-fn stored_root_pairs(config: &ModConfigJson) -> Vec<(String, String)>
-{
-    return config
-        .install_roots
-        .iter()
-        .filter(|root| root.enabled)
-        .map(|root| (root_key(&root.source), root_key(&root.target)))
-        .collect();
-}
-
-fn planned_root_pairs(plan: &InstallPlan, game_root: &Path) -> Vec<(String, String)>
-{
-    return plan
-        .operations
-        .iter()
-        .map(|operation| {
-            let target = operation
-                .target_root
-                .strip_prefix(game_root)
-                .map(|relative| relative.display().to_string())
-                .unwrap_or_else(|_| operation.target_root.display().to_string());
-            return (root_key(&operation.source_root), root_key(&target));
-        })
-        .collect();
-}
-
 /// Whether the package being previewed is a live folder inside the game (an
 /// adopted mod) rather than an archive or library source.
 pub(crate) fn package_is_live_inside_game(game_root: &Path, package: &Path) -> bool
@@ -151,21 +195,6 @@ pub(crate) fn package_is_live_inside_game(game_root: &Path, package: &Path) -> b
     let root = path_key(game_root);
     let package = path_key(package);
     return package == root || package.starts_with(&(root + "/"));
-}
-
-/// A path compared the way the file system resolves it: made absolute (so a
-/// path relative to the current folder, or one through `.` or `..`, names
-/// the same folder as its absolute spelling), separators unified, case
-/// folded, no trailing separator.
-fn path_key(path: &Path) -> String
-{
-    let resolved = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    return resolved
-        .display()
-        .to_string()
-        .replace('\\', "/")
-        .trim_end_matches('/')
-        .to_lowercase();
 }
 
 pub(crate) fn root_key(path: &str) -> String
@@ -250,33 +279,6 @@ fn join_targets(targets: &BTreeSet<&str>) -> String
     return targets.iter().copied().collect::<Vec<_>>().join(", ");
 }
 
-/// Stored configs whose `package` is this live folder (at most one should).
-fn stored_mods_for_package(game_root: &Path, package: &Path) -> Vec<ModConfigJson>
-{
-    let Ok(entries) = fs::read_dir(state_directory(game_root).join("mods")) else
-    {
-        return Vec::new();
-    };
-    let mut matches = Vec::new();
-    for entry in entries.flatten()
-    {
-        let Ok(config) = read_mod_config_json(&entry.path().join("mod.json")) else
-        {
-            continue;
-        };
-        if same_package_path(&config.package, package)
-        {
-            matches.push(config);
-        }
-    }
-    return matches;
-}
-
-fn same_package_path(left: &Path, right: &Path) -> bool
-{
-    return path_key(left) == path_key(right);
-}
-
 /// An import of a live folder that already backs a mod must not copy it into
 /// the library: the stored roots deploy the folder in place, and a copy would
 /// sit beside it as a second managed revision. A folder with no stored config
@@ -304,46 +306,44 @@ pub(crate) fn refuse_live_reimport(
     )));
 }
 
-/// A live package's stored roots describe a deployment over the folder itself;
-/// the fresh analysis is a different proposal, not a correction. Report the
-/// stored roots and whether their sources still exist instead of inviting a
-/// refresh that would copy or relocate the folder.
-fn print_live_package_roots(plan: &InstallPlan, game_root: &Path)
+/// A path compared the way the file system resolves it: made absolute (so a
+/// path relative to the current folder, or one through `.` or `..`, names
+/// the same folder as its absolute spelling), separators unified, case
+/// folded, no trailing separator.
+fn path_key(path: &Path) -> String
 {
-    println!(
-        "roots: the package is a live folder inside the game; its stored roots deploy it in place (import never copies it)"
-    );
-    let matches = stored_mods_for_package(game_root, &plan.package);
-    if matches.is_empty()
+    let resolved = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    return resolved
+        .display()
+        .to_string()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_lowercase();
+}
+
+/// Stored configs whose `package` is this live folder (at most one should).
+fn stored_mods_for_package(game_root: &Path, package: &Path) -> Vec<ModConfigJson>
+{
+    let Ok(entries) = fs::read_dir(state_directory(game_root).join("mods")) else
     {
-        println!(
-            "roots: no stored mod config names this folder; use `adopt` to register it in place"
-        );
-        return;
-    }
-    if matches.len() > 1
+        return Vec::new();
+    };
+    let mut matches = Vec::new();
+    for entry in entries.flatten()
     {
-        println!(
-            "roots: {} stored mod configs name this folder; resolve the duplicate first",
-            matches.len()
-        );
-        return;
-    }
-    let config = &matches[0];
-    println!("roots: mod `{}`", config.id);
-    let mut enabled = 0;
-    let mut missing = 0;
-    for root in config.install_roots.iter().filter(|root| root.enabled)
-    {
-        enabled += 1;
-        if !plan.package.join(&root.source).exists()
+        let Ok(config) = read_mod_config_json(&entry.path().join("mod.json")) else
         {
-            missing += 1;
-            println!("  missing source: {} -> {}", root.source, root.target);
+            continue;
+        };
+        if same_package_path(&config.package, package)
+        {
+            matches.push(config);
         }
     }
-    if missing == 0
-    {
-        println!("  stored roots: {enabled} enabled; sources present in the live folder");
-    }
+    return matches;
+}
+
+fn same_package_path(left: &Path, right: &Path) -> bool
+{
+    return path_key(left) == path_key(right);
 }

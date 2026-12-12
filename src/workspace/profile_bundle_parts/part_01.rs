@@ -28,33 +28,6 @@ pub(crate) struct ProfileBundleImport
     pub(crate) content_mismatches: Vec<String>,
 }
 
-/// The recorded identity of one imported mod's source tree, read from its
-/// `import.json`. Bundles carry it so an import can report when a local package
-/// is not the content the exported environment used.
-fn mod_source_identity(
-    state: &Path,
-    id: &str,
-) -> Option<serde_json::Value>
-{
-    let path = state
-        .join("library")
-        .join(safe_name(id))
-        .join("import.json");
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES).ok()?;
-    let manifest: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let tree = manifest.get("source_tree_sha256")?;
-    if tree.is_null()
-    {
-        return None;
-    }
-    return Some(serde_json::json!({
-        "source_tree_sha256": tree,
-        "archive_sha256": manifest.get("archive_sha256").cloned().unwrap_or(serde_json::Value::Null),
-        "file_count": manifest.get("file_count").cloned().unwrap_or(serde_json::Value::Null),
-        "total_bytes": manifest.get("total_bytes").cloned().unwrap_or(serde_json::Value::Null),
-    }));
-}
-
 /// The in-place source a bundle config names (a dev link or adopted folder),
 /// when that folder still exists. A file is not one: a library mod's `package`
 /// is its download archive, which a run cannot read as a source tree. Nor is a
@@ -176,6 +149,33 @@ pub(crate) fn export_profile_bundle(
         profile: profile_name,
         mods: mods.len(),
     });
+}
+
+/// The recorded identity of one imported mod's source tree, read from its
+/// `import.json`. Bundles carry it so an import can report when a local package
+/// is not the content the exported environment used.
+fn mod_source_identity(
+    state: &Path,
+    id: &str,
+) -> Option<serde_json::Value>
+{
+    let path = state
+        .join("library")
+        .join(safe_name(id))
+        .join("import.json");
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES).ok()?;
+    let manifest: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let tree = manifest.get("source_tree_sha256")?;
+    if tree.is_null()
+    {
+        return None;
+    }
+    return Some(serde_json::json!({
+        "source_tree_sha256": tree,
+        "archive_sha256": manifest.get("archive_sha256").cloned().unwrap_or(serde_json::Value::Null),
+        "file_count": manifest.get("file_count").cloned().unwrap_or(serde_json::Value::Null),
+        "total_bytes": manifest.get("total_bytes").cloned().unwrap_or(serde_json::Value::Null),
+    }));
 }
 
 /// Import a bundle into the target game root.

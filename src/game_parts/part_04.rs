@@ -14,17 +14,6 @@ mod tests
     const LAA_EXECUTABLE_COUNT: usize = 2;
     const DOCUMENT_FOLDER_COUNT: usize = 2;
 
-    fn temp_root(name: &str) -> PathBuf
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-game-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
-        return root;
-    }
-
     #[test]
     fn asset_families_are_evidence_scoped_per_adapter()
     {
@@ -410,6 +399,17 @@ mod tests
         assert!(!GameAdapterId::SaintsRow2.game_directories_only_below_root());
         assert!(GameAdapterId::GtaIv.game_directories_only_below_root());
         assert!(GameAdapterId::GtaV.game_directories_only_below_root());
+    }
+
+    fn temp_root(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-game-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        return root;
     }
 
 }

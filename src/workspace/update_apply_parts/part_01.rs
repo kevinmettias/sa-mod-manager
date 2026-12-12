@@ -183,16 +183,6 @@ pub(crate) struct UpdateRollbackReport
 static NEXT_PLAN: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
-fn plans_root(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root).join("update").join("plans");
-}
-
-fn batches_root(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root).join("update").join("batches");
-}
-
 /// Profile bundles captured before an update batch, named by batch id.
 fn snapshots_root(game_root: &Path) -> PathBuf
 {
@@ -204,9 +194,19 @@ fn plan_path(game_root: &Path, plan_id: &str) -> PathBuf
     return plans_root(game_root).join(format!("{}.json", safe_name(plan_id)));
 }
 
+fn plans_root(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("update").join("plans");
+}
+
 fn batch_path(game_root: &Path, batch_id: &str) -> PathBuf
 {
     return batches_root(game_root).join(format!("{}.json", safe_name(batch_id)));
+}
+
+fn batches_root(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("update").join("batches");
 }
 
 /// Reserve a `<prefix>-<seconds>-<n>` id by creating its record file in
@@ -273,23 +273,6 @@ impl UpdateItemOrigin
     }
 }
 
-fn item_from_check(item: &UpdateCheckItem, origin: UpdateItemOrigin) -> UpdatePlanItem
-{
-    return UpdatePlanItem {
-        mod_id: item.mod_id.clone(),
-        from_version: item.current_version.clone(),
-        to_version: item.latest_version.clone(),
-        source_kind: item.source_kind.clone(),
-        page_url: item.page_url.clone(),
-        include: true,
-        is_dependency: origin.is_dependency(),
-        dependency_of: Vec::new(),
-        confidence: item.confidence,
-        download: item.download.clone(),
-        compatibility: None,
-    };
-}
-
 fn compatibility_label(status: GameCompatStatus) -> String
 {
     return match status
@@ -331,6 +314,23 @@ fn add_required_dependencies(
             entry.dependency_of.push(mod_id.to_string());
         }
     }
+}
+
+fn item_from_check(item: &UpdateCheckItem, origin: UpdateItemOrigin) -> UpdatePlanItem
+{
+    return UpdatePlanItem {
+        mod_id: item.mod_id.clone(),
+        from_version: item.current_version.clone(),
+        to_version: item.latest_version.clone(),
+        source_kind: item.source_kind.clone(),
+        page_url: item.page_url.clone(),
+        include: true,
+        is_dependency: origin.is_dependency(),
+        dependency_of: Vec::new(),
+        confidence: item.confidence,
+        download: item.download.clone(),
+        compatibility: None,
+    };
 }
 
 /// Build a reviewable update plan from confirmed manual sources. A single-mod

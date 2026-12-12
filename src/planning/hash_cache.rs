@@ -28,49 +28,6 @@ struct CacheEntry
 /// "racily clean" index entries.
 const RACY_WINDOW_NS: u64 = 2_000_000_000;
 
-fn settled(mtime_ns: u64, recorded_ns: u64) -> bool
-{
-    return mtime_ns != 0 && recorded_ns >= mtime_ns.saturating_add(RACY_WINDOW_NS);
-}
-
-fn now_ns() -> u64
-{
-    return std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_nanos() as u64)
-        .unwrap_or(0);
-}
-
-#[derive(Serialize, Deserialize, Default)]
-struct CacheFile
-{
-    #[serde(default)]
-    version: u32,
-    #[serde(default)]
-    entries: BTreeMap<String, CacheEntry>,
-}
-
-struct CacheState
-{
-    game_root: PathBuf,
-    entries: BTreeMap<String, CacheEntry>,
-    dirty: bool,
-}
-
-static CACHE: OnceLock<Mutex<Option<CacheState>>> = OnceLock::new();
-
-fn cache_path(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root)
-        .join("cache")
-        .join("hashes.json");
-}
-
-fn cache_lock() -> &'static Mutex<Option<CacheState>>
-{
-    return CACHE.get_or_init(|| Mutex::new(None));
-}
-
 /// SHA-256 of a file, served from the cache when its size and mtime match.
 pub(crate) fn cached_content_hash(game_root: &Path, path: &Path) -> Result<String, AppError>
 {
@@ -129,6 +86,37 @@ pub(crate) fn cached_content_hash(game_root: &Path, path: &Path) -> Result<Strin
     return Ok(hash);
 }
 
+fn now_ns() -> u64
+{
+    return std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos() as u64)
+        .unwrap_or(0);
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct CacheFile
+{
+    #[serde(default)]
+    version: u32,
+    #[serde(default)]
+    entries: BTreeMap<String, CacheEntry>,
+}
+
+struct CacheState
+{
+    game_root: PathBuf,
+    entries: BTreeMap<String, CacheEntry>,
+    dirty: bool,
+}
+
+static CACHE: OnceLock<Mutex<Option<CacheState>>> = OnceLock::new();
+
+fn settled(mtime_ns: u64, recorded_ns: u64) -> bool
+{
+    return mtime_ns != 0 && recorded_ns >= mtime_ns.saturating_add(RACY_WINDOW_NS);
+}
+
 /// Persist the cache when it changed. Called after a materialize/install so a
 /// crash mid-run cannot leave a half-written cache (atomic write handles that).
 pub(crate) fn flush_hash_cache(game_root: &Path) -> Result<(), AppError>
@@ -147,6 +135,18 @@ pub(crate) fn flush_hash_cache(game_root: &Path) -> Result<(), AppError>
     persist_state(state)?;
     state.dirty = false;
     return Ok(());
+}
+
+fn cache_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("cache")
+        .join("hashes.json");
+}
+
+fn cache_lock() -> &'static Mutex<Option<CacheState>>
+{
+    return CACHE.get_or_init(|| Mutex::new(None));
 }
 
 fn persist_state(state: &CacheState) -> Result<(), AppError>

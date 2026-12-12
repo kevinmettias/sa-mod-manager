@@ -330,6 +330,11 @@
         }
     }
 
+    fn new_line(dest: &Path) -> String
+    {
+        return format!("new={}", escape_value(&dest.display().to_string()));
+    }
+
     fn backup_line(dest: &Path, backup: &Path) -> String
     {
         return format!(
@@ -338,11 +343,6 @@
             escape_value(&backup.display().to_string()),
             file_hash(backup).fixture("the test fixture is created before this assertion reads it")
         );
-    }
-
-    fn new_line(dest: &Path) -> String
-    {
-        return format!("new={}", escape_value(&dest.display().to_string()));
     }
 
     fn copy_line(source: &Path, dest: &Path) -> String

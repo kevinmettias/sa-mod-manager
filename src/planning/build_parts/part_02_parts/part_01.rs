@@ -19,85 +19,6 @@ fn target_order(kind: &TargetKind) -> u8
     };
 }
 
-/// A copy whose payload sits entirely under its own `modloader/<name>/` tree
-/// installs that named folder into the loader package; keeping the container
-/// would nest a second `modloader/` level. The same applies when the source
-/// folder itself is a loader container ("modloader", "to modloader") holding
-/// one named folder.
-fn collapse_modloader_source(report: &PackageReport, game_root: &Path, source: &str) -> String
-{
-    if plan_adapter(game_root) != GameAdapterId::GtaSa
-    {
-        return source.to_string();
-    }
-    let source = normalize_path(source);
-    let source_parts: Vec<&str> = source.split('/').collect();
-    let mut child_names: BTreeSet<String> = BTreeSet::new();
-    let mut loader_names: BTreeSet<String> = BTreeSet::new();
-    let mut directories: BTreeSet<String> = BTreeSet::new();
-    let mut files = 0;
-    let mut loader_covered = 0;
-    let mut direct_file = false;
-    for entry in report.entries.iter()
-    {
-        let path = normalize_path(&entry.path);
-        let parts: Vec<&str> = path.split('/').collect();
-        let under_source = parts.len() > source_parts.len()
-            && parts[..source_parts.len()]
-                .iter()
-                .zip(&source_parts)
-                .all(|(left, right)| left.eq_ignore_ascii_case(right));
-        if !under_source
-        {
-            continue;
-        }
-        if entry.is_dir
-        {
-            directories.insert(parts[source_parts.len()].to_string());
-            continue;
-        }
-        files += 1;
-        if parts.len() == source_parts.len() + 1
-        {
-            direct_file = true;
-            continue;
-        }
-        child_names.insert(parts[source_parts.len()].to_string());
-        let loader_segment = parts[source_parts.len()].eq_ignore_ascii_case("modloader");
-        if loader_segment && parts.len() > source_parts.len() + LOADER_EXTRA_PARTS
-        {
-            loader_names.insert(parts[source_parts.len() + 1].to_string());
-            loader_covered += 1;
-        }
-    }
-    if files == 0
-    {
-        return source;
-    }
-    if loader_names.len() == 1 && loader_covered == files
-    {
-        return format!(
-            "{source}/modloader/{}",
-            loader_names.into_iter().next().unwrap_or_default()
-        );
-    }
-    let lower_source = source.to_ascii_lowercase();
-    let source_name = file_name(&lower_source);
-    // The source's own name, not an ancestor segment: `modloader/My Mod` is
-    // content inside the loader tree, not a loader container.
-    let named_source = source_name.contains("modloader") && source_name != "modloader";
-    let single_named_child = named_source && child_names.len() == 1 && !direct_file;
-    if single_named_child
-    {
-        let name = child_names.into_iter().next().unwrap_or_default();
-        if directories.contains(&name)
-        {
-            return format!("{source}/{name}");
-        }
-    }
-    return source;
-}
-
 fn push_plan_operation(
     candidate: &InstallCandidate,
     index: &SourceStatsIndex,
@@ -242,6 +163,170 @@ fn push_plan_operation(
     });
 }
 
+/// A copy whose payload sits entirely under its own `modloader/<name>/` tree
+/// installs that named folder into the loader package; keeping the container
+/// would nest a second `modloader/` level. The same applies when the source
+/// folder itself is a loader container ("modloader", "to modloader") holding
+/// one named folder.
+fn collapse_modloader_source(report: &PackageReport, game_root: &Path, source: &str) -> String
+{
+    if plan_adapter(game_root) != GameAdapterId::GtaSa
+    {
+        return source.to_string();
+    }
+    let source = normalize_path(source);
+    let source_parts: Vec<&str> = source.split('/').collect();
+    let mut child_names: BTreeSet<String> = BTreeSet::new();
+    let mut loader_names: BTreeSet<String> = BTreeSet::new();
+    let mut directories: BTreeSet<String> = BTreeSet::new();
+    let mut files = 0;
+    let mut loader_covered = 0;
+    let mut direct_file = false;
+    for entry in report.entries.iter()
+    {
+        let path = normalize_path(&entry.path);
+        let parts: Vec<&str> = path.split('/').collect();
+        let under_source = parts.len() > source_parts.len()
+            && parts[..source_parts.len()]
+                .iter()
+                .zip(&source_parts)
+                .all(|(left, right)| left.eq_ignore_ascii_case(right));
+        if !under_source
+        {
+            continue;
+        }
+        if entry.is_dir
+        {
+            directories.insert(parts[source_parts.len()].to_string());
+            continue;
+        }
+        files += 1;
+        if parts.len() == source_parts.len() + 1
+        {
+            direct_file = true;
+            continue;
+        }
+        child_names.insert(parts[source_parts.len()].to_string());
+        let loader_segment = parts[source_parts.len()].eq_ignore_ascii_case("modloader");
+        if loader_segment && parts.len() > source_parts.len() + LOADER_EXTRA_PARTS
+        {
+            loader_names.insert(parts[source_parts.len() + 1].to_string());
+            loader_covered += 1;
+        }
+    }
+    if files == 0
+    {
+        return source;
+    }
+    if loader_names.len() == 1 && loader_covered == files
+    {
+        return format!(
+            "{source}/modloader/{}",
+            loader_names.into_iter().next().unwrap_or_default()
+        );
+    }
+    let lower_source = source.to_ascii_lowercase();
+    let source_name = file_name(&lower_source);
+    // The source's own name, not an ancestor segment: `modloader/My Mod` is
+    // content inside the loader tree, not a loader container.
+    let named_source = source_name.contains("modloader") && source_name != "modloader";
+    let single_named_child = named_source && child_names.len() == 1 && !direct_file;
+    if single_named_child
+    {
+        let name = child_names.into_iter().next().unwrap_or_default();
+        if directories.contains(&name)
+        {
+            return format!("{source}/{name}");
+        }
+    }
+    return source;
+}
+
+
+fn source_is_inside_option(option_groups: &[String], source: &str) -> bool
+{
+    let source = normalize_path(source).to_ascii_lowercase();
+    return option_groups.iter().any(|option| {
+        let option = normalize_path(option).to_ascii_lowercase();
+        source == option || source.starts_with(&(option + "/"))
+    });
+}
+
+fn options_are_payload_variants(option_groups: &[String], source: &str) -> bool
+{
+    return option_paths_under(option_groups, source).iter().any(|option| {
+        matches!(
+            variant_family_key(file_name(option)).as_deref(),
+            Some("version" | "resolution" | "quality")
+        )
+    });
+}
+
+fn decomposed_destination(
+    split: DecomposedChild<'_>,
+    fallback_kind: TargetKind,
+    fallback_target: &Path,
+    context: &PlanBuildContext<'_>,
+) -> DecomposedDestination
+{
+    let child = split.child;
+    if is_runtime_layer_file(Path::new(child))
+    {
+        return DecomposedDestination {
+            kind: TargetKind::Bootstrap,
+            target: context.options.game_root.clone(),
+        };
+    }
+    let parts: Vec<&str> = child.split('/').collect();
+    let Some(index) = parts.iter().position(|part| part.eq_ignore_ascii_case("modloader")) else
+    {
+        let relative = path_below_source(child, split.source);
+        let is_file = context
+            .report
+            .entries
+            .iter()
+            .any(|entry| !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case(child));
+        let is_option = context
+            .report
+            .option_groups
+            .iter()
+            .any(|option| normalize_path(option).eq_ignore_ascii_case(child));
+        let kept = if is_option
+        {
+            ""
+        }
+        else if is_file
+        {
+            relative.rsplit_once('/').map(|(folder, _)| folder).unwrap_or("")
+        }
+        else
+        {
+            relative.as_str()
+        };
+        let target = if kept.is_empty()
+        {
+            fallback_target.to_path_buf()
+        }
+        else
+        {
+            fallback_target.join(kept)
+        };
+        return DecomposedDestination { kind: fallback_kind, target };
+    };
+    let rest = parts[index + LOADER_EXTRA_PARTS..].join("/");
+    let loader = target_root_for(
+        &TargetKind::ModLoader,
+        &context.options.game_root,
+        context.package_id,
+    );
+    let target = if rest.is_empty() {
+        loader
+    } else {
+        loader.join(rest)
+    };
+    let kind = honest_target_kind(TargetKind::ModLoader, &target, &context.options.game_root);
+    return DecomposedDestination { kind, target };
+}
 
 /// Whether a source is the package itself (`.`), which holds every path.
 fn is_package_root(source: &str) -> bool
@@ -262,23 +347,24 @@ fn option_paths_under(option_groups: &[String], source: &str) -> Vec<String>
         .collect();
 }
 
-fn source_is_inside_option(option_groups: &[String], source: &str) -> bool
+
+/// One root split off a payload (`source`) that holds option folders.
+struct DecomposedChild<'a>
 {
-    let source = normalize_path(source).to_ascii_lowercase();
-    return option_groups.iter().any(|option| {
-        let option = normalize_path(option).to_ascii_lowercase();
-        source == option || source.starts_with(&(option + "/"))
-    });
+    child: &'a str,
+    source: &'a str,
 }
 
-fn options_are_payload_variants(option_groups: &[String], source: &str) -> bool
+/// Where a root split off a payload installs. A child inside a literal
+/// `modloader/<name>/` tree keeps its structure under the package loader root.
+/// A selected option folder's contents land in the payload's own target (an
+/// option replaces what the payload would put there). Any other child lands
+/// where the whole payload would have put it: a subfolder at its own path
+/// below the payload's target, a file in the folder that holds it.
+struct DecomposedDestination
 {
-    return option_paths_under(option_groups, source).iter().any(|option| {
-        matches!(
-            variant_family_key(file_name(option)).as_deref(),
-            Some("version" | "resolution" | "quality")
-        )
-    });
+    kind: TargetKind,
+    target: PathBuf,
 }
 
 /// Install roots for a payload that contains option folders: its non-option
@@ -369,90 +455,4 @@ fn decomposed_option_sources(
         }
     }
     return roots;
-}
-
-
-/// One root split off a payload (`source`) that holds option folders.
-struct DecomposedChild<'a>
-{
-    child: &'a str,
-    source: &'a str,
-}
-
-/// Where a root split off a payload installs. A child inside a literal
-/// `modloader/<name>/` tree keeps its structure under the package loader root.
-/// A selected option folder's contents land in the payload's own target (an
-/// option replaces what the payload would put there). Any other child lands
-/// where the whole payload would have put it: a subfolder at its own path
-/// below the payload's target, a file in the folder that holds it.
-struct DecomposedDestination
-{
-    kind: TargetKind,
-    target: PathBuf,
-}
-
-fn decomposed_destination(
-    split: DecomposedChild<'_>,
-    fallback_kind: TargetKind,
-    fallback_target: &Path,
-    context: &PlanBuildContext<'_>,
-) -> DecomposedDestination
-{
-    let child = split.child;
-    if is_runtime_layer_file(Path::new(child))
-    {
-        return DecomposedDestination {
-            kind: TargetKind::Bootstrap,
-            target: context.options.game_root.clone(),
-        };
-    }
-    let parts: Vec<&str> = child.split('/').collect();
-    let Some(index) = parts.iter().position(|part| part.eq_ignore_ascii_case("modloader")) else
-    {
-        let relative = path_below_source(child, split.source);
-        let is_file = context
-            .report
-            .entries
-            .iter()
-            .any(|entry| !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case(child));
-        let is_option = context
-            .report
-            .option_groups
-            .iter()
-            .any(|option| normalize_path(option).eq_ignore_ascii_case(child));
-        let kept = if is_option
-        {
-            ""
-        }
-        else if is_file
-        {
-            relative.rsplit_once('/').map(|(folder, _)| folder).unwrap_or("")
-        }
-        else
-        {
-            relative.as_str()
-        };
-        let target = if kept.is_empty()
-        {
-            fallback_target.to_path_buf()
-        }
-        else
-        {
-            fallback_target.join(kept)
-        };
-        return DecomposedDestination { kind: fallback_kind, target };
-    };
-    let rest = parts[index + LOADER_EXTRA_PARTS..].join("/");
-    let loader = target_root_for(
-        &TargetKind::ModLoader,
-        &context.options.game_root,
-        context.package_id,
-    );
-    let target = if rest.is_empty() {
-        loader
-    } else {
-        loader.join(rest)
-    };
-    let kind = honest_target_kind(TargetKind::ModLoader, &target, &context.options.game_root);
-    return DecomposedDestination { kind, target };
 }

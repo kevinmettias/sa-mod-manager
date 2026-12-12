@@ -41,55 +41,11 @@ fn candidate_is_bootstrap_payload(candidate: &InstallCandidate) -> bool
     });
 }
 
-fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
-{
-    // Placement is the adapter's strategy: GTA IV/V loader layouts, Saints Row's
-    // game-root content, and the SA ModLoader/CLEO layout live in `game.rs`.
-    return plan_adapter(game_root).target_root(kind, game_root, package_id);
-}
-
-/// The adapter that owns a plan target. Detection is local and read-only; an
-/// undetected root keeps the historical SA placement so existing behaviour is
-/// unchanged.
-fn plan_adapter(game_root: &Path) -> GameAdapterId
-{
-    return discover_install_at(game_root)
-        .map(|install| install.adapter)
-        .unwrap_or(GameAdapterId::GtaSa);
-}
-
 fn adapter_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
     // Overlay recognition is the adapter's strategy: each game knows which
     // tree prefixes its install already carries.
     return plan_adapter(game_root).overlay_target(game_root, source);
-}
-
-/// Whether the user selected an option, or a parent folder of it. Choosing a
-/// language or option container selects its subtree; requiring every nested
-/// path to be listed separately makes a container include impossible.
-fn option_selected(includes: &BTreeSet<String>, source: &str, option_groups: &[String]) -> bool
-{
-    let source = normalize_path(source);
-    let source_key = source.to_ascii_lowercase();
-    return includes.iter().any(|include| {
-        let include = normalize_path(include);
-        let include_key = include.to_ascii_lowercase();
-        let selects = source_key == include_key
-            || source_key.starts_with(&(include_key.clone() + "/"));
-        if !selects
-        {
-            return false;
-        }
-        // A nested option group is its own choice: selecting the parent
-        // language must not pull in every settings variant under it.
-        return !option_groups.iter().any(|option| {
-            let option_key = normalize_path(option).to_ascii_lowercase();
-            return option_key.starts_with(&(include_key.clone() + "/"))
-                && option_key != source_key
-                && source_key.starts_with(&(option_key.clone() + "/"));
-        });
-    });
 }
 
 fn make_install_plan(
@@ -125,44 +81,6 @@ fn make_install_plan(
         included_options: options.includes.iter().cloned().collect(),
         warnings,
     };
-}
-
-/// Within one destination, a smaller operation is an overlay (a settings
-/// variant beside the full tree) and must copy after the larger one so its
-/// files win. Readme operations and candidate operations are mixed here, so
-/// this ordering is applied to the finished plan rather than to candidates.
-fn order_overlay_operations(operations: &mut [InstallOperation])
-{
-    let mut overlays: BTreeSet<String> = BTreeSet::new();
-    for (index, operation) in operations.iter().enumerate()
-    {
-        for other in operations.iter().skip(index + 1)
-        {
-            if !same_target_root(&operation.target_root, &other.target_root)
-                || operation.file_count == other.file_count
-            {
-                continue;
-            }
-            let smaller = if operation.file_count < other.file_count
-            {
-                &operation.source_root
-            }
-            else
-            {
-                &other.source_root
-            };
-            overlays.insert(smaller.clone());
-        }
-    }
-    if overlays.is_empty()
-    {
-        return;
-    }
-    operations.sort_by(|left, right| {
-        let left_overlay = overlays.contains(&left.source_root);
-        let right_overlay = overlays.contains(&right.source_root);
-        return left_overlay.cmp(&right_overlay);
-    });
 }
 
 /// A package of game saves and the user-profile files written beside them has
@@ -227,7 +145,45 @@ fn is_documentation_file_name(name: &str) -> bool
         "txt" | "md" | "html" | "htm" | "url" | "lnk" | "jpg" | "jpeg" | "png" | "nfo"
     );
 }
-// literal: allow UI tuning threshold is local to this control
+
+/// Within one destination, a smaller operation is an overlay (a settings
+/// variant beside the full tree) and must copy after the larger one so its
+/// files win. Readme operations and candidate operations are mixed here, so
+/// this ordering is applied to the finished plan rather than to candidates.
+fn order_overlay_operations(operations: &mut [InstallOperation])
+{
+    let mut overlays: BTreeSet<String> = BTreeSet::new();
+    for (index, operation) in operations.iter().enumerate()
+    {
+        for other in operations.iter().skip(index + 1)
+        {
+            if !same_target_root(&operation.target_root, &other.target_root)
+                || operation.file_count == other.file_count
+            {
+                continue;
+            }
+            let smaller = if operation.file_count < other.file_count
+            {
+                &operation.source_root
+            }
+            else
+            {
+                &other.source_root
+            };
+            overlays.insert(smaller.clone());
+        }
+    }
+    if overlays.is_empty()
+    {
+        return;
+    }
+    operations.sort_by(|left, right| {
+        let left_overlay = overlays.contains(&left.source_root);
+        let right_overlay = overlays.contains(&right.source_root);
+        return left_overlay.cmp(&right_overlay);
+    });
+}
+
 /// The option groups the plan leaves out, judged by the same rule that
 /// decides whether it installs them: an include in any case, or one of a
 /// parent folder, selects an option.
@@ -239,6 +195,33 @@ fn skipped_options(report: &PackageReport, options: &CommandOptions) -> Vec<Stri
         .filter(|option| !option_selected(&options.includes, option, &report.option_groups))
         .cloned()
         .collect();
+}
+
+/// Whether the user selected an option, or a parent folder of it. Choosing a
+/// language or option container selects its subtree; requiring every nested
+/// path to be listed separately makes a container include impossible.
+fn option_selected(includes: &BTreeSet<String>, source: &str, option_groups: &[String]) -> bool
+{
+    let source = normalize_path(source);
+    let source_key = source.to_ascii_lowercase();
+    return includes.iter().any(|include| {
+        let include = normalize_path(include);
+        let include_key = include.to_ascii_lowercase();
+        let selects = source_key == include_key
+            || source_key.starts_with(&(include_key.clone() + "/"));
+        if !selects
+        {
+            return false;
+        }
+        // A nested option group is its own choice: selecting the parent
+        // language must not pull in every settings variant under it.
+        return !option_groups.iter().any(|option| {
+            let option_key = normalize_path(option).to_ascii_lowercase();
+            return option_key.starts_with(&(include_key.clone() + "/"))
+                && option_key != source_key
+                && source_key.starts_with(&(option_key.clone() + "/"));
+        });
+    });
 }
 
 /// The install root an accepted readme proposal adds: resolved exactly as the
@@ -273,7 +256,7 @@ pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> Mo
         optional: false,
     };
 }
-
+// literal: allow UI tuning threshold is local to this control
 /// Where a readme copy to `target` lands. A canonical loader word resolves
 /// through the game's placement strategy, so a bare "modloader" is the
 /// manager's own package folder, the same target the detector candidates use;
@@ -306,6 +289,59 @@ fn resolve_readme_target(game_root: &Path, package_id: &str, target: &str) -> Re
         target_kind,
         target_root,
     }));
+}
+
+/// Target words that name a destination kind rather than a literal path, so
+/// they resolve through the adapter's placement strategy.
+fn is_canonical_readme_target(target: &str) -> bool
+{
+    if is_package_gta3_img_target(target)
+    {
+        return true;
+    }
+    return matches!(
+        normalize_path(target).to_ascii_lowercase().as_str(),
+        "cleo"
+            | "cleo_text"
+            | "cleo_plugins"
+            | "cleo_plugin"
+            | "cleo_modules"
+            | "cleo_module"
+            | "cleo_saves"
+            | "cleo_save"
+            | "cleo/cleo_text"
+            | "cleo/cleo_plugins"
+            | "cleo/cleo_modules"
+            | "cleo/cleo_saves"
+            | "scripts"
+            | "script"
+            | "modloader"
+            | "."
+    );
+}
+
+fn overlay_readme_target(
+    request: OverlayReadmeTarget<'_>,
+) -> ReadmeTarget
+{
+    let OverlayReadmeTarget {
+        game_root,
+        package_id,
+        target,
+        target_kind,
+        target_root,
+    } = request;
+    let adapter = plan_adapter(game_root);
+    if target_kind != TargetKind::DirectManaged || !adapter.modloader_overlay_target(target)
+    {
+        return ReadmeTarget { kind: target_kind, root: target_root };
+    }
+    let Ok(relative) = path_from_package_root(target) else
+    {
+        return ReadmeTarget { kind: target_kind, root: target_root };
+    };
+    let loader = target_root_for(&TargetKind::ModLoader, game_root, package_id);
+    return ReadmeTarget { kind: TargetKind::ModLoader, root: loader.join(relative) };
 }
 /// Order a plan for apply: required operations before optional ones, then by
 /// target kind. The sort is stable and has no further key, so operations that
@@ -340,30 +376,6 @@ struct OverlayReadmeTarget<'a>
     target_root: PathBuf,
 }
 
-fn overlay_readme_target(
-    request: OverlayReadmeTarget<'_>,
-) -> ReadmeTarget
-{
-    let OverlayReadmeTarget {
-        game_root,
-        package_id,
-        target,
-        target_kind,
-        target_root,
-    } = request;
-    let adapter = plan_adapter(game_root);
-    if target_kind != TargetKind::DirectManaged || !adapter.modloader_overlay_target(target)
-    {
-        return ReadmeTarget { kind: target_kind, root: target_root };
-    }
-    let Ok(relative) = path_from_package_root(target) else
-    {
-        return ReadmeTarget { kind: target_kind, root: target_root };
-    };
-    let loader = target_root_for(&TargetKind::ModLoader, game_root, package_id);
-    return ReadmeTarget { kind: TargetKind::ModLoader, root: loader.join(relative) };
-}
-
 /// Whether a caller's include selection names this source (an exact path or a
 /// folder containing it).
 fn include_names_source(includes: &BTreeSet<String>, source: &str) -> bool
@@ -375,11 +387,36 @@ fn include_names_source(includes: &BTreeSet<String>, source: &str) -> bool
     });
 }
 
+fn source_is_a_file(source: &str, entries: &[PackageEntry]) -> bool
+{
+    let source = normalize_path(source);
+    return entries
+        .iter()
+        .any(|entry| !entry.is_dir && normalize_path(&entry.path) == source);
+}
+
 /// A readme target meaning "the gta3.img folder inside this mod's own
 /// ModLoader folder". Analysis cannot name that folder (it may be reading a
 /// library copy, and the mod's id is decided at plan time), so the plan
 /// resolves the token like the other canonical target words.
 pub(crate) const PACKAGE_GTA3_IMG_TARGET: &str = "modloader/gta3.img";
+
+fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
+{
+    // Placement is the adapter's strategy: GTA IV/V loader layouts, Saints Row's
+    // game-root content, and the SA ModLoader/CLEO layout live in `game.rs`.
+    return plan_adapter(game_root).target_root(kind, game_root, package_id);
+}
+
+/// The adapter that owns a plan target. Detection is local and read-only; an
+/// undetected root keeps the historical SA placement so existing behaviour is
+/// unchanged.
+fn plan_adapter(game_root: &Path) -> GameAdapterId
+{
+    return discover_install_at(game_root)
+        .map(|install| install.adapter)
+        .unwrap_or(GameAdapterId::GtaSa);
+}
 
 fn is_package_gta3_img_target(target: &str) -> bool
 {
@@ -404,41 +441,4 @@ fn readme_target_kind(target: &str) -> TargetKind
         "." => TargetKind::DirectManaged,
         _ => TargetKind::DirectManaged,
     };
-}
-
-/// Target words that name a destination kind rather than a literal path, so
-/// they resolve through the adapter's placement strategy.
-fn is_canonical_readme_target(target: &str) -> bool
-{
-    if is_package_gta3_img_target(target)
-    {
-        return true;
-    }
-    return matches!(
-        normalize_path(target).to_ascii_lowercase().as_str(),
-        "cleo"
-            | "cleo_text"
-            | "cleo_plugins"
-            | "cleo_plugin"
-            | "cleo_modules"
-            | "cleo_module"
-            | "cleo_saves"
-            | "cleo_save"
-            | "cleo/cleo_text"
-            | "cleo/cleo_plugins"
-            | "cleo/cleo_modules"
-            | "cleo/cleo_saves"
-            | "scripts"
-            | "script"
-            | "modloader"
-            | "."
-    );
-}
-
-fn source_is_a_file(source: &str, entries: &[PackageEntry]) -> bool
-{
-    let source = normalize_path(source);
-    return entries
-        .iter()
-        .any(|entry| !entry.is_dir && normalize_path(&entry.path) == source);
 }

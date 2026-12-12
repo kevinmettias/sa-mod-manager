@@ -160,6 +160,70 @@ pub(crate) struct NexusRecordFetch<'a>
     pub(crate) force: bool,
 }
 
+fn fetch_hosted(
+    request: &DisplayFetch<'_>,
+) -> Result<Option<ModDisplayRecord>, AppError>
+{
+    let source = request.source;
+    return match source.kind.as_str()
+    {
+        "nexus" =>
+        {
+            let (Some(domain), Some(mod_id)) =
+                (source.nexus_game.as_deref(), source.nexus_mod_id)
+            else
+            {
+                return Ok(None);
+            };
+            fetch_nexus_display(request, domain, mod_id)
+        }
+        "github" => fetch_github_display(request),
+        _ => Ok(None),
+    };
+}
+
+fn fetch_github_display(
+    request: &DisplayFetch<'_>,
+) -> Result<Option<ModDisplayRecord>, AppError>
+{
+    let DisplayFetch {
+        source, current, force, ..
+    } = *request;
+    let (Some(owner), Some(repo)) =
+        (source.github_owner.as_deref(), source.github_repo.as_deref())
+    else
+    {
+        return Ok(None);
+    };
+    // The existing resolver already returns the release name, version and page.
+    // It is only called for a confirmed source or an explicit refresh.
+    let resolution = super::storefront::resolve_github_package(owner, repo)?;
+    let fingerprint = format!("github:{owner}/{repo}:{}", resolution.version);
+    if !force && current.fingerprint.as_deref() == Some(fingerprint.as_str())
+    {
+        return Ok(None);
+    }
+    return Ok(Some(ModDisplayRecord {
+        title: Some(resolution.name),
+        author: Some(owner.to_string()),
+        version: Some(resolution.version),
+        summary: current.summary.clone(),
+        description: current.description.clone(),
+        page_url: Some(
+            source
+                .page_url
+                .clone()
+                .unwrap_or_else(|| format!("https://github.com/{owner}/{repo}")),
+        ),
+        source_kind: "github".to_string(),
+        fingerprint: Some(fingerprint),
+        fetched_unix: unix_now(),
+        thumbnail: current.thumbnail.clone(),
+        local_only: false,
+        ..Default::default()
+    }));
+}
+
 /// Fetch and merge Nexus presentation metadata for a source the caller already
 /// identified (for example a Vortex download filename). Used by the Vortex
 /// importer; it does not write the cache itself.
@@ -198,28 +262,6 @@ pub(crate) fn fetch_nexus_record(
         return Ok(None);
     };
     return Ok(Some(merge_hosted(current.clone(), hosted)));
-}
-
-fn fetch_hosted(
-    request: &DisplayFetch<'_>,
-) -> Result<Option<ModDisplayRecord>, AppError>
-{
-    let source = request.source;
-    return match source.kind.as_str()
-    {
-        "nexus" =>
-        {
-            let (Some(domain), Some(mod_id)) =
-                (source.nexus_game.as_deref(), source.nexus_mod_id)
-            else
-            {
-                return Ok(None);
-            };
-            fetch_nexus_display(request, domain, mod_id)
-        }
-        "github" => fetch_github_display(request),
-        _ => Ok(None),
-    };
 }
 
 fn fetch_nexus_display(
@@ -322,48 +364,6 @@ fn download_picture(
     thumbnail.origin_url = Some(picture_url.to_string());
     let _ = fs::remove_file(&download);
     return Ok(thumbnail);
-}
-
-fn fetch_github_display(
-    request: &DisplayFetch<'_>,
-) -> Result<Option<ModDisplayRecord>, AppError>
-{
-    let DisplayFetch {
-        source, current, force, ..
-    } = *request;
-    let (Some(owner), Some(repo)) =
-        (source.github_owner.as_deref(), source.github_repo.as_deref())
-    else
-    {
-        return Ok(None);
-    };
-    // The existing resolver already returns the release name, version and page.
-    // It is only called for a confirmed source or an explicit refresh.
-    let resolution = super::storefront::resolve_github_package(owner, repo)?;
-    let fingerprint = format!("github:{owner}/{repo}:{}", resolution.version);
-    if !force && current.fingerprint.as_deref() == Some(fingerprint.as_str())
-    {
-        return Ok(None);
-    }
-    return Ok(Some(ModDisplayRecord {
-        title: Some(resolution.name),
-        author: Some(owner.to_string()),
-        version: Some(resolution.version),
-        summary: current.summary.clone(),
-        description: current.description.clone(),
-        page_url: Some(
-            source
-                .page_url
-                .clone()
-                .unwrap_or_else(|| format!("https://github.com/{owner}/{repo}")),
-        ),
-        source_kind: "github".to_string(),
-        fingerprint: Some(fingerprint),
-        fetched_unix: unix_now(),
-        thumbnail: current.thumbnail.clone(),
-        local_only: false,
-        ..Default::default()
-    }));
 }
 
 fn merge_hosted(local: ModDisplayRecord, hosted: ModDisplayRecord) -> ModDisplayRecord

@@ -1,58 +1,5 @@
 use crate::prelude::*;
 
-/// Update only the metadata fields the update checker owns, preserving every
-/// other key (including hand edits and planner-generated data).
-fn write_mod_json_fields(
-    game_root: &Path,
-    mod_id: &str,
-    fields: &[(&str, Option<serde_json::Value>)],
-) -> Result<PathBuf, AppError>
-{
-    let path = state_directory(game_root)
-        .join("mods")
-        .join(safe_name(mod_id))
-        .join("mod.json");
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read mod config {}", path.display()))?;
-    let mut value: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
-    let Some(object) = value.as_object_mut() else {
-        return Err(AppError::Usage(format!(
-            "mod json {} is not an object",
-            path.display()
-        )));
-    };
-    for (key, field) in fields
-    {
-        match field
-        {
-            Some(field) => {
-                object.insert(key.to_string(), field.clone());
-            }
-            None => {
-                object.remove(*key);
-            }
-        }
-    }
-    before_game_state_write(
-        game_root,
-        &format!("mod-update-config:{mod_id}"),
-        StateWriteKind::Routine,
-    )?;
-    let formatted = serde_json::to_string_pretty(&value)
-        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;
-    write_text_atomic(&path, &format!("{formatted}\n"))?;
-    return Ok(path);
-}
-
-fn optional_string(value: Option<&str>) -> Option<serde_json::Value>
-{
-    return value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| serde_json::Value::String(value.to_string()));
-}
-
 /// Normalize a user-supplied scheme label; `None` means the label is not one the
 /// compiler or the update checker understands.
 pub(crate) fn normalize_scheme_label(label: &str) -> Option<String>
@@ -92,6 +39,14 @@ pub(crate) fn set_mod_release_version(
         ));
     }
     return write_mod_json_fields(game_root, mod_id, &fields);
+}
+
+fn optional_string(value: Option<&str>) -> Option<serde_json::Value>
+{
+    return value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| serde_json::Value::String(value.to_string()));
 }
 
 pub(crate) fn set_mod_update_source(
@@ -157,31 +112,55 @@ pub(crate) fn set_mod_game_compatibility(
     );
 }
 
+/// Update only the metadata fields the update checker owns, preserving every
+/// other key (including hand edits and planner-generated data).
+fn write_mod_json_fields(
+    game_root: &Path,
+    mod_id: &str,
+    fields: &[(&str, Option<serde_json::Value>)],
+) -> Result<PathBuf, AppError>
+{
+    let path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read mod config {}", path.display()))?;
+    let mut value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    let Some(object) = value.as_object_mut() else {
+        return Err(AppError::Usage(format!(
+            "mod json {} is not an object",
+            path.display()
+        )));
+    };
+    for (key, field) in fields
+    {
+        match field
+        {
+            Some(field) => {
+                object.insert(key.to_string(), field.clone());
+            }
+            None => {
+                object.remove(*key);
+            }
+        }
+    }
+    before_game_state_write(
+        game_root,
+        &format!("mod-update-config:{mod_id}"),
+        StateWriteKind::Routine,
+    )?;
+    let formatted = serde_json::to_string_pretty(&value)
+        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;
+    write_text_atomic(&path, &format!("{formatted}\n"))?;
+    return Ok(path);
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
-
-    fn fixture() -> PathBuf
-    {
-        static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
-            std::sync::atomic::AtomicU64::new(0);
-        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-update-config-{}-{}-{}",
-            std::process::id(),
-            unix_now(),
-            unique
-        ));
-        let dir = state_directory(&root).join("mods").join("m");
-        std::fs::create_dir_all(&dir).fixture("create fixture");
-        std::fs::write(
-            dir.join("mod.json"),
-            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[]}"#,
-        )
-        .fixture("write fixture");
-        return root;
-    }
 
     #[test]
     fn release_version_and_scheme_round_trip()
@@ -229,5 +208,26 @@ mod tests
         assert_eq!(stored.manual_latest_version.as_deref(), Some("1.3"));
         assert!(stored.confirmed);
         std::fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn fixture() -> PathBuf
+    {
+        static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-update-config-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let dir = state_directory(&root).join("mods").join("m");
+        std::fs::create_dir_all(&dir).fixture("create fixture");
+        std::fs::write(
+            dir.join("mod.json"),
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[]}"#,
+        )
+        .fixture("write fixture");
+        return root;
     }
 }

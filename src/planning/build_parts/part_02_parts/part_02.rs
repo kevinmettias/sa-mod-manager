@@ -17,44 +17,6 @@ fn path_below_source(child: &str, source: &str) -> String
     };
 }
 
-/// Whether `small` is a selected option variant of `large`: it ships a strict
-/// subset of the larger root's relative file names (same names, same places
-/// inside their source folders) but was routed to a different destination.
-/// A ModLoader container is the usual case — `(settings)/Dense/MixSets.ini`
-/// belongs beside `MixSets/MixSets.asi`, not at the game root.
-fn is_option_overlay(
-    small_paths: &BTreeSet<String>,
-    large: &InstallOperation,
-    large_paths: &BTreeSet<String>,
-) -> bool
-{
-    if small_paths.is_empty()
-    {
-        return false;
-    }
-    if large.target_kind != TargetKind::ModLoader
-    {
-        return false;
-    }
-    if large_paths.len() <= small_paths.len()
-    {
-        return false;
-    }
-    return small_paths.is_subset(large_paths);
-}
-
-/// Whether an operation's source is one of the package's option groups (or
-/// lives inside one). The selected option is the variant, whatever its root's
-/// own optional flag says.
-fn source_is_option_group(report: &PackageReport, source: &str) -> bool
-{
-    let source = normalize_path(source);
-    return report.option_groups.iter().any(|option| {
-        let option = normalize_path(option);
-        !option.is_empty() && (source == option || source.starts_with(&format!("{option}/")))
-    });
-}
-
 /// Route a selected option variant to the destination of the tree it variants.
 /// The operation keeps its notes and file stats; only the landing place changes.
 fn retarget_option_overlays(operations: &mut [InstallOperation], report: &PackageReport)
@@ -96,6 +58,44 @@ fn retarget_option_overlays(operations: &mut [InstallOperation], report: &Packag
             operations[large].source_root
         ));
     }
+}
+
+/// Whether an operation's source is one of the package's option groups (or
+/// lives inside one). The selected option is the variant, whatever its root's
+/// own optional flag says.
+fn source_is_option_group(report: &PackageReport, source: &str) -> bool
+{
+    let source = normalize_path(source);
+    return report.option_groups.iter().any(|option| {
+        let option = normalize_path(option);
+        !option.is_empty() && (source == option || source.starts_with(&format!("{option}/")))
+    });
+}
+
+/// Whether `small` is a selected option variant of `large`: it ships a strict
+/// subset of the larger root's relative file names (same names, same places
+/// inside their source folders) but was routed to a different destination.
+/// A ModLoader container is the usual case — `(settings)/Dense/MixSets.ini`
+/// belongs beside `MixSets/MixSets.asi`, not at the game root.
+fn is_option_overlay(
+    small_paths: &BTreeSet<String>,
+    large: &InstallOperation,
+    large_paths: &BTreeSet<String>,
+) -> bool
+{
+    if small_paths.is_empty()
+    {
+        return false;
+    }
+    if large.target_kind != TargetKind::ModLoader
+    {
+        return false;
+    }
+    if large_paths.len() <= small_paths.len()
+    {
+        return false;
+    }
+    return small_paths.is_subset(large_paths);
 }
 
 /// Files under the author's folder that no operation installs: the sentence
@@ -144,15 +144,6 @@ fn residual_readme_operations(
         });
     }
     return rescued;
-}
-
-fn is_game_directory_name(name: &str) -> bool
-{
-    const GAME_DIRECTORIES: [&str; 8] =
-        ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"];
-    return GAME_DIRECTORIES
-        .iter()
-        .any(|directory| directory.eq_ignore_ascii_case(name));
 }
 
 /// The game directories a package's coarse root carried but the readme did
@@ -256,4 +247,13 @@ fn remainder_game_directory_operations(
         }
     }
     return created;
+}
+
+fn is_game_directory_name(name: &str) -> bool
+{
+    const GAME_DIRECTORIES: [&str; 8] =
+        ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"];
+    return GAME_DIRECTORIES
+        .iter()
+        .any(|directory| directory.eq_ignore_ascii_case(name));
 }

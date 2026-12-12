@@ -24,19 +24,6 @@ mod tests
     const SAMPLE_CHUNK_BYTES: u64 = 1024;
     const SAMPLE_RELEASE_COUNT: usize = 2;
 
-    fn release() -> serde_json::Value
-    {
-        return serde_json::json!({
-            "tag_name": "v1.2.3",
-            "name": "Version 1.2.3",
-            "html_url": "https://github.com/owner/repo/releases/tag/v1.2.3",
-            "assets": [
-                { "name": "source.tar.gz", "browser_download_url": "https://example.invalid/source.tar.gz", "size": SAMPLE_ASSET_SMALL_BYTES },
-                { "name": "mod-1.2.3.zip", "browser_download_url": "https://example.invalid/mod.zip", "size": SAMPLE_ASSET_LARGE_BYTES, "digest": "sha256:abc123" }
-            ]
-        });
-    }
-
     #[test]
     fn parses_release_and_prefers_an_archive()
     {
@@ -49,6 +36,19 @@ mod tests
         assert_eq!(asset.name, "mod-1.2.3.zip");
         let selected = select_github_asset(&release, Some("source")).fixture("pattern");
         assert_eq!(selected.name, "source.tar.gz");
+    }
+
+    fn release() -> serde_json::Value
+    {
+        return serde_json::json!({
+            "tag_name": "v1.2.3",
+            "name": "Version 1.2.3",
+            "html_url": "https://github.com/owner/repo/releases/tag/v1.2.3",
+            "assets": [
+                { "name": "source.tar.gz", "browser_download_url": "https://example.invalid/source.tar.gz", "size": SAMPLE_ASSET_SMALL_BYTES },
+                { "name": "mod-1.2.3.zip", "browser_download_url": "https://example.invalid/mod.zip", "size": SAMPLE_ASSET_LARGE_BYTES, "digest": "sha256:abc123" }
+            ]
+        });
     }
 
     #[test]

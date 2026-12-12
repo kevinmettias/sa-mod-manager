@@ -117,6 +117,121 @@ fn plugin_stem(name: &str) -> Option<&str>
     };
 }
 
+/// The package file a quoted file name refers to, preferring a file that
+/// already sits under the instruction's target (the same file name can exist
+/// in TBoGT/ and TLAD/), then the shallowest match.
+fn quoted_file_source(report: &PackageReport, line: &str, target: Option<&str>) -> Option<String>
+{
+    let names = quoted_file_names_in_text(line);
+    if names.is_empty()
+    {
+        return None;
+    }
+    let target = target.map(|target| normalize_path(target).to_ascii_lowercase());
+    let under_target = |path: &str| {
+        let Some(target) = target.as_deref() else
+        {
+            return false;
+        };
+        return path
+            .to_ascii_lowercase()
+            .contains(&format!("/{target}/"));
+    };
+    let mut matches = report
+        .entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .map(|entry| normalize_path(&entry.path))
+        .filter(|path| names.contains(&file_name(&path.to_ascii_lowercase()).to_string()))
+        .collect::<Vec<_>>();
+    matches.sort_by(|left, right| {
+        under_target(right)
+            .cmp(&under_target(left))
+            .then_with(|| left.len().cmp(&right.len()))
+            .then_with(|| left.cmp(right))
+    });
+    return matches.into_iter().next();
+}
+
+/// The first quoted installer-package file the line names. Package names can
+/// contain spaces ("Tunnel Light Fix for patch 7,8 and EFLC.oiv"), so this
+/// reads whole quoted spans rather than the bare-file scanner.
+fn installer_package_named_in_text(line: &str, adapter: GameAdapterId) -> Option<String>
+{
+    return quoted_spans_in_text(line)
+        .into_iter()
+        .chain(line.split_whitespace().map(str::to_string))
+        .find(|span| crate::planning::readme_prose::is_installer_name(span, adapter));
+}
+
+fn quoted_spans_in_text(text: &str) -> Vec<String>
+{
+    let characters = text.chars().collect::<Vec<_>>();
+    return quoted_span_ranges(text)
+        .into_iter()
+        .map(|range| span_text(&characters, range))
+        .filter(|name| !name.is_empty())
+        .collect();
+}
+
+/// Every quoted name the sentence presents as a source: quoted spans whose
+/// preceding words are not a destination preposition ("to \"modloader\" folder"
+/// is a destination).
+fn quoted_source_names_in_text(text: &str) -> Vec<String>
+{
+    let characters = text.chars().collect::<Vec<_>>();
+    let mut names = Vec::new();
+    for (open, close) in quoted_span_ranges(text)
+    {
+        let before = characters[..open.saturating_sub(1)]
+            .iter()
+            .collect::<String>()
+            .to_ascii_lowercase();
+        if is_after_destination_preposition(&before)
+        {
+            continue;
+        }
+        let name = span_text(&characters, (open, close));
+        if !name.is_empty()
+        {
+            names.push(name);
+        }
+    }
+    return names;
+}
+
+/// Quoted names that the sentence presents as folders ("the 'X' folder"),
+/// skipping a name right after a destination preposition ("to \"modloader\"
+/// folder").
+fn quoted_folder_names_in_text(text: &str) -> Vec<String>
+{
+    let characters = text.chars().collect::<Vec<_>>();
+    let mut names = Vec::new();
+    for (open, close) in quoted_span_ranges(text)
+    {
+        let following = characters[(close + 1).min(characters.len())..]
+            .iter()
+            .collect::<String>()
+            .to_ascii_lowercase();
+        let following = following.trim_start();
+        let names_a_folder = following.starts_with("folder") || following.starts_with("directory");
+        let before = characters[..open.saturating_sub(1)]
+            .iter()
+            .collect::<String>()
+            .to_ascii_lowercase();
+        if !names_a_folder || is_after_destination_preposition(&before)
+        {
+            continue;
+        }
+        let name = span_text(&characters, (open, close));
+        if !name.is_empty()
+        {
+            names.push(name);
+        }
+    }
+    return names;
+}
+
 fn is_quote_character(character: char) -> bool
 {
     return matches!(
@@ -176,119 +291,4 @@ fn span_text(characters: &[char], range: (usize, usize)) -> String
         .collect::<String>()
         .trim()
         .to_string();
-}
-
-fn quoted_spans_in_text(text: &str) -> Vec<String>
-{
-    let characters = text.chars().collect::<Vec<_>>();
-    return quoted_span_ranges(text)
-        .into_iter()
-        .map(|range| span_text(&characters, range))
-        .filter(|name| !name.is_empty())
-        .collect();
-}
-
-/// The package file a quoted file name refers to, preferring a file that
-/// already sits under the instruction's target (the same file name can exist
-/// in TBoGT/ and TLAD/), then the shallowest match.
-fn quoted_file_source(report: &PackageReport, line: &str, target: Option<&str>) -> Option<String>
-{
-    let names = quoted_file_names_in_text(line);
-    if names.is_empty()
-    {
-        return None;
-    }
-    let target = target.map(|target| normalize_path(target).to_ascii_lowercase());
-    let under_target = |path: &str| {
-        let Some(target) = target.as_deref() else
-        {
-            return false;
-        };
-        return path
-            .to_ascii_lowercase()
-            .contains(&format!("/{target}/"));
-    };
-    let mut matches = report
-        .entries
-        .iter()
-        .filter(|entry| !entry.is_dir)
-        .map(|entry| normalize_path(&entry.path))
-        .filter(|path| names.contains(&file_name(&path.to_ascii_lowercase()).to_string()))
-        .collect::<Vec<_>>();
-    matches.sort_by(|left, right| {
-        under_target(right)
-            .cmp(&under_target(left))
-            .then_with(|| left.len().cmp(&right.len()))
-            .then_with(|| left.cmp(right))
-    });
-    return matches.into_iter().next();
-}
-
-/// The first quoted installer-package file the line names. Package names can
-/// contain spaces ("Tunnel Light Fix for patch 7,8 and EFLC.oiv"), so this
-/// reads whole quoted spans rather than the bare-file scanner.
-fn installer_package_named_in_text(line: &str, adapter: GameAdapterId) -> Option<String>
-{
-    return quoted_spans_in_text(line)
-        .into_iter()
-        .chain(line.split_whitespace().map(str::to_string))
-        .find(|span| crate::planning::readme_prose::is_installer_name(span, adapter));
-}
-
-/// Every quoted name the sentence presents as a source: quoted spans whose
-/// preceding words are not a destination preposition ("to \"modloader\" folder"
-/// is a destination).
-fn quoted_source_names_in_text(text: &str) -> Vec<String>
-{
-    let characters = text.chars().collect::<Vec<_>>();
-    let mut names = Vec::new();
-    for (open, close) in quoted_span_ranges(text)
-    {
-        let before = characters[..open.saturating_sub(1)]
-            .iter()
-            .collect::<String>()
-            .to_ascii_lowercase();
-        if is_after_destination_preposition(&before)
-        {
-            continue;
-        }
-        let name = span_text(&characters, (open, close));
-        if !name.is_empty()
-        {
-            names.push(name);
-        }
-    }
-    return names;
-}
-
-/// Quoted names that the sentence presents as folders ("the 'X' folder"),
-/// skipping a name right after a destination preposition ("to \"modloader\"
-/// folder").
-fn quoted_folder_names_in_text(text: &str) -> Vec<String>
-{
-    let characters = text.chars().collect::<Vec<_>>();
-    let mut names = Vec::new();
-    for (open, close) in quoted_span_ranges(text)
-    {
-        let following = characters[(close + 1).min(characters.len())..]
-            .iter()
-            .collect::<String>()
-            .to_ascii_lowercase();
-        let following = following.trim_start();
-        let names_a_folder = following.starts_with("folder") || following.starts_with("directory");
-        let before = characters[..open.saturating_sub(1)]
-            .iter()
-            .collect::<String>()
-            .to_ascii_lowercase();
-        if !names_a_folder || is_after_destination_preposition(&before)
-        {
-            continue;
-        }
-        let name = span_text(&characters, (open, close));
-        if !name.is_empty()
-        {
-            names.push(name);
-        }
-    }
-    return names;
 }

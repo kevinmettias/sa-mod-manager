@@ -1,4 +1,124 @@
 
+fn find_steam_client_root() -> Option<PathBuf>
+{
+    for key in ["ProgramFiles(x86)", "ProgramFiles", "ProgramW6432", "LOCALAPPDATA"]
+    {
+        let Some(base) = env::var_os(key) else {
+            continue;
+        };
+        let root = PathBuf::from(base).join("Steam");
+        if root.join("userdata").is_dir()
+        {
+            return Some(root);
+        }
+    }
+    return None;
+}
+
+fn read_localconfig(path: &Path) -> Result<String, AppError>
+{
+    let bytes = fs::read(path)
+        .with_context(|| format!("read Steam config {}", path.display()))?;
+    let text = String::from_utf8(bytes).map_err(|err| {
+        AppError::Usage(format!(
+            "Steam config {} is not UTF-8: {err}",
+            path.display()
+        ))
+    })?;
+    return Ok(strip_utf8_bom(text));
+}
+
+fn read_steam_intercept_record(path: &Path) -> Result<SteamInterceptRecord, AppError>
+{
+    let Ok(text) = fs::read_to_string(path) else {
+        return Ok(SteamInterceptRecord::default());
+    };
+    return serde_json::from_str(&text).map_err(|err| {
+        AppError::Usage(format!(
+            "invalid Steam launch-option record {}: {err}",
+            path.display()
+        ))
+    });
+}
+
+fn backup_localconfig(localconfig: &Path, base: &Path) -> Result<PathBuf, AppError>
+{
+    fs::create_dir_all(base)?;
+    let name = format!("{}-localconfig.vdf", unix_now());
+    let destination = base.join(name);
+    copy_file_atomic(localconfig, &destination)?;
+    let hash = sha256_file(&destination)?;
+    write_text_atomic(&sidecar_path(&destination), &format!("{hash}\n"))?;
+    retain_localconfig_backups(base, LOCALCONFIG_BACKUPS)?;
+    return Ok(destination);
+}
+
+fn retain_localconfig_backups(base: &Path, keep: usize) -> Result<(), AppError>
+{
+    let backups = localconfig_backups(base);
+    if backups.len() <= keep
+    {
+        return Ok(());
+    }
+    let trash = base.join("trash");
+    fs::create_dir_all(&trash)?;
+    for backup in backups.iter().take(backups.len() - keep)
+    {
+        let name = backup
+            .file_name()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("backup"));
+        let _ = fs::rename(backup, trash.join(&name));
+        let _ = fs::rename(sidecar_path(backup), trash.join(format!("{}.sha256", name.display())));
+    }
+    return Ok(());
+}
+
+/// Restore the newest verified `localconfig.vdf` backup. This is a full
+/// pre-install restore: it is the fallback when the JSON option record is lost
+/// or damaged.
+pub(crate) fn restore_steam_intercept_backup(
+    request: &SteamInterceptRequest<'_>,
+) -> Result<PathBuf, AppError>
+{
+    let paths = resolve_steam_paths(request)?;
+    if request.localconfig.is_none() && steam_process_running()
+    {
+        return Err(AppError::Usage(
+            "Steam is running; close it completely before restoring localconfig.vdf".to_string(),
+        ));
+    }
+    let backups = localconfig_backups(&paths.backup_dir);
+    let Some(latest) = backups.last() else {
+        return Err(AppError::Usage(format!(
+            "no Steam localconfig backup found under {}",
+            paths.backup_dir.display()
+        )));
+    };
+    let sidecar = sidecar_path(latest);
+    let expected = fs::read_to_string(&sidecar)
+        .map_err(|err| {
+            AppError::Usage(format!(
+                "backup {} has no readable hash sidecar: {err}",
+                latest.display()
+            ))
+        })?
+        .trim()
+        .to_string();
+    let actual = sha256_file(latest)?;
+    if actual != expected
+    {
+        return Err(AppError::Usage(format!(
+            "Steam config backup {} is damaged (expected {expected}, found {actual})",
+            latest.display()
+        )));
+    }
+    copy_file_atomic(latest, &paths.localconfig)?;
+    let record = SteamInterceptRecord::default();
+    write_steam_intercept_record(&paths.record_path, &record)?;
+    return Ok(latest.clone());
+}
+
 fn resolve_steam_paths(request: &SteamInterceptRequest<'_>) -> Result<SteamPaths, AppError>
 {
     if let Some(localconfig) = request.localconfig
@@ -53,22 +173,6 @@ fn resolve_steam_paths(request: &SteamInterceptRequest<'_>) -> Result<SteamPaths
         record_path: base.join("steam-launch-options.json"),
         backup_dir: base.join("steam-backups"),
     });
-}
-
-fn find_steam_client_root() -> Option<PathBuf>
-{
-    for key in ["ProgramFiles(x86)", "ProgramFiles", "ProgramW6432", "LOCALAPPDATA"]
-    {
-        let Some(base) = env::var_os(key) else {
-            continue;
-        };
-        let root = PathBuf::from(base).join("Steam");
-        if root.join("userdata").is_dir()
-        {
-            return Some(root);
-        }
-    }
-    return None;
 }
 
 fn active_steam_account(steam_root: &Path) -> Option<String>
@@ -142,147 +246,6 @@ fn quoted_key(line: &str) -> Option<&str>
     return Some(&rest[..end]);
 }
 
-fn read_localconfig(path: &Path) -> Result<String, AppError>
-{
-    let bytes = fs::read(path)
-        .with_context(|| format!("read Steam config {}", path.display()))?;
-    let text = String::from_utf8(bytes).map_err(|err| {
-        AppError::Usage(format!(
-            "Steam config {} is not UTF-8: {err}",
-            path.display()
-        ))
-    })?;
-    return Ok(strip_utf8_bom(text));
-}
-
-fn read_steam_intercept_record(path: &Path) -> Result<SteamInterceptRecord, AppError>
-{
-    let Ok(text) = fs::read_to_string(path) else {
-        return Ok(SteamInterceptRecord::default());
-    };
-    return serde_json::from_str(&text).map_err(|err| {
-        AppError::Usage(format!(
-            "invalid Steam launch-option record {}: {err}",
-            path.display()
-        ))
-    });
-}
-
-fn write_steam_intercept_record(
-    path: &Path,
-    record: &SteamInterceptRecord,
-) -> Result<(), AppError>
-{
-    before_global_state_write("steam-launch-options", StateWriteKind::Routine)?;
-    let text = serde_json::to_string_pretty(record)
-        .map_err(|err| AppError::Tool(format!("serialize Steam launch-option record: {err}")))?;
-    write_text_atomic(path, &text)?;
-    return Ok(());
-}
-
-fn backup_localconfig(localconfig: &Path, base: &Path) -> Result<PathBuf, AppError>
-{
-    fs::create_dir_all(base)?;
-    let name = format!("{}-localconfig.vdf", unix_now());
-    let destination = base.join(name);
-    copy_file_atomic(localconfig, &destination)?;
-    let hash = sha256_file(&destination)?;
-    write_text_atomic(&sidecar_path(&destination), &format!("{hash}\n"))?;
-    retain_localconfig_backups(base, LOCALCONFIG_BACKUPS)?;
-    return Ok(destination);
-}
-
-fn sidecar_path(backup: &Path) -> PathBuf
-{
-    return PathBuf::from(format!("{}.sha256", backup.display()));
-}
-
-fn localconfig_backups(base: &Path) -> Vec<PathBuf>
-{
-    let Ok(entries) = fs::read_dir(base) else {
-        return Vec::new();
-    };
-    let mut backups: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.is_file()
-                && path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| name.ends_with("-localconfig.vdf"))
-        })
-        .collect();
-    backups.sort();
-    return backups;
-}
-
-fn retain_localconfig_backups(base: &Path, keep: usize) -> Result<(), AppError>
-{
-    let backups = localconfig_backups(base);
-    if backups.len() <= keep
-    {
-        return Ok(());
-    }
-    let trash = base.join("trash");
-    fs::create_dir_all(&trash)?;
-    for backup in backups.iter().take(backups.len() - keep)
-    {
-        let name = backup
-            .file_name()
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("backup"));
-        let _ = fs::rename(backup, trash.join(&name));
-        let _ = fs::rename(sidecar_path(backup), trash.join(format!("{}.sha256", name.display())));
-    }
-    return Ok(());
-}
-
-/// Restore the newest verified `localconfig.vdf` backup. This is a full
-/// pre-install restore: it is the fallback when the JSON option record is lost
-/// or damaged.
-pub(crate) fn restore_steam_intercept_backup(
-    request: &SteamInterceptRequest<'_>,
-) -> Result<PathBuf, AppError>
-{
-    let paths = resolve_steam_paths(request)?;
-    if request.localconfig.is_none() && steam_process_running()
-    {
-        return Err(AppError::Usage(
-            "Steam is running; close it completely before restoring localconfig.vdf".to_string(),
-        ));
-    }
-    let backups = localconfig_backups(&paths.backup_dir);
-    let Some(latest) = backups.last() else {
-        return Err(AppError::Usage(format!(
-            "no Steam localconfig backup found under {}",
-            paths.backup_dir.display()
-        )));
-    };
-    let sidecar = sidecar_path(latest);
-    let expected = fs::read_to_string(&sidecar)
-        .map_err(|err| {
-            AppError::Usage(format!(
-                "backup {} has no readable hash sidecar: {err}",
-                latest.display()
-            ))
-        })?
-        .trim()
-        .to_string();
-    let actual = sha256_file(latest)?;
-    if actual != expected
-    {
-        return Err(AppError::Usage(format!(
-            "Steam config backup {} is damaged (expected {expected}, found {actual})",
-            latest.display()
-        )));
-    }
-    copy_file_atomic(latest, &paths.localconfig)?;
-    let record = SteamInterceptRecord::default();
-    write_steam_intercept_record(&paths.record_path, &record)?;
-    return Ok(latest.clone());
-}
-
 fn steam_process_running() -> bool
 {
     #[cfg(windows)]
@@ -303,81 +266,16 @@ fn steam_process_running() -> bool
     };
 }
 
-/// A quoted VDF string with the value span recorded.
-#[derive(Clone, Debug)]
-struct VdfToken
+fn write_steam_intercept_record(
+    path: &Path,
+    record: &SteamInterceptRecord,
+) -> Result<(), AppError>
 {
-    kind: VdfTokenKind,
-    start: usize,
-    end: usize,
-    value: String,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum VdfTokenKind
-{
-    Str,
-    Open,
-    Close,
-    Bare,
-}
-
-/// Decode one backslash escape and append it, advancing past the escaped byte.
-fn push_escaped_char(bytes: &[u8], index: &mut usize, value: &mut String) -> Result<(), AppError>
-{
-    *index += 1;
-    let escaped = *bytes.get(*index).ok_or_else(|| {
-        AppError::Usage("unterminated escape in Steam config".to_string())
-    })?;
-    value.push(match escaped
-    {
-        b'n' => '\n',
-        b't' => '\t',
-        b'r' => '\r',
-        b'\\' => '\\',
-        b'"' => '"',
-        other => other as char,
-    });
-    *index += 1;
+    before_global_state_write("steam-launch-options", StateWriteKind::Routine)?;
+    let text = serde_json::to_string_pretty(record)
+        .map_err(|err| AppError::Tool(format!("serialize Steam launch-option record: {err}")))?;
+    write_text_atomic(path, &text)?;
     return Ok(());
-}
-
-/// Read one quoted VDF string, leaving `index` just past its closing quote.
-fn read_vdf_string(
-    bytes: &[u8],
-    text: &str,
-    index: &mut usize,
-) -> Result<String, AppError>
-{
-    *index += 1;
-    let mut value = String::new();
-    while *index < bytes.len()
-    {
-        match bytes[*index]
-        {
-            b'"' => break,
-            b'\\' => push_escaped_char(bytes, index, &mut value)?,
-            _ =>
-            {
-                let character = text[*index..]
-                    .chars()
-                    .next()
-                    .ok_or_else(|| {
-                        AppError::Usage("invalid UTF-8 in Steam config".to_string())
-                    })?;
-                value.push(character);
-                *index += character.len_utf8();
-            }
-        }
-    }
-    if *index >= bytes.len() || bytes[*index] != b'"'
-    {
-        return Err(AppError::Usage(
-            "unterminated string in Steam config".to_string(),
-        ));
-    }
-    *index += 1;
-    return Ok(value);
 }
 
 fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
@@ -446,4 +344,106 @@ fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
         }
     }
     return Ok(tokens);
+}
+
+/// Read one quoted VDF string, leaving `index` just past its closing quote.
+fn read_vdf_string(
+    bytes: &[u8],
+    text: &str,
+    index: &mut usize,
+) -> Result<String, AppError>
+{
+    *index += 1;
+    let mut value = String::new();
+    while *index < bytes.len()
+    {
+        match bytes[*index]
+        {
+            b'"' => break,
+            b'\\' => push_escaped_char(bytes, index, &mut value)?,
+            _ =>
+            {
+                let character = text[*index..]
+                    .chars()
+                    .next()
+                    .ok_or_else(|| {
+                        AppError::Usage("invalid UTF-8 in Steam config".to_string())
+                    })?;
+                value.push(character);
+                *index += character.len_utf8();
+            }
+        }
+    }
+    if *index >= bytes.len() || bytes[*index] != b'"'
+    {
+        return Err(AppError::Usage(
+            "unterminated string in Steam config".to_string(),
+        ));
+    }
+    *index += 1;
+    return Ok(value);
+}
+
+/// A quoted VDF string with the value span recorded.
+#[derive(Clone, Debug)]
+struct VdfToken
+{
+    kind: VdfTokenKind,
+    start: usize,
+    end: usize,
+    value: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum VdfTokenKind
+{
+    Str,
+    Open,
+    Close,
+    Bare,
+}
+
+/// Decode one backslash escape and append it, advancing past the escaped byte.
+fn push_escaped_char(bytes: &[u8], index: &mut usize, value: &mut String) -> Result<(), AppError>
+{
+    *index += 1;
+    let escaped = *bytes.get(*index).ok_or_else(|| {
+        AppError::Usage("unterminated escape in Steam config".to_string())
+    })?;
+    value.push(match escaped
+    {
+        b'n' => '\n',
+        b't' => '\t',
+        b'r' => '\r',
+        b'\\' => '\\',
+        b'"' => '"',
+        other => other as char,
+    });
+    *index += 1;
+    return Ok(());
+}
+
+fn sidecar_path(backup: &Path) -> PathBuf
+{
+    return PathBuf::from(format!("{}.sha256", backup.display()));
+}
+
+fn localconfig_backups(base: &Path) -> Vec<PathBuf>
+{
+    let Ok(entries) = fs::read_dir(base) else {
+        return Vec::new();
+    };
+    let mut backups: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.ends_with("-localconfig.vdf"))
+        })
+        .collect();
+    backups.sort();
+    return backups;
 }

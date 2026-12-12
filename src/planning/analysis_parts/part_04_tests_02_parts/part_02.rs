@@ -6,19 +6,6 @@
             .expect_err("test package should fail analysis");
     }
 
-    fn write_zip_package(path: &Path, entries: &[(&str, &str)])
-    {
-        let file = fs::File::create(path).fixture("the test fixture is created before this assertion reads it");
-        let mut zip = zip::ZipWriter::new(file);
-        let options = SimpleFileOptions::default();
-        for (name, text) in entries
-        {
-            zip.start_file(*name, options).fixture("the test fixture is created before this assertion reads it");
-            zip.write_all(text.as_bytes()).fixture("the test fixture is created before this assertion reads it");
-        }
-        zip.finish().fixture("the test fixture is created before this assertion reads it");
-    }
-
     fn write_zip_package_bytes(path: &Path, entries: &[(&str, &[u8])])
     {
         let file = fs::File::create(path).fixture("the test fixture is created before this assertion reads it");
@@ -30,27 +17,6 @@
             zip.write_all(bytes).fixture("the test fixture is created before this assertion reads it");
         }
         zip.finish().fixture("the test fixture is created before this assertion reads it");
-    }
-
-    fn test_root(name: &str) -> PathBuf
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
-        return root;
-    }
-
-    fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
-    {
-        if path.exists()
-        {
-            fs::remove_dir_all(path)?;
-        }
-        return Ok(());
     }
 
     #[test]
@@ -421,4 +387,38 @@
         );
         remove_directory_if_exists(&root)
             .fixture("the test fixture is created before this assertion reads it");
+    }
+
+    fn write_zip_package(path: &Path, entries: &[(&str, &str)])
+    {
+        let file = fs::File::create(path).fixture("the test fixture is created before this assertion reads it");
+        let mut zip = zip::ZipWriter::new(file);
+        let options = SimpleFileOptions::default();
+        for (name, text) in entries
+        {
+            zip.start_file(*name, options).fixture("the test fixture is created before this assertion reads it");
+            zip.write_all(text.as_bytes()).fixture("the test fixture is created before this assertion reads it");
+        }
+        zip.finish().fixture("the test fixture is created before this assertion reads it");
+    }
+
+    fn test_root(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
+        return root;
+    }
+
+    fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
+    {
+        if path.exists()
+        {
+            fs::remove_dir_all(path)?;
+        }
+        return Ok(());
     }

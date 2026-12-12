@@ -137,6 +137,31 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
     };
 }
 
+fn handle_preset_inspect(positional: &[String], json: OutputMode) -> Result<(), AppError>
+{
+    let path = positional
+        .first()
+        .ok_or_else(|| usage_error("preset inspect needs a file"))?;
+    let entries = inspect_preset(Path::new(path))?;
+    if json.is_json()
+    {
+        let text = serde_json::to_string_pretty(&entries)
+            .map_err(|err| AppError::Tool(format!("serialize preset: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    for entry in &entries
+    {
+        let section = entry
+            .section
+            .as_deref()
+            .map(|section| format!("[{section}] "))
+            .unwrap_or_default();
+        println!("{section}{} = {} (line {})", entry.key, entry.value, entry.line);
+    }
+    return Ok(());
+}
+
 fn handle_preset_diff(positional: &[String], json: OutputMode) -> Result<(), AppError>
 {
     if positional.len() < MIN_POSITIONALS
@@ -160,6 +185,14 @@ fn handle_preset_diff(positional: &[String], json: OutputMode) -> Result<(), App
     }
     print_preset_differences(&differences);
     return Ok(());
+}
+
+struct PresetExportRequest
+{
+    output: Option<PathBuf>,
+    target: Option<String>,
+    only: Vec<String>,
+    dry_run: bool,
 }
 
 fn print_preset_differences(differences: &[crate::planning::PresetDifference])
@@ -190,88 +223,6 @@ fn print_preset_differences(differences: &[crate::planning::PresetDifference])
             (None, None) => {}
         }
     }
-}
-
-struct PresetExportRequest
-{
-    output: Option<PathBuf>,
-    target: Option<String>,
-    only: Vec<String>,
-    dry_run: bool,
-}
-
-fn handle_preset_export(
-    positional: &[String],
-    request: PresetExportRequest,
-) -> Result<(), AppError>
-{
-    if positional.len() < MIN_POSITIONALS
-    {
-        return Err(usage_error(
-            "preset export-patches needs <base> and <overlay> files",
-        ));
-    }
-    let Some(target) = request.target else {
-        return Err(usage_error(
-            "preset export-patches needs --target <game-relative path>",
-        ));
-    };
-    let Some(output) = request.output else {
-        return Err(usage_error("preset export-patches needs --output <file>"));
-    };
-    let base_text = read_preset_document(Path::new(&positional[0]))?.text;
-    let overlay = inspect_preset(Path::new(&positional[1]))?;
-    let document = preset_patch_document(&base_text, &overlay, &request.only, &target)?;
-    let operations = document
-        .get("patches")
-        .and_then(|patches| patches.get(&target))
-        .and_then(serde_json::Value::as_array)
-        .map(Vec::len)
-        .unwrap_or(0);
-    println!("operations: {operations}");
-    if request.dry_run
-    {
-        println!("dry run: would write {}", output.display());
-        return Ok(());
-    }
-    let text = serde_json::to_string_pretty(&document)
-        .map_err(|err| AppError::Tool(format!("serialize preset patches: {err}")))?;
-    write_text_atomic(&output, &format!("{text}\n"))?;
-    println!("wrote: {}", output.display());
-    return Ok(());
-}
-
-fn handle_preset_inspect(positional: &[String], json: OutputMode) -> Result<(), AppError>
-{
-    let path = positional
-        .first()
-        .ok_or_else(|| usage_error("preset inspect needs a file"))?;
-    let entries = inspect_preset(Path::new(path))?;
-    if json.is_json()
-    {
-        let text = serde_json::to_string_pretty(&entries)
-            .map_err(|err| AppError::Tool(format!("serialize preset: {err}")))?;
-        println!("{text}");
-        return Ok(());
-    }
-    for entry in &entries
-    {
-        let section = entry
-            .section
-            .as_deref()
-            .map(|section| format!("[{section}] "))
-            .unwrap_or_default();
-        println!("{section}{} = {} (line {})", entry.key, entry.value, entry.line);
-    }
-    return Ok(());
-}
-
-struct PresetMixRequest
-{
-    output: Option<PathBuf>,
-    only: Vec<String>,
-    dry_run: bool,
-    save_plan: Option<PathBuf>,
 }
 
 fn handle_preset_mix(
@@ -323,12 +274,12 @@ fn handle_preset_mix(
     return Ok(());
 }
 
-struct PresetMixPlanRequest
+struct PresetMixRequest
 {
-    plan: Option<PathBuf>,
     output: Option<PathBuf>,
+    only: Vec<String>,
     dry_run: bool,
-    json: bool,
+    save_plan: Option<PathBuf>,
 }
 
 fn handle_preset_mix_plan(
@@ -400,5 +351,54 @@ fn handle_preset_mix_plan(
     {
         println!("wrote: {}", output.display());
     }
+    return Ok(());
+}
+
+struct PresetMixPlanRequest
+{
+    plan: Option<PathBuf>,
+    output: Option<PathBuf>,
+    dry_run: bool,
+    json: bool,
+}
+
+fn handle_preset_export(
+    positional: &[String],
+    request: PresetExportRequest,
+) -> Result<(), AppError>
+{
+    if positional.len() < MIN_POSITIONALS
+    {
+        return Err(usage_error(
+            "preset export-patches needs <base> and <overlay> files",
+        ));
+    }
+    let Some(target) = request.target else {
+        return Err(usage_error(
+            "preset export-patches needs --target <game-relative path>",
+        ));
+    };
+    let Some(output) = request.output else {
+        return Err(usage_error("preset export-patches needs --output <file>"));
+    };
+    let base_text = read_preset_document(Path::new(&positional[0]))?.text;
+    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    let document = preset_patch_document(&base_text, &overlay, &request.only, &target)?;
+    let operations = document
+        .get("patches")
+        .and_then(|patches| patches.get(&target))
+        .and_then(serde_json::Value::as_array)
+        .map(Vec::len)
+        .unwrap_or(0);
+    println!("operations: {operations}");
+    if request.dry_run
+    {
+        println!("dry run: would write {}", output.display());
+        return Ok(());
+    }
+    let text = serde_json::to_string_pretty(&document)
+        .map_err(|err| AppError::Tool(format!("serialize preset patches: {err}")))?;
+    write_text_atomic(&output, &format!("{text}\n"))?;
+    println!("wrote: {}", output.display());
     return Ok(());
 }

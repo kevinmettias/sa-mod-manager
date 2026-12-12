@@ -1,28 +1,4 @@
 
-/// Version directories the index no longer names and that have gone stale.
-fn orphan_version_dirs(versions: &Path, indexed: &BTreeSet<String>) -> Vec<PathBuf>
-{
-    let Ok(entries) = fs::read_dir(versions) else {
-        return Vec::new();
-    };
-    let mut orphans = Vec::new();
-    for entry in entries.flatten()
-    {
-        let path = entry.path();
-        if !path.is_dir()
-        {
-            continue;
-        }
-        let key = entry.file_name().to_string_lossy().to_string();
-        if indexed.contains(&key) || !tree_is_stale(&path, ORPHAN_AGE)
-        {
-            continue;
-        }
-        orphans.push(path);
-    }
-    return orphans;
-}
-
 pub(crate) fn prune_versions(
     game_root: &Path,
     keep: usize,
@@ -130,6 +106,30 @@ pub(crate) fn prune_versions(
     return Ok((removed, bytes));
 }
 
+/// Version directories the index no longer names and that have gone stale.
+fn orphan_version_dirs(versions: &Path, indexed: &BTreeSet<String>) -> Vec<PathBuf>
+{
+    let Ok(entries) = fs::read_dir(versions) else {
+        return Vec::new();
+    };
+    let mut orphans = Vec::new();
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if !path.is_dir()
+        {
+            continue;
+        }
+        let key = entry.file_name().to_string_lossy().to_string();
+        if indexed.contains(&key) || !tree_is_stale(&path, ORPHAN_AGE)
+        {
+            continue;
+        }
+        orphans.push(path);
+    }
+    return orphans;
+}
+
 /// The version store and key a removal targets.
 struct VersionTarget<'a>
 {
@@ -188,34 +188,6 @@ mod tests
 
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
-
-    fn fixture() -> PathBuf
-    {
-        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-history-{}-{}-{}",
-            std::process::id(),
-            unix_now(),
-            unique
-        ));
-        let library = library_root(&root, "m");
-        fs::create_dir_all(library.join("source").join("data")).fixture("create source");
-        fs::write(library.join("source").join("data").join("a.dat"), b"one")
-            .fixture("write source");
-        fs::write(
-            library.join("import.json"),
-            r#"{"version":1,"id":"m","package":"x","file_count":1,"total_bytes":3,"source_tree_sha256":"sha256:aaa"}"#,
-        )
-        .fixture("write import");
-        let config = state_directory(&root).join("mods").join("m").join("mod.json");
-        fs::create_dir_all(config.parent().fixture("config parent")).fixture("create config dir");
-        fs::write(
-            &config,
-            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.0"}"#,
-        )
-        .fixture("write config");
-        return root;
-    }
 
     #[test]
     fn captures_and_restores_a_version()
@@ -454,5 +426,33 @@ mod tests
             .fixture("capture")
             .is_none());
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn fixture() -> PathBuf
+    {
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-history-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let library = library_root(&root, "m");
+        fs::create_dir_all(library.join("source").join("data")).fixture("create source");
+        fs::write(library.join("source").join("data").join("a.dat"), b"one")
+            .fixture("write source");
+        fs::write(
+            library.join("import.json"),
+            r#"{"version":1,"id":"m","package":"x","file_count":1,"total_bytes":3,"source_tree_sha256":"sha256:aaa"}"#,
+        )
+        .fixture("write import");
+        let config = state_directory(&root).join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config.parent().fixture("config parent")).fixture("create config dir");
+        fs::write(
+            &config,
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.0"}"#,
+        )
+        .fixture("write config");
+        return root;
     }
 }

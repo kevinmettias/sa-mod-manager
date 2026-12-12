@@ -15,23 +15,6 @@ pub(crate) struct BadgeCacheFile
     pub(crate) game_compat: BTreeMap<String, GameCompatEvaluation>,
 }
 
-fn badge_cache_directory(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root).join("badge-cache");
-}
-
-fn badge_cache_path(game_root: &Path, profile: &str) -> PathBuf
-{
-    return badge_cache_directory(game_root).join(format!("{}.json", safe_name(profile)));
-}
-
-fn overrides_path(game_root: &Path, profile: &str) -> PathBuf
-{
-    return state_directory(game_root)
-        .join("modloader_priority")
-        .join(format!("{}.json", safe_name(profile)));
-}
-
 /// A cheap revision over everything the badges are derived from. It changes on
 /// membership, load order, options, winners and ModLoader priority edits, so a
 /// matching cache cannot describe a different profile.
@@ -85,6 +68,13 @@ pub(crate) fn badge_revision(game_root: &Path, profile: &str) -> Option<String>
     return Some(format!("sha256:{hex}"));
 }
 
+fn overrides_path(game_root: &Path, profile: &str) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("modloader_priority")
+        .join(format!("{}.json", safe_name(profile)));
+}
+
 pub(crate) fn load_badge_cache(
     game_root: &Path,
     profile: &str,
@@ -116,6 +106,16 @@ pub(crate) fn store_badge_cache(
         .map_err(|err| AppError::Tool(format!("serialize badge cache: {err}")))?;
     write_text_atomic(&path, &format!("{text}\n"))?;
     return Ok(path);
+}
+
+fn badge_cache_directory(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("badge-cache");
+}
+
+fn badge_cache_path(game_root: &Path, profile: &str) -> PathBuf
+{
+    return badge_cache_directory(game_root).join(format!("{}.json", safe_name(profile)));
 }
 
 #[cfg(test)]

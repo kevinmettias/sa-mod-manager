@@ -14,42 +14,6 @@ pub(crate) struct OptionSelectionReport
     pub(crate) install_root_count: usize,
 }
 
-fn reject_conflicting_selection(
-    mod_id: &str,
-    selected: &str,
-    report: &crate::prelude::PackageReport,
-    plan: &crate::prelude::InstallPlan,
-) -> Result<(), AppError>
-{
-    let selected_key = normalize_path(selected).to_ascii_lowercase();
-    let selected_prefix = format!("{selected_key}/");
-    for collision in crate::planning::selected_option_collisions(&plan.operations, report)
-    {
-        let first = normalize_path(&collision.first).to_ascii_lowercase();
-        let second = normalize_path(&collision.second).to_ascii_lowercase();
-        let involved = |source: &str| {
-            return source == selected_key || source.starts_with(&selected_prefix);
-        };
-        if !involved(&first) && !involved(&second)
-        {
-            continue;
-        }
-        let other = if involved(&first)
-        {
-            &collision.second
-        }
-        else
-        {
-            &collision.first
-        };
-        return Err(AppError::Usage(format!(
-            "{}; turn `{other}` off with `option {mod_id} {other} off` first, or re-import with --all-options if installing both is intentional",
-            crate::planning::option_collision_message(&collision)
-        )));
-    }
-    return Ok(());
-}
-
 /// Select or clear one of an imported package's option groups without
 /// re-importing it. The library source is analysed with the updated includes,
 /// the planner recomputes the roots, and the config merge keeps the fields a
@@ -147,6 +111,42 @@ pub(crate) fn set_mod_option(
         included_options: updated.included_options,
         install_root_count: updated.install_roots.len(),
     });
+}
+
+fn reject_conflicting_selection(
+    mod_id: &str,
+    selected: &str,
+    report: &crate::prelude::PackageReport,
+    plan: &crate::prelude::InstallPlan,
+) -> Result<(), AppError>
+{
+    let selected_key = normalize_path(selected).to_ascii_lowercase();
+    let selected_prefix = format!("{selected_key}/");
+    for collision in crate::planning::selected_option_collisions(&plan.operations, report)
+    {
+        let first = normalize_path(&collision.first).to_ascii_lowercase();
+        let second = normalize_path(&collision.second).to_ascii_lowercase();
+        let involved = |source: &str| {
+            return source == selected_key || source.starts_with(&selected_prefix);
+        };
+        if !involved(&first) && !involved(&second)
+        {
+            continue;
+        }
+        let other = if involved(&first)
+        {
+            &collision.second
+        }
+        else
+        {
+            &collision.first
+        };
+        return Err(AppError::Usage(format!(
+            "{}; turn `{other}` off with `option {mod_id} {other} off` first, or re-import with --all-options if installing both is intentional",
+            crate::planning::option_collision_message(&collision)
+        )));
+    }
+    return Ok(());
 }
 
 #[cfg(test)]

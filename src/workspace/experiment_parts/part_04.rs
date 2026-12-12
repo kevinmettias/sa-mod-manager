@@ -12,45 +12,6 @@ mod tests
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
 
-    fn fixture() -> PathBuf
-    {
-        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-experiment-{}-{}-{}",
-            std::process::id(),
-            unix_now(),
-            unique
-        ));
-        let state = state_directory(&root);
-        fs::create_dir_all(state.join("library").join("probe").join("source"))
-            .fixture("library source");
-        fs::write(
-            state.join("library").join("probe").join("import.json"),
-            r#"{"version":1,"id":"probe","package":"x","file_count":1,"total_bytes":1,"source_tree_sha256":"sha256:probe"}"#,
-        )
-        .fixture("import identity");
-        let config = state.join("mods").join("probe").join("mod.json");
-        fs::create_dir_all(config.parent().fixture("config parent")).fixture("config dir");
-        fs::write(
-            &config,
-            r#"{"version":1,"id":"probe","package":"x","enabled":true,"install_roots":[]}"#,
-        )
-        .fixture("config");
-        let mut profile = ProfileJson {
-            name: "p".to_string(),
-            ..Default::default()
-        };
-        profile.mods.push(ProfileModEntry {
-            id: "probe".to_string(),
-            enabled: true,
-            load_order: 0,
-            config,
-            root_overrides: BTreeMap::new(),
-        });
-        write_profile_json(&root, &profile).fixture("profile");
-        return root;
-    }
-
     #[test]
     fn records_identity_provenance_and_a_stable_digest()
     {
@@ -337,5 +298,44 @@ mod tests
             changed.notes
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn fixture() -> PathBuf
+    {
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-experiment-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("library").join("probe").join("source"))
+            .fixture("library source");
+        fs::write(
+            state.join("library").join("probe").join("import.json"),
+            r#"{"version":1,"id":"probe","package":"x","file_count":1,"total_bytes":1,"source_tree_sha256":"sha256:probe"}"#,
+        )
+        .fixture("import identity");
+        let config = state.join("mods").join("probe").join("mod.json");
+        fs::create_dir_all(config.parent().fixture("config parent")).fixture("config dir");
+        fs::write(
+            &config,
+            r#"{"version":1,"id":"probe","package":"x","enabled":true,"install_roots":[]}"#,
+        )
+        .fixture("config");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "probe".to_string(),
+            enabled: true,
+            load_order: 0,
+            config,
+            root_overrides: BTreeMap::new(),
+        });
+        write_profile_json(&root, &profile).fixture("profile");
+        return root;
     }
 }

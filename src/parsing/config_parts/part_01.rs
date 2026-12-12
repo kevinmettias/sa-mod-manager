@@ -113,15 +113,6 @@ enum RootOverrideFile
     },
 }
 
-fn profile_name_from_path(path: &Path) -> String
-{
-    return path
-        .file_stem()
-        .and_then(OsStr::to_str)
-        .unwrap_or("default")
-        .to_string();
-}
-
 /// Whether `path` is `<game>/.sa-mod-manager/profiles/<name>.json`.
 fn is_stored_profile_path(path: &Path) -> bool
 {
@@ -134,6 +125,15 @@ fn is_stored_profile_path(path: &Path) -> bool
         .and_then(Path::file_name)
         .is_some_and(|name| name.eq_ignore_ascii_case(".sa-mod-manager"));
     return in_profiles && in_state;
+}
+
+fn profile_name_from_path(path: &Path) -> String
+{
+    return path
+        .file_stem()
+        .and_then(OsStr::to_str)
+        .unwrap_or("default")
+        .to_string();
 }
 
 fn game_root_from_profile_path(path: &Path) -> PathBuf

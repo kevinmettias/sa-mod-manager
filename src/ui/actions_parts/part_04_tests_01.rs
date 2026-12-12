@@ -101,25 +101,6 @@
         remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
-    fn stale_ui_run(game_root: &Path, name: &str) -> StaleUiRun
-    {
-        let journal = game_root.join(".sa-mod-manager").join("journals").join(name);
-        let materialized = game_root.join("CLEO").join(format!("{name}.cs"));
-        fs::create_dir_all(journal.parent().fixture("parent")).fixture("create fixture");
-        fs::create_dir_all(materialized.parent().fixture("parent")).fixture("create fixture");
-        fs::write(&materialized, "script").fixture("write fixture");
-        fs::write(
-            &journal,
-            format!(
-                "version=1\nmode=ephemeral-run\nnew={}\n",
-                escape_value(&materialized.display().to_string())
-            ),
-        )
-        .fixture("write fixture");
-        remember_pending_run(game_root, &journal, Some(u32::MAX)).fixture("remember the run");
-        return StaleUiRun { journal, materialized };
-    }
-
     #[test]
     fn play_rolls_back_when_the_pending_run_record_cannot_be_written()
     {
@@ -395,18 +376,6 @@
         remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
-    fn test_root(name: &str) -> PathBuf
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
-        return root;
-    }
-
     #[test]
     fn a_ui_launch_activates_the_managed_modloader_profile_the_run_wrote()
     {
@@ -480,6 +449,37 @@
         );
         assert_eq!(ui.separators.len(), 1, "the renamed profile's own separators");
         remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
+    fn stale_ui_run(game_root: &Path, name: &str) -> StaleUiRun
+    {
+        let journal = game_root.join(".sa-mod-manager").join("journals").join(name);
+        let materialized = game_root.join("CLEO").join(format!("{name}.cs"));
+        fs::create_dir_all(journal.parent().fixture("parent")).fixture("create fixture");
+        fs::create_dir_all(materialized.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&materialized, "script").fixture("write fixture");
+        fs::write(
+            &journal,
+            format!(
+                "version=1\nmode=ephemeral-run\nnew={}\n",
+                escape_value(&materialized.display().to_string())
+            ),
+        )
+        .fixture("write fixture");
+        remember_pending_run(game_root, &journal, Some(u32::MAX)).fixture("remember the run");
+        return StaleUiRun { journal, materialized };
+    }
+
+    fn test_root(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
+        return root;
     }
 
     fn test_preferences() -> crate::ui::preferences::UiPreferences

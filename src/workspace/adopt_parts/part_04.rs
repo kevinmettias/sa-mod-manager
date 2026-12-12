@@ -287,21 +287,6 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
-    fn saints_row_fixture(label: &str, executable: &str) -> PathBuf
-    {
-        let game_root = env::temp_dir().join(format!(
-            "sa-mod-manager-adopt-{label}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        fs::create_dir_all(game_root.join("Mods").join("MyMod")).fixture("create fixture");
-        fs::write(game_root.join(executable), b"exe").fixture("write fixture");
-        fs::write(game_root.join("Mods").join("MyMod").join("x.xtbl"), b"x")
-            .fixture("write fixture");
-        ensure_state(&game_root).fixture("create state");
-        return game_root;
-    }
-
     #[test]
     fn a_matched_saints_row_mod_is_pointed_at_its_live_mods_folder()
     {
@@ -420,5 +405,20 @@ mod tests
         assert_eq!(again.identity_roots, 0, "re-applying is idempotent");
         assert_eq!(again.skipped_existing, 1);
         fs::remove_dir_all(&game_root).fixture("remove fixture");
+    }
+
+    fn saints_row_fixture(label: &str, executable: &str) -> PathBuf
+    {
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-adopt-{label}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(game_root.join("Mods").join("MyMod")).fixture("create fixture");
+        fs::write(game_root.join(executable), b"exe").fixture("write fixture");
+        fs::write(game_root.join("Mods").join("MyMod").join("x.xtbl"), b"x")
+            .fixture("write fixture");
+        ensure_state(&game_root).fixture("create state");
+        return game_root;
     }
 }

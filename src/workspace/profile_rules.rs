@@ -7,20 +7,6 @@ use super::load_order::{
     LOAD_ORDER_STATUS_MISSING, LOAD_ORDER_STATUS_SAME_MOD, report_for_constraint,
 };
 
-/// Edges from the profile's user-authored rules. Tokens resolve through the
-/// same matcher as catalog/readme/LOOT sources (id, display name, install
-/// roots), so a rule can name what the user sees in the manager. An empty
-/// match is reported rather than silently dropped.
-/// The report status for a rule whose two sides name the same mod.
-fn same_mod_status(before: &str, after: &str) -> &'static str
-{
-    if before == after
-    {
-        return LOAD_ORDER_STATUS_SAME_MOD;
-    }
-    return "";
-}
-
 pub(crate) fn add_profile_rule_constraints(
     rules: &[ProfileOrderRule],
     matchable: &[MatchableMod],
@@ -80,6 +66,20 @@ pub(crate) fn add_profile_rule_constraints(
             }
         }
     }
+}
+
+/// Edges from the profile's user-authored rules. Tokens resolve through the
+/// same matcher as catalog/readme/LOOT sources (id, display name, install
+/// roots), so a rule can name what the user sees in the manager. An empty
+/// match is reported rather than silently dropped.
+/// The report status for a rule whose two sides name the same mod.
+fn same_mod_status(before: &str, after: &str) -> &'static str
+{
+    if before == after
+    {
+        return LOAD_ORDER_STATUS_SAME_MOD;
+    }
+    return "";
 }
 
 /// Persist the edges a LOOT import produced as profile rules, so a later
@@ -185,17 +185,6 @@ mod tests
     use crate::prelude::{ProfileJson, unix_now};
     use crate::workspace::load_order::normalize_match_text;
 
-    fn matchable(ids: &[&str]) -> Vec<MatchableMod>
-    {
-        return ids
-            .iter()
-            .map(|id| MatchableMod {
-                id: id.to_string(),
-                haystack: normalize_match_text(id),
-            })
-            .collect();
-    }
-
     #[test]
     fn a_user_rule_orders_the_named_mods()
     {
@@ -281,5 +270,16 @@ mod tests
         assert_eq!(reports.len(), 1);
         assert_eq!(reports[0].status, LOAD_ORDER_STATUS_MISSING);
         assert_eq!(reports[0].source, "user");
+    }
+
+    fn matchable(ids: &[&str]) -> Vec<MatchableMod>
+    {
+        return ids
+            .iter()
+            .map(|id| MatchableMod {
+                id: id.to_string(),
+                haystack: normalize_match_text(id),
+            })
+            .collect();
     }
 }

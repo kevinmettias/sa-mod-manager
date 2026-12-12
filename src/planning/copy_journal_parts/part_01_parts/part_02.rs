@@ -90,76 +90,6 @@ fn prepare_destination_dirs(
 /// engine creates (`mkdir=`), so rollback removes exactly those and no other.
 pub(crate) const DIRECTORIES_JOURNALED: &str = "dirs=journaled";
 
-/// Create `dest`'s parent directory, refusing first when it resolves outside
-/// the game root. Every journaled write (a tree copy, a single-file root, a
-/// generated file) goes through this, so a junction or symlink inside the
-/// game cannot carry a write out of it; rollback re-checks the same
-/// containment and would otherwise refuse the journal forever.
-///
-/// Validation uses the nearest already-existing ancestor *before* creating
-/// anything, so a rejected target leaves no stray directory behind. The
-/// to-be-created segments are plain directories (never links), so resolving
-/// the existing anchor is sufficient to catch an escape.
-///
-/// Each directory about to be created is journaled first (`mkdir=`, shallowest
-/// first), so rollback removes exactly the directories the transaction made:
-/// never one that existed before it, and also one whose file was then blocked,
-/// skipped or found identical.
-fn prepare_contained_parent(
-    dest: &Path,
-    canonical_game_root: &Path,
-    journal: &mut dyn Write,
-) -> Result<(), AppError>
-{
-    let Some(parent) = dest.parent() else {
-        return Ok(());
-    };
-    let anchor = nearest_existing_ancestor(parent);
-    let canonical_anchor = anchor
-        .canonicalize()
-        .with_context(|| format!("resolve {}", anchor.display()))?;
-    if !canonical_anchor.starts_with(canonical_game_root)
-    {
-        return Err(AppError::Usage(format!(
-            "destination escapes game root: {}",
-            dest.display()
-        )));
-    }
-    if anchor.as_path() != parent
-    {
-        let mut created: Vec<&Path> = parent
-            .ancestors()
-            .take_while(|ancestor| *ancestor != anchor.as_path())
-            .collect();
-        created.reverse();
-        let mut records = String::new();
-        for directory in created
-        {
-            records.push_str(&format!(
-                "mkdir={}\n",
-                escape_value(&directory.display().to_string())
-            ));
-        }
-        journal
-            .write_all(records.as_bytes())
-            .with_context(|| format!("journal directories for {}", parent.display()))?;
-    }
-    fs::create_dir_all(parent)
-        .with_context(|| format!("create directory {}", parent.display()))?;
-    return Ok(());
-}
-
-/// The nearest ancestor of `path` (inclusive) that currently exists, walking up
-/// until one is found; the filesystem root always exists, so this terminates.
-fn nearest_existing_ancestor(path: &Path) -> PathBuf
-{
-    let mut current = path.to_path_buf();
-    while !current.exists() && current.pop()
-    {
-    }
-    return current;
-}
-
 fn worker_count(file_count: usize) -> usize
 {
     if file_count <= 1
@@ -203,6 +133,92 @@ fn copy_worker(state: CopyWorkerState<'_>, context: CopyFileContext<'_, '_>)
             break;
         }
     }
+}
+
+fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), AppError>
+{
+    let relative_path = install_root_relative(file, context.source_abs, RootShape::Tree);
+    // The destination directory was created and validated by
+    // `prepare_destination_dirs` before this loop, so the containment check and
+    // directory creation are intentionally not repeated per file here.
+    let dest = context.target_root.join(&relative_path);
+    if let Some(kind) = protected_file_kind(file, context.game_root)
+    {
+        let relative = relative_path.to_string_lossy().replace('\\', "/");
+        let mut journal = context
+            .journal
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        writeln!(
+            journal,
+            "{}={}|{}",
+            kind.journal_prefix(),
+            escape_value(&relative),
+            escape_value(&dest.display().to_string())
+        )?;
+        drop(journal);
+        log_warn!(
+            "blocked {} file {relative}; {}",
+            kind.label(),
+            kind.remedy()
+        );
+        return Ok(());
+    }
+    if let Some(policy) = context.policy
+        && should_skip_file(policy.skip, &relative_path)
+    {
+        let relative = relative_path.to_string_lossy().replace('\\', "/");
+        let mut journal = context
+            .journal
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        writeln!(journal, "skip_file={}", escape_value(&relative))?;
+        drop(journal);
+        log_debug!("skipped by profile skip_files: {relative}");
+        return Ok(());
+    }
+    if let Some(policy) = context.policy
+        && !destination_winner_allows(policy, &dest, context.game_root)
+    {
+        let relative = dest
+            .strip_prefix(context.game_root)
+            .unwrap_or(&dest)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let mut journal = context
+            .journal
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        writeln!(
+            journal,
+            "skip_winner={}|{}",
+            escape_value(&relative),
+            escape_value(policy.mod_id)
+        )?;
+        drop(journal);
+        log_debug!("skipped {relative}: another mod is the chosen winner");
+        return Ok(());
+    }
+    if destination_is_identical(file, &dest, context.game_root)?
+    {
+        log_debug!("kept identical: {}", dest.display());
+        return Ok(());
+    }
+    journal_destination_state(
+        &dest,
+        context.game_root,
+        context.backup_root,
+        context.journal,
+    )?;
+    // Force the backup/new journal record to durable storage *before* the destructive
+    // copy below, so a crash can never leave an overwritten game file with no
+    // recoverable journal entry.
+    sync_shared_journal(context.journal)?;
+    // Copy source -> dest while hashing in one pass. The copied content equals
+    // the source, so its hash is the source's — avoiding a re-read of dest.
+    let copied_hash = copy_and_hash(file, &dest)?;
+    write_copy_line(context.journal, file, &dest, &copied_hash)?;
+    return Ok(());
 }
 
 /// Write manager-generated `content` to `dest` as a fully journaled operation,
@@ -300,92 +316,6 @@ fn write_and_hash(content: &[u8], dest: &Path) -> Result<String, AppError>
     return Ok(format!("fnv64:{hash:016x}"));
 }
 
-fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), AppError>
-{
-    let relative_path = install_root_relative(file, context.source_abs, RootShape::Tree);
-    // The destination directory was created and validated by
-    // `prepare_destination_dirs` before this loop, so the containment check and
-    // directory creation are intentionally not repeated per file here.
-    let dest = context.target_root.join(&relative_path);
-    if let Some(kind) = protected_file_kind(file, context.game_root)
-    {
-        let relative = relative_path.to_string_lossy().replace('\\', "/");
-        let mut journal = context
-            .journal
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        writeln!(
-            journal,
-            "{}={}|{}",
-            kind.journal_prefix(),
-            escape_value(&relative),
-            escape_value(&dest.display().to_string())
-        )?;
-        drop(journal);
-        log_warn!(
-            "blocked {} file {relative}; {}",
-            kind.label(),
-            kind.remedy()
-        );
-        return Ok(());
-    }
-    if let Some(policy) = context.policy
-        && should_skip_file(policy.skip, &relative_path)
-    {
-        let relative = relative_path.to_string_lossy().replace('\\', "/");
-        let mut journal = context
-            .journal
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        writeln!(journal, "skip_file={}", escape_value(&relative))?;
-        drop(journal);
-        log_debug!("skipped by profile skip_files: {relative}");
-        return Ok(());
-    }
-    if let Some(policy) = context.policy
-        && !destination_winner_allows(policy, &dest, context.game_root)
-    {
-        let relative = dest
-            .strip_prefix(context.game_root)
-            .unwrap_or(&dest)
-            .to_string_lossy()
-            .replace('\\', "/");
-        let mut journal = context
-            .journal
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        writeln!(
-            journal,
-            "skip_winner={}|{}",
-            escape_value(&relative),
-            escape_value(policy.mod_id)
-        )?;
-        drop(journal);
-        log_debug!("skipped {relative}: another mod is the chosen winner");
-        return Ok(());
-    }
-    if destination_is_identical(file, &dest, context.game_root)?
-    {
-        log_debug!("kept identical: {}", dest.display());
-        return Ok(());
-    }
-    journal_destination_state(
-        &dest,
-        context.game_root,
-        context.backup_root,
-        context.journal,
-    )?;
-    // Force the backup/new journal record to durable storage *before* the destructive
-    // copy below, so a crash can never leave an overwritten game file with no
-    // recoverable journal entry.
-    sync_shared_journal(context.journal)?;
-    // Copy source -> dest while hashing in one pass. The copied content equals
-    // the source, so its hash is the source's — avoiding a re-read of dest.
-    let copied_hash = copy_and_hash(file, &dest)?;
-    write_copy_line(context.journal, file, &dest, &copied_hash)?;
-    return Ok(());
-}
-
 /// Whether the destination already holds exactly the source bytes. Size is
 /// checked first so a different-sized file never pays for two hashes. Hashes
 /// come from the size+mtime cache, so an unchanged profile re-stats files
@@ -414,6 +344,76 @@ pub(crate) fn destination_is_identical(
         super::hash_cache::cached_content_hash(game_root, source)?
             == super::hash_cache::cached_content_hash(game_root, dest)?,
     );
+}
+
+/// Create `dest`'s parent directory, refusing first when it resolves outside
+/// the game root. Every journaled write (a tree copy, a single-file root, a
+/// generated file) goes through this, so a junction or symlink inside the
+/// game cannot carry a write out of it; rollback re-checks the same
+/// containment and would otherwise refuse the journal forever.
+///
+/// Validation uses the nearest already-existing ancestor *before* creating
+/// anything, so a rejected target leaves no stray directory behind. The
+/// to-be-created segments are plain directories (never links), so resolving
+/// the existing anchor is sufficient to catch an escape.
+///
+/// Each directory about to be created is journaled first (`mkdir=`, shallowest
+/// first), so rollback removes exactly the directories the transaction made:
+/// never one that existed before it, and also one whose file was then blocked,
+/// skipped or found identical.
+fn prepare_contained_parent(
+    dest: &Path,
+    canonical_game_root: &Path,
+    journal: &mut dyn Write,
+) -> Result<(), AppError>
+{
+    let Some(parent) = dest.parent() else {
+        return Ok(());
+    };
+    let anchor = nearest_existing_ancestor(parent);
+    let canonical_anchor = anchor
+        .canonicalize()
+        .with_context(|| format!("resolve {}", anchor.display()))?;
+    if !canonical_anchor.starts_with(canonical_game_root)
+    {
+        return Err(AppError::Usage(format!(
+            "destination escapes game root: {}",
+            dest.display()
+        )));
+    }
+    if anchor.as_path() != parent
+    {
+        let mut created: Vec<&Path> = parent
+            .ancestors()
+            .take_while(|ancestor| *ancestor != anchor.as_path())
+            .collect();
+        created.reverse();
+        let mut records = String::new();
+        for directory in created
+        {
+            records.push_str(&format!(
+                "mkdir={}\n",
+                escape_value(&directory.display().to_string())
+            ));
+        }
+        journal
+            .write_all(records.as_bytes())
+            .with_context(|| format!("journal directories for {}", parent.display()))?;
+    }
+    fs::create_dir_all(parent)
+        .with_context(|| format!("create directory {}", parent.display()))?;
+    return Ok(());
+}
+
+/// The nearest ancestor of `path` (inclusive) that currently exists, walking up
+/// until one is found; the filesystem root always exists, so this terminates.
+fn nearest_existing_ancestor(path: &Path) -> PathBuf
+{
+    let mut current = path.to_path_buf();
+    while !current.exists() && current.pop()
+    {
+    }
+    return current;
 }
 
 fn journal_destination_state(

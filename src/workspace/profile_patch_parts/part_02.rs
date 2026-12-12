@@ -4,19 +4,6 @@ mod tests
 {
     use super::*;
 
-    fn fixture(name: &str) -> PathBuf
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-profile-patch-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
-        create_profile(&root, "stress").fixture("create profile");
-        return root;
-    }
-
     #[test]
     fn patches_can_be_added_listed_and_cleared()
     {
@@ -238,5 +225,18 @@ armor=100
         assert_eq!(targets, vec!["data/x.ini"], "one normalized target");
         assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(SAMPLE_PATCH_COUNT));
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-profile-patch-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        create_profile(&root, "stress").fixture("create profile");
+        return root;
     }
 }

@@ -40,15 +40,29 @@ fn optional_game_root_from_cli_arguments(cursor: CliArguments) -> PathBuf
     return optional_game_root_from_raw_arguments(remaining_arguments);
 }
 
+/// Normalize a name and warn (to stderr/log) if it had to be rewritten, so a CLI
+/// user is told when e.g. `My Profile!` becomes `my_profile`.
+fn safe_profile_name_warned(input: &str) -> String
+{
+    let result = safe_profile_name(input);
+    let safe = result.name;
+    let note = result.note;
+    if let Some(note) = note
+    {
+        log_warn!("{note}");
+    }
+    return safe;
+}
+
 fn handle_profile_all_off_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     return set_all_profile_mods_from_cli_arguments(arguments, ProfileModActivation::Disabled);
 }
-
 fn handle_profile_all_on_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     return set_all_profile_mods_from_cli_arguments(arguments, ProfileModActivation::Enabled);
 }
+
 fn handle_game_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -163,31 +177,6 @@ fn print_version()
     println!("sa-mod-manager {}", env!("CARGO_PKG_VERSION"));
 }
 
-fn set_all_profile_mods_from_cli_arguments(
-    arguments: Vec<String>,
-    activation: ProfileModActivation,
-) -> Result<(), AppError>
-{
-    let mut cursor = CliArguments::new(arguments);
-    let profile = cursor.required("profile name")?;
-    let game_root = game_root_from_cli_arguments(cursor)?;
-    return set_all_profile_mods(&game_root, &safe_name(&profile), activation);
-}
-
-/// Normalize a name and warn (to stderr/log) if it had to be rewritten, so a CLI
-/// user is told when e.g. `My Profile!` becomes `my_profile`.
-fn safe_profile_name_warned(input: &str) -> String
-{
-    let result = safe_profile_name(input);
-    let safe = result.name;
-    let note = result.note;
-    if let Some(note) = note
-    {
-        log_warn!("{note}");
-    }
-    return safe;
-}
-
 fn rollback_from_arguments(arguments: Vec<String>, label: &str) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);
@@ -195,94 +184,6 @@ fn rollback_from_arguments(arguments: Vec<String>, label: &str) -> Result<(), Ap
     let game_root = game_root_from_cli_arguments(cursor)?;
     let journal_path = PathBuf::from(journal);
     return rollback_journal(&journal_path, &game_root);
-}
-
-fn game_root_from_cli_arguments(cursor: CliArguments) -> Result<PathBuf, AppError>
-{
-    let remaining_arguments = cursor.remaining();
-    let fallback_game_root = default_game_root_path();
-    return parse_game_root_from_arguments(remaining_arguments, fallback_game_root);
-}
-
-struct CliArguments
-{
-    values: VecDeque<String>,
-}
-
-impl CliArguments
-{
-    fn new(values: Vec<String>) -> Self
-    {
-        let values = VecDeque::from(values);
-        return Self { values };
-    }
-
-    fn required(&mut self, label: &str) -> Result<String, AppError>
-    {
-        return match self.values.pop_front()
-        {
-            Some(value) => Ok(value),
-            None => {
-                let message = format!("missing {label}");
-                Err(AppError::Usage(message))
-            }
-        };
-    }
-
-    fn next_optional(&mut self) -> Option<String>
-    {
-        return self.values.pop_front();
-    }
-
-    fn remaining(self) -> Vec<String>
-    {
-        return self.values.into_iter().collect();
-    }
-}
-
-fn optional_game_root_from_raw_arguments(arguments: Vec<String>) -> PathBuf
-{
-    let mut cursor = CliArguments::new(arguments);
-    return match cursor.next_optional()
-    {
-        Some(flag) if flag == GAME_FLAG => cursor
-            .next_optional()
-            .map(PathBuf::from)
-            .unwrap_or_else(default_game_root_path),
-        Some(path) => PathBuf::from(path),
-        None => default_game_root_path(),
-    };
-}
-
-fn default_game_root_path() -> PathBuf
-{
-    return crate::settings::default_game_root();
-}
-
-fn parse_game_root_from_arguments(
-    args: Vec<String>,
-    fallback: PathBuf,
-) -> Result<PathBuf, AppError>
-{
-    let mut game_root = fallback;
-    let mut iter = args.into_iter();
-    while let Some(arg) = iter.next()
-    {
-        match arg.as_str()
-        {
-            GAME_FLAG => {
-                let Some(value) = iter.next() else {
-                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
-                };
-                game_root = PathBuf::from(value);
-            }
-            other => {
-                let message = format!("unexpected argument `{other}`");
-                return Err(AppError::Usage(message));
-            }
-        }
-    }
-    return Ok(game_root);
 }
 
 fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -361,15 +262,6 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
     };
 }
 
-struct ForeignApplyRequest
-{
-    path: PathBuf,
-    game_root: Option<PathBuf>,
-    profile: Option<String>,
-    apply: bool,
-    json: bool,
-}
-
 fn foreign_apply_command(request: ForeignApplyRequest) -> Result<(), AppError>
 {
     let game_root = request
@@ -392,6 +284,42 @@ fn foreign_apply_command(request: ForeignApplyRequest) -> Result<(), AppError>
         },
     )?;
     return foreign_apply_report(&report, OutputMode::from_json(request.json));
+}
+
+struct CliArguments
+{
+    values: VecDeque<String>,
+}
+
+impl CliArguments
+{
+    fn new(values: Vec<String>) -> Self
+    {
+        let values = VecDeque::from(values);
+        return Self { values };
+    }
+
+    fn required(&mut self, label: &str) -> Result<String, AppError>
+    {
+        return match self.values.pop_front()
+        {
+            Some(value) => Ok(value),
+            None => {
+                let message = format!("missing {label}");
+                Err(AppError::Usage(message))
+            }
+        };
+    }
+
+    fn next_optional(&mut self) -> Option<String>
+    {
+        return self.values.pop_front();
+    }
+
+    fn remaining(self) -> Vec<String>
+    {
+        return self.values.into_iter().collect();
+    }
 }
 
 fn foreign_apply_report(
@@ -433,4 +361,76 @@ fn foreign_apply_report(
         println!("  unmatched: {name}");
     }
     return Ok(());
+}
+
+fn set_all_profile_mods_from_cli_arguments(
+    arguments: Vec<String>,
+    activation: ProfileModActivation,
+) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = cursor.required("profile name")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    return set_all_profile_mods(&game_root, &safe_name(&profile), activation);
+}
+
+fn game_root_from_cli_arguments(cursor: CliArguments) -> Result<PathBuf, AppError>
+{
+    let remaining_arguments = cursor.remaining();
+    let fallback_game_root = default_game_root_path();
+    return parse_game_root_from_arguments(remaining_arguments, fallback_game_root);
+}
+
+fn optional_game_root_from_raw_arguments(arguments: Vec<String>) -> PathBuf
+{
+    let mut cursor = CliArguments::new(arguments);
+    return match cursor.next_optional()
+    {
+        Some(flag) if flag == GAME_FLAG => cursor
+            .next_optional()
+            .map(PathBuf::from)
+            .unwrap_or_else(default_game_root_path),
+        Some(path) => PathBuf::from(path),
+        None => default_game_root_path(),
+    };
+}
+
+struct ForeignApplyRequest
+{
+    path: PathBuf,
+    game_root: Option<PathBuf>,
+    profile: Option<String>,
+    apply: bool,
+    json: bool,
+}
+
+fn default_game_root_path() -> PathBuf
+{
+    return crate::settings::default_game_root();
+}
+
+fn parse_game_root_from_arguments(
+    args: Vec<String>,
+    fallback: PathBuf,
+) -> Result<PathBuf, AppError>
+{
+    let mut game_root = fallback;
+    let mut iter = args.into_iter();
+    while let Some(arg) = iter.next()
+    {
+        match arg.as_str()
+        {
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = PathBuf::from(value);
+            }
+            other => {
+                let message = format!("unexpected argument `{other}`");
+                return Err(AppError::Usage(message));
+            }
+        }
+    }
+    return Ok(game_root);
 }

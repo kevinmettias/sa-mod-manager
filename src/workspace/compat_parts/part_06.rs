@@ -228,24 +228,6 @@ pub(crate) fn collect_gta_iv_warnings(
     return Ok(warnings);
 }
 
-/// Paths provided both in the base tree and under `update/`, where GTA IV's
-/// overlay makes the `update/` copy win at runtime. Returns the winning paths.
-fn layered_overlay_conflicts(targets: &BTreeSet<String>) -> Vec<String>
-{
-    let mut conflicts = Vec::new();
-    for target in targets
-    {
-        if let Some(rest) = target.strip_prefix("update/")
-            && targets.contains(rest)
-        {
-            conflicts.push(format!("update/{rest}"));
-        }
-    }
-    conflicts.sort();
-    conflicts.dedup();
-    return conflicts;
-}
-
 /// Whether a rule applies to the enabled `ids`. Each `when` token names a
 /// different mod (one mod matching two tokens is one mod, not the pair the
 /// rule is about), and `unless` asks about another mod: the mods the rule is
@@ -270,36 +252,6 @@ fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
     return some_distinct_assignment(&rule.when, &ids, &mut Vec::new(), &|assigned| {
         !unless_satisfied_by_another(assigned)
     });
-}
-
-/// Whether distinct entries of `ids` can be assigned to every token (in
-/// order) such that `accept` holds for the assignment. Rules have a couple of
-/// tokens, so a small backtracking search suffices.
-fn some_distinct_assignment(
-    tokens: &[String],
-    ids: &[&String],
-    assigned: &mut Vec<usize>,
-    accept: &dyn Fn(&[usize]) -> bool,
-) -> bool
-{
-    let Some((token, rest)) = tokens.split_first() else {
-        return accept(assigned);
-    };
-    for (index, id) in ids.iter().enumerate()
-    {
-        if assigned.contains(&index) || !id_matches(id, token)
-        {
-            continue;
-        }
-        assigned.push(index);
-        let found = some_distinct_assignment(rest, ids, assigned, accept);
-        assigned.pop();
-        if found
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 /// Rule evidence plus the enabled mod ids the rule matched. A blocker that
@@ -429,4 +381,52 @@ fn modloader_ini_ignores_file(ini: &str, profile_name: &str, file: &str) -> bool
         }
     }
     return crate::planning::should_skip_file(&entries, Path::new(file));
+}
+
+/// Paths provided both in the base tree and under `update/`, where GTA IV's
+/// overlay makes the `update/` copy win at runtime. Returns the winning paths.
+fn layered_overlay_conflicts(targets: &BTreeSet<String>) -> Vec<String>
+{
+    let mut conflicts = Vec::new();
+    for target in targets
+    {
+        if let Some(rest) = target.strip_prefix("update/")
+            && targets.contains(rest)
+        {
+            conflicts.push(format!("update/{rest}"));
+        }
+    }
+    conflicts.sort();
+    conflicts.dedup();
+    return conflicts;
+}
+
+/// Whether distinct entries of `ids` can be assigned to every token (in
+/// order) such that `accept` holds for the assignment. Rules have a couple of
+/// tokens, so a small backtracking search suffices.
+fn some_distinct_assignment(
+    tokens: &[String],
+    ids: &[&String],
+    assigned: &mut Vec<usize>,
+    accept: &dyn Fn(&[usize]) -> bool,
+) -> bool
+{
+    let Some((token, rest)) = tokens.split_first() else {
+        return accept(assigned);
+    };
+    for (index, id) in ids.iter().enumerate()
+    {
+        if assigned.contains(&index) || !id_matches(id, token)
+        {
+            continue;
+        }
+        assigned.push(index);
+        let found = some_distinct_assignment(rest, ids, assigned, accept);
+        assigned.pop();
+        if found
+        {
+            return true;
+        }
+    }
+    return false;
 }

@@ -238,75 +238,6 @@ pub(crate) fn require_authorized_deploy(
     );
 }
 
-fn current_target_digest(
-    game_root: &Path,
-    operation: &PackageOperation,
-) -> Result<String, AppError>
-{
-    let subject = &operation.subject;
-    return match subject.target.as_str()
-    {
-        "update-plan" =>
-        {
-            let plan = read_update_plan(game_root, &subject.plan_id)?;
-            update_plan_digest(&plan)
-        }
-        "update-batch" =>
-        {
-            let batch = list_update_batches(game_root)?
-                .into_iter()
-                .find(|batch| batch.batch_id == subject.plan_id)
-                .ok_or_else(|| {
-                    AppError::Usage(format!(
-                        "update batch `{}` no longer exists",
-                        subject.plan_id
-                    ))
-                })?;
-            update_batch_digest(&batch)
-        }
-        "import-package" | "deployment-package" =>
-        {
-            let import = operation.import.as_ref().ok_or_else(|| {
-                AppError::Usage(format!(
-                    "operation `{}` has no import context",
-                    operation.id
-                ))
-            })?;
-            let preview = super::import::preview_import_operation(
-                Path::new(&import.package_path),
-                game_root,
-                if import.include_all_options
-                {
-                    OptionSelection::IncludeAll
-                }
-                else
-                {
-                    OptionSelection::DeclaredOnly
-                },
-                import.as_id.as_deref(),
-            )?;
-            Ok(preview.plan_digest)
-        }
-        "profile-patch" =>
-        {
-            let patch = operation.patch.as_ref().ok_or_else(|| {
-                AppError::Usage(format!(
-                    "operation `{}` has no patch context",
-                    operation.id
-                ))
-            })?;
-            let current = profile_document_digest(game_root, &patch.profile)?;
-            patch_plan_digest(&current, &patch.target, &patch.operations)
-        }
-        other =>
-        {
-            Err(AppError::Usage(format!(
-                "operation target `{other}` is not supported"
-            )))
-        }
-    };
-}
-
 /// Authorize the exact proposal digest. Any plan change after the proposal makes
 /// this fail rather than authorizing different bytes.
 pub(crate) fn authorize_operation(
@@ -393,6 +324,91 @@ fn normalized_digest(digest: &str) -> String
         .to_ascii_lowercase();
 }
 
+/// Check that an operation authorizes this exact update plan. Used by
+/// `update apply` before it mutates anything.
+pub(crate) fn require_authorized_update(
+    game_root: &Path,
+    operation_id: &str,
+    plan_id: &str,
+) -> Result<PackageOperation, AppError>
+{
+    return require_authorized_target(
+        game_root,
+        operation_id,
+        "update-plan",
+        plan_id,
+    );
+}
+
+fn current_target_digest(
+    game_root: &Path,
+    operation: &PackageOperation,
+) -> Result<String, AppError>
+{
+    let subject = &operation.subject;
+    return match subject.target.as_str()
+    {
+        "update-plan" =>
+        {
+            let plan = read_update_plan(game_root, &subject.plan_id)?;
+            update_plan_digest(&plan)
+        }
+        "update-batch" =>
+        {
+            let batch = list_update_batches(game_root)?
+                .into_iter()
+                .find(|batch| batch.batch_id == subject.plan_id)
+                .ok_or_else(|| {
+                    AppError::Usage(format!(
+                        "update batch `{}` no longer exists",
+                        subject.plan_id
+                    ))
+                })?;
+            update_batch_digest(&batch)
+        }
+        "import-package" | "deployment-package" =>
+        {
+            let import = operation.import.as_ref().ok_or_else(|| {
+                AppError::Usage(format!(
+                    "operation `{}` has no import context",
+                    operation.id
+                ))
+            })?;
+            let preview = super::import::preview_import_operation(
+                Path::new(&import.package_path),
+                game_root,
+                if import.include_all_options
+                {
+                    OptionSelection::IncludeAll
+                }
+                else
+                {
+                    OptionSelection::DeclaredOnly
+                },
+                import.as_id.as_deref(),
+            )?;
+            Ok(preview.plan_digest)
+        }
+        "profile-patch" =>
+        {
+            let patch = operation.patch.as_ref().ok_or_else(|| {
+                AppError::Usage(format!(
+                    "operation `{}` has no patch context",
+                    operation.id
+                ))
+            })?;
+            let current = profile_document_digest(game_root, &patch.profile)?;
+            patch_plan_digest(&current, &patch.target, &patch.operations)
+        }
+        other =>
+        {
+            Err(AppError::Usage(format!(
+                "operation target `{other}` is not supported"
+            )))
+        }
+    };
+}
+
 fn require_authorized_target(
     game_root: &Path,
     operation_id: &str,
@@ -427,20 +443,4 @@ fn require_authorized_target(
         )));
     }
     return Ok(operation);
-}
-
-/// Check that an operation authorizes this exact update plan. Used by
-/// `update apply` before it mutates anything.
-pub(crate) fn require_authorized_update(
-    game_root: &Path,
-    operation_id: &str,
-    plan_id: &str,
-) -> Result<PackageOperation, AppError>
-{
-    return require_authorized_target(
-        game_root,
-        operation_id,
-        "update-plan",
-        plan_id,
-    );
 }

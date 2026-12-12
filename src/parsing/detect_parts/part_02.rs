@@ -185,16 +185,6 @@ pub(crate) fn is_conditional_folder_name(name: &str) -> bool
         || lower.contains("only if");
 }
 
-/// Whether a lowercased folder name speaks of extras (`Extras`, `ExtraFiles`,
-/// `[Extra]`). "Extract to GTA SA folder" is the payload's wrapper, not an
-/// extra, though it contains the word.
-fn names_extras(lower: &str) -> bool
-{
-    return lower
-        .match_indices("extra")
-        .any(|(index, word)| !lower[index + word.len()..].starts_with("ct"));
-}
-
 pub(crate) fn detect_option_group(path: &str) -> Option<String>
 {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
@@ -235,10 +225,34 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
     return None;
 }
 
+/// Whether a lowercased folder name speaks of extras (`Extras`, `ExtraFiles`,
+/// `[Extra]`). "Extract to GTA SA folder" is the payload's wrapper, not an
+/// extra, though it contains the word.
+fn names_extras(lower: &str) -> bool
+{
+    return lower
+        .match_indices("extra")
+        .any(|(index, word)| !lower[index + word.len()..].starts_with("ct"));
+}
+
 struct DetectedInstallTarget<'a>
 {
     source_root: &'a str,
     target: &'a str,
+}
+
+fn component_root(path: &str) -> &str
+{
+    let trimmed = path.trim_matches('/');
+    if let Some((parent, _name)) = trimmed.rsplit_once('/')
+    {
+        if parent.is_empty()
+        {
+            return trimmed;
+        }
+        return parent;
+    }
+    return trimmed;
 }
 
 fn install_candidate_from_detection(
@@ -263,20 +277,6 @@ fn install_candidate_from_detection(
 fn top_install_root(path: &str) -> &str
 {
     return path.split('/').find(|part| !part.is_empty()).unwrap_or(path);
-}
-
-fn component_root(path: &str) -> &str
-{
-    let trimmed = path.trim_matches('/');
-    if let Some((parent, _name)) = trimmed.rsplit_once('/')
-    {
-        if parent.is_empty()
-        {
-            return trimmed;
-        }
-        return parent;
-    }
-    return trimmed;
 }
 
 #[cfg(test)]

@@ -210,20 +210,6 @@ pub(crate) fn delete_environment(
     return Ok(true);
 }
 
-fn read_manifest(game_root: &Path, profile: &str) -> Result<Option<CowManifest>, AppError>
-{
-    let path = manifest_path(game_root, profile);
-    if !path.is_file()
-    {
-        return Ok(None);
-    }
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read environment manifest {}", path.display()))?;
-    let manifest = serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid environment manifest {}: {err}", path.display())))?;
-    return Ok(Some(manifest));
-}
-
 /// Compare the environment against its manifest. Base links must still be
 /// present, unchanged, and still linked; overlay files must match their hash.
 pub(crate) fn verify_environment(
@@ -243,6 +229,20 @@ pub(crate) fn verify_environment_fast(
 ) -> Result<CowVerifyReport, AppError>
 {
     return verify_environment_with(game_root, profile_name, HashDepth::Quick);
+}
+
+fn read_manifest(game_root: &Path, profile: &str) -> Result<Option<CowManifest>, AppError>
+{
+    let path = manifest_path(game_root, profile);
+    if !path.is_file()
+    {
+        return Ok(None);
+    }
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read environment manifest {}", path.display()))?;
+    let manifest = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid environment manifest {}: {err}", path.display())))?;
+    return Ok(Some(manifest));
 }
 
 fn verify_environment_with(

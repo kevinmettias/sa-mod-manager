@@ -204,51 +204,6 @@ impl AdoptRoots
     }
 }
 
-/// Where an adopted live folder should materialize. It is an identity root (the
-/// source already is the destination), so a run skips identical files instead
-/// of copying them.
-fn local_package_root(candidate: &AdoptCandidate, roots: AdoptRoots) -> LocalPackageRoot
-{
-    let identity = roots.is_identity();
-    let kind = if !identity
-    {
-        "modloader"
-    }
-    else
-    {
-        match candidate.folder.as_str()
-        {
-            "plugins" => "plugin",
-            "scripts" => "scripts",
-            _ => "direct_managed",
-        }
-    };
-    return LocalPackageRoot { target: live_folder(candidate, roots), kind };
-}
-
-/// The game-relative folder an adoption candidate lives in. Identity adapters
-/// list game-relative folders (`plugins`, `Mods/<name>`); SA lists the names of
-/// folders under `modloader/`.
-fn live_folder(candidate: &AdoptCandidate, roots: AdoptRoots) -> String
-{
-    let identity = roots.is_identity();
-    if identity
-    {
-        return candidate.folder.clone();
-    }
-    return format!("modloader/{}", candidate.folder);
-}
-
-/// Adopted roots keep pointing at the live folder. On the identity adapters
-/// that is the folder itself (`plugins/`, `scripts/`, `mods/`, `lml/`,
-/// `Mods/<name>`), not a ModLoader sandbox that does not exist there.
-fn adapter_uses_identity_roots(game_root: &Path) -> bool
-{
-    return discover_install_at(game_root)
-        .map(|install| install.adapter.adopt_uses_identity_roots())
-        .unwrap_or(false);
-}
-
 fn create_local_package(
     game_root: &Path,
     candidate: &AdoptCandidate,
@@ -321,6 +276,28 @@ fn create_local_package(
     return Ok(config_path);
 }
 
+/// Where an adopted live folder should materialize. It is an identity root (the
+/// source already is the destination), so a run skips identical files instead
+/// of copying them.
+fn local_package_root(candidate: &AdoptCandidate, roots: AdoptRoots) -> LocalPackageRoot
+{
+    let identity = roots.is_identity();
+    let kind = if !identity
+    {
+        "modloader"
+    }
+    else
+    {
+        match candidate.folder.as_str()
+        {
+            "plugins" => "plugin",
+            "scripts" => "scripts",
+            _ => "direct_managed",
+        }
+    };
+    return LocalPackageRoot { target: live_folder(candidate, roots), kind };
+}
+
 fn config_id(path: &Path) -> Option<String>
 {
     return path
@@ -328,4 +305,27 @@ fn config_id(path: &Path) -> Option<String>
         .and_then(Path::file_name)
         .and_then(OsStr::to_str)
         .map(str::to_string);
+}
+
+/// The game-relative folder an adoption candidate lives in. Identity adapters
+/// list game-relative folders (`plugins`, `Mods/<name>`); SA lists the names of
+/// folders under `modloader/`.
+fn live_folder(candidate: &AdoptCandidate, roots: AdoptRoots) -> String
+{
+    let identity = roots.is_identity();
+    if identity
+    {
+        return candidate.folder.clone();
+    }
+    return format!("modloader/{}", candidate.folder);
+}
+
+/// Adopted roots keep pointing at the live folder. On the identity adapters
+/// that is the folder itself (`plugins/`, `scripts/`, `mods/`, `lml/`,
+/// `Mods/<name>`), not a ModLoader sandbox that does not exist there.
+fn adapter_uses_identity_roots(game_root: &Path) -> bool
+{
+    return discover_install_at(game_root)
+        .map(|install| install.adapter.adopt_uses_identity_roots())
+        .unwrap_or(false);
 }

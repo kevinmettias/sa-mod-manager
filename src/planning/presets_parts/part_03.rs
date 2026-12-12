@@ -206,18 +206,6 @@ mod diff_tests
         assert_eq!(operations[0]["section"], "EFFECT");
     }
 
-    fn mix_plan_fixture(name: &str) -> std::path::PathBuf
-    {
-        use crate::prelude::{env, fs, unix_now};
-        let dir = env::temp_dir().join(format!(
-            "sa-mix-plan-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        fs::create_dir_all(&dir).fixture("create fixture dir");
-        return dir;
-    }
-
     #[test]
     fn a_mix_plan_applies_each_pick_in_order()
     {
@@ -311,5 +299,17 @@ mod diff_tests
             "{error}"
         );
         fs::remove_dir_all(&dir).fixture("remove fixture");
+    }
+
+    fn mix_plan_fixture(name: &str) -> std::path::PathBuf
+    {
+        use crate::prelude::{env, fs, unix_now};
+        let dir = env::temp_dir().join(format!(
+            "sa-mix-plan-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&dir).fixture("create fixture dir");
+        return dir;
     }
 }

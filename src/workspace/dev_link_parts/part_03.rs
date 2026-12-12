@@ -20,70 +20,6 @@ mod tests
         source: PathBuf,
     }
 
-    fn unlink_fixture(name: &str) -> UnlinkFixture
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-dev-unlink-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        if root.exists()
-        {
-            fs::remove_dir_all(&root).fixture("clear fixture");
-        }
-        let state = state_directory(&root);
-        let source = root.join("DevSource");
-        fs::create_dir_all(&source).fixture("create source");
-        fs::write(source.join("a.cfg"), b"dev").fixture("write source");
-        fs::create_dir_all(state.join("local-packages").join("dev1")).fixture("package dir");
-        fs::write(
-            state.join("local-packages").join("dev1").join("manifest.json"),
-            serde_json::json!({
-                "version": 1,
-                "id": "dev1",
-                "name": "DevSource",
-                "source": source.display().to_string(),
-                "target": "modloader/DevSource",
-            })
-            .to_string(),
-        )
-        .fixture("write manifest");
-        fs::create_dir_all(state.join("mods").join("dev1")).fixture("config dir");
-        fs::write(
-            state.join("mods").join("dev1").join("mod.json"),
-            serde_json::json!({
-                "version": 1,
-                "id": "dev1",
-                "package": "x",
-                "enabled": true,
-                "install_roots": [{
-                    "source": ".",
-                    "target": "modloader/DevSource",
-                    "kind": "modloader",
-                    "enabled": true,
-                    "optional": false,
-                }],
-            })
-            .to_string(),
-        )
-        .fixture("write config");
-        for profile in ["p1", "p2"]
-        {
-            fs::create_dir_all(state.join("profiles")).fixture("profiles");
-            fs::write(
-                state.join("profiles").join(format!("{profile}.json")),
-                serde_json::json!({
-                    "version": 1,
-                    "name": profile,
-                    "mods": [{"id": "dev1", "enabled": true, "load_order": 0, "config": "dev1"}],
-                })
-                .to_string(),
-            )
-            .fixture("write profile");
-        }
-        return UnlinkFixture { root, source };
-    }
-
     #[test]
     fn unlink_removes_the_package_config_and_every_profile_membership()
     {
@@ -394,5 +330,69 @@ mod tests
             "a refreshed baseline reports no drift"
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn unlink_fixture(name: &str) -> UnlinkFixture
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-dev-unlink-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        if root.exists()
+        {
+            fs::remove_dir_all(&root).fixture("clear fixture");
+        }
+        let state = state_directory(&root);
+        let source = root.join("DevSource");
+        fs::create_dir_all(&source).fixture("create source");
+        fs::write(source.join("a.cfg"), b"dev").fixture("write source");
+        fs::create_dir_all(state.join("local-packages").join("dev1")).fixture("package dir");
+        fs::write(
+            state.join("local-packages").join("dev1").join("manifest.json"),
+            serde_json::json!({
+                "version": 1,
+                "id": "dev1",
+                "name": "DevSource",
+                "source": source.display().to_string(),
+                "target": "modloader/DevSource",
+            })
+            .to_string(),
+        )
+        .fixture("write manifest");
+        fs::create_dir_all(state.join("mods").join("dev1")).fixture("config dir");
+        fs::write(
+            state.join("mods").join("dev1").join("mod.json"),
+            serde_json::json!({
+                "version": 1,
+                "id": "dev1",
+                "package": "x",
+                "enabled": true,
+                "install_roots": [{
+                    "source": ".",
+                    "target": "modloader/DevSource",
+                    "kind": "modloader",
+                    "enabled": true,
+                    "optional": false,
+                }],
+            })
+            .to_string(),
+        )
+        .fixture("write config");
+        for profile in ["p1", "p2"]
+        {
+            fs::create_dir_all(state.join("profiles")).fixture("profiles");
+            fs::write(
+                state.join("profiles").join(format!("{profile}.json")),
+                serde_json::json!({
+                    "version": 1,
+                    "name": profile,
+                    "mods": [{"id": "dev1", "enabled": true, "load_order": 0, "config": "dev1"}],
+                })
+                .to_string(),
+            )
+            .fixture("write profile");
+        }
+        return UnlinkFixture { root, source };
     }
 }

@@ -313,52 +313,6 @@ fn operation_propose_patch(options: OperationCommandOptions) -> Result<(), AppEr
 
 }
 
-/// One `operation apply-patch` invocation.
-/// Record a completed patch application and print the result.
-fn report_patch_applied(
-    game_root: &Path,
-    operation_id: &str,
-    json: OutputMode,
-    applied: usize,
-) -> Result<(), AppError>
-{
-            if let Err(err) = finish_operation_execution(
-game_root,
-operation_id,
-ExecutionRecord {
-    failed: false,
-    summary: format!("applied {applied} patch operation(s)"),
-    evidence: Vec::new(),
-},
-)
-            {
-                log_warn!("could not record patch execution: {err}");
-            }
-            if let Err(err) = record_operation_verification(
-game_root,
-operation_id,
-VerificationRecord {
-    verified: true,
-    summary: "the written profile contains the proposed patch operations".to_string(),
-    evidence: Vec::new(),
-},
-)
-            {
-                log_warn!("could not record patch verification: {err}");
-            }
-            if json.is_json()
-            {
-                print_json_report(&serde_json::json!({
-                    "operation": operation_id,
-                    "applied": applied,
-                    "verified": true,
-                }))?;
-                return Ok(());
-            }
-            println!("applied {applied} patch operation(s) via {operation_id}");
-            return Ok(());
-}
-
 fn operation_apply_patch(options: OperationCommandOptions) -> Result<(), AppError>
 {
     let game_root = options.game_root;
@@ -406,6 +360,52 @@ fn operation_apply_patch(options: OperationCommandOptions) -> Result<(), AppErro
                 }
             };
 
+}
+
+/// One `operation apply-patch` invocation.
+/// Record a completed patch application and print the result.
+fn report_patch_applied(
+    game_root: &Path,
+    operation_id: &str,
+    json: OutputMode,
+    applied: usize,
+) -> Result<(), AppError>
+{
+            if let Err(err) = finish_operation_execution(
+game_root,
+operation_id,
+ExecutionRecord {
+    failed: false,
+    summary: format!("applied {applied} patch operation(s)"),
+    evidence: Vec::new(),
+},
+)
+            {
+                log_warn!("could not record patch execution: {err}");
+            }
+            if let Err(err) = record_operation_verification(
+game_root,
+operation_id,
+VerificationRecord {
+    verified: true,
+    summary: "the written profile contains the proposed patch operations".to_string(),
+    evidence: Vec::new(),
+},
+)
+            {
+                log_warn!("could not record patch verification: {err}");
+            }
+            if json.is_json()
+            {
+                print_json_report(&serde_json::json!({
+                    "operation": operation_id,
+                    "applied": applied,
+                    "verified": true,
+                }))?;
+                return Ok(());
+            }
+            println!("applied {applied} patch operation(s) via {operation_id}");
+            return Ok(());
 }
 
 /// One `operation propose-deploy` invocation.

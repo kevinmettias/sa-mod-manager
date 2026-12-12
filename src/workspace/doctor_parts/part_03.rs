@@ -244,6 +244,52 @@ fn collect_adapter_doctor_report(game_root: &Path) -> Result<DoctorReport, AppEr
         }));
 }
 
+/// Report the resolved save folder and how many saves it holds. A supported
+/// game with no resolvable folder is a warning: snapshots cannot be taken.
+fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let profile = read_active_profile(game_root);
+    let policy = resolve_save_policy(game_root, &profile, &SavePolicyOverrides::default());
+    let Some(root) = &policy.save_root else
+    {
+        if crate::prelude::discover_install_at(game_root).is_some()
+        {
+            FindingDraft::new(
+                "saves",
+                "saves.unresolved",
+                Severity::Warning,
+                "Save folder could not be found",
+            )
+            .detail("The adapter could not locate this game's save directory, so save snapshots cannot be taken. Set `save_root` in the config or pass `--save-root`.")
+            .push(findings);
+        }
+        return;
+    };
+    let Ok(saves) = scan_saves_for_adapter(root, policy.adapter) else {
+        return;
+    };
+    if saves.is_empty()
+    {
+        FindingDraft::new(
+            "saves",
+            "saves.empty",
+            Severity::Info,
+            "Save folder found but no saves yet",
+        )
+        .detail(root.display().to_string())
+        .push(findings);
+        return;
+    }
+    FindingDraft::new(
+        "saves",
+        "saves.found",
+        Severity::Info,
+        &format!("{} save file(s) found", saves.len()),
+    )
+    .detail(root.display().to_string())
+    .push(findings);
+}
+
 fn summarize_findings(findings: &[Finding]) -> DoctorSummary
 {
     let mut summary = DoctorSummary::default();
@@ -321,52 +367,6 @@ fn format_dump_timestamp(name: &str) -> Option<String>
         return Some(format(&format!("{date}{time}")));
     }
     return None;
-}
-
-/// Report the resolved save folder and how many saves it holds. A supported
-/// game with no resolvable folder is a warning: snapshots cannot be taken.
-fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding>)
-{
-    let profile = read_active_profile(game_root);
-    let policy = resolve_save_policy(game_root, &profile, &SavePolicyOverrides::default());
-    let Some(root) = &policy.save_root else
-    {
-        if crate::prelude::discover_install_at(game_root).is_some()
-        {
-            FindingDraft::new(
-                "saves",
-                "saves.unresolved",
-                Severity::Warning,
-                "Save folder could not be found",
-            )
-            .detail("The adapter could not locate this game's save directory, so save snapshots cannot be taken. Set `save_root` in the config or pass `--save-root`.")
-            .push(findings);
-        }
-        return;
-    };
-    let Ok(saves) = scan_saves_for_adapter(root, policy.adapter) else {
-        return;
-    };
-    if saves.is_empty()
-    {
-        FindingDraft::new(
-            "saves",
-            "saves.empty",
-            Severity::Info,
-            "Save folder found but no saves yet",
-        )
-        .detail(root.display().to_string())
-        .push(findings);
-        return;
-    }
-    FindingDraft::new(
-        "saves",
-        "saves.found",
-        Severity::Info,
-        &format!("{} save file(s) found", saves.len()),
-    )
-    .detail(root.display().to_string())
-    .push(findings);
 }
 
 /// Juiced appends to `Juiced/logs/`; placeholder files there have no extension.

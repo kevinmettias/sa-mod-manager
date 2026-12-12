@@ -178,23 +178,6 @@ fn collect_experiment_execution(
     });
 }
 
-fn experiment_artifact_value(
-    artifact: &ExperimentArtifact,
-) -> serde_json::Value
-{
-    let mut value = serde_json::json!({
-        "provider": artifact.provider,
-        "format": artifact.format,
-        "sha256": artifact.sha256,
-    });
-    if let Some(context) = &artifact.emulator_context
-        && let Some(object) = value.as_object_mut()
-    {
-        object.insert("emulator_context".to_string(), serde_json::json!(context));
-    }
-    return value;
-}
-
 fn experiment_specification_digest(
     specification: &ExperimentSpecification,
 ) -> Result<String, AppError>
@@ -297,6 +280,23 @@ fn experiment_digest(record: &ExperimentRecord) -> Result<String, AppError>
     let canonical = serde_json::to_string(&canonical)
         .map_err(|err| AppError::Tool(format!("serialize experiment digest: {err}")))?;
     return Ok(sha256_bytes(canonical.as_bytes()));
+}
+
+fn experiment_artifact_value(
+    artifact: &ExperimentArtifact,
+) -> serde_json::Value
+{
+    let mut value = serde_json::json!({
+        "provider": artifact.provider,
+        "format": artifact.format,
+        "sha256": artifact.sha256,
+    });
+    if let Some(context) = &artifact.emulator_context
+        && let Some(object) = value.as_object_mut()
+    {
+        object.insert("emulator_context".to_string(), serde_json::json!(context));
+    }
+    return value;
 }
 
 /// Compare a saved record with the environment currently on disk.

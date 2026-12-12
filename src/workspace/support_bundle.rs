@@ -117,33 +117,6 @@ fn collect_environment(game_root: &Path) -> serde_json::Value
     });
 }
 
-fn journal_entries(game_root: &Path) -> Vec<serde_json::Value>
-{
-    let journals = state_directory(game_root).join("journals");
-    let Ok(entries) = fs::read_dir(journals) else {
-        return Vec::new();
-    };
-    let mut journals: Vec<serde_json::Value> = entries
-        .flatten()
-        .filter(|entry| entry.path().is_file())
-        .filter_map(|entry| {
-            let metadata = entry.metadata().ok()?;
-            return Some(serde_json::json!({
-                "name": entry.file_name().to_str()?,
-                "bytes": metadata.len(),
-                "modified_unix": metadata
-                    .modified()
-                    .ok()
-                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|duration| duration.as_secs())
-                    .unwrap_or(0),
-            }));
-        })
-        .collect();
-    journals.sort_by(|left, right| left["name"].as_str().cmp(&right["name"].as_str()));
-    return journals;
-}
-
 fn write_log_tail(game_root: &Path, output: &Path) -> Result<String, AppError>
 {
     let log_path = state_directory(game_root)
@@ -187,6 +160,33 @@ fn write_readme(output: &Path) -> Result<String, AppError>
         logs.txt          last 200 lines of the manager log\n";
     write_text_atomic(&path, text)?;
     return Ok(path.display().to_string());
+}
+
+fn journal_entries(game_root: &Path) -> Vec<serde_json::Value>
+{
+    let journals = state_directory(game_root).join("journals");
+    let Ok(entries) = fs::read_dir(journals) else {
+        return Vec::new();
+    };
+    let mut journals: Vec<serde_json::Value> = entries
+        .flatten()
+        .filter(|entry| entry.path().is_file())
+        .filter_map(|entry| {
+            let metadata = entry.metadata().ok()?;
+            return Some(serde_json::json!({
+                "name": entry.file_name().to_str()?,
+                "bytes": metadata.len(),
+                "modified_unix": metadata
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|duration| duration.as_secs())
+                    .unwrap_or(0),
+            }));
+        })
+        .collect();
+    journals.sort_by(|left, right| left["name"].as_str().cmp(&right["name"].as_str()));
+    return journals;
 }
 
 #[cfg(test)]

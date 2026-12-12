@@ -64,19 +64,6 @@ fn write_mod_config_install_root(
     return write_json_comma_or_newline(file, idx, total_operations);
 }
 
-/// Record the target the plan actually resolved (it is adapter-aware: GTA IV
-/// routes ASI content to `plugins/`, overlays keep their folder, ...). Fall
-/// back to the template only if the root is outside the game root, which
-/// should not happen for a valid plan.
-fn install_root_target(plan: &InstallPlan, op: &InstallOperation) -> String
-{
-    return match op.target_root.strip_prefix(&plan.game_root) {
-        Ok(relative) if relative.as_os_str().is_empty() => ".".to_string(),
-        Ok(relative) => normalize_path(&relative.display().to_string()),
-        Err(_) => target_template(&op.target_kind, &plan.package_id),
-    };
-}
-
 fn write_mod_config_generated_roots(
     file: &mut Vec<u8>,
     plan: &InstallPlan,
@@ -183,23 +170,6 @@ fn write_mod_config_package_metadata(
     // Declared manifests are structured data; one compact line keeps the
     // hand-written config readable while preserving every field.
     writeln!(file, "  \"package_metadata\": {text},")?;
-    return Ok(());
-}
-
-fn write_json_comma_or_newline(
-    file: &mut Vec<u8>,
-    idx: usize,
-    total: usize,
-) -> Result<(), AppError>
-{
-    if idx + 1 != total
-    {
-        writeln!(file, ",")?;
-    }
-    else
-    {
-        writeln!(file)?;
-    }
     return Ok(());
 }
 
@@ -319,29 +289,6 @@ fn write_mod_config_readme_order(
     return Ok(());
 }
 
-fn write_json_string_array(
-    file: &mut Vec<u8>,
-    key: &str,
-    values: &[String],
-) -> Result<(), AppError>
-{
-    writeln!(file, "  \"{key}\": [")?;
-    for (idx, value) in values.iter().enumerate()
-    {
-        write!(file, "    \"{}\"", json_escape(value))?;
-        if idx + 1 != values.len()
-        {
-            writeln!(file, ",")?;
-        }
-        else
-        {
-            writeln!(file)?;
-        }
-    }
-    writeln!(file, "  ],")?;
-    return Ok(());
-}
-
 fn write_mod_config_notes(file: &mut Vec<u8>, report: &PackageReport) -> Result<(), AppError>
 {
     // `generated_notes` is the planner's snapshot of this import's analysis:
@@ -442,4 +389,57 @@ fn state_game_root(config_path: &Path) -> Option<&Path>
                 .is_some_and(|name| name == ".sa-mod-manager")
         })
         .and_then(Path::parent);
+}
+
+/// Record the target the plan actually resolved (it is adapter-aware: GTA IV
+/// routes ASI content to `plugins/`, overlays keep their folder, ...). Fall
+/// back to the template only if the root is outside the game root, which
+/// should not happen for a valid plan.
+fn install_root_target(plan: &InstallPlan, op: &InstallOperation) -> String
+{
+    return match op.target_root.strip_prefix(&plan.game_root) {
+        Ok(relative) if relative.as_os_str().is_empty() => ".".to_string(),
+        Ok(relative) => normalize_path(&relative.display().to_string()),
+        Err(_) => target_template(&op.target_kind, &plan.package_id),
+    };
+}
+
+fn write_json_comma_or_newline(
+    file: &mut Vec<u8>,
+    idx: usize,
+    total: usize,
+) -> Result<(), AppError>
+{
+    if idx + 1 != total
+    {
+        writeln!(file, ",")?;
+    }
+    else
+    {
+        writeln!(file)?;
+    }
+    return Ok(());
+}
+
+fn write_json_string_array(
+    file: &mut Vec<u8>,
+    key: &str,
+    values: &[String],
+) -> Result<(), AppError>
+{
+    writeln!(file, "  \"{key}\": [")?;
+    for (idx, value) in values.iter().enumerate()
+    {
+        write!(file, "    \"{}\"", json_escape(value))?;
+        if idx + 1 != values.len()
+        {
+            writeln!(file, ",")?;
+        }
+        else
+        {
+            writeln!(file)?;
+        }
+    }
+    writeln!(file, "  ],")?;
+    return Ok(());
 }

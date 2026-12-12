@@ -36,15 +36,6 @@ fn add_readme_install_options(report: &mut PackageReport)
     report.option_groups.extend(options);
 }
 
-/// Whether an option path strictly contains one of the package's candidate
-/// sources, which would make the main payload optional.
-fn is_candidate_ancestor(option: &str, candidate_sources: &[String]) -> bool
-{
-    let option_lower = normalize_path(option).to_ascii_lowercase();
-    let prefix = format!("{option_lower}/");
-    return candidate_sources.iter().any(|source| source.starts_with(&prefix));
-}
-
 /// Option folders named by one readme line and confirmed as siblings; empty
 /// unless the line names at least two folders under one parent.
 fn readme_install_option_paths(
@@ -126,15 +117,6 @@ fn readme_matched_option_folders(
     return by_parent;
 }
 
-/// Whether a folder is already an option, documentation, or an uninstall
-/// artifact — never a new readme-named choice.
-fn folder_is_not_a_choice(path: &str, known: &BTreeSet<String>) -> bool
-{
-    return known.contains(path)
-        || is_documentation_path(path)
-        || is_uninstall_path(path);
-}
-
 /// Every folder in the package, including folders implied only by a file's
 /// path (a zip need not store directory entries).
 fn package_folder_paths(entries: &[PackageEntry]) -> BTreeSet<String>
@@ -158,6 +140,15 @@ fn package_folder_paths(entries: &[PackageEntry]) -> BTreeSet<String>
         }
     }
     return folders;
+}
+
+/// Whether a folder is already an option, documentation, or an uninstall
+/// artifact — never a new readme-named choice.
+fn folder_is_not_a_choice(path: &str, known: &BTreeSet<String>) -> bool
+{
+    return known.contains(path)
+        || is_documentation_path(path)
+        || is_uninstall_path(path);
 }
 
 /// Words that appear in every install readme and therefore identify nothing.
@@ -216,6 +207,15 @@ fn is_distinctive_option_label(token: &str) -> bool
             | "txt"
             | "text"
     );
+}
+
+/// Whether an option path strictly contains one of the package's candidate
+/// sources, which would make the main payload optional.
+fn is_candidate_ancestor(option: &str, candidate_sources: &[String]) -> bool
+{
+    let option_lower = normalize_path(option).to_ascii_lowercase();
+    let prefix = format!("{option_lower}/");
+    return candidate_sources.iter().any(|source| source.starts_with(&prefix));
 }
 
 /// A readme that states where a shipped file goes inside a game archive
@@ -282,20 +282,6 @@ struct ArchiveDestinationClaim
     line_number: usize,
 }
 
-/// Whether the line names a folder that contains this file: a sentence that
-/// says "transfer files from the anims folder … anim.img" claims every file
-/// under `anims/`, not only the ones it names one by one.
-fn names_containing_folder(line_lower: &str, path: &str) -> bool
-{
-    let mut parts: Vec<&str> = path.split('/').collect();
-    parts.pop();
-    return parts.iter().any(|folder| {
-        let words = name_words(&folder.to_ascii_lowercase());
-        return !words.is_empty()
-            && has_line_token(LineNeedle { line: line_lower, needle: &words });
-    });
-}
-
 /// Record one file's archive insertion. A generic payload from the adapter's
 /// extension rule is upgraded with the readme's specific evidence; a payload
 /// that already names a readme line keeps the stronger evidence.
@@ -342,6 +328,20 @@ fn attach_archive_claim(
         reason,
         readme_evidence: Some(evidence),
         choice_group: None,
+    });
+}
+
+/// Whether the line names a folder that contains this file: a sentence that
+/// says "transfer files from the anims folder … anim.img" claims every file
+/// under `anims/`, not only the ones it names one by one.
+fn names_containing_folder(line_lower: &str, path: &str) -> bool
+{
+    let mut parts: Vec<&str> = path.split('/').collect();
+    parts.pop();
+    return parts.iter().any(|folder| {
+        let words = name_words(&folder.to_ascii_lowercase());
+        return !words.is_empty()
+            && has_line_token(LineNeedle { line: line_lower, needle: &words });
     });
 }
 

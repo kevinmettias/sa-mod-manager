@@ -49,6 +49,37 @@ struct ImportManifestRequest<'a>
     source_root: &'a Path,
 }
 
+fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
+{
+    if path.exists()
+    {
+        fs::remove_dir_all(path)?;
+    }
+    return Ok(());
+}
+
+/// The `import.json` manifest recorded for each imported package. Serialized and
+/// parsed with `serde_json` (like `mod.json`/`profile.json`) so the on-disk form
+/// survives reformatting or minifying instead of relying on one-field-per-line
+/// prefix matching.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct ImportManifest
+{
+    pub(crate) version: u32,
+    pub(crate) id: String,
+    pub(crate) package: String,
+    pub(crate) imported_unix: u64,
+    pub(crate) entry_count: usize,
+    pub(crate) operation_count: usize,
+    /// SHA-256 of the original archive. `None` for folder imports.
+    pub(crate) archive_sha256: Option<String>,
+    /// Deterministic SHA-256 of the imported source tree.
+    pub(crate) source_tree_sha256: Option<String>,
+    pub(crate) file_count: usize,
+    pub(crate) total_bytes: u64,
+}
+
 fn write_import_manifest(
     request: ImportManifestRequest<'_>,
 ) -> Result<(), AppError>
@@ -91,27 +122,9 @@ fn write_import_manifest(
     return Ok(());
 }
 
-/// The `import.json` manifest recorded for each imported package. Serialized and
-/// parsed with `serde_json` (like `mod.json`/`profile.json`) so the on-disk form
-/// survives reformatting or minifying instead of relying on one-field-per-line
-/// prefix matching.
-#[derive(Serialize, Deserialize, Default)]
-#[serde(default)]
-pub(crate) struct ImportManifest
-{
-    pub(crate) version: u32,
-    pub(crate) id: String,
-    pub(crate) package: String,
-    pub(crate) imported_unix: u64,
-    pub(crate) entry_count: usize,
-    pub(crate) operation_count: usize,
-    /// SHA-256 of the original archive. `None` for folder imports.
-    pub(crate) archive_sha256: Option<String>,
-    /// Deterministic SHA-256 of the imported source tree.
-    pub(crate) source_tree_sha256: Option<String>,
-    pub(crate) file_count: usize,
-    pub(crate) total_bytes: u64,
-}
+/// Highest import-manifest format this manager writes/reads. Version 0 is a
+/// legacy manifest that predates the field.
+const CURRENT_IMPORT_MANIFEST_VERSION: u32 = 1;
 
 /// Read an import manifest, tolerating any valid JSON layout (pretty, minified,
 /// reordered) rather than a fixed line format.
@@ -133,10 +146,6 @@ pub(crate) fn read_import_manifest(path: &Path) -> Result<ImportManifest, AppErr
     return Ok(manifest);
 }
 
-/// Highest import-manifest format this manager writes/reads. Version 0 is a
-/// legacy manifest that predates the field.
-const CURRENT_IMPORT_MANIFEST_VERSION: u32 = 1;
-
 pub(crate) fn target_template(kind: &TargetKind, package_id: &str) -> String
 {
     return match kind {
@@ -155,15 +164,6 @@ pub(crate) fn target_template(kind: &TargetKind, package_id: &str) -> String
         TargetKind::Scripts => "scripts".to_string(),
         TargetKind::DirectManaged => ".".to_string(),
     };
-}
-
-fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
-{
-    if path.exists()
-    {
-        fs::remove_dir_all(path)?;
-    }
-    return Ok(());
 }
 
 #[cfg(test)]

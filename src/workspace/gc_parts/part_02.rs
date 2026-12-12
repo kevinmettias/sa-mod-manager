@@ -17,6 +17,16 @@ fn protect_journal_entries(text: &str, protected: &mut BTreeSet<String>)
     }
 }
 
+fn remove_path(path: &Path) -> Result<(), AppError>
+{
+    if path.is_dir()
+    {
+        return fs::remove_dir_all(path)
+            .with_context(|| format!("remove {}", path.display()));
+    }
+    return fs::remove_file(path).with_context(|| format!("remove {}", path.display()));
+}
+
 fn collect_stale_staging_files(
     directory: &Path,
     skip: &[PathBuf],
@@ -84,16 +94,6 @@ fn path_size(path: &Path) -> u64
             })
             .unwrap_or(0)
     };
-}
-
-fn remove_path(path: &Path) -> Result<(), AppError>
-{
-    if path.is_dir()
-    {
-        return fs::remove_dir_all(path)
-            .with_context(|| format!("remove {}", path.display()));
-    }
-    return fs::remove_file(path).with_context(|| format!("remove {}", path.display()));
 }
 
 #[cfg(test)]
@@ -256,30 +256,7 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Make a file or folder look two days old.
-    fn backdate(path: &Path)
-    {
-        let mut options = fs::File::options();
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::OpenOptionsExt;
-            // FILE_WRITE_ATTRIBUTES, with backup semantics so a folder opens.
-            options
-                .access_mode(WIN32_GENERIC_READ)
-                .custom_flags(WIN32_FLAG_BACKUP_SEMANTICS);
-        }
-        #[cfg(not(windows))]
-        {
-            options.read(true);
-        }
-        options
-            .open(path)
-            .fixture("open for backdating")
-            .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
-            .fixture("backdate");
-    }
-
-    #[test]
+#[test]
     fn debris_inside_a_stale_staging_folder_is_collected_with_the_folder()
     {
         // The debris walk also descended into staging/, so a stale folder and
@@ -411,5 +388,28 @@ mod tests
             }
             fs::remove_dir_all(&root).fixture("remove fixture");
         }
+    }
+
+        /// Make a file or folder look two days old.
+    fn backdate(path: &Path)
+    {
+        let mut options = fs::File::options();
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_WRITE_ATTRIBUTES, with backup semantics so a folder opens.
+            options
+                .access_mode(WIN32_GENERIC_READ)
+                .custom_flags(WIN32_FLAG_BACKUP_SEMANTICS);
+        }
+        #[cfg(not(windows))]
+        {
+            options.read(true);
+        }
+        options
+            .open(path)
+            .fixture("open for backdating")
+            .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
+            .fixture("backdate");
     }
 }

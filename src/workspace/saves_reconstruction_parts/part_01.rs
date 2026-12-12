@@ -172,19 +172,6 @@ const RECONSTRUCT_MAX_CANDIDATES: usize = 50;
 const RECONSTRUCT_HIGH_SECONDS: u64 = 6 * 60 * 60;
 const RECONSTRUCT_MEDIUM_SECONDS: u64 = 48 * 60 * 60;
 
-fn reconstruction_confidence(delta_seconds: u64) -> &'static str
-{
-    if delta_seconds <= RECONSTRUCT_HIGH_SECONDS
-    {
-        return "high";
-    }
-    if delta_seconds <= RECONSTRUCT_MEDIUM_SECONDS
-    {
-        return "medium";
-    }
-    return "low";
-}
-
 fn save_reference_mtime(
     query: &str,
     known: Option<&SaveProfileRecord>,
@@ -209,6 +196,19 @@ fn save_reference_mtime(
     return Err(AppError::Usage(format!(
         "save `{query}` is neither a file nor a recorded save; pass the save file path"
     )));
+}
+
+fn reconstruction_confidence(delta_seconds: u64) -> &'static str
+{
+    if delta_seconds <= RECONSTRUCT_HIGH_SECONDS
+    {
+        return "high";
+    }
+    if delta_seconds <= RECONSTRUCT_MEDIUM_SECONDS
+    {
+        return "medium";
+    }
+    return "low";
 }
 
 /// A snapshot directory as listed in the UI/CLI.

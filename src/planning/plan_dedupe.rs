@@ -66,16 +66,6 @@ pub(crate) fn collapse_covered_operations(
     *operations = kept;
 }
 
-fn operation_source_key(operation: &InstallOperation) -> String
-{
-    return normalize_path(&operation.source_root).to_ascii_lowercase();
-}
-
-fn operation_target_key(operation: &InstallOperation) -> String
-{
-    return normalize_path(&operation.target_root.display().to_string()).to_ascii_lowercase();
-}
-
 /// Every package file this operation copies, mapped to its final destination.
 /// A file source places its own name under the target; a folder source places
 /// each file at its path relative to the folder.
@@ -112,23 +102,9 @@ fn operation_placements(
     return placements;
 }
 
-/// Two selected options whose trees land on the same destination and ship the
-/// same relative file: only one can win at deploy time, so the choice set is
-/// contradictory rather than additive.
-pub(crate) struct OptionCollision
+fn operation_source_key(operation: &InstallOperation) -> String
 {
-    pub(crate) first: String,
-    pub(crate) second: String,
-    pub(crate) target: String,
-    pub(crate) shared: Vec<String>,
-}
-
-struct OptionSource
-{
-    source: String,
-    target: String,
-    relative_paths: BTreeSet<String>,
-    overlay: bool,
+    return normalize_path(&operation.source_root).to_ascii_lowercase();
 }
 
 /// Pairs of selected option roots that install the same file to the same
@@ -182,30 +158,23 @@ pub(crate) fn selected_option_collisions(
     return collisions;
 }
 
-/// The plan-facing warning for a contradictory selection. Deploy order decides
-/// the winner silently, so the message names the options and the files both
-/// would write.
-pub(crate) fn option_collision_message(collision: &OptionCollision) -> String
+/// Two selected options whose trees land on the same destination and ship the
+/// same relative file: only one can win at deploy time, so the choice set is
+/// contradictory rather than additive.
+pub(crate) struct OptionCollision
 {
-    const EXAMPLES: usize = 3;
-    let shown: Vec<&str> = collision
-        .shared
-        .iter()
-        .take(EXAMPLES)
-        .map(String::as_str)
-        .collect();
-    let mut files = shown.join("`, `");
-    if collision.shared.len() > EXAMPLES
-    {
-        files.push_str(&format!("` and {} more", collision.shared.len() - EXAMPLES));
-    }
-    return format!(
-        "selected options `{}` and `{}` install {} shared file(s) into {} (`{files}`); only one variant can be active",
-        collision.first,
-        collision.second,
-        collision.shared.len(),
-        collision.target
-    );
+    pub(crate) first: String,
+    pub(crate) second: String,
+    pub(crate) target: String,
+    pub(crate) shared: Vec<String>,
+}
+
+struct OptionSource
+{
+    source: String,
+    target: String,
+    relative_paths: BTreeSet<String>,
+    overlay: bool,
 }
 
 fn option_source(report: &PackageReport, source: &str) -> bool
@@ -251,6 +220,37 @@ fn shared_relative_paths(
 ) -> Vec<String>
 {
     return first.intersection(second).cloned().collect();
+}
+
+/// The plan-facing warning for a contradictory selection. Deploy order decides
+/// the winner silently, so the message names the options and the files both
+/// would write.
+pub(crate) fn option_collision_message(collision: &OptionCollision) -> String
+{
+    const EXAMPLES: usize = 3;
+    let shown: Vec<&str> = collision
+        .shared
+        .iter()
+        .take(EXAMPLES)
+        .map(String::as_str)
+        .collect();
+    let mut files = shown.join("`, `");
+    if collision.shared.len() > EXAMPLES
+    {
+        files.push_str(&format!("` and {} more", collision.shared.len() - EXAMPLES));
+    }
+    return format!(
+        "selected options `{}` and `{}` install {} shared file(s) into {} (`{files}`); only one variant can be active",
+        collision.first,
+        collision.second,
+        collision.shared.len(),
+        collision.target
+    );
+}
+
+fn operation_target_key(operation: &InstallOperation) -> String
+{
+    return normalize_path(&operation.target_root.display().to_string()).to_ascii_lowercase();
 }
 
 #[cfg(test)]

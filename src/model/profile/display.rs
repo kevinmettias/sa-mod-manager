@@ -18,17 +18,6 @@ pub(crate) fn profile_display(profile: &ProfileJson) -> ProfileDisplay
     };
 }
 
-/// The label to show in pickers and headings: the owner's title, else a readable
-/// form of the stable profile id.
-pub(crate) fn profile_label(profile: &ProfileJson) -> String
-{
-    let display = profile_display(profile);
-    return display
-        .title
-        .filter(|title| !title.trim().is_empty())
-        .unwrap_or_else(|| humanize_mod_name(&profile.name));
-}
-
 fn extra_string(profile: &ProfileJson, key: &str) -> Option<String>
 {
     return profile
@@ -38,6 +27,17 @@ fn extra_string(profile: &ProfileJson, key: &str) -> Option<String>
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_string);
+}
+
+/// The label to show in pickers and headings: the owner's title, else a readable
+/// form of the stable profile id.
+pub(crate) fn profile_label(profile: &ProfileJson) -> String
+{
+    let display = profile_display(profile);
+    return display
+        .title
+        .filter(|title| !title.trim().is_empty())
+        .unwrap_or_else(|| humanize_mod_name(&profile.name));
 }
 
 #[cfg(test)]

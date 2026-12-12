@@ -16,67 +16,6 @@ pub(crate) fn scan_saves_for_adapter(
     };
 }
 
-/// Saints Row 3/Remastered saves are `*.sr3s_pc` (Remastered) or `*.sr3s`
-/// files inside the Steam cloud `remote` folder.
-fn scan_saints_row3_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
-{
-    let files = collect_files_recursive(root)?;
-    let mut saves = Vec::new();
-    for path in files
-    {
-        let name = path
-            .file_name()
-            .and_then(OsStr::to_str)
-            .unwrap_or("")
-            .to_string();
-        let lower = name.to_ascii_lowercase();
-        if !(lower.ends_with(".sr3s_pc") || lower.ends_with(".sr3s"))
-        {
-            continue;
-        }
-        let metadata = fs::metadata(&path)?;
-        saves.push(SaveFile {
-            slot: None,
-            name,
-            path: path.display().to_string(),
-            size: metadata.len(),
-            mtime_unix: modified_unix(&metadata),
-        });
-    }
-    saves.sort_by(|left, right| left.path.cmp(&right.path));
-    return Ok(saves);
-}
-
-/// Saints Row 2 saves are `*.bbsave` files beside `profile.dat`/`settings.dat`
-/// under `%LOCALAPPDATA%\THQ\Saints Row 2`.
-fn scan_saints_row2_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
-{
-    let files = collect_files_recursive(root)?;
-    let mut saves = Vec::new();
-    for path in files
-    {
-        let name = path
-            .file_name()
-            .and_then(OsStr::to_str)
-            .unwrap_or("")
-            .to_string();
-        if !name.to_ascii_lowercase().ends_with(".bbsave")
-        {
-            continue;
-        }
-        let metadata = fs::metadata(&path)?;
-        saves.push(SaveFile {
-            slot: None,
-            name,
-            path: path.display().to_string(),
-            size: metadata.len(),
-            mtime_unix: modified_unix(&metadata),
-        });
-    }
-    saves.sort_by(|left, right| left.path.cmp(&right.path));
-    return Ok(saves);
-}
-
 /// Rockstar profile saves: `SGTA4xx` (GTA IV/EFLC) and `SGTA5xxx` (GTA V) live
 /// under `Profiles/<id>/`, so the scan is recursive.
 fn scan_rstar_saves(root: &Path, prefix: &str) -> Result<Vec<SaveFile>, AppError>
@@ -122,6 +61,67 @@ fn rstar_save_slot(name: &str, prefix: &str) -> Option<u32>
     return digits.parse::<u32>().ok();
 }
 
+/// Saints Row 2 saves are `*.bbsave` files beside `profile.dat`/`settings.dat`
+/// under `%LOCALAPPDATA%\THQ\Saints Row 2`.
+fn scan_saints_row2_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
+{
+    let files = collect_files_recursive(root)?;
+    let mut saves = Vec::new();
+    for path in files
+    {
+        let name = path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_string();
+        if !name.to_ascii_lowercase().ends_with(".bbsave")
+        {
+            continue;
+        }
+        let metadata = fs::metadata(&path)?;
+        saves.push(SaveFile {
+            slot: None,
+            name,
+            path: path.display().to_string(),
+            size: metadata.len(),
+            mtime_unix: modified_unix(&metadata),
+        });
+    }
+    saves.sort_by(|left, right| left.path.cmp(&right.path));
+    return Ok(saves);
+}
+
+/// Saints Row 3/Remastered saves are `*.sr3s_pc` (Remastered) or `*.sr3s`
+/// files inside the Steam cloud `remote` folder.
+fn scan_saints_row3_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
+{
+    let files = collect_files_recursive(root)?;
+    let mut saves = Vec::new();
+    for path in files
+    {
+        let name = path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_string();
+        let lower = name.to_ascii_lowercase();
+        if !(lower.ends_with(".sr3s_pc") || lower.ends_with(".sr3s"))
+        {
+            continue;
+        }
+        let metadata = fs::metadata(&path)?;
+        saves.push(SaveFile {
+            slot: None,
+            name,
+            path: path.display().to_string(),
+            size: metadata.len(),
+            mtime_unix: modified_unix(&metadata),
+        });
+    }
+    saves.sort_by(|left, right| left.path.cmp(&right.path));
+    return Ok(saves);
+}
+
 
 
 fn save_slot(name: &str) -> Option<u32>
@@ -129,98 +129,6 @@ fn save_slot(name: &str) -> Option<u32>
     let lower = name.to_ascii_lowercase();
     let digits = lower.strip_prefix("gtasasf")?.strip_suffix(".b")?;
     return digits.parse::<u32>().ok();
-}
-
-fn modified_unix(metadata: &fs::Metadata) -> u64
-{
-    return metadata
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0);
-}
-
-struct SnapshotCandidate
-{
-    source: PathBuf,
-    relative: PathBuf,
-    name: String,
-    bytes: u64,
-    mtime_unix: u64,
-    sha256: String,
-}
-
-/// Snapshots taken automatically before a session; an identical one is reused
-/// instead of consuming retention.
-fn is_automatic_snapshot_reason(reason: &str) -> bool
-{
-    return matches!(reason, "prepare-run" | "launch");
-}
-
-/// The newest existing snapshot for this profile whose files match the current
-/// saves by name and content hash. Used to reuse an automatic snapshot instead
-/// of creating an identical one.
-fn latest_snapshot_covering(
-    backup_dir: &Path,
-    profile: &str,
-    candidates: &[SnapshotCandidate],
-) -> Option<SaveSnapshot>
-{
-    let entries = fs::read_dir(backup_dir).ok()?;
-    let mut best: Option<SaveSnapshot> = None;
-    for entry in entries.flatten()
-    {
-        let manifest = entry.path().join("snapshot.json");
-        let Ok(text) = fs::read_to_string(&manifest) else {
-            continue;
-        };
-        let Ok(snapshot) = serde_json::from_str::<SaveSnapshot>(&text) else {
-            continue;
-        };
-        if snapshot.profile != profile || !snapshot_directory_exists(&snapshot)
-        {
-            continue;
-        }
-        if !snapshot_covers_candidates(&snapshot, candidates)
-        {
-            continue;
-        }
-        let newer = best
-            .as_ref()
-            .map(|current| snapshot.created_unix >= current.created_unix)
-            .unwrap_or(true);
-        if newer
-        {
-            best = Some(snapshot);
-        }
-    }
-    return best;
-}
-
-/// Whether a snapshot's files are still on disk (retention may have pruned it).
-fn snapshot_directory_exists(snapshot: &SaveSnapshot) -> bool
-{
-    return Path::new(&snapshot.directory).is_dir();
-}
-
-fn snapshot_covers_candidates(snapshot: &SaveSnapshot, candidates: &[SnapshotCandidate]) -> bool
-{
-    if snapshot.files.len() != candidates.len()
-    {
-        return false;
-    }
-    let hashes: BTreeMap<&str, &str> = snapshot
-        .files
-        .iter()
-        .map(|file| (file.name.as_str(), file.sha256.as_str()))
-        .collect();
-    return candidates.iter().all(|candidate| {
-        hashes
-            .get(candidate.name.as_str())
-            .map(|sha256| *sha256 == candidate.sha256)
-            .unwrap_or(false)
-    });
 }
 
 /// Copy the save slots and settings files into a timestamped snapshot directory.
@@ -242,18 +150,14 @@ pub(crate) fn snapshot_saves(
     });
 }
 
-/// [`snapshot_saves`], with `keep` naming a snapshot directory the retention
-/// prune that follows must not remove: a restore reads from it after taking its
-/// pre-restore safety snapshot.
-/// One save snapshot request: the install and profile it belongs to, the
-/// resolved policy, why it is taken, and a directory retention must keep.
-pub(crate) struct SnapshotRequest<'a>
+struct SnapshotCandidate
 {
-    pub(crate) game_root: &'a Path,
-    pub(crate) profile_name: &'a str,
-    pub(crate) policy: &'a ResolvedSavePolicy,
-    pub(crate) reason: &'a str,
-    pub(crate) keep: Option<&'a Path>,
+    source: PathBuf,
+    relative: PathBuf,
+    name: String,
+    bytes: u64,
+    mtime_unix: u64,
+    sha256: String,
 }
 
 pub(crate) fn snapshot_saves_keeping(
@@ -368,8 +272,91 @@ pub(crate) fn snapshot_saves_keeping(
     return Ok(Some(snapshot));
 }
 
+/// Snapshots taken automatically before a session; an identical one is reused
+/// instead of consuming retention.
+fn is_automatic_snapshot_reason(reason: &str) -> bool
+{
+    return matches!(reason, "prepare-run" | "launch");
+}
 
+/// The newest existing snapshot for this profile whose files match the current
+/// saves by name and content hash. Used to reuse an automatic snapshot instead
+/// of creating an identical one.
+fn latest_snapshot_covering(
+    backup_dir: &Path,
+    profile: &str,
+    candidates: &[SnapshotCandidate],
+) -> Option<SaveSnapshot>
+{
+    let entries = fs::read_dir(backup_dir).ok()?;
+    let mut best: Option<SaveSnapshot> = None;
+    for entry in entries.flatten()
+    {
+        let manifest = entry.path().join("snapshot.json");
+        let Ok(text) = fs::read_to_string(&manifest) else {
+            continue;
+        };
+        let Ok(snapshot) = serde_json::from_str::<SaveSnapshot>(&text) else {
+            continue;
+        };
+        if snapshot.profile != profile || !snapshot_directory_exists(&snapshot)
+        {
+            continue;
+        }
+        if !snapshot_covers_candidates(&snapshot, candidates)
+        {
+            continue;
+        }
+        let newer = best
+            .as_ref()
+            .map(|current| snapshot.created_unix >= current.created_unix)
+            .unwrap_or(true);
+        if newer
+        {
+            best = Some(snapshot);
+        }
+    }
+    return best;
+}
 
+/// Whether a snapshot's files are still on disk (retention may have pruned it).
+fn snapshot_directory_exists(snapshot: &SaveSnapshot) -> bool
+{
+    return Path::new(&snapshot.directory).is_dir();
+}
+
+fn snapshot_covers_candidates(snapshot: &SaveSnapshot, candidates: &[SnapshotCandidate]) -> bool
+{
+    if snapshot.files.len() != candidates.len()
+    {
+        return false;
+    }
+    let hashes: BTreeMap<&str, &str> = snapshot
+        .files
+        .iter()
+        .map(|file| (file.name.as_str(), file.sha256.as_str()))
+        .collect();
+    return candidates.iter().all(|candidate| {
+        hashes
+            .get(candidate.name.as_str())
+            .map(|sha256| *sha256 == candidate.sha256)
+            .unwrap_or(false)
+    });
+}
+
+/// [`snapshot_saves`], with `keep` naming a snapshot directory the retention
+/// prune that follows must not remove: a restore reads from it after taking its
+/// pre-restore safety snapshot.
+/// One save snapshot request: the install and profile it belongs to, the
+/// resolved policy, why it is taken, and a directory retention must keep.
+pub(crate) struct SnapshotRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) profile_name: &'a str,
+    pub(crate) policy: &'a ResolvedSavePolicy,
+    pub(crate) reason: &'a str,
+    pub(crate) keep: Option<&'a Path>,
+}
 
 fn write_snapshot_manifest(snapshot: &SaveSnapshot) -> Result<(), AppError>
 {
@@ -381,6 +368,9 @@ fn write_snapshot_manifest(snapshot: &SaveSnapshot) -> Result<(), AppError>
     return Ok(());
 }
 
+
+
+
 /// Prune `profile`'s snapshots to the policy's retention.
 pub(crate) fn prune_save_snapshots(
     policy: &ResolvedSavePolicy,
@@ -388,6 +378,16 @@ pub(crate) fn prune_save_snapshots(
 ) -> Result<(), AppError>
 {
     return prune_snapshots(&policy.backup_dir, profile, policy.retention, None);
+}
+
+fn modified_unix(metadata: &fs::Metadata) -> u64
+{
+    return metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
 }
 
 /// Remove `profile`'s oldest snapshots beyond `retention`.
