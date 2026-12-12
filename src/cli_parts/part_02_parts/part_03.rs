@@ -384,6 +384,9 @@ fn game_root_from_cli_arguments(cursor: CliArguments) -> Result<PathBuf, AppErro
     return parse_game_root_from_arguments(remaining_arguments, fallback_game_root);
 }
 
+/// The game folder a command takes with or without `--game`. A `--game` value
+/// was already resolved to the install's own root on the way in; a folder
+/// given bare is resolved here the same way.
 fn optional_game_root_from_raw_arguments(arguments: Vec<String>) -> PathBuf
 {
     let mut cursor = CliArguments::new(arguments);
@@ -393,7 +396,7 @@ fn optional_game_root_from_raw_arguments(arguments: Vec<String>) -> PathBuf
             .next_optional()
             .map(PathBuf::from)
             .unwrap_or_else(default_game_root_path),
-        Some(path) => PathBuf::from(path),
+        Some(path) => crate::game::install_root_for(Path::new(&path)),
         None => default_game_root_path(),
     };
 }
