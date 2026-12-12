@@ -286,10 +286,12 @@ fn requirements_with_enabled(
     let library = library_configs(game_root);
     let matchable = library_matchable(&profile, &library);
     let versions = provider_versions(&library);
+    let declared = declared_ecosystem_ids(&library);
     let scope = DependencyScope {
         matchable: &matchable,
         enabled: &enabled,
         versions: &versions,
+        declared: &declared,
     };
     // A mod turned off in its own mod.json is skipped by every run, so it
     // needs nothing. One awaiting review still has its dependencies shown:
@@ -376,6 +378,29 @@ struct DependencyScope<'a>
     matchable: &'a [MatchableMod],
     enabled: &'a BTreeSet<String>,
     versions: &'a [ProviderVersion],
+    /// Library mod id -> the ecosystem ids its metadata declares (lowercase).
+    declared: &'a BTreeMap<String, BTreeSet<String>>,
+}
+
+/// The ecosystem ids each library mod's metadata declares: who a mod is, as
+/// its own package says, whatever its library id.
+fn declared_ecosystem_ids(library: &[ModConfigJson]) -> BTreeMap<String, BTreeSet<String>>
+{
+    let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for config in library
+    {
+        let ids: BTreeSet<String> = config
+            .package_metadata
+            .iter()
+            .filter_map(|metadata| metadata.id.as_deref())
+            .map(str::to_ascii_lowercase)
+            .collect();
+        if !ids.is_empty()
+        {
+            declared.insert(config.id.clone(), ids);
+        }
+    }
+    return declared;
 }
 
 /// One metadata document's own version for one of its declared ids.

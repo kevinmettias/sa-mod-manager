@@ -6,10 +6,32 @@ fn evaluate_declared(
     scope: &DependencyScope<'_>,
 ) -> Option<DeclaredRequirement>
 {
-    let candidates: Vec<String> = match_mods(scope.matchable, &dependency.id)
-        .into_iter()
-        .filter(|id| id != dependent)
+    // An ecosystem id is an identifier, not a name fragment: the mods whose
+    // metadata declares it provide it. Only when none does is it looked for
+    // among mods that declare no id of their own (a jar named for it); a mod
+    // that declares another id (`sodium-extra`, an add-on needing Sodium) is
+    // not a stand-in for it.
+    let wanted = dependency.id.trim().to_ascii_lowercase();
+    let declaring: Vec<String> = scope
+        .matchable
+        .iter()
+        .map(|candidate| candidate.id.clone())
+        .filter(|id| scope.declared.get(id).is_some_and(|ids| ids.contains(&wanted)))
         .collect();
+    let candidates: Vec<String> = if declaring.is_empty()
+    {
+        match_mods(scope.matchable, &dependency.id)
+            .into_iter()
+            .filter(|id| !scope.declared.contains_key(id))
+            .collect()
+    }
+    else
+    {
+        declaring
+    }
+    .into_iter()
+    .filter(|id| id != dependent)
+    .collect();
     let enabled_provider = candidates
         .iter()
         .find(|id| scope.enabled.contains(*id))
@@ -167,4 +189,5 @@ mod tests
     include!("sections/part_19.rs");
     include!("sections/part_20.rs");
     include!("sections/part_21.rs");
+    include!("sections/part_22.rs");
 }
