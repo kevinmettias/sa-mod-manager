@@ -72,6 +72,41 @@ pub(crate) struct SaveSnapshot
     pub(crate) directory: String,
     pub(crate) files: Vec<SnapshotFile>,
     pub(crate) total_bytes: u64,
+    /// The save folder the snapshot copied. A backup folder can be shared by
+    /// every game, each with a `default` profile; this tells their snapshots
+    /// apart. Absent from snapshots taken before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) save_root: Option<String>,
+}
+
+/// The snapshots one profile's retention and reuse consider: its own, of its
+/// save folder, in a backup folder other games may share.
+pub(crate) struct SnapshotScope<'a>
+{
+    pub(crate) backup_dir: &'a Path,
+    pub(crate) profile: &'a str,
+    pub(crate) save_root: Option<&'a Path>,
+}
+
+impl SnapshotScope<'_>
+{
+    /// Whether `snapshot` is one of this scope's. A snapshot recorded before
+    /// snapshots named their save folder may be of any folder; it counts as
+    /// this profile's, as it always did.
+    pub(crate) fn is_holding(&self, snapshot: &SaveSnapshot) -> bool
+    {
+        if snapshot.profile != self.profile
+        {
+            return false;
+        }
+        let (Some(recorded), Some(save_root)) = (snapshot.save_root.as_deref(), self.save_root) else {
+            return true;
+        };
+        let folded = |path: &Path| {
+            return path.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+        };
+        return folded(Path::new(recorded)) == folded(save_root);
+    }
 }
 
 /// Resolve the effective policy field by field: CLI > profile > config > default.

@@ -204,7 +204,8 @@ pub(crate) fn snapshot_saves_keeping(
     // retention without preserving anything new.
     if is_automatic_snapshot_reason(reason)
     {
-        if let Some(existing) = latest_snapshot_if_unchanged(&policy.backup_dir, profile_name, &candidates)
+        let latest = SnapshotScope { backup_dir: &policy.backup_dir, profile: profile_name, save_root: Some(save_root) };
+        if let Some(existing) = latest_snapshot_if_unchanged(&latest, &candidates)
         {
             log_info!(
                 "save snapshot unchanged: {} (reusing)",
@@ -250,6 +251,7 @@ pub(crate) fn snapshot_saves_keeping(
         directory: directory.display().to_string(),
         files: snapshot_files,
         total_bytes,
+        save_root: Some(save_root.display().to_string()),
     };
     write_snapshot_manifest(&snapshot)?;
         let provenance_path_value = provenance_path(game_root, "saves.jsonl");
@@ -267,7 +269,8 @@ pub(crate) fn snapshot_saves_keeping(
             "bytes": snapshot.total_bytes,
         }),
     )?;
-    prune_snapshots(&policy.backup_dir, profile_name, policy.retention, keep)?;
+    let retained = SnapshotScope { backup_dir: &policy.backup_dir, profile: profile_name, save_root: Some(save_root) };
+    prune_snapshots(&retained, policy.retention, keep)?;
     log_info!("save snapshot: {}", directory.display());
     return Ok(Some(snapshot));
 }
@@ -286,12 +289,11 @@ fn is_automatic_snapshot_reason(reason: &str) -> bool
 /// retention removes, so reusing it would leave the state this session starts
 /// from with the least protected backup.
 fn latest_snapshot_if_unchanged(
-    backup_dir: &Path,
-    profile: &str,
+    scope: &SnapshotScope<'_>,
     candidates: &[SnapshotCandidate],
 ) -> Option<SaveSnapshot>
 {
-    let entries = fs::read_dir(backup_dir).ok()?;
+    let entries = fs::read_dir(scope.backup_dir).ok()?;
     let mut latest: Option<SaveSnapshot> = None;
     for entry in entries.flatten()
     {
@@ -302,7 +304,7 @@ fn latest_snapshot_if_unchanged(
         let Ok(snapshot) = serde_json::from_str::<SaveSnapshot>(&text) else {
             continue;
         };
-        if snapshot.profile != profile || !has_snapshot_directory(&snapshot)
+        if !scope.is_holding(&snapshot) || !has_snapshot_directory(&snapshot)
         {
             continue;
         }
@@ -374,7 +376,8 @@ pub(crate) fn prune_save_snapshots(
     profile: &str,
 ) -> Result<(), AppError>
 {
-    return prune_snapshots(&policy.backup_dir, profile, policy.retention, None);
+    let scope = SnapshotScope { backup_dir: &policy.backup_dir, profile, save_root: policy.save_root.as_deref() };
+    return prune_snapshots(&scope, policy.retention, None);
 }
 
 
@@ -420,19 +423,19 @@ fn modified_unix(metadata: &fs::Metadata) -> u64
 /// Remove `profile`'s oldest snapshots beyond `retention`.
 ///
 /// Retention is a profile's policy, so it counts and removes only that
-/// profile's snapshots. Only a directory holding a readable `snapshot.json`
+/// profile's snapshots of its save folder: a backup folder set in the
+/// settings is shared by every game, each with a `default` profile. Only a directory holding a readable `snapshot.json`
 /// is a snapshot at all: the backup directory is user-configurable and can
 /// hold the user's own folders, and a directory whose manifest cannot be read
 /// is never presumed disposable. `keep` is excluded entirely: it is neither
 /// counted nor removed.
 fn prune_snapshots(
-    root: &Path,
-    profile: &str,
+    scope: &SnapshotScope<'_>,
     retention: usize,
     keep: Option<&Path>,
 ) -> Result<(), AppError>
 {
-    let Ok(entries) = fs::read_dir(root) else {
+    let Ok(entries) = fs::read_dir(scope.backup_dir) else {
         return Ok(());
     };
     let keep = keep.map(|path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()));
@@ -443,7 +446,7 @@ fn prune_snapshots(
             let path = entry.path();
             let text = fs::read_to_string(path.join("snapshot.json")).ok()?;
             let snapshot = serde_json::from_str::<SaveSnapshot>(&text).ok()?;
-            if snapshot.profile != profile
+            if !scope.is_holding(&snapshot)
             {
                 return None;
             }

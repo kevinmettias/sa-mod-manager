@@ -69,11 +69,13 @@
                 directory: directory.display().to_string(),
                 files: Vec::new(),
                 total_bytes: 0,
+                save_root: None,
             })
             .fixture("write manifest");
         }
 
-        prune_snapshots(&backups, "p", 1, None).fixture("prune");
+        let scope = SnapshotScope { backup_dir: &backups, profile: "p", save_root: None };
+        prune_snapshots(&scope, 1, None).fixture("prune");
 
         assert!(backups.join("save-p-1700000000-42-10").is_dir(), "the later snapshot is kept");
         assert!(!backups.join("save-p-1700000000-42-9").exists(), "the earlier one is removed");

@@ -36,6 +36,7 @@
             }],
             // literal: allow: the fixture value is the specimen under judgment
             total_bytes: 7,
+            save_root: None,
         };
         write_snapshot_manifest(&snapshot).fixture("write manifest");
         let policy = ResolvedSavePolicy {
