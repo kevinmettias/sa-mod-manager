@@ -43,6 +43,20 @@ pub(crate) fn profile_patch_key(
         .unwrap_or(target);
 }
 
+/// Every operation a profile applies to one file, under each spelling it holds
+/// the file, in the order a run applies them.
+pub(crate) fn profile_patch_operations(
+    profile_extra: &BTreeMap<String, serde_json::Value>,
+    target: &str,
+) -> Result<Vec<LinePatch>, AppError>
+{
+    return Ok(parse_profile_patches(profile_extra)?
+        .into_iter()
+        .filter(|(key, _)| same_game_path(key, target))
+        .flat_map(|(_, operations)| operations)
+        .collect());
+}
+
 pub(crate) struct AddProfilePatch<'a>
 {
     pub(crate) game_root: &'a Path,
@@ -170,12 +184,7 @@ pub(crate) fn preview_profile_patch(
     let config_identity = is_config_conflict_target(&target);
     let relative = path_from_package_root(&target)?;
     let profile = read_profile(game_root, profile_name)?;
-    // Every spelling of the file, in the order a run applies them.
-    let operations: Vec<LinePatch> = parse_profile_patches(&profile.extra)?
-        .into_iter()
-        .filter(|(key, _)| same_game_path(key, &target))
-        .flat_map(|(_, operations)| operations)
-        .collect();
+    let operations = profile_patch_operations(&profile.extra, &target)?;
     if operations.is_empty()
     {
         return Err(AppError::Usage(format!(

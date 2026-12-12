@@ -5,8 +5,11 @@ use crate::planning::{
     IndexedMod, LinePatch, PresetMixPlanPick, apply_line_patches, locate_source_for_target,
     parse_preset, read_preset_document, selected_mix_patches,
 };
-use crate::prelude::{AppError, AddProfilePatch, add_profile_patch, normalize_path};
+use crate::prelude::{
+    AppError, AddProfilePatch, add_profile_patch, normalize_path, read_profile_json, state_directory,
+};
 use crate::workspace::compose::{profile_content_index, profile_mods};
+use crate::workspace::profile_patch::profile_patch_operations;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -63,7 +66,7 @@ pub(crate) fn mix_profile_preset(
         .collect();
     let base_source = source_for(&by_id, &base_mod, &target)?;
     let overlay_source = source_for(&by_id, &overlay_id, &target)?;
-    let base_text = read_preset_document(&base_source)?.text;
+    let base_text = deployed_text(game_root, profile, &target, &base_source)?;
     let overlay_text = read_preset_document(&overlay_source)?.text;
     let overlay_entries = parse_preset(&overlay_text);
     let mix = selected_mix_patches(&base_text, &overlay_entries, selectors);
@@ -121,7 +124,7 @@ pub(crate) fn mix_profile_preset_plan(
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
         .collect();
     let base_source = source_for(&by_id, &base_mod, &target)?;
-    let mut text = read_preset_document(&base_source)?.text;
+    let mut text = deployed_text(request.game_root, request.profile, &target, &base_source)?;
     let mut recipes = Vec::new();
     let mut recorded: Vec<LinePatch> = Vec::new();
     for pick in request.picks
@@ -180,7 +183,7 @@ pub(crate) fn diff_profile_preset(
         .collect();
     let base_source = source_for(&by_id, &base_mod, &target)?;
     let overlay_source = source_for(&by_id, &overlay_mod, &target)?;
-    let base_text = read_preset_document(&base_source)?.text;
+    let base_text = deployed_text(game_root, request.profile, &target, &base_source)?;
     let overlay_text = read_preset_document(&overlay_source)?.text;
     let overlay_entries = parse_preset(&overlay_text);
     return Ok(PresetProfileDifference {
@@ -348,6 +351,27 @@ pub(crate) struct PresetProfileDifference
     pub(crate) differences: Vec<crate::planning::PresetDifference>,
 }
 
+/// The text a run deploys for `target`: the winner's file with the profile's
+/// patches for it applied, as a run applies them. A mix or diff compares the
+/// overlay against this, not the file as shipped, so a setting the profile
+/// already patched is judged by the value the run writes.
+fn deployed_text(
+    game_root: &Path,
+    profile: &str,
+    target: &str,
+    base_source: &Path,
+) -> Result<String, AppError>
+{
+    let shipped = read_preset_document(base_source)?.text;
+    let profile_json = read_profile_json(
+        &state_directory(game_root)
+            .join("profiles")
+            .join(format!("{profile}.json")),
+    )?;
+    let operations = profile_patch_operations(&profile_json.extra, target)?;
+    return Ok(apply_line_patches(&shipped, &operations).text);
+}
+
 fn source_for(
     by_id: &BTreeMap<String, &IndexedMod>,
     mod_id: &str,
@@ -379,7 +403,7 @@ mod tests
         // The base was always the last provider in load order, so with a
         // winner rule the mix and diff read the file the run does not deploy,
         // and refused the real loser as "the winner".
-        let root = claimed_fixture();
+        let root = claimed_fixture("winner");
 
         let difference = diff_profile_preset(PresetProfileDiffRequest {
             game_root: &root,
@@ -405,12 +429,66 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    #[test]
+    fn a_profile_mix_compares_against_the_patched_file_a_run_deploys()
+    {
+        use crate::planning::{apply_line_patches, parse_profile_patches};
+        use crate::prelude::{AddProfilePatch, read_profile_json};
+
+        // The mix and diff compared the overlay with the winner's file as
+        // shipped, but a run deploys that file with the profile's patches
+        // applied. A setting the profile had patched, which the overlay
+        // shares with the shipped file, was judged unchanged: taking it from
+        // the overlay recorded nothing and the run kept the patched value.
+        let root = claimed_fixture("patched");
+        let state = state_directory(&root);
+        let overlay = state.join("library").join("late").join("source").join("payload").join("a.ini");
+        fs::write(&overlay, "Owner=early\n").fixture("the overlay shares the shipped value");
+        add_profile_patch(AddProfilePatch {
+            game_root: &root,
+            profile_name: "p",
+            target: "data/a.ini",
+            operation: "set-key",
+            match_text: None,
+            line: None,
+            key: Some("Owner"),
+            value: Some("mine"),
+            section: None,
+        })
+        .fixture("patch the deployed value");
+
+        let difference = diff_profile_preset(PresetProfileDiffRequest {
+            game_root: &root,
+            profile: "p",
+            target: "data/a.ini",
+            overlay_mod: Some("late"),
+        })
+        .fixture("diff");
+        assert_eq!(difference.differences.len(), 1, "{:?}", difference.differences);
+        let mix = mix_profile_preset(MixProfilePresetRequest {
+            game_root: &root,
+            profile: "p",
+            target: "data/a.ini",
+            overlay_mod: Some("late"),
+            selectors: &[],
+            dry_run: false,
+        })
+        .fixture("mix");
+        assert_eq!(mix.operations, 1, "Owner is taken from the overlay");
+
+        let profile = read_profile_json(&state.join("profiles").join("p.json")).fixture("profile");
+        let operations = parse_profile_patches(&profile.extra).fixture("patches").remove("data/a.ini").fixture("target");
+        let deployed = apply_line_patches("Owner=early\n", &operations).text;
+        assert_eq!(deployed, "Owner=early\n", "the run deploys the overlay's value");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
         /// Two mods shipping `data/a.ini`; the profile's winner rule makes the
     /// earlier one, `early`, the provider a run deploys.
-    fn claimed_fixture() -> std::path::PathBuf
+    fn claimed_fixture(name: &str) -> std::path::PathBuf
     {
         let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-preset-winner-{}-{}",
+            "sa-mod-manager-preset-{name}-{}-{}",
             std::process::id(),
             unix_now()
         ));

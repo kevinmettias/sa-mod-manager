@@ -472,7 +472,11 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
     assert_eq!(planned["picks"].as_array().map(Vec::len), Some(2));
     assert_eq!(planned["picks"][0]["overlay_mod"], "alpha");
     assert_eq!(planned["picks"][1]["overlay_mod"], "gamma");
-    assert_eq!(planned["operations"], 2);
+    // The mix above already patched alpha's Key into the deployed file, so
+    // the first pick changes nothing a run writes; only gamma's Key does.
+    assert_eq!(planned["picks"][0]["operations"], 0);
+    assert_eq!(planned["picks"][1]["operations"], 1);
+    assert_eq!(planned["operations"], 1);
     assert_eq!(planned["applied"], false);
     run(
         &root,
@@ -491,7 +495,7 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
     );
     let after_plan = run(&root, &["profile-patches", "p", "--json", "--game", root_text]);
     let after_plan = String::from_utf8_lossy(&after_plan.stdout);
-    assert_eq!(after_plan.matches("set-key").count(), 3, "{after_plan}");
+    assert_eq!(after_plan.matches("set-key").count(), 2, "{after_plan}");
 
     let saved = root.join("saved-mix-plan.json");
     run(
