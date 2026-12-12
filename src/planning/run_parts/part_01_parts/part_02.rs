@@ -262,6 +262,19 @@ fn apply_profile_patches_for_run(
     {
         let relative = path_from_package_root(&target)?;
         let dest = game_root.join(&relative);
+        // A shared profile carries its patches; one aimed at the manager's own
+        // records (the active profile, a mod's source or targets) is refused.
+        if crate::reporting::is_in_state_directory(&dest, game_root)
+        {
+            writeln!(
+                journal,
+                "blocked_state={}|{}",
+                escape_value(&target),
+                escape_value(&dest.display().to_string())
+            )?;
+            log_warn!("patch target is the manager's own state, skipped: {target}");
+            continue;
+        }
         if !dest.is_file()
         {
             writeln!(journal, "patch_missing={}", escape_value(&target))?;

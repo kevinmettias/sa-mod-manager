@@ -246,6 +246,13 @@ pub(super) fn apply_generated_bytes_with_journal(
     context: &mut CopyJournalContext,
 ) -> Result<(), AppError>
 {
+    if crate::reporting::is_in_state_directory(dest, context.game_root)
+    {
+        return Err(AppError::Usage(format!(
+            "refusing to write {}: it is in the manager's own state folder",
+            dest.display()
+        )));
+    }
     // An unchanged generated file (the common case on a second prepare) needs no
     // backup, journal entry or write.
     if dest.exists()
