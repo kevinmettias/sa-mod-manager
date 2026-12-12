@@ -109,6 +109,29 @@ mod tests
     }
 
     #[test]
+    fn two_files_bound_for_one_game_file_are_refused_before_anything_is_written()
+    {
+        // A loader proxy finds only the game root, so `x64/dinput8.dll` and
+        // `x86/dinput8.dll` both land on `dinput8.dll`. The second overwrote
+        // the first, the record described the first, and uninstall then
+        // refused forever, with the user's own dinput8.dll left in a backup.
+        let BootstrapFixture { root, source } = fixture("one-destination");
+        for arch in ["x64", "x86"]
+        {
+            fs::create_dir_all(source.join(arch)).fixture("create fixture");
+            fs::write(source.join(arch).join("dinput8.dll"), arch.as_bytes()).fixture("write fixture");
+        }
+        fs::write(root.join("dinput8.dll"), b"user").fixture("write fixture");
+
+        let error = install_bootstrap(&root, "m", DryRun::Apply).expect_err("two files, one destination");
+
+        assert!(error.to_string().contains("dinput8.dll"), "{error}");
+        assert_eq!(fs::read(root.join("dinput8.dll")).fixture("read"), b"user", "nothing written");
+        assert!(!state_directory(&root).join("bootstrap-installs").join("m.json").exists());
+        remove_fixture_tree(&root);
+    }
+
+    #[test]
     fn an_uninstall_refuses_what_its_dry_run_refuses()
     {
         // A real uninstall marked the record in progress before reading it,

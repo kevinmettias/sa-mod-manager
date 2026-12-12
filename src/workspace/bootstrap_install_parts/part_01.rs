@@ -149,6 +149,23 @@ pub(crate) fn install_bootstrap(
             )));
         }
     }
+    // A loader proxy finds only the game root, so two files of one name
+    // (`x64/dinput8.dll` and `x86/dinput8.dll`) land on one game file. The
+    // second would overwrite the first while the record describes the
+    // first, and the install could never be undone: refuse before writing.
+    let mut destinations: BTreeMap<String, &Path> = BTreeMap::new();
+    for file in &planned
+    {
+        if let Some(first) = destinations.insert(normalized_path(&file.destination), &file.source)
+        {
+            return Err(AppError::Usage(format!(
+                "{} and {} would both install to {}; keep one of them out of `{id}`'s bootstrap roots",
+                first.display(),
+                file.source.display(),
+                display_destination(game_root, &file.destination)
+            )));
+        }
+    }
     let mut report = BootstrapInstallReport {
         mod_id: id.clone(),
         dry_run,
