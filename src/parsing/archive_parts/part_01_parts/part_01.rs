@@ -99,6 +99,13 @@ fn find_inner_archives(root: &Path) -> Result<Vec<PathBuf>, AppError>
     let mut archives = Vec::new();
     for file in collect_files_recursive(root)?
     {
+        // A resource fork Finder wrote for an archive (`__MACOSX/._x.zip`)
+        // carries the archive's name but is no archive.
+        let relative = file.strip_prefix(root).unwrap_or(&file);
+        if crate::reporting::is_os_metadata_path(&relative.to_string_lossy())
+        {
+            continue;
+        }
         if let Some(ext) = package_extension(&file)
         {
             if NESTED_ARCHIVE_EXTENSIONS.contains(&ext.as_str())

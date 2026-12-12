@@ -55,3 +55,52 @@
         assert!(!source.join("models").join(".DS_Store").exists(), "nor Finder's folder metadata");
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_mac_zipped_package_holding_an_archive_imports()
+    {
+        // Finder writes a resource fork for every file, the inner archive's
+        // included: `__MACOSX/._inner.zip` is AppleDouble data with a .zip
+        // name. Nested extraction unpacks every archive in the package, so it
+        // tried to unpack that fork and the import failed.
+        use std::io::Write;
+        let zip_bytes = |entries: &[(&str, &[u8])]| -> Vec<u8> {
+            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            for (name, bytes) in entries
+            {
+                zip.start_file(*name, zip::write::SimpleFileOptions::default())
+                    .fixture("start entry");
+                zip.write_all(bytes).fixture("write entry");
+            }
+            return zip.finish().fixture("finish zip").into_inner();
+        };
+        let inner = zip_bytes(&[("CLEO/speed.cs", b"script")]);
+        let root = test_root("mac_nested_fork");
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        let package = root.join("speedo.zip");
+        fs::write(
+            &package,
+            zip_bytes(&[
+                ("inner.zip", &inner),
+                ("__MACOSX/._inner.zip", b"\x00\x05\x16\x07 Mac OS X        resource fork"),
+            ]),
+        )
+        .fixture("write package");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+
+        import_package_with_options(&package, &options, OptionSelection::DeclaredOnly, RootRefresh::Keep)
+            .fixture("a Mac-zipped package holding an archive imports");
+
+        let source = state_directory(&game_root).join("library").join("speedo").join("source");
+        assert!(source.join("CLEO").join("speed.cs").is_file(), "the inner archive's content is there");
+        assert!(!source.join("__MACOSX").exists());
+        remove_directory_if_exists(&root).fixture("remove fixture");
+    }
