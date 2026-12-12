@@ -36,7 +36,13 @@
             RootRefresh::Keep,
         )
             .expect_err("a different package must not take over the first mod's id");
-        assert!(error.to_string().contains("--as"), "the refusal names the way out: {error}");
+        // The way out is the import command's own flag: `--as` is no flag of
+        // it, so following the refusal's advice failed with "unexpected
+        // argument".
+        assert!(
+            error.to_string().contains("--as-id <id>") && error.to_string().contains("--as-id unnamed"),
+            "the refusal names the way out: {error}"
+        );
 
         let library = state_directory(&game_root).join("library").join("unnamed").join("source");
         assert!(

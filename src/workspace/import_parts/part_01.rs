@@ -272,7 +272,7 @@ pub(crate) fn import_package_with_options_as_preserving_capture(
 /// in `v2`. Importing under an existing id is an update of that mod (its
 /// library source is swapped and its mod.json merged), so a second, unrelated
 /// package would silently replace the first and inherit its settings. An
-/// explicit `--as` id skips this check: the caller has said which mod it is.
+/// explicit `--as-id` id skips this check: the caller has said which mod it is.
 fn refuse_foreign_id_takeover(
     game_root: &Path,
     package: &Path,
@@ -291,7 +291,7 @@ fn refuse_foreign_id_takeover(
         return Ok(());
     }
     return Err(AppError::Usage(format!(
-        "mod id `{package_id}` already belongs to {}, and {} is a different package; import it under its own id with --as <id>, or pass --as {package_id} if it is an update of that mod",
+        "mod id `{package_id}` already belongs to {}, and {} is a different package; import it under its own id with --as-id <id>, or pass --as-id {package_id} if it is an update of that mod",
         existing.package.display(),
         package.display()
     )));
