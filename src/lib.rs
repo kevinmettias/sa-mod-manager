@@ -100,7 +100,7 @@ mod prelude
         DeployEvidence,
         print_install_plan, print_recovered_manual_steps, read_modloader_log,
         read_modloader_priorities,
-        rewrite_game_file_journaled, should_skip_file, destination_winner_allows, CopyPolicy,
+        GameFileRewrite, rewrite_game_file_journaled, should_skip_file, destination_winner_allows, CopyPolicy,
         is_runtime_layer_file, is_save_file, destination_is_identical,
         install_root_destination, install_root_relative,
         winner_claims, winner_pattern_matches,
