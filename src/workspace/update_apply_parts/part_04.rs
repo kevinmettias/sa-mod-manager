@@ -54,7 +54,7 @@ pub(crate) fn rollback_update_batch(
     let redeploy = redeploy.redeploys();
     // Restoring library sources and the profile writes the same files an
     // import or deployment reads; serialize with them.
-    let _run_lock = acquire_run_lock(game_root)?;
+    let run_lock = acquire_run_lock(game_root)?;
     let mut batch = read_batch(game_root, batch_id)?;
     if BatchState::parse(&batch.status) == Some(BatchState::RolledBack)
     {
@@ -173,17 +173,13 @@ pub(crate) fn rollback_update_batch(
     batch.transition(final_state)?;
     let environment_rebuilt = if redeploy
     {
-        redeploy_active_environment(game_root, &restored, &mut batch.notes)
+        redeploy_after_batch(game_root, run_lock, &mut batch, &restored)?
     }
     else
     {
+        write_batch(game_root, &batch)?;
         None
     };
-    if environment_rebuilt.is_some()
-    {
-        batch.environment_root = environment_rebuilt.clone();
-    }
-    write_batch(game_root, &batch)?;
     return Ok(UpdateRollbackReport {
         batch,
         environment_rebuilt,
@@ -328,4 +324,5 @@ mod tests
     include!("sections/part_22.rs");
     include!("sections/part_23.rs");
     include!("sections/part_24.rs");
+    include!("sections/part_25.rs");
 }

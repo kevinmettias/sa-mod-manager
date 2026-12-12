@@ -185,6 +185,8 @@ struct UpdateItemFailure<'a>
 struct UpdateBatchFinish<'a>
 {
     game_root: &'a Path,
+    /// The batch's run lock, released before the environment is rebuilt.
+    run_lock: RunLock,
     batch: UpdateBatch,
     redeploy: bool,
     applied: &'a BTreeSet<String>,
@@ -193,7 +195,7 @@ struct UpdateBatchFinish<'a>
 
 fn finish_update_batch(finish: UpdateBatchFinish<'_>) -> Result<UpdateApplyReport, AppError>
 {
-    let UpdateBatchFinish { game_root, mut batch, redeploy, applied, stopped_after } = finish;
+    let UpdateBatchFinish { game_root, run_lock, mut batch, redeploy, applied, stopped_after } = finish;
     if stopped_after > 0
     {
         batch.notes.push(format!(
@@ -261,14 +263,13 @@ fn finish_update_batch(finish: UpdateBatchFinish<'_>) -> Result<UpdateApplyRepor
     batch.transition(final_state)?;
     let environment_rebuilt = if redeploy
     {
-        redeploy_active_environment(game_root, applied, &mut batch.notes)
+        redeploy_after_batch(game_root, run_lock, &mut batch, applied)?
     }
     else
     {
+        write_batch(game_root, &batch)?;
         None
     };
-    batch.environment_root = environment_rebuilt.clone();
-    write_batch(game_root, &batch)?;
     return Ok(UpdateApplyReport {
         batch,
         environment_rebuilt,

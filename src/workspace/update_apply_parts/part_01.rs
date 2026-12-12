@@ -242,21 +242,6 @@ fn claim_record_id(directory: &Path, prefix: &str) -> Result<String, AppError>
     )));
 }
 
-fn active_profile(game_root: &Path) -> String
-{
-    let path = state_directory(game_root).join("active-profile");
-    let text = fs::read_to_string(&path).unwrap_or_default();
-    let trimmed = text.trim();
-    return if trimmed.is_empty()
-    {
-        "default".to_string()
-    }
-    else
-    {
-        safe_name(trimmed)
-    };
-}
-
 /// Whether a plan item was chosen directly or pulled in as a dependency.
 #[derive(Clone, Copy)]
 enum UpdateItemOrigin

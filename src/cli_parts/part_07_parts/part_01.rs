@@ -125,7 +125,7 @@ fn handle_overwrites_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         }
     }
-    let profile = profile.unwrap_or_else(|| active_profile_name(&game_root));
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     let states = collect_overwrite_states(&game_root, &profile)?;
     if json
     {

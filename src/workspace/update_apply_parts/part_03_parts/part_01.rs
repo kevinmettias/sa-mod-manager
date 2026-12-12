@@ -13,7 +13,7 @@ pub(crate) fn apply_update_plan(
     } = request;
     // Importing replacements mutates library sources while a deployment may be
     // reading them; hold the same run lock as a deployment/import.
-    let _run_lock = acquire_run_lock(game_root)?;
+    let run_lock = acquire_run_lock(game_root)?;
     before_game_state_write(game_root, "update-apply", StateWriteKind::Destructive)?;
     let plan = read_plan(game_root, plan_id)?;
     let mut batch = UpdateBatch {
@@ -447,6 +447,7 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
     report("finished".to_string(), 0, None, attempted);
     return finish_update_batch(UpdateBatchFinish {
         game_root,
+        run_lock,
         batch,
         redeploy,
         applied: &applied,

@@ -44,7 +44,7 @@ fn handle_update_plan_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         }
     }
-    let profile = profile.unwrap_or_else(|| active_profile_name(&game_root));
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     let mut plan = build_update_plan(UpdatePlanRequest {
         game_root: &game_root,
         profile_name: &profile,
@@ -127,7 +127,7 @@ fn handle_update_all_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         return Err(usage_error("update all --scope must be imported or profile"));
     }
-    let profile = profile.unwrap_or_else(|| active_profile_name(&game_root));
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     let plan = build_update_plan(UpdatePlanRequest {
         game_root: &game_root,
         profile_name: &profile,

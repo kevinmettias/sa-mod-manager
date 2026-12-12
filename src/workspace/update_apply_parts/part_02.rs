@@ -210,6 +210,51 @@ fn read_batch(game_root: &Path, batch_id: &str) -> Result<UpdateBatch, AppError>
         .ok_or_else(|| AppError::Usage(format!("update batch {batch_id} was not found")));
 }
 
+/// Rebuild the active environment once a batch's own work is done, and record
+/// the outcome on the batch. Rebuilding takes the run lock itself, which the
+/// batch holds, so a rebuild under it was always refused as "another run is
+/// already in progress". The batch is written in its final state while the lock
+/// is still held, the lock is released for the rebuild, and the outcome is
+/// written back under the lock again, only while the batch is still in the
+/// state recorded here: a rollback that began in between is never overwritten.
+fn redeploy_after_batch(
+    game_root: &Path,
+    run_lock: RunLock,
+    batch: &mut UpdateBatch,
+    changed: &std::collections::BTreeSet<String>,
+) -> Result<Option<String>, AppError>
+{
+    write_batch(game_root, batch)?;
+    drop(run_lock);
+    let mut notes = Vec::new();
+    let rebuilt = redeploy_active_environment(game_root, changed, &mut notes);
+    if rebuilt.is_none() && notes.is_empty()
+    {
+        return Ok(None);
+    }
+    batch.notes.extend(notes);
+    if rebuilt.is_some()
+    {
+        batch.environment_root = rebuilt.clone();
+    }
+    match acquire_run_lock(game_root)
+    {
+        Ok(_lock) =>
+        {
+            let current = read_batch(game_root, &batch.batch_id)?;
+            if current.status == batch.status
+            {
+                write_batch(game_root, batch)?;
+            }
+        }
+        Err(err) => log_warn!(
+            "the environment outcome was not recorded on update batch {}: {err}",
+            batch.batch_id
+        ),
+    }
+    return Ok(rebuilt);
+}
+
 fn redeploy_active_environment(
     game_root: &Path,
     applied: &std::collections::BTreeSet<String>,
@@ -220,7 +265,7 @@ fn redeploy_active_environment(
     {
         return None;
     }
-    let active = active_profile(game_root);
+    let active = read_active_profile(game_root);
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{active}.json"));

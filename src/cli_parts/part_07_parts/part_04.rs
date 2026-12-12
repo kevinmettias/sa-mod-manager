@@ -376,8 +376,12 @@ fn handle_mod_rollback_command(arguments: Vec<String>) -> Result<(), AppError>
                 .ok_or_else(|| usage_error("this mod has no captured versions to roll back to"))?
         }
     };
-    let _lock = acquire_run_lock(&game_root)?;
-    let report = restore_mod_version(&game_root, &id, &key)?;
+    let report = {
+        let _lock = acquire_run_lock(&game_root)?;
+        restore_mod_version(&game_root, &id, &key)?
+    };
+    // Rebuilding takes the run lock itself; holding the restore's lock made
+    // every rebuild refuse as "another run is already in progress".
     redeploy_cow_after_rollback(&game_root, &id);
     if json
     {
@@ -395,20 +399,14 @@ fn handle_mod_rollback_command(arguments: Vec<String>) -> Result<(), AppError>
 
 /// After a library rollback, rebuild the active profile's COW environment so the
 /// next launch uses the restored version. Native profiles have no environment.
+/// The active profile is the one every other command uses: the selected one,
+/// or the default when none was ever selected.
 fn redeploy_cow_after_rollback(game_root: &Path, mod_id: &str)
 {
-    let active_path = state_directory(game_root).join("active-profile");
-    let Ok(active) = std::fs::read_to_string(&active_path) else {
-        return;
-    };
-    let active = active.trim().to_string();
-    if active.is_empty()
-    {
-        return;
-    }
+    let active = read_active_profile(game_root);
     let profile_path = state_directory(game_root)
         .join("profiles")
-        .join(format!("{}.json", safe_name(&active)));
+        .join(format!("{active}.json"));
     let Ok(profile) = read_profile_json(&profile_path) else {
         return;
     };
@@ -431,21 +429,6 @@ fn redeploy_cow_after_rollback(game_root: &Path, mod_id: &str)
         ),
         Err(err) => println!("warning: environment not rebuilt: {err}"),
     }
-}
-
-fn active_profile_name(game_root: &Path) -> String
-{
-    let text = std::fs::read_to_string(state_directory(game_root).join("active-profile"))
-        .unwrap_or_default();
-    let trimmed = text.trim();
-    return if trimmed.is_empty()
-    {
-        "default".to_string()
-    }
-    else
-    {
-        safe_name(trimmed)
-    };
 }
 
 fn print_json_report<T: Serialize>(value: &T) -> Result<(), AppError>
