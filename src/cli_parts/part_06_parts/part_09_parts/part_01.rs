@@ -105,7 +105,11 @@ fn handle_steam_intercept_command(arguments: Vec<String>) -> Result<(), AppError
         let backup = restore_steam_intercept_backup(&request)?;
         if json
         {
-            print_json_report(&serde_json::json!({"restored": backup}))?;
+            print_json_report(&serde_json::json!({"restored": backup, "dry_run": dry_run}))?;
+        }
+        else if dry_run
+        {
+            println!("would restore Steam config from {} (dry run; nothing written)", backup.display());
         }
         else
         {

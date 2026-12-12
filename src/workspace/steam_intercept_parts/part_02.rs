@@ -96,6 +96,11 @@ pub(crate) fn restore_steam_intercept_backup(
             latest.display()
         )));
     }
+    // A dry run names the verified backup a restore would use, and stops.
+    if request.dry_run
+    {
+        return Ok(latest.clone());
+    }
     copy_file_atomic(latest, &paths.localconfig)?;
     let record = SteamInterceptRecord::default();
     write_steam_intercept_record(&paths.record_path, &record)?;
