@@ -26,8 +26,10 @@ pub(crate) fn rewrite_game_file_journaled(
     // A run prepared without a launch stays applied after it releases the
     // lock; rewriting one of its files would make it the original here and
     // leave the run's cleanup refusing the change.
+    // An unchanged file is left alone either way.
+    let unchanged = fs::read(path).is_ok_and(|bytes| bytes == content.as_bytes());
     let applied = super::deploy_history::applied_runs(game_root);
-    if !applied.is_empty()
+    if !unchanged && !applied.is_empty()
     {
         return Err(AppError::Usage(format!(
             "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before changing {}",
@@ -156,6 +158,8 @@ mod tests
 
         assert!(refused.is_err(), "the rewrite waits for the prepared run");
         assert_eq!(fs::read_to_string(&path).fixture("read"), "Profile = SAMM_default\n");
+        rewrite_game_file_journaled(&run_lock, &root, &path, "Profile = SAMM_default\n", "prune")
+            .fixture("a rewrite that changes nothing is not refused");
         drop(run_lock);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
