@@ -11,6 +11,13 @@ pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
     }
     if let (Some(left_parts), Some(right_parts)) = (parse_version(left), parse_version(right))
     {
+        // A date written day or month first orders by its year, then by parts
+        // the label does not name; read as numbers it put September after
+        // October. It is never guessed.
+        if is_date_not_year_first(&left_parts) || is_date_not_year_first(&right_parts)
+        {
+            return VersionScheme::Unknown;
+        }
         let calendar = left_parts.first().copied().unwrap_or(0) >= MIN_CALENDAR_YEAR
             && right_parts.first().copied().unwrap_or(0) >= MIN_CALENDAR_YEAR
             && left_parts.len() >= CALVER_COMPONENTS
@@ -30,6 +37,32 @@ pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
         return VersionScheme::BuildId;
     }
     return VersionScheme::Unknown;
+}
+
+/// Whether parsed version parts read as a date written with the year last: a
+/// day and a month in either order (`30.09.2023`, `09.30.2023`) or a month
+/// alone (`12.2023`).
+fn is_date_not_year_first(parts: &[u64]) -> bool
+{
+    const LAST_CALENDAR_YEAR: u64 = 2099;
+    const MONTHS_IN_YEAR: u64 = 12;
+    const MAX_DAY_OF_MONTH: u64 = 31;
+    let Some((year, before_year)) = parts.split_last() else
+    {
+        return false;
+    };
+    if !(MIN_CALENDAR_YEAR..=LAST_CALENDAR_YEAR).contains(year)
+    {
+        return false;
+    }
+    let is_month = |value: &u64| (1..=MONTHS_IN_YEAR).contains(value);
+    let is_day = |value: &u64| (1..=MAX_DAY_OF_MONTH).contains(value);
+    return match before_year
+    {
+        [month] => is_month(month),
+        [first, second] => is_day(first) && is_day(second) && (is_month(first) || is_month(second)),
+        _ => false,
+    };
 }
 
 /// Whether a label carries one number only (`Build 1234`, `r56`). A build
@@ -272,6 +305,50 @@ mod tests
         // A real build number still orders.
         let scheme = infer_version_scheme("Build 120", "Build 121");
         assert_eq!(relation(scheme, "Build 120", "Build 121"), VersionRelation::Newer);
+    }
+
+    #[test]
+    fn a_date_written_day_or_month_first_is_never_ordered_as_a_number()
+    {
+        // Mod pages often version a release by its date, day or month first:
+        // `30.09.2023`, `05.10.2023`, `12.2023`. Read as plain numbers they
+        // compared day (or month) first, so the September release read newer
+        // than October's and December 2023 newer than January 2024: an older
+        // download was offered as the update, and a real one was missed. A
+        // date whose order the comparator cannot settle is never guessed.
+        for (current, latest) in [
+            ("05.10.2023", "30.09.2023"),
+            ("12.03.2021", "01.04.2021"),
+            ("03.12.2023", "01.02.2024"),
+            ("12.2023", "01.2024"),
+        ]
+        {
+            let scheme = infer_version_scheme(current, latest);
+            assert_eq!(
+                relation(scheme, current, latest),
+                VersionRelation::Unknown,
+                "{current} -> {latest} under {scheme:?}"
+            );
+        }
+        // Declared a calendar version, it is still never guessed.
+        assert_eq!(
+            relation(VersionScheme::Calver, "05.10.2023", "30.09.2023"),
+            VersionRelation::Unknown
+        );
+        // Year-first dates and ordinary versions still order.
+        assert_eq!(
+            relation(infer_version_scheme("2023.09.30", "2023.10.05"), "2023.09.30", "2023.10.05"),
+            VersionRelation::Newer
+        );
+        assert_eq!(
+            relation(infer_version_scheme("1.2.3", "1.10"), "1.2.3", "1.10"),
+            VersionRelation::Newer
+        );
+        assert_eq!(
+            relation(infer_version_scheme("1.2.3045", "1.2.3046"), "1.2.3045", "1.2.3046"),
+            VersionRelation::Newer,
+            "a build number past any calendar year is no date"
+        );
     }
 
     #[test]
