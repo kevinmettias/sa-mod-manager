@@ -412,7 +412,10 @@ fn collect_orphan_sources(directory: &Path, staging_age: Duration, report: &mut 
         {
             let path = candidate.path();
             let name = candidate.file_name().to_string_lossy().to_string();
+            // Staging for an import (`.pending-source-`) and for a version
+            // restore (`.pending-version-`) is never the mod's live copy.
             let transient = name.starts_with(".pending-source-")
+                || name.starts_with(".pending-version-")
                 || (name.starts_with(".replaced-source-") && swap_finished);
             if transient && is_older_than(&path, staging_age)
             {

@@ -431,6 +431,35 @@ mod tests
     }
 
     #[test]
+    fn an_interrupted_version_restore_leaves_no_copy_behind()
+    {
+        // Restoring a captured version stages its files in
+        // `.pending-version-*` beside the mod's source. gc swept the import's
+        // `.pending-source-*` staging but not that one, so an interrupted
+        // restore kept a whole copy of the mod in the library for good.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-pending-version-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let library = state_directory(&root).join("library").join("m");
+        fs::create_dir_all(library.join("source")).fixture("create fixture");
+        let staged = library.join(".pending-version-m-1");
+        fs::create_dir_all(&staged).fixture("create fixture");
+        fs::write(staged.join("mod.asi"), b"files").fixture("write fixture");
+        backdate(&staged);
+
+        let report = collect_gc(&root, DEFAULT_GC_KEEP).fixture("collect");
+
+        assert!(
+            report.orphan_sources.iter().any(|path| path.ends_with(".pending-version-m-1")),
+            "the interrupted restore's staging is swept: {:?}",
+            report.orphan_sources
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn a_run_that_was_never_rolled_back_keeps_its_journal_and_backups()
     {
         // Only a run the UI recorded as pending was protected. A run prepared
