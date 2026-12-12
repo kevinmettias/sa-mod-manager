@@ -3,6 +3,8 @@
 const FIRST_STAMP: u64 = 2;
 #[cfg(test)]
 const SECOND_STAMP: u64 = 3;
+#[cfg(test)]
+const MINUTE_SECONDS: u64 = 60;
 use crate::prelude::{
     AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, fs, state_directory, unix_now,
     write_text_atomic,
@@ -35,6 +37,8 @@ pub(crate) struct DeployEvent
 }
 
 const DEPLOY_HISTORY_VERSION: usize = 500;
+/// A journal's header records come before its first file record.
+const JOURNAL_HEADER_LINES: usize = 16;
 
 /// Normalize the journal identity so a forward-slash invocation and a
 /// backslash invocation pair as one transaction.
@@ -186,22 +190,31 @@ pub(crate) fn recorded_as_applied(game_root: &Path, journal: &Path) -> bool
         .is_some_and(|event| event.kind == "prepared");
 }
 
-/// Runs still applied that were prepared after `journal`'s run, oldest first.
-/// One stacked on it may have replaced its files, so it is cleaned up first.
+/// Runs still applied that were prepared after `journal`'s transaction,
+/// oldest first. One stacked on it may have replaced its files, so it is
+/// cleaned up first. A run starts from its prepare; a permanent install or a
+/// manual edit is never prepared, and starts from when its journal was made.
 pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String>
 {
     let identity = journal_identity(journal);
     let txid = transaction_id(&identity);
     let history = read_deploy_history(game_root);
-    let Some(prepared_at) = history
+    let after: &[DeployEvent] = match history
         .iter()
         .rposition(|event| event.kind == "prepared" && transaction_id(&event.journal) == txid)
-    else {
-        return Vec::new();
+    {
+        Some(prepared_at) => &history[prepared_at + 1..],
+        None => {
+            let Some(created) = journal_created_unix(journal) else {
+                return Vec::new();
+            };
+            let first_later = history.iter().position(|event| event.unix >= created).unwrap_or(history.len());
+            &history[first_later..]
+        }
     };
     let still_applied = applied_runs(game_root);
     let mut later = Vec::new();
-    for event in &history[prepared_at + 1..]
+    for event in after
     {
         let txid = transaction_id(&event.journal).to_string();
         // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
@@ -211,6 +224,19 @@ pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String
         }
     }
     return later;
+}
+
+/// When a journal's transaction began: its `created_unix=` header record.
+/// Only the header is read; a journal holds a line per file it wrote.
+fn journal_created_unix(journal: &Path) -> Option<u64>
+{
+    use std::io::BufRead;
+    let file = fs::File::open(journal).ok()?;
+    return std::io::BufReader::new(file)
+        .lines()
+        .take(JOURNAL_HEADER_LINES)
+        .map_while(Result::ok)
+        .find_map(|line| line.strip_prefix("created_unix=").and_then(|value| value.trim().parse().ok()));
 }
 
 /// The transaction a recorded journal identity names: the journal's file name
@@ -262,6 +288,41 @@ mod tests
     use crate::prelude::FixtureValue;
     use super::*;
     use std::env;
+
+    #[test]
+    fn a_run_stacked_on_a_permanent_install_is_named_as_applied_after_it()
+    {
+        // A permanent install or a manual edit is never recorded as prepared,
+        // so nothing counted as applied after it: rolling one back under a run
+        // that replaced its files was refused as a bare conflict, as if the
+        // file had been edited by hand, without the run to clean up first.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-deploy-history-install-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let journals = state_directory(&root).join("journals");
+        fs::create_dir_all(&journals).fixture("create journals");
+        let install = journals.join("moda-1.journal");
+        let created = unix_now().saturating_sub(MINUTE_SECONDS);
+        fs::write(&install, format!("version=1\ntxid=moda-1\npackage_id=moda\ncreated_unix={created}\n"))
+            .fixture("write install journal");
+        let run = journals.join("run-p-2.journal");
+        fs::write(&run, "version=1\nmode=ephemeral-run\n").fixture("write run journal");
+        record_deploy_event(&root, "prepared", "p", &run).fixture("record the run");
+
+        assert_eq!(applied_runs_after(&root, &install), vec!["run-p-2".to_string()]);
+
+        let later_install = journals.join("modb-3.journal");
+        let created = unix_now() + MINUTE_SECONDS;
+        fs::write(&later_install, format!("version=1\ntxid=modb-3\npackage_id=modb\ncreated_unix={created}\n"))
+            .fixture("write later install journal");
+        assert!(
+            applied_runs_after(&root, &later_install).is_empty(),
+            "a run prepared before the install is not after it"
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 
     #[test]
     fn deploy_events_pair_prepare_with_its_rollback()
