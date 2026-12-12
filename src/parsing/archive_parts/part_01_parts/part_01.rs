@@ -14,6 +14,18 @@ pub(crate) fn extract_archive_to_named_staging(
     package_id: &str,
 ) -> Result<PathBuf, AppError>
 {
+    // The id names one folder under staging/, which is deleted and refilled
+    // below. It is read from a mod's mod.json, so a hand-edited `..` would
+    // otherwise clear the whole state folder, and `../..` the game folder.
+    let mut components = Path::new(package_id).components();
+    let single_folder = matches!(components.next(), Some(std::path::Component::Normal(_)))
+        && components.next().is_none();
+    if !single_folder
+    {
+        return Err(AppError::Usage(format!(
+            "mod id `{package_id}` is not a plain folder name; refusing to stage it"
+        )));
+    }
     let target = state_directory(game_root).join("staging").join(package_id);
     // Reused, per-package staging path: clear any prior extraction first so stale
     // files from an earlier (possibly different) version of this package cannot
