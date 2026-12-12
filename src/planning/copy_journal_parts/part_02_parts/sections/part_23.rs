@@ -43,3 +43,60 @@
         assert_eq!(fs::read_to_string(&dest).fixture("read the restored file"), "vanilla");
         remove_fixture_tree(&game_root);
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_game_file_held_open_for_a_moment_is_still_replaced()
+    {
+        // An antivirus scanner or indexer opens a freshly written file without
+        // delete sharing for a moment, and Windows refuses to rename over it
+        // until it lets go. The run renamed once and failed whole; the state
+        // writes already retried that refusal.
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 0x1;
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-held-destination-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = game_root.join("source").join("scripts");
+        let target = game_root.join("scripts");
+        let backup_root = game_root.join(".sa-mod-manager").join("backups").join("tx");
+        let journal_path = game_root.join(".sa-mod-manager").join("journals").join("tx.journal");
+        for directory in [&source, &target, &backup_root]
+        {
+            fs::create_dir_all(directory).fixture("create fixture");
+        }
+        fs::create_dir_all(journal_path.parent().fixture("journal parent")).fixture("create journals");
+        fs::write(source.join("plugin.asi"), "modded").fixture("write the mod's file");
+        let dest = target.join("plugin.asi");
+        fs::write(&dest, "original").fixture("write the original");
+        let scanner = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&dest)
+            .fixture("a scanner opens the file");
+        let released = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            drop(scanner);
+        });
+        fs::write(&journal_path, "version=1\n").fixture("start the journal");
+        let mut journal = fs::OpenOptions::new()
+            .append(true)
+            .open(&journal_path)
+            .fixture("open the journal");
+        let mut context = CopyJournalContext {
+            game_root: &game_root,
+            backup_root: &backup_root,
+            journal: &mut journal,
+        };
+
+        let deployed = apply_copy_tree_with_journal(&source, &target, &mut context);
+        drop(journal);
+        released.join().fixture("the scanner lets go");
+
+        deployed.fixture("deploy once the scanner lets go");
+        assert_eq!(fs::read_to_string(&dest).fixture("read the deployed file"), "modded");
+        remove_fixture_tree(&game_root);
+    }
+

@@ -170,6 +170,16 @@ fn carry_permissions(_source: &Path, _staging: &Path)
 {
 }
 
+/// Move a caller's fully written, synchronized staging file over
+/// `destination`, retrying the transient refusals a scanner or indexer holding
+/// the destination produces, as every write here does. For a caller that
+/// streams its own staging file (hashing while it copies); the staging file is
+/// the caller's to remove when this fails.
+pub fn replace_with_staged(staging: &Path, destination: &Path) -> io::Result<()>
+{
+    return replace_file(&extended_path(staging), &extended_path(destination));
+}
+
 fn replace_staging(staging: &Path, destination: &Path) -> io::Result<()>
 {
     return match replace_file(staging, destination)

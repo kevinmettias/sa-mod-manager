@@ -65,7 +65,9 @@ fn copy_and_hash(source: &Path, dest: &Path) -> Result<String, AppError>
 /// file, and files copied from a game disc keep that attribute: every run or
 /// install that deployed over one failed with "Access is denied". The
 /// destination's bytes are already backed up by then, so its attribute is
-/// cleared before the rename.
+/// cleared before the rename. A scanner or indexer briefly holding the
+/// destination refuses the rename too; that refusal clears, so the replace is
+/// retried as every state write's is, instead of failing the whole run.
 fn replace_destination(staged: &Path, dest: &Path) -> std::io::Result<()>
 {
     #[cfg(windows)]
@@ -79,7 +81,7 @@ fn replace_destination(staged: &Path, dest: &Path) -> std::io::Result<()>
         permissions.set_readonly(false);
         fs::set_permissions(dest, permissions)?;
     }
-    return fs::rename(staged, dest);
+    return sa_mod_manager_file_system::replace_with_staged(staged, dest);
 }
 
 /// A staging path alongside `dest` (same directory, hence same filesystem, so
