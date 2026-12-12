@@ -191,21 +191,15 @@ pub(crate) fn collect_vfs_mount_plan(
                 ));
                 continue;
             }
-            if file_route.is_some()
+            if let Some(route) = file_route
             {
-                let file_name = source
-                    .file_name()
-                    .and_then(OsStr::to_str)
-                    .unwrap_or("");
-                let target = root_target.clone();
-                // A file root's target is a directory or empty; resolve it to
-                // the actual destination file name.
-                let target = resolved_vfs_target(&target, file_name);
+                // Overlaid where the run places it: a single-file root keeps
+                // its name in its target folder.
                 files.push(VfsFile {
                     mod_id: entry.id.clone(),
                     load_order: entry.load_order,
                     source: source.display().to_string(),
-                    target,
+                    target: game_relative_target(&route.destination, game_root),
                     kind: root.kind,
                 });
                 continue;
@@ -251,15 +245,11 @@ pub(crate) fn collect_vfs_mount_plan(
             ));
             for (file, destination) in copied
             {
-                let target = destination
-                    .strip_prefix(game_root)
-                    .map(|relative| relative.to_string_lossy().replace('\\', "/"))
-                    .unwrap_or_default();
                 files.push(VfsFile {
                     mod_id: entry.id.clone(),
                     load_order: entry.load_order,
                     source: file.display().to_string(),
-                    target,
+                    target: game_relative_target(&destination, game_root),
                     kind: root.kind.clone(),
                 });
             }
@@ -281,18 +271,11 @@ pub(crate) fn collect_vfs_mount_plan(
 /// Compute the overlay plan for a profile independently of any provider. This
 /// is the data a virtual-filesystem engine would hand to a mount API; it does
 /// not mount or launch anything and does not claim isolation.
-/// Resolve a file root's target to the destination file name.
-fn resolved_vfs_target(target: &str, file_name: &str) -> String
+/// A run destination as the game-relative path a file overlay names.
+fn game_relative_target(destination: &Path, game_root: &Path) -> String
 {
-    if target.is_empty() || target == "."
-    {
-        return file_name.to_string();
-    }
-    if target
-        .to_ascii_lowercase()
-        .ends_with(&file_name.to_ascii_lowercase())
-    {
-        return target.to_string();
-    }
-    return format!("{target}/{file_name}");
+    return destination
+        .strip_prefix(game_root)
+        .map(|relative| relative.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_default();
 }

@@ -48,7 +48,7 @@ mod tests
                     serde_json::to_string(&source).fixture("path"),
                     if id == "second"
                     {
-                        r#",{"source":"second.asi","target":"second.asi","kind":"asi","enabled":true,"optional":false}"#
+                        r#",{"source":"second.asi","target":".","kind":"asi","enabled":true,"optional":false}"#
                     }
                     else
                     {
@@ -298,6 +298,76 @@ mod tests
         }
         let files: Vec<&str> = plan.files.iter().map(|file| file.target.as_str()).collect();
         assert_eq!(files, vec!["a.dat"], "what the run copies is still mounted: {mounted:?}; notes: {:?}", plan.notes);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_file_root_is_mounted_where_a_run_places_it()
+    {
+        // A single-file root keeps its name in its target folder: that is the
+        // run's rule, and the run plan's. The mount plan read a target ending
+        // in the file's name as the file itself, so a root retargeted to
+        // `scripts/x.asi` was mounted at `scripts/x.asi` while a run placed it
+        // at `scripts/x.asi/x.asi`: a VFS launch and a run showed the game
+        // different files.
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-plan-file-root-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).fixture("profiles");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("exe");
+        let source = state.join("library").join("m").join("source");
+        fs::create_dir_all(&source).fixture("source");
+        fs::write(source.join("x.asi"), b"asi").fixture("file");
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config_path.parent().fixture("config dir")).fixture("config dir");
+        fs::write(
+            &config_path,
+            serde_json::json!({
+                "version": 1,
+                "id": "m",
+                "package": "x",
+                "enabled": true,
+                "source_root": source,
+                "install_roots": [
+                    {"source": "x.asi", "target": "scripts/x.asi", "kind": "asi", "enabled": true, "optional": false}
+                ]
+            })
+            .to_string(),
+        )
+        .fixture("config");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": [{"id": "m", "enabled": true, "load_order": 0, "config": config_path}]
+            })
+            .to_string(),
+        )
+        .fixture("write profile");
+
+        let plan = collect_vfs_mount_plan(&root, "p").fixture("mount plan");
+        let run_plan = super::super::run_plan::collect_run_plan(&root, "p").fixture("run plan");
+
+        let placed: Vec<String> = run_plan
+            .placements
+            .iter()
+            .map(|placement| {
+                return placement
+                    .destination
+                    .strip_prefix(&root)
+                    .fixture("a placement in the game")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+            })
+            .collect();
+        let mounted: Vec<&str> = plan.files.iter().map(|file| file.target.as_str()).collect();
+        assert_eq!(mounted, placed, "notes: {:?}", plan.notes);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }
