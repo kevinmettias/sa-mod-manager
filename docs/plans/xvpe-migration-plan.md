@@ -7,8 +7,8 @@ Where the authority lies:
 
 - This file is the authority for phases, gates and order.
 - The XVPE program README is the authority for the contract, the host and the
-  composition root: design decisions MM-D1 to MM-D11 and MM-D14 to MM-D17, and
-  corrections C1 to C4. It is
+  composition root: design decisions MM-D1 to MM-D11, MM-D14 to MM-D17, MM-D19
+  and MM-D20, and corrections C1 to C4. It is
   `f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`.
 - MM-D12, MM-D13 and MM-D18 are this file's.
 - The decision record is `docs/plans/xvpe-migration.md`; the module
@@ -41,6 +41,10 @@ README §1 records them with their quotes.
   developer's games or one engine share. XVPE holds what the platform uses and
   infrastructure the adapter repositories share (2026-12-12). See MM-D14 in the
   XVPE program README, and MM-D18 below.
+- Adapters are plugins: "we dont want to have to update each adapter every time
+  the mod manager updates unless its a major api change, and even then we
+  should allow for backwards compatibility" (2026-12-12). See MM-D19 and MM-D20
+  in the XVPE program README.
 
 ## Target boundary
 
@@ -62,10 +66,12 @@ README §1 records them with their quotes.
   - the readme phrasing, folder vocabulary and construction layers of its
     games, engines, developers and mods (MM-D16, MM-D17);
   - game fixtures.
-- Adapters depend on XVPE contracts. The product's composition root links
-  adapter crates by pinned SHA from its own Cargo workspace, outside XVPE's main
-  workspace (MM-D1). XVPE's main workspace never names this repository, and the
-  host never lives in an adapter.
+- Adapters are versioned packages the XVPE host loads, not crates it links
+  (MM-D19): data first, with code later only as a sandboxed module. Each package
+  declares the contract version it was written for, and the host keeps loading
+  older ones (MM-D20). An adapter needs only the published package schema and
+  the host's checker, never XVPE source. XVPE's main workspace never names this
+  repository, and the host never lives in an adapter.
 
 ## MM-D12. A usable product at every step
 
@@ -80,24 +86,29 @@ the owner without a working manager.
 - Every per-surface flag defaults to the existing path until that surface's
   parity gate passes.
 
-## MM-D18. Crate boundaries now are repository boundaries later
+## MM-D18. Package boundaries now are repository boundaries later
 
 The owner's target (2026-12-12; MM-D14) is one repository per game, with shared
 repositories for a developer or an engine. This repository holds every adapter
-until Phase 6, so the adapter crates M3 and M4 create are shaped as those
-repositories now:
+until Phase 6, so the adapter packages (MM-D19) that M3 and M4 create are shaped
+as those repositories now:
 
-- one crate, or crate family, per game; one per shared engine or developer;
-- a game crate depends only on its engine and developer crates and on XVPE
-  contracts, never on another game's crate;
-- a shared crate never depends on a game crate;
-- each crate carries its own fixtures and golden identities (M0's values,
+- one package per game, and one per shared engine or developer, each in its own
+  directory;
+- a game package depends only on its engine and developer packages, by version
+  range, never on another game's package;
+- a shared package never depends on a game package;
+- each package carries its own fixtures and golden identities (M0's values,
   divided by adapter).
 
-A dependency guard in this repository's CI refuses an edge that breaks these
-rules. Phase 6 then moves crates and changes no code.
+A dependency guard in this repository's CI refuses a dependency that breaks
+these rules. Phase 6 then moves package directories and changes nothing in them.
 
 ## Gate 0 - access, adapter contract
+
+Since 2026-12-12, Gate 0 governs only this repository's own binary while it
+links XVPE crates during Phases 1 and 2. Adapter packages need no XVPE edge
+(MM-D19).
 
 - Licensing/attribution deferred for the private phase; resolve before any
   public release.
@@ -142,12 +153,13 @@ rules. Phase 6 then moves crates and changes no code.
   bootstrap record's item 2).
 - **M2 - quarantine crate and dual-run harness** behind `xvpe-canonical`.
   Waits on Gate 0.
-- **M3 - the GTA SA adapter crate** implementing contract v0.1, with golden
-  fixtures for install layouts, variants, save roots and launch decisions.
-  Waits on Gate 0 and C1.
-- **M4 - engine and developer crates** (for example RAGE for GTA IV and V),
-  created when a second adapter would otherwise duplicate logic (MM-D7). With
-  M3 they follow MM-D18, and M4 adds its dependency guard.
+- **M3 - the GTA SA adapter package** (data, MM-D19), with golden fixtures for
+  install layouts, variants, save roots and launch decisions, and passing the
+  host's `adapter check` at the contract version it declares. Waits on the
+  package schema (the XVPE program's S5), not on Gate 0.
+- **M4 - engine and developer packages** (for example RAGE for GTA IV and V),
+  created when a second adapter would otherwise duplicate data (MM-D7). With M3
+  they follow MM-D18, and M4 adds its dependency guard.
 
 ## Phase 1 - shared primitives and transaction substrate
 
@@ -235,13 +247,12 @@ The split modules follow their family:
 - the `compat.rs` split needs G6;
 - `save_session` needs G3.
 
-## Phase 3 - XVPE product host, shell and composition root
+## Phase 3 - XVPE product host and shell
 
-- The host library and development binary are `crates/apps/xvpe-mod-manager`,
-  which owns CLI, UI and orchestration (corrections C2 and C3).
-- The product's composition root is `compositions/xvpe-mod-manager/`: its own
-  workspace that links adapter crates by pinned SHA, with guards (a) to (c) of
-  the XVPE program README §5. Its CI needs `SA_MOD_MANAGER_DEPLOY_KEY`.
+- The host library and binary are `crates/apps/xvpe-mod-manager`, which owns
+  CLI, UI and orchestration (corrections C2 and C3).
+- The host loads installed adapter packages (MM-D19). There is no composition
+  root: it was withdrawn 2026-12-12 (the XVPE program's S3).
 - **Exit gate (MM-D12):** the composed product passes the host+adapter
   end-to-end suite for every supported game. Before this repository stops
   shipping a binary, its last shipping commit is tagged `manager-last-binary`;
@@ -249,8 +260,8 @@ The split modules follow their family:
 
 ## Phase 4 - adapter conversion and one-time identity migration
 
-Convert game modules into adapter crates implementing the XVPE contract, moving
-their tests/fixtures. Then run the one-time identity migration:
+Convert game modules into adapter packages (MM-D19), moving their
+tests/fixtures. Then run the one-time identity migration:
 
 - migrate manager-owned aggregate identities (package source, save
   revision/root, version snapshot, experiment/specification, environment
@@ -283,7 +294,7 @@ Entry:
 - the byte-stream process session (MM-D11) exists and every `Tool` call site
   uses it, so `Tool` is deleted rather than kept.
 
-Then remove generic code from this repository; keep adapter crates and
+Then remove generic code from this repository; keep adapter packages and
 fixtures. Update Cargo/CI/architecture guards, release packaging and docs. Prove
 default and all-feature tests, clippy, release `--locked` build, host+adapter
 E2E and downgrade (MM-D13).
@@ -296,11 +307,10 @@ Entry:
 - the owner has created the target repositories (MM-D14);
 - MM-D18's dependency guard has held since M3.
 
-Then, for each game and each shared engine or developer, its crates, fixtures
-and golden identities move to their repository. The composition root links each
-by one SHA, with guard (d) of the XVPE program README §5: one SHA per shared
-repository across every game. What this repository holds afterwards, one game or
-nothing, is the owner's choice.
+Then, for each game and each shared engine or developer, its package directory,
+fixtures and golden identities move to their repository. Packages name each
+other by version range, so nothing in them changes. What this repository holds
+afterwards, one game or nothing, is the owner's choice.
 
 ## Test strategy
 
@@ -308,8 +318,13 @@ nothing, is the owner's choice.
   backend-neutral suites modeled on KWB `backend_conformance.rs` and XVPE
   `torn_writes.rs`/launcher double contract.
 - **This repository:** per-game golden fixtures for save locations, versions,
-  placement, archives, semantic editors and compatibility rules; adapter
-  contract conformance through `ErasedGameAdapter`; no generic workflows.
+  placement, archives, semantic editors and compatibility rules; every adapter
+  package passes the host's `adapter check` at the contract version it declares
+  (MM-D19); no generic workflows.
+- **Backward compatibility (MM-D20):** XVPE's suite loads one synthetic package
+  per published contract version and runs the conformance kit through each, so
+  a host change that breaks an older adapter fails in XVPE, not in an adapter
+  repository.
 - **Readme parity:** the mod-readme golden set (the semantic platform's SP30),
   kept outside both repositories, is scored by the heuristic and by XVPE's
   reader, against `.wrap` install roots (Phase 2, item 9).
@@ -322,10 +337,8 @@ nothing, is the owner's choice.
 - **Cross-repo CI:**
   - XVPE's main workspace builds with no private credential, and
     `cargo deny check sources` refuses any git source;
-  - the composition root builds with a pinned adapter SHA, and its guards
-    refuse an unpatched XVPE crate and an adapter tested against a different
-    contract;
-  - this repository builds against its pinned XVPE SHA;
+  - this repository's binary builds against its pinned XVPE SHA while it links
+    XVPE crates (Phases 1 and 2); its adapter packages need no XVPE source;
   - guards reject path edges, mixed SHAs and XVPE names outside the quarantine
     crate.
 
@@ -358,7 +371,10 @@ nothing, is the owner's choice.
    public and XVPE is private, though this plan names a private phase. A public
    repository that depends on private XVPE does not build for anyone else. The
    owner chooses: make this repository (and each per-game repository) private,
-   or publish XVPE first. This blocks Gate 0's dependency edge.
+   or publish XVPE first. This blocks Gate 0's dependency edge. Narrowed
+   2026-12-12 by MM-D19: adapter packages need only the published schema and
+   checker, so the choice remains for this repository's binary during Phases 1
+   and 2, and for where the schema and checker are published.
 
 ## Record
 
@@ -380,3 +396,9 @@ nothing, is the owner's choice.
   - adapters supply reading data as vocabularies and construction layers
     (MM-D17);
   - the visibility blocker (item 8).
+- 2026-12-12, the owner's plugin request (MM-D19, MM-D20):
+  - adapters are versioned packages the host loads, data first;
+  - M3 and M4 make packages, not crates, and no longer wait on Gate 0;
+  - the composition root is withdrawn, and Phase 3 loads packages;
+  - Phase 6 moves package directories;
+  - the test strategy gains the backward-compatibility suite.

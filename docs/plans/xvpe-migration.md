@@ -28,9 +28,10 @@ approval" after it was approved).
   plan's MM-D18 and Phase 6).
 
 This is a repository split, not a four-crate rename. The product host is an
-XVPE application; this repository becomes an adapter library. The product's
-composition root, which links the adapters, is its own Cargo workspace in XVPE
-outside XVPE's main workspace, so no XVPE build needs this private repository.
+XVPE application; this repository becomes a source of adapter packages. Since
+2026-12-12 the host loads adapters as versioned packages rather than linking
+them (MM-D19, MM-D20 in the XVPE program README), so no XVPE build needs this
+repository, and an adapter needs no XVPE source.
 See `docs/plans/xvpe-boundary-inventory.md` for the module classification.
 
 ## Decision history
@@ -63,3 +64,8 @@ See `docs/plans/xvpe-boundary-inventory.md` for the module classification.
   Rockstar's games or one engine. XVPE holds what the platform uses and
   infrastructure the adapter repositories share. Applied as MM-D14 to MM-D17
   (XVPE program README) and MM-D18 (the plan).
+- **2026-12-12:** the owner asked for adapters to be plugins, updated only for
+  a major API change, with backward compatibility even then. Applied as MM-D19
+  (versioned packages the host loads, data first, code only as a sandboxed
+  module) and MM-D20 (minor releases only add; the previous major keeps
+  loading). The composition root is withdrawn.
