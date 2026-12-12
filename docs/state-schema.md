@@ -4,6 +4,10 @@ Every install keeps its manager state under `<game-root>/.sa-mod-manager`. The
 game root is the instance boundary, so two installs never share state. All
 control files are written through `write_text_atomic` (temp file, fsync, atomic
 replace), so a crash leaves the old file or the new one, never a truncated one.
+Profiles and mod configs record their mod configs and library sources as
+absolute paths into the state folder; a stored record reads such a path as the
+same place under the state folder it lives in now, so a game folder that was
+moved or copied keeps using its own mods.
 
 ## State layout
 

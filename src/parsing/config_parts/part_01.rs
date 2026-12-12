@@ -48,10 +48,23 @@ pub(crate) fn read_profile_json(path: &Path) -> Result<ProfileJson, AppError>
     let game_root = game_root_override
         .clone()
         .unwrap_or_else(|| game_root_from_profile_path(path));
+    // A stored profile names its mods' configs inside the state folder it
+    // lives in, as that folder was: after the game folder moved, the same
+    // configs are under the folder it lives in now.
+    let own_state = is_stored_profile_path(path)
+        .then(|| path.parent().and_then(Path::parent))
+        .flatten();
     let mods = raw
         .mods
         .into_iter()
         .map(|entry| profile_mod_entry_from_json(entry, &game_root))
+        .map(|mut entry| {
+            if let Some(state_root) = own_state
+            {
+                entry.config = crate::reporting::rehome_state_path(&entry.config, state_root);
+            }
+            return entry;
+        })
         .collect();
     let launch_args = raw.launch_args.unwrap_or_default();
     let launch_env = raw.launch_env.unwrap_or_default();
@@ -169,6 +182,20 @@ fn profile_mod_entry_from_json(entry: ProfileModEntryFile, game_root: &Path) -> 
     };
 }
 
+/// The state folder of a config stored at `<state>/mods/<id>/mod.json`.
+fn stored_mod_config_state(path: &Path) -> Option<&Path>
+{
+    let mods = path.parent()?.parent()?;
+    let state = mods.parent()?;
+    let in_mods = mods
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("mods"));
+    let in_state = state
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case(".sa-mod-manager"));
+    return (in_mods && in_state).then_some(state);
+}
+
 fn default_mod_config_path(game_root: &Path, id: &str) -> PathBuf
 {
     let state_root = state_directory(game_root);
@@ -203,7 +230,16 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
     let package = raw.package.ok_or_else(|| {
         AppError::Usage(format!("mod config missing package: {}", path.display()))
     })?;
-    let source_root = raw.source_root;
+    let mut source_root = raw.source_root;
+    // A stored config's library source (and a package kept in the state
+    // folder) were recorded into the state folder as it was: after the game
+    // folder moved they are under the state folder the config lives in now.
+    let mut package = package;
+    if let Some(state_root) = stored_mod_config_state(path)
+    {
+        source_root = source_root.map(|source| crate::reporting::rehome_state_path(&source, state_root));
+        package = crate::reporting::rehome_state_path(&package, state_root);
+    }
     let enabled = raw.enabled.unwrap_or(true);
     let install_roots = raw
         .install_roots

@@ -1432,3 +1432,42 @@ fn a_run_prepared_with_a_relative_game_folder_cleans_up_from_anywhere()
     assert!(!deployed.exists(), "the run is cleaned up from another folder");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_game_folder_moved_with_its_mods_still_runs_them()
+{
+    // Profiles name their mods' configs, and configs their library sources, by
+    // absolute paths into the state folder as it was. Once the game folder
+    // moved (Steam's "move install folder", a new drive, a rename) every one
+    // named the old place: each profile's run refused ("has no readable
+    // mod.json") and every imported mod's source read as missing, though all
+    // of it had moved along inside the game folder.
+    let root = temp_root("moved-game");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("moving-mod.zip");
+    write_zip(&package, &[("CLEO/moving.cs", b"script")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+    let config = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("moving-mod")
+        .join("mod.json");
+    run(&root, &["profile-add", "moving", &config.display().to_string(), "--game", &game]);
+
+    let moved = root.with_file_name(format!(
+        "{}-moved",
+        root.file_name().and_then(|name| name.to_str()).expect("fixture name")
+    ));
+    fs::rename(&root, &moved).expect("move the game folder");
+    let game = moved.display().to_string();
+    run(&moved, &["prepare-run", "moving", "--game", &game]);
+
+    let deployed = moved.join("CLEO").join("moving.cs");
+    assert_eq!(fs::read(&deployed).expect("the mod is deployed in the moved game"), b"script");
+    let journal = latest_journal(&moved);
+    run(&moved, &["cleanup-run", &journal.display().to_string(), "--game", &game]);
+    assert!(!deployed.exists(), "the run is cleaned up");
+    fs::remove_dir_all(&moved).expect("remove fixture");
+}

@@ -4,9 +4,45 @@
 #[cfg(test)]
 const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
 
+/// The manager's state folder inside every game folder it manages.
+const STATE_FOLDER_NAME: &str = ".sa-mod-manager";
+
 pub(crate) fn state_directory(game_root: &Path) -> PathBuf
 {
-    return game_root.join(".sa-mod-manager");
+    return game_root.join(STATE_FOLDER_NAME);
+}
+
+/// A path recorded into a game's state folder, as the same place in
+/// `state_root`: the state folder of the record that names it. Records hold
+/// absolute paths into the state folder as it was when they were written; once
+/// the game folder moves (or is copied) they name the old place, gone or
+/// another copy's state. The same place under the record's own state folder is
+/// the one meant whenever it exists. Any other path is returned unchanged.
+pub(crate) fn rehome_state_path(recorded: &Path, state_root: &Path) -> PathBuf
+{
+    let components: Vec<std::path::Component<'_>> = recorded.components().collect();
+    let Some(marker) = components
+        .iter()
+        .rposition(|component| component.as_os_str().eq_ignore_ascii_case(STATE_FOLDER_NAME))
+    else
+    {
+        return recorded.to_path_buf();
+    };
+    let recorded_state: PathBuf = components[..=marker].iter().collect();
+    let folder_key = |path: &Path| {
+        return path
+            .to_string_lossy()
+            .replace('\\', "/")
+            .trim_end_matches('/')
+            .to_lowercase();
+    };
+    if folder_key(&recorded_state) == folder_key(state_root)
+    {
+        return recorded.to_path_buf();
+    }
+    let inside: PathBuf = components[marker + 1..].iter().collect();
+    let rehomed = state_root.join(inside);
+    return if rehomed.exists() { rehomed } else { recorded.to_path_buf() };
 }
 
 /// Whether `path` lies in the manager's own state folder under `game_root`,
@@ -180,6 +216,39 @@ mod tests
     /// Fixture values: the control file under judgment is what these name.
     const SMALL_CAP: u64 = 5;
     const READ_CAP: u64 = 64;
+
+    #[test]
+    fn a_recorded_state_path_follows_the_state_folder_of_its_record()
+    {
+        // A moved game's records name the old state folder (gone); a copied
+        // game's name the original's (still there). Either way the same place
+        // under the record's own state folder is the one meant.
+        let base = env::temp_dir().join(format!(
+            "sa-mod-manager-rehome-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let original = base.join("original").join(".sa-mod-manager");
+        let copy = base.join("copy").join(".sa-mod-manager");
+        let source = |state: &Path| state.join("library").join("m").join("source");
+        fs::create_dir_all(source(&original)).expect("the original's library");
+        fs::create_dir_all(source(&copy)).expect("the copy's library");
+
+        assert_eq!(rehome_state_path(&source(&original), &copy), source(&copy), "a copy reads its own library");
+        assert_eq!(rehome_state_path(&source(&copy), &copy), source(&copy), "its own path is kept");
+        let moved_away = base
+            .join("moved away")
+            .join(".sa-mod-manager")
+            .join("library")
+            .join("m")
+            .join("source");
+        assert_eq!(rehome_state_path(&moved_away, &copy), source(&copy), "a moved game reads where it is now");
+        let unmatched = original.join("library").join("other").join("source");
+        assert_eq!(rehome_state_path(&unmatched, &copy), unmatched, "nothing to follow to: kept as recorded");
+        let outside = base.join("dev").join("mod");
+        assert_eq!(rehome_state_path(&outside, &copy), outside, "a path outside any state folder is kept");
+        fs::remove_dir_all(&base).expect("remove the fixture");
+    }
 
     #[test]
     fn read_capped_accepts_up_to_the_limit_and_refuses_beyond_it()
