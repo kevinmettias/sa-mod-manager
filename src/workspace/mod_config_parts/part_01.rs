@@ -397,6 +397,16 @@ fn merge_mod_config(
     let old_generated = root_map(old.get("generated_roots"));
     let planner_roots = planner_root_per_source(&old_roots, &old_generated);
     let mut consumed: BTreeSet<usize> = BTreeSet::new();
+    let fresh_sources: BTreeSet<String> = merged
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
+        .map(|roots| {
+            roots
+                .iter()
+                .map(|root| root_source_key(root_text(root, "source")))
+                .collect()
+        })
+        .unwrap_or_default();
     if let Some(roots) = merged
         .get_mut("install_roots")
         .and_then(serde_json::Value::as_array_mut)
@@ -418,6 +428,29 @@ fn merge_mod_config(
             // made for it still apply.
             let source_key = root_source_key(&source);
             let Some(&old_index) = planner_roots.get(&source_key) else {
+                // A part of a previous root the planner now splits (`models`
+                // out of the package root) keeps the user's choice for that
+                // root: switched off, its parts stay off.
+                let whole = enclosing_split_root(SplitRootLookup {
+                    old_roots: &old_roots,
+                    snapshot: &old_generated,
+                    planner_roots: &planner_roots,
+                    fresh_sources: &fresh_sources,
+                    part: &source_key,
+                });
+                if let Some(whole) = whole
+                {
+                    let mut context = RootMergeContext {
+                        source: &source,
+                        planner_snapshot: None,
+                        refresh_roots: false,
+                        notes: &mut notes,
+                    };
+                    for field in ["enabled", "optional"]
+                    {
+                        merge_root_field(object, whole, field, &mut context);
+                    }
+                }
                 continue;
             };
             consumed.insert(old_index);
@@ -496,6 +529,36 @@ fn planner_root_per_source(
         }
     }
     return chosen;
+}
+
+/// Where to look for the previous root a fresh root is a part of.
+struct SplitRootLookup<'a>
+{
+    old_roots: &'a [&'a serde_json::Value],
+    snapshot: &'a BTreeMap<String, &'a serde_json::Value>,
+    planner_roots: &'a BTreeMap<String, usize>,
+    fresh_sources: &'a BTreeSet<String>,
+    /// The fresh root's source key.
+    part: &'a str,
+}
+
+/// The nearest previous planner root that encloses a fresh root's source and
+/// that the fresh plan no longer has: the fresh root is one of its parts.
+fn enclosing_split_root<'a>(lookup: SplitRootLookup<'a>) -> Option<&'a serde_json::Value>
+{
+    let whole_package = |key: &str| key.is_empty() || key == ".";
+    return lookup
+        .planner_roots
+        .iter()
+        .filter(|(key, _)| {
+            let encloses = whole_package(key) || lookup.part.starts_with(&format!("{key}/"));
+            return encloses
+                && !whole_package(lookup.part)
+                && lookup.snapshot.contains_key(*key)
+                && !lookup.fresh_sources.contains(*key);
+        })
+        .max_by_key(|(key, _)| if whole_package(key) { 0 } else { key.len() })
+        .map(|(_, &index)| lookup.old_roots[index]);
 }
 
 /// Whether a previous root is the planner's: one it generated as written, or

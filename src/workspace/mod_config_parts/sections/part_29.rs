@@ -130,3 +130,52 @@
         assert_eq!(roots[0]["source"], serde_json::json!("Cleo"), "the source is spelled as the package has it");
         assert_eq!(roots[0]["enabled"], serde_json::json!(false), "the user's choice carries over");
     }
+
+    #[test]
+    fn a_root_split_into_parts_keeps_the_users_choice_for_it()
+    {
+        // A whole-package ModLoader root (`.`) that enclosed a separately
+        // routed folder is now planned as its parts (`models`). The user had
+        // switched the package root off; its parts matched no previous root,
+        // so a re-import switched that content back on.
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "install_roots": [
+                {"source": ".", "target": "modloader/mod", "kind": "modloader",
+                 "enabled": false, "optional": false},
+                {"source": "CLEO", "target": "CLEO", "kind": "cleo",
+                 "enabled": true, "optional": false}
+            ],
+            "generated_roots": [
+                {"source": ".", "target": "modloader/mod", "kind": "modloader"},
+                {"source": "CLEO", "target": "CLEO", "kind": "cleo"}
+            ]
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "install_roots": [
+                {"source": "models", "target": "modloader/mod/models", "kind": "modloader",
+                 "enabled": true, "optional": false},
+                {"source": "CLEO", "target": "CLEO", "kind": "cleo",
+                 "enabled": true, "optional": false}
+            ],
+            "generated_roots": [
+                {"source": "models", "target": "modloader/mod/models", "kind": "modloader"},
+                {"source": "CLEO", "target": "CLEO", "kind": "cleo"}
+            ]
+        });
+        let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
+        let roots = merged["install_roots"].as_array().fixture("roots");
+        let models = roots
+            .iter()
+            .find(|root| root["source"] == serde_json::json!("models"))
+            .fixture("the models part");
+        assert_eq!(models["enabled"], serde_json::json!(false), "the part stays switched off");
+        let cleo = roots
+            .iter()
+            .find(|root| root["source"] == serde_json::json!("CLEO"))
+            .fixture("the CLEO root");
+        assert_eq!(cleo["enabled"], serde_json::json!(true), "a root of its own keeps its own choice");
+    }
