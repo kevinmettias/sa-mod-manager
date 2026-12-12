@@ -1,0 +1,54 @@
+
+    #[test]
+    fn a_root_target_outside_the_game_folder_is_refused_when_set()
+    {
+        // A profile's root target was stored as typed. One that leaves the
+        // game folder (`../outside`, a drive) was saved, then every run of the
+        // profile failed part-way through copying it, while the conflict
+        // views silently dropped the root. Like a patch target, it is checked
+        // with the run's own rule when it is set.
+        let root = test_root("profile_root_target_unsafe");
+        ensure_state(&root).fixture("create state");
+        let config = state_directory(&root).join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config.parent().fixture("parent")).fixture("create fixture");
+        let text = serde_json::json!({
+            "version": 1,
+            "id": "m",
+            "package": root.join("m.zip").display().to_string(),
+            "enabled": true,
+            "install_roots": [{"source": "CLEO", "target": "cleo", "kind": "cleo", "enabled": true}]
+        });
+        fs::write(&config, text.to_string()).fixture("write fixture");
+        let profile = ProfileJson {
+            name: "default".to_string(),
+            mods: vec![ProfileModEntry {
+                id: "m".to_string(),
+                enabled: true,
+                load_order: SAMPLE_LOAD_ORDER,
+                config: config.clone(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).fixture("write profile");
+        let selector = || ProfileRootSelector {
+            profile_name: "default",
+            mod_id: "m",
+            source: "CLEO",
+        };
+
+        for unsafe_target in ["../outside", "C:/outside"]
+        {
+            assert!(
+                set_profile_root_target(&root, selector(), unsafe_target).is_err(),
+                "{unsafe_target} is refused"
+            );
+        }
+        let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods[0].clone();
+        assert!(entry.root_overrides.is_empty(), "nothing was stored: {:?}", entry.root_overrides);
+
+        set_profile_root_target(&root, selector(), r"modloader\cleo").fixture("a target in the game folder");
+        let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods[0].clone();
+        assert_eq!(entry.root_overrides["CLEO"].target.as_deref(), Some("modloader/cleo"));
+        remove_test_profile(&root);
+    }
