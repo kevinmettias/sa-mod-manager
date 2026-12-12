@@ -334,12 +334,14 @@ pub(crate) fn export_profile_order(
     let mo2 = format == ExternalOrderFormat::Mo2;
     let profile = load_profile_for_edit(game_root, profile_name)?;
     // A higher `load_order` loads later and wins; MO2 lists the winner first.
+    // A run applies tied mods in id order, so the later id wins the tie: this
+    // is the run's order reversed, tie-break included.
     let mut entries: Vec<&ProfileModEntry> = profile.mods.iter().collect();
     entries.sort_by(|left, right| {
         right
             .load_order
             .cmp(&left.load_order)
-            .then_with(|| left.id.cmp(&right.id))
+            .then_with(|| right.id.cmp(&left.id))
     });
     let enabled = entries.iter().filter(|entry| entry.enabled).count();
     let disabled = entries.len() - enabled;

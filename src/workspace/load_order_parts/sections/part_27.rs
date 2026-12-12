@@ -50,3 +50,41 @@
         );
         fs::remove_dir_all(&game_root).expect("remove fixture");
     }
+
+    #[test]
+    fn an_exported_order_breaks_ties_the_way_a_run_does()
+    {
+        // Two mods at the same load_order (a missing load_order reads as 100,
+        // as the first mod added is) deploy by id, so the later id wins. The
+        // export broke the tie the other way, so MO2 gave the other mod the
+        // priority and the order did not come back unchanged.
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-order-export-tie-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&game_root).expect("create fixture state");
+        let tied = SAMPLE_TWO;
+        let profile = ProfileJson {
+            name: "tie".to_string(),
+            mods: vec![
+                export_entry("a", ProfileModActivation::Enabled, tied),
+                export_entry("b", ProfileModActivation::Enabled, tied),
+            ],
+            ..Default::default()
+        };
+        write_profile_json(&game_root, &profile).expect("write fixture profile");
+
+        let mo2_path = game_root.join("modlist.txt");
+        export_profile_order(&game_root, "tie", &mo2_path, ExternalOrderFormat::Mo2).expect("export MO2 list");
+        assert_eq!(
+            fs::read_to_string(&mo2_path).expect("read MO2 list"),
+            "+b\r\n+a",
+            "the mod a run lets win is MO2's top priority"
+        );
+        let plugins_path = game_root.join("plugins.txt");
+        export_profile_order(&game_root, "tie", &plugins_path, ExternalOrderFormat::Plain)
+            .expect("export plugin list");
+        assert_eq!(fs::read_to_string(&plugins_path).expect("read plugin list"), "*a\r\n*b");
+        fs::remove_dir_all(&game_root).expect("remove fixture");
+    }
