@@ -63,8 +63,10 @@ pub(crate) fn loader_proxy_file_names() -> &'static [&'static str]
     ];
 }
 
-/// Game executables that a package must never overwrite through an ordinary
-/// copy: replacing one is a bootstrap action, not mod content.
+/// Game executables and the launchers the manager starts them through, which
+/// a package must never overwrite through an ordinary copy: replacing one is
+/// a bootstrap action, not mod content. Every executable a game adapter
+/// recognises belongs here.
 pub(crate) fn game_executable_names() -> &'static [&'static str]
 {
     return &[
@@ -72,11 +74,15 @@ pub(crate) fn game_executable_names() -> &'static [&'static str]
         "gta-sa.exe",
         "gtaiv.exe",
         "eflc.exe",
+        "playgtaiv.exe",
         "gta5.exe",
         "gta5_enhanced.exe",
+        "playgtav.exe",
         "sr2_pc.exe",
         "sr3_pc.exe",
         "saintsrowthethird.exe",
+        "saintsrowthethird_dx11.exe",
+        "srttr.exe",
     ];
 }
 

@@ -132,6 +132,32 @@ mod tests
     }
 
     #[test]
+    fn every_supported_game_executable_and_launcher_is_left_alone()
+    {
+        // The guard that keeps a game's executable from being replaced named
+        // San Andreas, GTA IV/V and older Saints Row binaries, but not the
+        // Remastered or DX11 Saints Row executables or the GTA IV/V
+        // launchers the manager itself launches, so a package carrying one
+        // installed it over the game's own.
+        let BootstrapFixture { root, source } = fixture("executables");
+        for name in ["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"]
+        {
+            fs::write(root.join(name), b"game").fixture("write game file");
+            fs::write(source.join(name), b"mod").fixture("write fixture");
+        }
+        fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
+
+        let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
+
+        assert_eq!(install.skipped.len(), 4, "{:?}", install.skipped);
+        for name in ["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"]
+        {
+            assert_eq!(fs::read(root.join(name)).fixture("read"), b"game", "{name} is untouched");
+        }
+        remove_fixture_tree(&root);
+    }
+
+    #[test]
     fn an_uninstall_never_acts_on_another_game_folder()
     {
         // The record stores absolute paths and lives in the game folder's
