@@ -604,6 +604,83 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
+    /// Two finished runs stacked in the game folder: the later one replaced the
+    /// earlier one's script, and both wait in the pending-run list.
+    fn stacked_finished_runs(name: &str) -> (PathBuf, PathBuf)
+    {
+        let root = test_root(name);
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).fixture("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
+        let package = root.join("Pack");
+        let script = package.join("CLEO").join("pack.cs");
+        fs::create_dir_all(script.parent().fixture("CLEO")).fixture("create CLEO");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let import = || {
+            crate::workspace::import_package_with_options(
+                &package,
+                &options,
+                crate::workspace::OptionSelection::DeclaredOnly,
+                crate::workspace::RootRefresh::Keep,
+            )
+            .fixture("import");
+        };
+        fs::write(&script, b"one").fixture("version one");
+        import();
+        let config = state_directory(&game_root).join("mods").join(package_id(&package)).join("mod.json");
+        crate::workspace::add_mod_to_profile_json(&game_root, "default", &config).fixture("add to profile");
+        let first = crate::planning::prepare_run(&game_root, "default", crate::planning::PrepareRunOptions::default())
+            .fixture("the first run");
+        // Journals are named by the second they start in; the later run's
+        // name then sorts after the earlier one's.
+        std::thread::sleep(Duration::from_millis(1100));
+        fs::write(&script, b"two").fixture("version two");
+        import();
+        let second = crate::planning::prepare_run(&game_root, "default", crate::planning::PrepareRunOptions::default())
+            .fixture("the second run, stacked on the first");
+        let deployed = game_root.join("CLEO").join("pack.cs");
+        assert_eq!(fs::read_to_string(&deployed).fixture("deployed"), "two");
+        for journal in [&first.journal, &second.journal]
+        {
+            remember_pending_run(&game_root, Path::new(journal), Some(u32::MAX)).fixture("remember the run");
+        }
+        return (root, deployed);
+    }
+
+    #[test]
+    fn stacked_finished_runs_are_cleaned_up_newest_first()
+    {
+        // Finished runs were cleaned up in journal-name order, the oldest
+        // first. The earlier run's script had been replaced by the later run,
+        // so its cleanup refused, the loop stopped, and the game folder stayed
+        // modded on every pass.
+        for bulk in [false, true]
+        {
+            let (root, deployed) = stacked_finished_runs(if bulk { "ui_stacked_bulk" } else { "ui_stacked_auto" });
+            let game_root = root.join("game");
+            let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
+
+            if bulk
+            {
+                ui.cleanup_stale_pending_runs();
+            }
+            else
+            {
+                ui.cleanup_finished_pending_runs();
+            }
+
+            assert!(!deployed.exists(), "both runs are undone: {}", ui.status);
+            assert!(load_pending_run_records(&game_root).fixture("records").is_empty(), "{}", ui.status);
+            remove_directory_if_exists(&root).fixture("remove fixture");
+        }
+    }
+
     fn test_preferences() -> crate::ui::preferences::UiPreferences
     {
         return crate::ui::preferences::UiPreferences::default();

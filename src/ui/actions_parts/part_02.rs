@@ -390,25 +390,20 @@ impl SanAndreasModUi
 {
     pub(super) fn cleanup_stale_pending_runs(&mut self)
     {
-        self.refresh_pending_runs();
-        let stale_runs = self
-            .pending_runs
-            .iter()
-            .filter(|record| record.status == PendingRunStatus::Stale)
-            .cloned()
-            .collect::<Vec<_>>();
+        let stale_runs = self.stale_runs_newest_first();
         if stale_runs.is_empty()
         {
             self.status = "no finished runs need cleanup".to_string();
             return;
         }
 
-        let game_root = self.game_root();
         let mut cleaned = 0;
         let mut first_error = None;
         for record in stale_runs
         {
-            let result = cleanup_journal_for_game_root(&game_root, &record.journal);
+            // Through the run lock, as the automatic cleanup does: a run another
+            // process is preparing must not be rolled back under it.
+            let result = self.cleanup_journal(&record.journal);
             match result
             {
                 Ok(()) => cleaned += 1,

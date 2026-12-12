@@ -237,15 +237,37 @@ impl SanAndreasModUi
         return Ok(());
     }
 
-    fn cleanup_finished_pending_runs(&mut self)
+    /// Finished runs in the order a cleanup must undo them: the newest first.
+    /// A run stacked on another can replace the earlier one's files, and the
+    /// earlier one's rollback refuses a file changed after it, so undoing them
+    /// oldest first (journal-name order) stopped at the first and left the
+    /// game folder modded on every pass. Journals are created when their run
+    /// starts, so their creation time orders them.
+    fn stale_runs_newest_first(&mut self) -> Vec<PendingRunRecord>
     {
         self.refresh_pending_runs();
-        let stale_runs = self
+        let mut stale_runs = self
             .pending_runs
             .iter()
             .filter(|record| record.status == PendingRunStatus::Stale)
             .cloned()
             .collect::<Vec<_>>();
+        let started = |journal: &Path| {
+            return fs::metadata(journal)
+                .and_then(|metadata| metadata.created().or_else(|_| metadata.modified()))
+                .ok();
+        };
+        stale_runs.sort_by(|left, right| {
+            return started(&right.journal)
+                .cmp(&started(&left.journal))
+                .then_with(|| right.journal.cmp(&left.journal));
+        });
+        return stale_runs;
+    }
+
+    fn cleanup_finished_pending_runs(&mut self)
+    {
+        let stale_runs = self.stale_runs_newest_first();
         if stale_runs.is_empty()
         {
             return;
