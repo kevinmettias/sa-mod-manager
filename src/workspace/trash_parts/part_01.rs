@@ -312,9 +312,6 @@ fn preflight_trash_restore(
 ) -> Result<(), AppError>
 {
     let force = force.is_forced();
-    let root = game_root
-        .canonicalize()
-        .with_context(|| format!("resolve game root {}", game_root.display()))?;
     for entry in &manifest.entries
     {
         let relative = Path::new(&entry.trashed);
@@ -342,17 +339,10 @@ fn preflight_trash_restore(
             }
         }
         let destination = PathBuf::from(&entry.original);
-        let resolved = destination
-            .canonicalize()
-            .or_else(|_| {
-                destination
-                    .parent()
-                    .map(Path::to_path_buf)
-                    .unwrap_or_else(|| PathBuf::from("."))
-                    .canonicalize()
-            })
-            .unwrap_or_else(|_| destination.clone());
-        if !resolved.starts_with(&root)
+        // Resolved through its nearest existing folder: the entry, and even
+        // the folder that held it, can be gone since it was trashed (a mod
+        // removed after gc trashed its leftovers).
+        if crate::parsing::ensure_destination_allowed(game_root, &destination).is_err()
         {
             return Err(AppError::Usage(format!(
                 "trash manifest destination escapes the game root: {}",

@@ -108,6 +108,40 @@ mod tests
     }
 
     #[test]
+    fn restore_recreates_a_folder_that_is_gone_since()
+    {
+        // gc trashes a mod's leftover `.replaced-source-*`; removing the mod
+        // later takes its whole library folder. Restoring the gc batch then
+        // found neither the entry nor its folder, compared the raw path with
+        // the resolved game root (`\\?\` on Windows), and refused the
+        // restore as escaping the game root.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-gone-parent-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let library = root.join(".sa-mod-manager").join("library").join("foo");
+        let leftover = library.join(".replaced-source-foo-1");
+        fs::create_dir_all(&leftover).fixture("create fixture");
+        fs::write(leftover.join("file.bin"), b"data").fixture("write fixture");
+        let batch = move_paths_to_trash(&root, "gc", std::slice::from_ref(&leftover))
+            .fixture("trash move")
+            .fixture("a batch exists");
+        fs::remove_dir_all(&library).fixture("the mod's library folder goes");
+
+        let restored = restore_trash(
+            &root,
+            batch.file_name().and_then(OsStr::to_str).fixture("batch name"),
+            ForceMode::Unforced,
+        )
+        .fixture("restore into a folder that is gone");
+
+        assert_eq!(restored, 1);
+        assert!(leftover.join("file.bin").is_file());
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn restore_refuses_a_path_that_escapes_the_batch_or_root()
     {
         let root = env::temp_dir().join(format!(
