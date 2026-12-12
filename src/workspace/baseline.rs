@@ -46,6 +46,7 @@ impl BaselineDiff
 pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppError>
 {
     ensure_state(game_root)?;
+    ensure_no_mods_in_place(game_root)?;
     before_game_state_write(game_root, "baseline", StateWriteKind::Destructive)?;
     let mut files = Vec::new();
     for path in baseline_paths(game_root)?
@@ -85,6 +86,33 @@ pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppE
         log_warn!("could not persist the hash cache: {err}");
     }
     return Ok((path, document.files.len()));
+}
+
+/// A baseline records what is on disk as vanilla. A run not cleaned up yet, or
+/// an install interrupted half way, has mod files there, so recording them
+/// would make the modded files the reference a clean diff is judged by.
+fn ensure_no_mods_in_place(game_root: &Path) -> Result<(), AppError>
+{
+    let journals = state_directory(game_root).join("journals");
+    let applied: Vec<String> = super::gc::runs_still_applied(game_root)
+        .into_iter()
+        .filter(|txid| journals.join(format!("{txid}.journal")).is_file())
+        .collect();
+    if !applied.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before taking a baseline",
+            applied.join(", ")
+        )));
+    }
+    if let Some(interrupted) = crate::planning::interrupted_install(game_root)?
+    {
+        return Err(AppError::Usage(format!(
+            "a permanent install ({}) was interrupted; run `recover` before taking a baseline",
+            interrupted.txid
+        )));
+    }
+    return Ok(());
 }
 
 /// Tracked vanilla files: executable, core data/config, IMG archives and GXT
@@ -227,6 +255,36 @@ mod tests
         fs::remove_file(root.join("gta_sa.exe")).fixture("remove fixture");
         let diff = diff_baseline(&root).fixture("diff").fixture("baseline");
         assert_eq!(diff.missing, vec!["gta_sa.exe".to_string()]);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_baseline_is_not_taken_while_a_run_is_still_applied()
+    {
+        // A baseline records the files on disk as vanilla, and a clean diff
+        // against it is what lets a profile count as verified clean. Taken
+        // while a prepared run's files were still in the game folder, it
+        // recorded the modded files as vanilla.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-baseline-applied-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("data")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        fs::write(root.join("data").join("handling.cfg"), b"modded by the run").fixture("write fixture");
+        let journals = state_directory(&root).join("journals");
+        fs::create_dir_all(&journals).fixture("create fixture");
+        let journal = journals.join("run-default-1.journal");
+        fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
+        crate::planning::record_deploy_event(&root, "prepared", "default", &journal).fixture("record prepare");
+
+        let refused = create_baseline(&root);
+
+        assert!(refused.is_err(), "no baseline over an applied run");
+        assert!(diff_baseline(&root).fixture("diff").is_none(), "nothing was recorded");
+        crate::planning::record_deploy_event(&root, "rolled-back", "", &journal).fixture("record cleanup");
+        create_baseline(&root).fixture("a baseline once the run is cleaned up");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

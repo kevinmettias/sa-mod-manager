@@ -290,7 +290,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
 /// a run prepared from the command line, or one whose cleanup failed, has
 /// none. Paired by transaction id, the journal's file name, which does not
 /// depend on how the journal path was typed.
-fn runs_still_applied(game_root: &Path) -> BTreeSet<String>
+pub(crate) fn runs_still_applied(game_root: &Path) -> BTreeSet<String>
 {
     let mut last_event: BTreeMap<String, String> = BTreeMap::new();
     for event in crate::planning::read_deploy_history(game_root)
