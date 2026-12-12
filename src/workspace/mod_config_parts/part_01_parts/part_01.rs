@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// Duplicate-detection ignores text shorter than this.
 const MIN_DEDUP_TEXT_CHARS: usize = 4;
