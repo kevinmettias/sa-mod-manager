@@ -48,6 +48,34 @@ mod tests
     const SAMPLE_THREE: usize = 3;
 
     #[test]
+    fn a_file_bound_for_the_managers_own_state_is_never_previewed_as_a_copy()
+    {
+        // The run never writes into `.sa-mod-manager`; the preview and a VFS
+        // mount judge each file by the same decision, so they must not either.
+        let skip: Vec<String> = Vec::new();
+        let policy = crate::planning::CopyPolicy {
+            skip: &skip,
+            winners: None,
+            winner_provides: None,
+            mod_id: "m",
+        };
+        let game_root = Path::new(r"C:\Games\SA");
+        let source = Path::new(r"C:\Library\m\source");
+        let check = RunFileCheck {
+            policy: &policy,
+            game_root,
+            source,
+            target_relative: Path::new("."),
+            single_file: false,
+            include_runtime: true,
+        };
+        let (decision, _) = run_file_decision(&check, &source.join(".SA-Mod-Manager").join("active-profile"));
+        assert_eq!(decision, RunFileDecision::ManagerState);
+        let (ordinary, _) = run_file_decision(&check, &source.join("scripts").join("mod.asi"));
+        assert_eq!(ordinary, RunFileDecision::Copy);
+    }
+
+    #[test]
     fn identity_roots_are_reported_as_already_present()
     {
         let root = env::temp_dir().join(format!(

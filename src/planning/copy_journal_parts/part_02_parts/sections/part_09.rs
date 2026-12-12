@@ -17,9 +17,9 @@
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
         assert!(matches!(
-            protected_file_kind(Path::new("saves/SGTA400"), &root),
+            protected_file_kind(Path::new("saves/SGTA400"), &root.join("saves").join("SGTA400"), &root),
             Some(ProtectedFileKind::SaveData)
         ));
-        assert!(protected_file_kind(Path::new("plugins/thing.asi"), &root).is_none());
+        assert!(protected_file_kind(Path::new("plugins/thing.asi"), &root.join("plugins").join("thing.asi"), &root).is_none());
         fs::remove_dir_all(&root).expect("remove fixture");
     }

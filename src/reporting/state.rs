@@ -9,6 +9,24 @@ pub(crate) fn state_directory(game_root: &Path) -> PathBuf
     return game_root.join(".sa-mod-manager");
 }
 
+/// Whether `path` lies in the manager's own state folder under `game_root`,
+/// spelled in any case. Nothing a mod provides is ever written there: it holds
+/// the profiles, journals and backups a run and its cleanup depend on.
+pub(crate) fn is_in_state_directory(path: &Path, game_root: &Path) -> bool
+{
+    let Ok(relative) = path.strip_prefix(game_root) else {
+        return false;
+    };
+    let state = state_directory(game_root);
+    let Some(name) = state.file_name() else {
+        return false;
+    };
+    return relative
+        .components()
+        .next()
+        .is_some_and(|component| component.as_os_str().eq_ignore_ascii_case(name));
+}
+
 /// Generous upper bound for a single manager-written control file (a profile,
 /// mod, or import manifest — all small JSON). Anything larger is corrupt or
 /// hostile and is refused before it is parsed.

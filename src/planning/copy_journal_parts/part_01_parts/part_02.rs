@@ -143,7 +143,7 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
     // `prepare_destination_dirs` before this loop, so the containment check and
     // directory creation are intentionally not repeated per file here.
     let dest = context.target_root.join(&relative_path);
-    if let Some(kind) = protected_file_kind(file, context.game_root)
+    if let Some(kind) = protected_file_kind(file, &dest, context.game_root)
     {
         let relative = relative_path.to_string_lossy().replace('\\', "/");
         let mut journal = context

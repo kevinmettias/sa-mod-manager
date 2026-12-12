@@ -238,6 +238,7 @@ action it describes. Prefixes the readers understand:
 | `patch_missing=<target>` | The patch target was absent after copying; reported, skipped. |
 | `blocked_bootstrap=<relative>\|<dest>` | A runtime-layer file (loader/proxy DLL or game exe) was refused by a copy. |
 | `blocked_save=<relative>\|<dest>` | Game save/profile data was refused by a copy. |
+| `blocked_state=<relative>\|<dest>` | A file that would land in the manager's own `.sa-mod-manager` folder was refused by a copy. |
 | `blocked_review=<id>\|<shape>` | Skipped because the package still needs review. |
 | `preflight_override=<reason>` | A `--force` run recorded its overridden blocker. |
 | `rolled_back=<unix>` | Appended once the rollback has restored the folder; a later rollback of this journal does nothing. |

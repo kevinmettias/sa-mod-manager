@@ -104,6 +104,10 @@ pub(crate) struct RunPlanFileCounts
     /// Save-data files a run never copies; they belong in the user's save folder.
     #[serde(rename = "save_files")]
     pub(crate) save: usize,
+    /// Files that would land in the manager's own state folder; a run never
+    /// writes them.
+    #[serde(rename = "manager_state_files")]
+    pub(crate) manager_state: usize,
     /// Files held back because their package still needs review.
     #[serde(rename = "review_blocked_files")]
     pub(crate) review_blocked: usize,
@@ -351,6 +355,7 @@ fn collect_run_plan_with_options(
                         RunFileDecision::Copy => return true,
                         RunFileDecision::Runtime => plan.files.runtime += 1,
                         RunFileDecision::Save => plan.files.save += 1,
+                        RunFileDecision::ManagerState => plan.files.manager_state += 1,
                         RunFileDecision::InPlace => {
                             plan.files.already_present += 1;
                             plan.in_place.push(destination);
@@ -417,6 +422,8 @@ pub(crate) enum RunFileDecision
 {
     /// Copied into the game folder.
     Copy,
+    /// Lands in the manager's own state folder, which no mod writes.
+    ManagerState,
     /// A loader proxy DLL or game executable: installed only through the
     /// reviewed bootstrap flow (an environment build includes it).
     Runtime,
@@ -450,7 +457,11 @@ pub(crate) fn run_file_decision(check: &RunFileCheck<'_>, file: &Path) -> (RunFi
     let shape = if check.single_file { RootShape::SingleFile } else { RootShape::Tree };
     let relative = install_root_relative(file, check.source, shape);
     let destination = install_root_destination(file, check.source, &check.game_root.join(check.target_relative), shape);
-    let decision = if is_runtime_layer_file(file) && !check.include_runtime
+    let decision = if crate::reporting::is_in_state_directory(&destination, check.game_root)
+    {
+        RunFileDecision::ManagerState
+    }
+    else if is_runtime_layer_file(file) && !check.include_runtime
     {
         RunFileDecision::Runtime
     }

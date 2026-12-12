@@ -183,7 +183,7 @@ fn apply_single_file_with_journal(
         ))
     })?;
     let dest = install_root_destination(source_abs, source_abs, target_root, RootShape::SingleFile);
-    if let Some(kind) = protected_file_kind(source_abs, context.game_root)
+    if let Some(kind) = protected_file_kind(source_abs, &dest, context.game_root)
     {
         writeln!(
             context.journal,
@@ -239,6 +239,8 @@ enum ProtectedFileKind
 {
     RuntimeLayer,
     SaveData,
+    /// A destination inside the manager's own state folder.
+    ManagerState,
 }
 
 impl ProtectedFileKind
@@ -249,6 +251,7 @@ impl ProtectedFileKind
         {
             ProtectedFileKind::RuntimeLayer => "blocked_bootstrap",
             ProtectedFileKind::SaveData => "blocked_save",
+            ProtectedFileKind::ManagerState => "blocked_state",
         };
     }
 
@@ -258,6 +261,7 @@ impl ProtectedFileKind
         {
             ProtectedFileKind::RuntimeLayer => "runtime-layer",
             ProtectedFileKind::SaveData => "save",
+            ProtectedFileKind::ManagerState => "manager-state",
         };
     }
 
@@ -269,6 +273,9 @@ impl ProtectedFileKind
             ProtectedFileKind::SaveData => {
                 "restore or back it up through the save folder, not the game root"
             }
+            ProtectedFileKind::ManagerState => {
+                "the manager's own folder is never written by a mod; remove it from the package"
+            }
         };
     }
 }
@@ -276,8 +283,15 @@ impl ProtectedFileKind
 /// Files that must never be materialized by an ordinary mod copy, whatever
 /// install root they arrive through: the runtime layer (a loader DLL beside a
 /// trainer ASI) and game saves (which belong in the user's save folder).
-fn protected_file_kind(file: &Path, game_root: &Path) -> Option<ProtectedFileKind>
+fn protected_file_kind(file: &Path, dest: &Path, game_root: &Path) -> Option<ProtectedFileKind>
 {
+    // A package zipped from a whole game folder carries a `.sa-mod-manager`;
+    // copied to the game root it replaced the manager's profiles, and could
+    // overwrite the journal the run's own cleanup needs.
+    if crate::reporting::is_in_state_directory(dest, game_root)
+    {
+        return Some(ProtectedFileKind::ManagerState);
+    }
     if is_runtime_layer_file(file)
     {
         return Some(ProtectedFileKind::RuntimeLayer);

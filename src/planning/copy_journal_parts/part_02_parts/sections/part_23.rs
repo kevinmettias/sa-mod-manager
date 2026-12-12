@@ -100,3 +100,52 @@
         remove_fixture_tree(&game_root);
     }
 
+    #[test]
+    fn a_mod_never_writes_into_the_managers_own_state()
+    {
+        // The manager keeps its profiles, journals and backups in the game
+        // folder's `.sa-mod-manager`. A package zipped from a whole game folder
+        // carries one, and a root copied to the game root deployed it over
+        // the manager's own: the profile being run was replaced, and a
+        // `journals/` copy would overwrite the journal its cleanup needs.
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-state-destination-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = game_root.join("source");
+        let state = game_root.join(".sa-mod-manager");
+        let backup_root = state.join("backups").join("tx");
+        let journal_path = state.join("journals").join("tx.journal");
+        for directory in [source.join("scripts"), source.join(".SA-Mod-Manager").join("profiles"), backup_root.clone(), state.join("profiles"), state.join("journals")]
+        {
+            fs::create_dir_all(&directory).fixture("create fixture");
+        }
+        fs::write(source.join("scripts").join("mod.asi"), "asi").fixture("the mod's file");
+        fs::write(source.join(".SA-Mod-Manager").join("profiles").join("default.json"), "{}").fixture("a stray state file");
+        fs::write(state.join("profiles").join("default.json"), "the user's profile").fixture("the manager's profile");
+        fs::write(&journal_path, "version=1\n").fixture("start the journal");
+        let mut journal = fs::OpenOptions::new()
+            .append(true)
+            .open(&journal_path)
+            .fixture("open the journal");
+        let mut context = CopyJournalContext {
+            game_root: &game_root,
+            backup_root: &backup_root,
+            journal: &mut journal,
+        };
+
+        apply_copy_tree_with_journal(&source, &game_root, &mut context).fixture("deploy");
+        drop(journal);
+
+        assert_eq!(fs::read_to_string(game_root.join("scripts").join("mod.asi")).fixture("the mod deploys"), "asi");
+        assert_eq!(
+            fs::read_to_string(state.join("profiles").join("default.json")).fixture("read the manager's profile"),
+            "the user's profile",
+            "the manager's state is untouched"
+        );
+        let recorded = fs::read_to_string(&journal_path).fixture("read the journal");
+        assert!(recorded.contains("blocked_state="), "the held-back file is recorded: {recorded}");
+        remove_fixture_tree(&game_root);
+    }
+
