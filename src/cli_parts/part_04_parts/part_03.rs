@@ -211,7 +211,7 @@ fn empty_trash_command(
     {
         return Err(usage_error("trash empty is permanent; re-run with --yes"));
     }
-    let _lock = acquire_run_lock(game_root)?;
+    // Emptying the trash takes the run lock itself.
     let (batches, bytes) = empty_trash(game_root, days)?;
     println!("emptied {batches} batch(es), freed {}", human_bytes(bytes));
     return Ok(());

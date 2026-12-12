@@ -86,6 +86,23 @@ mod tests
     }
 
     #[test]
+    fn unlinking_waits_for_a_live_run()
+    {
+        // Unlinking a package everywhere removes it like `mod remove`: its
+        // config goes to the trash and every profile drops it. The command
+        // line held the run lock for that, the UI did not, so unlinking from
+        // the UI during a run pulled a mod's config out from under the copy.
+        let UnlinkFixture { root, source: _ } = unlink_fixture("locked");
+        let live_run = crate::planning::acquire_run_lock(&root).fixture("a run is live");
+        // What the UI calls; it takes no lock of its own.
+        let unlinked = unlink_dev_package(&root, "dev1", None);
+        assert!(unlinked.is_err(), "unlinking waits for the run");
+        assert!(state_directory(&root).join("mods").join("dev1").exists(), "the config stays");
+        drop(live_run);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn unlink_refuses_an_imported_mod_that_is_not_a_local_package()
     {
         // Nothing checked the id named a linked local package, so
@@ -439,5 +456,30 @@ mod tests
             .fixture("write profile");
         }
         return UnlinkFixture { root, source };
+    }
+
+    #[test]
+    fn linking_a_dev_folder_waits_for_a_live_run()
+    {
+        // Like unlinking: the command line held the run lock, the UI did not.
+        let stamp = format!("{}-{}", std::process::id(), unix_now());
+        let root = env::temp_dir().join(format!("sa-mod-manager-dev-link-locked-{stamp}"));
+        let source = root.join("MyMod");
+        fs::create_dir_all(source.join("scripts")).fixture("create source");
+        fs::write(source.join("scripts").join("a.cs"), b"abc").fixture("write source");
+        let request = || DevLinkRequest {
+            game_root: &root,
+            profile: "dev",
+            source: &source,
+            target: "CLEO",
+            id: None,
+            source_subpath: None,
+        };
+
+        let live_run = crate::planning::acquire_run_lock(&root).fixture("a run is live");
+        assert!(link_dev_folder(request()).is_err(), "linking waits for the run");
+        drop(live_run);
+        link_dev_folder(request()).fixture("link once the run ends");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

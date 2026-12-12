@@ -268,4 +268,28 @@ mod tests
             _ => format!("{parent_hops}{}", outside.file_name().fixture("file name").to_string_lossy()),
         };
     }
+
+    #[test]
+    fn emptying_the_trash_waits_for_a_live_run()
+    {
+        // The command line held the run lock to empty the trash, the UI did
+        // not. Each operation now takes it itself, so neither can run under a
+        // live run while gc, which already holds it, still prunes.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-locked-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).fixture("create fixture");
+        let victim = root.join("victim.txt");
+        fs::write(&victim, b"data").fixture("write fixture");
+        move_paths_to_trash(&root, "mods", std::slice::from_ref(&victim)).fixture("trash");
+
+        let live_run = crate::planning::acquire_run_lock(&root).fixture("a run is live");
+        assert!(empty_trash(&root, None).is_err(), "emptying waits for the run");
+        assert_eq!(list_trash(&root).fixture("list").len(), 1, "the batch is kept");
+        drop(live_run);
+        assert_eq!(empty_trash(&root, None).fixture("empty").0, 1);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }

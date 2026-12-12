@@ -76,6 +76,10 @@ pub(crate) fn unlink_dev_package(
 ) -> Result<DevUnlinkReport, AppError>
 {
     let id = safe_name(package_id);
+    // Unlinking rewrites profiles and, unlinked everywhere, moves the mod's
+    // config to the trash: never under a live run that is reading them. Held
+    // here, so every caller (the command line and the UI alike) waits.
+    let _run_lock = crate::planning::acquire_run_lock(game_root)?;
     let state = state_directory(game_root);
     let package_dir = state.join("local-packages").join(&id);
     // Only a linked local package (a dev link or an adopted folder) is

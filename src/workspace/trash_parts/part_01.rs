@@ -371,8 +371,16 @@ fn preflight_trash_restore(
 }
 
 /// Permanently delete trash batches older than `older_than_days`. Returns
-/// `(batches, bytes)` reclaimed.
+/// `(batches, bytes)` reclaimed. Takes the run lock, so no caller (the command
+/// line or the UI) empties the trash under a live run.
 pub(crate) fn empty_trash(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
+{
+    let _run_lock = crate::planning::acquire_run_lock(game_root)?;
+    return empty_trash_unlocked(game_root, older_than_days);
+}
+
+/// [`empty_trash`] for a caller that already holds the run lock (gc).
+fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
 {
     let mut batches = 0;
     let mut bytes = 0;
@@ -398,10 +406,11 @@ pub(crate) fn empty_trash(game_root: &Path, older_than_days: Option<u64>) -> Res
     return Ok((batches, bytes));
 }
 
-/// Remove trash older than the retention window; used by `gc`.
+/// Remove trash older than the retention window; used by `gc`, which runs
+/// under the run lock already.
 pub(crate) fn prune_trash(game_root: &Path, retention_days: u64) -> Result<(usize, u64), AppError>
 {
-    return empty_trash(game_root, Some(retention_days));
+    return empty_trash_unlocked(game_root, Some(retention_days));
 }
 
 /// Keep only the newest `keep` complete batches of one kind and permanently

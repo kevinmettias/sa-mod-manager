@@ -44,6 +44,9 @@ pub(crate) struct DevLinkReport
 /// without re-importing and nothing is duplicated into the library.
 pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkReport, AppError>
 {
+    // Linking writes a mod config and a profile entry: never under a live run.
+    // Held here, so every caller (the command line and the UI alike) waits.
+    let _run_lock = crate::planning::acquire_run_lock(request.game_root)?;
     // Recorded absolute: a relative path would resolve against the current
     // folder of whatever process deploys the link later (the UI, the shim).
     let source_path = std::path::absolute(request.source).map_err(|err| {

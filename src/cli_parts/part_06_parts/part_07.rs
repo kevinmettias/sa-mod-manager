@@ -43,7 +43,7 @@ fn handle_dev_unlink_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let id = id.ok_or_else(|| usage_error("dev-unlink needs a package id"))?;
-    let _lock = acquire_run_lock(&game_root)?;
+    // Unlinking takes the run lock itself.
     let report = unlink_dev_package(&game_root, &id, profile.as_deref())?;
     if json
     {
@@ -133,7 +133,7 @@ fn handle_dev_link_command(arguments: Vec<String>) -> Result<(), AppError>
         return Err(usage_error("dev-link needs --target <game-relative path>"));
     };
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    let _lock = acquire_run_lock(&game_root)?;
+    // Linking takes the run lock itself.
     let report = link_dev_folder(DevLinkRequest {
         game_root: &game_root,
         profile: &profile,
