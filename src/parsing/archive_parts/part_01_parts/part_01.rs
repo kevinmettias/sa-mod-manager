@@ -175,15 +175,7 @@ pub(crate) fn strip_os_metadata(staged_source: &Path) -> Result<(), AppError>
             let kind = entry.file_type()?;
             if crate::reporting::is_os_metadata_path(&entry.file_name().to_string_lossy())
             {
-                if kind.is_dir()
-                {
-                    fs::remove_dir_all(&path)
-                        .with_context(|| format!("remove {}", path.display()))?;
-                }
-                else
-                {
-                    fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))?;
-                }
+                remove_os_metadata(&path, kind)?;
                 continue;
             }
             if kind.is_dir()
@@ -193,6 +185,16 @@ pub(crate) fn strip_os_metadata(staged_source: &Path) -> Result<(), AppError>
         }
     }
     return Ok(());
+}
+
+/// Remove one OS metadata file or folder, naming the path in any error.
+fn remove_os_metadata(path: &Path, kind: fs::FileType) -> Result<(), AppError>
+{
+    if kind.is_dir()
+    {
+        return fs::remove_dir_all(path).with_context(|| format!("remove {}", path.display()));
+    }
+    return fs::remove_file(path).with_context(|| format!("remove {}", path.display()));
 }
 
 /// The analysis of what deploying `report.package` copies. Extracting a

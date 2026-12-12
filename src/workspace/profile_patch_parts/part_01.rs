@@ -133,8 +133,9 @@ pub(crate) fn add_profile_patch(request: AddProfilePatch<'_>) -> Result<(), AppE
             request.profile_name
         )));
     };
+    let key = profile_patch_key(object, &target);
     let entry = object
-        .entry(profile_patch_key(object, &target))
+        .entry(key)
         .or_insert_with(|| serde_json::Value::Array(Vec::new()));
     let Some(array) = entry.as_array_mut() else {
         return Err(AppError::Usage(format!(
@@ -361,8 +362,9 @@ pub(crate) fn merge_patch_document(
     {
         for (target, operations) in imported
         {
+            let key = profile_patch_key(object, target);
             let entry = object
-                .entry(profile_patch_key(object, target))
+                .entry(key)
                 .or_insert_with(|| serde_json::Value::Array(Vec::new()));
             let Some(existing) = entry.as_array_mut() else {
                 return Err(AppError::Usage(format!(

@@ -53,8 +53,9 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     let package_path = PathBuf::from(package);
     // The plan describes what the install copies: the content of an archive
     // the package carries, not the carrier's own listing.
+    let analyzed = analyze_package(&package_path, &options.game_root)?;
     let report = crate::parsing::deployed_package_report(
-        analyze_package(&package_path, &options.game_root)?,
+        analyzed,
         |unpacked| analyze_package(unpacked, &options.game_root),
     )?;
     if include_all_options.includes_all()
@@ -228,8 +229,9 @@ fn handle_config_new_command(arguments: Vec<String>) -> Result<(), AppError>
     let package_path = PathBuf::from(package);
     // The config keeps no library source, so a run extracts the package and
     // the archive it carries; the roots must describe that content.
+    let analyzed = analyze_package(&package_path, &options.game_root)?;
     let report = crate::parsing::deployed_package_report(
-        analyze_package(&package_path, &options.game_root)?,
+        analyzed,
         |unpacked| analyze_package(unpacked, &options.game_root),
     )?;
     if include_all_options

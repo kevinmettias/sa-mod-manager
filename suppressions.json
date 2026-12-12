@@ -584,6 +584,38 @@
       "reason": "The trailing execution and verification journal events are written after the command's own result is decided; a failed append must not replace a success or the original error.",
       "owner": "kmett",
       "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/test_support.rs",
+      "anchor": "fs::remove_dir_all",
+      "reason": "The helper removes only the test's own temp tree; a failure leaves an OS temp path and changes nothing the test asserts.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/ui/actions_parts/part_04_tests_01.rs",
+      "anchor": "unrelated.",
+      "reason": "The unrelated child process is deliberately abandoned after the test's assertion; its exit status is not part of the result.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/steam_intercept_parts/part_03.rs",
+      "anchor": "remove_steam_intercept",
+      "reason": "The removal is the fixture's teardown; the assertion immediately after it is what the test exists to prove.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/planning/run_parts/part_01_parts/part_01.rs",
+      "anchor": "injected crash",
+      "reason": "The fixture injects the process crash the caller is testing; the panic is the scenario, not a recoverable failure.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
     }
   ]
 }

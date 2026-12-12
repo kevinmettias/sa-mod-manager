@@ -378,6 +378,7 @@ fn after_copy_failpoint() -> Result<(), AppError>
     if CRASH_AFTER_COPY.with(std::cell::Cell::get)
     {
         // rust-panic: allow: a test-only stand-in for the process dying here
+        // error-type: allow: the fixture injects the process crash the caller is testing
         panic!("injected crash after the mod copies");
     }
     return Ok(());

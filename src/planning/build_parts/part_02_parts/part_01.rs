@@ -465,7 +465,8 @@ fn decomposed_option_sources(
         // loader folder.
         if is_dir && file_name(&lower) == "modloader"
         {
-            roots.extend(loader_folder_children(report, &child));
+            let children = loader_folder_children(report, &child);
+        roots.extend(children);
             continue;
         }
         let listed_file = report

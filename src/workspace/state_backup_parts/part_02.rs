@@ -422,37 +422,39 @@ fn destination_for(
     return match target
     {
         StateBackupTarget::Game(game_root) => game_snapshot_destination(game_root, file),
-        StateBackupTarget::Global =>
-        {
-            if file.scope != "global"
-            {
-                return Err(AppError::Usage(format!(
-                    "state backup entry {} has scope {} in a global snapshot",
-                    file.path, file.scope
-                )));
-            }
-            let listed = global_paths()
-                .into_iter()
-                .find(|(name, _)| name == &file.path)
-                .map(|(_, path)| path);
-            // A per-account Steam record is listed only while it exists; a
-            // snapshot of one goes back beside the others.
-            let path = listed.or_else(|| {
-                return is_steam_account_record_name(&file.path)
-                    .then(global_state_base)
-                    .flatten()
-                    .map(|base| base.join(&file.path));
-            });
-            let Some(path) = path
-            else {
-                return Err(AppError::Usage(format!(
-                    "unknown global state file in backup: {}",
-                    file.path
-                )));
-            };
-            return Ok(path);
-        }
+        StateBackupTarget::Global => global_snapshot_destination(file),
     };
+}
+
+/// Resolve a backup entry inside the global state folder.
+fn global_snapshot_destination(file: &StateBackupFile) -> Result<PathBuf, AppError>
+{
+    if file.scope != "global"
+    {
+        return Err(AppError::Usage(format!(
+            "state backup entry {} has scope {} in a global snapshot",
+            file.path, file.scope
+        )));
+    }
+    let listed = global_paths()
+        .into_iter()
+        .find(|(name, _)| name == &file.path)
+        .map(|(_, path)| path);
+    // A per-account Steam record is listed only while it exists; a snapshot of
+    // one goes back beside the others.
+    let path = listed.or_else(|| {
+        return is_steam_account_record_name(&file.path)
+            .then(global_state_base)
+            .flatten()
+            .map(|base| base.join(&file.path));
+    });
+    let Some(path) = path else {
+        return Err(AppError::Usage(format!(
+            "unknown global state file in backup: {}",
+            file.path
+        )));
+    };
+    return Ok(path);
 }
 
 /// Resolve a backup entry inside a game snapshot, refusing escapes.
@@ -513,19 +515,25 @@ fn global_paths() -> Vec<(String, PathBuf)>
             paths.push((name.to_string(), base.join(name)));
         }
         // One Steam launch-option record per account, beside the shared one.
-        if let Ok(entries) = fs::read_dir(&base)
-        {
-            for entry in entries.flatten()
-            {
-                let name = entry.file_name().to_string_lossy().to_string();
-                if is_steam_account_record_name(&name)
-                {
-                    paths.push((name, entry.path()));
-                }
-            }
-        }
+        push_steam_account_records(&base, &mut paths);
     }
     return paths;
+}
+
+/// Add each per-account Steam launch-option record beside the shared one.
+fn push_steam_account_records(base: &Path, paths: &mut Vec<(String, PathBuf)>)
+{
+    let Ok(entries) = fs::read_dir(base) else {
+        return;
+    };
+    for entry in entries.flatten()
+    {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if is_steam_account_record_name(&name)
+        {
+            paths.push((name, entry.path()));
+        }
+    }
 }
 
 /// A per-account Steam launch-option record's file name. A snapshot of one

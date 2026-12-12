@@ -118,7 +118,7 @@ pub(crate) fn split_enclosing_operations(
             continue;
         }
         let folder = if sources[index] == "." { String::new() } else { normalize_path(&operation.source_root) };
-        split_folder(&operation, &folder, &elsewhere, report, &mut kept);
+        split_folder(&operation, &folder, SplitScope { elsewhere: &elsewhere, report }, &mut kept);
     }
     *operations = kept;
 }
@@ -267,11 +267,18 @@ pub(crate) fn option_collision_message(collision: &OptionCollision) -> String
 /// The parts of `operation`'s folder `folder` that no other operation routes:
 /// each child placed at its path below the operation's own target, the way
 /// the whole copy placed it, and a child holding a routed source split again.
+/// What stays fixed while a folder is split: the routed sources and the report.
+#[derive(Clone, Copy)]
+struct SplitScope<'a>
+{
+    elsewhere: &'a [String],
+    report: &'a PackageReport,
+}
+
 fn split_folder(
     operation: &InstallOperation,
     folder: &str,
-    elsewhere: &[String],
-    report: &PackageReport,
+    scope: SplitScope<'_>,
     parts: &mut Vec<InstallOperation>,
 )
 {
@@ -280,7 +287,7 @@ fn split_folder(
     let folder_parts = if folder.is_empty() { 0 } else { folder.split('/').count() };
     // Each child once, in its packaged spelling, with whether it is a file.
     let mut children: BTreeMap<String, (String, bool)> = BTreeMap::new();
-    for entry in &report.entries
+    for entry in &scope.report.entries
     {
         let path = normalize_path(&entry.path);
         let segments: Vec<&str> = path.split('/').collect();
@@ -299,16 +306,16 @@ fn split_folder(
     }
     for (key, (child, is_file)) in children
     {
-        if elsewhere.contains(&key)
+        if scope.elsewhere.contains(&key)
         {
             continue;
         }
-        if elsewhere.iter().any(|routed| routed.starts_with(&(key.clone() + "/")))
+        if scope.elsewhere.iter().any(|routed| routed.starts_with(&(key.clone() + "/")))
         {
-            split_folder(operation, &child, elsewhere, report, parts);
+            split_folder(operation, &child, scope, parts);
             continue;
         }
-        let files: Vec<&crate::prelude::PackageEntry> = report
+        let files: Vec<&crate::prelude::PackageEntry> = scope.report
             .entries
             .iter()
             .filter(|entry| {

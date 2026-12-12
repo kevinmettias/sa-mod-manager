@@ -255,10 +255,12 @@ pub(crate) fn apply_modloader_priorities(
     });
     crate::planning::rewrite_game_file_journaled(
         run_lock,
-        game_root,
-        &path,
-        &updated,
-        "modloader-priorities",
+        crate::planning::GameFileRewrite {
+            game_root,
+            path: &path,
+            content: &updated,
+            description: "modloader-priorities",
+        },
     )?;
     return Ok(());
 }

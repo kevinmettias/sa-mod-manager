@@ -123,74 +123,24 @@ struct AppliedImport<'a>
     applied: &'a mut BTreeSet<String>,
 }
 
-/// Update the pre-recorded batch entry for a planned mod.
-fn set_batch_item(
-
+/// Record a terminal state for one batch item and persist the batch.
+fn mark_batch_item(
+    game_root: &Path,
     batch: &mut UpdateBatch,
-
     mod_id: &str,
-
-    state: BatchItemState,
-
-)
-
+    status: &str,
+) -> Result<(), AppError>
 {
-
-    let BatchItemState {
-
-        status,
-
-        error,
-
-        captured_key,
-
-    } = state;
-
-    if let Some(entry) = batch.items.iter_mut().find(|entry| entry.mod_id == mod_id)
-
-    {
-
-        entry.status = status.to_string();
-
-        entry.error = error;
-
-        if captured_key.is_some()
-
-        {
-
-            entry.captured_key = captured_key;
-
-        }
-
-    }
-
-}
-
-/// One item's terminal failure: record it, free the id, and stop the rest of
-/// the batch when the request asked to.
-struct UpdateItemFailure<'a>
-{
-    game_root: &'a Path,
-    batch: &'a mut UpdateBatch,
-    unavailable: &'a mut BTreeSet<String>,
-    mod_id: &'a str,
-    state: BatchItemState,
-    stop_on_error: bool,
-    index: usize,
-}
-
-
-/// Finish a batch: record outcome notes, decide the final state, and rebuild
-/// the active environment when asked.
-struct UpdateBatchFinish<'a>
-{
-    game_root: &'a Path,
-    /// The batch's run lock, released before the environment is rebuilt.
-    run_lock: RunLock,
-    batch: UpdateBatch,
-    redeploy: bool,
-    applied: &'a BTreeSet<String>,
-    stopped_after: usize,
+    set_batch_item(
+        batch,
+        mod_id,
+        BatchItemState {
+            status: status.to_string(),
+            error: None,
+            captured_key: None,
+        },
+    );
+    return write_batch(game_root, batch);
 }
 
 fn finish_update_batch(finish: UpdateBatchFinish<'_>) -> Result<UpdateApplyReport, AppError>
@@ -274,5 +224,75 @@ fn finish_update_batch(finish: UpdateBatchFinish<'_>) -> Result<UpdateApplyRepor
         batch,
         environment_rebuilt,
     });
+}
+
+/// One item's terminal failure: record it, free the id, and stop the rest of
+/// the batch when the request asked to.
+struct UpdateItemFailure<'a>
+{
+    game_root: &'a Path,
+    batch: &'a mut UpdateBatch,
+    unavailable: &'a mut BTreeSet<String>,
+    mod_id: &'a str,
+    state: BatchItemState,
+    stop_on_error: bool,
+    index: usize,
+}
+
+
+/// Finish a batch: record outcome notes, decide the final state, and rebuild
+/// the active environment when asked.
+struct UpdateBatchFinish<'a>
+{
+    game_root: &'a Path,
+    /// The batch's run lock, released before the environment is rebuilt.
+    run_lock: RunLock,
+    batch: UpdateBatch,
+    redeploy: bool,
+    applied: &'a BTreeSet<String>,
+    stopped_after: usize,
+}
+
+/// Update the pre-recorded batch entry for a planned mod.
+fn set_batch_item(
+
+    batch: &mut UpdateBatch,
+
+    mod_id: &str,
+
+    state: BatchItemState,
+
+)
+
+{
+
+    let BatchItemState {
+
+        status,
+
+        error,
+
+        captured_key,
+
+    } = state;
+
+    if let Some(entry) = batch.items.iter_mut().find(|entry| entry.mod_id == mod_id)
+
+    {
+
+        entry.status = status.to_string();
+
+        entry.error = error;
+
+        if captured_key.is_some()
+
+        {
+
+            entry.captured_key = captured_key;
+
+        }
+
+    }
+
 }
 

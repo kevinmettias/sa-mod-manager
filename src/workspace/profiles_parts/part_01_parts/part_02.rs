@@ -396,9 +396,9 @@ pub(crate) fn set_profile_root_target(
     let target = normalize_path(target);
     // Checked with the run's own rule, as a patch target is: a target the run
     // would refuse must not be saved to fail every later run of the profile.
-    path_from_package_root(&target).map_err(|_| {
+    path_from_package_root(&target).map_err(|err| {
         AppError::Usage(format!(
-            "root target `{target}` is outside the game folder; name a folder inside it"
+            "root target `{target}` is outside the game folder; name a folder inside it: {err}"
         ))
     })?;
     update_profile_root_override(game_root, &selector, |over| {

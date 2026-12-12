@@ -361,7 +361,15 @@ fn handle_modloader_command(arguments: Vec<String>) -> Result<(), AppError>
         .rendered
         .ok_or_else(|| AppError::Tool("prune produced no content".to_string()))?;
     let ini = game_root.join("modloader").join("modloader.ini");
-    let journal = rewrite_game_file_journaled(&run_lock, &game_root, &ini, &content, "modloader-prune")?;
+    let journal = rewrite_game_file_journaled(
+        &run_lock,
+        GameFileRewrite {
+            game_root: &game_root,
+            path: &ini,
+            content: &content,
+            description: "modloader-prune",
+        },
+    )?;
     println!("rewrote: {}", ini.display());
     println!("journal: {}", journal.display());
     println!("restore with: cleanup-run {}", journal.display());

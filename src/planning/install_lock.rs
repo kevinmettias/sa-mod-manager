@@ -167,21 +167,7 @@ pub(crate) fn acquire_install_lock(
         .create_new(true)
         .open(&path)
     {
-        Ok(mut file) => {
-            let written = write_lock_fields(&mut file, txid, journal, std::process::id());
-            drop(file);
-            if let Err(err) = written
-            {
-                // Nothing has been changed yet; a half-written record would
-                // only stand in the way of the next install.
-                if let Err(cleanup_err) = fs::remove_file(&path)
-                {
-                    log_warn!("could not remove unwritten install lock {}: {cleanup_err}", path.display());
-                }
-                return Err(err.context(format!("write install lock {}", path.display())));
-            }
-            Ok(())
-        }
+        Ok(file) => finish_install_lock(file, &path, txid, journal),
         Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
             // Lost the race between the check and the create. Re-read to report
             // who won; fall back to a generic message if the winner already
@@ -213,6 +199,33 @@ fn lock_conflict_error(existing: &InstallLock) -> AppError
         "a previous install (txid {}) was interrupted and left the game folder partially modified; run `recover` to roll it back before installing again",
         existing.txid
     ));
+}
+
+/// Write the record into the freshly created lock file; a failed write
+/// leaves no half-written marker behind.
+fn finish_install_lock(
+    mut file: fs::File,
+    path: &Path,
+    txid: &str,
+    journal: &Path,
+) -> Result<(), AppError>
+{
+    let written = write_lock_fields(&mut file, txid, journal, std::process::id());
+    drop(file);
+    if let Err(err) = written
+    {
+        // Nothing has been changed yet; a half-written record would only
+        // stand in the way of the next install.
+        if let Err(cleanup_err) = fs::remove_file(path)
+        {
+            log_warn!(
+                "could not remove unwritten install lock {}: {cleanup_err}",
+                path.display()
+            );
+        }
+        return Err(err.context(format!("write install lock {}", path.display())));
+    }
+    return Ok(());
 }
 
 pub(crate) fn release_install_lock(game_root: &Path) -> Result<(), AppError>

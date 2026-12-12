@@ -163,11 +163,12 @@ const DOWNLOAD_BUFFER_BYTES: usize = 64 * 1024;
 /// never replace each other's download.
 fn download_destination(game_root: &Path, url: &str, id: &str) -> PathBuf
 {
+    let file_name = download_file_name(url, id);
     return state_directory(game_root)
         .join("downloads")
         .join("dependencies")
         .join(safe_name(id))
-        .join(download_file_name(url, id));
+        .join(file_name);
 }
 
 fn download_file_name(url: &str, id: &str) -> String

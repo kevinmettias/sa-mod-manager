@@ -399,17 +399,24 @@ mod tests
         for action in [InterceptAction::Remove, InterceptAction::Install]
         {
             assert!(
-                steam_config_write_refusal(action, true, &request(None, false)).is_some(),
+                steam_config_write_refusal(action, SteamRunState::Running, &request(None, false))
+                .is_some(),
                 "no write while Steam runs"
             );
-            assert!(steam_config_write_refusal(action, false, &request(None, false)).is_none());
+            assert!(steam_config_write_refusal(action, SteamRunState::Stopped, &request(None, false))
+                .is_none());
             assert!(
-                steam_config_write_refusal(action, true, &request(Some(Path::new("localconfig.vdf")), false))
+                steam_config_write_refusal(
+                    action,
+                    SteamRunState::Running,
+                    &request(Some(Path::new("localconfig.vdf")), false),
+                )
                     .is_none(),
                 "a file named outright is not Steam's live one"
             );
             assert!(
-                steam_config_write_refusal(action, true, &request(None, true)).is_none(),
+                steam_config_write_refusal(action, SteamRunState::Running, &request(None, true))
+                    .is_none(),
                 "a dry run writes nothing"
             );
         }

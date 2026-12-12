@@ -8,54 +8,63 @@ use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_cla
 /// The caller must hold the run lock: a managed launch holds it while the game
 /// runs, and a file rewritten under a live run makes that run's rollback
 /// refuse to restore anything, leaving the game folder modded.
+pub(crate) struct GameFileRewrite<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) path: &'a Path,
+    pub(crate) content: &'a str,
+    pub(crate) description: &'a str,
+}
+
 pub(crate) fn rewrite_game_file_journaled(
     _run_lock: &RunLock,
-    game_root: &Path,
-    path: &Path,
-    content: &str,
-    description: &str,
+    rewrite: GameFileRewrite<'_>,
 ) -> Result<PathBuf, AppError>
 {
-    if !path.starts_with(game_root)
+    if !rewrite.path.starts_with(rewrite.game_root)
     {
         return Err(AppError::Usage(format!(
             "refusing to rewrite a file outside the game root: {}",
-            path.display()
+            rewrite.path.display()
         )));
     }
     // A run prepared without a launch stays applied after it releases the
     // lock; rewriting one of its files would make it the original here and
     // leave the run's cleanup refusing the change.
     // An unchanged file is left alone either way.
-    let unchanged = fs::read(path).is_ok_and(|bytes| bytes == content.as_bytes());
-    let applied = super::deploy_history::applied_runs(game_root);
+    let unchanged = fs::read(rewrite.path)
+        .is_ok_and(|bytes| bytes == rewrite.content.as_bytes());
+    let applied = super::deploy_history::applied_runs(rewrite.game_root);
     if !unchanged && !applied.is_empty()
     {
         return Err(AppError::Usage(format!(
             "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before changing {}",
             applied.join(", "),
-            path.display()
+            rewrite.path.display()
         )));
     }
-    ensure_state(game_root)?;
+    ensure_state(rewrite.game_root)?;
     let ClaimedTransaction {
         txid,
         journal_path,
         backup_root,
-    } = claim_transaction(game_root, &format!("manual-{}", safe_name(description)))?;
+    } = claim_transaction(
+        rewrite.game_root,
+        &format!("manual-{}", safe_name(rewrite.description)),
+    )?;
     let mut journal = create_claimed_journal(&journal_path)?;
     writeln!(journal, "version=1")?;
     writeln!(journal, "{DIRECTORIES_JOURNALED}")?;
     writeln!(journal, "txid={}", escape_value(&txid))?;
     writeln!(journal, "mode=manual-edit")?;
-    writeln!(journal, "description={}", escape_value(description))?;
+    writeln!(journal, "description={}", escape_value(rewrite.description))?;
     writeln!(journal, "created_unix={}", unix_now())?;
     let mut copy_context = CopyJournalContext {
-        game_root,
+        game_root: rewrite.game_root,
         backup_root: &backup_root,
         journal: &mut journal,
     };
-    apply_generated_file_with_journal(content, path, &mut copy_context)?;
+    apply_generated_file_with_journal(rewrite.content, rewrite.path, &mut copy_context)?;
     sync_journal(&mut journal)?;
     return Ok(journal_path);
 }
@@ -81,8 +90,16 @@ mod tests
 
         let run_lock = crate::planning::acquire_run_lock(&root).fixture("lock");
         let journal =
-            rewrite_game_file_journaled(&run_lock, &root, &path, "Profile = SAMM_x\n", "test-edit")
-                .fixture("rewrite");
+            rewrite_game_file_journaled(
+                &run_lock,
+                GameFileRewrite {
+                    game_root: &root,
+                    path: &path,
+                    content: "Profile = SAMM_x\n",
+                    description: "test-edit",
+                },
+            )
+            .fixture("rewrite");
         assert_eq!(
             fs::read_to_string(&path).fixture("read"),
             "Profile = SAMM_x\n"
@@ -113,9 +130,9 @@ mod tests
         fs::write(&path, "original\n").fixture("write fixture");
 
         let run_lock = crate::planning::acquire_run_lock(&root).fixture("lock");
-        let first = rewrite_game_file_journaled(&run_lock, &root, &path, "a\n", "edit").fixture("first edit");
-        let second = rewrite_game_file_journaled(&run_lock, &root, &path, "a\n", "edit").fixture("repeat edit");
-        let third = rewrite_game_file_journaled(&run_lock, &root, &path, "b\n", "edit").fixture("third edit");
+        let first = rewrite_test_game_file(&run_lock, &root, &path, "a\n").fixture("first edit");
+        let second = rewrite_test_game_file(&run_lock, &root, &path, "a\n").fixture("repeat edit");
+        let third = rewrite_test_game_file(&run_lock, &root, &path, "b\n").fixture("third edit");
         assert_ne!(first, second, "each edit has its own journal");
         assert_ne!(second, third, "each edit has its own journal");
         assert_ne!(first, third, "each edit has its own journal");
@@ -154,13 +171,31 @@ mod tests
         crate::planning::record_deploy_event(&root, "prepared", "default", &journal).fixture("record prepare");
 
         let run_lock = crate::planning::acquire_run_lock(&root).fixture("lock");
-        let refused = rewrite_game_file_journaled(&run_lock, &root, &path, "Profile = Default\n", "prune");
+        let refused = rewrite_test_game_file(&run_lock, &root, &path, "Profile = Default\n");
 
         assert!(refused.is_err(), "the rewrite waits for the prepared run");
         assert_eq!(fs::read_to_string(&path).fixture("read"), "Profile = SAMM_default\n");
-        rewrite_game_file_journaled(&run_lock, &root, &path, "Profile = SAMM_default\n", "prune")
+        rewrite_test_game_file(&run_lock, &root, &path, "Profile = SAMM_default\n")
             .fixture("a rewrite that changes nothing is not refused");
         drop(run_lock);
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn rewrite_test_game_file(
+        run_lock: &RunLock,
+        root: &Path,
+        path: &Path,
+        content: &str,
+    ) -> Result<PathBuf, AppError>
+    {
+        return rewrite_game_file_journaled(
+            run_lock,
+            GameFileRewrite {
+                game_root: root,
+                path,
+                content,
+                description: "edit",
+            },
+        );
     }
 }

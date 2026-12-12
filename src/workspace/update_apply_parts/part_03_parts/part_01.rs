@@ -170,16 +170,7 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
             PlannedItemState::AsPlanned => {}
             PlannedItemState::AlreadyApplied =>
             {
-                set_batch_item(
-                    &mut batch,
-                    &item.mod_id,
-                    BatchItemState {
-                        status: "already-current".to_string(),
-                        error: None,
-                        captured_key: None,
-                    },
-                );
-                write_batch(game_root, &batch)?;
+                mark_batch_item(game_root, &mut batch, &item.mod_id, "already-current")?;
                 report(format!("{} is already current", item.mod_id), 0, None, index + 1);
                 continue;
             }

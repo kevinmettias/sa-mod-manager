@@ -311,8 +311,9 @@ fn prepare_import_with_id(
     // Analyze what the import deploys: the content of an archive the package
     // carries, so a preview and the plan an operation authorizes describe the
     // files a deployment copies rather than one opaque archive.
+    let analyzed = analyze_package(package, &options.game_root)?;
     let report = crate::parsing::deployed_package_report(
-        analyze_package(package, &options.game_root)?,
+        analyzed,
         |unpacked| analyze_package(unpacked, &options.game_root),
     )?;
     if installer_payload(&report.entries)

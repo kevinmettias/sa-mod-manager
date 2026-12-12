@@ -176,7 +176,8 @@ fn forget_pending_run(game_root: &Path, journal: &Path) -> Result<(), AppError>
 /// fingerprint its record file keeps beside the id.
 fn pending_run_process_running(game_root: &Path, record: &PendingRunRecord) -> bool
 {
-    let start_ticks = read_capped(&pending_record_path(game_root, &record.journal), README_ACCEPT_MAX_BYTES)
+    let record_path = pending_record_path(game_root, &record.journal);
+    let start_ticks = read_capped(&record_path, README_ACCEPT_MAX_BYTES)
         .ok()
         .and_then(|text| recorded_process(&text).start_ticks);
     return RecordedProcess {

@@ -67,17 +67,13 @@ struct SteamInterceptRecord
     apps: BTreeMap<String, SteamInterceptRecordApp>,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct SteamInterceptRecordApp
+/// What one installed wrapper records about the options it replaced.
+struct InstalledWrapper
 {
-    #[serde(default)]
-    previous: String,
-    #[serde(default)]
-    installed: String,
-    /// Whether the app had a `LaunchOptions` key before installation. An
-    /// originally absent key must be removed, not left as an empty string.
-    #[serde(default)]
+    manager_owned: bool,
+    current: String,
     had_value: bool,
+    proposed: String,
 }
 
 /// The supported installs the wrapper should cover. With no explicit roots the
@@ -127,6 +123,19 @@ pub(crate) fn discover_steam_intercept_apps(game_roots: &[PathBuf]) -> Vec<Steam
         );
     }
     return apps;
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct SteamInterceptRecordApp
+{
+    #[serde(default)]
+    previous: String,
+    #[serde(default)]
+    installed: String,
+    /// Whether the app had a `LaunchOptions` key before installation. An
+    /// originally absent key must be removed, not left as an empty string.
+    #[serde(default)]
+    had_value: bool,
 }
 
 fn steam_app_id_for_root(root: &Path) -> Option<String>
@@ -222,6 +231,19 @@ pub(crate) fn status_steam_intercept(
     });
 }
 
+/// Record `update` on an app that already has an entry. The owner replacing
+/// the wrapper since it was recorded makes their options the ones a removal
+/// gives back.
+fn record_installed_wrapper(entry: &mut SteamInterceptRecordApp, update: InstalledWrapper)
+{
+    if !update.manager_owned
+    {
+        entry.previous = update.current;
+        entry.had_value = update.had_value;
+    }
+    entry.installed = update.proposed;
+}
+
 fn forward_path(path: &Path) -> String
 {
     return path.to_string_lossy().replace('\\', "/");
@@ -232,14 +254,30 @@ fn forward_path(path: &Path) -> String
 /// is undone; a removal also drops the record of the owner's own options, and
 /// the next removal would clear them. A dry run writes nothing, and a file
 /// named outright is not Steam's live one.
+/// Whether Steam holds `localconfig.vdf` in memory right now.
+#[derive(Clone, Copy)]
+enum SteamRunState
+{
+    Running,
+    Stopped,
+}
+
+impl SteamRunState
+{
+    fn is_running(self) -> bool
+    {
+        return matches!(self, SteamRunState::Running);
+    }
+}
+
 fn steam_config_write_refusal(
     action: InterceptAction,
-    steam_running: bool,
+    steam: SteamRunState,
     request: &SteamInterceptRequest<'_>,
 ) -> Option<AppError>
 {
     // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
-    if !steam_running || request.localconfig.is_some() || request.dry_run
+    if !steam.is_running() || request.localconfig.is_some() || request.dry_run
     {
         return None;
     }
@@ -281,7 +319,15 @@ fn run_steam_intercept(
     let install = action.is_install();
     let paths = resolve_steam_paths(request)?;
     let running = steam_process_running();
-    if let Some(refusal) = steam_config_write_refusal(action, running, request)
+    let steam = if running
+    {
+        SteamRunState::Running
+    }
+    else
+    {
+        SteamRunState::Stopped
+    };
+    if let Some(refusal) = steam_config_write_refusal(action, steam, request)
     {
         return Err(refusal);
     }
@@ -373,20 +419,16 @@ fn run_steam_intercept(
         {
             continue;
         }
-        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if !install
-            && proposed.is_empty()
-            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-            && !record
-                .apps
-                .get(&app.app_id)
-                .map(|entry| entry.had_value)
-                .unwrap_or(true)
+        let previous_had_value = record
+            .apps
+            .get(&app.app_id)
+            .map(|entry| entry.had_value)
+            .unwrap_or(true);
+        let remove_requested = !install && proposed.is_empty() && !previous_had_value;
+        if remove_requested
         {
-            if let Some(edit) = launch_option_removal_edit(&text, &app.app_id)?
-            {
-                edits.push(edit);
-            }
+            let removal = launch_option_removal_edit(&text, &app.app_id)?;
+            edits.extend(removal);
             record.apps.remove(&app.app_id);
             continue;
         }
@@ -396,14 +438,15 @@ fn run_steam_intercept(
         {
             if let Some(entry) = record.apps.get_mut(&app.app_id)
             {
-                // The owner replaced the wrapper since it was recorded: their
-                // options now are the ones a removal gives back.
-                if !manager_owned
-                {
-                    entry.previous = current;
-                    entry.had_value = had_value;
-                }
-                entry.installed = proposed;
+                record_installed_wrapper(
+                    entry,
+                    InstalledWrapper {
+                        manager_owned,
+                        current,
+                        had_value,
+                        proposed,
+                    },
+                );
             }
             else
             {

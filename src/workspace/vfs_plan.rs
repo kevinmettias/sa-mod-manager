@@ -173,17 +173,26 @@ pub(crate) fn collect_vfs_mount_plan(
                 single_file: source.is_file(),
                 include_runtime: false,
             };
-            if source.is_file()
+            let file_route = if source.is_file()
             {
-                if super::run_plan::run_file_decision(&check, &source).decision
-                    != super::run_plan::RunFileDecision::Copy
-                {
-                    notes.push(format!(
-                        "{}: {} not mounted; a run does not copy it",
-                        entry.id, root.source
-                    ));
-                    continue;
-                }
+                Some(super::run_plan::run_file_decision(&check, &source))
+            }
+            else
+            {
+                None
+            };
+            if file_route.as_ref().is_some_and(|route| {
+                route.decision != super::run_plan::RunFileDecision::Copy
+            })
+            {
+                notes.push(format!(
+                    "{}: {} not mounted; a run does not copy it",
+                    entry.id, root.source
+                ));
+                continue;
+            }
+            if file_route.is_some()
+            {
                 let file_name = source
                     .file_name()
                     .and_then(OsStr::to_str)

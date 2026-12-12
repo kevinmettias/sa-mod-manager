@@ -190,6 +190,15 @@ struct RootMergeContext<'a>
     notes: &'a mut Vec<String>,
 }
 
+/// The prior roots and the snapshot a user-added root is recognised against.
+struct AddedRootsContext<'a>
+{
+    old_roots: &'a [&'a serde_json::Value],
+    snapshot: &'a [serde_json::Value],
+    planner_roots: &'a BTreeMap<String, usize>,
+    consumed: &'a BTreeSet<usize>,
+}
+
 /// Merge human-owned fields into the generated config and serialize it.
 /// The merged config's text, and each root the planner split into parts as
 /// (part source, previous root source).
@@ -210,11 +219,6 @@ fn merged_config_text(
     return Ok((text, merging.splits));
 }
 
-/// A re-import that splits a root into parts (`models` out of the package
-/// root) leaves each profile's setting for the previous root naming a root the
-/// mod no longer has. Its switch moves to the parts that have no setting of
-/// their own. A setting that also retargeted the root stays where it is (a
-/// retarget does not carry to parts), so preflight still names it.
 fn carry_split_root_settings(
     game_root: &Path,
     mod_id: &str,
@@ -241,26 +245,7 @@ fn carry_split_root_settings(
             .iter_mut()
             .filter(|member| member.id.eq_ignore_ascii_case(mod_id))
         {
-            for (part, whole) in splits
-            {
-                let Some(enabled) = ProfileRootOverride::for_root(&member.root_overrides, whole)
-                    .and_then(|setting| setting.enabled)
-                else
-                {
-                    continue;
-                };
-                if ProfileRootOverride::for_root(&member.root_overrides, part).is_none()
-                {
-                    member.root_overrides.insert(
-                        part.clone(),
-                        ProfileRootOverride {
-                            enabled: Some(enabled),
-                            target: None,
-                        },
-                    );
-                    changed = true;
-                }
-            }
+            carry_split_into_member(member, splits);
             let before = member.root_overrides.len();
             member.root_overrides.retain(|key, setting| {
                 return setting.target.is_some() || !wholes.iter().any(|whole| same_game_path(key, whole));
@@ -275,6 +260,35 @@ fn carry_split_root_settings(
     return Ok(());
 }
 
+/// A re-import that splits a root into parts (`models` out of the package
+/// root) leaves each profile's setting for the previous root naming a root the
+/// mod no longer has. Its switch moves to the parts that have no setting of
+/// their own. A setting that also retargeted the root stays where it is (a
+/// retarget does not carry to parts), so preflight still names it.
+/// Copy a whole root's recorded on/off choice onto each part that replaced it.
+fn carry_split_into_member(member: &mut ProfileModEntry, splits: &[(String, String)])
+{
+    for (part, whole) in splits
+    {
+        let Some(enabled) = ProfileRootOverride::for_root(&member.root_overrides, whole)
+            .and_then(|setting| setting.enabled)
+        else
+        {
+            continue;
+        };
+        if ProfileRootOverride::for_root(&member.root_overrides, part).is_none()
+        {
+            member.root_overrides.insert(
+                part.clone(),
+                ProfileRootOverride {
+                    enabled: Some(enabled),
+                    target: None,
+                },
+            );
+        }
+    }
+}
+
 /// The mod.json a version rollback writes: the captured version's
 /// package-derived fields (roots, options, release version) with the user's
 /// current decisions (review, update source, enabled, requires...) kept, as
@@ -286,6 +300,33 @@ pub(crate) fn merge_restored_mod_config(
 ) -> serde_json::Value
 {
     return merge_mod_config(current, captured, RootRefresh::Refresh).value;
+}
+
+/// Carry over each root the planner never generated: the fresh plan cannot
+/// know it, and only a file with the snapshot can tell.
+fn carry_user_added_roots(
+    context: AddedRootsContext<'_>,
+    roots: &mut Vec<serde_json::Value>,
+    notes: &mut Vec<String>,
+)
+{
+    for (index, old_root) in context.old_roots.iter().enumerate()
+    {
+        // condition-shape: allow: the operands enumerate the ways an old root is already accounted for; the enumeration is the definition
+        if context.consumed.contains(&index)
+            || is_planner_root(old_root, index, context.snapshot, context.planner_roots)
+            // condition-operand: allow: the operand is one yes-or-no question about the roots list, not a pipeline in need of a name
+            || roots.iter().any(|root| same_install_root(root, old_root))
+        {
+            continue;
+        }
+        notes.push(format!(
+            "kept the install root you added: {} -> {}",
+            root_text(old_root, "source"),
+            root_text(old_root, "target")
+        ));
+        roots.push((*old_root).clone());
+    }
 }
 
 fn merge_root_field(
@@ -483,7 +524,10 @@ fn merge_mod_config(
         .map(|roots| {
             roots
                 .iter()
-                .map(|root| root_source_key(root_text(root, "source")))
+                .map(|root| {
+                    let source = root_text(root, "source");
+                    root_source_key(source)
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -518,19 +562,19 @@ fn merge_mod_config(
                     fresh_sources: &fresh_sources,
                     part: &source_key,
                 });
-                if let Some(whole) = whole
+                let Some(whole) = whole else {
+                    continue;
+                };
+                splits.push((source.clone(), root_text(whole, "source").to_string()));
+                let mut context = RootMergeContext {
+                    source: &source,
+                    planner_snapshot: None,
+                    refresh_roots: false,
+                    notes: &mut notes,
+                };
+                for field in ["enabled", "optional"]
                 {
-                    splits.push((source.clone(), root_text(whole, "source").to_string()));
-                    let mut context = RootMergeContext {
-                        source: &source,
-                        planner_snapshot: None,
-                        refresh_roots: false,
-                        notes: &mut notes,
-                    };
-                    for field in ["enabled", "optional"]
-                    {
-                        merge_root_field(object, whole, field, &mut context);
-                    }
+                    merge_root_field(object, whole, field, &mut context);
                 }
                 continue;
             };
@@ -559,23 +603,16 @@ fn merge_mod_config(
         if let Some(snapshot) = old.get("generated_roots").and_then(serde_json::Value::as_array)
             && !refresh_roots
         {
-            for (index, old_root) in old_roots.iter().enumerate()
-            {
-                // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
-                if consumed.contains(&index)
-                    || is_planner_root(old_root, index, snapshot, &planner_roots)
-                    // condition-operand: allow: the operand is one yes-or-no question about the path or state it names; a predicate would hold the identical chain one call away from the reader
-                    || roots.iter().any(|root| same_install_root(root, old_root))
-                {
-                    continue;
-                }
-                notes.push(format!(
-                    "kept the install root you added: {} -> {}",
-                    root_text(old_root, "source"),
-                    root_text(old_root, "target")
-                ));
-                roots.push((*old_root).clone());
-            }
+            carry_user_added_roots(
+                AddedRootsContext {
+                    old_roots: &old_roots,
+                    snapshot,
+                    planner_roots: &planner_roots,
+                    consumed: &consumed,
+                },
+                roots,
+                &mut notes,
+            );
         }
     }
     return MergedModConfig { value: serde_json::Value::Object(merged), notes, splits };
@@ -661,7 +698,10 @@ fn is_planner_root(
     let source = root_text(root, "source");
     let generated_source = snapshot
         .iter()
-        .any(|generated| same_game_path(root_text(generated, "source"), source));
+        .any(|generated| {
+            let generated_source = root_text(generated, "source");
+            same_game_path(generated_source, source)
+        });
     return generated_source && planner_roots.get(&root_source_key(source)) == Some(&index);
 }
 

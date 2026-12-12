@@ -388,13 +388,7 @@ fn quote_windows_argument(argument: &str) -> String
         match character
         {
             '\\' => backslashes.push('\\'),
-            '"' =>
-            {
-                quoted.push_str(&backslashes);
-                quoted.push_str(&backslashes);
-                quoted.push_str("\\\"");
-                backslashes.clear();
-            }
+            '"' => push_quoted_quote(&mut quoted, &mut backslashes),
             other =>
             {
                 quoted.push_str(&backslashes);
@@ -407,4 +401,14 @@ fn quote_windows_argument(argument: &str) -> String
     quoted.push_str(&backslashes);
     quoted.push('"');
     return quoted;
+}
+
+/// Append the escaped form of a quote seen while quoting a Windows argument:
+/// the backslashes before it double, then the quote itself is escaped.
+fn push_quoted_quote(quoted: &mut String, backslashes: &mut String)
+{
+    quoted.push_str(backslashes);
+    quoted.push_str(backslashes);
+    quoted.push_str("\\\"");
+    backslashes.clear();
 }

@@ -102,7 +102,8 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
     let mut report = GcReport::default();
     let mut protected = protected_txids(&state)?;
     protected.extend(runs_still_applied(game_root));
-    protected.extend(permanent_installs_still_applied(game_root, &state));
+    let permanent = permanent_installs_still_applied(game_root, &state);
+    protected.extend(permanent);
     // Transaction ids name files, which the game's file system compares
     // without case; the deploy history also folds them.
     let protected: BTreeSet<String> = protected

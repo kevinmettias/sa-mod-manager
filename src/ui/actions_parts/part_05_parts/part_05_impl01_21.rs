@@ -28,10 +28,12 @@ impl SanAndreasModUi
                 let ini = game_root.join("modloader").join("modloader.ini");
                 let journal = rewrite_game_file_journaled(
                     &run_lock,
-                    &game_root,
-                    &ini,
-                    &content,
-                    "modloader-prune",
+                    GameFileRewrite {
+                        game_root: &game_root,
+                        path: &ini,
+                        content: &content,
+                        description: "modloader-prune",
+                    },
                 )?;
                 notes.push(format!(
                     "pruned stale ModLoader profiles (journal {})",

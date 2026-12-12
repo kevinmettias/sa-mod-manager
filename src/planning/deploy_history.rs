@@ -364,8 +364,10 @@ mod tests
         // literal: allow: the fixture value is the specimen under judgment
         for index in 0..4
         {
-            lines.push(event("prepared", &format!("later-{index}")));
-            lines.push(event("rolled-back", &format!("later-{index}")));
+            let prepared = event("prepared", &format!("later-{index}"));
+            lines.push(prepared);
+            let rolled_back = event("rolled-back", &format!("later-{index}"));
+            lines.push(rolled_back);
         }
 
         // literal: allow: the fixture value is the specimen under judgment
