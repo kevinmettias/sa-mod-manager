@@ -367,6 +367,39 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn a_file_a_scanner_holds_for_a_moment_is_still_removed()
+    {
+        // An antivirus scanner or indexer can hold a file without delete
+        // sharing for a moment, and Windows refuses to delete it until it
+        // lets go. Cleanup removed each file the run added once and failed
+        // whole, leaving the game folder modded until it was run again.
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 0x1;
+        let game_root = test_root("rollback_held_new_file");
+        let created = game_root.join("scripts").join("plugin.asi");
+        write_file(&created, "modded");
+        let journal = game_root.join(".sa-mod-manager").join("journals").join("tx.journal");
+        write_journal(&journal, &[new_line(&created)]);
+        let scanner = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&created)
+            .fixture("a scanner opens the file");
+        let released = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            drop(scanner);
+        });
+
+        let rolled = rollback_journal(&journal, &game_root);
+        released.join().fixture("the scanner lets go");
+
+        rolled.fixture("clean up once the scanner lets go");
+        assert!(!created.exists(), "the run's file is removed");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
     fn new_line(dest: &Path) -> String
     {
         return format!("new={}", escape_value(&dest.display().to_string()));

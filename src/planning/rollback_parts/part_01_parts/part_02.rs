@@ -161,7 +161,8 @@ fn remove_new_file(
     ensure_destination_allowed(game_root, &new_file.dest)?;
     if new_file.dest.exists()
     {
-        fs::remove_file(&new_file.dest)
+        // A scanner briefly holding the file refuses the delete; that clears.
+        sa_mod_manager_file_system::remove_file_retrying(&new_file.dest)
             .with_context(|| format!("remove {}", new_file.dest.display()))?;
         log_debug!("removed: {}", new_file.dest.display());
         // Only for a journal from an earlier version, which cannot say which

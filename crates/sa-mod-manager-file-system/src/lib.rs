@@ -180,6 +180,27 @@ pub fn replace_with_staged(staging: &Path, destination: &Path) -> io::Result<()>
     return replace_file(&extended_path(staging), &extended_path(destination));
 }
 
+/// Delete a file, retrying the transient refusals a scanner or indexer holding
+/// it without delete sharing produces, as a replace does.
+pub fn remove_file_retrying(path: &Path) -> io::Result<()>
+{
+    let path = extended_path(path);
+    let mut attempt = 0;
+    loop
+    {
+        match fs::remove_file(&path)
+        {
+            Ok(()) => return Ok(()),
+            Err(err) if attempt + 1 < REPLACE_ATTEMPTS && rename_is_transient(&err) =>
+            {
+                attempt += 1;
+                std::thread::sleep(REPLACE_RETRY_DELAY);
+            }
+            Err(err) => return Err(err),
+        }
+    }
+}
+
 fn replace_staging(staging: &Path, destination: &Path) -> io::Result<()>
 {
     return match replace_file(staging, destination)
