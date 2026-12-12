@@ -127,37 +127,7 @@ impl SanAndreasModUi
                                 allow_cloud,
                             },
                             |session_id| {
-                                let (active, mut child) = materialize_and_launch_profile(LaunchProfileRequest {
-        game_root: &game_root,
-        profile: &profile,
-        activate: native.activate,
-        variant: native.variant.as_deref(),
-        force: native.force,
-    })?;
-                                let pid = child.id();
-                                if let Err(err) =
-                                    record_session_game_pid(&game_root, session_id, pid)
-                                {
-                                    let _ = child.kill();
-                                    let _ = child.wait();
-                                    return Err(err);
-                                }
-                                let status = child.wait().with_context(|| {
-                                    format!("wait for game process {pid}")
-                                })?;
-                                record_session_game_exit(
-                                    &game_root,
-                                    session_id,
-                                    status.code().map(i64::from),
-                                );
-                                record_native_run_outcome(&game_root, &active, &status);
-                                let cleanup = cleanup_journal_for_game_root(
-                                    &game_root,
-                                    &active.journal,
-                                );
-                                drop(active);
-                                cleanup?;
-                                return Ok((pid, status.code()));
+                                return run_native_session_launch(&game_root, &profile, &native, session_id);
                             },
                         )?;
                         Ok(ManagedLaunchReport {
@@ -188,3 +158,43 @@ impl SanAndreasModUi
     }
 }
 
+/// One native launch inside a managed save session: materialize the profile,
+/// start the game, wait for it (and any game it handed off to), and clean the
+/// run up. Returns the launched
+/// process id and its exit code.
+fn run_native_session_launch(
+    game_root: &Path,
+    profile: &str,
+    native: &NativeLaunchSettings,
+    session_id: &str,
+) -> Result<(u32, Option<i32>), AppError>
+{
+    let (active, mut child) = materialize_and_launch_profile(LaunchProfileRequest {
+        game_root,
+        profile,
+        activate: native.activate,
+        variant: native.variant.as_deref(),
+        force: native.force,
+    })?;
+    let launched = std::time::Instant::now();
+    let pid = child.id();
+    if let Err(err) = record_session_game_pid(game_root, session_id, pid)
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(err);
+    }
+    let status = child
+        .wait()
+        .with_context(|| format!("wait for game process {pid}"))?;
+    record_session_game_exit(game_root, session_id, status.code().map(i64::from));
+    record_native_run_outcome(game_root, &active, &status);
+    // The process started may have handed the game off (a launcher, a game
+    // Steam or the Rockstar launcher restarts) and exited while the game runs
+    // on; its mods stay until that game has closed too.
+    crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed());
+    let cleanup = cleanup_journal_for_game_root(game_root, &active.journal);
+    drop(active);
+    cleanup?;
+    return Ok((pid, status.code()));
+}
