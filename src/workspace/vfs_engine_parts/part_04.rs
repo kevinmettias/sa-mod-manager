@@ -34,6 +34,78 @@ mod tests
     }
 
     #[test]
+    fn a_vfs_launch_keeps_each_launch_argument_whole()
+    {
+        // The provider takes one argument string, and the launch joined the
+        // profile's arguments with spaces: `-mod`, `Real Skybox` reached the
+        // game as `-mod`, `Real` and `Skybox`. Each argument is quoted the way
+        // Windows splits a command line.
+        let arguments: Vec<String> = [
+            "-mod",
+            "Real Skybox",
+            "-path",
+            r"C:\Games\My Mods\",
+            r#"say "hi""#,
+            "",
+            r"C:\plain\path",
+        ]
+        .map(String::from)
+        .to_vec();
+
+        let line = provider_arguments(&arguments).fixture("an argument string");
+
+        assert_eq!(
+            line,
+            r#"-mod "Real Skybox" -path "C:\Games\My Mods\\" "say \"hi\"" "" C:\plain\path"#
+        );
+        assert_eq!(provider_arguments(&[]), None);
+        assert_eq!(windows_split(&format!("game.exe {line}")), arguments, "Windows reads each argument back");
+    }
+
+    /// How Windows splits a command line, program name dropped.
+    fn windows_split(line: &str) -> Vec<String>
+    {
+        use std::ffi::c_void;
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "shell32")]
+        unsafe extern "system"
+        {
+            fn CommandLineToArgvW(line: *const u16, count: *mut i32) -> *mut *mut u16;
+        }
+        #[link(name = "kernel32")]
+        unsafe extern "system"
+        {
+            fn LocalFree(memory: *mut c_void) -> *mut c_void;
+        }
+        let wide: Vec<u16> = OsStr::new(line).encode_wide().chain(std::iter::once(0)).collect();
+        let mut count = 0i32;
+        // SAFETY: `wide` is a NUL-terminated UTF-16 string that outlives the call, and `count` is a live i32.
+        let list = unsafe { CommandLineToArgvW(wide.as_ptr(), &mut count) };
+        assert!(!list.is_null(), "CommandLineToArgvW failed");
+        let mut parsed = Vec::new();
+        for index in 0..usize::try_from(count).fixture("argument count")
+        {
+            // SAFETY: `list` holds `count` pointers to NUL-terminated UTF-16 strings until LocalFree below.
+            let pointer = unsafe { *list.add(index) };
+            let mut length = 0;
+            // SAFETY: each pointer is NUL-terminated, so reading up to the terminator stays inside it.
+            while unsafe { *pointer.add(length) } != 0
+            {
+                length += 1;
+            }
+            // SAFETY: `pointer` is valid for `length` UTF-16 units, as counted above.
+            let units = unsafe { std::slice::from_raw_parts(pointer, length) };
+            parsed.push(String::from_utf16_lossy(units));
+        }
+        // SAFETY: `list` came from CommandLineToArgvW and is freed once, here.
+        unsafe
+        {
+            LocalFree(list.cast());
+        }
+        return parsed.into_iter().skip(1).collect();
+    }
+
+    #[test]
     fn save_set_precedence_is_shared_then_explicit_then_bound()
     {
         assert_eq!(pick_save_set(SaveManagement::Unmanaged, Some("explicit"), Some("bound".to_string())), None);
