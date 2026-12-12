@@ -340,15 +340,15 @@ pub(crate) enum VersionRelation
     Unknown,
 }
 
+/// The version and pre-release of a semver label. Build metadata (`+...`)
+/// never affects the order and may itself hold a hyphen, so it is dropped
+/// before the pre-release is split off.
 fn split_main_prerelease(text: &str) -> MainAndPrerelease<'_>
 {
+    let text = text.split_once('+').map(|(release, _build)| release).unwrap_or(text);
     if let Some((main, prerelease)) = text.split_once('-')
     {
         return MainAndPrerelease { main, prerelease: Some(prerelease) };
-    }
-    if let Some((main, _build)) = text.split_once('+')
-    {
-        return MainAndPrerelease { main, prerelease: None };
     }
     return MainAndPrerelease { main: text, prerelease: None };
 }

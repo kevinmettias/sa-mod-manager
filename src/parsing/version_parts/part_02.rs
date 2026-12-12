@@ -223,6 +223,30 @@ mod tests
     }
 
     #[test]
+    fn semver_build_metadata_never_affects_the_order()
+    {
+        // Semver orders a release by its version and pre-release only; the
+        // `+build` part is ignored. A pre-release carrying build metadata, or
+        // build metadata holding a hyphen, read as unknown, so a beta.1 ->
+        // beta.2 update built by CI (`+exp.sha.5114f85`) was never reported.
+        for (current, latest, expected) in [
+            ("1.2.0-beta.1+exp.sha.5114f85", "1.2.0-beta.2", VersionRelation::Newer),
+            ("1.2.0-rc.1+build.5", "1.2.0+build.9", VersionRelation::Newer),
+            ("1.0.0+build-1", "1.0.0", VersionRelation::Same),
+            ("1.0.0-alpha+001", "1.0.0-alpha+002", VersionRelation::Same),
+        ]
+        {
+            assert_eq!(
+                relation(VersionScheme::Semver, current, latest),
+                expected,
+                "{current} -> {latest}"
+            );
+        }
+        let scheme = infer_version_scheme("2.0.0-rc.1+build.5", "2.0.0");
+        assert_eq!(relation(scheme, "2.0.0-rc.1+build.5", "2.0.0"), VersionRelation::Newer);
+    }
+
+    #[test]
     fn versions_with_several_numbers_are_never_glued_into_one_build_id()
     {
         // With no declared scheme, any pair that was not plain dotted
