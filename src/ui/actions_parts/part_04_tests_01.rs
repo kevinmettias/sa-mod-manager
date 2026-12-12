@@ -482,6 +482,33 @@
         return root;
     }
 
+    #[test]
+    fn launch_args_typed_with_quotes_keep_a_spaced_argument_whole()
+    {
+        // The Play tab split typed launch arguments at every space, so
+        // `-mod "Real Skybox"` became `-mod`, `"Real` and `Skybox"`: the
+        // game got a ModLoader mod name that does not exist.
+        let game_root = test_root("ui_launch_args_quotes");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
+        ui.selected_profile = "default".to_string();
+        ui.inputs.launch_args = r#"-mod "Real Skybox" -windowed"#.to_string();
+
+        ui.save_launch_args();
+
+        let profile = read_profile_json(
+            &state_directory(&game_root).join("profiles").join("default.json"),
+        )
+        .fixture("read profile");
+        assert_eq!(
+            profile.launch_args,
+            vec!["-mod".to_string(), "Real Skybox".to_string(), "-windowed".to_string()],
+            "status: {}",
+            ui.status
+        );
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
     fn test_preferences() -> crate::ui::preferences::UiPreferences
     {
         return crate::ui::preferences::UiPreferences::default();

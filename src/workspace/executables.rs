@@ -23,17 +23,24 @@ pub(crate) struct Executable
 
 impl Executable
 {
-    /// The arguments as a launch-ready vector: split at whitespace, except
-    /// inside double quotes, which group a path with spaces (games install
-    /// under `Program Files`) into one argument and are themselves dropped.
-    /// Backslashes are literal, as in Windows paths.
+    /// The arguments as a launch-ready vector (see [`Executable::split_arguments`]).
     pub(crate) fn arg_list(&self) -> Vec<String>
+    {
+        return Self::split_arguments(&self.args);
+    }
+
+    /// Typed arguments as a launch-ready vector: split at whitespace, except
+    /// inside double quotes, which group a path or name with spaces (games
+    /// install under `Program Files`; `-mod "Real Skybox"`) into one argument
+    /// and are themselves dropped. Backslashes are literal, as in Windows
+    /// paths. Run targets and the Play tab's launch arguments read text alike.
+    pub(crate) fn split_arguments(text: &str) -> Vec<String>
     {
         let mut arguments = Vec::new();
         let mut current = String::new();
         let mut quoted = false;
         let mut started = false;
-        for character in self.args.chars()
+        for character in text.chars()
         {
             if character == '"'
             {
