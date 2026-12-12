@@ -1542,3 +1542,20 @@ fn a_run_preview_says_a_package_awaiting_review_stops_the_run()
     assert!(text.contains("refuses"), "the preview says the run does not start: {text}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_mistyped_game_folder_is_refused_not_created()
+{
+    // `--game` named a folder that does not exist (a typo). The command made
+    // it, with a state folder and the profile inside, and reported success,
+    // so the profile never showed up in the real game.
+    let root = temp_root("missing_game");
+    let typo = root.join("Grand Theft Auto San Andres");
+
+    let refused = run_expect_failure(&root, &["profile-new", "racing", "--game", &typo.display().to_string()]);
+
+    assert!(!typo.exists(), "nothing is created for a folder that does not exist");
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert!(message.contains("not found"), "{message}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

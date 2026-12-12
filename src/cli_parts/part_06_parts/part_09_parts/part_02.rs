@@ -284,16 +284,20 @@ mod usage_coverage_tests
         let inner = wrapper.join("GTAIV");
         fs::create_dir_all(&inner).fixture("create fixture");
         fs::write(inner.join("GTAIV.exe"), b"exe").fixture("write fixture");
+        let plain = wrapper.join("not-a-game");
+        fs::create_dir_all(&plain).fixture("create a folder that is no install");
         let mut arguments = vec![
             "deploy".to_string(),
             "--game".to_string(),
             wrapper.display().to_string(),
             "--game".to_string(),
-            r"D:\not-a-game".to_string(),
+            plain.display().to_string(),
         ];
-        super::normalize_game_flag_arguments(&mut arguments);
+        super::normalize_game_flag_arguments(&mut arguments).fixture("both folders exist");
         assert_eq!(arguments[super::SECOND_ARGUMENT_INDEX], inner.display().to_string());
-        assert_eq!(arguments[super::FOURTH_ARGUMENT_INDEX], r"D:\not-a-game", "a non-install is left as given");
+        assert_eq!(arguments[super::FOURTH_ARGUMENT_INDEX], plain.display().to_string(), "a non-install is left as given");
+        let mut mistyped = vec!["profiles".to_string(), "--game".to_string(), wrapper.join("missing").display().to_string()];
+        assert!(super::normalize_game_flag_arguments(&mut mistyped).is_err(), "a folder that does not exist is refused");
         fs::remove_dir_all(&wrapper).fixture("remove fixture");
     }
 

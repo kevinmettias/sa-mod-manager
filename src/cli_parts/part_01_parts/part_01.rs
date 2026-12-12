@@ -50,7 +50,7 @@ pub(crate) fn main()
 fn run() -> Result<(), AppError>
 {
     let mut shell_arguments: Vec<String> = env::args().skip(1).collect();
-    normalize_game_flag_arguments(&mut shell_arguments);
+    normalize_game_flag_arguments(&mut shell_arguments)?;
     let cli_level = extract_verbosity_from_arguments(&mut shell_arguments);
     // Resolve `--config`/`--7z`/`--mod-roots` before any command touches settings,
     // so they win over env and config the way explicit overrides should.
@@ -123,7 +123,7 @@ fn run() -> Result<(), AppError>
 /// Rewrite the value of every `--game <path>` to the install's own root, so a
 /// wrapper folder (Steam's GTA IV CE) names the folder the game runs from no
 /// matter which command parses the flag.
-fn normalize_game_flag_arguments(arguments: &mut [String])
+fn normalize_game_flag_arguments(arguments: &mut [String]) -> Result<(), AppError>
 {
     let mut index = 0;
     while index + 1 < arguments.len()
@@ -132,6 +132,12 @@ fn normalize_game_flag_arguments(arguments: &mut [String])
         {
             let given = PathBuf::from(&arguments[index + 1]);
             let root = crate::game::install_root_for(&given);
+            // A `--game` folder that does not exist is a typo, not a new game:
+            // a command made it, with a state folder and records no game reads.
+            if !root.is_dir()
+            {
+                return Err(AppError::Usage(format!("game folder not found: {}", root.display())));
+            }
             if root != given
             {
                 arguments[index + 1] = root.display().to_string();
@@ -141,6 +147,7 @@ fn normalize_game_flag_arguments(arguments: &mut [String])
         }
         index += 1;
     }
+    return Ok(());
 }
 
 /// Remove global `--verbose`/`--quiet` flags (usable anywhere on the line) and
