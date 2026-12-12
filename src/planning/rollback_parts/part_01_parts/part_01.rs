@@ -138,11 +138,6 @@ fn ensure_journal_allowed(game_root: &Path, journal_path: &Path) -> Result<(), A
     };
 }
 
-fn is_journal_already_rolled_back(content: &str) -> bool
-{
-    return content.lines().any(|line| line.starts_with(ROLLED_BACK_RECORD));
-}
-
 /// Destinations a rollback leaves as they are. A journal names a file by the
 /// spelling its writer used (a mod's own `ModLoader/` folder, the game root as
 /// the run was given it), so a kept file is matched by its identity, not by
@@ -293,6 +288,12 @@ fn mark_journal_rolled_back(journal_path: &Path, content: &str) -> Result<(), Ap
         .sync_all()
         .with_context(|| format!("sync rollback journal {}", journal_path.display()))?;
     return Ok(());
+}
+
+/// Whether a journal carries the record a finished rollback appends to it.
+pub(crate) fn is_journal_already_rolled_back(content: &str) -> bool
+{
+    return content.lines().any(|line| line.starts_with(ROLLED_BACK_RECORD));
 }
 
 fn kept_identity(dest: &Path) -> String

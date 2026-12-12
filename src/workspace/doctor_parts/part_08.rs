@@ -352,6 +352,10 @@ fn collect_run_findings(
     };
     let journal_text = journal.display().to_string();
     let outcome = read_run_outcome_for_journal(&state, &journal);
+    // Rollback marks a journal it finished: that run is out of the game folder,
+    // whether or not it was ever launched.
+    let cleaned_up = read_capped(&journal, MAX_CONTROL_FILE_BYTES)
+        .is_ok_and(|content| crate::planning::is_journal_already_rolled_back(&content));
     match &outcome
     {
         Some(outcome) if outcome.result == RUN_RESULT_SUCCESS =>
@@ -381,9 +385,17 @@ fn collect_run_findings(
                     outcome.txid, outcome.result, outcome.exit_code
                 ))
                 .evidence(vec![journal_text.clone()])
-                .fix("Run `last-run` for log tails, then `cleanup-run` to restore the pre-run state.")
+                .fix(if cleaned_up
+                {
+                    "Run `last-run` for log tails; the run is already cleaned up."
+                }
+                else
+                {
+                    "Run `last-run` for log tails, then `cleanup-run` to restore the pre-run state."
+                })
                 .push(findings);
         }
+        None if cleaned_up => {}
         None =>
         {
             let prepared = read_capped(&journal, MAX_CONTROL_FILE_BYTES)
