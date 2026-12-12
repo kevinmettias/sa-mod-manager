@@ -25,7 +25,12 @@ pub(crate) fn set_mod_release_version(
 ) -> Result<PathBuf, AppError>
 {
     let mut fields: Vec<(&str, Option<serde_json::Value>)> = Vec::new();
-    fields.push(("release_version", optional_string(version)));
+    // No version leaves the recorded one as it is (setting only the scheme);
+    // an empty one clears it.
+    if let Some(version) = version
+    {
+        fields.push(("release_version", optional_string(Some(version))));
+    }
     if let Some(scheme) = scheme
     {
         let normalized = normalize_scheme_label(scheme).ok_or_else(|| {
@@ -175,6 +180,27 @@ mod tests
         assert_eq!(config.release_version.as_deref(), Some("v1.2.3"));
         assert_eq!(config.version_scheme.as_deref(), Some("semver"));
         assert_eq!(config.id, "m");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn setting_only_the_scheme_keeps_the_installed_version()
+    {
+        // `mod version <id> --scheme semver` sets the scheme alone, but the
+        // absent version was written as "none" and erased the installed one,
+        // so every later check reported needs-version and missed updates.
+        // Clearing the version stays an explicit `--set ""`.
+        let root = fixture();
+        let config_path = state_directory(&root).join("mods").join("m").join("mod.json");
+        set_mod_release_version(&root, "m", Some("1.2"), None).fixture("set version");
+
+        set_mod_release_version(&root, "m", None, Some("semver")).fixture("set scheme");
+
+        let config = read_mod_config_json(&config_path).fixture("read");
+        assert_eq!(config.release_version.as_deref(), Some("1.2"));
+        assert_eq!(config.version_scheme.as_deref(), Some("semver"));
+        set_mod_release_version(&root, "m", Some(""), None).fixture("clear version");
+        assert_eq!(read_mod_config_json(&config_path).fixture("read").release_version, None);
         std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
