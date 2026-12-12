@@ -118,6 +118,62 @@ fn root_before_known_game_directory(path: &str, adapter: Option<GameAdapterId>) 
     return top_install_root(path).to_string();
 }
 
+/// A file inside the adapter's loose overlay folder (GTA IV `update/`) is a
+/// copy into that folder: the overlay loads replacement files and whole `.img`
+/// archives as they are, so an uncovered `.img`/`.wtd` there is not an OpenIV
+/// step. Only files no game-tree detector claimed reach this rule, so
+/// `update/common/data/...` keeps its existing root. The source is the
+/// containing folder (or the file itself when it sits directly in the overlay
+/// folder), so the planner keeps the tree below `update/` and a copy never
+/// widens to the whole overlay. An OpenIV package or a binary patch there is
+/// still a tool step.
+fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    let adapter = detection.adapter?;
+    let folder = adapter.loose_overlay_folder()?;
+    let file_index = detection.parts.len().checked_sub(1)?;
+    let overlay_index = detection.parts.iter().position(|part| *part == folder)?;
+    if overlay_index >= file_index
+    {
+        return None;
+    }
+    let extension = detection
+        .lower
+        .rsplit_once('.')
+        .map(|(_, extension)| extension)
+        .unwrap_or("");
+    if adapter.is_tool_step_extension(extension)
+    {
+        return None;
+    }
+    let directly_in_overlay = overlay_index + 1 == file_index;
+    let source_end = if directly_in_overlay
+    {
+        detection.original_parts.len()
+    }
+    else
+    {
+        file_index
+    };
+    let source_root = detection.original_parts[..source_end].join("/");
+    let mut notes = BTreeSet::new();
+    notes.insert(format!(
+        "Loose {folder}/ overlay content; the game loads it, whole archives included, from there"
+    ));
+    let metadata = CandidateMetadata {
+        component_paths: BTreeSet::new(),
+        notes,
+    };
+    return Some(install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root: &source_root,
+            target: "loose overlay",
+        },
+        detection.size,
+        metadata,
+    ));
+}
+
 fn detect_img_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     let path = detection.path;

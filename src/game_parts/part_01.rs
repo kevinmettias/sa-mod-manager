@@ -101,6 +101,37 @@ impl GameAdapterId
         return extension.eq_ignore_ascii_case("oiv");
     }
 
+    /// Whether an extension is a step for an external tool wherever the file
+    /// sits: an installer package or a binary patch. Even inside a folder the
+    /// game loads loose files from, such a file is applied by its tool, never
+    /// copied.
+    pub(crate) fn is_tool_step_extension(self, extension: &str) -> bool
+    {
+        return self.is_installer_package_extension(extension)
+            || extension.eq_ignore_ascii_case("vcdiff")
+            || extension.eq_ignore_ascii_case("xdelta");
+    }
+
+    /// The install folder this game reads loose replacement files *and whole
+    /// archives* from, if it has one. GTA IV's `update/` overlay (Fusion Fix's
+    /// overloader, which ships its own `.img` archives under
+    /// `update/GTAIV.EFLC.FusionFix/`) loads them as they are, so a file under
+    /// it is a copy into that folder, not an archive edit for OpenIV. GTA V's
+    /// `update/` holds `update.rpf` and loads no loose files, so it declares
+    /// none.
+    pub(crate) fn loose_overlay_folder(self) -> Option<&'static str>
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => Some("update"),
+            GameAdapterId::GtaSa
+            | GameAdapterId::GtaV
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => None,
+        };
+    }
+
     /// Which uncovered file extensions this adapter cannot install by copying,
     /// and the external tool that applies them. `None` means the manager may
     /// copy the file (or has no opinion), so it is not a manual payload.

@@ -43,6 +43,7 @@ pub(crate) fn detect_install_candidate(
         .or_else(|| detect_plugin_config_candidate(&detection))
         .or_else(|| detect_loose_content_candidate(&detection))
         .or_else(|| detect_game_directory_candidate(&detection))
+        .or_else(|| detect_loose_overlay_candidate(&detection))
         .or_else(|| detect_img_candidate(&detection))
         .or_else(|| detect_script_candidate(&detection))?;
     // Recorded here, once, so every detector contributes its file to the

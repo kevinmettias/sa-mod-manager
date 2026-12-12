@@ -281,6 +281,42 @@ mod tests
     }
 
     #[test]
+    fn gta_iv_update_overlay_files_are_copies_not_openiv_steps()
+    {
+        // Fusion Fix ships its own archives under update/ and its overloader
+        // loads them as they are, so they are copies into that tree.
+        let iv = Some(GameAdapterId::GtaIv);
+        let archive = detect_install_candidate(
+            "update/GTAIV.EFLC.FusionFix/IV/GTAIV.FusionFix.img",
+            1,
+            iv,
+        )
+        .expect("an archive under update/ is a copy");
+        assert_eq!(archive.source_root, "update/GTAIV.EFLC.FusionFix/IV");
+        let wrapped = detect_install_candidate("Pack/update/pc/textures/skydome.wtd", 1, iv)
+            .expect("a wrapped update/ tree is found at any depth");
+        assert_eq!(wrapped.source_root, "Pack/update/pc/textures");
+        let direct = detect_install_candidate("update/Console.img", 1, iv)
+            .expect("a file directly in update/ is a copy");
+        assert_eq!(
+            direct.source_root, "update/Console.img",
+            "a file directly in update/ is its own source, never the whole overlay"
+        );
+        assert!(
+            detect_install_candidate("update/Fixes/Install.oiv", 1, iv).is_none(),
+            "an OpenIV package is still a tool step"
+        );
+        assert!(
+            detect_install_candidate("radar.img", 1, iv).is_none(),
+            "an archive outside update/ is still an OpenIV step"
+        );
+        assert!(
+            detect_install_candidate("update/x.img", 1, Some(GameAdapterId::GtaV)).is_none(),
+            "GTA V's update/ loads no loose files"
+        );
+    }
+
+    #[test]
     fn loose_override_detection_is_adapter_scoped()
     {
         // Legacy Saints Row 3 loads these loose; SR2 uses Mods/ and Remastered
