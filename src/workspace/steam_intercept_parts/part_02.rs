@@ -411,7 +411,7 @@ fn read_vdf_string(
         match bytes[*index]
         {
             b'"' => break,
-            b'\\' => push_escaped_char(bytes, index, &mut value)?,
+            b'\\' => push_escaped_char(text, index, &mut value)?,
             _ =>
             {
                 let character = text[*index..]
@@ -454,23 +454,25 @@ enum VdfTokenKind
     Bare,
 }
 
-/// Decode one backslash escape and append it, advancing past the escaped byte.
-fn push_escaped_char(bytes: &[u8], index: &mut usize, value: &mut String) -> Result<(), AppError>
+/// Decode one backslash escape and append it, advancing past the escaped
+/// character. The character is read whole: stepping a single byte past the
+/// backslash lands inside one outside ASCII, and the next read of the text
+/// then panicked.
+fn push_escaped_char(text: &str, index: &mut usize, value: &mut String) -> Result<(), AppError>
 {
     *index += 1;
-    let escaped = *bytes.get(*index).ok_or_else(|| {
-        AppError::Usage("unterminated escape in Steam config".to_string())
-    })?;
+    let escaped = text
+        .get(*index..)
+        .and_then(|rest| rest.chars().next())
+        .ok_or_else(|| AppError::Usage("unterminated escape in Steam config".to_string()))?;
     value.push(match escaped
-               {
-        b'n' => '\n',
-        b't' => '\t',
-        b'r' => '\r',
-        b'\\' => '\\',
-        b'"' => '"',
-        other => other as char,
-               });
-    *index += 1;
+    {
+        'n' => '\n',
+        't' => '\t',
+        'r' => '\r',
+        other => other,
+    });
+    *index += escaped.len_utf8();
     return Ok(());
 }
 

@@ -253,6 +253,21 @@ mod tests
     const FIXTURE: &str = "\"UserLocalConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t\t\"apps\"\n\t\t\t\t{\n\t\t\t\t\t\"9480\"\n\t\t\t\t\t{\n\t\t\t\t\t\t\"Playtime\"\t\t\"1\"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n\t\"apps\"\n\t{\n\t\t\"9480\"\n\t\t{\n\t\t\t\"LaunchOptions\"\t\t\"do not touch\"\n\t\t}\n\t}\n}\n";
 
     #[test]
+    fn an_escaped_character_outside_ascii_is_read_whole()
+    {
+        // The tokenizer stepped one byte past a backslash, which lands inside
+        // a character outside ASCII, and the next read of the text panicked:
+        // a `localconfig.vdf` holding `\ö` (hand-edited, or written by another
+        // tool) crashed every Steam launch-option status read.
+        let text = "\"UserLocalConfigStore\"\n{\n\t\"note\"\t\"C:\\\u{f6}rg\"\n}\n";
+
+        let read = std::panic::catch_unwind(|| tokenize_vdf(text));
+
+        let tokens = read.expect("no panic").expect("a well-formed config");
+        assert!(tokens.iter().any(|token| token.value == "C:\u{f6}rg"), "{:?}", tokens.iter().map(|token| &token.value).collect::<Vec<_>>());
+    }
+
+    #[test]
     fn edits_only_the_steam_apps_block()
     {
         let updated = apply_edits(
