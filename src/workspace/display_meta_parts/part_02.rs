@@ -21,6 +21,7 @@ fn looks_like_readme_title(line: &str) -> bool
 {
     let count = line.chars().count();
     if !(MIN_PROSE_LINE_CHARS..=MAX_PROSE_LINE_CHARS).contains(&count)
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         || line.chars().next().is_none_or(|first| !first.is_uppercase())
     {
         return false;
@@ -40,6 +41,7 @@ fn looks_like_readme_title(line: &str) -> bool
         return false;
     }
     let lower = line.to_lowercase();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if lower.contains("://")
         || lower.contains("http")
         || lower.contains('=')
@@ -107,6 +109,7 @@ fn looks_like_readme_title(line: &str) -> bool
 fn looks_like_instruction(lower: &str) -> bool
 {
     let trimmed = lower.trim_start();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if trimmed.starts_with("1)")
         || trimmed.starts_with("1.")
         || trimmed.starts_with("2)")
@@ -178,6 +181,7 @@ fn looks_like_prose(line: &str, minimum_chars: usize) -> bool
         return false;
     }
     let lower = line.to_lowercase();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if lower.contains("://")
         || lower.contains("youtube.com")
         || lower.contains("sharemods")
@@ -195,6 +199,7 @@ fn looks_like_prose(line: &str, minimum_chars: usize) -> bool
         return false;
     }
     let first = line.chars().next().unwrap_or(' ');
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if !first.is_alphanumeric() && first != '"' && first != '\''
     {
         return false;

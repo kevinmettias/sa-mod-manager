@@ -118,6 +118,7 @@ fn game_snapshot_destination(
     }
     let relative = Path::new(&file.path);
     if relative.is_absolute()
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         || relative
             .components()
             .any(|component| matches!(component, std::path::Component::ParentDir))
@@ -314,6 +315,7 @@ fn blocked_file(path: &Path, state: &Path) -> bool
     // they are never control state. Restoring one would resurrect a lock (an
     // install.lock blocks every install as "unrecovered"), and a held run.lock
     // cannot even be read on Windows.
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if name.ends_with(".log")
         || name.ends_with(".tmp")
         || name.ends_with(".lock")

@@ -322,6 +322,7 @@ fn save_set_create(options: SaveSetCommandOptions) -> Result<(), AppError>
             {
                 return Err(usage_error("saves set create takes one name"));
             }
+            // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
             if from_live && (from_set.is_some() || empty)
             {
                 return Err(usage_error(

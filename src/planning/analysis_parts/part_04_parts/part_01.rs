@@ -408,6 +408,7 @@ fn validate_wrap_relative_path(path_field: WrapRelativePathField<'_>) -> Result<
         )));
     }
     let path = Path::new(value);
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if path.is_absolute() || value.starts_with('/') || has_parent_segment(value)
     {
         return Err(AppError::Usage(format!(

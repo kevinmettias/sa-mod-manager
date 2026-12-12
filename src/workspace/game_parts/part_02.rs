@@ -322,6 +322,7 @@ fn print_cleo_script_dependencies(game_root: &Path, scripts: &[PathBuf], plugins
             .collect();
         // Only surface scripts that need something, exercise an elevated
         // capability, or that we could not fully read.
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if deps.plugins.is_empty()
             && deps.unmapped_extensions.is_empty()
             && deps.capabilities.is_empty()

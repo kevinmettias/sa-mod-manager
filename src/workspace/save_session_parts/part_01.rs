@@ -201,7 +201,7 @@ impl SaveSession
         return Ok(());
     }
 
-fn session_state(&self) -> Option<SessionState>
+    fn session_state(&self) -> Option<SessionState>
     {
         return SessionState::parse(&self.state);
     }

@@ -45,7 +45,7 @@ impl<'a> LootEdges<'a>
         }
     }
 
-fn push_missing(&mut self, subject: &str, relation: LootRelation, target: &str)
+    fn push_missing(&mut self, subject: &str, relation: LootRelation, target: &str)
     {
         let oriented = relation.orient(target, subject);
         let before = oriented.before;

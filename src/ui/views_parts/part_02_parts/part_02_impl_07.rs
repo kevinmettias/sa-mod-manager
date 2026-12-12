@@ -23,6 +23,7 @@ impl SanAndreasModUi
             self.refresh_saves();
         }
         if self.tab == UiTab::Run
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && self
                 .environment
                 .as_ref()

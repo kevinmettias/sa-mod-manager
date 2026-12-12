@@ -160,6 +160,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             let bytes = path_size(&path);
             let orphan = !all_journal_txids.contains(&name);
             let too_old = age_cutoff.map(|cutoff| mtime < cutoff).unwrap_or(false);
+            // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
             if removed_txids.contains(&name) || orphan || too_old
             {
                 report.freed_bytes += bytes;

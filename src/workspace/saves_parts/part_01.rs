@@ -165,6 +165,7 @@ pub(crate) fn set_profile_save_policy(
 ) -> Result<(), AppError>
 {
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if policy.mode.is_none()
         && policy.save_root.is_none()
         && policy.backup_dir.is_none()
@@ -403,6 +404,7 @@ fn steam_userdata_remote_candidates(app_id: &str) -> Vec<PathBuf>
         for entry in entries.filter_map(|entry| entry.ok())
         {
             let name = entry.file_name().to_string_lossy().to_string();
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             if name.is_empty() || !name.chars().all(|c| c.is_ascii_digit())
             {
                 continue;

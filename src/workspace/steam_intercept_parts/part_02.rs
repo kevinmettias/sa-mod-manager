@@ -411,14 +411,14 @@ fn push_escaped_char(bytes: &[u8], index: &mut usize, value: &mut String) -> Res
         AppError::Usage("unterminated escape in Steam config".to_string())
     })?;
     value.push(match escaped
-    {
+               {
         b'n' => '\n',
         b't' => '\t',
         b'r' => '\r',
         b'\\' => '\\',
         b'"' => '"',
         other => other as char,
-    });
+               });
     *index += 1;
     return Ok(());
 }

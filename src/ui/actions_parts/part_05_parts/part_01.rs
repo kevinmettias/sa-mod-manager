@@ -41,6 +41,7 @@ fn rollback_environment_note(game_root: &std::path::Path, mod_id: &str) -> Optio
         .map(|profile| profile.mods.iter().any(|entry| entry.id == mod_id))
         .unwrap_or(false);
     if !member
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         || !environment_status(game_root, &active)
             .map(|status| status.built)
             .unwrap_or(false)

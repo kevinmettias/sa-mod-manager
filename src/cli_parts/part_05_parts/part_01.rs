@@ -132,6 +132,7 @@ fn handle_garbage_collection_command(arguments: Vec<String>) -> Result<(), AppEr
         {
             println!("  trash   {}", batch.display());
         }
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if options.trash && !options.dry_run && !report.trash_batches.is_empty()
         {
             println!("restore with `trash restore <batch>`; old trash expires after {} day(s)", options.trash_retention_days);

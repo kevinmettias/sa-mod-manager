@@ -336,6 +336,7 @@ fn modloader_candidates(
     {
         let entry = entry?;
         let folder = entry.file_name().to_string_lossy().to_string();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if !entry.file_type()?.is_dir() || folder.starts_with('.') || folder == "_ESSENTIALS"
         {
             continue;
@@ -393,6 +394,7 @@ fn modloader_candidates(
             continue;
         };
         let key = mod_id.to_ascii_lowercase();
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         if claimed.contains(&key) || claims_by_name.get(&key).copied().unwrap_or(0) > 1
         {
             candidate.evidence = vec![format!(

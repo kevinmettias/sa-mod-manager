@@ -1,4 +1,5 @@
 include!("mod_flags_cell.rs");
+include!("separator_outcome_sinks.rs");
 impl SanAndreasModUi
 {
 
@@ -134,26 +135,14 @@ impl SanAndreasModUi
             entries_len,
         },
     );
-                        if let Some(value) = outcome.collapse
-                        {
-                            sep_collapse = Some(value);
-                        }
-                        if let Some(value) = outcome.start_edit
-                        {
-                            sep_start_edit = Some(value);
-                        }
-                        if let Some(value) = outcome.rename
-                        {
-                            sep_rename = Some(value);
-                        }
-                        if let Some(value) = outcome.remove
-                        {
-                            sep_remove = Some(value);
-                        }
-                        if let Some(value) = outcome.movement
-                        {
-                            sep_move = Some(value);
-                        }
+                        apply_separator_outcome(outcome, SeparatorOutcomeSinks {
+                                collapse: &mut sep_collapse,
+                                start_edit: &mut sep_start_edit,
+                                rename: &mut sep_rename,
+                                remove: &mut sep_remove,
+                                movement: &mut sep_move,
+                            },
+                        );
                     }
                     // Skip rows hidden by the active filter, but keep `idx` tied to
                     // the full list so priority ranks stay truthful.
@@ -469,26 +458,14 @@ impl SanAndreasModUi
             entries_len,
         },
     );
-                    if let Some(value) = outcome.collapse
-                    {
-                        sep_collapse = Some(value);
-                    }
-                        if let Some(value) = outcome.start_edit
-                        {
-                            sep_start_edit = Some(value);
-                        }
-                        if let Some(value) = outcome.rename
-                        {
-                            sep_rename = Some(value);
-                        }
-                        if let Some(value) = outcome.remove
-                        {
-                            sep_remove = Some(value);
-                        }
-                        if let Some(value) = outcome.movement
-                        {
-                            sep_move = Some(value);
-                        }
+                    apply_separator_outcome(outcome, SeparatorOutcomeSinks {
+                            collapse: &mut sep_collapse,
+                            start_edit: &mut sep_start_edit,
+                            rename: &mut sep_rename,
+                            remove: &mut sep_remove,
+                            movement: &mut sep_move,
+                        },
+                    );
                 }
                 if let (Some(from), Some(to)) = (drag_from, drop_to)
                 {

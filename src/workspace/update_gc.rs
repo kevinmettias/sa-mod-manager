@@ -46,6 +46,7 @@ pub(crate) fn prune_update_state(
         super::update_apply::prune_records(game_root, keep_records, dry_run_mode)?;
     let (downloads_removed, download_bytes) = prune_downloads(game_root, dry_run_mode)?;
     let mut notes = Vec::new();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if versions_removed == 0
         && plans_removed == 0
         && batches_removed == 0

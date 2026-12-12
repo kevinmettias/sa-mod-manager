@@ -96,6 +96,7 @@ fn handle_steam_intercept_command(arguments: Vec<String>) -> Result<(), AppError
         replace,
         dry_run,
     };
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if action != "status" && !yes && !dry_run
     {
         return Err(usage_error(

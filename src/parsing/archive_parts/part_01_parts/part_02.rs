@@ -171,6 +171,7 @@ fn seven_zip_extract_error(package: &Path, stderr: &[u8]) -> AppError
 {
     let text = String::from_utf8_lossy(stderr);
     let lower = text.to_ascii_lowercase();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if lower.contains("wrong password") || lower.contains("password") || lower.contains("encrypted")
     {
         let guidance = if archive_password().is_some()

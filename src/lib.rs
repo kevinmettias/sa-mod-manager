@@ -266,7 +266,7 @@ mod prelude
         DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
         DECLARED_STATUS_VERSION_MISMATCH,
         DeclaredRequirement, DeclaredSatisfyReport,
-        print_dependencies, OivExportRequest, inspect_oiv_package, oiv_target_label,
+        OivExportRequest, inspect_oiv_package, oiv_target_label,
         write_catalog_template,
         run_gc, run_gc_with,
         PlanDetail, RunPlan, collect_run_plan, collect_run_plan_including_runtime, collect_run_plan_with_identity,
@@ -432,7 +432,7 @@ pub mod api
         return json(&report);
     }
 
-fn json<Payload: serde::Serialize>(value: &Payload) -> Result<String, String>
+    fn json<Payload: serde::Serialize>(value: &Payload) -> Result<String, String>
     {
         return serde_json::to_string_pretty(value)
             .map_err(|err| format!("serialize API result: {err}"));

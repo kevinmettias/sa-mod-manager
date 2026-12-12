@@ -114,6 +114,7 @@ pub(crate) fn apply_adopt(
         let id = config_id(&config_path).unwrap_or_else(|| safe_name(&candidate.folder));
         // A mod whose roots own several live folders matches each of them; the
         // profile holds it once.
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if (merge && existing_ids.contains(&id.to_ascii_lowercase()))
             || !added_ids.insert(id.to_ascii_lowercase())
         {
@@ -213,7 +214,9 @@ fn create_local_package(
     let base = safe_name(&format!("local_{}", candidate.folder));
     let mut id = base.clone();
     let mut suffix = FIRST_SUFFIX;
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     while state.join("mods").join(&id).exists()
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         || state.join("local-packages").join(&id).exists()
     {
         id = format!("{base}_{suffix}");

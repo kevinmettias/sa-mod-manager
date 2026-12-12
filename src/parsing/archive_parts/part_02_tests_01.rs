@@ -442,7 +442,7 @@
         fs::write(path, bytes).fixture("the test fixture is created before this assertion reads it");
     }
 
-fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8>
+    fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8>
     {
         let mut bytes = Vec::new();
         {

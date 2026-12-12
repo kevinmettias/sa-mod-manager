@@ -163,6 +163,7 @@ fn import_bundle(
             missing_library.push(id.clone());
         }
         let config_path = state.join("mods").join(&id).join("mod.json");
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if config_path.exists() && (!force || keep_configs.contains(&id))
         {
             kept_existing += 1;

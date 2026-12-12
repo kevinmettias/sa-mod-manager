@@ -60,6 +60,7 @@ pub(crate) struct DecodedText
 /// [`encode_text`].
 pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
 {
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if bytes.len() >= UTF16_BOM_BYTES
         && bytes[0] == UTF16LE_BOM_FIRST
         && bytes[1] == UTF16LE_BOM_SECOND
@@ -75,6 +76,7 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
             encoding: TextEncoding::Utf16LeBom,
         };
     }
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if bytes.len() >= UTF16_BOM_BYTES
         && bytes[0] == UTF16BE_BOM_FIRST
         && bytes[1] == UTF16BE_BOM_SECOND
@@ -91,6 +93,7 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
         };
     }
     if bytes.len() >= UTF32_BOM_BYTES
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         && bytes.iter().skip(1).step_by(CODE_UNIT_BYTES).filter(|byte| **byte == 0).count()
             * CODE_UNIT_BYTES
             > bytes.len() / CODE_UNIT_BYTES

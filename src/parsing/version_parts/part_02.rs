@@ -3,6 +3,8 @@ pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
 {
     let left = normalize_release(left);
     let right = normalize_release(right);
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if (left.contains('-') || right.contains('-')) && compare_semver(left, right).is_some()
     {
         return VersionScheme::Semver;
@@ -22,6 +24,7 @@ pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
             VersionScheme::Numeric
         };
     }
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if parse_build_id(left).is_some() && parse_build_id(right).is_some()
     {
         return VersionScheme::BuildId;

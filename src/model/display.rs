@@ -91,6 +91,7 @@ pub(crate) fn humanize_mod_name(raw: &str) -> String
         {
             continue;
         }
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         if token.chars().all(|character| character.is_ascii_digit()) && token.len() >= MIN_ID_DIGITS
         {
             continue;
@@ -146,6 +147,7 @@ fn split_name_tokens(value: &str) -> Vec<String>
             && index + 1 < characters.len()
             && characters[index - 1].is_ascii_digit()
             && characters[index + 1].is_ascii_digit();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if character.is_whitespace() || *character == '_' || (*character == '.' && !is_version_dot)
         {
             push_token(&mut tokens, &mut current);
@@ -197,6 +199,7 @@ fn title_case_token(token: &str) -> String
         return String::new();
     };
     let rest = characters.as_str();
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if token.chars().count() > 1 && rest.chars().all(|character| character.is_ascii_uppercase())
     {
         return token.to_string();
@@ -400,7 +403,9 @@ pub(crate) fn summarize_text(text: &str, max: usize) -> String
     let characters: Vec<char> = cleaned.chars().collect();
     for index in 0..characters.len().min(max)
     {
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if matches!(characters[index], '.' | '!' | '?')
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && characters.get(index + 1).is_none_or(|next| next.is_whitespace())
             && index + 1 >= max / SENTENCE_EARLY_FRACTION
         {

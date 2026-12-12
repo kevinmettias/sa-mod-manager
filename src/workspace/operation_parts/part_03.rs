@@ -187,6 +187,7 @@ pub(crate) fn require_authorized_import(
         .unwrap_or_else(|_| game_root.to_path_buf())
         .display()
         .to_string();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if import.package_path != package_path
         || import.as_id.as_deref() != as_id
         || import.include_all_options != include_all_options

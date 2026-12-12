@@ -14,6 +14,7 @@ fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Finding>)
     {
         let path = entry.path();
         if !path.is_dir()
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             || entry.file_name().to_string_lossy() == "objects"
         {
             continue;

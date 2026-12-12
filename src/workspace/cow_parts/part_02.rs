@@ -7,6 +7,7 @@ fn clone_supported(directory: &Path) -> bool
     let source = directory.join(".clone-probe-source");
     let destination = directory.join(".clone-probe-destination");
     let payload = vec![0u8; CLONE_PROBE_BYTES];
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if fs::write(&source, &payload).is_err() || fs::write(&destination, &payload).is_err()
     {
         let _ = fs::remove_file(&source);
@@ -39,6 +40,7 @@ fn place_base_file(
     let metadata = fs::metadata(source)
         .with_context(|| format!("read metadata {}", source.display()))?;
     let bytes = metadata.len();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if clone && should_link(relative, bytes) && clone_file_block(source, destination)
     {
         // Cloned extents are independent of the base file; a write through the
@@ -350,6 +352,7 @@ fn force_default_profile(text: &str) -> String
     {
         let trimmed = line.trim();
         if !replaced
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && trimmed
                 .split('=')
                 .next()

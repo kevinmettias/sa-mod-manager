@@ -73,6 +73,7 @@ pub(crate) fn verify_library(
     let manifest = read_import_manifest(&manifest_path)?;
     // Older imports predate the hash/count fields; there is nothing to verify
     // against, so do not report a false drift.
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if manifest.file_count == 0
         && manifest.total_bytes == 0
         && manifest.source_tree_sha256.is_none()

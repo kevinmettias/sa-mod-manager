@@ -94,6 +94,7 @@ fn push_plan_operation(
         // whose versions *are* the choice (HD/SD) installs nothing until one is
         // chosen, and then the chosen one with whatever every version shares.
         let roots = if options_are_payload_variants(option_groups, &source)
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && selected_option_sources(&source, context).is_empty()
         {
             Vec::new()

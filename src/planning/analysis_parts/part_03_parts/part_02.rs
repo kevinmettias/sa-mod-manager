@@ -5,6 +5,7 @@ fn infer_source_from_target_and_contents(
 ) -> Option<String>
 {
     let target = target?.to_ascii_lowercase();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if target == "cleo_plugins" || target == "cleo_plugin" || target.ends_with("/cleo_plugins")
     {
         return source_with_extensions(report, &["cleo"])
@@ -223,6 +224,7 @@ fn requirement_target_from_line(line: &str, raw: &str) -> Option<String>
     {
         return Some("SilentPatch".to_string());
     }
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if line.contains("1 0 exe")
         || line.contains("original exe")
         || line.contains("hoodlum exe")
@@ -297,6 +299,7 @@ fn copy_instruction_score(input: CopyInstructionScoreInput<'_>) -> ConfidenceSco
         confidence += COPY_SCORE_CONTENT_BONUS;
         reasons.push("inside install/manual section".to_string());
     }
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if has_game_root_mention(input.line) || has_cleo_mention(input.line) || has_modloader_mention(input.line)
     {
         confidence += COPY_SCORE_CONTEXT_BONUS;

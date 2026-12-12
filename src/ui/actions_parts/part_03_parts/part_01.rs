@@ -120,7 +120,7 @@ impl SanAndreasModUi
         }
     }
 
-fn selected_pending_run(&self) -> Option<PendingRunRecord>
+    fn selected_pending_run(&self) -> Option<PendingRunRecord>
     {
         if let Some(journal) = &self.pending_journal
         {

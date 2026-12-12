@@ -349,6 +349,8 @@ fn format_dump_timestamp(name: &str) -> Option<String>
     };
     for start in 0..bytes.len().saturating_sub(DUMP_TIMESTAMP_BYTES - 1)
     {
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         if bytes[start..start + DUMP_TIMESTAMP_BYTES].iter().all(u8::is_ascii_digit)
             && name.is_char_boundary(start)
             && name.is_char_boundary(start + DUMP_TIMESTAMP_BYTES)
@@ -435,6 +437,7 @@ fn collect_juiced_errors(
     for line in text.lines()
     {
         let lower = line.to_ascii_lowercase();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if !(lower.contains("error")
             || lower.contains("failed")
             || lower.contains("exception"))

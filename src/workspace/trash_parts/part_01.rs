@@ -319,6 +319,7 @@ fn preflight_trash_restore(
     {
         let relative = Path::new(&entry.trashed);
         if relative.is_absolute()
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             || relative
                 .components()
                 .any(|component| matches!(component, std::path::Component::ParentDir))

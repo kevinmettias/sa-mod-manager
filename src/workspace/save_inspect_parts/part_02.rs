@@ -173,7 +173,7 @@ impl SaSaveDocument
         });
     }
 
-fn changes(&self) -> Vec<String>
+    fn changes(&self) -> Vec<String>
     {
         let mut changes = Vec::new();
         if self.name() != self.original_name

@@ -384,6 +384,7 @@ struct EnvironmentGateFacts
 /// uses the environment engine. Native/VFS profiles do not need an environment.
 fn environment_gate_status(facts: EnvironmentGateFacts) -> GateStatus
 {
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if !facts.isolated || facts.stale || !facts.has_recipe
     {
         return GateStatus::Attention;

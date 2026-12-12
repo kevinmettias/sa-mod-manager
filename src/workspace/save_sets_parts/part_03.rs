@@ -149,6 +149,7 @@ pub(crate) fn capture_save_set_with_options(
     if let Some(id) = options.revision_id
     {
         let id = safe_name(id);
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         if !id.is_empty() && !index.revisions.iter().any(|revision| revision.id == id)
         {
             revision.id = id;

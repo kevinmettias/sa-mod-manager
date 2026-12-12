@@ -110,6 +110,7 @@ fn insert_context_hint(hints: &mut BTreeSet<String>, hint: &str)
 
 pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
 {
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if lower.ends_with(".exe")
         || lower.ends_with(".bat")
         || lower.ends_with(".cmd")

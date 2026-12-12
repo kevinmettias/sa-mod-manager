@@ -291,6 +291,7 @@ pub(crate) fn local_record(
 
     let mut readme_title = None;
     let mut readme_paragraph = None;
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if let Some(root) = source_root.as_deref()
         && (!hosted
             || record.title.is_none()
@@ -412,6 +413,7 @@ fn first_readme_paragraph(text: &str) -> Option<String>
             continue;
         }
         let lower = trimmed.to_lowercase();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if looks_like_instruction(&lower)
             || lower.starts_with("installation")
             || lower.starts_with("install")

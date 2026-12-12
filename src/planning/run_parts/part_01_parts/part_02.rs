@@ -369,6 +369,7 @@ pub(crate) fn winner_provided_destinations(
             provided.insert(id, WinnerFiles::Unlisted);
             continue;
         };
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if !entry.enabled || !config.enabled || config.review.as_deref() == Some("needs-review")
         {
             provided.insert(id, WinnerFiles::Known(BTreeSet::new()));

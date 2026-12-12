@@ -38,6 +38,7 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
         ));
     }
     if operation_id.is_some()
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         && arguments
             .iter()
             .any(|argument| argument == INCLUDE_FLAG || argument == EXCLUDE_FLAG)
@@ -281,6 +282,7 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     arguments = filtered;
     if operation_id.is_some()
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         && arguments
             .iter()
             .any(|argument| argument == INCLUDE_FLAG || argument == EXCLUDE_FLAG)

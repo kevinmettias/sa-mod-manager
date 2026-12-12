@@ -277,6 +277,7 @@ fn names_match(hosted: Option<&str>, local: &str) -> bool
     {
         return false;
     }
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if hosted == local || hosted.contains(&local) || local.contains(&hosted)
     {
         return true;

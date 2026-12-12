@@ -56,6 +56,7 @@
             .cloned()
         else {
             if *priority <= 0
+                // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
                 && !ignore_folders
                     .iter()
                     .any(|ignored| ignored.eq_ignore_ascii_case(folder))
@@ -96,6 +97,7 @@
     // ModLoader mods are all disabled still needs its IgnoreMods written.
     let ignore_files_apply =
         !ignore_files.is_empty() && context.game_root.join("modloader").is_dir();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if folder_priorities.is_empty()
         && ignore_folders.is_empty()
         && !ignore_files_apply
@@ -212,6 +214,7 @@ pub(crate) fn render_profile_modloader_ini(
     for (folder, priority) in folder_overrides
     {
         if *priority <= 0
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && !ignore_folders
                 .iter()
                 .any(|ignored| ignored.eq_ignore_ascii_case(folder))

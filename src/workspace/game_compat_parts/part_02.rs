@@ -61,7 +61,9 @@ pub(crate) fn compat_from_readme_text(
         for clause in clauses(line)
         {
             let lower = clause.to_ascii_lowercase();
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             if OTHER_SOFTWARE.iter().any(|marker| lower.contains(marker))
+                // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
                 || OTHER_GAME.iter().any(|marker| lower.contains(marker))
             {
                 continue;

@@ -54,6 +54,7 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
         for entry in entries.filter_map(|entry| entry.ok())
         {
             let path = entry.path();
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             if !path.is_file() || path.extension().and_then(OsStr::to_str) != Some("json")
             {
                 continue;
@@ -77,6 +78,7 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
         }
     }
 
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if removal.config_dir.is_none()
         && removal.library_dir.is_none()
         && removal.local_package_dir.is_none()

@@ -109,7 +109,7 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
         return print_declared_requirements(&profile_name, &requirements, OutputMode::from_json(json));
     }
     let statuses = collect_dependency_status(&game_root);
-    return print_dependencies(&statuses, json);
+    return print_dependencies(&statuses, OutputMode::from_json(json));
 }
 
 const CROSS_KIND_ROWS_SHOWN: usize = 20;
@@ -359,6 +359,43 @@ fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppError>
         sha_override: sha256.as_deref(),
     })?;
     println!("downloaded: {}", path.display());
+    return Ok(());
+}
+
+pub(crate) fn print_dependencies(
+    statuses: &[DependencyStatus],
+    json: OutputMode,
+) -> Result<(), AppError>
+{
+    if json.is_json()
+    {
+        let text = serde_json::to_string_pretty(statuses)
+            .map_err(|err| AppError::Tool(format!("serialize dependencies: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    for status in statuses
+    {
+        let state = if status.found { "present" } else { "missing" };
+        let optional = if status.optional { " optional" } else { "" };
+        println!("{:<22} {:<8}{}  {}", status.id, state, optional, status.name);
+        if !status.evidence.is_empty()
+        {
+            println!("  found: {}", status.evidence.join(", "));
+        }
+        if !status.required_by.is_empty()
+        {
+            println!("  required by: {}", status.required_by.join(", "));
+        }
+        if !status.has_source
+        {
+            println!("  no fetch source configured (add one in the dependency catalog)");
+        }
+        if !status.notes.is_empty()
+        {
+            println!("  note: {}", status.notes);
+        }
+    }
     return Ok(());
 }
 

@@ -98,6 +98,7 @@ pub(crate) fn explain_target_with_diff(
         let claims = winner_claims(&winners, &entry.target);
         let winner = pick_effective_winner(&entry.providers, &claims);
         let winner_id = winner.unwrap_or_default();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         let differences = if include_differences && entry.providers.len() > 1 && !winner_id.is_empty()
         {
             provider_differences(&mods, &entry.target, &entry.providers, &winner_id)

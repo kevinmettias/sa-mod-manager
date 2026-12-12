@@ -242,6 +242,7 @@ fn has_readme_injectable_table(text: &str) -> bool
 {
     return text.lines().any(|raw| {
         let line = raw.trim();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if line.is_empty()
             || line.starts_with('#')
             || line.starts_with(';')

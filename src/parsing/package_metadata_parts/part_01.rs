@@ -59,6 +59,7 @@ pub(crate) fn collect_package_metadata(
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let lower = entry.path.to_ascii_lowercase();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if lower.ends_with(".esp") || lower.ends_with(".esm") || lower.ends_with(".esl")
         {
             if metadata

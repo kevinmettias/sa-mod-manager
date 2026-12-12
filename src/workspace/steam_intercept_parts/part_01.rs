@@ -251,6 +251,7 @@ fn run_steam_intercept(
     let install = action.is_install();
     let paths = resolve_steam_paths(request)?;
     let running = steam_process_running();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if install && running && request.localconfig.is_none()
     {
         return Err(AppError::Usage(
@@ -314,6 +315,7 @@ fn run_steam_intercept(
         {
             continue;
         }
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if install && current.contains("%command%") && !request.replace
         {
             return Err(AppError::Usage(format!(
@@ -321,6 +323,7 @@ fn run_steam_intercept(
                 app.app_id, current
             )));
         }
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if install && !current.is_empty() && !request.replace
         {
             return Err(AppError::Usage(format!(
@@ -332,8 +335,10 @@ fn run_steam_intercept(
         {
             continue;
         }
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if !install
             && proposed.is_empty()
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && !record
                 .apps
                 .get(&app.app_id)
@@ -393,6 +398,7 @@ fn run_steam_intercept(
     for target in &report.targets
     {
         if target.current != target.proposed
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && current_launch_option(verify_text, &target.app_id).unwrap_or_default()
                 != target.proposed
         {

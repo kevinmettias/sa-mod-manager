@@ -273,6 +273,8 @@ fn parse_vortex_file_name(file_name: &str) -> ParsedVortexName
     let mut candidates: Vec<(usize, u64)> = Vec::new();
     for (index, token) in tokens.iter().enumerate()
     {
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         if token.chars().all(|character| character.is_ascii_digit())
             && !token.is_empty()
             && token.len() <= MAX_VERSION_TOKEN_DIGITS

@@ -44,6 +44,7 @@ impl SanAndreasModUi
         let editing = ctx.memory(|memory| memory.focused().is_some());
         // When nothing is focused and no modal is up, Escape clears the banner.
         // While a field is focused, leave Escape to egui so it defocuses instead.
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if !editing
             && self.pending_confirm.is_none()
             && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))

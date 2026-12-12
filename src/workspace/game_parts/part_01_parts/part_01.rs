@@ -359,6 +359,7 @@ pub(crate) fn detect_cleo_runtime(game_root: &Path) -> CleoRuntime
     let has_cleo5_config = cleo_dir.join(".cleo_config.ini").exists();
     let has_cleo5_plugin_folder = cleo_dir.join("cleo_plugins").is_dir();
     let has_cleo5_opcode_db = cleo_dir.join(".config").join("sa.json").exists();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if has_cleo5_config || has_cleo5_plugin_folder || has_cleo5_opcode_db
     {
         return CleoRuntime::Cleo5;

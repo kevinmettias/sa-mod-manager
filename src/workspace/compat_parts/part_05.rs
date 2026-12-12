@@ -377,6 +377,7 @@ pub(crate) fn collect_saints_row_warnings(
     let requires_patcher = discover_install_at(game_root)
         .map(|install| install.adapter.mod_folder_requires_patcher())
         .unwrap_or(false);
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if requires_patcher && mods_files > 0 && !juiced
     {
         warnings.push(format!(

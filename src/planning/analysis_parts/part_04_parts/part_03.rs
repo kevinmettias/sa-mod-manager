@@ -108,6 +108,7 @@ fn classify_install_candidate(
     let gta_scripts = adapter
         .map(|adapter| adapter.has_scripts_folder())
         .unwrap_or(false);
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if gta_scripts && (lower == "scripts" || lower.starts_with("scripts/"))
     {
         // One scripts root, regardless of file type, so the whole folder lands in
@@ -133,6 +134,7 @@ fn classify_install_candidate(
     let saints_row = adapter
         .map(|adapter| adapter.mods_folder_is_mod_root())
         .unwrap_or(false);
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if saints_row && (lower == "mods" || lower.starts_with("mods/"))
     {
         // SR2's Juiced patch loads each Mods/<folder> as one mod; keep that root

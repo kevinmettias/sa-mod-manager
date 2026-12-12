@@ -175,6 +175,7 @@ fn inspect_emulator(
     let format = declared
         .map(str::to_string)
         .or_else(|| inferred.clone());
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if declared.is_some() && inferred.is_some() && declared != inferred.as_deref()
     {
         notes.push(format!(

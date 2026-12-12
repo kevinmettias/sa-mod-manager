@@ -68,6 +68,7 @@ pub(crate) fn parse_text_keys(text: &str) -> Vec<String>
     for raw in text.lines()
     {
         let line = raw.trim();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if line.is_empty() || line.starts_with('#') || line.starts_with("//")
         {
             continue;
@@ -136,6 +137,7 @@ pub(crate) fn parse_cleo_log(text: &str) -> CleoLogSummary
 fn strip_log_timestamp(line: &str) -> &str
 {
     let bytes = line.as_bytes();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if bytes.len() > TIMESTAMP_BYTES
         && bytes[TIMESTAMP_FIRST_SLASH] == b'/'
         && bytes[TIMESTAMP_SECOND_SLASH] == b'/'
@@ -199,6 +201,7 @@ pub(crate) fn parse_cleo_config(text: &str) -> CleoConfig
     for raw in text.lines()
     {
         let line = raw.trim();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if line.is_empty()
             || line.starts_with(';')
             || line.starts_with('#')

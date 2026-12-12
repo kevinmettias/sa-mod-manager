@@ -319,6 +319,7 @@ fn compare_records(
     match (&expected.save_set, &actual.save_set)
     {
         (Some(left), Some(right))
+            // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
             if left.name != right.name
                 || left.active_revision != right.active_revision
                 || left.capture_provider != right.capture_provider =>

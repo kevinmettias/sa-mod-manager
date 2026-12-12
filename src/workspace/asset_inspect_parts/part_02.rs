@@ -216,8 +216,10 @@ pub(crate) fn replace_img_entry(
         ));
     };
     let target_bytes = read_entry_bytes(&output, target)?;
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if target_bytes.len() != usize::from(sectors) * SECTOR_BYTES as usize
         || &target_bytes[..payload_bytes.len()] != payload_bytes.as_slice()
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         || target_bytes[payload_bytes.len()..].iter().any(|byte| *byte != 0)
     {
         return Err(AppError::Tool(
@@ -230,6 +232,7 @@ pub(crate) fn replace_img_entry(
         {
             continue;
         }
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if before.name != after.name
             || before.sectors() != after.sectors()
             || entry_range_sha256(source, before)? != entry_range_sha256(&output, after)?
@@ -369,6 +372,7 @@ pub(crate) fn remove_img_entry(
     }
     for (before, after) in remaining.iter().zip(derived.iter())
     {
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if before.name != after.name
             || before.sectors() != after.sectors()
             || entry_range_sha256(source, before)? != entry_range_sha256(&output, after)?

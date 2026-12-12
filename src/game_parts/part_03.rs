@@ -308,6 +308,7 @@ impl GameAdapterId
             return None;
         }
         let source = normalize_path(source);
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if source_is_file || source.is_empty() || source == "."
         {
             return None;

@@ -103,6 +103,7 @@ impl SanAndreasModUi
                                 if source_confirmed { "" } else { " (unconfirmed)" }
                             ));
                             if !source_confirmed
+                                // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
                                 && ui
                                     .small_button("Confirm")
                                     .on_hover_text(

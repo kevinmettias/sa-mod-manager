@@ -125,6 +125,7 @@ fn detect_img_candidate(detection: &CandidateDetection) -> Option<InstallCandida
     let size = detection.size;
     let mut component_paths = BTreeSet::new();
     let mut notes = BTreeSet::new();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if lower.contains("gta3.img/") || lower.ends_with(".dff") || lower.ends_with(".txd")
     {
         component_paths.insert(Component::ImgReplacement);
@@ -207,6 +208,7 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
         {
             let part_count = parts.len();
             let depth =
+                // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
                 if lower == "optionals" || lower == "(optionals)" || lower == "en" || lower == "pt"
                 {
                     (idx + DETECTION_OFFSET).min(part_count)

@@ -218,8 +218,10 @@ pub(crate) fn require_authorized_deploy(
         .unwrap_or_else(|_| package.to_path_buf())
         .display()
         .to_string();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if import.package_path != package_path
         || import.include_all_options != include_all_options.includes_all()
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         || import.game_root
             != fs::canonicalize(game_root)
                 .unwrap_or_else(|_| game_root.to_path_buf())

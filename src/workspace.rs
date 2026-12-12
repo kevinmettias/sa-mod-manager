@@ -182,7 +182,7 @@ pub(crate) use declared_dependencies::{
     satisfy_declared_dependencies,
 };
 pub(crate) use dependencies::{
-    collect_dependency_status, fetch_dependency, print_dependencies, write_catalog_template,
+    collect_dependency_status, fetch_dependency, write_catalog_template,
     DependencyFetch, DependencyStatus,
 };
 pub(crate) use doctor::{DoctorReport, collect_doctor_report, print_last_run};

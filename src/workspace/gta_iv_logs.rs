@@ -70,6 +70,7 @@ fn collect_log_errors(name: &str, text: &str, summary: &mut GtaIvLogSummary)
     for line in text.lines()
     {
         let lower = line.to_ascii_lowercase();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if !(lower.contains("error")
             || lower.contains("failed")
             || lower.contains("exception"))

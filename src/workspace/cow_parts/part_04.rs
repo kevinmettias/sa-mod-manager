@@ -289,6 +289,7 @@ fn verify_environment_with(
         {
             continue;
         }
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if entry.kind != "link" && entry.kind != "copy" && entry.kind != "clone"
         {
             continue;

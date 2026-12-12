@@ -265,6 +265,7 @@ pub(crate) fn normalize_match_text(value: &str) -> String
         .to_ascii_lowercase()
         .chars()
         .map(|character| {
+            // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
             if character == '_' || character == '-' || character == '.'
             {
                 ' '

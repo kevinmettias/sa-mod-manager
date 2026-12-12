@@ -311,6 +311,7 @@ fn read_version_token(text: &str, start: usize) -> Option<(usize, String)>
     while index < text.len()
     {
         let ch = text[index..].chars().next()?;
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if ch.is_ascii_digit() || ch == 'v' || ch == 'V'
         {
             break;

@@ -22,6 +22,7 @@ impl ArchiveEntryFields
         // the archive itself this way), and an entry that tries to escape is
         // refused at extraction; never surface either as an entry.
         let drive_qualified = path.as_bytes().get(1) == Some(&b':');
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if path.is_empty() || drive_qualified || path.starts_with('/')
         {
             return;

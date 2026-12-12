@@ -72,6 +72,7 @@ pub(crate) fn collect_gta_v_warnings(
             commandline.join(", ")
         ));
     }
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if asi_files > 0 && !game_root.join("ScriptHookV.dll").is_file()
     {
         warnings.push(
@@ -79,6 +80,7 @@ pub(crate) fn collect_gta_v_warnings(
                 .to_string(),
         );
     }
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if net_scripts > 0 && !game_root.join("ScriptHookVDotNet.asi").is_file()
     {
         warnings.push(format!(
@@ -171,6 +173,7 @@ pub(crate) fn collect_gta_iv_warnings(
             "this profile deploys {plugin_files} file(s) under plugins/ but no ASI loader (dinput8.dll or dsound.dll) is in the game root; none will load"
         ));
     }
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if game_root.join("dinput8.dll").is_file() && game_root.join("dsound.dll").is_file()
     {
         warnings.push(

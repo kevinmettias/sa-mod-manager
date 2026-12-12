@@ -55,6 +55,7 @@ impl SanAndreasModUi
                 })
                 .unwrap_or(false);
             if interrupted_install
+                // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
                 && ui
                     .button("Recover interrupted install")
                     .on_hover_text(

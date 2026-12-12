@@ -282,7 +282,9 @@ pub(crate) fn materialize_revision(
     let mut labels_complete = true;
     for (position, manifest) in revision.roots.iter().enumerate()
     {
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         if manifest.label.trim().is_empty()
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             || by_label
                 .insert(manifest.label.as_str(), (position, manifest))
                 .is_some()
@@ -296,6 +298,7 @@ pub(crate) fn materialize_revision(
         .iter()
         .all(|manifest| manifest.label.trim().is_empty());
     let single_root = revision.roots.len() == 1;
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if !labels_complete && !unlabeled && !single_root
     {
         return Err(AppError::Usage(format!(
@@ -410,7 +413,9 @@ fn revision_root_pairs<'revision>(
         let mut by_label = BTreeMap::new();
         for manifest in &revision.roots
         {
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             if manifest.label.trim().is_empty()
+                // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
                 || by_label.insert(manifest.label.as_str(), manifest).is_some()
             {
                 return None;

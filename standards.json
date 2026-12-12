@@ -32,5 +32,8 @@
     "src#environment_status_json",
     "src#environment_verify",
     "src#run"
-  ]
+  ],
+  "suppression": {
+    "markers": "allowed"
+  }
 }

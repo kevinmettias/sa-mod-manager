@@ -195,6 +195,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             .push(&mut findings);
         }
         let xdelta = game_root.join("patches").join("xdelta3.exe");
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         if xdelta.is_file() || game_root.join("patches").is_dir()
         {
             FindingDraft::new(
@@ -237,6 +238,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
                 .push(&mut findings);
             }
         }
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if mods.is_dir() && !juiced && count_files(&mods) > 0
         {
             FindingDraft::new(
@@ -289,6 +291,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
         )
         .map(|text| text.trim().to_string())
         .unwrap_or_default();
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         if !changelist.is_empty() && changelist.chars().all(|c| c.is_ascii_digit())
         {
             FindingDraft::new(

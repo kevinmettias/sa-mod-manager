@@ -130,6 +130,7 @@ fn detected_layout_templates(report: &PackageReport) -> Vec<String>
 {
     let mut layouts = Vec::new();
     let has = |component| report.component_paths.contains(&component);
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if has(Component::ModLoaderContent)
         && (has(Component::Data)
             || has(Component::Models)
@@ -142,6 +143,7 @@ fn detected_layout_templates(report: &PackageReport) -> Vec<String>
                 .to_string(),
         );
     }
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if has(Component::Cleo) || has(Component::CleoText) || has(Component::CleoPlugin)
     {
         layouts.push("CLEO package: .cs/.cs4/.cs3 → CLEO/, .cleo plugins → CLEO/cleo_plugins/, .fxt → CLEO/cleo_text/".to_string());

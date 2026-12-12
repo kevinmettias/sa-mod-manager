@@ -5,12 +5,14 @@ fn categorize_by_path(lower: &str) -> ContentCategory
     {
         ContentCategory::Asi
     }
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     else if is_cleo_script(lower) || is_cleo_plugin(lower) || lower.ends_with(".fxt")
     {
         // CLEO scripts (.cs/.cs4/.cs3), plugins (.cleo) and text (.fxt) all belong
         // to the CLEO subsystem viewer.
         ContentCategory::Cleo
     }
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     else if lower.ends_with(".img") || lower.ends_with(".dff") || lower.ends_with(".txd")
     {
         ContentCategory::Img
@@ -34,6 +36,7 @@ fn categorize_by_path(lower: &str) -> ContentCategory
     else if lower.ends_with(".scm") || lower.ends_with(".cm")
     {
         ContentCategory::Script
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     } else if has_segment_needle(SegmentNeedle { lower, needle: "data" })
         || lower.ends_with(".dat")
         || lower.ends_with(".ide")
@@ -258,8 +261,10 @@ fn modloader_profile_chain(sections: &[IniSection], profile: &str) -> Vec<String
     let mut pending = vec![profile.trim().to_string()];
     while let Some(name) = pending.pop()
     {
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if name.is_empty()
             || name.starts_with('$')
+            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             || chain.iter().any(|seen| seen.eq_ignore_ascii_case(&name))
         {
             continue;

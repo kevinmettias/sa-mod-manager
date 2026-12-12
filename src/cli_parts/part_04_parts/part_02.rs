@@ -145,6 +145,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     println!("query: {}", explanation.query);
     println!("profile: {}", explanation.profile);
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if explanation.matches.is_empty()
         && explanation.external_matches.is_empty()
         && explanation.cross_kind.is_empty()
@@ -245,6 +246,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
                 difference.role, difference.mod_id, difference.comparison
             );
             print_line_differences(&difference.winner_lines, &difference.loser_lines, lines);
+            // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
             if difference.comparison == "text"
                 && difference.winner_lines.is_empty()
                 && difference.loser_lines.is_empty()

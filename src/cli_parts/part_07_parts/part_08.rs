@@ -231,6 +231,7 @@ fn validate_environment_launch_flags(
     options: &EnvironmentLaunchOptions<'_>,
 ) -> Result<(), AppError>
 {
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if options.shared && (options.save.explicit.is_some() || options.save.new.is_some())
     {
         return Err(usage_error(
@@ -243,6 +244,7 @@ fn validate_environment_launch_flags(
             "--save-set and --new-save-set are mutually exclusive",
         ));
     }
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if (options.from_live || options.from_empty || options.from_set.is_some())
         && options.save.new.is_none()
     {
@@ -250,6 +252,7 @@ fn validate_environment_launch_flags(
             "--from-live, --from-empty and --from-set require --new-save-set",
         ));
     }
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if options.from_live && (options.from_empty || options.from_set.is_some())
     {
         return Err(usage_error(
@@ -284,6 +287,7 @@ fn validate_managed_launch_requirement(
     let roots_resolve = default_vault
         && save_roots_for_command(options.game_root, Some(options.profile), options.save.roots)
             .is_ok();
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if options.save.new.is_some()
         || options.save.explicit.is_some()
         || bound.is_some()

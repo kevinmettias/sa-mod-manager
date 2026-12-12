@@ -87,6 +87,7 @@ fn managed_section(line: &str) -> Option<&str>
     let root = parts.next()?;
     let profile = parts.next()?;
     if !root.eq_ignore_ascii_case("Profiles")
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         || !profile.to_ascii_lowercase().starts_with("samm_")
     {
         return None;

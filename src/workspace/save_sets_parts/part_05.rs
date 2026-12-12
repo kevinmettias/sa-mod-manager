@@ -121,6 +121,7 @@ pub(crate) fn prune_save_objects(
         {
             let path = entry.path();
             if !path.is_dir()
+                // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
                 || path.file_name().and_then(OsStr::to_str) == Some("objects")
             {
                 continue;
@@ -235,6 +236,7 @@ fn collect_set_object_usage(
     {
         let revision_path = revision_dir.path();
         let name = revision_dir.file_name().to_string_lossy().to_string();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if revision_path.is_dir()
             && !indexed.contains(&name)
             && tree_is_stale(&revision_path, ORPHAN_AGE)

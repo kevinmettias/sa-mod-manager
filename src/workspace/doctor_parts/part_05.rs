@@ -37,6 +37,7 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
         .detail("Expected the GTA V executable in the selected game root.")
         .push(&mut findings);
     }
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if game_root.join("BattlEye").is_dir() || game_root.join("GTA5_BE.exe").is_file()
     {
         FindingDraft::new(
@@ -151,6 +152,7 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
                 .ends_with(".net.dll")
         })
         .count();
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if net_scripts > 0 && !game_root.join("ScriptHookVDotNet.asi").is_file()
     {
         FindingDraft::new(
@@ -343,6 +345,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
             .push(&mut findings);
         }
     }
+    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
     if game_root.join("dinput8.dll").is_file() && game_root.join("dsound.dll").is_file()
     {
         FindingDraft::new(

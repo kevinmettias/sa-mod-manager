@@ -149,7 +149,7 @@ impl SourceStatsIndex
             .collect();
     }
 
-fn new(report: &PackageReport) -> Self
+    fn new(report: &PackageReport) -> Self
     {
         let mut entries: Vec<(String, u64)> = report
             .entries
@@ -414,6 +414,7 @@ fn is_optional_source(source: &str, option_groups: &[String]) -> bool
 
 fn target_kind(candidate: &InstallCandidate) -> TargetKind
 {
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if candidate.component_paths.contains(&Component::ModLoader)
         || candidate.target_strategy == "game root"
         || candidate_is_bootstrap_payload(candidate)

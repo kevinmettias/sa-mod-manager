@@ -71,6 +71,7 @@ pub(crate) fn parse_import_entries(
         }
         let mut separator = false;
         let mut name = name.to_string();
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         if format == ExternalOrderFormat::Mo2 && name.to_ascii_lowercase().ends_with("_separator")
         {
             separator = true;

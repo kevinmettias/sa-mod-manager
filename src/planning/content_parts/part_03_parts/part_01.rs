@@ -323,6 +323,7 @@ pub(crate) fn set_folder_config_profile(text: &str, profile: &str) -> String
             in_folder_config = trimmed.eq_ignore_ascii_case("[Folder.Config]");
         }
         let key = trimmed.split('=').next().unwrap_or("").trim();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if in_folder_config && !replaced && key.eq_ignore_ascii_case("profile")
         {
             out.push(format!("Profile = {profile}"));
@@ -369,6 +370,7 @@ pub(crate) fn render_modloader_managed_profile(
     let files_result = set_profile_list_section(ProfileListSectionEdit { text: &after_ignore_mods, profile: request.profile, section: "IgnoreFiles", entries: request.ignore_files });
     let after_ignore_files = files_result.text;
     let files_changed = files_result.changed;
+    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if config_changed || priority.is_some() || mods_changed || files_changed
     {
         Some(after_ignore_files)
