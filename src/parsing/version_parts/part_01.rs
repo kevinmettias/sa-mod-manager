@@ -314,7 +314,7 @@ fn compare_semver(left: &str, right: &str) -> Option<Ordering>
         return Some(main);
     }
     return Some(
-        prerelease_rank(left_parts.prerelease)?.cmp(&prerelease_rank(right_parts.prerelease)?),
+        prerelease_key(left_parts.prerelease)?.cmp(&prerelease_key(right_parts.prerelease)?),
     );
 }
 
@@ -353,32 +353,47 @@ fn split_main_prerelease(text: &str) -> MainAndPrerelease<'_>
     return MainAndPrerelease { main: text, prerelease: None };
 }
 
-/// Known prerelease words rank below a release; an unrecognized suffix is
-/// unknown rather than silently older or newer.
-fn prerelease_rank(prerelease: Option<&str>) -> Option<u64>
+/// How a pre-release orders: its stage (known words rank below a release),
+/// then the numbers after the word, so `beta` < `beta.1` < `beta.2` and
+/// `rc1` < `rc2`. A suffix that is not a known word and numbers is unknown
+/// rather than silently older, newer or the same.
+fn prerelease_key(prerelease: Option<&str>) -> Option<(u64, Vec<u64>)>
 {
     let Some(prerelease) = prerelease else {
-        return Some(RANK_RELEASE);
+        return Some((RANK_RELEASE, Vec::new()));
     };
     let lower = prerelease.to_ascii_lowercase();
-    for (prefix, rank) in [
-        ("dev", RANK_DEV),
+    let numbers = |text: &str| -> Option<Vec<u64>> {
+        let text = text.trim_start_matches(['.', '-', '_']);
+        if text.is_empty()
+        {
+            return Some(Vec::new());
+        }
+        return text
+            .split('.')
+            .map(|part| part.parse::<u64>().ok())
+            .collect();
+    };
+    // Longer words first, so `preview` is not read as `pre` + `view`.
+    for (word, rank) in [
+        ("preview", RANK_PRE),
         ("alpha", RANK_ALPHA),
         ("beta", RANK_BETA),
+        ("dev", RANK_DEV),
         ("pre", RANK_PRE),
         ("rc", RANK_PRE),
     ]
     {
-        if lower.starts_with(prefix)
+        if let Some(rest) = lower.strip_prefix(word)
         {
-            return Some(rank);
+            return Some((rank, numbers(rest)?));
         }
     }
     if lower
         .chars()
         .all(|character| character.is_ascii_digit() || character == '.')
     {
-        return Some(0);
+        return Some((0, numbers(&lower)?));
     }
     return None;
 }

@@ -195,6 +195,34 @@ mod tests
     }
 
     #[test]
+    fn a_prerelease_number_orders_releases_of_one_stage()
+    {
+        // Only the pre-release word was ranked, so every beta was equal:
+        // beta.1 -> beta.2 and rc1 -> rc2 read as the same release and the
+        // update was never reported.
+        for (current, latest) in [
+            ("2.0.0-beta.1", "2.0.0-beta.2"),
+            ("1.0-rc1", "1.0-rc2"),
+            ("1.2.3-1", "1.2.3-2"),
+            ("2.0.0-beta", "2.0.0-beta.1"),
+            ("2.0.0-rc.3", "2.0.0"),
+            ("2.0.0-preview", "2.0.0"),
+        ]
+        {
+            let scheme = infer_version_scheme(current, latest);
+            assert_eq!(
+                relation(scheme, current, latest),
+                VersionRelation::Newer,
+                "{current} -> {latest} under {scheme:?}"
+            );
+        }
+        assert_eq!(
+            relation(VersionScheme::Semver, "2.0.0-beta.2", "2.0.0-beta.2"),
+            VersionRelation::Same
+        );
+    }
+
+    #[test]
     fn versions_with_several_numbers_are_never_glued_into_one_build_id()
     {
         // With no declared scheme, any pair that was not plain dotted
