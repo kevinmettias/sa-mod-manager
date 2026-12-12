@@ -234,7 +234,7 @@ const SAMPLE_PARENT_PRIORITY: i32 = 90;
     fn cleo_saves_are_excluded_from_the_content_index()
     {
         let base = env::temp_dir().join(format!(
-            "sa-mod-manager-saves-{}-{}",
+            "sa-mod-manager-cleo-saves-index-{}-{}",
             std::process::id(),
             unix_now()
         ));

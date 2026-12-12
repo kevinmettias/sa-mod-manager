@@ -45,7 +45,7 @@ mod tests
     fn save_packages_are_manual_save_data_not_game_files()
     {
         let root = env::temp_dir().join(format!(
-            "sa-mod-manager-saves-{}-{}",
+            "sa-mod-manager-save-packages-{}-{}",
             std::process::id(),
             unix_now()
         ));

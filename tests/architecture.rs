@@ -1,7 +1,9 @@
 //! Architectural boundaries that are easy to erode and cheap to check:
-//! the engine modules must not depend on the UI or CLI layers, and the
-//! extracted XVPE crates must not depend on the application.
+//! the engine modules must not depend on the UI or CLI layers, the
+//! extracted XVPE crates must not depend on the application, and no two
+//! tests share a fixture folder.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -96,4 +98,57 @@ fn project_local_crates_do_not_depend_on_the_application()
         !workspace.contains("sa-mod-manager-subprocess-execution"),
         "the subprocess primitive moved into src/platform/process.rs and must not remain a workspace dependency"
     );
+}
+
+#[test]
+fn no_two_tests_share_a_fixture_folder_name()
+{
+    // A fixture folder named from the process id and the current second is
+    // shared by every test that spells the same name: two of them running in
+    // the same second remove each other's fixture, and one fails.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut first_use: BTreeMap<String, PathBuf> = BTreeMap::new();
+    let mut shared = Vec::new();
+    for file in rust_files(&root.join("src")).into_iter().chain(rust_files(&root.join("tests")))
+    {
+        let text = fs::read_to_string(&file).expect("read source file");
+        for name in fixture_folder_names(&text)
+        {
+            if let Some(first) = first_use.get(&name)
+            {
+                shared.push(format!("`{name}` in {} and {}", first.display(), file.display()));
+                continue;
+            }
+            first_use.insert(name, file.clone());
+        }
+    }
+    assert!(shared.is_empty(), "fixture folder names used by more than one test: {shared:#?}");
+}
+
+/// The fixture folder names a source file formats from a process id and a
+/// second alone: `"sa-mod-manager-<name>-{}-{}"`.
+fn fixture_folder_names(text: &str) -> Vec<String>
+{
+    const OPENING: &str = "\"sa-mod-manager-";
+    const PROCESS_AND_SECOND: &str = "-{}-{}";
+    let mut names = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find(OPENING)
+    {
+        let literal_start = &rest[start + 1..];
+        let Some(end) = literal_start.find('"')
+        else
+        {
+            break;
+        };
+        let literal = &literal_start[..end];
+        if literal
+            .strip_suffix(PROCESS_AND_SECOND)
+            .is_some_and(|name| !name.contains('{'))
+        {
+            names.push(literal.to_string());
+        }
+        rest = &literal_start[end + 1..];
+    }
+    return names;
 }
