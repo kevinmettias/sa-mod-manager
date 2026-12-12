@@ -8,3 +8,4 @@ include!("compat_parts/part_07.rs");
 include!("compat_parts/part_08.rs");
 include!("compat_parts/part_09.rs");
 include!("compat_parts/part_10.rs");
+include!("compat_parts/part_11.rs");

@@ -277,10 +277,23 @@ pub(crate) fn apply_compat_fixes(
             let (Some(above), Some(below)) = (fix.above.as_deref(), fix.below.as_deref()) else {
                 continue;
             };
+            // The rule finds its folders by a fragment of their name. Pinned
+            // under the fragment, which names no folder, the fix never applied.
+            let Some(priorities) = super::modloader_priority::profile_modloader_priorities(game_root, profile_name)
+            else
+            {
+                continue;
+            };
             let state = state_directory(game_root);
             let mut overrides = read_modloader_overrides(&state, profile_name);
-            super::modloader_priority::set_folder_priority(&mut overrides, above, Some(MAX_MODLOADER_PRIORITY));
-            super::modloader_priority::set_folder_priority(&mut overrides, below, Some(1));
+            for (folder, _) in folders_named_by(&priorities, above)
+            {
+                super::modloader_priority::set_folder_priority(&mut overrides, &folder, Some(MAX_MODLOADER_PRIORITY));
+            }
+            for (folder, _) in folders_named_by(&priorities, below)
+            {
+                super::modloader_priority::set_folder_priority(&mut overrides, &folder, Some(1));
+            }
             write_modloader_overrides(&state, profile_name, &overrides)?;
             fixed.push(format!(
                 "priority {above} above {below} ({})",
