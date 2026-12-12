@@ -202,6 +202,7 @@ fn import_bundle(
     profile.name = name.clone();
     profile.game_root_override = None;
     let mut dropped_launcher = None;
+    let mut dropped_save_folders = Vec::new();
     if origin == BundleOrigin::Shared
     {
         // Accepting the risk of running mods online is the owner's own
@@ -214,6 +215,10 @@ fn import_bundle(
         dropped_launcher = profile
             .launch_executable
             .take_if(|launcher| !crate::reporting::is_contained_relative_path(launcher));
+        // So are the folders its saves are read from and its snapshots go to:
+        // folders on the exporter's machine. Kept, runs here snapshotted the
+        // exporter's save folder, not the importer's own.
+        dropped_save_folders = drop_machine_save_folders(&mut profile.extra);
     }
     write_profile_json(game_root, &profile)?;
     let separators: Vec<Separator> = bundle
@@ -256,7 +261,31 @@ fn import_bundle(
         missing_library,
         content_mismatches,
         dropped_launcher,
+        dropped_save_folders,
     });
+}
+
+/// Take the folder paths out of a profile's save policy, keeping its mode and
+/// retention, and return what was taken. An emptied policy is removed.
+fn drop_machine_save_folders(extra: &mut BTreeMap<String, serde_json::Value>) -> Vec<String>
+{
+    let Some(policy) = extra
+        .get_mut("save_policy")
+        .and_then(serde_json::Value::as_object_mut)
+    else
+    {
+        return Vec::new();
+    };
+    let dropped: Vec<String> = ["save_root", "backup_dir"]
+        .into_iter()
+        .filter_map(|key| policy.remove(key))
+        .map(|value| value.as_str().map_or_else(|| value.to_string(), str::to_string))
+        .collect();
+    if policy.is_empty()
+    {
+        extra.remove("save_policy");
+    }
+    return dropped;
 }
 
 fn absolute_config_path(game_root: &Path, path: &Path) -> PathBuf
@@ -290,4 +319,5 @@ mod tests
     include!("sections/part_15.rs");
     include!("sections/part_16.rs");
     include!("sections/part_17.rs");
+    include!("sections/part_18.rs");
 }

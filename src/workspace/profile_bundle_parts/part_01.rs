@@ -31,6 +31,10 @@ pub(crate) struct ProfileBundleImport
     /// not carried into their profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) dropped_launcher: Option<String>,
+    /// A shared bundle's save folder and snapshot folder: folders on the
+    /// exporter's machine, so this install goes on resolving its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) dropped_save_folders: Vec<String>,
 }
 
 /// The in-place source a bundle config names (a dev link or adopted folder),

@@ -33,14 +33,23 @@ impl SanAndreasModUi
             .as_ref()
             .map(|launcher| format!("; its launcher outside the game folder ({launcher}) was not imported"))
             .unwrap_or_default();
+        let save_folders = if import.dropped_save_folders.is_empty()
+        {
+            String::new()
+        }
+        else
+        {
+            "; its save folder settings name the exporter's folders and were not imported".to_string()
+        };
         self.status = format!(
-            "imported profile {} ({} mod config(s), {} kept){}{}{}",
+            "imported profile {} ({} mod config(s), {} kept){}{}{}{}",
             import.profile,
             import.imported_mods,
             import.kept_existing,
             missing,
             mismatched,
-            launcher
+            launcher,
+            save_folders
         );
         self.selected_profile = import.profile;
         self.refresh();

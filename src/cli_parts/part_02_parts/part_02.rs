@@ -381,6 +381,14 @@ fn handle_profile_import_command(arguments: Vec<String>) -> Result<(), AppError>
              imported, so the game's own executable starts. Set a launcher yourself if you need one."
         );
     }
+    if !result.dropped_save_folders.is_empty()
+    {
+        println!(
+            "note: the bundle's save folder settings name folders on the exporter's machine ({}); \
+             they were not imported, so this install's own save folder is used.",
+            result.dropped_save_folders.join(", ")
+        );
+    }
     if activate
     {
         println!("active profile: {}", result.profile);
