@@ -218,6 +218,71 @@ fn a_winner_rule_is_judged_like_the_run_applies_it()
     }
 }
 
+#[test]
+fn an_enabled_mod_that_is_only_manual_steps_warns_that_it_installs_nothing()
+{
+    // SR2's No-IntroFix and ten GTA IV mods were approved and enabled with no
+    // install root; preflight only said they "need manual steps", so every
+    // profile silently got nothing from them.
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-preflight-manual-only-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).fixture("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+    let state = state_directory(&root);
+    let mut profile = ProfileJson {
+        name: "p".to_string(),
+        ..Default::default()
+    };
+    for (id, review, load_order) in [
+        ("approved_mod", "approved", FIRST_LOAD_ORDER),
+        ("auto_mod", "auto", SECOND_LOAD_ORDER),
+    ]
+    {
+        let source = state.join("library").join(id).join("source");
+        fs::create_dir_all(source.join("videos")).fixture("create fixture");
+        let config_path = state.join("mods").join(id).join("mod.json");
+        fs::create_dir_all(config_path.parent().fixture("config parent"))
+            .fixture("create fixture");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","enabled":true,"shape":"mixed","review":"{review}","install_roots":[],"manual_payloads":[{{"path":"videos","tool":"manual placement","reason":"no install rule recognises this folder"}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .fixture("write fixture");
+        profile.mods.push(ProfileModEntry {
+            id: id.to_string(),
+            enabled: true,
+            load_order,
+            config: config_path,
+            root_overrides: std::collections::BTreeMap::new(),
+        });
+    }
+    write_profile_json(&root, &profile).fixture("write profile");
+
+    let report = preflight_profile(&root, "p", ForceMode::Unforced).fixture("preflight");
+    let warning_for = |id: &str| {
+        return report
+            .warnings
+            .iter()
+            .find(|warning| warning.starts_with(&format!("{id} is enabled but installs nothing")))
+            .cloned();
+    };
+    let approved = warning_for("approved_mod").fixture("an approved mod is called out");
+    assert!(approved.contains("1 manual step(s)"), "{approved}");
+    assert!(
+        approved.contains("approval does not make it install anything"),
+        "the approval is named: {approved}"
+    );
+    let auto = warning_for("auto_mod").fixture("an unapproved mod is called out too");
+    assert!(!auto.contains("approval"), "{auto}");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
 /// A mod whose library source holds `files`, deployed to `data/`.
 fn data_mod(root: &std::path::Path, id: &str, files: &[&str], load_order: i32) -> ProfileModEntry
 {

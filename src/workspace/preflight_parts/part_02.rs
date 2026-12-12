@@ -303,6 +303,10 @@ pub(crate) fn preflight_profile_verified(
         {
             push_no_content_warning(&mut outcome, &config);
         }
+        else if deployable_roots == 0
+        {
+            push_manual_only_warning(&mut outcome, &config, deployable_steps);
+        }
     }
 
     // Catalog and content hazards are adapter-selected strategies.

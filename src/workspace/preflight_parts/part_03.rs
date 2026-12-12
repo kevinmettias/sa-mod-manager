@@ -421,6 +421,27 @@ fn push_no_content_warning(outcome: &mut PreflightOutcome, config: &ModConfigJso
     ));
 }
 
+/// A mod whose whole payload is manual steps copies nothing in a run. The
+/// "needs N manual step(s)" note reads as a side task; for this mod it is
+/// everything, so an enabled profile entry is otherwise a silent no-op. An
+/// approval recorded before approvals required a root does not change that,
+/// so the warning says so when one is present.
+fn push_manual_only_warning(outcome: &mut PreflightOutcome, config: &ModConfigJson, steps: usize)
+{
+    let approval = if config.review.as_deref() == Some("approved")
+    {
+        " Its approval does not make it install anything."
+    }
+    else
+    {
+        ""
+    };
+    outcome.warnings.push(format!(
+        "{} is enabled but installs nothing: it has no install roots, and its {steps} manual step(s) are all of its content, done outside the manager or not at all.{approval} (see `mod info {}`)",
+        config.id, config.id
+    ));
+}
+
 /// A qualifier for the manual-step warning: the number includes steps that are
 /// alternatives (one installer per choice, F56 groups) or that live inside
 /// option folders and apply only when that option is included.
