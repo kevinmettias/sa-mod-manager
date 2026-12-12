@@ -269,6 +269,7 @@
         .fixture("launch");
 
         assert!(
+            // literal: allow: the fixture value is the specimen under judgment
             started.elapsed() >= Duration::from_secs(2),
             "the run was cleaned up {:?} after the launch, before the game closed",
             started.elapsed()

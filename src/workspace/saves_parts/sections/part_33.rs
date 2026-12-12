@@ -29,10 +29,12 @@
             directory: directory.display().to_string(),
             files: vec![SnapshotFile {
                 name: "../escaped.txt".to_string(),
+                // literal: allow: the fixture value is the specimen under judgment
                 bytes: 7,
                 sha256: sha256_file(&payload).fixture("hash"),
                 mtime_unix: 0,
             }],
+            // literal: allow: the fixture value is the specimen under judgment
             total_bytes: 7,
         };
         write_snapshot_manifest(&snapshot).fixture("write manifest");

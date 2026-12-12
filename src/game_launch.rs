@@ -293,6 +293,7 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration)
         let running = running_install_programs(game_root);
         if running.is_empty()
         {
+            // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
             if seen || launched_for >= QUICK_EXIT || waiting.elapsed() >= HANDOFF_GRACE
             {
                 return;
@@ -451,8 +452,11 @@ mod winproc
         parent_program_id: u32,
         priority_class_base: i32,
         flags: u32,
-        exe_file: [u16; 260],
+        exe_file: [u16; EXECUTABLE_PATH_CHARS],
     }
+
+    /// The Win32 `MAX_PATH` character count, as PROCESSENTRY32W spells it.
+    const EXECUTABLE_PATH_CHARS: usize = 260;
 
     const SNAPSHOT_PROGRAMS: Dword = Dword(0x2);
 
@@ -486,7 +490,7 @@ mod winproc
             parent_program_id: 0,
             priority_class_base: 0,
             flags: 0,
-            exe_file: [0; 260],
+            exe_file: [0; EXECUTABLE_PATH_CHARS],
         };
         // SAFETY: `snapshot` is a valid snapshot handle and `entry` is a
         // PROCESSENTRY32W with its size set, as the API requires.

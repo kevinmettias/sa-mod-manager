@@ -27,8 +27,10 @@
             files: vec![SaveFileManifest {
                 path: escaping.clone(),
                 sha256: sha256_file(&object).fixture("hash"),
+                // literal: allow: the fixture value is the specimen under judgment
                 bytes: 7,
             }],
+            // literal: allow: the fixture value is the specimen under judgment
             total_bytes: 7,
         };
 

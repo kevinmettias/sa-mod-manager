@@ -123,6 +123,147 @@ pub(crate) fn split_enclosing_operations(
     *operations = kept;
 }
 
+/// Pairs of selected option roots that install the same file to the same
+/// destination. A root marked as an overlay of another tree is a deliberate
+/// config replacement (MixSets' settings ini over its payload ini), not a
+/// contradictory choice, so it never participates.
+pub(crate) fn selected_option_collisions(
+    operations: &[InstallOperation],
+    report: &PackageReport,
+) -> Vec<OptionCollision>
+{
+    let sources: Vec<OptionSource> = operations
+        .iter()
+        .filter(|operation| option_source(report, &operation.source_root))
+        .map(|operation| OptionSource {
+            source: normalize_path(&operation.source_root),
+            target: operation_target_key(operation),
+            relative_paths: relative_paths_under(report, &operation.source_root),
+            overlay: operation
+                .notes
+                .iter()
+                .any(|note| note.starts_with("overlay of `")),
+        })
+        .collect();
+    let mut collisions = Vec::new();
+    for left in 0..sources.len()
+    {
+        for right in (left + 1)..sources.len()
+        {
+            let first = &sources[left];
+            let second = &sources[right];
+            let overlay = first.overlay || second.overlay;
+            let same_destination = first.target == second.target;
+            if overlay || !same_destination
+            {
+                continue;
+            }
+            let shared = shared_relative_paths(&first.relative_paths, &second.relative_paths);
+            if shared.is_empty()
+            {
+                continue;
+            }
+            collisions.push(OptionCollision {
+                first: first.source.clone(),
+                second: second.source.clone(),
+                target: first.target.clone(),
+                shared,
+            });
+        }
+    }
+    return collisions;
+}
+
+fn option_source(report: &PackageReport, source: &str) -> bool
+{
+    let source = normalize_path(source);
+    return report.option_groups.iter().any(|option| {
+        let option = normalize_path(option);
+        !option.is_empty() && (source == option || source.starts_with(&format!("{option}/")))
+    });
+}
+
+fn relative_paths_under(report: &PackageReport, source: &str) -> BTreeSet<String>
+{
+    let source = normalize_path(source);
+    let prefix = format!("{source}/");
+    let mut paths = BTreeSet::new();
+    for entry in report.entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        let relative = if source == "."
+        {
+            Some(path.clone())
+        }
+        else if path == source
+        {
+            Some(file_name(&path).to_string())
+        }
+        else
+        {
+            path.strip_prefix(&prefix).map(str::to_string)
+        };
+        if let Some(relative) = relative
+        {
+            paths.insert(relative.to_ascii_lowercase());
+        }
+    }
+    return paths;
+}
+
+fn shared_relative_paths(
+    first: &BTreeSet<String>,
+    second: &BTreeSet<String>,
+) -> Vec<String>
+{
+    return first.intersection(second).cloned().collect();
+}
+
+/// Two selected options whose trees land on the same destination and ship the
+/// same relative file: only one can win at deploy time, so the choice set is
+/// contradictory rather than additive.
+pub(crate) struct OptionCollision
+{
+    pub(crate) first: String,
+    pub(crate) second: String,
+    pub(crate) target: String,
+    pub(crate) shared: Vec<String>,
+}
+
+struct OptionSource
+{
+    source: String,
+    target: String,
+    relative_paths: BTreeSet<String>,
+    overlay: bool,
+}
+
+/// The plan-facing warning for a contradictory selection. Deploy order decides
+/// the winner silently, so the message names the options and the files both
+/// would write.
+pub(crate) fn option_collision_message(collision: &OptionCollision) -> String
+{
+    const EXAMPLES: usize = 3;
+    let shown: Vec<&str> = collision
+        .shared
+        .iter()
+        .take(EXAMPLES)
+        .map(String::as_str)
+        .collect();
+    let mut files = shown.join("`, `");
+    if collision.shared.len() > EXAMPLES
+    {
+        files.push_str(&format!("` and {} more", collision.shared.len() - EXAMPLES));
+    }
+    return format!(
+        "selected options `{}` and `{}` install {} shared file(s) into {} (`{files}`); only one variant can be active",
+        collision.first,
+        collision.second,
+        collision.shared.len(),
+        collision.target
+    );
+}
+
 /// The parts of `operation`'s folder `folder` that no other operation routes:
 /// each child placed at its path below the operation's own target, the way
 /// the whole copy placed it, and a child holding a routed source split again.
@@ -238,147 +379,6 @@ fn operation_placements(
 fn operation_source_key(operation: &InstallOperation) -> String
 {
     return normalize_path(&operation.source_root).to_ascii_lowercase();
-}
-
-/// Pairs of selected option roots that install the same file to the same
-/// destination. A root marked as an overlay of another tree is a deliberate
-/// config replacement (MixSets' settings ini over its payload ini), not a
-/// contradictory choice, so it never participates.
-pub(crate) fn selected_option_collisions(
-    operations: &[InstallOperation],
-    report: &PackageReport,
-) -> Vec<OptionCollision>
-{
-    let sources: Vec<OptionSource> = operations
-        .iter()
-        .filter(|operation| option_source(report, &operation.source_root))
-        .map(|operation| OptionSource {
-            source: normalize_path(&operation.source_root),
-            target: operation_target_key(operation),
-            relative_paths: relative_paths_under(report, &operation.source_root),
-            overlay: operation
-                .notes
-                .iter()
-                .any(|note| note.starts_with("overlay of `")),
-        })
-        .collect();
-    let mut collisions = Vec::new();
-    for left in 0..sources.len()
-    {
-        for right in (left + 1)..sources.len()
-        {
-            let first = &sources[left];
-            let second = &sources[right];
-            let overlay = first.overlay || second.overlay;
-            let same_destination = first.target == second.target;
-            if overlay || !same_destination
-            {
-                continue;
-            }
-            let shared = shared_relative_paths(&first.relative_paths, &second.relative_paths);
-            if shared.is_empty()
-            {
-                continue;
-            }
-            collisions.push(OptionCollision {
-                first: first.source.clone(),
-                second: second.source.clone(),
-                target: first.target.clone(),
-                shared,
-            });
-        }
-    }
-    return collisions;
-}
-
-/// Two selected options whose trees land on the same destination and ship the
-/// same relative file: only one can win at deploy time, so the choice set is
-/// contradictory rather than additive.
-pub(crate) struct OptionCollision
-{
-    pub(crate) first: String,
-    pub(crate) second: String,
-    pub(crate) target: String,
-    pub(crate) shared: Vec<String>,
-}
-
-struct OptionSource
-{
-    source: String,
-    target: String,
-    relative_paths: BTreeSet<String>,
-    overlay: bool,
-}
-
-fn option_source(report: &PackageReport, source: &str) -> bool
-{
-    let source = normalize_path(source);
-    return report.option_groups.iter().any(|option| {
-        let option = normalize_path(option);
-        !option.is_empty() && (source == option || source.starts_with(&format!("{option}/")))
-    });
-}
-
-fn relative_paths_under(report: &PackageReport, source: &str) -> BTreeSet<String>
-{
-    let source = normalize_path(source);
-    let prefix = format!("{source}/");
-    let mut paths = BTreeSet::new();
-    for entry in report.entries.iter().filter(|entry| !entry.is_dir)
-    {
-        let path = normalize_path(&entry.path);
-        let relative = if source == "."
-        {
-            Some(path.clone())
-        }
-        else if path == source
-        {
-            Some(file_name(&path).to_string())
-        }
-        else
-        {
-            path.strip_prefix(&prefix).map(str::to_string)
-        };
-        if let Some(relative) = relative
-        {
-            paths.insert(relative.to_ascii_lowercase());
-        }
-    }
-    return paths;
-}
-
-fn shared_relative_paths(
-    first: &BTreeSet<String>,
-    second: &BTreeSet<String>,
-) -> Vec<String>
-{
-    return first.intersection(second).cloned().collect();
-}
-
-/// The plan-facing warning for a contradictory selection. Deploy order decides
-/// the winner silently, so the message names the options and the files both
-/// would write.
-pub(crate) fn option_collision_message(collision: &OptionCollision) -> String
-{
-    const EXAMPLES: usize = 3;
-    let shown: Vec<&str> = collision
-        .shared
-        .iter()
-        .take(EXAMPLES)
-        .map(String::as_str)
-        .collect();
-    let mut files = shown.join("`, `");
-    if collision.shared.len() > EXAMPLES
-    {
-        files.push_str(&format!("` and {} more", collision.shared.len() - EXAMPLES));
-    }
-    return format!(
-        "selected options `{}` and `{}` install {} shared file(s) into {} (`{files}`); only one variant can be active",
-        collision.first,
-        collision.second,
-        collision.shared.len(),
-        collision.target
-    );
 }
 
 fn operation_target_key(operation: &InstallOperation) -> String

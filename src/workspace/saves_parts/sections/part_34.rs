@@ -19,6 +19,7 @@
             mode: SaveBackupMode::Snapshot,
             save_root: Some(saves.clone()),
             backup_dir: root.join("backups"),
+            // literal: allow: the fixture value is the specimen under judgment
             retention: 2,
         };
         fs::write(saves.join("GTASAsf1.b"), b"one").fixture("write save");
@@ -61,6 +62,7 @@
             write_snapshot_manifest(&SaveSnapshot {
                 version: 1,
                 id,
+                // literal: allow: the fixture value is the specimen under judgment
                 created_unix: 1_700_000_000,
                 profile: "p".to_string(),
                 reason: "launch".to_string(),

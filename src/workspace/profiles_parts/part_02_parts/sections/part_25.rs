@@ -14,7 +14,9 @@
             },
         )
         .fixture("write profile");
+        // literal: allow: the fixture value is the specimen under judgment
         let earlier = 50;
+        // literal: allow: the fixture value is the specimen under judgment
         let newest = 10;
         set_profile_folder_priority(&game_root, "p", "mymod", Some(earlier)).fixture("priority");
         set_profile_folder_priority(&game_root, "p", "MyMod", Some(newest)).fixture("priority again");
@@ -25,6 +27,7 @@
             crate::workspace::modloader_priority::PrioritySectionWrite {
                 existing: "[Profiles.Default.Priority]\n",
                 profile: "Default",
+                // literal: allow: the fixture value is the specimen under judgment
                 limit: 100,
                 overrides: &overrides,
             },

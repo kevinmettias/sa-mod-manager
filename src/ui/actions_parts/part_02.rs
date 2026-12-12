@@ -308,19 +308,6 @@ impl SanAndreasModUi
         });
     }
 
-    /// Mark a window the Steam launch prompt opened, so its Play hands the
-    /// profile back to the prompt; see [`crate::ui::UiOpener::SteamPrompt`].
-    pub(super) fn open_for_steam(&mut self, handoff: Option<SteamHandoff>)
-    {
-        if handoff.is_some()
-        {
-            self.status = "opened from Steam: Play makes the selected profile active, closes \
-                           this window, and Steam launches it"
-                .to_string();
-        }
-        self.steam_handoff = handoff;
-    }
-
     /// Play in a window the Steam prompt opened: make the selected profile
     /// active and close. The prompt then launches the active profile and waits
     /// for it, so Steam's session ends with the game, not with this window.
@@ -338,6 +325,19 @@ impl SanAndreasModUi
         handoff.request_play();
         self.status = format!("closing so Steam launches `{profile}`");
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
+    /// Mark a window the Steam launch prompt opened, so its Play hands the
+    /// profile back to the prompt; see [`crate::ui::UiOpener::SteamPrompt`].
+    pub(super) fn open_for_steam(&mut self, handoff: Option<SteamHandoff>)
+    {
+        if handoff.is_some()
+        {
+            self.status = "opened from Steam: Play makes the selected profile active, closes \
+                           this window, and Steam launches it"
+                .to_string();
+        }
+        self.steam_handoff = handoff;
     }
 
     pub(super) fn apply_play(

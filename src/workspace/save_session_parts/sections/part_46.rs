@@ -1,22 +1,3 @@
-    /// A stand-in game under the install: a copy of the shell named like the
-    /// game, running `script`, as a launcher that handed off would leave it.
-    #[cfg(windows)]
-    fn handed_off_game(root: &Path, script: &str) -> std::process::Child
-    {
-        use std::os::windows::process::CommandExt;
-        let shell = std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
-        let game = root.join("gta_sa.exe");
-        if !game.is_file()
-        {
-            fs::copy(&shell, &game).fixture("the stand-in game");
-        }
-        return std::process::Command::new(&game)
-            .raw_arg(format!("/C \"{script}\""))
-            .stdout(std::process::Stdio::null())
-            .spawn()
-            .fixture("start the stand-in game");
-    }
-
     #[cfg(windows)]
     #[test]
     fn a_managed_session_ends_after_the_game_a_launcher_handed_off_to()
@@ -108,4 +89,23 @@
         assert!(refused.is_err(), "the session waits for the game: {refused:?}");
         end_save_session(&root, None, LiveSaves::Restore).fixture("end once the game has closed");
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// A stand-in game under the install: a copy of the shell named like the
+    /// game, running `script`, as a launcher that handed off would leave it.
+    #[cfg(windows)]
+    fn handed_off_game(root: &Path, script: &str) -> std::process::Child
+    {
+        use std::os::windows::process::CommandExt;
+        let shell = std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
+        let game = root.join("gta_sa.exe");
+        if !game.is_file()
+        {
+            fs::copy(&shell, &game).fixture("the stand-in game");
+        }
+        return std::process::Command::new(&game)
+            .raw_arg(format!("/C \"{script}\""))
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .fixture("start the stand-in game");
     }

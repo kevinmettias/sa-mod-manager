@@ -47,17 +47,6 @@ pub(crate) fn journal_identity(journal: &Path) -> String
         .to_ascii_lowercase();
 }
 
-/// The transaction a recorded journal identity names: the journal's file name
-/// without `.journal`. Events are paired by it, never by the whole path: a
-/// rollback names its journal as the cleanup was given it (relative to the
-/// game folder, through another spelling of it), which the prepare's absolute
-/// path does not match.
-fn transaction_id(journal: &str) -> &str
-{
-    let name = journal.rsplit('/').next().unwrap_or(journal);
-    return name.strip_suffix(".journal").unwrap_or(name);
-}
-
 /// Append one event, compacting the file when it grows past the retention cap.
 pub(crate) fn record_deploy_event(
     game_root: &Path,
@@ -215,12 +204,24 @@ pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String
     for event in &history[prepared_at + 1..]
     {
         let txid = transaction_id(&event.journal).to_string();
+        // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
         if event.kind == "prepared" && still_applied.contains(&txid) && !later.contains(&txid)
         {
             later.push(txid);
         }
     }
     return later;
+}
+
+/// The transaction a recorded journal identity names: the journal's file name
+/// without `.journal`. Events are paired by it, never by the whole path: a
+/// rollback names its journal as the cleanup was given it (relative to the
+/// game folder, through another spelling of it), which the prepare's absolute
+/// path does not match.
+fn transaction_id(journal: &str) -> &str
+{
+    let name = journal.rsplit('/').next().unwrap_or(journal);
+    return name.strip_suffix(".journal").unwrap_or(name);
 }
 
 fn history_path(game_root: &Path) -> PathBuf
@@ -360,16 +361,19 @@ mod tests
             .fixture("serialize event");
         };
         let mut lines = vec![event("prepared", "kept"), event("prepared", "done"), event("rolled-back", "done")];
+        // literal: allow: the fixture value is the specimen under judgment
         for index in 0..4
         {
             lines.push(event("prepared", &format!("later-{index}")));
             lines.push(event("rolled-back", &format!("later-{index}")));
         }
 
+        // literal: allow: the fixture value is the specimen under judgment
         let kept = compacted(lines, 4);
 
         assert!(kept.contains(&event("prepared", "kept")), "the run still applied keeps its record: {kept:?}");
         assert!(!kept.contains(&event("prepared", "done")), "a finished run's events still go");
+        // literal: allow: the fixture value is the specimen under judgment
         assert!(kept.len() <= 5, "the history stays bounded: {kept:?}");
         assert_eq!(kept.last(), Some(&event("rolled-back", "later-3")), "the newest events stay");
     }

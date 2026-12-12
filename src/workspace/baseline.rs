@@ -88,30 +88,6 @@ pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppE
     return Ok((path, document.files.len()));
 }
 
-/// Refuse `action` while a run not cleaned up yet, or an install interrupted
-/// half way, has its files in the game folder. A baseline would record them as
-/// vanilla, the reference a clean diff is judged by; adopt would register them
-/// as the user's own installed mods, which the run's cleanup then deletes.
-pub(crate) fn ensure_no_mods_in_place(game_root: &Path, action: &str) -> Result<(), AppError>
-{
-    let applied = super::gc::applied_runs(game_root);
-    if !applied.is_empty()
-    {
-        return Err(AppError::Usage(format!(
-            "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before {action}",
-            applied.join(", ")
-        )));
-    }
-    if let Some(interrupted) = crate::planning::interrupted_install(game_root)?
-    {
-        return Err(AppError::Usage(format!(
-            "a permanent install ({}) was interrupted; run `recover` before {action}",
-            interrupted.txid
-        )));
-    }
-    return Ok(());
-}
-
 /// Tracked vanilla files: executable, core data/config, IMG archives and GXT
 /// text. Mods that intentionally change these should prompt a new baseline.
 fn baseline_paths(game_root: &Path) -> Result<Vec<PathBuf>, AppError>
@@ -174,6 +150,30 @@ fn baseline_paths(game_root: &Path) -> Result<Vec<PathBuf>, AppError>
     paths.sort();
     paths.dedup();
     return Ok(paths);
+}
+
+/// Refuse `action` while a run not cleaned up yet, or an install interrupted
+/// half way, has its files in the game folder. A baseline would record them as
+/// vanilla, the reference a clean diff is judged by; adopt would register them
+/// as the user's own installed mods, which the run's cleanup then deletes.
+pub(crate) fn ensure_no_mods_in_place(game_root: &Path, action: &str) -> Result<(), AppError>
+{
+    let applied = super::gc::applied_runs(game_root);
+    if !applied.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before {action}",
+            applied.join(", ")
+        )));
+    }
+    if let Some(interrupted) = crate::planning::interrupted_install(game_root)?
+    {
+        return Err(AppError::Usage(format!(
+            "a permanent install ({}) was interrupted; run `recover` before {action}",
+            interrupted.txid
+        )));
+    }
+    return Ok(());
 }
 
 /// Compare current files with the stored baseline. `None` when no baseline

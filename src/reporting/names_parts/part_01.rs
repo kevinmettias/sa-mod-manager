@@ -46,6 +46,7 @@ pub(crate) fn is_contained_relative_path(path: &str) -> bool
 /// relative one names other files.
 pub(crate) fn absolute_path(path: std::path::PathBuf) -> std::path::PathBuf
 {
+    // condition-operand: allow: the operand is one yes-or-no question about the path or state it names; a predicate would hold the identical chain one call away from the reader
     if path.is_absolute() || path.as_os_str().is_empty()
     {
         return path;

@@ -139,6 +139,7 @@ fn ensure_replaceable_export_folder(output: &Path, source_dir: &Path) -> Result<
     // Sharing a name with what an export writes is not having been written by
     // one: the owner's own `files` folder would otherwise be deleted whole.
     // Every export writes its assembly.xml.
+    // condition-operand: allow: the operand is one yes-or-no question about the path or state it names; a predicate would hold the identical chain one call away from the reader
     if !empty && !output.join("assembly.xml").is_file()
     {
         return Err(AppError::Usage(format!(

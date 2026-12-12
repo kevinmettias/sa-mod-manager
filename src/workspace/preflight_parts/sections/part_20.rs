@@ -52,6 +52,7 @@
             state.join("profiles").join("p.json"),
             serde_json::json!({
                 "version": 1, "name": "p",
+                // literal: allow: the fixture value is the specimen under judgment
                 "mods": [{"id": "m", "enabled": true, "load_order": 100, "config": config.display().to_string(),
                           "root_overrides": {"Optional/HD": {"enabled": false}}}]
             })

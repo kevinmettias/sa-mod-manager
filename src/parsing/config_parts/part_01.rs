@@ -182,20 +182,6 @@ fn profile_mod_entry_from_json(entry: ProfileModEntryFile, game_root: &Path) -> 
     };
 }
 
-/// The state folder of a config stored at `<state>/mods/<id>/mod.json`.
-fn stored_mod_config_state(path: &Path) -> Option<&Path>
-{
-    let mods = path.parent()?.parent()?;
-    let state = mods.parent()?;
-    let in_mods = mods
-        .file_name()
-        .is_some_and(|name| name.eq_ignore_ascii_case("mods"));
-    let in_state = state
-        .file_name()
-        .is_some_and(|name| name.eq_ignore_ascii_case(".sa-mod-manager"));
-    return (in_mods && in_state).then_some(state);
-}
-
 fn default_mod_config_path(game_root: &Path, id: &str) -> PathBuf
 {
     let state_root = state_directory(game_root);
@@ -308,6 +294,16 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
     });
 }
 
+fn mod_id_from_path(path: &Path) -> String
+{
+    return path
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(OsStr::to_str)
+        .unwrap_or("mod")
+        .to_string();
+}
+
 #[derive(Deserialize)]
 struct ModConfigJsonFile
 {
@@ -358,14 +354,18 @@ struct ModInstallRootJsonFile
     optional: Option<bool>,
 }
 
-fn mod_id_from_path(path: &Path) -> String
+/// The state folder of a config stored at `<state>/mods/<id>/mod.json`.
+fn stored_mod_config_state(path: &Path) -> Option<&Path>
 {
-    return path
-        .parent()
-        .and_then(Path::file_name)
-        .and_then(OsStr::to_str)
-        .unwrap_or("mod")
-        .to_string();
+    let mods = path.parent()?.parent()?;
+    let state = mods.parent()?;
+    let in_mods = mods
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("mods"));
+    let in_state = state
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case(".sa-mod-manager"));
+    return (in_mods && in_state).then_some(state);
 }
 
 fn mod_install_root_from_json(object: ModInstallRootJsonFile) -> ModInstallRootJson

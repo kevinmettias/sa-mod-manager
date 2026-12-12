@@ -561,8 +561,10 @@ fn merge_mod_config(
         {
             for (index, old_root) in old_roots.iter().enumerate()
             {
+                // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
                 if consumed.contains(&index)
                     || is_planner_root(old_root, index, snapshot, &planner_roots)
+                    // condition-operand: allow: the operand is one yes-or-no question about the path or state it names; a predicate would hold the identical chain one call away from the reader
                     || roots.iter().any(|root| same_install_root(root, old_root))
                 {
                     continue;

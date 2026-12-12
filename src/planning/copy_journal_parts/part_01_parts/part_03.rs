@@ -61,39 +61,6 @@ fn copy_and_hash(source: &Path, dest: &Path) -> Result<String, AppError>
     return Ok(format!("fnv64:{hash:016x}"));
 }
 
-/// Move a staged file over `dest`. Windows refuses to rename over a read-only
-/// file, and files copied from a game disc keep that attribute: every run or
-/// install that deployed over one failed with "Access is denied". The
-/// destination's bytes are already backed up by then, so its attribute is
-/// cleared before the rename. A scanner or indexer briefly holding the
-/// destination refuses the rename too; that refusal clears, so the replace is
-/// retried as every state write's is, instead of failing the whole run.
-fn replace_destination(staged: &Path, dest: &Path) -> std::io::Result<()>
-{
-    #[cfg(windows)]
-    if let Ok(metadata) = fs::symlink_metadata(dest)
-        && metadata.is_file()
-        && metadata.permissions().readonly()
-    {
-        let mut permissions = metadata.permissions();
-        // On Windows this clears only the read-only attribute.
-        #[allow(clippy::permissions_set_readonly_false)]
-        permissions.set_readonly(false);
-        fs::set_permissions(dest, permissions)?;
-    }
-    return sa_mod_manager_file_system::replace_with_staged(staged, dest);
-}
-
-/// A staging path alongside `dest` (same directory, hence same filesystem, so
-/// the follow-up rename stays atomic). Rollback removes one a transaction
-/// killed mid-copy left behind.
-pub(crate) fn temporary_sibling(dest: &Path) -> PathBuf
-{
-    let mut name = dest.as_os_str().to_os_string();
-    name.push(".sa-tmp");
-    return PathBuf::from(name);
-}
-
 fn stream_copy_to_temporary_file(source: &Path, temp: &Path) -> Result<u64, AppError>
 {
     let mut input = fs::File::open(source).with_context(|| format!("open {}", source.display()))?;
@@ -125,6 +92,39 @@ fn stream_copy_to_temporary_file(source: &Path, temp: &Path) -> Result<u64, AppE
         .sync_all()
         .with_context(|| format!("sync {}", temp.display()))?;
     return Ok(hash);
+}
+
+/// Move a staged file over `dest`. Windows refuses to rename over a read-only
+/// file, and files copied from a game disc keep that attribute: every run or
+/// install that deployed over one failed with "Access is denied". The
+/// destination's bytes are already backed up by then, so its attribute is
+/// cleared before the rename. A scanner or indexer briefly holding the
+/// destination refuses the rename too; that refusal clears, so the replace is
+/// retried as every state write's is, instead of failing the whole run.
+fn replace_destination(staged: &Path, dest: &Path) -> std::io::Result<()>
+{
+    #[cfg(windows)]
+    if let Ok(metadata) = fs::symlink_metadata(dest)
+        && metadata.is_file()
+        && metadata.permissions().readonly()
+    {
+        let mut permissions = metadata.permissions();
+        // On Windows this clears only the read-only attribute.
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(dest, permissions)?;
+    }
+    return sa_mod_manager_file_system::replace_with_staged(staged, dest);
+}
+
+/// A staging path alongside `dest` (same directory, hence same filesystem, so
+/// the follow-up rename stays atomic). Rollback removes one a transaction
+/// killed mid-copy left behind.
+pub(crate) fn temporary_sibling(dest: &Path) -> PathBuf
+{
+    let mut name = dest.as_os_str().to_os_string();
+    name.push(".sa-tmp");
+    return PathBuf::from(name);
 }
 
 fn write_backup_line(

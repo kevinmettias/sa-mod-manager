@@ -69,9 +69,13 @@ mod tests
             single_file: false,
             include_runtime: true,
         };
-        let (decision, _) = run_file_decision(&check, &source.join(".SA-Mod-Manager").join("active-profile"));
+        let decision = run_file_decision(
+            &check,
+            &source.join(".SA-Mod-Manager").join("active-profile"),
+        )
+        .decision;
         assert_eq!(decision, RunFileDecision::ManagerState);
-        let (ordinary, _) = run_file_decision(&check, &source.join("scripts").join("mod.asi"));
+        let ordinary = run_file_decision(&check, &source.join("scripts").join("mod.asi")).decision;
         assert_eq!(ordinary, RunFileDecision::Copy);
     }
 

@@ -287,39 +287,36 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
     return Ok(report);
 }
 
-/// Transactions that must not be garbage-collected: an active ephemeral run
-/// (`.pending-runs/*.pending`) or a permanent install lock.
-/// Runs the deploy history shows were prepared and never rolled back. They
-/// are still in the game folder, and their journal and backups are the only
-/// way to take them out again, whether or not a pending-run record names them:
-/// a run prepared from the command line, or one whose cleanup failed, has
-/// none. Paired by transaction id, the journal's file name, which does not
-/// depend on how the journal path was typed.
-/// Runs whose files are still in the game folder and can still be cleaned up:
-/// prepared, never rolled back, with their journal in place.
-pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
+fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
 {
-    let journals = state_directory(game_root).join("journals");
-    return runs_still_applied(game_root)
-        .into_iter()
-        .filter(|txid| journals.join(format!("{txid}.journal")).is_file())
-        .collect();
-}
-
-pub(crate) fn runs_still_applied(game_root: &Path) -> BTreeSet<String>
-{
-    let mut last_event: BTreeMap<String, String> = BTreeMap::new();
-    for event in crate::planning::read_deploy_history(game_root)
+    let mut protected = BTreeSet::new();
+    let pending_root = state.join("pending-runs");
+    if let Ok(entries) = fs::read_dir(&pending_root)
     {
-        let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
-        let txid = name.strip_suffix(".journal").unwrap_or(name).to_string();
-        last_event.insert(txid, event.kind);
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let path = entry.path();
+            if let Some(stem) = path.file_stem().and_then(OsStr::to_str)
+            {
+                protected.insert(stem.to_string());
+            }
+            if let Ok(text) = fs::read_to_string(&path)
+            {
+                protect_journal_entries(&text, &mut protected);
+            }
+        }
     }
-    return last_event
-        .into_iter()
-        .filter(|(_, kind)| kind == "prepared")
-        .map(|(txid, _)| txid)
-        .collect();
+    if let Ok(text) = fs::read_to_string(state.join("install.lock"))
+    {
+        for line in text.lines()
+        {
+            if let Some(value) = line.strip_prefix("txid=")
+            {
+                protected.insert(unescape_value(value));
+            }
+        }
+    }
+    return Ok(protected);
 }
 
 /// Permanent installs still in the game folder. `install --permanent` leaves
@@ -380,38 +377,6 @@ fn records_permanent_install(journal: &Path) -> bool
         package |= line.starts_with("package_id=");
     }
     return package;
-}
-
-fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
-{
-    let mut protected = BTreeSet::new();
-    let pending_root = state.join("pending-runs");
-    if let Ok(entries) = fs::read_dir(&pending_root)
-    {
-        for entry in entries.filter_map(|entry| entry.ok())
-        {
-            let path = entry.path();
-            if let Some(stem) = path.file_stem().and_then(OsStr::to_str)
-            {
-                protected.insert(stem.to_string());
-            }
-            if let Ok(text) = fs::read_to_string(&path)
-            {
-                protect_journal_entries(&text, &mut protected);
-            }
-        }
-    }
-    if let Ok(text) = fs::read_to_string(state.join("install.lock"))
-    {
-        for line in text.lines()
-        {
-            if let Some(value) = line.strip_prefix("txid=")
-            {
-                protected.insert(unescape_value(value));
-            }
-        }
-    }
-    return Ok(protected);
 }
 
 fn journals_by_age(state: &Path) -> Result<Vec<(PathBuf, String, u64)>, AppError>
@@ -501,6 +466,41 @@ fn collect_orphan_sources(directory: &Path, staging_age: Duration, report: &mut 
             }
         }
     }
+}
+
+/// Transactions that must not be garbage-collected: an active ephemeral run
+/// (`.pending-runs/*.pending`) or a permanent install lock.
+/// Runs the deploy history shows were prepared and never rolled back. They
+/// are still in the game folder, and their journal and backups are the only
+/// way to take them out again, whether or not a pending-run record names them:
+/// a run prepared from the command line, or one whose cleanup failed, has
+/// none. Paired by transaction id, the journal's file name, which does not
+/// depend on how the journal path was typed.
+/// Runs whose files are still in the game folder and can still be cleaned up:
+/// prepared, never rolled back, with their journal in place.
+pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
+{
+    let journals = state_directory(game_root).join("journals");
+    return runs_still_applied(game_root)
+        .into_iter()
+        .filter(|txid| journals.join(format!("{txid}.journal")).is_file())
+        .collect();
+}
+
+pub(crate) fn runs_still_applied(game_root: &Path) -> BTreeSet<String>
+{
+    let mut last_event: BTreeMap<String, String> = BTreeMap::new();
+    for event in crate::planning::read_deploy_history(game_root)
+    {
+        let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
+        let txid = name.strip_suffix(".journal").unwrap_or(name).to_string();
+        last_event.insert(txid, event.kind);
+    }
+    return last_event
+        .into_iter()
+        .filter(|(_, kind)| kind == "prepared")
+        .map(|(txid, _)| txid)
+        .collect();
 }
 
 /// Apply [`collect_gc`] with defaults.

@@ -388,6 +388,7 @@
             .open(&created)
             .fixture("a scanner opens the file");
         let released = std::thread::spawn(move || {
+            // literal: allow: the fixture value is the specimen under judgment
             std::thread::sleep(std::time::Duration::from_millis(150));
             drop(scanner);
         });

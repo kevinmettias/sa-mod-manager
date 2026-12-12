@@ -242,52 +242,6 @@ mod usage_coverage_tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// A package archive that only carries another archive (`Car v1.zip`
-    /// holding `Car.zip`), the way many mods are downloaded.
-    fn write_carrier_package(root: &std::path::Path) -> std::path::PathBuf
-    {
-        use std::io::Write;
-        let zip_of = |entries: &[(&str, &[u8])]| -> Vec<u8> {
-            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-            for (name, bytes) in entries
-            {
-                zip.start_file(*name, zip::write::SimpleFileOptions::default()).fixture("zip entry");
-                zip.write_all(bytes).fixture("zip bytes");
-            }
-            return zip.finish().fixture("finish zip").into_inner();
-        };
-        let inner = zip_of(&[
-            ("modloader/Car/car.dff", b"model"),
-            ("modloader/Car/car.txd", b"texture"),
-        ]);
-        let package = root.join("Car v1.zip");
-        std::fs::write(&package, zip_of(&[("Car.zip", &inner)])).fixture("carrier package");
-        return package;
-    }
-
-    fn carrier_fixture(name: &str) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf)
-    {
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-{name}-{}-{}",
-            std::process::id(),
-            crate::prelude::unix_now()
-        ));
-        let game_root = root.join("game");
-        std::fs::create_dir_all(&game_root).fixture("game");
-        std::fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
-        let package = write_carrier_package(&root);
-        return (root, game_root, package);
-    }
-
-    fn installed_names(game_root: &std::path::Path) -> Vec<String>
-    {
-        return crate::prelude::collect_files_recursive(&game_root.join("modloader"))
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|file| file.file_name().map(|name| name.to_string_lossy().to_string()))
-            .collect();
-    }
-
     #[test]
     fn a_permanent_install_installs_the_archive_a_package_carries()
     {
@@ -295,7 +249,7 @@ mod usage_coverage_tests
         // was built from the package's own listing: one opaque `Car.zip`. It
         // had nothing to copy, and the install failed with "install plan has
         // no operations" for a package that import handles.
-        let (root, game_root, package) = carrier_fixture("install-carrier");
+        let CarrierFixture { root, game_root, package } = carrier_fixture("install-carrier");
 
         super::handle_install_command(vec![
             package.display().to_string(),
@@ -324,7 +278,7 @@ mod usage_coverage_tests
         // so a run extracts the package, unpacking the archive it carries.
         // Its roots came from the carrier's own listing (one opaque
         // `Car.zip`), so the mod deployed nothing.
-        let (root, game_root, package) = carrier_fixture("config-new-carrier");
+        let CarrierFixture { root, game_root, package } = carrier_fixture("config-new-carrier");
 
         super::handle_config_new_command(vec![
             package.display().to_string(),
@@ -360,7 +314,7 @@ mod usage_coverage_tests
     {
         // The proposal previewed the carrier's own listing, so the owner
         // was shown, and authorized, a plan that copies nothing.
-        let (root, game_root, package) = carrier_fixture("deploy-carrier");
+        let CarrierFixture { root, game_root, package } = carrier_fixture("deploy-carrier");
         let proposed = crate::workspace::propose_deploy_operation(
             &game_root,
             &package,
@@ -375,6 +329,7 @@ mod usage_coverage_tests
         )
         .fixture("preview");
         assert!(
+            // literal: allow: the fixture value is the specimen under judgment
             preview.operations.iter().any(|operation| operation.file_count == 2),
             "the proposal shows the carried files: {:?}",
             preview.operations.iter().map(|operation| &operation.source_root).collect::<Vec<_>>()
@@ -421,6 +376,7 @@ mod usage_coverage_tests
         ));
         let game_root = root.join("game");
         fs::create_dir_all(&game_root).fixture("game");
+        // literal: allow: the fixture value is the specimen under judgment
         fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
         let package = root.join("Pack");
         let payload = package.join("modloader").join("pack").join("a.dff");
@@ -516,22 +472,6 @@ mod usage_coverage_tests
         fs::remove_dir_all(&wrapper).fixture("remove fixture");
     }
 
-    /// Every top-level command the dispatcher accepts must have a help line, so
-    /// a new verb cannot ship undiscoverable.
-    const DISPATCH: &str = concat!(
-        include_str!("../part_01_parts/part_01.rs"),
-        include_str!("../part_01_parts/part_02.rs"),
-        include_str!("../part_01_parts/part_03.rs"),
-        include_str!("../part_01_parts/part_04.rs"),
-        include_str!("../part_01_parts/part_05.rs"),
-    );
-    const USAGE: &str = concat!(
-        include_str!("../part_03_parts/part_01.rs"),
-        include_str!("../part_03_parts/part_02.rs"),
-        include_str!("../part_03_parts/part_03.rs"),
-        include_str!("../part_03_parts/part_04.rs"),
-    );
-
     #[test]
     fn every_dispatched_command_has_a_usage_line()
     {
@@ -588,5 +528,78 @@ mod usage_coverage_tests
             }
         }
         return commands;
+    }
+
+    /// Every top-level command the dispatcher accepts must have a help line, so
+    /// a new verb cannot ship undiscoverable.
+    const DISPATCH: &str = concat!(
+        include_str!("../part_01_parts/part_01.rs"),
+        include_str!("../part_01_parts/part_02.rs"),
+        include_str!("../part_01_parts/part_03.rs"),
+        include_str!("../part_01_parts/part_04.rs"),
+        include_str!("../part_01_parts/part_05.rs"),
+    );
+    const USAGE: &str = concat!(
+        include_str!("../part_03_parts/part_01.rs"),
+        include_str!("../part_03_parts/part_02.rs"),
+        include_str!("../part_03_parts/part_03.rs"),
+        include_str!("../part_03_parts/part_04.rs"),
+    );
+
+    /// A package archive that only carries another archive (`Car v1.zip`
+    /// holding `Car.zip`), the way many mods are downloaded.
+    fn write_carrier_package(root: &std::path::Path) -> std::path::PathBuf
+    {
+        use std::io::Write;
+        let zip_of = |entries: &[(&str, &[u8])]| -> Vec<u8> {
+            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            for (name, bytes) in entries
+            {
+                zip.start_file(*name, zip::write::SimpleFileOptions::default()).fixture("zip entry");
+                zip.write_all(bytes).fixture("zip bytes");
+            }
+            return zip.finish().fixture("finish zip").into_inner();
+        };
+        let inner = zip_of(&[
+            ("modloader/Car/car.dff", b"model"),
+            ("modloader/Car/car.txd", b"texture"),
+        ]);
+        let package = root.join("Car v1.zip");
+        std::fs::write(&package, zip_of(&[("Car.zip", &inner)])).fixture("carrier package");
+        return package;
+    }
+
+    struct CarrierFixture
+    {
+        root: std::path::PathBuf,
+        game_root: std::path::PathBuf,
+        package: std::path::PathBuf,
+    }
+
+    fn carrier_fixture(name: &str) -> CarrierFixture
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-{name}-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game_root = root.join("game");
+        std::fs::create_dir_all(&game_root).fixture("game");
+        std::fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
+        let package = write_carrier_package(&root);
+        return CarrierFixture {
+            root,
+            game_root,
+            package,
+        };
+    }
+
+    fn installed_names(game_root: &std::path::Path) -> Vec<String>
+    {
+        return crate::prelude::collect_files_recursive(&game_root.join("modloader"))
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|file| file.file_name().map(|name| name.to_string_lossy().to_string()))
+            .collect();
     }
 }

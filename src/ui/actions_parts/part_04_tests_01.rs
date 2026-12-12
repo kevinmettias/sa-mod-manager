@@ -451,25 +451,6 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
-    fn stale_ui_run(game_root: &Path, name: &str) -> StaleUiRun
-    {
-        let journal = game_root.join(".sa-mod-manager").join("journals").join(name);
-        let materialized = game_root.join("CLEO").join(format!("{name}.cs"));
-        fs::create_dir_all(journal.parent().fixture("parent")).fixture("create fixture");
-        fs::create_dir_all(materialized.parent().fixture("parent")).fixture("create fixture");
-        fs::write(&materialized, "script").fixture("write fixture");
-        fs::write(
-            &journal,
-            format!(
-                "version=1\nmode=ephemeral-run\nnew={}\n",
-                escape_value(&materialized.display().to_string())
-            ),
-        )
-        .fixture("write fixture");
-        remember_pending_run(game_root, &journal, Some(u32::MAX)).fixture("remember the run");
-        return StaleUiRun { journal, materialized };
-    }
-
     #[cfg(windows)]
     #[test]
     fn a_pending_run_whose_process_id_was_reused_can_be_cleaned_up()
@@ -535,18 +516,6 @@
             .fixture("start a program that waits");
     }
 
-    fn test_root(name: &str) -> PathBuf
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
-        return root;
-    }
-
     #[test]
     fn launch_args_typed_with_quotes_keep_a_spaced_argument_whole()
     {
@@ -600,6 +569,7 @@
 
         assert!(materialized.exists(), "the run stays while the game runs: {}", ui.status);
         game.wait().fixture("the game closes");
+        // literal: allow: the fixture value is the specimen under judgment
         std::thread::sleep(crate::game_launch::handoff_grace() + Duration::from_millis(500));
         ui.cleanup_finished_pending_runs();
         assert!(!materialized.exists(), "and is cleaned up once it has closed: {}", ui.status);
@@ -631,6 +601,7 @@
         let import = || {
             crate::workspace::import_package_with_options(
                 &package,
+                // literal: allow: the fixture value is the specimen under judgment
                 &options,
                 crate::workspace::OptionSelection::DeclaredOnly,
                 crate::workspace::RootRefresh::Keep,
@@ -669,9 +640,44 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
+    #[test]
+    fn stacked_finished_runs_are_cleaned_up_newest_first()
+    {
+        // Finished runs were cleaned up in journal-name order, the oldest
+        // first. The earlier run's script had been replaced by the later run,
+        // so its cleanup refused, the loop stopped, and the game folder stayed
+        // modded on every pass.
+        for bulk in [false, true]
+        {
+            let StackedRuns { root, deployed } =
+                stacked_finished_runs(if bulk { "ui_stacked_bulk" } else { "ui_stacked_auto" });
+            let game_root = root.join("game");
+            let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
+
+            if bulk
+            {
+                ui.cleanup_stale_pending_runs();
+            }
+            else
+            {
+                ui.cleanup_finished_pending_runs();
+            }
+
+            assert!(!deployed.exists(), "both runs are undone: {}", ui.status);
+            assert!(load_pending_run_records(&game_root).fixture("records").is_empty(), "{}", ui.status);
+            remove_directory_if_exists(&root).fixture("remove fixture");
+        }
+    }
+
     /// Two finished runs stacked in the game folder: the later one replaced the
     /// earlier one's script, and both wait in the pending-run list.
-    fn stacked_finished_runs(name: &str) -> (PathBuf, PathBuf)
+    struct StackedRuns
+    {
+        root: PathBuf,
+        deployed: PathBuf,
+    }
+
+    fn stacked_finished_runs(name: &str) -> StackedRuns
     {
         let root = test_root(name);
         let game_root = root.join("game");
@@ -704,9 +710,11 @@
             .fixture("the first run");
         // Journals are named by the second they start in; the later run's
         // name then sorts after the earlier one's.
+        // literal: allow: the fixture value is the specimen under judgment
         std::thread::sleep(Duration::from_millis(1100));
         fs::write(&script, b"two").fixture("version two");
         import();
+        // literal: allow: the fixture value is the specimen under judgment
         let second = crate::planning::prepare_run(&game_root, "default", crate::planning::PrepareRunOptions::default())
             .fixture("the second run, stacked on the first");
         let deployed = game_root.join("CLEO").join("pack.cs");
@@ -715,35 +723,7 @@
         {
             remember_pending_run(&game_root, Path::new(journal), Some(u32::MAX)).fixture("remember the run");
         }
-        return (root, deployed);
-    }
-
-    #[test]
-    fn stacked_finished_runs_are_cleaned_up_newest_first()
-    {
-        // Finished runs were cleaned up in journal-name order, the oldest
-        // first. The earlier run's script had been replaced by the later run,
-        // so its cleanup refused, the loop stopped, and the game folder stayed
-        // modded on every pass.
-        for bulk in [false, true]
-        {
-            let (root, deployed) = stacked_finished_runs(if bulk { "ui_stacked_bulk" } else { "ui_stacked_auto" });
-            let game_root = root.join("game");
-            let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
-
-            if bulk
-            {
-                ui.cleanup_stale_pending_runs();
-            }
-            else
-            {
-                ui.cleanup_finished_pending_runs();
-            }
-
-            assert!(!deployed.exists(), "both runs are undone: {}", ui.status);
-            assert!(load_pending_run_records(&game_root).fixture("records").is_empty(), "{}", ui.status);
-            remove_directory_if_exists(&root).fixture("remove fixture");
-        }
+        return StackedRuns { root, deployed };
     }
 
     #[cfg(windows)]
@@ -860,6 +840,37 @@
             .is_some_and(|viewport| viewport.commands.contains(&egui::ViewportCommand::Close));
         assert!(closes, "the window closes so the prompt can launch");
         remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
+    fn stale_ui_run(game_root: &Path, name: &str) -> StaleUiRun
+    {
+        let journal = game_root.join(".sa-mod-manager").join("journals").join(name);
+        let materialized = game_root.join("CLEO").join(format!("{name}.cs"));
+        fs::create_dir_all(journal.parent().fixture("parent")).fixture("create fixture");
+        fs::create_dir_all(materialized.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&materialized, "script").fixture("write fixture");
+        fs::write(
+            &journal,
+            format!(
+                "version=1\nmode=ephemeral-run\nnew={}\n",
+                escape_value(&materialized.display().to_string())
+            ),
+        )
+        .fixture("write fixture");
+        remember_pending_run(game_root, &journal, Some(u32::MAX)).fixture("remember the run");
+        return StaleUiRun { journal, materialized };
+    }
+
+    fn test_root(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
+        return root;
     }
 
     fn test_preferences() -> crate::ui::preferences::UiPreferences

@@ -152,6 +152,7 @@
             serde_json::json!({
                 "version": 1,
                 "name": "p",
+                // literal: allow: the fixture value is the specimen under judgment
                 "mods": [{"id": "carpack", "enabled": true, "load_order": 100, "config": config_path,
                           "root_overrides": {".": false}}]
             })

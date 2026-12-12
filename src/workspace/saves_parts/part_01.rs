@@ -383,6 +383,7 @@ fn known_documents_folder() -> Option<PathBuf>
         data1: u32,
         data2: u16,
         data3: u16,
+        // literal: allow: the field is part of the Win32 structure's binary layout
         data4: [u8; 8],
     }
 

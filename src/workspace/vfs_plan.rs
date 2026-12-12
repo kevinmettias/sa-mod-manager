@@ -175,7 +175,8 @@ pub(crate) fn collect_vfs_mount_plan(
             };
             if source.is_file()
             {
-                if super::run_plan::run_file_decision(&check, &source).0 != super::run_plan::RunFileDecision::Copy
+                if super::run_plan::run_file_decision(&check, &source).decision
+                    != super::run_plan::RunFileDecision::Copy
                 {
                     notes.push(format!(
                         "{}: {} not mounted; a run does not copy it",
@@ -215,7 +216,9 @@ pub(crate) fn collect_vfs_mount_plan(
             let copied: Vec<(PathBuf, PathBuf)> = tree
                 .iter()
                 .filter_map(|file| {
-                    let (decision, destination) = super::run_plan::run_file_decision(&check, file);
+                    let route = super::run_plan::run_file_decision(&check, file);
+                    let decision = route.decision;
+                    let destination = route.destination;
                     return (decision == super::run_plan::RunFileDecision::Copy)
                         .then(|| (file.clone(), destination));
                 })

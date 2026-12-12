@@ -293,7 +293,14 @@ pub(crate) fn compare_release_versions(
             let year_last = [left, right].into_iter().any(|label| {
                 parse_version(normalize_release(label)).is_some_and(|parts| is_date_not_year_first(&parts))
             });
-            if year_last { None } else { compare_versions_text(left, right) }
+            if year_last
+            {
+                None
+            }
+            else
+            {
+                compare_versions_text(left, right)
+            }
         }
         VersionScheme::Semver => compare_semver(left, right),
         VersionScheme::BuildId => Some(parse_build_id(left)?.cmp(&parse_build_id(right)?)),

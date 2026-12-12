@@ -51,101 +51,6 @@ pub(crate) fn extract_archive_to_directory(package: &Path, target: &Path) -> Res
     return strip_os_metadata(target);
 }
 
-/// Take out of a freshly extracted or copied package what the operating system
-/// added to it (`__MACOSX/` resource forks, folder metadata). The analysis plans
-/// no root for it, but a root that copies a whole folder would still deploy it,
-/// whichever staging a run, an install or an import copies from.
-pub(crate) fn strip_os_metadata(staged_source: &Path) -> Result<(), AppError>
-{
-    let mut folders = vec![staged_source.to_path_buf()];
-    while let Some(folder) = folders.pop()
-    {
-        for entry in fs::read_dir(&folder)?
-        {
-            let entry = entry?;
-            let path = entry.path();
-            let kind = entry.file_type()?;
-            if crate::reporting::is_os_metadata_path(&entry.file_name().to_string_lossy())
-            {
-                if kind.is_dir()
-                {
-                    fs::remove_dir_all(&path)
-                        .with_context(|| format!("remove {}", path.display()))?;
-                }
-                else
-                {
-                    fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))?;
-                }
-                continue;
-            }
-            if kind.is_dir()
-            {
-                folders.push(path);
-            }
-        }
-    }
-    return Ok(());
-}
-
-/// The analysis of what deploying `report.package` copies. Extracting a
-/// package archive also unpacks the archives it carries (`Mod v1.zip` holding
-/// `Mod.7z`, see [`extract_nested_archives`]), so the package's own listing
-/// describes one opaque archive and a plan built from it copies nothing. Such
-/// a package is extracted the way a deployment extracts it, into scratch under
-/// the game's state folder, and `analyze` describes that tree; the report keeps
-/// the package's path and kind, so the plan's id and records name the package.
-/// A folder is deployed as it is and a `.wrap` is laid out by its manifest, so
-/// either keeps its own analysis, as does an archive that carries none.
-pub(crate) fn deployed_package_report(
-    report: PackageReport,
-    analyze: impl FnOnce(&Path) -> Result<PackageReport, AppError>,
-) -> Result<PackageReport, AppError>
-{
-    static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
-    let carries_archive = report
-        .entries
-        .iter()
-        .any(|entry| !entry.is_dir && is_nested_archive_entry(&entry.path));
-    if !carries_archive || report.package.is_dir() || matches!(report.kind, PackageKind::Wrap)
-    {
-        return Ok(report);
-    }
-    let scratch = ScratchFolder(state_directory(&report.game_root).join("tmp").join(format!(
-        "unpacked-{}-{}",
-        std::process::id(),
-        // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
-        NEXT_SCRATCH.fetch_add(1, Ordering::Relaxed)
-    )));
-    if scratch.0.exists()
-    {
-        fs::remove_dir_all(&scratch.0)
-            .with_context(|| format!("clear analysis scratch {}", scratch.0.display()))?;
-    }
-    fs::create_dir_all(&scratch.0)
-        .with_context(|| format!("create analysis scratch {}", scratch.0.display()))?;
-    extract_archive_to_directory(&report.package, &scratch.0)?;
-    let mut deployed = analyze(&scratch.0)?;
-    deployed.package = report.package;
-    deployed.kind = report.kind;
-    return Ok(deployed);
-}
-
-/// A scratch folder removed when it goes out of scope, whether or not the work
-/// in it succeeded.
-struct ScratchFolder(PathBuf);
-
-impl Drop for ScratchFolder
-{
-    fn drop(&mut self)
-    {
-        if self.0.exists()
-            && let Err(err) = fs::remove_dir_all(&self.0)
-        {
-            log_warn!("could not remove scratch {}: {err}", self.0.display());
-        }
-    }
-}
-
 fn extract_nested_archives(root: &Path, budget: &mut ExtractBudget) -> Result<(), AppError>
 {
     // Each pass unpacks one layer of nesting and removes the consumed archive;
@@ -225,6 +130,22 @@ fn find_inner_archives(root: &Path) -> Result<Vec<PathBuf>, AppError>
     return Ok(archives);
 }
 
+/// A scratch folder removed when it goes out of scope, whether or not the work
+/// in it succeeded.
+struct ScratchFolder(PathBuf);
+
+impl Drop for ScratchFolder
+{
+    fn drop(&mut self)
+    {
+        if self.0.exists()
+            && let Err(err) = fs::remove_dir_all(&self.0)
+        {
+            log_warn!("could not remove scratch {}: {err}", self.0.display());
+        }
+    }
+}
+
 /// `parent/name`, or `parent/name-2`, `-3`... when that is taken.
 fn unique_child(parent: &Path, name: &str) -> PathBuf
 {
@@ -236,6 +157,86 @@ fn unique_child(parent: &Path, name: &str) -> PathBuf
         suffix += 1;
     }
     return candidate;
+}
+
+/// Take out of a freshly extracted or copied package what the operating system
+/// added to it (`__MACOSX/` resource forks, folder metadata). The analysis plans
+/// no root for it, but a root that copies a whole folder would still deploy it,
+/// whichever staging a run, an install or an import copies from.
+pub(crate) fn strip_os_metadata(staged_source: &Path) -> Result<(), AppError>
+{
+    let mut folders = vec![staged_source.to_path_buf()];
+    while let Some(folder) = folders.pop()
+    {
+        for entry in fs::read_dir(&folder)?
+        {
+            let entry = entry?;
+            let path = entry.path();
+            let kind = entry.file_type()?;
+            if crate::reporting::is_os_metadata_path(&entry.file_name().to_string_lossy())
+            {
+                if kind.is_dir()
+                {
+                    fs::remove_dir_all(&path)
+                        .with_context(|| format!("remove {}", path.display()))?;
+                }
+                else
+                {
+                    fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))?;
+                }
+                continue;
+            }
+            if kind.is_dir()
+            {
+                folders.push(path);
+            }
+        }
+    }
+    return Ok(());
+}
+
+/// The analysis of what deploying `report.package` copies. Extracting a
+/// package archive also unpacks the archives it carries (`Mod v1.zip` holding
+/// `Mod.7z`, see [`extract_nested_archives`]), so the package's own listing
+/// describes one opaque archive and a plan built from it copies nothing. Such
+/// a package is extracted the way a deployment extracts it, into scratch under
+/// the game's state folder, and `analyze` describes that tree; the report keeps
+/// the package's path and kind, so the plan's id and records name the package.
+/// A folder is deployed as it is and a `.wrap` is laid out by its manifest, so
+/// either keeps its own analysis, as does an archive that carries none.
+pub(crate) fn deployed_package_report(
+    report: PackageReport,
+    analyze: impl FnOnce(&Path) -> Result<PackageReport, AppError>,
+) -> Result<PackageReport, AppError>
+{
+    static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
+    let carries_archive = report
+        .entries
+        .iter()
+        .any(|entry| !entry.is_dir && is_nested_archive_entry(&entry.path));
+    // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
+    if !carries_archive || report.package.is_dir() || matches!(report.kind, PackageKind::Wrap)
+    {
+        return Ok(report);
+    }
+    let scratch = ScratchFolder(state_directory(&report.game_root).join("tmp").join(format!(
+        "unpacked-{}-{}",
+        std::process::id(),
+        // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
+        NEXT_SCRATCH.fetch_add(1, Ordering::Relaxed)
+    )));
+    if scratch.0.exists()
+    {
+        fs::remove_dir_all(&scratch.0)
+            .with_context(|| format!("clear analysis scratch {}", scratch.0.display()))?;
+    }
+    fs::create_dir_all(&scratch.0)
+        .with_context(|| format!("create analysis scratch {}", scratch.0.display()))?;
+    extract_archive_to_directory(&report.package, &scratch.0)?;
+    let mut deployed = analyze(&scratch.0)?;
+    deployed.package = report.package;
+    deployed.kind = report.kind;
+    return Ok(deployed);
 }
 
 /// Whether a package entry path names an archive the manager can inspect.

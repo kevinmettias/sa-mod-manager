@@ -186,19 +186,20 @@ pub fn remove_file_retrying(path: &Path) -> io::Result<()>
 {
     let path = extended_path(path);
     let mut attempt = 0;
-    loop
+    let outcome = loop
     {
         match fs::remove_file(&path)
         {
-            Ok(()) => return Ok(()),
+            Ok(()) => break Ok(()),
             Err(err) if attempt + 1 < REPLACE_ATTEMPTS && rename_is_transient(&err) =>
             {
                 attempt += 1;
                 std::thread::sleep(REPLACE_RETRY_DELAY);
             }
-            Err(err) => return Err(err),
+            Err(err) => break Err(err),
         }
-    }
+    };
+    return outcome;
 }
 
 fn replace_staging(staging: &Path, destination: &Path) -> io::Result<()>

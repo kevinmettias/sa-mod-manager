@@ -263,7 +263,9 @@ mod tests
 
         let read = std::panic::catch_unwind(|| tokenize_vdf(text));
 
-        let tokens = read.expect("no panic").expect("a well-formed config");
+        let tokens = read
+            .fixture("the fixture config is readable")
+            .fixture("the fixture config is well formed");
         assert!(tokens.iter().any(|token| token.value == "C:\u{f6}rg"), "{:?}", tokens.iter().map(|token| &token.value).collect::<Vec<_>>());
     }
 
@@ -359,7 +361,8 @@ mod tests
         assert_eq!(options_now(), "-novid", "options the manager never set are kept");
 
         // Installed, then replaced by the owner: their newer choice stays.
-        install_steam_intercept(&request(true)).expect("install");
+        install_steam_intercept(&request(true))
+            .fixture("the fixture install request succeeds");
         assert!(options_now().contains("%command%"), "the wrapper is installed");
         std::fs::write(&localconfig, with_options("-windowed")).expect("owner edits options");
         let _ = remove_steam_intercept(&request(false));
@@ -368,7 +371,8 @@ mod tests
         // Installed again over options set since: removal gives those back.
         std::fs::write(&localconfig, with_options("-fresh")).expect("owner sets options");
         install_steam_intercept(&request(true)).expect("install again");
-        remove_steam_intercept(&request(false)).expect("remove");
+        remove_steam_intercept(&request(false))
+            .fixture("the fixture removal request succeeds");
         assert_eq!(options_now(), "-fresh", "removal restores the options the install replaced");
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }

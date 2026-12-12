@@ -116,70 +116,6 @@ pub(crate) fn rollback_journal_with_options(
     return Ok(());
 }
 
-fn journal_already_rolled_back(content: &str) -> bool
-{
-    return content.lines().any(|line| line.starts_with(ROLLED_BACK_RECORD));
-}
-
-/// Append the rolled-back record, synced. A torn final record is ended first
-/// so the marker stands on its own line; rollback never parses the records of
-/// a marked journal, so ending the torn line cannot make it act on it.
-fn mark_journal_rolled_back(journal_path: &Path, content: &str) -> Result<(), AppError>
-{
-    let mut journal = fs::OpenOptions::new()
-        .append(true)
-        .open(journal_path)
-        .with_context(|| format!("open rollback journal {}", journal_path.display()))?;
-    let separator = if content.is_empty() || content.ends_with('\n') { "" } else { "\n" };
-    writeln!(journal, "{separator}{ROLLED_BACK_RECORD}{}", unix_now())
-        .with_context(|| format!("write rollback journal {}", journal_path.display()))?;
-    journal
-        .sync_all()
-        .with_context(|| format!("sync rollback journal {}", journal_path.display()))?;
-    return Ok(());
-}
-
-/// Remove the staged copies (`<dest>.sa-tmp`) a transaction killed mid-copy
-/// left beside its destinations: a partial file in the game folder nothing
-/// else ever removes. Every destination is journaled before its copy starts,
-/// so the journal names each place one can be.
-fn remove_staged_copies(rollback: &RollbackJournal)
-{
-    let destinations = rollback
-        .backups
-        .iter()
-        .map(|backup| &backup.dest)
-        .chain(rollback.new_files.iter().map(|new_file| &new_file.dest));
-    for dest in destinations
-    {
-        let staged = temporary_sibling(dest);
-        if staged.is_file()
-            && let Err(err) = fs::remove_file(&staged)
-        {
-            log_warn!("could not remove the staged copy {}: {err}", staged.display());
-        }
-    }
-}
-
-struct RollbackJournal
-{
-    backups: Vec<BackupEntry>,
-    new_files: Vec<NewFileEntry>,
-    /// Post-write hashes keyed by case-folded destination identity: Windows
-    /// resolves `ReadMe.txt` and `readme.txt` to one file, so both spellings
-    /// must share the last hash the transaction left.
-    copy_hashes: BTreeMap<String, String>,
-    actions: Vec<RollbackAction>,
-    /// The journal records every directory the transaction created
-    /// (`dirs=journaled`): rollback removes exactly those. A journal from an
-    /// earlier version cannot say which directories it created, so removing a
-    /// file there still prunes its empty parents.
-    directories_journaled: bool,
-    /// Directories the transaction created, in creation order (shallowest
-    /// first within each chain).
-    created_directories: Vec<PathBuf>,
-}
-
 fn ensure_journal_allowed(game_root: &Path, journal_path: &Path) -> Result<(), AppError>
 {
     let journals_root = state_directory(game_root).join("journals");
@@ -202,27 +138,9 @@ fn ensure_journal_allowed(game_root: &Path, journal_path: &Path) -> Result<(), A
     };
 }
 
-/// Destinations a rollback leaves as they are. A journal names a file by the
-/// spelling its writer used (a mod's own `ModLoader/` folder, the game root as
-/// the run was given it), so a kept file is matched by its identity, not by
-/// one exact path.
-#[derive(Default)]
-struct KeptDestinations
+fn journal_already_rolled_back(content: &str) -> bool
 {
-    identities: BTreeSet<String>,
-}
-
-impl KeptDestinations
-{
-    fn keep(&mut self, dest: &Path)
-    {
-        self.identities.insert(kept_identity(dest));
-    }
-
-    fn contains(&self, dest: &Path) -> bool
-    {
-        return self.identities.contains(&kept_identity(dest));
-    }
+    return content.lines().any(|line| line.starts_with(ROLLED_BACK_RECORD));
 }
 
 fn parse_rollback_journal(content: &str) -> Result<RollbackJournal, AppError>
@@ -261,32 +179,23 @@ fn parse_rollback_journal(content: &str) -> Result<RollbackJournal, AppError>
     return Ok(journal);
 }
 
-/// Which rollback record owns a destination the first time it is written.
-#[derive(Clone, Copy)]
-enum RecordedDestination
+struct RollbackJournal
 {
-    Backup,
-    NewFile,
-}
-
-enum RollbackAction
-{
-    Backup(usize),
-    NewFile(usize),
-}
-
-struct BackupEntry
-{
-    dest: PathBuf,
-    backup: PathBuf,
-    backup_hash: Option<String>,
-    copied_hash: Option<String>,
-}
-
-struct NewFileEntry
-{
-    dest: PathBuf,
-    copied_hash: Option<String>,
+    backups: Vec<BackupEntry>,
+    new_files: Vec<NewFileEntry>,
+    /// Post-write hashes keyed by case-folded destination identity: Windows
+    /// resolves `ReadMe.txt` and `readme.txt` to one file, so both spellings
+    /// must share the last hash the transaction left.
+    copy_hashes: BTreeMap<String, String>,
+    actions: Vec<RollbackAction>,
+    /// The journal records every directory the transaction created
+    /// (`dirs=journaled`): rollback removes exactly those. A journal from an
+    /// earlier version cannot say which directories it created, so removing a
+    /// file there still prunes its empty parents.
+    directories_journaled: bool,
+    /// Directories the transaction created, in creation order (shallowest
+    /// first within each chain).
+    created_directories: Vec<PathBuf>,
 }
 
 fn parse_rollback_line(
@@ -385,6 +294,29 @@ fn parse_rollback_line(
     return Ok(());
 }
 
+/// Destinations a rollback leaves as they are. A journal names a file by the
+/// spelling its writer used (a mod's own `ModLoader/` folder, the game root as
+/// the run was given it), so a kept file is matched by its identity, not by
+/// one exact path.
+#[derive(Default)]
+struct KeptDestinations
+{
+    identities: BTreeSet<String>,
+}
+
+impl KeptDestinations
+{
+    fn keep(&mut self, dest: &Path)
+    {
+        self.identities.insert(kept_identity(dest));
+    }
+
+    fn contains(&self, dest: &Path) -> bool
+    {
+        return self.identities.contains(&kept_identity(dest));
+    }
+}
+
 fn malformed_journal_line_error(entry: MalformedJournalLine<'_>) -> AppError
 {
     let kind = entry.kind;
@@ -393,6 +325,34 @@ fn malformed_journal_line_error(entry: MalformedJournalLine<'_>) -> AppError
     return AppError::Usage(format!(
         "rollback journal is corrupt: malformed `{kind}` entry `{preview}`; refusing to roll back a partially recorded transaction"
     ));
+}
+
+/// Which rollback record owns a destination the first time it is written.
+#[derive(Clone, Copy)]
+enum RecordedDestination
+{
+    Backup,
+    NewFile,
+}
+
+enum RollbackAction
+{
+    Backup(usize),
+    NewFile(usize),
+}
+
+struct BackupEntry
+{
+    dest: PathBuf,
+    backup: PathBuf,
+    backup_hash: Option<String>,
+    copied_hash: Option<String>,
+}
+
+struct NewFileEntry
+{
+    dest: PathBuf,
+    copied_hash: Option<String>,
 }
 
 fn split_escaped_fields(value: &str) -> Vec<String>
@@ -437,12 +397,6 @@ fn is_escaped_field_empty(field: &str) -> bool
     return unescape_value(field).is_empty();
 }
 
-struct MalformedJournalLine<'a>
-{
-    kind: &'a str,
-    line: &'a str,
-}
-
 fn attach_copy_hashes(journal: &mut RollbackJournal)
 {
     for backup in &mut journal.backups
@@ -480,6 +434,12 @@ fn preflight_new_files(
         ensure_current_hash_matches(&new_file.dest, new_file.copied_hash.as_deref())?;
     }
     return Ok(());
+}
+
+struct MalformedJournalLine<'a>
+{
+    kind: &'a str,
+    line: &'a str,
 }
 
 fn preflight_backups(
@@ -531,6 +491,46 @@ fn destination_already_matches_backup(dest: &Path, expected: Option<&str>) -> Re
         return Ok(false);
     }
     return Ok(file_hash(dest)? == expected);
+}
+
+/// Remove the staged copies (`<dest>.sa-tmp`) a transaction killed mid-copy
+/// left beside its destinations: a partial file in the game folder nothing
+/// else ever removes. Every destination is journaled before its copy starts,
+/// so the journal names each place one can be.
+fn remove_staged_copies(rollback: &RollbackJournal)
+{
+    let destinations = rollback
+        .backups
+        .iter()
+        .map(|backup| &backup.dest)
+        .chain(rollback.new_files.iter().map(|new_file| &new_file.dest));
+    for dest in destinations
+    {
+        let staged = temporary_sibling(dest);
+        if staged.is_file()
+            && let Err(err) = fs::remove_file(&staged)
+        {
+            log_warn!("could not remove the staged copy {}: {err}", staged.display());
+        }
+    }
+}
+
+/// Append the rolled-back record, synced. A torn final record is ended first
+/// so the marker stands on its own line; rollback never parses the records of
+/// a marked journal, so ending the torn line cannot make it act on it.
+fn mark_journal_rolled_back(journal_path: &Path, content: &str) -> Result<(), AppError>
+{
+    let mut journal = fs::OpenOptions::new()
+        .append(true)
+        .open(journal_path)
+        .with_context(|| format!("open rollback journal {}", journal_path.display()))?;
+    let separator = if content.is_empty() || content.ends_with('\n') { "" } else { "\n" };
+    writeln!(journal, "{separator}{ROLLED_BACK_RECORD}{}", unix_now())
+        .with_context(|| format!("write rollback journal {}", journal_path.display()))?;
+    journal
+        .sync_all()
+        .with_context(|| format!("sync rollback journal {}", journal_path.display()))?;
+    return Ok(());
 }
 
 fn kept_identity(dest: &Path) -> String

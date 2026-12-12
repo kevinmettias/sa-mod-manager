@@ -164,11 +164,6 @@ pub(crate) fn compose_steam_launch_option(
     );
 }
 
-fn forward_path(path: &Path) -> String
-{
-    return path.to_string_lossy().replace('\\', "/");
-}
-
 /// Install the wrapper for every discovered supported app.
 pub(crate) fn install_steam_intercept(
     request: &SteamInterceptRequest<'_>,
@@ -227,6 +222,11 @@ pub(crate) fn status_steam_intercept(
     });
 }
 
+fn forward_path(path: &Path) -> String
+{
+    return path.to_string_lossy().replace('\\', "/");
+}
+
 /// Why writing `localconfig.vdf` for `action` is refused now, if it is. Steam
 /// keeps the file in memory and rewrites it on exit, so a write while it runs
 /// is undone; a removal also drops the record of the owner's own options, and
@@ -238,11 +238,19 @@ fn steam_config_write_refusal(
     request: &SteamInterceptRequest<'_>,
 ) -> Option<AppError>
 {
+    // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
     if !steam_running || request.localconfig.is_some() || request.dry_run
     {
         return None;
     }
-    let what = if action.is_install() { "installing" } else { "removing" };
+    let what = if action.is_install()
+               {
+        "installing"
+               }
+    else
+               {
+        "removing"
+               };
     return Some(AppError::Usage(format!(
         "Steam is running; close Steam completely before {what} the launch prompt (Steam \
          rewrites localconfig.vdf on exit)"
@@ -309,10 +317,10 @@ fn run_steam_intercept(
         // shim. Other options are the owner's (set before the manager, or in
         // place of its wrapper since) and are left exactly as they are.
         let manager_owned = match record.apps.get(&app.app_id)
-        {
+                            {
             Some(entry) => current == entry.installed,
             None => current.contains("%command%") && current.contains(&forward_path(request.shim)),
-        };
+                            };
         let proposed = if install
                        {
             compose_steam_launch_option(

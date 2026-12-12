@@ -37,6 +37,7 @@
             activate: false,
         })
         .fixture("import");
+        // literal: allow: the fixture value is the specimen under judgment
         assert_eq!(imported.dropped_save_folders.len(), 2, "the import names what it dropped");
 
         let shared = saved_policy("shared");

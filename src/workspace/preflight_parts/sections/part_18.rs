@@ -43,6 +43,7 @@
                 "mods": [{
                     "id": "m",
                     "enabled": true,
+                    // literal: allow: the fixture value is the specimen under judgment
                     "load_order": 100,
                     "config": config_path.display().to_string(),
                     "root_overrides": {"files": {"target": "../outside"}}

@@ -369,33 +369,6 @@ pub(crate) fn empty_trash(game_root: &Path, older_than_days: Option<u64>) -> Res
     return empty_trash_unlocked(game_root, older_than_days);
 }
 
-/// [`empty_trash`] for a caller that already holds the run lock (gc).
-fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
-{
-    let mut batches = 0;
-    let mut bytes = 0;
-    let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days * SECONDS_PER_DAY));
-    for batch in list_trash(game_root)?
-    {
-        if batch.in_progress || batch.error.is_some()
-        {
-            // Incomplete or unreadable batches stay put for inspection.
-            continue;
-        }
-        if let Some(cutoff) = cutoff
-            && batch.created_unix > cutoff
-        {
-            continue;
-        }
-        let path = PathBuf::from(&batch.path);
-        bytes += batch.bytes;
-        fs::remove_dir_all(&path)
-            .with_context(|| format!("empty trash batch {}", path.display()))?;
-        batches += 1;
-    }
-    return Ok((batches, bytes));
-}
-
 /// Remove trash older than the retention window; used by `gc`, which runs
 /// under the run lock already.
 pub(crate) fn prune_trash(game_root: &Path, retention_days: u64) -> Result<(usize, u64), AppError>
@@ -437,6 +410,33 @@ pub(crate) fn prune_trash_kind(
         removed += 1;
     }
     return Ok((removed, bytes));
+}
+
+/// [`empty_trash`] for a caller that already holds the run lock (gc).
+fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
+{
+    let mut batches = 0;
+    let mut bytes = 0;
+    let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days * SECONDS_PER_DAY));
+    for batch in list_trash(game_root)?
+    {
+        if batch.in_progress || batch.error.is_some()
+        {
+            // Incomplete or unreadable batches stay put for inspection.
+            continue;
+        }
+        if let Some(cutoff) = cutoff
+            && batch.created_unix > cutoff
+        {
+            continue;
+        }
+        let path = PathBuf::from(&batch.path);
+        bytes += batch.bytes;
+        fs::remove_dir_all(&path)
+            .with_context(|| format!("empty trash batch {}", path.display()))?;
+        batches += 1;
+    }
+    return Ok((batches, bytes));
 }
 
 fn batch_name() -> String

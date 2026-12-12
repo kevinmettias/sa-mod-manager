@@ -32,6 +32,7 @@
         });
         let merging = merge_mod_config(&existing, generated.clone(), RootRefresh::Keep);
         let roots = merging.value["install_roots"].as_array().fixture("roots").clone();
+        // literal: allow: the fixture value is the specimen under judgment
         assert_eq!(roots.len(), 2, "the added root is kept: {roots:?}");
         assert_eq!(roots[1]["source"], serde_json::json!("extras/maps"));
         assert_eq!(roots[1]["target"], serde_json::json!("data/maps"));

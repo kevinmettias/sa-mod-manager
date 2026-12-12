@@ -474,48 +474,6 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    fn test_backup_root()
-    {
-        static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-        BASE.get_or_init(|| {
-            let base = std::env::temp_dir().join(format!(
-                "samm-state-backups-{}-{}",
-                std::process::id(),
-                snapshot_id()
-            ));
-            // SAFETY: test-only process environment setup; called once before
-            // the backup root is read.
-            unsafe {
-                std::env::set_var("SA_MOD_MANAGER_STATE_BACKUP_ROOT", &base);
-            }
-            crate::test_support::remove_at_exit(&base);
-            return base;
-        });
-    }
-
-    fn fixture(name: &str) -> PathBuf
-    {
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-state-backup-{name}-{}-{}",
-            std::process::id(),
-            snapshot_id()
-        ));
-        fs::create_dir_all(root.join(".sa-mod-manager").join("profiles"))
-            .fixture("create state");
-        fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"one")
-            .fixture("write profile");
-        fs::write(root.join(".sa-mod-manager").join("active-profile"), b"p\n")
-            .fixture("write active profile");
-        fs::create_dir_all(root.join(".sa-mod-manager").join("library").join("huge"))
-            .fixture("create library");
-        fs::write(
-            root.join(".sa-mod-manager").join("library").join("huge").join("blob"),
-            vec![SAMPLE_FILLER; SAMPLE_FILE_BYTES],
-        )
-        .fixture("write library blob");
-        return root;
-    }
-
     #[test]
     fn a_state_backup_cannot_restore_a_file_outside_the_game_root()
     {
@@ -561,5 +519,47 @@ mod tests
         assert!(!is_steam_account_record_name("steam-launch-options-.json"));
         assert!(!is_steam_account_record_name("steam-launch-options-../config.json"));
         assert!(!is_steam_account_record_name("ui-state.json"));
+    }
+
+    fn test_backup_root()
+    {
+        static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        BASE.get_or_init(|| {
+            let base = std::env::temp_dir().join(format!(
+                "samm-state-backups-{}-{}",
+                std::process::id(),
+                snapshot_id()
+            ));
+            // SAFETY: test-only process environment setup; called once before
+            // the backup root is read.
+            unsafe {
+                std::env::set_var("SA_MOD_MANAGER_STATE_BACKUP_ROOT", &base);
+            }
+            crate::test_support::remove_at_exit(&base);
+            return base;
+        });
+    }
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-state-backup-{name}-{}-{}",
+            std::process::id(),
+            snapshot_id()
+        ));
+        fs::create_dir_all(root.join(".sa-mod-manager").join("profiles"))
+            .fixture("create state");
+        fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"one")
+            .fixture("write profile");
+        fs::write(root.join(".sa-mod-manager").join("active-profile"), b"p\n")
+            .fixture("write active profile");
+        fs::create_dir_all(root.join(".sa-mod-manager").join("library").join("huge"))
+            .fixture("create library");
+        fs::write(
+            root.join(".sa-mod-manager").join("library").join("huge").join("blob"),
+            vec![SAMPLE_FILLER; SAMPLE_FILE_BYTES],
+        )
+        .fixture("write library blob");
+        return root;
     }
 }

@@ -49,6 +49,32 @@ fn backup_storage_share(path: &Path) -> u64
         .unwrap_or(0);
 }
 
+/// Entries of the manager's tmp/ older than the transient window. Every one is
+/// scratch its command removes when it finishes; one still there afterwards
+/// was left by a process that was killed. Their names carry the owning
+/// process id (`unpacked-<pid>-<n>`, `vfs-launch-<pid>-<time>`), and one whose
+/// process still runs is in use (a long VFS session mounts its staging).
+fn collect_stale_scratch(directory: &Path, age: Duration, report: &mut GcReport)
+{
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let owner = name
+            .split(['-', '.'])
+            .find_map(|token| token.parse::<u32>().ok());
+        if owner.is_some_and(super::transaction::process_is_alive) || !is_older_than(&path, age)
+        {
+            continue;
+        }
+        report.freed_bytes += path_size(&path);
+        report.staging.push(path);
+    }
+}
+
 fn collect_stale_staging_files(
     directory: &Path,
     skip: &[PathBuf],
@@ -88,32 +114,6 @@ fn collect_stale_staging_files(
             report.freed_bytes += path_size(&path);
             report.staging.push(path);
         }
-    }
-}
-
-/// Entries of the manager's tmp/ older than the transient window. Every one is
-/// scratch its command removes when it finishes; one still there afterwards
-/// was left by a process that was killed. Their names carry the owning
-/// process id (`unpacked-<pid>-<n>`, `vfs-launch-<pid>-<time>`), and one whose
-/// process still runs is in use (a long VFS session mounts its staging).
-fn collect_stale_scratch(directory: &Path, age: Duration, report: &mut GcReport)
-{
-    let Ok(entries) = fs::read_dir(directory) else {
-        return;
-    };
-    for entry in entries.flatten()
-    {
-        let path = entry.path();
-        let name = entry.file_name().to_string_lossy().to_string();
-        let owner = name
-            .split(['-', '.'])
-            .find_map(|token| token.parse::<u32>().ok());
-        if owner.is_some_and(super::transaction::process_is_alive) || !is_older_than(&path, age)
-        {
-            continue;
-        }
-        report.freed_bytes += path_size(&path);
-        report.staging.push(path);
     }
 }
 

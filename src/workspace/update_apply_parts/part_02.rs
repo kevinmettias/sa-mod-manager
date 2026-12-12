@@ -165,13 +165,6 @@ fn read_plan(game_root: &Path, plan_id: &str) -> Result<UpdatePlan, AppError>
         .map_err(|err| AppError::Usage(format!("invalid update plan {}: {err}", path.display())));
 }
 
-fn write_batch(game_root: &Path, batch: &UpdateBatch) -> Result<(), AppError>
-{
-    let batch_path_value = batch_path(game_root, &batch.batch_id);
-    return Journal::new(batch_path_value)
-        .write("update batch", batch);
-}
-
 /// Every readable update batch, newest first.
 pub(crate) fn list_update_batches(
     game_root: &Path,
@@ -200,14 +193,6 @@ pub(crate) fn list_update_batches(
     batches.sort_by_key(|batch| batch.created_unix);
     batches.reverse();
     return Ok(batches);
-}
-
-fn read_batch(game_root: &Path, batch_id: &str) -> Result<UpdateBatch, AppError>
-{
-    let path = batch_path(game_root, batch_id);
-    return Journal::new(path.clone())
-        .read(&format!("update batch {}", path.display()))?
-        .ok_or_else(|| AppError::Usage(format!("update batch {batch_id} was not found")));
 }
 
 /// Rebuild the active environment once a batch's own work is done, and record
@@ -253,6 +238,13 @@ fn redeploy_after_batch(
         ),
     }
     return Ok(rebuilt);
+}
+
+fn write_batch(game_root: &Path, batch: &UpdateBatch) -> Result<(), AppError>
+{
+    let batch_path_value = batch_path(game_root, &batch.batch_id);
+    return Journal::new(batch_path_value)
+        .write("update batch", batch);
 }
 
 fn redeploy_active_environment(
@@ -301,6 +293,14 @@ fn redeploy_active_environment(
             None
         }
     };
+}
+
+fn read_batch(game_root: &Path, batch_id: &str) -> Result<UpdateBatch, AppError>
+{
+    let path = batch_path(game_root, batch_id);
+    return Journal::new(path.clone())
+        .read(&format!("update batch {}", path.display()))?
+        .ok_or_else(|| AppError::Usage(format!("update batch {batch_id} was not found")));
 }
 
 /// Fetch the exact artifact the plan reviewed. The update cache is deliberately

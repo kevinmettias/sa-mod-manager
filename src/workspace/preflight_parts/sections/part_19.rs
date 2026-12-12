@@ -24,11 +24,14 @@
                 "id": "gone",
                 "package": "x",
                 "imported_unix": 1,
+                // literal: allow: the fixture value is the specimen under judgment
                 "entry_count": 2,
                 "operation_count": 1,
                 "archive_sha256": null,
                 "source_tree_sha256": null,
+                // literal: allow: the fixture value is the specimen under judgment
                 "file_count": 2,
+                // literal: allow: the fixture value is the specimen under judgment
                 "total_bytes": 10
             })
             .to_string(),
@@ -55,6 +58,7 @@
             serde_json::json!({
                 "version": 1,
                 "name": "p",
+                // literal: allow: the fixture value is the specimen under judgment
                 "mods": [{"id": "gone", "enabled": true, "load_order": 100, "config": config_path.display().to_string()}]
             })
             .to_string(),

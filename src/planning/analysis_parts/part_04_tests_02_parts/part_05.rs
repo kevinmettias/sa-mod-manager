@@ -22,6 +22,7 @@
         let plan = plan_without_includes(&report, &root);
 
         let planned: usize = plan.operations.iter().map(|operation| operation.file_count).sum();
+        // literal: allow: the fixture value is the specimen under judgment
         assert_eq!(planned, 3, "each file is placed once: {:#?}", describe(&plan));
         let cleo: Vec<&InstallOperation> = plan
             .operations

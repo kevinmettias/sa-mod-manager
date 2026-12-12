@@ -303,11 +303,13 @@ mod tests
         // terminator: a modloader.ini ending in blank lines lost one on every
         // write, so applying unchanged priorities rewrote (and journaled) the
         // file each time, and a CRLF file was turned into LF.
+        // literal: allow: the fixture value is the specimen under judgment
         let overrides: BTreeMap<String, i32> = [("My Mod".to_string(), 30)].into_iter().collect();
         let write = |existing: &str| {
             return write_priority_section(PrioritySectionWrite {
                 existing,
                 profile: "Default",
+                // literal: allow: the fixture value is the specimen under judgment
                 limit: 100,
                 overrides: &overrides,
             });

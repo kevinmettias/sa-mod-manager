@@ -319,17 +319,6 @@ fn latest_snapshot_if_unchanged(
     return latest.filter(|snapshot| snapshot_covers_candidates(snapshot, candidates));
 }
 
-/// How recent a snapshot is: its creation second, then the process and
-/// sequence that end its id (`save-<profile>-<unix>-<pid>-<seq>`) compared as
-/// numbers, so within one second `-10` is newer than `-9`; the id itself last.
-fn snapshot_recency(created_unix: u64, id: &str) -> (u64, u64, u64, String)
-{
-    let mut tail = id.rsplit('-');
-    let sequence = tail.next().and_then(|value| value.parse().ok()).unwrap_or(0);
-    let process = tail.next().and_then(|value| value.parse().ok()).unwrap_or(0);
-    return (created_unix, process, sequence, id.to_string());
-}
-
 /// Whether a snapshot's files are still on disk (retention may have pruned it).
 fn snapshot_directory_exists(snapshot: &SaveSnapshot) -> bool
 {
@@ -355,6 +344,16 @@ fn snapshot_covers_candidates(snapshot: &SaveSnapshot, candidates: &[SnapshotCan
     });
 }
 
+fn write_snapshot_manifest(snapshot: &SaveSnapshot) -> Result<(), AppError>
+{
+    let path = PathBuf::from(&snapshot.directory).join("snapshot.json");
+    let mut text = serde_json::to_string_pretty(snapshot)
+        .map_err(|err| AppError::Tool(format!("serialize save snapshot: {err}")))?;
+    text.push('\n');
+    fs::write(&path, text).with_context(|| format!("write {}", path.display()))?;
+    return Ok(());
+}
+
 /// [`snapshot_saves`], with `keep` naming a snapshot directory the retention
 /// prune that follows must not remove: a restore reads from it after taking its
 /// pre-restore safety snapshot.
@@ -369,19 +368,6 @@ pub(crate) struct SnapshotRequest<'a>
     pub(crate) keep: Option<&'a Path>,
 }
 
-fn write_snapshot_manifest(snapshot: &SaveSnapshot) -> Result<(), AppError>
-{
-    let path = PathBuf::from(&snapshot.directory).join("snapshot.json");
-    let mut text = serde_json::to_string_pretty(snapshot)
-        .map_err(|err| AppError::Tool(format!("serialize save snapshot: {err}")))?;
-    text.push('\n');
-    fs::write(&path, text).with_context(|| format!("write {}", path.display()))?;
-    return Ok(());
-}
-
-
-
-
 /// Prune `profile`'s snapshots to the policy's retention.
 pub(crate) fn prune_save_snapshots(
     policy: &ResolvedSavePolicy,
@@ -389,6 +375,36 @@ pub(crate) fn prune_save_snapshots(
 ) -> Result<(), AppError>
 {
     return prune_snapshots(&policy.backup_dir, profile, policy.retention, None);
+}
+
+
+
+
+/// How recent a snapshot is: its creation second, then the process and
+/// sequence that end its id (`save-<profile>-<unix>-<pid>-<seq>`) compared as
+/// numbers, so within one second `-10` is newer than `-9`; the id itself last.
+/// The order retention compares snapshots in: creation time, then the process
+/// and sequence numbers the id was minted with, then the id itself.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct SnapshotRecency
+{
+    created_unix: u64,
+    process: u64,
+    sequence: u64,
+    id: String,
+}
+
+fn snapshot_recency(created_unix: u64, id: &str) -> SnapshotRecency
+{
+    let mut tail = id.rsplit('-');
+    let sequence = tail.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+    let process = tail.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+    return SnapshotRecency {
+        created_unix,
+        process,
+        sequence,
+        id: id.to_string(),
+    };
 }
 
 fn modified_unix(metadata: &fs::Metadata) -> u64

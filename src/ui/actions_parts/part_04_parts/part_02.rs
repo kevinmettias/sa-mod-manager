@@ -99,6 +99,31 @@ fn classify_pending_run_record(
     };
 }
 
+fn validate_pending_journal(game_root: &Path, journal: &Path) -> Result<(), AppError>
+{
+    let journals_root = state_directory(game_root).join("journals");
+    let root = journals_root.canonicalize()?;
+    let journal_path = journal.canonicalize()?;
+    if !journal_path.starts_with(&root)
+    {
+        return Err(AppError::Usage(format!(
+            "pending journal must be under manager journals: {}",
+            journals_root.display()
+        )));
+    }
+    let content = read_capped(journal, RUN_OUTCOME_JOURNAL_MAX_BYTES)?;
+    if !content.lines().any(|line| line == "mode=ephemeral-run")
+    {
+        return Err(AppError::Usage(format!(
+            "pending journal is not an ephemeral run journal: {}",
+            journal.display()
+        )));
+    }
+    // A header-only journal is a legitimate no-op run: every file already
+    // matched its source. Cleanup has nothing to restore, which is not an error.
+    return Ok(());
+}
+
 /// A run whose launched process is gone is still in use while one of the
 /// install's game programs runs (a launcher or a Steam or Rockstar restart
 /// handed the game off), or, when its exit was marked as a handoff, for the
@@ -129,31 +154,6 @@ fn handed_off_status(record_path: &Path, handed_off_unix: Option<u64>, record: &
     }
 }
 
-fn validate_pending_journal(game_root: &Path, journal: &Path) -> Result<(), AppError>
-{
-    let journals_root = state_directory(game_root).join("journals");
-    let root = journals_root.canonicalize()?;
-    let journal_path = journal.canonicalize()?;
-    if !journal_path.starts_with(&root)
-    {
-        return Err(AppError::Usage(format!(
-            "pending journal must be under manager journals: {}",
-            journals_root.display()
-        )));
-    }
-    let content = read_capped(journal, RUN_OUTCOME_JOURNAL_MAX_BYTES)?;
-    if !content.lines().any(|line| line == "mode=ephemeral-run")
-    {
-        return Err(AppError::Usage(format!(
-            "pending journal is not an ephemeral run journal: {}",
-            journal.display()
-        )));
-    }
-    // A header-only journal is a legitimate no-op run: every file already
-    // matched its source. Cleanup has nothing to restore, which is not an error.
-    return Ok(());
-}
-
 fn is_pending_run_match_for_current_session(
     record: &PendingRunRecord,
     current_pid: Option<u32>,
@@ -172,6 +172,20 @@ fn forget_pending_run(game_root: &Path, journal: &Path) -> Result<(), AppError>
     return Ok(());
 }
 
+/// Whether the program a pending run recorded still runs, judged with the
+/// fingerprint its record file keeps beside the id.
+fn pending_run_process_running(game_root: &Path, record: &PendingRunRecord) -> bool
+{
+    let start_ticks = read_capped(&pending_record_path(game_root, &record.journal), README_ACCEPT_MAX_BYTES)
+        .ok()
+        .and_then(|text| recorded_process(&text).start_ticks);
+    return RecordedProcess {
+        pid: record.pid,
+        start_ticks,
+    }
+    .is_running();
+}
+
 fn pending_record_path(game_root: &Path, journal: &Path) -> PathBuf
 {
     let name = journal
@@ -180,11 +194,6 @@ fn pending_record_path(game_root: &Path, journal: &Path) -> PathBuf
         .map(safe_name)
         .unwrap_or_else(|| format!("pending-{}", unix_now()));
     return pending_runs_directory(game_root).join(format!("{name}.pending"));
-}
-
-fn pending_runs_directory(game_root: &Path) -> PathBuf
-{
-    return state_directory(game_root).join("pending-runs");
 }
 
 /// The program a pending-run record names: its id and the creation
@@ -208,6 +217,11 @@ impl RecordedProcess
     }
 }
 
+fn pending_runs_directory(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("pending-runs");
+}
+
 fn recorded_process(text: &str) -> RecordedProcess
 {
     let mut process = RecordedProcess {
@@ -226,18 +240,4 @@ fn recorded_process(text: &str) -> RecordedProcess
         }
     }
     return process;
-}
-
-/// Whether the program a pending run recorded still runs, judged with the
-/// fingerprint its record file keeps beside the id.
-fn pending_run_process_running(game_root: &Path, record: &PendingRunRecord) -> bool
-{
-    let start_ticks = read_capped(&pending_record_path(game_root, &record.journal), README_ACCEPT_MAX_BYTES)
-        .ok()
-        .and_then(|text| recorded_process(&text).start_ticks);
-    return RecordedProcess {
-        pid: record.pid,
-        start_ticks,
-    }
-    .is_running();
 }
