@@ -1483,3 +1483,27 @@ fn mod_repair_package_fixes_a_double_encoded_path()
     assert_eq!(written["package"], real.display().to_string());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_load_order_dry_run_without_an_import_list_writes_nothing()
+{
+    // `--dry-run` previews an `--import-list`. Given with `--rule` or
+    // `--apply` it was accepted and ignored: the command wrote the rule or the
+    // solved order while the user had asked for a dry run.
+    let root = temp_root("order-dry-run");
+    write_two_mod_profile(&root, "dry", "low_mod", "high_mod");
+    let game = root.to_str().expect("fixture path");
+    let profile = root.join(".sa-mod-manager").join("profiles").join("dry.json");
+    let before = fs::read(&profile).expect("read profile");
+
+    for edit in [&["--rule", "high_mod", "low_mod"][..], &["--apply"][..]]
+    {
+        let mut args = vec!["load-order", "dry", "--game", game];
+        args.extend_from_slice(edit);
+        args.push("--dry-run");
+        let output = run_failing(&root, &args);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("--dry-run"), "the refusal names the flag: {stderr}");
+        assert_eq!(fs::read(&profile).expect("read profile"), before, "{edit:?} with --dry-run writes nothing");
+    }
+}

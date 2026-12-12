@@ -113,6 +113,14 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             "pass at most one of --import-list, --import-loot, --export-list or --export-loot",
         ));
     }
+    // Only an --import-list has a dry run. Accepted elsewhere it was
+    // ignored, and --rule or --apply wrote the profile during a "dry run".
+    if dry_run && import_list.is_none()
+    {
+        return Err(usage_error(
+            "--dry-run previews an --import-list; without --apply the order is only shown, and --rule and --clear-rules always write",
+        ));
+    }
     let edits_rules = clear_rules || !rules.is_empty();
     if edits_rules && list_operations > 0
     {
