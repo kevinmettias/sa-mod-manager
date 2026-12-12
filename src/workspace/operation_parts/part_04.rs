@@ -33,8 +33,11 @@ pub(crate) fn apply_patch_operation(
             patch.profile
         ))
     })?;
+    // The file may already be patched under another spelling; its operations
+    // continue that list rather than start a second one.
+    let key = super::profile_patch::profile_patch_key(object, &patch.target);
     let entry = object
-        .entry(patch.target.clone())
+        .entry(key.clone())
         .or_insert_with(|| serde_json::Value::Array(Vec::new()));
     let array = entry.as_array_mut().ok_or_else(|| {
         AppError::Usage(format!(
@@ -53,7 +56,7 @@ pub(crate) fn apply_patch_operation(
         .extra
         .get("patches")
         .and_then(serde_json::Value::as_object)
-        .and_then(|patches| patches.get(&patch.target))
+        .and_then(|patches| patches.get(&key))
         .and_then(serde_json::Value::as_array);
     let Some(stored) = stored
     else

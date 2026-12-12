@@ -26,6 +26,23 @@ pub(crate) fn list_profile_patches(
         .collect());
 }
 
+/// The key a profile's patch map already files `target` under, or the
+/// normalized target when it has none. Edits to one file must share one
+/// ordered operation list: under two spellings of the file a run patches it
+/// once per key, in key order rather than the order the edits were added.
+pub(crate) fn profile_patch_key(
+    patches: &serde_json::Map<String, serde_json::Value>,
+    target: &str,
+) -> String
+{
+    let target = normalize_path(target);
+    return patches
+        .keys()
+        .find(|key| same_game_path(key, &target))
+        .cloned()
+        .unwrap_or(target);
+}
+
 pub(crate) struct AddProfilePatch<'a>
 {
     pub(crate) game_root: &'a Path,
@@ -103,7 +120,7 @@ pub(crate) fn add_profile_patch(request: AddProfilePatch<'_>) -> Result<(), AppE
         )));
     };
     let entry = object
-        .entry(target.clone())
+        .entry(profile_patch_key(object, &target))
         .or_insert_with(|| serde_json::Value::Array(Vec::new()));
     let Some(array) = entry.as_array_mut() else {
         return Err(AppError::Usage(format!(
@@ -153,12 +170,18 @@ pub(crate) fn preview_profile_patch(
     let config_identity = is_config_conflict_target(&target);
     let relative = path_from_package_root(&target)?;
     let profile = read_profile(game_root, profile_name)?;
-    let patches = parse_profile_patches(&profile.extra)?;
-    let Some(operations) = patches.get(&target) else {
+    // Every spelling of the file, in the order a run applies them.
+    let operations: Vec<LinePatch> = parse_profile_patches(&profile.extra)?
+        .into_iter()
+        .filter(|(key, _)| same_game_path(key, &target))
+        .flat_map(|(_, operations)| operations)
+        .collect();
+    if operations.is_empty()
+    {
         return Err(AppError::Usage(format!(
             "profile `{profile_name}` has no patches for `{target}`"
         )));
-    };
+    }
     let dest = game_root.join(&relative);
     let mut preview = PatchPreview {
         profile: profile_name.to_string(),
@@ -178,7 +201,7 @@ pub(crate) fn preview_profile_patch(
     let bytes =
         fs::read(&dest).with_context(|| format!("read patch target {}", dest.display()))?;
     let text = decode_text_with_encoding(&bytes).text;
-    let outcome = apply_line_patches(&text, operations);
+    let outcome = apply_line_patches(&text, &operations);
     preview.applied = outcome.applied;
     preview.unmatched = outcome.unmatched;
     // A sectioned config counts each section's setting separately, matching
@@ -277,12 +300,12 @@ pub(crate) fn merge_patch_document(
     };
     // Targets are normalized and contained exactly as `patch add` does it: a
     // backslashed target must be the same key clear/preview look up, and one
-    // that leaves the game folder would fail every run. Targets that
-    // normalize to the same path keep their operations in document order.
+    // that leaves the game folder would fail every run. Spellings of one file
+    // (slash direction, case) share one target, as in the profile.
     let mut normalized = serde_json::Map::new();
     for (target, operations) in raw
     {
-        let key = normalize_path(target);
+        let key = profile_patch_key(&normalized, target);
         if key.is_empty()
         {
             return Err(AppError::Usage("patch target must not be empty".to_string()));
@@ -330,7 +353,7 @@ pub(crate) fn merge_patch_document(
         for (target, operations) in imported
         {
             let entry = object
-                .entry(target.clone())
+                .entry(profile_patch_key(object, target))
                 .or_insert_with(|| serde_json::Value::Array(Vec::new()));
             let Some(existing) = entry.as_array_mut() else {
                 return Err(AppError::Usage(format!(
@@ -377,23 +400,33 @@ pub(crate) fn clear_profile_patches(
     return Ok(removed);
 }
 
-/// Remove one target's patch list and report how many operations it held.
+/// Remove one file's patch lists, under every spelling a profile holds it,
+/// and report how many operations they held.
 fn remove_patch_target(
     patches: &mut serde_json::Value,
     profile_name: &str,
     target: &str,
 ) -> Result<usize, AppError>
 {
-    let target = normalize_path(target);
     let Some(object) = patches.as_object_mut() else {
         return Err(AppError::Usage(format!(
             "profile `{profile_name}` patches must be an object"
         )));
     };
-    let Some(value) = object.remove(&target) else {
-        return Ok(0);
-    };
-    return Ok(value.as_array().map(Vec::len).unwrap_or(0));
+    let spellings: Vec<String> = object
+        .keys()
+        .filter(|key| same_game_path(key, target))
+        .cloned()
+        .collect();
+    let mut removed = 0;
+    for key in spellings
+    {
+        if let Some(value) = object.remove(&key)
+        {
+            removed += value.as_array().map(Vec::len).unwrap_or(0);
+        }
+    }
+    return Ok(removed);
 }
 
 fn read_profile(game_root: &Path, profile_name: &str) -> Result<ProfileJson, AppError>

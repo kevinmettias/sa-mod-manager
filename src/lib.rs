@@ -124,7 +124,7 @@ mod prelude
         is_text_document_name, is_translation_folder_name,
         is_legal_document_name, is_uninstall_path,
         json_escape, list_matching, normalize_path, option_family_root, option_tree_lines,
-        package_id, print_report, file_stem, name_words,
+        package_id, print_report, file_stem, name_words, same_game_path,
         read_capped, safe_name, safe_profile_name, strip_utf8_bom,
         state_directory, unescape_value, unix_now, write_bytes_atomic, write_text_atomic,
         copy_file_atomic,

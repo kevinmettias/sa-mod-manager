@@ -27,6 +27,14 @@ pub(crate) fn normalize_path(path: &str) -> String
     return path.replace('\\', "/").trim_matches('/').to_string();
 }
 
+/// Whether two game-relative paths name one file. The games resolve their
+/// files without regard to case or slash direction, so `Data\Settings.ini`
+/// and `data/settings.ini` are the same file.
+pub(crate) fn same_game_path(left: &str, right: &str) -> bool
+{
+    return normalize_path(left).eq_ignore_ascii_case(&normalize_path(right));
+}
+
 pub(crate) fn file_name(path: &str) -> &str
 {
     return path.rsplit('/').next().unwrap_or(path);

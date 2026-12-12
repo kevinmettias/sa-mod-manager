@@ -227,6 +227,56 @@ armor=100
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    #[test]
+    fn edits_to_one_file_under_two_spellings_share_one_ordered_list()
+    {
+        // Patch targets were keyed by their exact spelling. `Data/Settings.ini`
+        // and `data/settings.ini` name one file in every game here but became
+        // two keys, so a run patched the file once per key in key order
+        // (upper case first) rather than in the order the edits were added,
+        // and preview and clear saw only the spelling they were given.
+        let root = fixture("spellings");
+        fs::create_dir_all(root.join("data")).fixture("create data dir");
+        fs::write(root.join("data").join("settings.ini"), "max=100\n").fixture("write target");
+        for (target, match_text, line) in [
+            ("data/settings.ini", "max=100", "max=200"),
+            ("Data\\Settings.ini", "max=200", "max=300"),
+        ]
+        {
+            add_profile_patch(AddProfilePatch {
+                game_root: &root,
+                profile_name: "stress",
+                target,
+                operation: "replace-line",
+                match_text: Some(match_text),
+                line: Some(line),
+                key: None,
+                value: None,
+                section: None,
+            })
+            .fixture("add patch");
+        }
+        let listed = list_profile_patches(&root, "stress").fixture("list");
+        assert_eq!(listed.keys().collect::<Vec<_>>(), vec!["data/settings.ini"], "one target for one file");
+
+        let preview = preview_profile_patch(&root, "stress", "DATA/settings.ini").fixture("preview");
+        assert_eq!((preview.operations, preview.applied), (SAMPLE_PATCH_COUNT, SAMPLE_PATCH_COUNT));
+        assert!(preview.added.iter().any(|line| line.text == "max=300"), "{:?}", preview.added);
+
+        let imported = serde_json::json!({
+            "patches": {"DATA/SETTINGS.INI": [{"op": "append-line", "line": "min=1"}]}
+        });
+        merge_patch_document(&root, "stress", &imported, PatchMerge::Merge).fixture("merge");
+        let listed = list_profile_patches(&root, "stress").fixture("list");
+        assert_eq!(listed.keys().collect::<Vec<_>>(), vec!["data/settings.ini"], "an import joins the same file");
+        assert_eq!(
+            clear_profile_patches(&root, "stress", Some("Data/SETTINGS.ini")).fixture("clear"),
+            SAMPLE_PATCH_COUNT + 1
+        );
+        assert!(list_profile_patches(&root, "stress").fixture("list").is_empty());
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
     fn fixture(name: &str) -> PathBuf
     {
         let root = env::temp_dir().join(format!(
