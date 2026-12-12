@@ -616,6 +616,30 @@
       "reason": "The fixture injects the process crash the caller is testing; the panic is the scenario, not a recoverable failure.",
       "owner": "kmett",
       "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/ui/actions_parts/part_04_tests_01_parts/part_02.rs",
+      "anchor": "unrelated.",
+      "reason": "The unrelated child process is deliberately abandoned after the test's assertion; its exit status is not part of the result.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/foreign_parts/part_01.rs",
+      "anchor": "fs::remove_dir_all",
+      "reason": "The test temp tree is already abandoned; a failed cleanup leaves an OS temp path only.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/state_backup_parts/part_03_parts/part_01.rs",
+      "anchor": "fs::remove_file",
+      "reason": "The entries are being swept from a test fixture directory; a failed removal changes nothing the test asserts.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
     }
   ]
 }

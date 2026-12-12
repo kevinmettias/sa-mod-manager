@@ -19,7 +19,7 @@
 
         let moved_saves = moved.join("GTA San Andreas User Files");
         let profile_saves = profile.join("Documents").join("GTA San Andreas User Files");
-        let position = |wanted: &PathBuf| candidates.iter().position(|path| path == wanted);
+        let position = |wanted: &Path| candidates.iter().position(|path| path == wanted);
         assert!(position(&moved_saves).is_some(), "{candidates:?}");
         assert!(
             position(&moved_saves) < position(&profile_saves),
