@@ -319,6 +319,24 @@ fn ensure_restore_allowed(game_root: &Path) -> Result<(), AppError>
             "a pending game run exists; clean it up before restoring state".to_string(),
         ));
     }
+    // A run prepared from the command line is in the game folder just the
+    // same. Restoring would put back a deploy history without its record, and
+    // gc would then prune the journal and backups its cleanup needs.
+    let applied = super::gc::applied_runs(game_root);
+    if !applied.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before restoring state",
+            applied.join(", ")
+        )));
+    }
+    if let Some(interrupted) = crate::planning::interrupted_install(game_root)?
+    {
+        return Err(AppError::Usage(format!(
+            "a permanent install ({}) was interrupted; run `recover` before restoring state",
+            interrupted.txid
+        )));
+    }
     let deployments = state.join("deployments");
     if let Ok(entries) = fs::read_dir(&deployments)
     {

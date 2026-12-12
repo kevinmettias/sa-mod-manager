@@ -93,11 +93,7 @@ pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppE
 /// would make the modded files the reference a clean diff is judged by.
 fn ensure_no_mods_in_place(game_root: &Path) -> Result<(), AppError>
 {
-    let journals = state_directory(game_root).join("journals");
-    let applied: Vec<String> = super::gc::runs_still_applied(game_root)
-        .into_iter()
-        .filter(|txid| journals.join(format!("{txid}.journal")).is_file())
-        .collect();
+    let applied = super::gc::applied_runs(game_root);
     if !applied.is_empty()
     {
         return Err(AppError::Usage(format!(

@@ -290,6 +290,17 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
 /// a run prepared from the command line, or one whose cleanup failed, has
 /// none. Paired by transaction id, the journal's file name, which does not
 /// depend on how the journal path was typed.
+/// Runs whose files are still in the game folder and can still be cleaned up:
+/// prepared, never rolled back, with their journal in place.
+pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
+{
+    let journals = state_directory(game_root).join("journals");
+    return runs_still_applied(game_root)
+        .into_iter()
+        .filter(|txid| journals.join(format!("{txid}.journal")).is_file())
+        .collect();
+}
+
 pub(crate) fn runs_still_applied(game_root: &Path) -> BTreeSet<String>
 {
     let mut last_event: BTreeMap<String, String> = BTreeMap::new();

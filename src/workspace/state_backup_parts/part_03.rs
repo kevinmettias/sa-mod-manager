@@ -252,6 +252,34 @@ mod tests
     }
 
     #[test]
+    fn state_is_not_restored_under_a_run_still_applied()
+    {
+        // Restoring is refused while the UI's pending run is in the game
+        // folder, but not while a run prepared from the command line is. The
+        // restore put back an older deploy history without that run's
+        // record, so gc stopped protecting its journal and backups, the only
+        // way to take its files back out.
+        test_backup_root();
+        let root = fixture("restore-applied-run");
+        let backup = create_state_backup(StateBackupTarget::Game(&root), "test", "manual")
+            .fixture("create");
+        let journals = root.join(".sa-mod-manager").join("journals");
+        fs::create_dir_all(&journals).fixture("create journals");
+        let journal = journals.join("run-p-1.journal");
+        fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
+        crate::planning::record_deploy_event(&root, "prepared", "p", &journal).fixture("record prepare");
+
+        let refused = restore_state_backup(StateBackupTarget::Game(&root), &backup.id);
+
+        assert!(refused.is_err(), "no restore under an applied run");
+        assert!(
+            crate::workspace::gc::runs_still_applied(&root).contains("run-p-1"),
+            "the run keeps its record"
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn a_snapshot_never_captures_or_restores_a_lock_file()
     {
         // A backup taken while an install held install.lock would, once
