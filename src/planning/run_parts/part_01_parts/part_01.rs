@@ -136,6 +136,11 @@ pub(crate) fn prepare_run(
     // Record the deploy now, while it is in place: a launched run is rolled
     // back (and records "rolled-back") inside this call, so recording it
     // afterwards made the history end in "prepared" for a run long gone.
+    // The history is all that tracks a run prepared here: it is how gc knows
+    // the run's journal and backups are still needed. A run it cannot record
+    // is rolled back, as an untracked UI launch is, rather than left in the
+    // game folder where a later gc could prune the originals its cleanup
+    // restores.
     if let Err(err) = super::deploy_history::record_deploy_event(
         game_root,
         "prepared",
@@ -143,7 +148,14 @@ pub(crate) fn prepare_run(
         &journal_path,
     )
     {
-        log_warn!("could not record deploy history: {err}");
+        return Err(match crate::planning::rollback_journal(&journal_path, game_root)
+        {
+            Ok(()) => err.context("record the run in the deploy history; the run was rolled back"),
+            Err(rollback_error) => AppError::Usage(format!(
+                "could not record the run in the deploy history ({err}) and the rollback also failed: {rollback_error}; journal: {}",
+                journal_path.display()
+            )),
+        });
     }
     // Capture the saves now: preflight passed, materialization succeeded, and the
     // game has not started, so the snapshot reflects the state the game will

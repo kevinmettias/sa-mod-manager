@@ -8,9 +8,11 @@ use crate::prelude::{
     write_text_atomic,
 };
 
-/// One deploy/restore event. This is provenance, not transaction state: the
-/// journal remains authoritative for rollback, and a missing history file never
-/// blocks an operation.
+/// One deploy/restore event. The journal remains authoritative for rollback,
+/// and a missing history file never blocks an operation; but the history is
+/// how gc and the install, adopt, baseline and state-restore guards know a run
+/// is still applied, so a run prepared from the command line that it cannot
+/// record is rolled back.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct DeployEvent
 {

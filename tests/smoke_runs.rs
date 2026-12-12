@@ -1471,3 +1471,42 @@ fn a_game_folder_moved_with_its_mods_still_runs_them()
     assert!(!deployed.exists(), "the run is cleaned up");
     fs::remove_dir_all(&moved).expect("remove fixture");
 }
+
+#[test]
+fn a_run_the_deploy_history_cannot_record_is_not_left_in_the_game()
+{
+    // A run prepared from the command line is tracked only by the deploy
+    // history: it is how gc knows the run's journal and backups are still
+    // needed. A history that could not be written was only warned about, so
+    // the run stayed in the game folder untracked, and a later gc could prune
+    // the originals its cleanup restores. A UI launch that cannot be tracked
+    // is rolled back; so is this.
+    let root = temp_root("untracked-run");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source = root.join("sources").join("untracked");
+    make_payload(&source, "untracked.txt");
+    write_mod_config(&root, "untracked", &source, "modloader/Untracked", "modloader");
+    let config = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("untracked")
+        .join("mod.json");
+    write_profile(&root, "untracked", "untracked", &config);
+    // The history cannot be written: its path is a folder.
+    fs::create_dir_all(root.join(".sa-mod-manager").join("deploy-history.jsonl"))
+        .expect("block the deploy history");
+
+    let failure = run_failing(
+        &root,
+        &["prepare-run", "untracked", "--game", &root.display().to_string()],
+    );
+
+    let message = String::from_utf8_lossy(&failure.stderr);
+    assert!(message.contains("deploy history"), "{message}");
+    assert!(
+        !root.join("modloader").join("Untracked").join("untracked.txt").exists(),
+        "the untracked run is rolled back"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
