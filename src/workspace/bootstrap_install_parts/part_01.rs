@@ -395,6 +395,21 @@ pub(crate) fn uninstall_bootstrap(
         actions: Vec::new(),
         skipped: Vec::new(),
     };
+    // The record stores absolute paths and lives in the game folder's own
+    // state, so a copied or moved game folder carries the original's record.
+    // Acting on it would restore or remove another folder's files: every file
+    // it names must be in this game root, or the record is left as it is.
+    for file in &manifest.files
+    {
+        if crate::prelude::ensure_destination_allowed(game_root, Path::new(&file.destination)).is_err()
+        {
+            return Err(AppError::Usage(format!(
+                "bootstrap install `{id}` records {} outside {}; it belongs to another game folder (copied or moved?) and is left as it is",
+                file.destination,
+                game_root.display()
+            )));
+        }
+    }
     // The record's own state decides how its files are judged, so it is read
     // before this uninstall marks it: a completed install is checked strictly,
     // an interrupted one is recovered.
