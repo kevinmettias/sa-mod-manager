@@ -225,6 +225,24 @@ pub(crate) fn is_system_metadata_name(name: &str) -> bool
     );
 }
 
+/// Whether a package path is something the operating system added rather than
+/// the mod's author: anything under a macOS `__MACOSX/` resource-fork folder,
+/// an AppleDouble `._name` file, or folder metadata
+/// ([`is_system_metadata_name`]). None of it is ever content, documentation or
+/// a setting, whatever its extension (`._speed.cs` is not a CLEO script).
+pub(crate) fn is_os_metadata_path(path: &str) -> bool
+{
+    let normalized = path.replace('\\', "/");
+    let segments: Vec<&str> = normalized.split('/').filter(|segment| !segment.is_empty()).collect();
+    if segments.iter().any(|segment| segment.eq_ignore_ascii_case("__MACOSX"))
+    {
+        return true;
+    }
+    return segments
+        .last()
+        .is_some_and(|name| name.starts_with("._") || is_system_metadata_name(name));
+}
+
 /// Folder names whose contents are documentation or examples rather than
 /// installable payload. Whole tokens are matched, so a real mod folder such as
 /// `ExampleMod` is not caught but `advanced_plugin_management_example` is.

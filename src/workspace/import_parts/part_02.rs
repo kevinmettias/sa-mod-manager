@@ -218,13 +218,49 @@ fn stage_import_source(
         extract_archive_to_directory(package, &staged_source)
     };
 
-    if let Err(err) = import_result
+    if let Err(err) = import_result.and_then(|()| strip_os_metadata(&staged_source))
     {
         remove_directory_if_exists(&staged_source)?;
         return Err(err);
     }
 
     return Ok(staged_source);
+}
+
+/// Take out of a freshly staged library source what the operating system added
+/// to the package (`__MACOSX/` resource forks, folder metadata). The analysis
+/// plans no root for it, but a root that copies a whole folder would still
+/// deploy it.
+fn strip_os_metadata(staged_source: &Path) -> Result<(), AppError>
+{
+    let mut folders = vec![staged_source.to_path_buf()];
+    while let Some(folder) = folders.pop()
+    {
+        for entry in fs::read_dir(&folder)?
+        {
+            let entry = entry?;
+            let path = entry.path();
+            let kind = entry.file_type()?;
+            if crate::reporting::is_os_metadata_path(&entry.file_name().to_string_lossy())
+            {
+                if kind.is_dir()
+                {
+                    fs::remove_dir_all(&path)
+                        .with_context(|| format!("remove {}", path.display()))?;
+                }
+                else
+                {
+                    fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))?;
+                }
+                continue;
+            }
+            if kind.is_dir()
+            {
+                folders.push(path);
+            }
+        }
+    }
+    return Ok(());
 }
 
 fn unique_import_staging_path(library_root: &Path, package_id: &str) -> PathBuf

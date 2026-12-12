@@ -141,13 +141,23 @@ struct Extraction<'a>
     budget: &'a ExtractBudget,
 }
 
+/// The package's entries, without what the operating system added to it
+/// (`__MACOSX/` resource forks, Finder and Explorer folder metadata): planned,
+/// they became install roots of their own.
 fn package_entries(package: &Path) -> Result<Vec<PackageEntry>, AppError>
 {
-    if package.is_dir()
+    let entries = if package.is_dir()
     {
-        return list_folder_entries(package);
+        list_folder_entries(package)?
     }
-    return list_archive_entries(package);
+    else
+    {
+        list_archive_entries(package)?
+    };
+    return Ok(entries
+        .into_iter()
+        .filter(|entry| !crate::reporting::is_os_metadata_path(&entry.path))
+        .collect());
 }
 
 fn list_folder_entries(root: &Path) -> Result<Vec<PackageEntry>, AppError>
