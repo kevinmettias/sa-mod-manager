@@ -11,12 +11,17 @@
         fs::create_dir_all(&destination).fixture("the test fixture is created before this assertion reads it");
         fs::write(destination.join("a.txt"), b"old-a").fixture("the test fixture is created before this assertion reads it");
         fs::write(destination.join("b.txt"), b"old-b").fixture("the test fixture is created before this assertion reads it");
+        // A file another process holds open without sharing (a running game
+        // or tool) cannot be replaced, so the copy fails after `a.txt`.
         let locked = destination.join("b.txt");
-        let mut permissions = fs::metadata(&locked)
-            .fixture("the test fixture is created before this assertion reads it")
-            .permissions();
-        permissions.set_readonly(true);
-        fs::set_permissions(&locked, permissions).fixture("the test fixture is created before this assertion reads it");
+        let lock = {
+            use std::os::windows::fs::OpenOptionsExt;
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&locked)
+                .fixture("hold the original open without sharing")
+        };
 
         let config = game_root
             .join(".sa-mod-manager")
@@ -38,8 +43,9 @@
         );
 
         let error = materialize_profile_for_run(&game_root, "default")
-            .expect_err("writing over a read-only destination fails the run")
+            .expect_err("writing over a locked destination fails the run")
             .to_string();
+        drop(lock);
         assert!(
             !error.contains("preflight"),
             "the run reached the copy stage: {error}"
@@ -60,7 +66,7 @@
         assert_eq!(
             fs::read(destination.join("b.txt")).fixture("the test fixture is created before this assertion reads it"),
             b"old-b",
-            "the read-only original is untouched"
+            "the locked original is untouched"
         );
         for entry in fs::read_dir(&destination).fixture("the test fixture is created before this assertion reads it").flatten()
         {
@@ -68,7 +74,6 @@
             assert!(!name.ends_with(".sa-tmp"), "staged copy left behind: {name}");
         }
 
-        // remove_dir_all clears the read-only attribute on Windows itself.
         remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 

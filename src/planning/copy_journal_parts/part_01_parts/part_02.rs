@@ -304,7 +304,7 @@ fn write_and_hash(content: &[u8], dest: &Path) -> Result<String, AppError>
             return Err(err);
         }
     };
-    if let Err(err) = fs::rename(&temp, dest)
+    if let Err(err) = replace_destination(&temp, dest)
     {
         if let Err(cleanup_err) = fs::remove_file(&temp)
         {

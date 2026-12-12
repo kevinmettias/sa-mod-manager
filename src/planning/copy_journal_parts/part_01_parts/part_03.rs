@@ -45,10 +45,10 @@ fn copy_and_hash(source: &Path, dest: &Path) -> Result<String, AppError>
             return Err(err);
         }
     };
-    // `fs::rename` replaces an existing destination on both Windows and Unix,
+    // The rename replaces an existing destination on both Windows and Unix,
     // making the swap atomic. The staged bytes were fsynced before this point,
     // so the rename can never expose a renamed-but-empty destination.
-    if let Err(err) = fs::rename(&temp, dest)
+    if let Err(err) = replace_destination(&temp, dest)
     {
         if let Err(cleanup_err) = fs::remove_file(&temp)
         {
@@ -59,6 +59,27 @@ fn copy_and_hash(source: &Path, dest: &Path) -> Result<String, AppError>
         );
     }
     return Ok(format!("fnv64:{hash:016x}"));
+}
+
+/// Move a staged file over `dest`. Windows refuses to rename over a read-only
+/// file, and files copied from a game disc keep that attribute: every run or
+/// install that deployed over one failed with "Access is denied". The
+/// destination's bytes are already backed up by then, so its attribute is
+/// cleared before the rename.
+fn replace_destination(staged: &Path, dest: &Path) -> std::io::Result<()>
+{
+    #[cfg(windows)]
+    if let Ok(metadata) = fs::symlink_metadata(dest)
+        && metadata.is_file()
+        && metadata.permissions().readonly()
+    {
+        let mut permissions = metadata.permissions();
+        // On Windows this clears only the read-only attribute.
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(dest, permissions)?;
+    }
+    return fs::rename(staged, dest);
 }
 
 /// A staging path alongside `dest` (same directory, hence same filesystem, so
