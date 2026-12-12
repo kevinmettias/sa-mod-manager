@@ -125,6 +125,31 @@ fn status_label(current: Option<&str>, relation: VersionRelation) -> &'static st
     };
 }
 
+/// Drop a mod's cached update result: it no longer describes the mod (its
+/// checks are pinned, ignored or without a source, or the version it compared
+/// has since been replaced). The summary index is rewritten by the caller,
+/// or by [`forget_update_cache`].
+fn forget_cached_result(game_root: &Path, mod_id: &str)
+{
+    let path = state_directory(game_root)
+        .join("update")
+        .join("cache")
+        .join(format!("{}.json", safe_name(mod_id)));
+    if path.is_file()
+        && let Err(err) = fs::remove_file(&path)
+    {
+        log_warn!("could not drop the cached update result for {mod_id}: {err}");
+    }
+}
+
+/// Drop a mod's cached update result and rewrite the summary index, so no
+/// badge or panel reports a result for a version the mod no longer has.
+pub(crate) fn forget_update_cache(game_root: &Path, mod_id: &str)
+{
+    forget_cached_result(game_root, mod_id);
+    write_cache_index(game_root);
+}
+
 fn write_cache(game_root: &Path, item: &UpdateCheckItem)
 {
     let dir = state_directory(game_root).join("update").join("cache");

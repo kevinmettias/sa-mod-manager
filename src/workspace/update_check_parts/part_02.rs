@@ -73,6 +73,7 @@ fn check_updates_internal(
                 report
                     .skipped
                     .push(format!("{}: updates are pinned/ignored", config.id));
+                forget_cached_result(game_root, &config.id);
                 continue;
             }
         }
@@ -80,6 +81,7 @@ fn check_updates_internal(
             report
                 .skipped
                 .push(format!("{}: no update source", config.id));
+            forget_cached_result(game_root, &config.id);
             continue;
         };
         if !source.confirmed
@@ -87,6 +89,7 @@ fn check_updates_internal(
             report
                 .skipped
                 .push(format!("{}: update source not confirmed", config.id));
+            forget_cached_result(game_root, &config.id);
             continue;
         }
         if super::update_provider::provider_descriptor(&source.kind).is_none()
@@ -329,6 +332,33 @@ mod tests
         assert_eq!(
             cache.get("m").map(|item| item.status.as_str()),
             Some("update-available")
+        );
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn pinning_a_mod_clears_its_earlier_update_result()
+    {
+        // A pinned or ignored mod is skipped by every check, which left its
+        // last result cached: the badge and panel kept saying an update was
+        // available forever after the owner pinned it.
+        let root = fixture(
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
+        );
+        check_updates(&root).fixture("first check");
+        assert!(read_update_cache(&root).contains_key("m"));
+        std::fs::write(
+            state_directory(&root).join("mods").join("m").join("mod.json"),
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true},"update_policy":{"mode":"pinned"}}"#,
+        )
+        .fixture("pin the mod");
+
+        check_updates(&root).fixture("check again");
+
+        assert!(
+            !read_update_cache(&root).contains_key("m"),
+            "a pinned mod has no update result: {:?}",
+            read_update_cache(&root).get("m").map(|item| &item.status)
         );
         std::fs::remove_dir_all(&root).fixture("remove fixture");
     }

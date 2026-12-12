@@ -43,7 +43,11 @@ pub(crate) fn set_mod_release_version(
             Some(serde_json::Value::String(normalized)),
         ));
     }
-    return write_mod_json_fields(game_root, mod_id, &fields);
+    let path = write_mod_json_fields(game_root, mod_id, &fields)?;
+    // The cached update result compared the version (or scheme) just
+    // replaced; left, it would keep offering an update already applied.
+    super::update_check::forget_update_cache(game_root, mod_id);
+    return Ok(path);
 }
 
 fn optional_string(value: Option<&str>) -> Option<serde_json::Value>
