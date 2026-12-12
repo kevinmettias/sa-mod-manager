@@ -548,11 +548,14 @@ fn state_backup_base() -> PathBuf
     #[cfg(test)]
     {
         // Unit tests create throwaway game roots constantly; never write their
-        // snapshots into the user's real backup store.
-        return env::temp_dir().join(format!(
+        // snapshots into the user's real backup store, and leave no folder
+        // behind once the process exits.
+        let root = env::temp_dir().join(format!(
             "samm-state-backups-unit-{}",
             std::process::id()
         ));
+        crate::test_support::remove_at_exit(&root);
+        return root;
     }
     #[cfg(not(test))]
     return env::var_os("APPDATA")

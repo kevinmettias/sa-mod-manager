@@ -28,6 +28,49 @@ pub(crate) fn remove_fixture_tree(root: &Path)
     );
 }
 
+/// Remove `path` when this test process exits. A test binary has no teardown
+/// hook, so a folder every test of one process shares (its state-backup root)
+/// was left behind by each run. The C runtime's exit handlers run once the
+/// harness has finished every test, whether they passed or failed.
+pub(crate) fn remove_at_exit(path: &Path)
+{
+    static PATHS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+
+    unsafe extern "C"
+    {
+        fn atexit(callback: extern "C" fn()) -> i32;
+    }
+
+    extern "C" fn remove_registered()
+    {
+        let paths = PATHS
+            .lock()
+            .map(|paths| paths.clone())
+            .unwrap_or_else(|poisoned| poisoned.into_inner().clone());
+        for path in paths
+        {
+            let _ = fs::remove_dir_all(path);
+        }
+    }
+
+    {
+        let mut paths = PATHS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if !paths.iter().any(|known| known == path)
+        {
+            paths.push(path.to_path_buf());
+        }
+    }
+    REGISTER.call_once(|| {
+        // SAFETY: `remove_registered` is a plain `extern "C"` function that
+        // lives for the whole process; the C runtime calls it once at exit.
+        unsafe
+        {
+            atexit(remove_registered);
+        }
+    });
+}
+
 /// Unwrap a fixture value or fail the test with the fixture context.
 pub(crate) trait FixtureValue<T>
 {

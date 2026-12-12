@@ -24,9 +24,53 @@ fn state_backup_root() -> &'static Path
                 std::process::id()
             ));
             fs::create_dir_all(&root).expect("create smoke backup root");
+            remove_at_exit(&root);
             return root;
         })
         .as_path();
+}
+
+/// Remove `path` when this test process exits. A test binary has no teardown
+/// hook, so the backup folder every test of one process shares was left behind
+/// by each run. The C runtime's exit handlers run once the harness has
+/// finished every test, whether they passed or failed.
+pub fn remove_at_exit(path: &Path)
+{
+    static PATHS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+
+    unsafe extern "C"
+    {
+        fn atexit(callback: extern "C" fn()) -> i32;
+    }
+
+    extern "C" fn remove_registered()
+    {
+        let paths = PATHS
+            .lock()
+            .map(|paths| paths.clone())
+            .unwrap_or_else(|poisoned| poisoned.into_inner().clone());
+        for path in paths
+        {
+            let _ = fs::remove_dir_all(path);
+        }
+    }
+
+    {
+        let mut paths = PATHS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if !paths.iter().any(|known| known == path)
+        {
+            paths.push(path.to_path_buf());
+        }
+    }
+    REGISTER.call_once(|| {
+        // SAFETY: `remove_registered` is a plain `extern "C"` function that
+        // lives for the whole process; the C runtime calls it once at exit.
+        unsafe
+        {
+            atexit(remove_registered);
+        }
+    });
 }
 
 fn manager_command(root: &Path) -> Command

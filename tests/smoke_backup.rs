@@ -5,7 +5,7 @@ mod common;
 
 use std::fs;
 
-use common::{run, run_failing, temp_root};
+use common::{remove_at_exit, run, run_failing, temp_root};
 
 fn backup_base() -> std::path::PathBuf
 {
@@ -22,6 +22,7 @@ fn backup_base() -> std::path::PathBuf
             unsafe {
                 std::env::set_var("SA_MOD_MANAGER_STATE_BACKUP_ROOT", &base);
             }
+            remove_at_exit(&base);
             return base;
         })
         .clone();

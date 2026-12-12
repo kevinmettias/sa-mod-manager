@@ -432,6 +432,48 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    #[test]
+    fn a_test_process_leaves_no_state_backup_root_behind()
+    {
+        // Every unit-test process writes its state snapshots under one temp
+        // folder of its own, and nothing removed it: each `cargo test` left
+        // one behind, hundreds a day. The test binary runs the test below in
+        // a process of its own and checks that folder after it has exited.
+        let program = std::env::current_exe().fixture("the test binary");
+        let child = std::process::Command::new(program)
+            .args([
+                "--exact",
+                "workspace::state_backup::tests::a_state_write_in_a_test_process_uses_its_backup_root",
+                "--test-threads=1",
+            ])
+            .env_remove("SA_MOD_MANAGER_STATE_BACKUP_ROOT")
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .fixture("start the test process");
+        let process = child.id();
+        let output = child.wait_with_output().fixture("the test process finishes");
+        let report = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success() && report.contains("1 passed"), "{report}");
+
+        let backup_root = std::env::temp_dir().join(format!("samm-state-backups-unit-{process}"));
+        assert!(
+            !backup_root.exists(),
+            "the process's backup root is removed when it exits: {}",
+            backup_root.display()
+        );
+    }
+
+    #[test]
+    fn a_state_write_in_a_test_process_uses_its_backup_root()
+    {
+        // Run on its own by the test above; in a full run it is one more write.
+        let root = fixture("process-root");
+        create_state_backup(StateBackupTarget::Game(&root), "test", "manual").fixture("create");
+        assert!(state_backup_base().is_dir(), "the write created the process's backup root");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
     fn test_backup_root()
     {
         static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
@@ -446,6 +488,7 @@ mod tests
             unsafe {
                 std::env::set_var("SA_MOD_MANAGER_STATE_BACKUP_ROOT", &base);
             }
+            crate::test_support::remove_at_exit(&base);
             return base;
         });
     }
