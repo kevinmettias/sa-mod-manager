@@ -44,8 +44,9 @@ enum CaptureMode
 
 const MAX_IMPORT_STAGING_COLLISIONS: usize = 1000;
 
-/// The analysis and plan an import would use, produced without extracting or
-/// writing anything.
+/// The analysis and plan an import would use, produced without writing to the
+/// library, a profile or the game. A package that carries archives is unpacked
+/// into scratch for the analysis, which is removed afterwards.
 pub(crate) struct PreparedImport
 {
     pub(crate) report: PackageReport,
@@ -91,7 +92,7 @@ pub(crate) fn preview_import(
         return Ok(());
     }
     crate::progressln!(
-        "dry run: nothing extracted or written; run `import \"{}\" --refresh-roots` to adopt these roots",
+        "dry run: nothing imported or written; run `import \"{}\" --refresh-roots` to adopt these roots",
         package.display()
     );
     return Ok(());
@@ -165,9 +166,8 @@ pub(crate) struct ImportOperationSummary
     pub(crate) optional: bool,
 }
 
-/// Analyze a package without extracting it and return the identity and plan a
-/// typed import operation will bind. The same analysis and refusals are used by
-/// real imports.
+/// Analyze a package and return the identity and plan a typed import operation
+/// will bind. The same analysis and refusals are used by real imports.
 pub(crate) fn preview_import_operation(
     package: &Path,
     game_root: &Path,
@@ -308,7 +308,13 @@ fn prepare_import_with_id(
 ) -> Result<PreparedImport, AppError>
 {
     ensure_gta_install(&options.game_root)?;
-    let report = analyze_package(package, &options.game_root)?;
+    // Analyze what the import deploys: the content of an archive the package
+    // carries, so a preview and the plan an operation authorizes describe the
+    // files a deployment copies rather than one opaque archive.
+    let report = crate::parsing::deployed_package_report(
+        analyze_package(package, &options.game_root)?,
+        |unpacked| analyze_package(unpacked, &options.game_root),
+    )?;
     if installer_payload(&report.entries)
     {
         return Err(AppError::Usage(format!(

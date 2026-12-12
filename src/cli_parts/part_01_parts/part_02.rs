@@ -51,7 +51,12 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     let package = cursor.required("package path")?;
     let mut options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
-    let report = analyze_package(&package_path, &options.game_root)?;
+    // The plan describes what the install copies: the content of an archive
+    // the package carries, not the carrier's own listing.
+    let report = crate::parsing::deployed_package_report(
+        analyze_package(&package_path, &options.game_root)?,
+        |unpacked| analyze_package(unpacked, &options.game_root),
+    )?;
     if include_all_options.includes_all()
     {
         options.includes.extend(detected_option_sources(&report));
