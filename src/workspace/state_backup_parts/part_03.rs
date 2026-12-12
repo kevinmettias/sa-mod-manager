@@ -280,6 +280,32 @@ mod tests
     }
 
     #[test]
+    fn a_restore_keeps_the_record_of_a_loader_installed_since()
+    {
+        // bootstrap-install puts a loader into the game folder and records
+        // what it did, the only way bootstrap-uninstall can take it back out.
+        // A restore of a snapshot from before the install removed that record
+        // with the state it did not hold; the loader stayed in the game with
+        // nothing to uninstall it by. The record describes the game folder,
+        // like a journal, so a restore leaves it alone.
+        test_backup_root();
+        let root = fixture("restore-bootstrap-record");
+        let backup = create_state_backup(StateBackupTarget::Game(&root), "test", "manual")
+            .fixture("create");
+        let record = root
+            .join(".sa-mod-manager")
+            .join("bootstrap-installs")
+            .join("asi_loader.json");
+        fs::create_dir_all(record.parent().fixture("parent")).fixture("create records");
+        fs::write(&record, b"{\"mod_id\":\"asi_loader\"}").fixture("record the install");
+
+        restore_state_backup(StateBackupTarget::Game(&root), &backup.id).fixture("restore");
+
+        assert!(record.is_file(), "the install's record stays");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn a_snapshot_never_captures_or_restores_a_lock_file()
     {
         // A backup taken while an install held install.lock would, once

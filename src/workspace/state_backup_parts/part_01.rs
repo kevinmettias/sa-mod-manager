@@ -288,7 +288,7 @@ pub(crate) fn restore_state_backup(
     let outcome = (|| -> Result<(usize, usize), AppError> {
         let restored = apply_manifest(target, &manifest)?;
         let removed = remove_extras(target, &manifest, &pre.id)?;
-        for file in &manifest.files
+        for file in manifest.files.iter().filter(|file| is_restorable(target, file))
         {
             let destination = destination_for(target, file)?;
             let actual = sha256_file(&destination)?;

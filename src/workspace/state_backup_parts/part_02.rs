@@ -58,12 +58,30 @@ fn apply_manifest(
 ) -> Result<usize, AppError>
 {
     let mut restored = 0usize;
-    for file in &manifest.files
+    for file in manifest.files.iter().filter(|file| is_restorable(target, file))
     {
         apply_file(target, file)?;
         restored += 1;
     }
     return Ok(restored);
+}
+
+/// Whether a snapshot's file is put back by a restore. A snapshot taken before
+/// a path was excluded from backups can still hold it; such a file describes
+/// the game folder or a live process, not a setting, and is left as it is.
+fn is_restorable(target: StateBackupTarget<'_>, file: &StateBackupFile) -> bool
+{
+    let StateBackupTarget::Game(game_root) = target else {
+        return true;
+    };
+    let Ok(destination) = game_snapshot_destination(game_root, file) else {
+        return true;
+    };
+    let state = state_directory(game_root);
+    let blocked_folder = destination
+        .parent()
+        .is_some_and(|parent| parent != state && blocked_directory(parent, &state));
+    return !blocked_folder && !blocked_file(&destination, &state);
 }
 
 /// Put the state back to a snapshot after a failed restore: every file it
@@ -237,6 +255,9 @@ fn blocked_directory(path: &Path, state: &Path) -> bool
             | "backup-store"
             | "base-backups"
             | "bootstrap-backups"
+            // What bootstrap-install put into the game folder: like a
+            // journal, it describes the game, not a choice to roll back.
+            | "bootstrap-installs"
             | "deployments"
             | "trash"
             | "save-backups"

@@ -14,6 +14,10 @@ Large content has its own recovery paths:
 The new layer covers **control state**: profiles, mod configs, active-profile,
 baseline, game version, package/update metadata, provenance, separators,
 ModLoader priorities, local packages, user config and the instance registry.
+Records of what is in the game folder (run and install journals, the loader
+files `bootstrap-install` placed) are not control state: a snapshot does not
+hold them and a restore leaves them as they are. A restore is refused while a
+run is still applied or an install is interrupted.
 
 ## Snapshots
 
