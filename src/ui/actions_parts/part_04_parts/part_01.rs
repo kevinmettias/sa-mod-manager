@@ -294,10 +294,7 @@ fn materialize_and_launch_profile(
             )),
         });
     }
-    if let Err(err) = record_deploy_event(game_root, "prepared", profile, &journal)
-    {
-        log_warn!("could not record deploy history: {err}");
-    }
+    // The materialization already recorded the run in the deploy history.
     // Capture the saves before the session starts. The manual button exists, but
     // a launch must not depend on remembering it; the snapshot is taken only
     // after materialization succeeded, and unchanged saves reuse the newest one.

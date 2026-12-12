@@ -38,6 +38,25 @@ fn materialize_profile_for_run_inner(
         Ok(hash) => writeln!(journal, "profile_manifest_hash={}", escape_value(&hash))?,
         Err(err) => log_warn!("could not hash profile manifest: {err}"),
     }
+    // The run is recorded before anything is copied. The deploy history is how
+    // gc, and the install, adopt, baseline and state-restore guards, know a run
+    // is in the game folder, and a run that dies part way through copying is
+    // just as much there. Any failure below rolls the run back, which records
+    // that; a run this cannot record is never started.
+    if let Err(err) = record_deploy_event(
+        game_root,
+        "prepared",
+        profile_name,
+        &run_state.journal_path,
+    )
+    {
+        return Err(rollback_failed_materialization(
+            game_root,
+            &run_state.journal_path,
+            journal,
+            err.context("record the run in the deploy history"),
+        ));
+    }
 
     let skip_files = profile_skip_files(&profile);
     let winners = extract_profile_winners(&profile.extra);

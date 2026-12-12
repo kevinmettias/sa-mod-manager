@@ -11,8 +11,8 @@ use crate::prelude::{
 /// One deploy/restore event. The journal remains authoritative for rollback,
 /// and a missing history file never blocks an operation; but the history is
 /// how gc and the install, adopt, baseline and state-restore guards know a run
-/// is still applied, so a run prepared from the command line that it cannot
-/// record is rolled back.
+/// is still applied, so a run is recorded before it copies anything, and a
+/// run it cannot record is never started.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct DeployEvent
 {

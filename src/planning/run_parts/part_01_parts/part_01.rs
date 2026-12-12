@@ -133,30 +133,9 @@ pub(crate) fn prepare_run(
         },
         &preflight.overrides,
     )?;
-    // Record the deploy now, while it is in place: a launched run is rolled
-    // back (and records "rolled-back") inside this call, so recording it
-    // afterwards made the history end in "prepared" for a run long gone.
-    // The history is all that tracks a run prepared here: it is how gc knows
-    // the run's journal and backups are still needed. A run it cannot record
-    // is rolled back, as an untracked UI launch is, rather than left in the
-    // game folder where a later gc could prune the originals its cleanup
-    // restores.
-    if let Err(err) = super::deploy_history::record_deploy_event(
-        game_root,
-        "prepared",
-        profile_name,
-        &journal_path,
-    )
-    {
-        return Err(match crate::planning::rollback_journal(&journal_path, game_root)
-        {
-            Ok(()) => err.context("record the run in the deploy history; the run was rolled back"),
-            Err(rollback_error) => AppError::Usage(format!(
-                "could not record the run in the deploy history ({err}) and the rollback also failed: {rollback_error}; journal: {}",
-                journal_path.display()
-            )),
-        });
-    }
+    // The materialization recorded the run in the deploy history before it
+    // copied anything, so a run that dies part way is still known to be in
+    // the game folder; a launched run below is rolled back and records that.
     // Capture the saves now: preflight passed, materialization succeeded, and the
     // game has not started, so the snapshot reflects the state the game will
     // resume from and a failed prepare cannot consume retention.
@@ -382,6 +361,9 @@ thread_local! {
     /// Test-only: fail the step that follows the mod copies, standing in for
     /// an I/O error there (a full disk while journaling, a lost handle).
     static FAIL_AFTER_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Test-only: die after the mod copies, as a killed process or a machine
+    /// going down does: nothing after this point runs, a rollback included.
+    static CRASH_AFTER_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// A no-op outside tests; see [`FAIL_AFTER_COPY`].
@@ -391,6 +373,12 @@ fn after_copy_failpoint() -> Result<(), AppError>
     if FAIL_AFTER_COPY.with(std::cell::Cell::get)
     {
         return Err(AppError::Tool("injected failure after the mod copies".to_string()));
+    }
+    #[cfg(test)]
+    if CRASH_AFTER_COPY.with(std::cell::Cell::get)
+    {
+        // rust-panic: allow: a test-only stand-in for the process dying here
+        panic!("injected crash after the mod copies");
     }
     return Ok(());
 }

@@ -242,6 +242,56 @@ const SAMPLE_IGNORED_NUMBER: u32 = 42;
     }
 
     #[test]
+    fn a_run_that_dies_after_copying_is_still_recorded_as_applied()
+    {
+        // The deploy history recorded a run only once its materialization
+        // returned. A run that died part way (the process killed, the machine
+        // down) had copied and journaled mod files, but nothing said it was in
+        // the game folder: gc could prune its journal and the backups of the
+        // originals, and installs, adopt and baselines went on over its files.
+        let game_root = test_root("run_dies_after_copy");
+        let first_source = game_root.join("sources").join("first");
+        let second_source = game_root.join("sources").join("second");
+        let config = |id: &str| {
+            return game_root.join(".sa-mod-manager").join("mods").join(id).join("mod.json");
+        };
+        fs::create_dir_all(first_source.join("payload")).expect("the first mod's files");
+        fs::create_dir_all(second_source.join("payload")).expect("the second mod's files");
+        fs::write(first_source.join("payload").join("first.txt"), "first").expect("the first mod's file");
+        fs::write(second_source.join("payload").join("second.txt"), "second").expect("the second mod's file");
+        ensure_state(&game_root).expect("the state folder");
+        write_test_mod_config(
+            &config("first"),
+            "first",
+            &first_source,
+            TestModConfigRoot { source: "payload", target: "modloader/first" },
+        );
+        write_test_mod_config(
+            &config("second"),
+            "second",
+            &second_source,
+            TestModConfigRoot { source: "payload", target: "modloader/second" },
+        );
+        write_test_profile(&game_root, &config("first"), &config("second"));
+
+        super::CRASH_AFTER_COPY.with(|flag| flag.set(true));
+        let died = std::panic::catch_unwind(|| materialize_profile_for_run(&game_root, "default"));
+        super::CRASH_AFTER_COPY.with(|flag| flag.set(false));
+
+        assert!(died.is_err(), "the run died part way");
+        assert!(
+            game_root.join("modloader").join("first").join("first.txt").is_file(),
+            "its copies are in the game folder"
+        );
+        assert_eq!(
+            crate::planning::deploy_history::applied_runs(&game_root).len(),
+            1,
+            "the run in the game folder is recorded as applied"
+        );
+        remove_directory_if_exists(&game_root).expect("remove the fixture");
+    }
+
+    #[test]
     fn materialize_profile_applies_enabled_mods_in_load_order()
     {
         let game_root = test_root("materialize_load_order");
