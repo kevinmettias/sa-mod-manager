@@ -15,12 +15,12 @@ pub(crate) fn set_profile_winner(
         return Err(AppError::Usage("winner pattern is empty".to_string()));
     }
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let winner = winner.map(str::trim);
     // A winner naming a mod that is not in the profile suppresses every other
     // mod's copy of the destination and never copies one itself, so the file
     // silently stops being materialized. Reject the typo at the source.
     if let Some(winner) = winner
     {
-        let winner = winner.trim();
         if winner.is_empty()
         {
             return Err(AppError::Usage("winning mod id is empty".to_string()));
@@ -44,17 +44,22 @@ pub(crate) fn set_profile_winner(
             "profile winners field is not an object".to_string(),
         ));
     };
-    match winner
+    // A run matches patterns without regard to case or separator, so one
+    // spelled differently is the same claim: a new choice replaces it, or the
+    // two claims (naming different mods) would suppress each other and leave
+    // the file with no provider.
+    let same_pattern = |existing: &str| {
+        return existing
+            .replace('\\', "/")
+            .eq_ignore_ascii_case(&pattern.replace('\\', "/"));
+    };
+    object.retain(|existing, _| !same_pattern(existing));
+    if let Some(winner) = winner
     {
-        Some(winner) => {
-            object.insert(
-                pattern.to_string(),
-                serde_json::Value::String(winner.to_string()),
-            );
-        }
-        None => {
-            object.retain(|existing, _| !existing.eq_ignore_ascii_case(pattern));
-        }
+        object.insert(
+            pattern.to_string(),
+            serde_json::Value::String(winner.to_string()),
+        );
     }
     if object.is_empty()
     {
