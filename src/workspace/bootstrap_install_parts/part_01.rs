@@ -378,6 +378,19 @@ pub(crate) fn uninstall_bootstrap(
         actions: Vec::new(),
         skipped: Vec::new(),
     };
+    // The record's own state decides how its files are judged, so it is read
+    // before this uninstall marks it: a completed install is checked strictly,
+    // an interrupted one is recovered.
+    let install_state = BootstrapState::from_in_progress(manifest.in_progress);
+    if install_state != BootstrapState::Installing
+    {
+        // Every file is checked before any changes, so an uninstall refuses
+        // exactly what its dry run refuses and never stops half way.
+        for file in manifest.files.iter().filter(|file| file.action != "unchanged")
+        {
+            ensure_unchanged_since_install(file, &PathBuf::from(&file.destination))?;
+        }
+    }
     if !dry_run
     {
         // An uninstall is a mutation like the install: mark the record as a
@@ -386,7 +399,6 @@ pub(crate) fn uninstall_bootstrap(
         manifest.in_progress = BootstrapState::Installing.in_progress();
         write_manifest(&manifest_path, manifest.clone())?;
     }
-    let install_state = BootstrapState::from_in_progress(manifest.in_progress);
     for file in &manifest.files
     {
         if file.action == "unchanged"
@@ -414,7 +426,6 @@ pub(crate) fn uninstall_bootstrap(
             });
             continue;
         }
-        ensure_unchanged_since_install(file, &destination)?;
         let action = if file.backup.is_some()
         {
             "restored"

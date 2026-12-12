@@ -109,6 +109,30 @@ mod tests
     }
 
     #[test]
+    fn an_uninstall_refuses_what_its_dry_run_refuses()
+    {
+        // A real uninstall marked the record in progress before reading it,
+        // so it always took the lenient interrupted-install path: a file
+        // deleted since the install passed as "unchanged", and the manifest
+        // and backups were dropped, while the dry run refused.
+        let BootstrapFixture { root, source } = fixture("dry-run-agrees");
+        fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
+        install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
+        fs::remove_file(root.join("loader.asi")).fixture("delete the installed file");
+
+        let checked = uninstall_bootstrap(&root, "m", DryRun::Check);
+        let applied = uninstall_bootstrap(&root, "m", DryRun::Apply);
+
+        assert!(checked.is_err(), "the dry run refuses");
+        assert!(applied.is_err(), "the uninstall refuses the same file");
+        assert!(
+            state_directory(&root).join("bootstrap-installs").join("m.json").is_file(),
+            "the install record is kept"
+        );
+        remove_fixture_tree(&root);
+    }
+
+    #[test]
     fn skips_the_game_executable_and_keeps_identical_files()
     {
         let BootstrapFixture { root, source } = fixture("identical");
@@ -226,21 +250,26 @@ mod tests
         fs::write(root.join("b.asi"), b"old-b").fixture("write fixture");
         install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
 
-        // A file that changed since the install stops the uninstall partway;
-        // the record stays so the rest can be finished.
+        // A file that changed since the install refuses the uninstall before
+        // anything is restored.
         fs::write(root.join("b.asi"), b"tampered").fixture("write fixture");
         uninstall_bootstrap(&root, "m", DryRun::Apply).expect_err("tampered file refuses");
+        assert_eq!(fs::read(root.join("a.asi")).fixture("read"), b"new-a", "nothing restored");
         let state = state_directory(&root);
         let manifest_path = state.join("bootstrap-installs").join("m.json");
-        let manifest: serde_json::Value = serde_json::from_str(
+        let mut manifest: serde_json::Value = serde_json::from_str(
             &fs::read_to_string(&manifest_path).fixture("read manifest"),
         )
         .fixture("parse manifest");
-        assert_eq!(manifest["in_progress"], serde_json::json!(true));
+        assert_ne!(manifest["in_progress"], serde_json::json!(true), "the record is not marked");
 
-        // Resolve the tampered file and rerun: the already-restored file is
-        // left alone and the remaining one is restored.
+        // An uninstall interrupted after restoring a.asi: the record is marked
+        // in progress and b.asi still holds what the install wrote. A rerun
+        // leaves the already-restored file alone and restores the other.
         fs::write(root.join("b.asi"), b"new-b").fixture("write fixture");
+        fs::write(root.join("a.asi"), b"old-a").fixture("write fixture");
+        manifest["in_progress"] = serde_json::json!(true);
+        fs::write(&manifest_path, manifest.to_string()).fixture("write manifest");
         uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("finish uninstall");
         assert_eq!(fs::read(root.join("a.asi")).fixture("read"), b"old-a");
         assert_eq!(fs::read(root.join("b.asi")).fixture("read"), b"old-b");
