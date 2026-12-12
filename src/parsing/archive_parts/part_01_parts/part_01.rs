@@ -35,7 +35,44 @@ pub(crate) fn extract_archive_to_directory(package: &Path, target: &Path) -> Res
     // Unpack archives nested inside the package so their contents can be
     // classified and installed instead of being treated as opaque files.
     // Bounded by MAX_NESTED_DEPTH and the shared extraction budget.
-    return extract_nested_archives(target, &mut budget);
+    extract_nested_archives(target, &mut budget)?;
+    return strip_os_metadata(target);
+}
+
+/// Take out of a freshly extracted or copied package what the operating system
+/// added to it (`__MACOSX/` resource forks, folder metadata). The analysis plans
+/// no root for it, but a root that copies a whole folder would still deploy it,
+/// whichever staging a run, an install or an import copies from.
+pub(crate) fn strip_os_metadata(staged_source: &Path) -> Result<(), AppError>
+{
+    let mut folders = vec![staged_source.to_path_buf()];
+    while let Some(folder) = folders.pop()
+    {
+        for entry in fs::read_dir(&folder)?
+        {
+            let entry = entry?;
+            let path = entry.path();
+            let kind = entry.file_type()?;
+            if crate::reporting::is_os_metadata_path(&entry.file_name().to_string_lossy())
+            {
+                if kind.is_dir()
+                {
+                    fs::remove_dir_all(&path)
+                        .with_context(|| format!("remove {}", path.display()))?;
+                }
+                else
+                {
+                    fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))?;
+                }
+                continue;
+            }
+            if kind.is_dir()
+            {
+                folders.push(path);
+            }
+        }
+    }
+    return Ok(());
 }
 
 fn extract_nested_archives(root: &Path, budget: &mut ExtractBudget) -> Result<(), AppError>
