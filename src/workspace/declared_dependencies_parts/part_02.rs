@@ -27,7 +27,19 @@ fn evaluate_declared(
     {
         "requires" =>
         {
-            let matched = if let Some(provider) = enabled_provider
+            // The loader itself (forge, minecraft, ...) is supplied by the
+            // platform, never by a mod: a library mod whose name merely
+            // contains the id must not stand in for it.
+            let matched = if is_platform_dependency(metadata, &dependency.id)
+            {
+                DeclaredMatch {
+                    provider: None,
+                    provider_version: None,
+                    provider_enabled: false,
+                    status: DECLARED_STATUS_PLATFORM,
+                }
+            }
+            else if let Some(provider) = enabled_provider
             {
                 DeclaredMatch {
                     provider: Some(provider),
@@ -43,15 +55,6 @@ fn evaluate_declared(
                     provider_version: None,
                     provider_enabled: false,
                     status: DECLARED_STATUS_AVAILABLE,
-                }
-            }
-            else if is_platform_dependency(metadata, &dependency.id)
-            {
-                DeclaredMatch {
-                    provider: None,
-                    provider_version: None,
-                    provider_enabled: false,
-                    status: DECLARED_STATUS_PLATFORM,
                 }
             }
             else
