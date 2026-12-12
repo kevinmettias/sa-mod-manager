@@ -306,6 +306,43 @@ mod tests
     }
 
     #[test]
+    fn a_user_entry_that_adds_a_source_keeps_the_builtin_detection()
+    {
+        // A user catalog entry is meant to replace the fields it supplies.
+        // One that only added a fetch source replaced the whole entry: the
+        // dependency lost its detection files, so a mod requiring it stayed
+        // blocked after it was installed, and an optional one became
+        // required.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-depcatalog-source-only-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let path = root.join("dependencies.json");
+        fs::write(
+            &path,
+            r#"{"version":1,"dependencies":[{"id":"pedfuncs","source":{"url":"https://example.invalid/pedfuncs.zip"}},{"id":"earshot","source":{"url":"https://example.invalid/earshot.zip"}}]}"#,
+        )
+        .expect("write fixture");
+        let builtins = builtin_dependencies();
+
+        let catalog = dependency_catalog_with(Some(&path));
+
+        for id in ["pedfuncs", "earshot"]
+        {
+            let builtin = builtins.iter().find(|item| item.id == id).expect("a built-in entry");
+            let merged = catalog.iter().find(|item| item.id == id).expect("listed");
+            assert_eq!(merged.files, builtin.files, "{id} keeps its detection files");
+            assert_eq!(merged.folders, builtin.folders, "{id} keeps its detection folders");
+            assert_eq!(merged.optional, builtin.optional, "{id} keeps whether it is optional");
+            assert_eq!(merged.name, builtin.name, "{id} keeps its name");
+            assert!(merged.url.is_some(), "{id} gains the source");
+        }
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn catalog_template_lists_detection_entries_with_empty_sources()
     {
         let root = env::temp_dir().join(format!(

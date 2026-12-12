@@ -200,7 +200,15 @@ fn dependency_catalog_with(path: Option<&Path>) -> Vec<Dependency>
     for entry in file.dependencies
     {
         let id = safe_name(&entry.id);
-        let merged = Dependency {
+        if let Some(existing) = catalog.iter_mut().find(|item| item.id == id)
+        {
+            // A user entry for a built-in changes only the fields it
+            // supplies: one that adds a fetch source keeps the detection the
+            // run and preflight rely on, and whether it is optional.
+            override_supplied_fields(existing, entry);
+            continue;
+        }
+        catalog.push(Dependency {
             id: id.clone(),
             name: entry.name.unwrap_or_else(|| id.clone()),
             files: entry.detect.files,
@@ -210,17 +218,45 @@ fn dependency_catalog_with(path: Option<&Path>) -> Vec<Dependency>
             url: entry.source.url,
             sha256: entry.source.sha256,
             notes: entry.notes.unwrap_or_default(),
-        };
-        if let Some(existing) = catalog.iter_mut().find(|item| item.id == id)
-        {
-            *existing = merged;
-        }
-        else
-        {
-            catalog.push(merged);
-        }
+        });
     }
     return catalog;
+}
+
+/// Apply the fields a user catalog entry supplies to a built-in dependency.
+/// Detection is replaced only when the entry names files or folders to look
+/// for, so an entry without `detect` cannot leave a dependency undetectable.
+fn override_supplied_fields(existing: &mut Dependency, entry: CatalogEntry)
+{
+    if let Some(name) = entry.name
+    {
+        existing.name = name;
+    }
+    if !entry.detect.files.is_empty() || !entry.detect.folders.is_empty()
+    {
+        existing.files = entry.detect.files;
+        existing.folders = entry.detect.folders;
+    }
+    if let Some(optional) = entry.optional
+    {
+        existing.optional = optional;
+    }
+    if !entry.required_by.is_empty()
+    {
+        existing.required_by = entry.required_by;
+    }
+    if entry.source.url.is_some()
+    {
+        existing.url = entry.source.url;
+    }
+    if entry.source.sha256.is_some()
+    {
+        existing.sha256 = entry.source.sha256;
+    }
+    if let Some(notes) = entry.notes
+    {
+        existing.notes = notes;
+    }
 }
 
 pub(crate) fn collect_dependency_status(game_root: &Path) -> Vec<DependencyStatus>
