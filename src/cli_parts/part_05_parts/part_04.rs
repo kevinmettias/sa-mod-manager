@@ -109,7 +109,7 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
         return print_declared_requirements(&profile_name, &requirements, OutputMode::from_json(json));
     }
     let statuses = collect_dependency_status(&game_root);
-    return print_dependencies(&statuses, OutputMode::from_json(json));
+    return print_dependencies(&statuses, json);
 }
 
 const CROSS_KIND_ROWS_SHOWN: usize = 20;

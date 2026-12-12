@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 /// One byte becomes two hex characters.
 const HEX_CHARS_PER_BYTE: usize = 2;
 #[cfg(test)]
-const SAMPLE_SIZE: usize = 4;
+const SAMPLE_SIZE: u64 = 4;
 use std::io::Read;
 use std::path::Path;
 

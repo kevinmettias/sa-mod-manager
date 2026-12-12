@@ -237,10 +237,10 @@ fn hex_lower(bytes: &[u8]) -> String
 
 pub(crate) fn print_dependencies(
     statuses: &[DependencyStatus],
-    json: crate::cli::OutputMode,
+    json: bool,
 ) -> Result<(), AppError>
 {
-    if json.is_json()
+    if json
     {
         let text = serde_json::to_string_pretty(statuses)
             .map_err(|err| AppError::Tool(format!("serialize dependencies: {err}")))?;
