@@ -390,6 +390,66 @@ mod tests
     }
 
     #[test]
+    fn a_run_that_was_never_rolled_back_keeps_its_journal_and_backups()
+    {
+        // Only a run the UI recorded as pending was protected. A run prepared
+        // from the command line, or one whose cleanup failed, has no such
+        // record, so once newer transactions pushed it past `keep` gc pruned
+        // its journal and the backups of the game files it overwrote, and it
+        // could never be cleaned up. The deploy history says which runs were
+        // prepared and never rolled back.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-applied-run-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        for txid in ["run-a", "run-b", "Run-C"]
+        {
+            fs::create_dir_all(state.join("journals")).fixture("create fixture");
+            fs::create_dir_all(state.join("backups").join(txid)).fixture("create fixture");
+            let journal = state.join("journals").join(format!("{txid}.journal"));
+            fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
+            fs::write(state.join("backups").join(txid).join("original.dat"), b"original")
+                .fixture("write backup");
+            crate::planning::record_deploy_event(&root, "prepared", "p", &journal).fixture("record prepare");
+        }
+        // run-b was cleaned up; run-a is still in the game folder.
+        crate::planning::record_deploy_event(
+            &root,
+            "rolled-back",
+            "",
+            &state.join("journals").join("run-b.journal"),
+        )
+        .fixture("record rollback");
+
+        let report = collect_gc(&root, 0).fixture("collect");
+
+        assert!(
+            !report.journals.iter().any(|path| path.ends_with("run-a.journal")),
+            "the applied run keeps its journal: {:?}",
+            report.journals
+        );
+        assert!(
+            !report.backups.iter().any(|path| path.ends_with("run-a")),
+            "the applied run keeps its backups: {:?}",
+            report.backups
+        );
+        // The history folds a journal's case; the file keeps its own.
+        assert!(
+            !report.journals.iter().any(|path| path.ends_with("Run-C.journal")),
+            "an applied run is matched whatever the case of its file: {:?}",
+            report.journals
+        );
+        assert!(
+            report.journals.iter().any(|path| path.ends_with("run-b.journal")),
+            "a cleaned-up run is still pruned: {:?}",
+            report.journals
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn the_backups_of_a_transaction_awaiting_recovery_are_kept()
     {
         // A pending run or an interrupted install keeps its journal, but the

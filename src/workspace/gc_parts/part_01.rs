@@ -100,7 +100,14 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
 {
     let state = state_directory(game_root);
     let mut report = GcReport::default();
-    let protected = protected_txids(&state)?;
+    let mut protected = protected_txids(&state)?;
+    protected.extend(runs_still_applied(game_root));
+    // Transaction ids name files, which the game's file system compares
+    // without case; the deploy history also folds them.
+    let protected: BTreeSet<String> = protected
+        .into_iter()
+        .map(|txid| txid.to_ascii_lowercase())
+        .collect();
     let age_cutoff = options
         .max_age_days
         .map(|days| unix_now().saturating_sub(days * SECONDS_PER_DAY));
@@ -112,7 +119,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
     let mut removed_txids: BTreeSet<String> = BTreeSet::new();
     for (path, txid, modified_unix) in journals
     {
-        if protected.contains(&txid)
+        if protected.contains(&txid.to_ascii_lowercase())
         {
             continue;
         }
@@ -152,7 +159,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             // A run or install awaiting recovery needs its originals; its
             // journal is protected above, and so are its backups, from the
             // age and size caps alike.
-            if protected.contains(&name)
+            if protected.contains(&name.to_ascii_lowercase())
             {
                 continue;
             }
@@ -276,6 +283,28 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
 
 /// Transactions that must not be garbage-collected: an active ephemeral run
 /// (`.pending-runs/*.pending`) or a permanent install lock.
+/// Runs the deploy history shows were prepared and never rolled back. They
+/// are still in the game folder, and their journal and backups are the only
+/// way to take them out again, whether or not a pending-run record names them:
+/// a run prepared from the command line, or one whose cleanup failed, has
+/// none. Paired by transaction id, the journal's file name, which does not
+/// depend on how the journal path was typed.
+fn runs_still_applied(game_root: &Path) -> BTreeSet<String>
+{
+    let mut last_event: BTreeMap<String, String> = BTreeMap::new();
+    for event in crate::planning::read_deploy_history(game_root)
+    {
+        let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
+        let txid = name.strip_suffix(".journal").unwrap_or(name).to_string();
+        last_event.insert(txid, event.kind);
+    }
+    return last_event
+        .into_iter()
+        .filter(|(_, kind)| kind == "prepared")
+        .map(|(txid, _)| txid)
+        .collect();
+}
+
 fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
 {
     let mut protected = BTreeSet::new();
