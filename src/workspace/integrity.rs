@@ -16,13 +16,17 @@ pub(crate) struct LibraryDrift
     pub(crate) expected_bytes: u64,
     pub(crate) actual_bytes: u64,
     pub(crate) tree_matches: Option<bool>,
+    /// The source folder itself is gone, not merely changed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) source_missing: bool,
 }
 
 impl LibraryDrift
 {
     pub(crate) fn is_drifted(&self) -> bool
     {
-        return self.expected_files != self.actual_files
+        return self.source_missing
+            || self.expected_files != self.actual_files
             || self.expected_bytes != self.actual_bytes
             || self.tree_matches == Some(false);
     }
@@ -32,6 +36,13 @@ impl LibraryDrift
         if !self.is_drifted()
         {
             return format!("{} library matches import.json", self.mod_id);
+        }
+        if self.source_missing
+        {
+            return format!(
+                "{} library source is missing ({})",
+                self.mod_id, self.source_root
+            );
         }
         let tree = match self.tree_matches
         {
@@ -80,7 +91,17 @@ pub(crate) fn verify_library(
     {
         return Ok(None);
     }
-    let files = collect_files_recursive(source_root)?;
+    // A source folder that is gone is the largest drift there is: report it
+    // for this mod, rather than failing every check that walks the library.
+    let source_missing = !source_root.exists();
+    let files = if source_missing
+    {
+        Vec::new()
+    }
+    else
+    {
+        collect_files_recursive(source_root)?
+    };
     let actual_files = files.len();
     let actual_bytes: u64 = files
         .iter()
@@ -95,8 +116,9 @@ pub(crate) fn verify_library(
         expected_bytes: manifest.total_bytes,
         actual_bytes,
         tree_matches: None,
+        source_missing,
     };
-    if full_hash
+    if full_hash && !source_missing
     {
         let tree = hash_tree(source_root)?;
         drift.tree_matches = Some(
