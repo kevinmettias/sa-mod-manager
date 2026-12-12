@@ -57,7 +57,9 @@ fn index_content_file(
         return;
     }
     let category = categorize_content_target(ContentCategoryTarget { kind: &context.root.kind, target_lower: &target });
-    let identity = target.to_ascii_lowercase();
+    // Folded as a run folds its destinations (Unicode, as NTFS does): one
+    // file under two spellings must be one entry, or its conflict is hidden.
+    let identity = target.to_lowercase();
     let entry = by_target
         .entry(identity)
         .or_insert_with(|| (target.clone(), category, Vec::new()));

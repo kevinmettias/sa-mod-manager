@@ -164,6 +164,39 @@
         fs::remove_dir_all(&base).fixture("the test fixture is created before this assertion reads it");
     }
 
+    #[test]
+    fn targets_differing_only_in_non_ascii_case_are_one_conflict()
+    {
+        // NTFS folds case beyond ASCII, so `Äpfel.txt` and `äpfel.txt` are one
+        // file: a run copies both mods there and the later one wins, as its
+        // destination key (Unicode lowercase) says. The index folded only
+        // ASCII and listed two unrelated files, hiding the conflict.
+        let base = env::temp_dir().join(format!(
+            "sa-mod-manager-content-unicode-case-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let a = base.join("a");
+        let b = base.join("b");
+        write_file(&a.join("data").join("\u{c4}pfel.txt"), "a");
+        write_file(&b.join("data").join("\u{e4}pfel.txt"), "b");
+        let mods: Vec<IndexedMod> = [("a", &a), ("b", &b)]
+            .into_iter()
+            .map(|(id, source)| IndexedMod {
+                id: id.to_string(),
+                skip_files: Vec::new(),
+                source_root: source.clone(),
+                roots: vec![install_root_fixture(TestInstallRoot { source: "data", target: ".", kind: "direct" })],
+            })
+            .collect();
+
+        let index = build_content_index(&mods);
+
+        assert_eq!(index.conflict_count(), 1, "one file under two spellings");
+        assert_eq!(index.entries[0].providers, vec!["a".to_string(), "b".to_string()]);
+        fs::remove_dir_all(&base).fixture("the test fixture is created before this assertion reads it");
+    }
+
     fn write_file(path: &Path, contents: &str)
     {
         if let Some(parent) = path.parent()
