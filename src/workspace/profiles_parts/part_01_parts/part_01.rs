@@ -303,22 +303,22 @@ pub(crate) fn set_profile_ignore_file(
             "profile ignore_files field is not an array".to_string(),
         ));
     };
-    let position = items.iter().position(|value| {
-        value
-            .as_str()
-            .map(|value| value.eq_ignore_ascii_case(file))
-            .unwrap_or(false)
-    });
+    // ModLoader reads a pattern without regard to case or separator, so one
+    // spelled differently is the same pattern: un-ignoring removes every
+    // spelling of it, or the file stays ignored.
+    let identity = |pattern: &str| pattern.trim().replace('\\', "/").to_lowercase();
+    let wanted = identity(file);
+    let same_pattern = |value: &serde_json::Value| value.as_str().is_some_and(|value| identity(value) == wanted);
     if ignore
     {
-        if position.is_none()
+        if !items.iter().any(same_pattern)
         {
             items.push(serde_json::Value::String(file.to_string()));
         }
     }
-    else if let Some(position) = position
+    else
     {
-        items.remove(position);
+        items.retain(|value| !same_pattern(value));
     }
     if items.is_empty()
     {
