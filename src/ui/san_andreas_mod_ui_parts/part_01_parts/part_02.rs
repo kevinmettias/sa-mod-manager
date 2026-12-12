@@ -126,6 +126,9 @@ pub(super) struct SanAndreasModUi
     pub(super) new_tool_args: String,
     /// The per-mod info window, when open (MO2's Mod Info dialog).
     pub(super) mod_info: Option<ModDetailsView>,
+    /// Set when the Steam launch prompt opened the window: Play then hands
+    /// the selected profile back to the prompt instead of launching it here.
+    pub(super) steam_handoff: Option<SteamHandoff>,
     window_size: [f32; WINDOW_DIMENSIONS],
     prefs_signature: String,
 }

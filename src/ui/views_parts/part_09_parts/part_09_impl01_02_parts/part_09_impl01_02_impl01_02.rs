@@ -68,14 +68,17 @@ impl SanAndreasModUi
                 {
                     self.verify_environment_now(ui.ctx());
                 }
-                if ui
-                    .add_enabled(built, egui::Button::new("Launch isolated"))
+                let launch = ui
+                    .add_enabled(
+                        built && self.steam_handoff.is_none(),
+                        egui::Button::new("Launch isolated"),
+                    )
                     .on_hover_text(
                         "Run the environment's own executable. Hardlinked base assets share \
                          storage with the install, so an in-place write can reach it; use \
                          --copy for a full barrier",
-                    )
-                    .clicked()
+                    );
+                if self.steam_play_only(launch).clicked()
                 {
                     if !self.request_managed_environment_launch(ui.ctx()) && built
                     {

@@ -32,26 +32,41 @@ impl SanAndreasModUi
                 );
             }
             let writable = isolation || self.vfs_accept_writes;
+            // A window the Steam prompt opened launches only through its Play.
+            let launchable_here = writable && self.steam_handoff.is_none();
             // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-            if ui
+            let launch = ui
                 .add_enabled(
                     provider.available
                         && provider.mount_supported
                         && provider.launch_supported
-                        && writable,
+                        && launchable_here,
                     egui::Button::new("Launch through VFS"),
                 )
                 .on_hover_text(
                     "Mount the profile's overlay plan and launch the game through the \
                      provider; waits for the game to exit",
-                )
-                .clicked()
+                );
+            if self.steam_play_only(launch).clicked()
             {
                 self.start_vfs_launch(ui.ctx());
             }
             ui.weak("Experimental; verify the game and logs before relying on it.");
         });
+    }
+
+    /// Explain a launch button that a window the Steam prompt opened disables:
+    /// a game started from this window keeps Steam's session open after it.
+    fn steam_play_only(&self, response: egui::Response) -> egui::Response
+    {
+        if self.steam_handoff.is_none()
+        {
+            return response;
+        }
+        return response.on_disabled_hover_text(
+            "Opened from Steam: use Play through Steam, so Steam's session ends when the game does",
+        );
     }
 }
 

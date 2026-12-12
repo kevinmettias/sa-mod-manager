@@ -11,7 +11,55 @@ pub(super) const ROW_HEIGHT: f32 = 28.0;
 /// discrete changes (tab, profile, folder) still persist within this window.
 const PREF_SAVE_INTERVAL: Duration = Duration::from_secs(1);
 
-pub(crate) fn run_ui(cli_game_root: Option<PathBuf>) -> Result<(), AppError>
+/// Who opened the manager window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum UiOpener
+{
+    /// Opened by hand: Play starts the game from the window.
+    User,
+    /// Opened from the Steam launch prompt to choose what to play. Steam
+    /// counts every process the prompt starts as the game, this window
+    /// included, so a game started from the window left Steam showing the game
+    /// as running after it closed, and Steam's Stop then never finished. Play
+    /// instead makes the selected profile active and closes the window, and the
+    /// prompt launches that profile, so Steam's session ends with the game.
+    SteamPrompt,
+}
+
+/// What the closed window asks of whoever opened it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum UiClosed
+{
+    /// Nothing: the window was closed.
+    Done,
+    /// Launch the active profile: Play in a window the Steam prompt opened.
+    PlayActiveProfile,
+}
+
+/// Play in a window the Steam prompt opened: set before the window closes,
+/// read by [`run_ui`] after it has.
+#[derive(Clone, Default)]
+pub(super) struct SteamHandoff
+{
+    play_requested: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl SteamHandoff
+{
+    pub(super) fn request_play(&self)
+    {
+        // atomic-ordering: allow one flag, set once and read once after the window has closed
+        self.play_requested.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub(super) fn play_requested(&self) -> bool
+    {
+        // atomic-ordering: allow one flag, set once and read once after the window has closed
+        return self.play_requested.load(std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener) -> Result<UiClosed, AppError>
 {
     let preferences = UiPreferences::load();
     let game_root = resolve_initial_game_root(cli_game_root, &preferences);
@@ -24,13 +72,25 @@ pub(crate) fn run_ui(cli_game_root: Option<PathBuf>) -> Result<(), AppError>
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
+    let handoff = match opener
+    {
+        UiOpener::User => None,
+        UiOpener::SteamPrompt => Some(SteamHandoff::default()),
+    };
+    let window_handoff = handoff.clone();
     let application_factory: eframe::AppCreator<'_> = Box::new(move |_| {
-        let application = SanAndreasModUi::new(game_root, preferences);
+        let mut application = SanAndreasModUi::new(game_root, preferences);
+        application.open_for_steam(window_handoff);
         let boxed_application: Box<dyn eframe::App> = Box::new(application);
         Ok(boxed_application)
     });
-    return eframe::run_native("SA Mod Manager", options, application_factory)
-        .map_err(|err| AppError::Tool(format!("failed to open UI: {err}")));
+    eframe::run_native("SA Mod Manager", options, application_factory)
+        .map_err(|err| AppError::Tool(format!("failed to open UI: {err}")))?;
+    if handoff.is_some_and(|handoff| handoff.play_requested())
+    {
+        return Ok(UiClosed::PlayActiveProfile);
+    }
+    return Ok(UiClosed::Done);
 }
 
 /// An explicit `--game`/positional argument always wins; otherwise fall back to

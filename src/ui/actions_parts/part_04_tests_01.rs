@@ -830,6 +830,38 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
+    #[test]
+    fn play_in_a_window_the_steam_prompt_opened_hands_the_profile_back_instead_of_launching()
+    {
+        // Steam counts every process its launch prompt starts as the game,
+        // the window included. A game started from the window left Steam
+        // showing it as running after it closed, and Steam's Stop on the
+        // window never finished. Play there makes the profile active and
+        // closes the window; the prompt launches it.
+        use eframe::egui;
+        let game_root = test_root("ui_steam_prompt_play");
+        crate::workspace::ensure_state(&game_root).fixture("create state");
+        crate::workspace::create_profile(&game_root, "racing").fixture("create profile");
+        let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
+        let handoff = crate::ui::san_andreas_mod_ui::SteamHandoff::default();
+        ui.open_for_steam(Some(handoff.clone()));
+        ui.selected_profile = "racing".to_string();
+        ui.refresh();
+
+        let ctx = egui::Context::default();
+        let output = ctx.run(egui::RawInput::default(), |ctx| ui.run_selected_target(ctx));
+
+        assert!(handoff.play_requested(), "{}", ui.status);
+        assert_eq!(read_active_profile(&game_root), "racing");
+        assert!(ui.task.is_none() && ui.game_child.is_none(), "nothing starts from the window");
+        let closes = output
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .is_some_and(|viewport| viewport.commands.contains(&egui::ViewportCommand::Close));
+        assert!(closes, "the window closes so the prompt can launch");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
     fn test_preferences() -> crate::ui::preferences::UiPreferences
     {
         return crate::ui::preferences::UiPreferences::default();

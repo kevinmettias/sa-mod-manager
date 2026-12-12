@@ -35,6 +35,14 @@ mod shim
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const MB_OK: u32 = 0x0000_0000;
     const MB_ICONERROR: u32 = 0x0000_0010;
+    const MB_SETFOREGROUND: u32 = 0x0001_0000;
+    const MB_TOPMOST: u32 = 0x0004_0000;
+    /// What `sa-mod-manager ui --steam-prompt` exits with when its Play was
+    /// used: launch the active profile. Equal to the manager's
+    /// `STEAM_PROMPT_PLAY_EXIT_CODE`.
+    const PLAY_ACTIVE_PROFILE_EXIT_CODE: i32 = 0x5341;
+    /// The launch log is rotated to `.old` past this size.
+    const LOG_ROTATE_BYTES: u64 = 512 * 1024;
     const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
     const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: u32 = 9;
     const PROCESS_SET_QUOTA: u32 = 0x0100;
@@ -61,6 +69,20 @@ mod shim
         top: i32,
         right: i32,
         bottom: i32,
+    }
+
+    #[repr(C)]
+    struct SystemTime
+    {
+        year: u16,
+        month: u16,
+        /// Filled by `GetLocalTime`; the log has no use for it.
+        day_of_week: u16,
+        day: u16,
+        hour: u16,
+        minute: u16,
+        second: u16,
+        milliseconds: u16,
     }
 
     #[repr(C)]
@@ -114,6 +136,7 @@ mod shim
         fn OpenProcess(access: u32, inherit: i32, process_id: u32) -> Handle;
         fn CloseHandle(handle: Handle) -> i32;
         fn GetLastError() -> u32;
+        fn GetLocalTime(time: *mut SystemTime);
     }
 
     #[link(name = "user32")]
@@ -192,6 +215,13 @@ mod shim
             print_plan(&configuration, &resolved, active_profile.as_deref());
             return 0;
         }
+        // Steam counts this process and everything it starts as the game; the
+        // log shows which process ran when, for a session Steam did not end.
+        append_log(&format!(
+            "started for {} with `{}`",
+            configuration.game_root.display(),
+            configuration.command.join(" ")
+        ));
         let choice = match configuration.choice
         {
             Some(choice) => choice,
@@ -204,23 +234,24 @@ mod shim
                 )
                 {
                     Some(choice) => choice,
-                    None => return 0,
+                    None =>
+                    {
+                        append_log("the dialog was closed; nothing launched");
+                        return 0;
+                    }
                 }
             }
         };
-        match choice
+        append_log(&format!("choice: {choice:?}"));
+        let code = match choice
         {
             Choice::NoMods => run_vanilla(&configuration, &resolved),
             Choice::Manager => run_manager(&configuration),
-            Choice::LastProfile =>
-            {
-                if active_profile.is_none()
-                {
-                    return run_manager(&configuration);
-                }
-                run_last_profile(&configuration)
-            }
-        }
+            Choice::LastProfile if active_profile.is_none() => run_manager(&configuration),
+            Choice::LastProfile => run_last_profile(&configuration),
+        };
+        append_log(&format!("exiting with {code}"));
+        return code;
     }
 
     fn parse_configuration(arguments: Vec<String>) -> Result<Configuration, String>
@@ -530,9 +561,19 @@ mod shim
         {
             job.assign(child.id());
         }
+        append_log(&format!("game started as process {}", child.id()));
+        let started = std::time::Instant::now();
         return match child.wait()
         {
-            Ok(status) => status.code().unwrap_or(1),
+            Ok(status) =>
+            {
+                let code = status.code().unwrap_or(1);
+                append_log(&format!(
+                    "game exited with {code} after {}s",
+                    started.elapsed().as_secs()
+                ));
+                code
+            }
             Err(error) =>
             {
                 fail(&format!("the game process could not be waited for: {error}"))
@@ -540,18 +581,60 @@ mod shim
         };
     }
 
+    /// How the manager window the prompt opened was closed.
+    #[derive(Debug, PartialEq, Eq)]
+    enum WindowClosed
+    {
+        /// Closed with nothing to launch.
+        Done,
+        /// Its Play made a profile active: launch it.
+        Play,
+    }
+
+    /// Open the manager window to choose what to play, then launch the active
+    /// profile exactly as "Last profile" does if its Play was used. Steam
+    /// counts every process this prompt starts as the game: a game started
+    /// from the window itself left Steam showing the game as running until the
+    /// window closed, and Steam's Stop on that window never finished.
     fn run_manager(configuration: &Configuration) -> i32
+    {
+        return match open_manager_window(configuration)
+        {
+            Ok(WindowClosed::Play) => run_last_profile(configuration),
+            Ok(WindowClosed::Done) => 0,
+            Err(message) => fail(&message),
+        };
+    }
+
+    /// Run `ui --steam-prompt` and wait for the window to close. It runs
+    /// outside the kill-on-close job, so a tool started from it outlives it.
+    fn open_manager_window(configuration: &Configuration) -> Result<WindowClosed, String>
     {
         let mut command = Command::new(&configuration.manager);
         command
             .arg("ui")
             .arg("--game")
             .arg(&configuration.game_root)
+            .arg("--steam-prompt")
             .creation_flags(CREATE_NO_WINDOW);
-        return match command.spawn()
+        let mut child = command
+            .spawn()
+            .map_err(|error| format!("could not open the mod manager: {error}"))?;
+        append_log(&format!("manager window opened as process {}", child.id()));
+        let started = std::time::Instant::now();
+        let status = child
+            .wait()
+            .map_err(|error| format!("the mod manager window could not be waited for: {error}"))?;
+        let code = status.code().unwrap_or(1);
+        append_log(&format!(
+            "manager window closed with {code} after {}s",
+            started.elapsed().as_secs()
+        ));
+        return match code
         {
-            Ok(_) => 0,
-            Err(error) => fail(&format!("could not open the mod manager: {error}")),
+            PLAY_ACTIVE_PROFILE_EXIT_CODE => Ok(WindowClosed::Play),
+            0 => Ok(WindowClosed::Done),
+            other => Err(format!("the mod manager window closed with exit code {other}")),
         };
     }
 
@@ -593,13 +676,17 @@ mod shim
         {
             job.assign(child.id());
         }
+        append_log(&format!("launch-active started as process {}", child.id()));
+        let started = std::time::Instant::now();
         let output = child
             .wait_with_output()
             .map_err(|error| format!("the manager process failed: {error}"))?;
-        return Ok((
-            output.status.code().unwrap_or(1),
-            String::from_utf8_lossy(&output.stderr).to_string(),
+        let code = output.status.code().unwrap_or(1);
+        append_log(&format!(
+            "launch-active exited with {code} after {}s",
+            started.elapsed().as_secs()
         ));
+        return Ok((code, String::from_utf8_lossy(&output.stderr).to_string()));
     }
 
     fn truncate(text: &str, limit: usize) -> String
@@ -618,12 +705,22 @@ mod shim
         return 1;
     }
 
+    /// Steam counts the game as running until this box is dismissed, so it is
+    /// raised above the windows a closing game leaves in front of it.
     fn show_error(title: &str, message: &str)
     {
+        append_log(&format!("error shown: {title}"));
         let title = wide(title);
         let message = wide(message);
+        // SAFETY: both strings are NUL-terminated UTF-16 that outlive the
+        // call, and a null owner window is allowed.
         unsafe {
-            MessageBoxW(null_mut(), message.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR);
+            MessageBoxW(
+                null_mut(),
+                message.as_ptr(),
+                title.as_ptr(),
+                MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND,
+            );
         }
     }
 
@@ -931,10 +1028,39 @@ mod shim
         }
     }
 
+    /// Append a line, stamped with local time and this process id, to
+    /// `%TEMP%\sa-mod-manager-shim.log`; past `LOG_ROTATE_BYTES` the log moves
+    /// to `sa-mod-manager-shim.old.log`, replacing the previous one.
     fn append_log(message: &str)
     {
         let path = std::env::temp_dir().join("sa-mod-manager-shim.log");
-        let line = format!("{message}\n");
+        if std::fs::metadata(&path).is_ok_and(|metadata| metadata.len() > LOG_ROTATE_BYTES)
+        {
+            let _ = std::fs::rename(&path, path.with_extension("old.log"));
+        }
+        let mut now = SystemTime {
+            year: 0,
+            month: 0,
+            day_of_week: 0,
+            day: 0,
+            hour: 0,
+            minute: 0,
+            second: 0,
+            milliseconds: 0,
+        };
+        // SAFETY: `now` is a writable `SYSTEMTIME` the call fills in.
+        unsafe { GetLocalTime(&mut now) };
+        let line = format!(
+            "[{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}] shim {}: {message}\n",
+            now.year,
+            now.month,
+            now.day,
+            now.hour,
+            now.minute,
+            now.second,
+            now.milliseconds,
+            std::process::id()
+        );
         if let Ok(mut file) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -1008,6 +1134,83 @@ mod shim
                 "the manager's error reaches the dialog: {error_text:?}"
             );
             std::fs::remove_dir_all(&root).expect("remove fixture");
+        }
+
+        /// A stand-in manager in its own folder: it records each call in
+        /// `calls.txt`, closes its window with `window_code`, and exits 0 for
+        /// everything else.
+        fn stand_in_manager(name: &str, window_code: i32) -> Configuration
+        {
+            let root = std::env::temp_dir().join(format!(
+                "sa-mod-manager-shim-{name}-{}",
+                std::process::id()
+            ));
+            std::fs::create_dir_all(&root).expect("create fixture");
+            let manager = root.join("manager.bat");
+            std::fs::write(
+                &manager,
+                format!(
+                    "@(echo %*)>>\"%~dp0calls.txt\"\r\n@if \"%1\"==\"ui\" exit /b {window_code}\r\n@exit /b 0\r\n"
+                ),
+            )
+            .expect("write the stand-in manager");
+            return Configuration {
+                game_root: root,
+                manager,
+                display_name: "test".to_string(),
+                command: Vec::new(),
+                choice: None,
+                dry_run: false,
+            };
+        }
+
+        fn manager_calls(configuration: &Configuration) -> Vec<String>
+        {
+            let calls = std::fs::read_to_string(configuration.game_root.join("calls.txt"))
+                .expect("read the stand-in's calls");
+            return calls.lines().map(str::to_string).collect();
+        }
+
+        #[test]
+        fn play_in_the_manager_window_launches_the_active_profile_from_the_prompt()
+        {
+            // The prompt opened the window and exited, so a game started from
+            // the window ran under the window: Steam showed the game running
+            // until the window closed, and Steam's Stop on it never finished.
+            // Play now closes the window, and the prompt launches the active
+            // profile itself, as "Last profile" does.
+            let configuration = stand_in_manager("play", PLAY_ACTIVE_PROFILE_EXIT_CODE);
+
+            assert_eq!(run_manager(&configuration), 0);
+
+            let calls = manager_calls(&configuration);
+            assert_eq!(calls.len(), 2, "{calls:?}");
+            assert!(
+                calls[0].starts_with("ui --game ") && calls[0].ends_with(" --steam-prompt"),
+                "the window opens for the prompt: {calls:?}"
+            );
+            assert!(
+                calls[1].starts_with("launch-active --game "),
+                "the prompt launches the profile the window chose: {calls:?}"
+            );
+            std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");
+        }
+
+        #[test]
+        fn a_manager_window_closed_without_play_launches_nothing()
+        {
+            let closed = stand_in_manager("closed", 0);
+            assert_eq!(run_manager(&closed), 0);
+            assert_eq!(manager_calls(&closed).len(), 1, "only the window ran");
+            std::fs::remove_dir_all(&closed.game_root).expect("remove fixture");
+
+            // A window that fails is reported, never taken for Play.
+            let failed = stand_in_manager("failed", 1);
+            assert_eq!(
+                open_manager_window(&failed),
+                Err("the mod manager window closed with exit code 1".to_string())
+            );
+            std::fs::remove_dir_all(&failed.game_root).expect("remove fixture");
         }
 
         #[test]

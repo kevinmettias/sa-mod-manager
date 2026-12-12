@@ -195,6 +195,7 @@ impl SanAndreasModUi
             new_tool_path: String::new(),
             new_tool_args: String::new(),
             mod_info: None,
+            steam_handoff: None,
             window_size: preferences.window_size(),
             prefs_signature: String::new(),
         };

@@ -226,6 +226,11 @@ impl SanAndreasModUi
             self.status = "game is already running for this manager session".to_string();
             return;
         }
+        if self.steam_handoff.is_some()
+        {
+            self.hand_off_play_to_steam(ctx);
+            return;
+        }
         let game_root = self.game_root();
         let profile = self.selected_profile.to_owned();
         if self.deployment_mode() == DeploymentMode::Vfs
@@ -301,6 +306,38 @@ impl SanAndreasModUi
     });
             TaskResult::Play(launch_result)
         });
+    }
+
+    /// Mark a window the Steam launch prompt opened, so its Play hands the
+    /// profile back to the prompt; see [`crate::ui::UiOpener::SteamPrompt`].
+    pub(super) fn open_for_steam(&mut self, handoff: Option<SteamHandoff>)
+    {
+        if handoff.is_some()
+        {
+            self.status = "opened from Steam: Play makes the selected profile active, closes \
+                           this window, and Steam launches it"
+                .to_string();
+        }
+        self.steam_handoff = handoff;
+    }
+
+    /// Play in a window the Steam prompt opened: make the selected profile
+    /// active and close. The prompt then launches the active profile and waits
+    /// for it, so Steam's session ends with the game, not with this window.
+    fn hand_off_play_to_steam(&mut self, ctx: &egui::Context)
+    {
+        let Some(handoff) = self.steam_handoff.clone() else {
+            return;
+        };
+        let profile = self.selected_profile.clone();
+        if let Err(err) = set_active_profile(&self.game_root(), &profile)
+        {
+            self.record_error(err);
+            return;
+        }
+        handoff.request_play();
+        self.status = format!("closing so Steam launches `{profile}`");
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
     pub(super) fn apply_play(

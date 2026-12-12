@@ -385,10 +385,31 @@ fn handle_scan_command(arguments: Vec<String>) -> Result<(), AppError>
     return scan_roots(&roots);
 }
 
+/// `ui --steam-prompt`: the Steam launch shim opens the window to choose what
+/// to play.
+const STEAM_PROMPT_FLAG: &str = "--steam-prompt";
+/// The exit code of a window the Steam prompt opened when its Play was used:
+/// launch the active profile. The shim's `PLAY_ACTIVE_PROFILE_EXIT_CODE` must
+/// equal it; "SA" in ASCII, so no error or crash code is mistaken for it.
+const STEAM_PROMPT_PLAY_EXIT_CODE: i32 = 0x5341;
+
 fn handle_ui_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    let opener = if arguments.iter().any(|argument| argument == STEAM_PROMPT_FLAG) {
+        crate::ui::UiOpener::SteamPrompt
+    } else {
+        crate::ui::UiOpener::User
+    };
+    let arguments = arguments
+        .into_iter()
+        .filter(|argument| argument != STEAM_PROMPT_FLAG)
+        .collect();
     let game_root = optional_explicit_game_root_from_arguments(arguments);
-    return crate::ui::run_ui(game_root);
+    if crate::ui::run_ui(game_root, opener)? == crate::ui::UiClosed::PlayActiveProfile
+    {
+        std::process::exit(STEAM_PROMPT_PLAY_EXIT_CODE);
+    }
+    return Ok(());
 }
 
 /// Like [`optional_game_root_from_raw_arguments`], but returns `None` when the

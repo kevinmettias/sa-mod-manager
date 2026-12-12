@@ -20,8 +20,8 @@ use super::san_andreas_mod_ui::{
     ActiveRun, ConfirmAction, LaunchSaveSet, ManagedBackend, ManagedLaunchOutcome,
     ManagedLaunchReport, ManagedLaunchRequest, ModDetailsEdits, ModDetailsTab, ModDetailsView,
     NativeLaunchSettings, PendingConfirm, PendingRunRecord, PendingRunStatus,
-    PendingVaultChoice, ReadmeProposal, ReadmeProposalState, SanAndreasModUi, TaskResult,
-    VaultBackend, export_telemetry_summary,
+    PendingVaultChoice, ReadmeProposal, ReadmeProposalState, SanAndreasModUi, SteamHandoff,
+    TaskResult, VaultBackend, export_telemetry_summary,
 };
 
 pub(super) enum ContentFocus

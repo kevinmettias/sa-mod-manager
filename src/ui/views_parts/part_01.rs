@@ -176,14 +176,21 @@ impl SanAndreasModUi
                     }
                 });
             let idle = !self.is_busy();
-            let run_label = if self.selected_run_target == 0 {
-                "Run ▶"
+            let plays_through_steam =
+                self.selected_run_target == 0 && self.steam_handoff.is_some();
+            let (run_label, run_hover) = if plays_through_steam {
+                (
+                    "Play through Steam ▶",
+                    "Make this profile active, close the manager, and let Steam launch it",
+                )
+            } else if self.selected_run_target == 0 {
+                ("Run ▶", "Launch the selected run target")
             } else {
-                "Run tool ▶"
+                ("Run tool ▶", "Launch the selected run target")
             };
             if ui
                 .add_enabled(idle, egui::Button::new(run_label))
-                .on_hover_text("Launch the selected run target")
+                .on_hover_text(run_hover)
                 .on_disabled_hover_text("A background task is running")
                 .clicked()
             {
