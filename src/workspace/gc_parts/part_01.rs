@@ -214,12 +214,17 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             }
         }
     }
+    // Scratch a command keeps under tmp/ only while it works (an unpacked
+    // package under analysis, deep inspection, a VFS launch's staging) stays
+    // there when its process is killed.
+    let scratch_root = state.join("tmp");
+    collect_stale_scratch(&scratch_root, staging_age, &mut report);
     // Atomic writes leave a sibling `.<name>.staging-<pid>-<n>` file when the
     // process dies between create and rename. After the transient window they
     // are debris, wherever they sit under the manager state.
     // Trash is already collected (re-trashing its debris would keep it
-    // forever), and staging/ folders are taken whole above.
-    let not_debris = [super::trash::trash_root(game_root), staging_root.clone()];
+    // forever), and staging/ and tmp/ entries are taken whole above.
+    let not_debris = [super::trash::trash_root(game_root), staging_root.clone(), scratch_root];
     collect_stale_staging_files(&state, &not_debris, staging_age, &mut report);
     collect_orphan_sources(&state.join("library"), staging_age, &mut report);
 

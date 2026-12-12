@@ -91,6 +91,32 @@ fn collect_stale_staging_files(
     }
 }
 
+/// Entries of the manager's tmp/ older than the transient window. Every one is
+/// scratch its command removes when it finishes; one still there afterwards
+/// was left by a process that was killed. Their names carry the owning
+/// process id (`unpacked-<pid>-<n>`, `vfs-launch-<pid>-<time>`), and one whose
+/// process still runs is in use (a long VFS session mounts its staging).
+fn collect_stale_scratch(directory: &Path, age: Duration, report: &mut GcReport)
+{
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let owner = name
+            .split(['-', '.'])
+            .find_map(|token| token.parse::<u32>().ok());
+        if owner.is_some_and(super::transaction::process_is_alive) || !is_older_than(&path, age)
+        {
+            continue;
+        }
+        report.freed_bytes += path_size(&path);
+        report.staging.push(path);
+    }
+}
+
 fn is_older_than(path: &Path, age: Duration) -> bool
 {
     let Ok(modified) = fs::metadata(path).and_then(|metadata| metadata.modified()) else {
@@ -337,6 +363,39 @@ mod tests
 
         assert_eq!(report.staging, vec![folder.clone()]);
         assert!(!folder.exists());
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn scratch_a_killed_command_left_is_collected_but_a_running_ones_is_kept()
+    {
+        // Commands keep scratch under the manager's tmp/ while they work (an
+        // unpacked package under analysis, a VFS launch's staging) and remove
+        // it when they finish. One killed meanwhile left it there for good:
+        // gc swept staging/ but never tmp/, and an unpacked package can be
+        // gigabytes.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-scratch-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let tmp = state_directory(&root).join("tmp");
+        let abandoned = tmp.join("unpacked-4294967294-0");
+        let running = tmp.join(format!("vfs-launch-{}-1", std::process::id()));
+        for folder in [&abandoned, &running]
+        {
+            fs::create_dir_all(folder).fixture("create scratch");
+            let file = folder.join("payload.bin");
+            fs::write(&file, b"unpacked").fixture("write scratch");
+            backdate(&file);
+            backdate(folder);
+        }
+
+        let report = run_gc_with(&root, &GcOptions::default()).fixture("gc completes");
+
+        assert!(report.staging.contains(&abandoned), "{:?}", report.staging);
+        assert!(!abandoned.exists(), "the abandoned scratch is collected");
+        assert!(running.exists(), "scratch a running process owns is kept");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
