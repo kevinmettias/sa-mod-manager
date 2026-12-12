@@ -221,6 +221,10 @@ pub(crate) fn effective_install_roots(
                 return None;
             }
             let mut resolved = root.clone();
+            // Resolved, the root is on: a profile can switch on a root its
+            // config ships off, and a consumer that checks `enabled` again
+            // must see what the run deploys.
+            resolved.enabled = true;
             if let Some(target) = over.and_then(|over| over.target.clone())
             {
                 resolved.target = target;

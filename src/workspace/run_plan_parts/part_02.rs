@@ -168,6 +168,48 @@ mod tests
     }
 
     #[test]
+    fn a_root_a_profile_switches_on_is_previewed_as_the_run_deploys_it()
+    {
+        // A root off in the mod's config and on in this profile is deployed
+        // by a run. The resolved roots kept the config's `enabled: false`, so
+        // the preview, preflight, doctor and the bootstrap plan, which check
+        // it again, left the root out of what they reported.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-run-plan-profile-on-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source = state.join("library").join("a").join("source");
+        fs::create_dir_all(source.join("files")).fixture("create fixture");
+        fs::write(source.join("files").join("extra.cs"), b"a").fixture("write fixture");
+        fs::create_dir_all(state.join("mods").join("a")).fixture("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
+        fs::write(
+            state.join("mods").join("a").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"a","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":"CLEO","kind":"cleo","enabled":false,"optional":true}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .fixture("write fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}","root_overrides":{{"files":true}}}}]}}"#,
+                state.join("mods").join("a").join("mod.json").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .fixture("write fixture");
+
+        let plan = collect_run_plan(&root, "p").fixture("plan");
+
+        assert_eq!(plan.files.total, 1, "the switched-on root is previewed");
+        assert_eq!(plan.roots.len(), 1);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn single_file_roots_preview_their_real_destination()
     {
         // Real GTA V shape: a root-level .asi is an install root whose source
