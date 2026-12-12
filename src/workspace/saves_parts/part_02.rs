@@ -204,7 +204,7 @@ pub(crate) fn snapshot_saves_keeping(
     // retention without preserving anything new.
     if is_automatic_snapshot_reason(reason)
     {
-        if let Some(existing) = latest_snapshot_covering(&policy.backup_dir, profile_name, &candidates)
+        if let Some(existing) = latest_snapshot_if_unchanged(&policy.backup_dir, profile_name, &candidates)
         {
             log_info!(
                 "save snapshot unchanged: {} (reusing)",
@@ -279,17 +279,20 @@ fn is_automatic_snapshot_reason(reason: &str) -> bool
     return matches!(reason, "prepare-run" | "launch");
 }
 
-/// The newest existing snapshot for this profile whose files match the current
-/// saves by name and content hash. Used to reuse an automatic snapshot instead
-/// of creating an identical one.
-fn latest_snapshot_covering(
+/// This profile's latest snapshot, when its files match the current saves by
+/// name and content hash: an automatic snapshot then reuses it instead of
+/// creating an identical one. Only the latest counts. An older snapshot with
+/// the same saves (they went back to an earlier state) is the next one
+/// retention removes, so reusing it would leave the state this session starts
+/// from with the least protected backup.
+fn latest_snapshot_if_unchanged(
     backup_dir: &Path,
     profile: &str,
     candidates: &[SnapshotCandidate],
 ) -> Option<SaveSnapshot>
 {
     let entries = fs::read_dir(backup_dir).ok()?;
-    let mut best: Option<SaveSnapshot> = None;
+    let mut latest: Option<SaveSnapshot> = None;
     for entry in entries.flatten()
     {
         let manifest = entry.path().join("snapshot.json");
@@ -303,20 +306,28 @@ fn latest_snapshot_covering(
         {
             continue;
         }
-        if !snapshot_covers_candidates(&snapshot, candidates)
-        {
-            continue;
-        }
-        let newer = best
-            .as_ref()
-            .map(|current| snapshot.created_unix >= current.created_unix)
-            .unwrap_or(true);
+        // Ordered as retention orders them.
+        let newer = latest.as_ref().is_none_or(|current| {
+            return snapshot_recency(snapshot.created_unix, &snapshot.id)
+                > snapshot_recency(current.created_unix, &current.id);
+        });
         if newer
         {
-            best = Some(snapshot);
+            latest = Some(snapshot);
         }
     }
-    return best;
+    return latest.filter(|snapshot| snapshot_covers_candidates(snapshot, candidates));
+}
+
+/// How recent a snapshot is: its creation second, then the process and
+/// sequence that end its id (`save-<profile>-<unix>-<pid>-<seq>`) compared as
+/// numbers, so within one second `-10` is newer than `-9`; the id itself last.
+fn snapshot_recency(created_unix: u64, id: &str) -> (u64, u64, u64, String)
+{
+    let mut tail = id.rsplit('-');
+    let sequence = tail.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+    let process = tail.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+    return (created_unix, process, sequence, id.to_string());
 }
 
 /// Whether a snapshot's files are still on disk (retention may have pruned it).
@@ -433,7 +444,7 @@ fn prune_snapshots(
         .collect();
     // Oldest first; the id breaks a same-second tie so the choice does not
     // depend on directory enumeration order.
-    snapshots.sort();
+    snapshots.sort_by_cached_key(|(created_unix, id, _)| snapshot_recency(*created_unix, id));
     let remove_count = snapshots.len().saturating_sub(retention);
     for (_, _, path) in snapshots.into_iter().take(remove_count)
     {
