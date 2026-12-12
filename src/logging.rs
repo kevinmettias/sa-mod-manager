@@ -62,9 +62,16 @@ impl Level
 /// `Info`; `--verbose`/`--quiet` adjust it.
 static CONSOLE_LEVEL: AtomicU8 = AtomicU8::new(Level::Info as u8);
 
-/// The persistent log file, opened once per process under a game folder's state
-/// directory. `None` until [`open_log_file`] succeeds.
-static LOG_FILE: Mutex<Option<fs::File>> = Mutex::new(None);
+/// The persistent log file, under the state directory of the game folder the
+/// process last opened it for. `None` until [`open_log_file`] succeeds.
+static LOG_FILE: Mutex<Option<OpenLog>> = Mutex::new(None);
+
+/// An open log file and the path it was opened at.
+struct OpenLog
+{
+    path: PathBuf,
+    file: fs::File,
+}
 
 /// The log file captures this level and below regardless of console verbosity,
 /// so a quiet console still leaves a full diagnostic trail on disk.
@@ -87,17 +94,27 @@ pub(crate) fn open_for_game_root(game_root: &Path)
     );
 }
 
-/// Open the persistent log file (append) once per process. Repeat calls and any
-/// I/O failure are ignored so logging never breaks a command.
+/// Open the persistent log file (append). A repeat call for the same file keeps
+/// it; a call for another file switches to it, since the window moves between
+/// game folders in one process and each game's diagnostics belong in its own
+/// log. A file that cannot be opened ends file logging rather than leaving the
+/// previous game's log to collect them. I/O failures are otherwise ignored so
+/// logging never breaks a command.
 pub(crate) fn open_log_file(path: &Path)
 {
-    let Ok(mut guard) = LOG_FILE.lock() else {
+    open_log_file_in(&LOG_FILE, path);
+}
+
+fn open_log_file_in(slot: &Mutex<Option<OpenLog>>, path: &Path)
+{
+    let Ok(mut guard) = slot.lock() else {
         return;
     };
-    if guard.is_some()
+    if guard.as_ref().is_some_and(|open| open.path == path)
     {
         return;
     }
+    *guard = None;
     if let Some(parent) = path.parent()
     {
         if let Err(err) = fs::create_dir_all(parent)
@@ -108,7 +125,10 @@ pub(crate) fn open_log_file(path: &Path)
     has_rotated_if_over_limit(path, MAX_LOG_BYTES);
     if let Ok(file) = fs::OpenOptions::new().create(true).append(true).open(path)
     {
-        *guard = Some(file);
+        *guard = Some(OpenLog {
+            path: path.to_path_buf(),
+            file,
+        });
     }
 }
 
@@ -166,10 +186,15 @@ fn console_level() -> Level
 
 fn write_log_message_arguments_to_file(level: Level, args: fmt::Arguments)
 {
-    let Ok(mut guard) = LOG_FILE.lock() else {
+    write_log_message_to(&LOG_FILE, level, args);
+}
+
+fn write_log_message_to(slot: &Mutex<Option<OpenLog>>, level: Level, args: fmt::Arguments)
+{
+    let Ok(mut guard) = slot.lock() else {
         return;
     };
-    if let Some(file) = guard.as_mut()
+    if let Some(OpenLog { file, .. }) = guard.as_mut()
     {
         // Human-readable UTC timestamp, matching how times are shown in the UI,
         // rather than a raw unix-seconds integer.
@@ -251,5 +276,34 @@ mod tests
 
         fs::remove_dir_all(&dir)
             .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn the_log_follows_the_game_folder_the_process_works_in()
+    {
+        // The window switches between game folders in one process. The log
+        // was opened once, under the first, so every later game's diagnostics
+        // went into that game's log and its own stayed empty.
+        let dir = env::temp_dir().join(format!(
+            "sa-mod-manager-log-switch-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let first = dir.join("First").join("sa-mod-manager.log");
+        let second = dir.join("Second").join("sa-mod-manager.log");
+        let slot = Mutex::new(None);
+
+        open_log_file_in(&slot, &first);
+        write_log_message_to(&slot, Level::Info, format_args!("about the first game"));
+        open_log_file_in(&slot, &second);
+        write_log_message_to(&slot, Level::Info, format_args!("about the second game"));
+        drop(slot);
+
+        let first_text = fs::read_to_string(&first).fixture("read the first log");
+        let second_text = fs::read_to_string(&second).unwrap_or_default();
+        assert!(first_text.contains("about the first game"), "{first_text}");
+        assert!(!first_text.contains("about the second game"), "{first_text}");
+        assert!(second_text.contains("about the second game"), "{second_text:?}");
+        fs::remove_dir_all(&dir).fixture("remove fixture");
     }
 }
