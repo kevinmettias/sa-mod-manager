@@ -35,7 +35,7 @@ pub(crate) fn profile_patch_key(
     target: &str,
 ) -> String
 {
-    let target = normalize_path(target);
+    let target = crate::reporting::normalize_game_file_path(target);
     return patches
         .keys()
         .find(|key| same_game_path(key, &target))
@@ -78,7 +78,7 @@ pub(crate) struct AddProfilePatch<'a>
 /// a profile cannot be saved with a patch the run would reject.
 pub(crate) fn add_profile_patch(request: AddProfilePatch<'_>) -> Result<(), AppError>
 {
-    let target = normalize_path(request.target);
+    let target = crate::reporting::normalize_game_file_path(request.target);
     if target.is_empty()
     {
         return Err(AppError::Usage("patch target must not be empty".to_string()));
@@ -177,7 +177,7 @@ pub(crate) fn preview_profile_patch(
     target: &str,
 ) -> Result<PatchPreview, AppError>
 {
-    let target = normalize_path(target);
+    let target = crate::reporting::normalize_game_file_path(target);
     if target.is_empty()
     {
         return Err(AppError::Usage("patch target must not be empty".to_string()));

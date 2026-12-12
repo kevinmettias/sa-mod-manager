@@ -59,7 +59,19 @@ pub(crate) fn absolute_path(path: std::path::PathBuf) -> std::path::PathBuf
 /// and `data/settings.ini` are the same file.
 pub(crate) fn same_game_path(left: &str, right: &str) -> bool
 {
-    return normalize_path(left).eq_ignore_ascii_case(&normalize_path(right));
+    return normalize_game_file_path(left).eq_ignore_ascii_case(&normalize_game_file_path(right));
+}
+
+/// A path to a file in the game folder in one spelling: forward slashes and no
+/// empty or `.` segments, so `./data/x.ini`, `data//x.ini` and `data\x.ini` all
+/// read `data/x.ini`. Case is kept; [`same_game_path`] ignores it.
+pub(crate) fn normalize_game_file_path(path: &str) -> String
+{
+    return path
+        .split(['/', '\\'])
+        .filter(|segment| !segment.is_empty() && *segment != ".")
+        .collect::<Vec<_>>()
+        .join("/");
 }
 
 pub(crate) fn file_name(path: &str) -> &str

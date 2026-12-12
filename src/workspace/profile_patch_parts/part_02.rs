@@ -277,6 +277,44 @@ armor=100
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    #[test]
+    fn a_target_typed_from_the_game_folder_is_the_same_file()
+    {
+        // `./data/settings.ini` names the file `data/settings.ini` does, and a
+        // run patches it as one. The profile kept it as a second target, so
+        // its edits ran first (`.` sorts before letters) whatever order they
+        // were added in, and preview and clear under one spelling missed the
+        // edits filed under the other.
+        let root = fixture("dot-prefix");
+        fs::create_dir_all(root.join("data")).fixture("create data dir");
+        fs::write(root.join("data").join("settings.ini"), "max=100\n").fixture("write target");
+        for (target, match_text, line) in [
+            ("data/settings.ini", "max=100", "max=200"),
+            ("./data/settings.ini", "max=200", "max=300"),
+        ]
+        {
+            add_profile_patch(AddProfilePatch {
+                game_root: &root,
+                profile_name: "stress",
+                target,
+                operation: "replace-line",
+                match_text: Some(match_text),
+                line: Some(line),
+                key: None,
+                value: None,
+                section: None,
+            })
+            .fixture("add patch");
+        }
+
+        let listed = list_profile_patches(&root, "stress").fixture("list");
+        assert_eq!(listed.keys().collect::<Vec<_>>(), vec!["data/settings.ini"], "one target for one file");
+        let preview = preview_profile_patch(&root, "stress", "./data/settings.ini").fixture("preview");
+        assert_eq!((preview.operations, preview.applied), (SAMPLE_PATCH_COUNT, SAMPLE_PATCH_COUNT));
+        assert!(preview.added.iter().any(|line| line.text == "max=300"), "{:?}", preview.added);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
     fn fixture(name: &str) -> PathBuf
     {
         let root = env::temp_dir().join(format!(
