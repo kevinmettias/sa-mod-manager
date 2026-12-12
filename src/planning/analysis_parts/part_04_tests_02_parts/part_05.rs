@@ -50,3 +50,41 @@
         );
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_loader_folder_beside_an_option_is_planned_like_without_one()
+    {
+        // A package holding an option folder is split into its parts around
+        // the option. A literal `modloader/` folder among them took the
+        // place of a named mod folder (`modloader/<name>`), and working out
+        // its destination indexed past the end of its path: the import
+        // panicked.
+        for wrapper in ["", "Wrapper/"]
+        {
+            let root = test_root("loader_folder_beside_option");
+            fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+            let package = root.join("pack.zip");
+            let files = [
+                format!("{wrapper}modloader/MyMod/z.dff"),
+                format!("{wrapper}data/handling.cfg"),
+                format!("{wrapper}Optional/CLEO/b.cs"),
+            ];
+            let entries: Vec<(&str, &str)> = files.iter().map(|file| (file.as_str(), "content")).collect();
+            write_zip_package(&package, &entries);
+            let report = analyze_package(&package, &root).fixture("analyze");
+
+            let plan = plan_without_includes(&report, &root);
+
+            let loader = plan
+                .operations
+                .iter()
+                .find(|operation| normalize_path(&operation.source_root).ends_with("modloader/MyMod"))
+                .unwrap_or_else(|| panic!("the named mod folder is its own root: {:#?}", describe(&plan)));
+            assert!(
+                loader.target_root.ends_with(Path::new("modloader").join("100_pack")),
+                "it installs into the package's loader folder, as without an option: {}",
+                loader.target_root.display()
+            );
+            remove_directory_if_exists(&root).fixture("remove fixture");
+        }
+    }

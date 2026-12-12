@@ -314,7 +314,12 @@ fn decomposed_destination(
         };
         return DecomposedDestination { kind: fallback_kind, target };
     };
-    let rest = parts[index + LOADER_EXTRA_PARTS..].join("/");
+    // Past the loader folder and the mod folder it names; a child that stops
+    // short of them has nothing below.
+    let rest = parts
+        .get(index + LOADER_EXTRA_PARTS..)
+        .map(|rest| rest.join("/"))
+        .unwrap_or_default();
     let loader = target_root_for(
         &TargetKind::ModLoader,
         &context.options.game_root,
@@ -327,6 +332,25 @@ fn decomposed_destination(
     };
     let kind = honest_target_kind(TargetKind::ModLoader, &target, &context.options.game_root);
     return DecomposedDestination { kind, target };
+}
+
+/// The entries directly inside a literal `modloader/` folder of the package.
+fn loader_folder_children(report: &PackageReport, folder: &str) -> Vec<String>
+{
+    let prefix = format!("{}/", folder.to_ascii_lowercase());
+    let depth = folder.split('/').count();
+    let mut children: BTreeMap<String, String> = BTreeMap::new();
+    for entry in &report.entries
+    {
+        let path = normalize_path(&entry.path);
+        if !path.to_ascii_lowercase().starts_with(&prefix)
+        {
+            continue;
+        }
+        let child = path.split('/').take(depth + 1).collect::<Vec<_>>().join("/");
+        children.entry(child.to_ascii_lowercase()).or_insert(child);
+    }
+    return children.into_values().collect();
 }
 
 /// Whether a source is the package itself (`.`), which holds every path.
@@ -426,6 +450,14 @@ fn decomposed_option_sources(
         {
             let decomposed_option_sources_value = decomposed_option_sources(report, &child, includes, option_groups);
             roots.extend(decomposed_option_sources_value);
+            continue;
+        }
+        // A literal `modloader/` folder holds named mod folders, each planned
+        // as `modloader/<name>` is without an option: into the package's
+        // loader folder.
+        if is_dir && file_name(&lower) == "modloader"
+        {
+            roots.extend(loader_folder_children(report, &child));
             continue;
         }
         let listed_file = report
