@@ -117,9 +117,12 @@ pub(crate) fn rollback_update_batch(
     }
     // The per-mod versions restore sources/configs; the profile bundle restores
     // membership, order, options and any hand edits the batch may have changed.
-    if let Some(snapshot) = batch.snapshot.clone()
+    if let Some(recorded) = batch.snapshot.clone()
     {
-        if Path::new(&snapshot).is_file()
+        // Recorded by absolute path: once the game folder moved, the snapshot
+        // is at the same place in the state folder it moved along with.
+        let snapshot = crate::reporting::rehome_state_path(Path::new(&recorded), &state_directory(game_root));
+        if snapshot.is_file()
         {
             // A mod whose restore failed (or had nothing to restore) still runs
             // its new files; its config must keep describing them, so the
@@ -133,7 +136,7 @@ pub(crate) fn rollback_update_batch(
             match super::profile_bundle::import_profile_bundle_keeping(
                 game_root,
                 super::profile_bundle::ProfileBundleRequest {
-                    bundle_path: Path::new(&snapshot),
+                    bundle_path: &snapshot,
                     name_override: Some(&batch.profile),
                     force: true,
                     activate: false,
@@ -159,7 +162,7 @@ pub(crate) fn rollback_update_batch(
             incomplete = true;
             batch
                 .notes
-                .push(format!("profile snapshot {snapshot} is missing"));
+                .push(format!("profile snapshot {} is missing", snapshot.display()));
         }
     }
     let final_state = if incomplete
@@ -325,4 +328,5 @@ mod tests
     include!("sections/part_23.rs");
     include!("sections/part_24.rs");
     include!("sections/part_25.rs");
+    include!("sections/part_26.rs");
 }
