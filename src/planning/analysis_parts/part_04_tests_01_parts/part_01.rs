@@ -179,6 +179,34 @@ const SAMPLE_THREE: usize = 3;
     }
 
     #[test]
+    fn text_outside_ascii_before_needed_does_not_stop_a_readme_being_read()
+    {
+        // The negation check looks back a fixed number of bytes before
+        // "needed". A character outside ASCII straddling that point (accented
+        // text, Cyrillic, a symbol) made the slice cut through it, and reading
+        // the readme panicked: the package could not be analysed or imported.
+        const WINDOW_PADDING: std::ops::Range<usize> = 70..90;
+        for wide in ['\u{e9}', '\u{20ac}', '\u{1f600}']
+        {
+            for pad in WINDOW_PADDING
+            {
+                let line = format!("{wide}{}needed", "a".repeat(pad));
+                assert!(!super::has_negated_requirement(&line), "{line}");
+            }
+        }
+        // As an import reads it: a readme line in Cyrillic that needs a mod.
+        const CYRILLIC_LETTERS: usize = 45;
+        let root = test_root("requirement_wide_window");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("readme.zip");
+        let readme = format!("x {} needed\n", "\u{43c}".repeat(CYRILLIC_LETTERS));
+        write_zip_package(&package, &[("readme.txt", readme.as_str()), ("CLEO/script.cs", "x")]);
+        analyze_package(&package, &root).expect("the readme is read");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn readme_choices_that_contain_main_payload_are_not_options()
     {
         let candidates = vec![

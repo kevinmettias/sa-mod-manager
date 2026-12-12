@@ -267,7 +267,14 @@ fn has_negated_requirement(line: &str) -> bool
     let Some(needed_at) = line.find("needed") else {
         return false;
     };
-    let window_start = needed_at.saturating_sub(MATCH_WINDOW_BEFORE_CHARS);
+    // The window is counted in bytes; it starts at the first whole character
+    // inside it, or a character outside ASCII straddling its start would be
+    // cut through (and reading the readme would panic).
+    let mut window_start = needed_at.saturating_sub(MATCH_WINDOW_BEFORE_CHARS);
+    while !line.is_char_boundary(window_start)
+    {
+        window_start += 1;
+    }
     let window = &line[window_start..needed_at];
     let before_is_negated = window.contains(" no ")
         || window.ends_with("no ")
