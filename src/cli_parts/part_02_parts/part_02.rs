@@ -223,7 +223,7 @@ fn handle_rollback_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn handle_recover_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let game_root = optional_game_root_from_raw_arguments(arguments);
+    let game_root = optional_game_root_from_raw_arguments(arguments)?;
     match recover_interrupted_install(&game_root)?
     {
         Some(txid) => println!("recovered interrupted install {txid}: game folder restored"),
@@ -258,7 +258,7 @@ fn handle_recover_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn handle_init_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let game_root = optional_game_root_from_raw_arguments(arguments);
+    let game_root = optional_game_root_from_raw_arguments(arguments)?;
     return init_state(&game_root);
 }
 

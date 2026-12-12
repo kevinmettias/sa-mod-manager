@@ -131,13 +131,7 @@ fn normalize_game_flag_arguments(arguments: &mut [String]) -> Result<(), AppErro
         if arguments[index] == GAME_FLAG
         {
             let given = PathBuf::from(&arguments[index + 1]);
-            let root = crate::game::install_root_for(&given);
-            // A `--game` folder that does not exist is a typo, not a new game:
-            // a command made it, with a state folder and records no game reads.
-            if !root.is_dir()
-            {
-                return Err(AppError::Usage(format!("game folder not found: {}", root.display())));
-            }
+            let root = existing_game_root(&arguments[index + 1])?;
             if root != given
             {
                 arguments[index + 1] = root.display().to_string();
@@ -412,7 +406,7 @@ fn handle_ui_command(arguments: Vec<String>) -> Result<(), AppError>
         .into_iter()
         .filter(|argument| argument != STEAM_PROMPT_FLAG)
         .collect();
-    let game_root = optional_explicit_game_root_from_arguments(arguments);
+    let game_root = optional_explicit_game_root_from_arguments(arguments)?;
     if crate::ui::run_ui(game_root, opener)? == crate::ui::UiClosed::PlayActiveProfile
     {
         std::process::exit(STEAM_PROMPT_PLAY_EXIT_CODE);
@@ -423,14 +417,14 @@ fn handle_ui_command(arguments: Vec<String>) -> Result<(), AppError>
 /// Like [`optional_game_root_from_raw_arguments`], but returns `None` when the
 /// user gave no folder, so the UI can fall back to the last-used folder rather
 /// than always forcing the compiled default.
-fn optional_explicit_game_root_from_arguments(arguments: Vec<String>) -> Option<PathBuf>
+fn optional_explicit_game_root_from_arguments(arguments: Vec<String>) -> Result<Option<PathBuf>, AppError>
 {
     let mut cursor = CliArguments::new(arguments);
     return match cursor.next_optional()
     {
-        Some(flag) if flag == GAME_FLAG => cursor.next_optional().map(PathBuf::from),
-        Some(path) => Some(crate::game::install_root_for(Path::new(&path))),
-        None => None,
+        Some(flag) if flag == GAME_FLAG => Ok(cursor.next_optional().map(PathBuf::from)),
+        Some(path) => existing_game_root(&path).map(Some),
+        None => Ok(None),
     };
 }
 
@@ -478,4 +472,17 @@ fn handle_dry_install_command(arguments: Vec<String>) -> Result<(), AppError>
         println!("manifest written under {}", state_path.display());
     }
     return Ok(());
+}
+
+/// A game folder the user typed, resolved to the install's own root. One that
+/// does not exist is a typo, not a new game: a command made it, with a state
+/// folder and records no game reads.
+fn existing_game_root(typed: &str) -> Result<PathBuf, AppError>
+{
+    let root = crate::game::install_root_for(Path::new(typed));
+    if !root.is_dir()
+    {
+        return Err(AppError::Usage(format!("game folder not found: {}", root.display())));
+    }
+    return Ok(root);
 }

@@ -22,7 +22,7 @@ fn handle_config_init_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn handle_profiles_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let game_root = optional_game_root_from_raw_arguments(arguments);
+    let game_root = optional_game_root_from_raw_arguments(arguments)?;
     return list_profiles(&game_root);
 }
 
@@ -30,11 +30,11 @@ fn handle_profile_new_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);
     let name = cursor.required("profile name")?;
-    let game_root = optional_game_root_from_cli_arguments(cursor);
+    let game_root = optional_game_root_from_cli_arguments(cursor)?;
     return create_profile(&game_root, &safe_profile_name_warned(&name));
 }
 
-fn optional_game_root_from_cli_arguments(cursor: CliArguments) -> PathBuf
+fn optional_game_root_from_cli_arguments(cursor: CliArguments) -> Result<PathBuf, AppError>
 {
     let remaining_arguments = cursor.remaining();
     return optional_game_root_from_raw_arguments(remaining_arguments);
@@ -71,13 +71,13 @@ fn handle_game_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         return handle_game_version_command(iter.collect());
     }
-    let game_root = optional_game_root_from_raw_arguments(iter.collect());
+    let game_root = optional_game_root_from_raw_arguments(iter.collect())?;
     return inspect_game(&game_root);
 }
 
 fn handle_logs_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let game_root = optional_game_root_from_raw_arguments(arguments);
+    let game_root = optional_game_root_from_raw_arguments(arguments)?;
     let log_path = state_directory(&game_root)
         .join("logs")
         .join("sa-mod-manager.log");
@@ -385,19 +385,19 @@ fn game_root_from_cli_arguments(cursor: CliArguments) -> Result<PathBuf, AppErro
 }
 
 /// The game folder a command takes with or without `--game`. A `--game` value
-/// was already resolved to the install's own root on the way in; a folder
-/// given bare is resolved here the same way.
-fn optional_game_root_from_raw_arguments(arguments: Vec<String>) -> PathBuf
+/// was already resolved and checked on the way in; a folder given bare is
+/// resolved and checked here the same way.
+fn optional_game_root_from_raw_arguments(arguments: Vec<String>) -> Result<PathBuf, AppError>
 {
     let mut cursor = CliArguments::new(arguments);
     return match cursor.next_optional()
     {
-        Some(flag) if flag == GAME_FLAG => cursor
+        Some(flag) if flag == GAME_FLAG => Ok(cursor
             .next_optional()
             .map(PathBuf::from)
-            .unwrap_or_else(default_game_root_path),
-        Some(path) => crate::game::install_root_for(Path::new(&path)),
-        None => default_game_root_path(),
+            .unwrap_or_else(default_game_root_path)),
+        Some(path) => existing_game_root(&path),
+        None => Ok(default_game_root_path()),
     };
 }
 
