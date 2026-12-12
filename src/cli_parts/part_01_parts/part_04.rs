@@ -192,7 +192,7 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
     if plan.files.review_blocked > 0
     {
         println!(
-            "not copied: {} file(s) from package(s) awaiting review; approve them or the run skips them",
+            "not copied: {} file(s) from package(s) awaiting review; a run refuses this profile until they are approved (`--force` runs it without them)",
             plan.files.review_blocked
         );
     }
