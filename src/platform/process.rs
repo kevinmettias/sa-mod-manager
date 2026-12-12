@@ -104,6 +104,7 @@ impl Tool
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use std::io::Read;
 
@@ -114,7 +115,7 @@ mod tests
         let tool = Tool::new("cmd.exe").arg("/C").arg("echo hello");
         #[cfg(not(windows))]
         let tool = Tool::new("sh").arg("-c").arg("printf hello");
-        let output = tool.output().expect("run the fixture command");
+        let output = tool.output().fixture("run the fixture command");
         assert!(output.status.success());
         assert_eq!(String::from_utf8_lossy(&output.stdout).trim_end(), "hello");
     }
@@ -126,15 +127,15 @@ mod tests
         let tool = Tool::new("cmd.exe").arg("/C").arg("echo streamed");
         #[cfg(not(windows))]
         let tool = Tool::new("sh").arg("-c").arg("printf streamed");
-        let mut child = tool.spawn().expect("spawn");
+        let mut child = tool.spawn().fixture("spawn");
         let mut text = String::new();
         child
             .stdout
             .take()
-            .expect("piped stdout")
+            .fixture("piped stdout")
             .read_to_string(&mut text)
-            .expect("read stdout");
-        let output = child.wait_with_output().expect("wait");
+            .fixture("read stdout");
+        let output = child.wait_with_output().fixture("wait");
         assert!(output.status.success());
         assert_eq!(text.trim_end(), "streamed");
 

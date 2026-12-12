@@ -231,6 +231,7 @@ fn captured_diff(
 #[cfg(test)]
 mod tests
 {
+    use super::*;
     use crate::prelude::FixtureValue;
     include!("sections/part_01.rs");
     include!("sections/part_02.rs");

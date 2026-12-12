@@ -25,7 +25,7 @@ fn handle_trash_command(arguments: Vec<String>) -> Result<(), AppError>
                 days = Some(
                     value
                         .parse::<u64>()
-                        .map_err(|_| usage_error("--days requires a number"))?,
+                        .map_err(|err| usage_error(&format!("--days requires a number: {err}")))?,
                 );
             }
             GAME_FLAG => {

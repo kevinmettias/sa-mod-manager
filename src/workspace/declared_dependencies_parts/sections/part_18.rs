@@ -11,18 +11,18 @@
         write_profile_row(&root, "app", ProfileRowState::Enabled);
         write_profile_row(&root, "zeta", ProfileRowState::Disabled);
         write_profile_row(&root, "alpha", ProfileRowState::Disabled);
-        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let requirements = collect_declared_requirements(&root, "test").fixture("collect");
         let requirement = requirements
             .iter()
             .find(|requirement| requirement.dependency == "librarymod")
-            .expect("requirement");
+            .fixture("requirement");
         assert_eq!(requirement.provider.as_deref(), Some("alpha"));
         assert_eq!(requirement.status, DECLARED_STATUS_AVAILABLE);
 
-        let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");
+        let report = satisfy_declared_dependencies(&root, "test").fixture("satisfy");
         assert_eq!(report.enabled.len(), 1);
         assert_eq!(report.enabled[0].provider, "alpha");
-        let profile = load_profile_for_edit(&root, "test").expect("read profile");
+        let profile = load_profile_for_edit(&root, "test").fixture("read profile");
         assert!(profile
             .mods
             .iter()

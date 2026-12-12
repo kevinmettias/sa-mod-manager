@@ -10,7 +10,7 @@ mod tests
     {
         let root = fixture("register");
         let executable = root.join("emulator.exe");
-        fs::write(&executable, b"exe").expect("write executable");
+        fs::write(&executable, b"exe").fixture("write executable");
         let profile = register_emulator(
             &root,
             EmulatorProfile {
@@ -21,7 +21,7 @@ mod tests
                 notes: Vec::new(),
             },
         )
-        .expect("register");
+        .fixture("register");
         assert!(profile.passes_state());
         let profiles = read_emulator_profiles(&state_directory(&root));
         assert_eq!(profiles.len(), 1);
@@ -36,7 +36,7 @@ mod tests
         )
         .expect_err("missing executable is refused");
         assert!(error.to_string().contains("does not exist"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -46,12 +46,12 @@ mod tests
         // emulator wrote just that one over every registered emulator.
         let root = fixture("register-unreadable");
         let executable = root.join("emulator.exe");
-        fs::write(&executable, b"exe").expect("write executable");
+        fs::write(&executable, b"exe").fixture("write executable");
         let state = state_directory(&root);
-        fs::create_dir_all(&state).expect("create state");
+        fs::create_dir_all(&state).fixture("create state");
         let path = emulator_store_path(&state);
         let damaged = "{\"version\":1,\"profiles\":[{\"id\":\"keep\",\"core_id\":\"pcsx2\"},]}";
-        fs::write(&path, damaged).expect("write damaged store");
+        fs::write(&path, damaged).fixture("write damaged store");
 
         let registered = register_emulator(
             &root,
@@ -64,8 +64,8 @@ mod tests
         );
 
         assert!(registered.is_err(), "the registration is refused, not written over the store");
-        assert_eq!(fs::read_to_string(&path).expect("read store"), damaged);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        assert_eq!(fs::read_to_string(&path).fixture("read store"), damaged);
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -73,7 +73,7 @@ mod tests
     {
         let root = fixture("launch");
         let executable = root.join("emulator.exe");
-        fs::write(&executable, b"exe").expect("write executable");
+        fs::write(&executable, b"exe").fixture("write executable");
         register_emulator(
             &root,
             EmulatorProfile {
@@ -84,23 +84,23 @@ mod tests
                 notes: Vec::new(),
             },
         )
-        .expect("register");
+        .fixture("register");
         let state = root.join("slot.p2s");
-        let file = fs::File::create(&state).expect("create state");
+        let file = fs::File::create(&state).fixture("create state");
         let mut zip = zip::ZipWriter::new(file);
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file("PCSX2 Savestate Version.id", options)
-            .expect("marker");
-        zip.write_all(b"2.0").expect("marker body");
-        zip.start_file("eeMemory.bin", options).expect("memory");
-        zip.write_all(b"memory").expect("memory body");
-        zip.finish().expect("finish state");
-        let report = launch_emulator_state(&root, &state, None, DryRun::Check).expect("dry run");
+            .fixture("marker");
+        zip.write_all(b"2.0").fixture("marker body");
+        zip.start_file("eeMemory.bin", options).fixture("memory");
+        zip.write_all(b"memory").fixture("memory body");
+        zip.finish().fixture("finish state");
+        let report = launch_emulator_state(&root, &state, None, DryRun::Check).fixture("dry run");
         assert!(report.state_loaded);
         assert_eq!(report.arguments[0], "-state");
         assert_eq!(report.arguments[1], state.display().to_string());
         assert_eq!(report.pid, None);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -111,7 +111,7 @@ mod tests
 
         let root = fixture("spawn");
         let executable = env::var_os("ComSpec")
-            .expect("the command interpreter is present")
+            .fixture("the command interpreter is present")
             .to_string_lossy()
             .to_string();
         let marker = root.join("launched.txt");
@@ -128,19 +128,19 @@ mod tests
                 notes: Vec::new(),
             },
         )
-        .expect("register");
+        .fixture("register");
         let state = root.join("slot.p2s");
-        let file = fs::File::create(&state).expect("create state");
+        let file = fs::File::create(&state).fixture("create state");
         let mut zip = zip::ZipWriter::new(file);
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file("PCSX2 Savestate Version.id", options)
-            .expect("marker");
-        zip.write_all(b"2.0").expect("marker body");
-        zip.start_file("eeMemory.bin", options).expect("memory");
-        zip.write_all(b"memory").expect("memory body");
-        zip.finish().expect("finish state");
+            .fixture("marker");
+        zip.write_all(b"2.0").fixture("marker body");
+        zip.start_file("eeMemory.bin", options).fixture("memory");
+        zip.write_all(b"memory").fixture("memory body");
+        zip.finish().fixture("finish state");
 
-        let report = launch_emulator_state(&root, &state, None, DryRun::Apply).expect("spawn the emulator");
+        let report = launch_emulator_state(&root, &state, None, DryRun::Apply).fixture("spawn the emulator");
 
         assert!(!report.dry_run);
         assert!(report.pid.is_some(), "a spawned emulator has a process id");
@@ -149,9 +149,9 @@ mod tests
             !report.state_sha256.is_empty(),
             "the launch records the state identity"
         );
-        let session = PathBuf::from(report.session.expect("the launch record was written"));
+        let session = PathBuf::from(report.session.fixture("the launch record was written"));
         assert!(session.is_file(), "the emulator session record exists");
-        let session_text = fs::read_to_string(&session).expect("read the session record");
+        let session_text = fs::read_to_string(&session).fixture("read the session record");
         assert!(session_text.contains(&report.state_sha256));
         // `echo …>` creates the marker before it writes to it, so wait for
         // the content, not just the file: reading on first sight raced the
@@ -171,7 +171,7 @@ mod tests
             landed.to_ascii_lowercase().contains("slot.p2s"),
             "the process was started with the validated state: {landed}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -179,7 +179,7 @@ mod tests
     {
         let root = fixture("opaque");
         let executable = root.join("emulator.exe");
-        fs::write(&executable, b"exe").expect("write executable");
+        fs::write(&executable, b"exe").fixture("write executable");
         register_emulator(
             &root,
             EmulatorProfile {
@@ -190,13 +190,13 @@ mod tests
                 notes: Vec::new(),
             },
         )
-        .expect("register");
+        .fixture("register");
         let state = root.join("slot.p2s");
-        fs::write(&state, b"not a pcsx2 zip").expect("write state");
+        fs::write(&state, b"not a pcsx2 zip").fixture("write state");
         let error = launch_emulator_state(&root, &state, None, DryRun::Check)
             .expect_err("opaque state is refused");
         assert!(error.to_string().contains("not a validated emulator state"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     fn fixture(name: &str) -> PathBuf
@@ -208,9 +208,9 @@ mod tests
         ));
         if root.exists()
         {
-            fs::remove_dir_all(&root).expect("remove old fixture");
+            fs::remove_dir_all(&root).fixture("remove old fixture");
         }
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         return root;
     }
 }

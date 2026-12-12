@@ -327,6 +327,7 @@ pub(crate) fn find_revision<'a>(
 
 fn unique_suffix() -> String
 {
+    // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
     let sequence = NEXT_REVISION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)

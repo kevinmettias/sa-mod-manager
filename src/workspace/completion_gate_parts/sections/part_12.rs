@@ -1,3 +1,4 @@
+use crate::prelude::FixtureValue;
 
     #[test]
     fn online_with_mods_is_attention_until_acknowledged()
@@ -7,8 +8,8 @@
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
-        fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+        fs::create_dir_all(&root).fixture("create fixture");
+        fs::write(root.join("GTA5.exe"), b"exe").fixture("write exe");
         let mut profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
@@ -20,21 +21,21 @@
             config: root.join("missing-mod.json"),
             root_overrides: BTreeMap::new(),
         });
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
         crate::prelude::set_profile_online_policy(
             &root,
             "p",
             crate::prelude::OnlinePolicy::Online,
         )
-        .expect("set online");
+        .fixture("set online");
         let mut items = Vec::new();
-        collect_online_item(&root, "p", &mut items).expect("collect");
+        collect_online_item(&root, "p", &mut items).fixture("collect");
         assert_eq!(items[0].status, GateStatus::Attention);
         assert!(items[0].detail.contains("not acknowledged"));
         crate::prelude::set_profile_online_risk_acknowledged(&root, "p", ProfileModActivation::Enabled)
-            .expect("acknowledge");
+            .fixture("acknowledge");
         let mut items = Vec::new();
-        collect_online_item(&root, "p", &mut items).expect("collect");
+        collect_online_item(&root, "p", &mut items).fixture("collect");
         assert_eq!(items[0].status, GateStatus::Ok);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

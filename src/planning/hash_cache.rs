@@ -201,32 +201,32 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let file = root.join("payload.bin");
         // Only a file whose mtime has settled is cached, so age the fixture.
         let age = |path: &Path| {
             fs::File::options()
                 .write(true)
                 .open(path)
-                .expect("open fixture")
+                .fixture("open fixture")
                 .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(SECONDS_PER_HOUR))
-                .expect("age fixture");
+                .fixture("age fixture");
         };
-        fs::write(&file, b"one").expect("write fixture");
+        fs::write(&file, b"one").fixture("write fixture");
         age(&file);
-        let first = cached_content_hash(&root, &file).expect("hash");
-        let second = cached_content_hash(&root, &file).expect("hash");
+        let first = cached_content_hash(&root, &file).fixture("hash");
+        let second = cached_content_hash(&root, &file).fixture("hash");
         assert_eq!(first, second);
 
         // A content change with a different size must invalidate the entry.
-        fs::write(&file, b"changed").expect("rewrite fixture");
+        fs::write(&file, b"changed").fixture("rewrite fixture");
         age(&file);
-        let third = cached_content_hash(&root, &file).expect("hash");
+        let third = cached_content_hash(&root, &file).fixture("hash");
         assert_ne!(first, third);
 
-        flush_hash_cache(&root).expect("flush");
+        flush_hash_cache(&root).fixture("flush");
         assert!(cache_path(&root).is_file());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -241,23 +241,23 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let file = root.join("settings.ini");
-        fs::write(&file, b"AAAA").expect("write fixture");
-        let first = cached_content_hash(&root, &file).expect("hash");
-        let tick = fs::metadata(&file).expect("stat").modified().expect("mtime");
+        fs::write(&file, b"AAAA").fixture("write fixture");
+        let first = cached_content_hash(&root, &file).fixture("hash");
+        let tick = fs::metadata(&file).fixture("stat").modified().fixture("mtime");
 
-        fs::write(&file, b"BBBB").expect("rewrite fixture");
+        fs::write(&file, b"BBBB").fixture("rewrite fixture");
         fs::File::options()
             .write(true)
             .open(&file)
-            .expect("open fixture")
+            .fixture("open fixture")
             .set_modified(tick)
-            .expect("keep the same timestamp tick");
+            .fixture("keep the same timestamp tick");
 
-        let second = cached_content_hash(&root, &file).expect("hash");
+        let second = cached_content_hash(&root, &file).fixture("hash");
         assert_ne!(first, second, "the rewritten bytes are hashed, not the cached ones");
-        assert_eq!(second, sha256_file(&file).expect("hash directly"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        assert_eq!(second, sha256_file(&file).fixture("hash directly"));
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

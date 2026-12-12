@@ -7,9 +7,9 @@
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let batch = crate::workspace::trash::trash_root(&root).join("interrupted");
-        fs::create_dir_all(&batch).expect("create fixture");
+        fs::create_dir_all(&batch).fixture("create fixture");
         let manifest = serde_json::json!({
             "version": 1,
             "created_unix": unix_now(),
@@ -22,15 +22,15 @@
         });
         fs::write(
             batch.join("manifest.json"),
-            serde_json::to_string_pretty(&manifest).expect("serialize"),
+            serde_json::to_string_pretty(&manifest).fixture("serialize"),
         )
-        .expect("write manifest");
+        .fixture("write manifest");
         let mut findings = Vec::new();
         collect_trash_findings(&root, &mut findings);
         let finding = findings
             .iter()
             .find(|finding| finding.id == "trash-batch-incomplete")
-            .expect("interrupted trash batch is reported");
+            .fixture("interrupted trash batch is reported");
         assert!(
             finding
                 .suggested_fix

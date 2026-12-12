@@ -7,15 +7,15 @@
         // folders, which carry no snapshot manifest.
         let SnapshotFixture { root, saves: _saves, policy } = snapshot_fixture("foreign", 1);
         let own = policy.backup_dir.join("my-manual-backups");
-        fs::create_dir_all(&own).expect("create user folder");
-        fs::write(own.join("GTASAsf1.b"), b"hand copied").expect("write user file");
+        fs::create_dir_all(&own).fixture("create user folder");
+        fs::write(own.join("GTASAsf1.b"), b"hand copied").fixture("write user file");
 
-        snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
-        snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
+        snapshot_saves(&root, "p", &policy, "test").fixture("snapshot").fixture("a snapshot");
+        snapshot_saves(&root, "p", &policy, "test").fixture("snapshot").fixture("a snapshot");
 
         assert_eq!(
-            fs::read(own.join("GTASAsf1.b")).expect("the user's folder survives pruning"),
+            fs::read(own.join("GTASAsf1.b")).fixture("the user's folder survives pruning"),
             b"hand copied"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

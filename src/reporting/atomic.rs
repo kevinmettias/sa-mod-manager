@@ -51,13 +51,13 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let path = root.join("enbseries.ini");
         // 0xE7 is "ç" in Windows-1252 and invalid on its own as UTF-8.
         let bytes = [b'[', b'a', b']', b'\r', b'\n', b'k', b'=', SAMPLE_NON_ASCII];
-        write_bytes_atomic(&path, &bytes).expect("write bytes");
-        assert_eq!(fs::read(&path).expect("read back"), bytes);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        write_bytes_atomic(&path, &bytes).fixture("write bytes");
+        assert_eq!(fs::read(&path).fixture("read back"), bytes);
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -68,29 +68,29 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let destination = root.join("save.sav");
-        fs::write(&destination, b"live").expect("write fixture");
+        fs::write(&destination, b"live").fixture("write fixture");
         let error = copy_file_atomic(&root.join("missing.sav"), &destination)
             .expect_err("a missing source fails");
         assert!(error.to_string().contains("copy"), "{error}");
         assert_eq!(
-            fs::read(&destination).expect("read destination"),
+            fs::read(&destination).fixture("read destination"),
             b"live",
             "the live file is untouched"
         );
         let leftovers: Vec<_> = fs::read_dir(&root)
-            .expect("read dir")
+            .fixture("read dir")
             .filter_map(|entry| entry.ok())
             .filter(|entry| entry.file_name().to_string_lossy().contains(".staging-"))
             .collect();
         assert!(leftovers.is_empty(), "no staging file should remain");
 
         let source = root.join("snapshot.sav");
-        fs::write(&source, b"snapshot").expect("write fixture");
-        copy_file_atomic(&source, &destination).expect("copy snapshot");
-        assert_eq!(fs::read(&destination).expect("read back"), b"snapshot");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::write(&source, b"snapshot").fixture("write fixture");
+        copy_file_atomic(&source, &destination).fixture("copy snapshot");
+        assert_eq!(fs::read(&destination).fixture("read back"), b"snapshot");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -101,17 +101,17 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let path = root.join("profile.json");
-        write_text_atomic(&path, "{\"a\":1}").expect("first write");
-        write_text_atomic(&path, "{\"a\":2}").expect("replacement write");
-        assert_eq!(fs::read_to_string(&path).expect("read back"), "{\"a\":2}");
+        write_text_atomic(&path, "{\"a\":1}").fixture("first write");
+        write_text_atomic(&path, "{\"a\":2}").fixture("replacement write");
+        assert_eq!(fs::read_to_string(&path).fixture("read back"), "{\"a\":2}");
         let leftovers: Vec<_> = fs::read_dir(&root)
-            .expect("read dir")
+            .fixture("read dir")
             .filter_map(|entry| entry.ok())
             .filter(|entry| entry.file_name().to_string_lossy().contains(".staging-"))
             .collect();
         assert!(leftovers.is_empty(), "no staging file should remain");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

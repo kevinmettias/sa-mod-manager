@@ -213,11 +213,11 @@ mod tests
             unix_now()
         ));
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("create fixture");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("Pack");
-        fs::create_dir_all(package.join("modloader").join("pack")).expect("create fixture");
-        fs::write(package.join("modloader").join("pack").join("a.dff"), b"a").expect("write fixture");
+        fs::create_dir_all(package.join("modloader").join("pack")).fixture("create fixture");
+        fs::write(package.join("modloader").join("pack").join("a.dff"), b"a").fixture("write fixture");
         let options = CommandOptions {
             game_root: game_root.clone(),
             profile: "default".to_string(),
@@ -225,21 +225,21 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        let report = crate::planning::analyze_package(&package, &game_root).expect("analyze");
+        let report = crate::planning::analyze_package(&package, &game_root).fixture("analyze");
         let plan = crate::planning::build_install_plan(&report, &options);
 
-        let run = crate::planning::acquire_run_lock(&game_root).expect("a run is live");
+        let run = crate::planning::acquire_run_lock(&game_root).fixture("a run is live");
         let refused = apply_install_plan_with_overrides(&package, &plan, &[]);
         assert!(refused.is_err(), "the install waits for the run");
         assert!(!game_root.join("modloader").exists(), "nothing was installed");
         drop(run);
 
-        apply_install_plan_with_overrides(&package, &plan, &[]).expect("install once the run ends");
-        let installed = collect_files_recursive(&game_root.join("modloader")).expect("list modloader");
+        apply_install_plan_with_overrides(&package, &plan, &[]).fixture("install once the run ends");
+        let installed = collect_files_recursive(&game_root.join("modloader")).fixture("list modloader");
         assert!(
             installed.iter().any(|file| file.file_name().is_some_and(|name| name == "a.dff")),
             "the install proceeds once the run has ended: {installed:?}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

@@ -10,7 +10,7 @@
         write_profile_row(&root, "app", ProfileRowState::Enabled);
         write_profile_row(&root, "library", ProfileRowState::Disabled);
         write_profile_row(&root, "rival", ProfileRowState::Enabled);
-        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let requirements = collect_declared_requirements(&root, "test").fixture("collect");
         assert_eq!(
             status_of(&requirements, "librarymod"),
             DECLARED_STATUS_AVAILABLE
@@ -18,7 +18,7 @@
         let library = requirements
             .iter()
             .find(|requirement| requirement.dependency == "librarymod")
-            .expect("library requirement");
+            .fixture("library requirement");
         assert_eq!(library.provider.as_deref(), Some("library"));
         assert!(!library.provider_enabled);
         assert_eq!(
@@ -30,5 +30,5 @@
             status_of(&requirements, "rivalmod"),
             DECLARED_STATUS_CONFLICTING
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

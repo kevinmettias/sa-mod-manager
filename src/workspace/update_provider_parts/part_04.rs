@@ -40,14 +40,14 @@ mod tests
     #[test]
     fn parses_release_and_prefers_an_archive()
     {
-        let release = parse_github_release(&release()).expect("parse");
+        let release = parse_github_release(&release()).fixture("parse");
         assert_eq!(release.tag, "v1.2.3");
         assert_eq!(release.page_url.as_deref(), Some("https://github.com/owner/repo/releases/tag/v1.2.3"));
         assert_eq!(release.assets.len(), SAMPLE_ASSET_COUNT);
         assert_eq!(release.assets[1].sha256.as_deref(), Some("abc123"));
-        let asset = select_github_asset(&release, None).expect("asset");
+        let asset = select_github_asset(&release, None).fixture("asset");
         assert_eq!(asset.name, "mod-1.2.3.zip");
-        let selected = select_github_asset(&release, Some("source")).expect("pattern");
+        let selected = select_github_asset(&release, Some("source")).fixture("pattern");
         assert_eq!(selected.name, "source.tar.gz");
     }
 
@@ -86,7 +86,7 @@ mod tests
             ]
         }));
         assert_eq!(files.len(), SAMPLE_FILE_COUNT);
-        let main = select_nexus_main_file(&files).expect("main");
+        let main = select_nexus_main_file(&files).fixture("main");
         assert_eq!(main.name, "main.zip");
         assert_eq!(main.size, Some(SAMPLE_MAIN_SIZE_KB * BYTES_PER_KIB));
     }
@@ -101,9 +101,9 @@ mod tests
         assert!(provider_descriptor(" NEXUS ").is_some());
         assert!(provider_descriptor("nope").is_none());
         assert!(provider_descriptor("nexus")
-            .expect("nexus")
+            .fixture("nexus")
             .requires_credential);
-        assert!(provider_descriptor("page").expect("page").conditional_get);
+        assert!(provider_descriptor("page").fixture("page").conditional_get);
     }
 
     #[test]
@@ -128,7 +128,7 @@ mod tests
             "version": "2.1",
             "name": "A Mod"
         }))
-        .expect("mod");
+        .fixture("mod");
         assert_eq!(version, "2.1");
         assert_eq!(name.as_deref(), Some("A Mod"));
         let link = parse_nexus_download_link(&serde_json::json!([
@@ -202,7 +202,7 @@ mod tests
     {
         let html = "<h2>Version: 2.1.4</h2><p>needs GTA 1.0</p>";
         let (version, evidence) =
-            extract_page_version(html, Some("Version:")).expect("version");
+            extract_page_version(html, Some("Version:")).fixture("version");
         assert_eq!(version, "2.1.4");
         assert!(evidence.contains("2.1.4"));
         assert_eq!(
@@ -253,14 +253,14 @@ mod tests
             etag: Some("abc".to_string()),
             last_modified: None,
         };
-        write_page_cache(&root, url, Some("Version:"), &entry).expect("write cache");
+        write_page_cache(&root, url, Some("Version:"), &entry).fixture("write cache");
         assert!(
             read_page_cache(&root, url, Some("Other:")).is_none(),
             "a different pattern must not reuse the entry"
         );
-        let loaded = read_page_cache(&root, url, Some("Version:")).expect("read cache");
+        let loaded = read_page_cache(&root, url, Some("Version:")).fixture("read cache");
         assert_eq!(loaded.version, "1.2.3");
         assert_eq!(loaded.etag.as_deref(), Some("abc"));
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

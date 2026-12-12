@@ -7,7 +7,7 @@
         // ran the unpatched files.
         let root = fixture();
         let path = state_directory(&root).join("profiles").join("p.json");
-        let mut profile = read_profile_json(&path).expect("read profile");
+        let mut profile = read_profile_json(&path).fixture("read profile");
         profile.extra.insert(
             "patches".to_string(),
             serde_json::json!({
@@ -15,26 +15,26 @@
                 "data/mod.dat": [{"op": "replace-line", "match": "modded", "line": "patched mod"}],
             }),
         );
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
 
-        build_environment(&root, "p").expect("build");
+        build_environment(&root, "p").fixture("build");
 
         let environment = environment_root(&root, "p");
         assert_eq!(
-            fs::read_to_string(environment.join("data").join("base.dat")).expect("read base"),
+            fs::read_to_string(environment.join("data").join("base.dat")).fixture("read base"),
             "patched",
             "a patched base file"
         );
         assert_eq!(
-            fs::read_to_string(environment.join("data").join("mod.dat")).expect("read mod"),
+            fs::read_to_string(environment.join("data").join("mod.dat")).fixture("read mod"),
             "patched mod",
             "a patched mod file"
         );
         assert_eq!(
-            fs::read_to_string(root.join("data").join("base.dat")).expect("read game base"),
+            fs::read_to_string(root.join("data").join("base.dat")).fixture("read game base"),
             "base",
             "the game's own file is untouched"
         );
-        assert!(verify_environment_fast(&root, "p").expect("verify").ok, "the patched files verify");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        assert!(verify_environment_fast(&root, "p").fixture("verify").ok, "the patched files verify");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

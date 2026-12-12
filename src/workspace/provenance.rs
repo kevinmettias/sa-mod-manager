@@ -202,19 +202,19 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("m")).expect("mod dir");
+        fs::create_dir_all(state.join("mods").join("m")).fixture("mod dir");
         fs::write(
             state.join("mods").join("m").join("mod.json"),
             r#"{"version":1,"id":"m","package":"m.zip","enabled":true,"release_version":"1.2.3","update_source":{"kind":"manual","manual_latest_version":"1.2.3","confirmed":false},"update_policy":{"mode":"notify","include_dependencies":true,"allow_prerelease":false}}"#,
         )
-        .expect("config");
-        fs::create_dir_all(state.join("library").join("m")).expect("library");
+        .fixture("config");
+        fs::create_dir_all(state.join("library").join("m")).fixture("library");
         fs::write(
             state.join("library").join("m").join("import.json"),
             r#"{"version":1,"id":"m","package":"m.zip","file_count":2,"total_bytes":10,"source_tree_sha256":"sha256:tree","archive_sha256":"sha256:archive"}"#,
         )
-        .expect("import");
-        let report = collect_provenance_report(&root).expect("report");
+        .fixture("import");
+        let report = collect_provenance_report(&root).fixture("report");
         assert_eq!(report.mods.len(), 1);
         let item = &report.mods[0];
         assert_eq!(item.release_version.as_deref(), Some("1.2.3"));
@@ -226,6 +226,6 @@ mod tests
         let text = render_provenance_markdown(&report);
         assert!(text.contains("sha256:tree"), "{text}");
         assert!(text.contains("Update policy: notify"), "{text}");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

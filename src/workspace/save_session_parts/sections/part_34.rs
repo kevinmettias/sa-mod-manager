@@ -19,10 +19,10 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
+        .fixture("begin");
         let lock_path = root_lock_path(&root_lock_directory(&root), &live);
         assert!(lock_path.is_file(), "begin holds the root lock");
-        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
+        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).fixture("end");
         assert!(!lock_path.is_file(), "end releases the root lock");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

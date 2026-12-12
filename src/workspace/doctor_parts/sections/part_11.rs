@@ -10,7 +10,7 @@
         let sets = super::super::save_sets::save_sets_root(&root);
         let set = sets.join("main");
         fs::create_dir_all(set.join("revisions").join("rev1").join("roots").join("0"))
-            .expect("revision dir");
+            .fixture("revision dir");
         fs::write(
             set.join("revisions")
                 .join("rev1")
@@ -19,7 +19,7 @@
                 .join("GTASAsf2.b"),
             b"legacy",
         )
-        .expect("legacy copy");
+        .fixture("legacy copy");
         fs::write(
             set.join("index.json"),
             serde_json::json!({
@@ -45,7 +45,7 @@
             })
             .to_string(),
         )
-        .expect("index");
+        .fixture("index");
         let mut findings = Vec::new();
         collect_save_set_findings(&root, &mut findings);
         assert_eq!(findings.len(), 1);

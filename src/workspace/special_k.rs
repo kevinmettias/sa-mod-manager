@@ -382,6 +382,7 @@ pub(crate) fn render_special_k_logs(games: &[SpecialKGameLogs]) -> String
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use std::env;
 
@@ -401,16 +402,16 @@ mod tests
     fn blacklist_entries_match_escaped_paths_and_profiles_are_found()
     {
         let special_k = fixture_root("status");
-        fs::create_dir_all(special_k.join("Global")).expect("create fixture");
+        fs::create_dir_all(special_k.join("Global")).fixture("create fixture");
         fs::create_dir_all(special_k.join("Profiles").join("Probe Game"))
-            .expect("create profile");
+            .fixture("create profile");
         fs::write(
             special_k.join("Global").join("blacklist.ini"),
             "common\\\\Probe Game\n; comment\n\n",
         )
-        .expect("write blacklist");
+        .fixture("write blacklist");
         fs::write(special_k.join("Global").join("whitelist.ini"), "")
-            .expect("write whitelist");
+            .fixture("write whitelist");
 
         let game_root = special_k
             .join("Library")
@@ -418,49 +419,49 @@ mod tests
             .join("common")
             .join("Probe Game")
             .join("nested");
-        fs::create_dir_all(&game_root).expect("create game root");
+        fs::create_dir_all(&game_root).fixture("create game root");
         let instances = vec![SteamInstanceNames {
             instance_id: "probe".to_string(),
             root: game_root,
             manifest_name: Some("Probe Game".to_string()),
             common_folder: Some("Probe Game".to_string()),
         }];
-        let status = collect_special_k_status(&special_k, &instances).expect("status");
+        let status = collect_special_k_status(&special_k, &instances).fixture("status");
         assert_eq!(status.blacklist_entries, 1);
         assert_eq!(status.whitelist_entries, 0);
         let instance = &status.instances[0];
         assert_eq!(instance.profile.as_deref(), Some("Probe Game"));
         assert_eq!(instance.blacklist_matches, vec!["common\\\\Probe Game".to_string()]);
         assert!(special_k_status_line(instance).contains("BLACKLISTED"));
-        fs::remove_dir_all(&special_k).expect("remove fixture");
+        fs::remove_dir_all(&special_k).fixture("remove fixture");
     }
 
     #[test]
     fn an_unrelated_game_has_no_matches_or_profile()
     {
         let special_k = fixture_root("unrelated");
-        fs::create_dir_all(special_k.join("Global")).expect("create fixture");
+        fs::create_dir_all(special_k.join("Global")).fixture("create fixture");
         fs::create_dir_all(special_k.join("Profiles").join("Other Game"))
-            .expect("create profile");
+            .fixture("create profile");
         fs::write(
             special_k.join("Global").join("blacklist.ini"),
             "common\\\\Other Game\n",
         )
-        .expect("write blacklist");
+        .fixture("write blacklist");
         let game_root = special_k.join("Library").join("Probe Game");
-        fs::create_dir_all(&game_root).expect("create game root");
+        fs::create_dir_all(&game_root).fixture("create game root");
         let instances = vec![SteamInstanceNames {
             instance_id: "probe".to_string(),
             root: game_root,
             manifest_name: Some("Probe Game".to_string()),
             common_folder: Some("Probe Game".to_string()),
         }];
-        let status = collect_special_k_status(&special_k, &instances).expect("status");
+        let status = collect_special_k_status(&special_k, &instances).fixture("status");
         let instance = &status.instances[0];
         assert!(instance.blacklist_matches.is_empty());
         assert!(instance.profile.is_none());
         assert!(!special_k_status_line(instance).contains("BLACKLISTED"));
-        fs::remove_dir_all(&special_k).expect("remove fixture");
+        fs::remove_dir_all(&special_k).fixture("remove fixture");
     }
 
     #[test]
@@ -468,30 +469,30 @@ mod tests
     {
         let special_k = fixture_root("logs");
         fs::create_dir_all(special_k.join("Profiles").join("Probe Game").join("logs"))
-            .expect("create fixture");
+            .fixture("create fixture");
         fs::write(
             special_k.join("Profiles").join("Probe Game").join("logs").join("SpecialK.log"),
             "info\n",
         )
-        .expect("write log");
+        .fixture("write log");
         fs::write(
             special_k.join("Profiles").join("Probe Game").join("logs").join("crash.log"),
             "first line\n\nException caught\nGame crashed\n",
         )
-        .expect("write crash log");
+        .fixture("write crash log");
         let instances = vec![SteamInstanceNames {
             instance_id: "probe".to_string(),
             root: special_k.join("Library").join("Probe Game"),
             manifest_name: Some("Probe Game".to_string()),
             common_folder: Some("Probe Game".to_string()),
         }];
-        let games = collect_special_k_logs(&special_k, &instances).expect("logs");
+        let games = collect_special_k_logs(&special_k, &instances).fixture("logs");
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].files.len(), SAMPLE_FILE_COUNT);
         assert_eq!(
             games[0].crash_tail,
             vec!["first line".to_string(), "Exception caught".to_string(), "Game crashed".to_string()]
         );
-        fs::remove_dir_all(&special_k).expect("remove fixture");
+        fs::remove_dir_all(&special_k).fixture("remove fixture");
     }
 }

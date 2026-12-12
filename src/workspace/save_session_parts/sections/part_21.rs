@@ -21,16 +21,16 @@
                 allow_cloud: true,
             },
             |_session_id| -> Result<(), AppError> {
-                fs::write(live.join("GTASAsf1.b"), b"crash-progress").expect("write");
+                fs::write(live.join("GTASAsf1.b"), b"crash-progress").fixture("write");
                 Err(AppError::Tool("the game crashed".to_string()))
             },
         )
-        .expect("the session still finalizes");
+        .fixture("the session still finalizes");
         assert!(outcome.run.is_err());
-        let ended = outcome.ended.expect("ended");
+        let ended = outcome.ended.fixture("ended");
         assert!(ended.live_restored);
-        assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
-        let index = read_save_set_index(&root, "main").expect("index");
+        assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre");
+        let index = read_save_set_index(&root, "main").fixture("index");
         assert!(
             index.revisions.iter().any(|revision| {
                 revision.source == "session"
@@ -41,5 +41,5 @@
             }),
             "progress written before the crash is captured"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -24,7 +24,7 @@ fn handle_garbage_collection_command(arguments: Vec<String>) -> Result<(), AppEr
                     .ok_or_else(|| usage_error("--keep requires a count"))?;
                 options.keep = value
                     .parse::<usize>()
-                    .map_err(|_| usage_error("--keep requires a non-negative integer"))?;
+                    .map_err(|err| usage_error(&format!("--keep requires a non-negative integer: {err}")))?;
             }
             "--max-bytes" => {
                 let value = iter
@@ -39,7 +39,7 @@ fn handle_garbage_collection_command(arguments: Vec<String>) -> Result<(), AppEr
                 options.max_age_days = Some(
                     value
                         .parse::<u64>()
-                        .map_err(|_| usage_error("--max-age-days requires a number"))?,
+                        .map_err(|err| usage_error(&format!("--max-age-days requires a number: {err}")))?,
                 );
             }
             "--trash-retention-days" => {
@@ -48,7 +48,7 @@ fn handle_garbage_collection_command(arguments: Vec<String>) -> Result<(), AppEr
                     .ok_or_else(|| usage_error("--trash-retention-days requires a number"))?;
                 options.trash_retention_days = value
                     .parse::<u64>()
-                    .map_err(|_| usage_error("--trash-retention-days requires a number"))?;
+                    .map_err(|err| usage_error(&format!("--trash-retention-days requires a number: {err}")))?;
             }
             "--permanent" => options.trash = false,
             "--dry-run" => options.dry_run = true,
@@ -167,7 +167,7 @@ fn parse_size(value: &str) -> Result<u64, AppError>
     let parsed = number
         .trim()
         .parse::<f64>()
-        .map_err(|_| usage_error("--max-bytes requires a size such as 20gb"))?;
+        .map_err(|err| usage_error(&format!("--max-bytes requires a size such as 20gb: {err}")))?;
     if !parsed.is_finite() || parsed < 0.0
     {
         return Err(usage_error("--max-bytes requires a non-negative size"));

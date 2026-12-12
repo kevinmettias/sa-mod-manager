@@ -196,6 +196,7 @@ fn next_key(
         .unwrap_or("nohash");
     return loop
     {
+        // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
         let sequence = NEXT_VERSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let key = format!("{version}-{hash}-{}-{sequence}", unix_now());
         if !versions.join(&key).exists()

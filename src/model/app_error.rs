@@ -67,7 +67,6 @@ impl fmt::Display for AppError
 
 impl std::error::Error for AppError
 {
-    // rust-lifetime: allow: the standard Error trait requires source errors to be object-safe and static
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)>
     {
         return match self {

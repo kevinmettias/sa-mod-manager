@@ -125,23 +125,23 @@ mod tests
             unix_now()
         ));
         let ini = root.join("modloader").join("modloader.ini");
-        fs::create_dir_all(ini.parent().expect("parent")).expect("create fixture");
-        fs::create_dir_all(state_directory(&root).join("profiles")).expect("create fixture");
+        fs::create_dir_all(ini.parent().fixture("parent")).fixture("create fixture");
+        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
         fs::write(state_directory(&root).join("profiles").join("keep.json"), "{}")
-            .expect("write fixture");
+            .fixture("write fixture");
         fs::write(
             &ini,
             "[Folder.Config]\nProfile = SAMM_gone\n\n[Profiles.SAMM_keep.Priority]\nA = 1\n\n[Profiles.SAMM_gone.Priority]\nB = 2\n",
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let result = prune_stale_managed_profiles(&root).expect("prune");
-        let rendered = result.rendered.expect("changed");
+        let result = prune_stale_managed_profiles(&root).fixture("prune");
+        let rendered = result.rendered.fixture("changed");
         assert!(rendered.contains("Profiles.SAMM_keep.Priority"));
         assert!(!rendered.contains("SAMM_gone.Priority"));
         assert!(rendered.contains("Profile = Default"));
         assert!(result.reset_active_profile);
         assert_eq!(result.removed_profiles, vec!["SAMM_gone".to_string()]);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

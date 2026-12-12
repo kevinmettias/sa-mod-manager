@@ -13,21 +13,21 @@
             unix_now()
         ));
         let game = root.join("game");
-        fs::create_dir_all(state_directory(&game).join("profiles")).expect("create fixture");
-        fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(state_directory(&game).join("profiles")).fixture("create fixture");
+        fs::write(game.join("gta_sa.exe"), b"exe").fixture("write fixture");
         fs::write(
             state_directory(&game).join("profiles").join("default.json"),
             r#"{"version":1,"name":"default","mods":[]}"#,
         )
-        .expect("write profile");
+        .fixture("write profile");
         let taken = format!(
             "update-{}-{}",
             unix_now(),
             NEXT_PLAN.load(std::sync::atomic::Ordering::Relaxed)
         );
-        fs::create_dir_all(plans_root(&game)).expect("create plans");
+        fs::create_dir_all(plans_root(&game)).fixture("create plans");
         let plan_path_value = plan_path(&game, &taken);
-        fs::write(plan_path_value, "another process's plan").expect("write plan");
+        fs::write(plan_path_value, "another process's plan").fixture("write plan");
 
         let plan = build_update_plan(UpdatePlanRequest {
         game_root: &game,
@@ -35,13 +35,13 @@
         mod_id: None,
         include_dependencies: false,
         profile_only: false,
-    }).expect("plan");
+    }).fixture("plan");
 
         assert_ne!(plan.plan_id, taken, "a fresh id is chosen");
         assert_eq!(
-            fs::read_to_string(plan_path(&game, &taken)).expect("read"),
+            fs::read_to_string(plan_path(&game, &taken)).fixture("read"),
             "another process's plan",
             "the other plan is untouched"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

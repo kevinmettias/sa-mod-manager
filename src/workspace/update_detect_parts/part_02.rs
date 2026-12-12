@@ -14,14 +14,14 @@ mod tests
     fn classifies_nexus_and_github_urls()
     {
         let nexus = nexus_source("https://www.nexusmods.com/gtasanandreas/mods/11153?tab=files")
-            .expect("nexus");
+            .fixture("nexus");
         assert_eq!(nexus.kind, "nexus");
         assert_eq!(nexus.nexus_game.as_deref(), Some("gtasanandreas"));
         assert_eq!(nexus.nexus_mod_id, Some(SAMPLE_NEXUS_ID));
         assert!(!nexus.confirmed);
 
         let github = github_source("https://github.com/BurntSushi/ripgrep/releases/tag/14.1.1")
-            .expect("github");
+            .fixture("github");
         assert_eq!(github.kind, "github");
         assert_eq!(github.github_owner.as_deref(), Some("burntsushi"));
         assert_eq!(github.github_repo.as_deref(), Some("ripgrep"));
@@ -77,34 +77,34 @@ mod tests
             unique
         ));
         let source = root.join("library-source");
-        std::fs::create_dir_all(&source).expect("create source");
+        std::fs::create_dir_all(&source).fixture("create source");
         std::fs::write(
             source.join("readme.txt"),
             "Download the latest version from https://www.nexusmods.com/gtasanandreas/mods/2222\n",
         )
-        .expect("write readme");
+        .fixture("write readme");
         let mods = state_directory(&root).join("mods").join("m");
-        std::fs::create_dir_all(&mods).expect("create mod");
+        std::fs::create_dir_all(&mods).fixture("create mod");
         std::fs::write(
             mods.join("mod.json"),
             format!(
                 r#"{{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"source_root":{}}}"#,
-                serde_json::to_string(&source).expect("path")
+                serde_json::to_string(&source).fixture("path")
             ),
         )
-        .expect("write config");
+        .fixture("write config");
 
-        let report = detect_update_sources(&root, Some("m"), DryRun::Apply).expect("detect");
+        let report = detect_update_sources(&root, Some("m"), DryRun::Apply).fixture("detect");
         assert_eq!(report.candidates.len(), 1);
         assert_eq!(report.candidates[0].source.kind, "nexus");
         assert!(!report.candidates[0].source.confirmed);
         assert_eq!(report.written, vec!["m".to_string()]);
 
-        let stored = read_mod_config_json(&mods.join("mod.json")).expect("read");
-        let stored_source = stored.update_source.expect("stored source");
+        let stored = read_mod_config_json(&mods.join("mod.json")).fixture("read");
+        let stored_source = stored.update_source.fixture("stored source");
         assert_eq!(stored_source.kind, "nexus");
         assert!(!stored_source.confirmed);
         assert_eq!(stored_source.nexus_mod_id, Some(SAMPLE_STORED_ID));
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

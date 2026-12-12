@@ -175,6 +175,7 @@ fn display_option(value: &str) -> String
 #[cfg(test)]
 mod usage_coverage_tests
 {
+    use crate::prelude::FixtureValue;
     #[test]
     fn an_authorized_deployment_installs_the_plan_it_authorized()
     {
@@ -189,38 +190,38 @@ mod usage_coverage_tests
             crate::prelude::unix_now()
         ));
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("game");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("exe");
+        fs::create_dir_all(&game_root).fixture("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
         let package = root.join("package");
         for (folder, file) in [("modloader/demo", "demo.txd"), ("Optional HD/modloader/demo", "demo_hd.txd")]
         {
-            fs::create_dir_all(package.join(folder)).expect("package");
-            fs::write(package.join(folder).join(file), b"texture").expect("payload");
+            fs::create_dir_all(package.join(folder)).fixture("package");
+            fs::write(package.join(folder).join(file), b"texture").fixture("payload");
         }
         let config = crate::prelude::state_directory(&game_root)
             .join("mods")
             .join(crate::prelude::package_id(&package))
             .join("mod.json");
-        fs::create_dir_all(config.parent().expect("config dir")).expect("config dir");
+        fs::create_dir_all(config.parent().fixture("config dir")).fixture("config dir");
         fs::write(
             &config,
             r#"{"version":1,"id":"package","package":"x","included_options":["Optional HD"],"install_roots":[]}"#,
         )
-        .expect("the mod's stored option choice");
+        .fixture("the mod's stored option choice");
         let proposed = crate::workspace::propose_deploy_operation(
             &game_root,
             &package,
             crate::workspace::OptionSelection::DeclaredOnly,
         )
-        .expect("propose");
+        .fixture("propose");
         let digest = proposed
             .operation
             .proposal
             .as_ref()
-            .expect("proposal")
+            .fixture("proposal")
             .authorization_digest
             .clone();
-        crate::workspace::authorize_operation(&game_root, &proposed.operation.id, &digest).expect("authorize");
+        crate::workspace::authorize_operation(&game_root, &proposed.operation.id, &digest).fixture("authorize");
 
         super::handle_install_command(vec![
             package.display().to_string(),
@@ -230,14 +231,14 @@ mod usage_coverage_tests
             "--game".to_string(),
             game_root.display().to_string(),
         ])
-        .expect("install the authorized plan");
+        .fixture("install the authorized plan");
 
         let installed = crate::prelude::collect_files_recursive(&game_root.join("modloader")).unwrap_or_default();
         assert!(
             installed.iter().any(|file| file.file_name().is_some_and(|name| name == "demo_hd.txd")),
             "the authorized option is installed: {installed:?}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -247,7 +248,7 @@ mod usage_coverage_tests
         // stored as typed, matched no item, and the update was reported as
         // skipped-unverified with the archive the user supplied unused.
         let archives = super::parse_archives(&["SkyGFX=C:/downloads/SkyGFX-4.2.zip".to_string()])
-            .expect("parse");
+            .fixture("parse");
         assert_eq!(
             archives.get("skygfx"),
             Some(&std::path::PathBuf::from("C:/downloads/SkyGFX-4.2.zip"))
@@ -264,8 +265,8 @@ mod usage_coverage_tests
             unix_now()
         ));
         let inner = wrapper.join("GTAIV");
-        fs::create_dir_all(&inner).expect("create fixture");
-        fs::write(inner.join("GTAIV.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&inner).fixture("create fixture");
+        fs::write(inner.join("GTAIV.exe"), b"exe").fixture("write fixture");
         let mut arguments = vec![
             "deploy".to_string(),
             "--game".to_string(),
@@ -276,7 +277,7 @@ mod usage_coverage_tests
         super::normalize_game_flag_values(&mut arguments);
         assert_eq!(arguments[super::SECOND_ARGUMENT_INDEX], inner.display().to_string());
         assert_eq!(arguments[super::FOURTH_ARGUMENT_INDEX], r"D:\not-a-game", "a non-install is left as given");
-        fs::remove_dir_all(&wrapper).expect("remove fixture");
+        fs::remove_dir_all(&wrapper).fixture("remove fixture");
     }
 
     /// Every top-level command the dispatcher accepts must have a help line, so

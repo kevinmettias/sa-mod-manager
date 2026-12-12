@@ -14,19 +14,19 @@
         write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
         write_profile_row(&root, "app", ProfileRowState::Enabled);
         write_profile_row(&root, "library", ProfileRowState::Disabled);
-        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let requirements = collect_declared_requirements(&root, "test").fixture("collect");
         let mismatched = requirements
             .iter()
             .find(|requirement| requirement.dependency == "librarymod")
-            .expect("requirement");
+            .fixture("requirement");
         assert_eq!(mismatched.status, DECLARED_STATUS_VERSION_MISMATCH);
         assert!(!mismatched.provider_enabled);
 
-        let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");
+        let report = satisfy_declared_dependencies(&root, "test").fixture("satisfy");
         assert!(report.enabled.is_empty(), "enabling would not satisfy it");
         assert_eq!(report.refused.len(), 1);
         assert_eq!(report.refused[0].dependency, "librarymod");
-        let profile = load_profile_for_edit(&root, "test").expect("read profile");
+        let profile = load_profile_for_edit(&root, "test").fixture("read profile");
         assert!(profile
             .mods
             .iter()

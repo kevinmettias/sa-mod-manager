@@ -21,7 +21,7 @@ const SAMPLE_THREE_02: usize = 3;
         );
 
         let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         assert_eq!(report.package_metadata.len(), 1);
         let metadata = &report.package_metadata[0];
         assert_eq!(metadata.id.as_deref(), Some("examplemod"));
@@ -33,7 +33,7 @@ const SAMPLE_THREE_02: usize = 3;
                 .any(|dependency| dependency.id == "fabric-api" && dependency.kind == "requires")
         );
         remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -41,7 +41,7 @@ const SAMPLE_THREE_02: usize = 3;
     {
         let root = test_root("manual_payloads");
         fs::write(root.join("GTAIV.exe"), b"exe")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         let package = root.join("img.zip");
         write_zip_package(
             &package,
@@ -53,13 +53,13 @@ const SAMPLE_THREE_02: usize = 3;
         );
 
         let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
 
         assert_eq!(report.manual_payloads.len(), 1);
         assert_eq!(report.manual_payloads[0].path, "radar.img");
         assert_eq!(report.manual_payloads[0].tool, "OpenIV");
         remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -163,7 +163,7 @@ const SAMPLE_THREE_02: usize = 3;
         );
 
         let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         assert!(report.option_groups.contains(&"720p".to_string()));
         assert!(report.option_groups.contains(&"1080p".to_string()));
         assert!(
@@ -186,7 +186,7 @@ const SAMPLE_THREE_02: usize = 3;
             "a choice between variants must not install every variant"
         );
         remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -233,7 +233,7 @@ const SAMPLE_THREE_02: usize = 3;
     {
         let root = test_root("readme_install_options");
         fs::write(root.join("GTA5.exe"), b"exe")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         let package = root.join("lights.zip");
         write_zip_package(
             &package,
@@ -249,13 +249,13 @@ const SAMPLE_THREE_02: usize = 3;
             ],
         );
         let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         assert!(report.option_groups.iter().any(|option| option == "Set/HPS Lights"));
         assert!(report.option_groups.iter().any(|option| option == "Set/LED Lights"));
         assert!(!report.option_groups.iter().any(|option| option == "Other/Alpha"));
         assert!(!report.option_groups.iter().any(|option| option == "Other/Beta"));
         remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -274,7 +274,7 @@ const SAMPLE_THREE_02: usize = 3;
             ],
         );
 
-        let report = analyze_package(&package, &root).expect("the test fixture is created before this assertion reads it");
+        let report = analyze_package(&package, &root).fixture("the test fixture is created before this assertion reads it");
         let options = CommandOptions {
             game_root: root.clone(),
             profile: "default".to_string(),
@@ -289,7 +289,7 @@ const SAMPLE_THREE_02: usize = 3;
             .readme_instructions
             .iter()
             .find(|instruction| matches!(instruction.action, ReadmeAction::Copy))
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         assert_eq!(copy.source.as_deref(), Some("scripts"));
         assert_eq!(copy.target.as_deref(), Some("CLEO"));
         assert!(copy.normalized_text.contains("destination cleo folder"));
@@ -297,7 +297,7 @@ const SAMPLE_THREE_02: usize = 3;
         assert_eq!(plan.operations.len(), 1);
         assert_eq!(plan.operations[0].source_root, "scripts");
         assert_eq!(plan.operations[0].target_root, root.join("CLEO"));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -314,7 +314,7 @@ const SAMPLE_THREE_02: usize = 3;
             ],
         );
 
-        let report = analyze_package(&package, &root).expect("the test fixture is created before this assertion reads it");
+        let report = analyze_package(&package, &root).fixture("the test fixture is created before this assertion reads it");
         let options = CommandOptions {
             game_root: root.clone(),
             profile: "default".to_string(),
@@ -342,7 +342,7 @@ const SAMPLE_THREE_02: usize = 3;
                 .join(crate::settings::modloader_folder_name(&plan.package_id))
                 .join("gta3.img")
         );
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -354,11 +354,11 @@ const SAMPLE_THREE_02: usize = 3;
         // modloader/source/gta3.img, apart from its own ModLoader folder.
         let root = test_root("readme_gta3_library_copy");
         let package = root.join("source");
-        fs::create_dir_all(package.join("models")).expect("create fixture");
-        fs::write(package.join("README.txt"), "Copy the files into gta3.img.").expect("write fixture");
-        fs::write(package.join("models").join("infernus.dff"), b"model").expect("write fixture");
-        fs::write(package.join("models").join("infernus.txd"), b"texture").expect("write fixture");
-        let report = analyze_package(&package, &root).expect("analyze");
+        fs::create_dir_all(package.join("models")).fixture("create fixture");
+        fs::write(package.join("README.txt"), "Copy the files into gta3.img.").fixture("write fixture");
+        fs::write(package.join("models").join("infernus.dff"), b"model").fixture("write fixture");
+        fs::write(package.join("models").join("infernus.txd"), b"texture").fixture("write fixture");
+        let report = analyze_package(&package, &root).fixture("analyze");
         let options = CommandOptions {
             game_root: root.clone(),
             profile: "default".to_string(),
@@ -374,7 +374,7 @@ const SAMPLE_THREE_02: usize = 3;
             .join(crate::settings::modloader_folder_name("vehicle"));
         assert_eq!(plan.operations.len(), 1, "{:#?}", describe(&plan));
         assert_eq!(plan.operations[0].target_root, loader.join("gta3.img"));
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -383,11 +383,11 @@ const SAMPLE_THREE_02: usize = 3;
         let root = test_root("deep_nested_shape");
         let inner = root.join("inner.zip");
         write_zip_package(&inner, &[("CLEO/nested.cs", "script")]);
-        let inner_bytes = fs::read(&inner).expect("the test fixture is created before this assertion reads it");
+        let inner_bytes = fs::read(&inner).fixture("the test fixture is created before this assertion reads it");
         let outer = root.join("outer.zip");
         write_zip_package_bytes(&outer, &[("mods/inner.zip", &inner_bytes)]);
 
-        let shallow = analyze_package(&outer, &root).expect("the test fixture is created before this assertion reads it");
+        let shallow = analyze_package(&outer, &root).fixture("the test fixture is created before this assertion reads it");
         assert!(shallow.nested.is_empty());
 
         let deep = analyze_package_with_options(
@@ -397,13 +397,13 @@ const SAMPLE_THREE_02: usize = 3;
                 deep: true,
             },
         )
-        .expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
         assert_eq!(deep.nested.len(), 1);
         assert_eq!(deep.nested[0].path, "mods/inner.zip");
         assert_eq!(deep.nested[0].depth, 1);
         assert_eq!(deep.nested[0].shape, PackageShape::CleoPackage);
         assert_eq!(deep.nested[0].entry_count, 1);
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -412,16 +412,16 @@ const SAMPLE_THREE_02: usize = 3;
         let root = test_root("deep_depth_cap");
         let payload_zip = root.join("leaf.zip");
         write_zip_package(&payload_zip, &[("CLEO/leaf.cs", "script")]);
-        let mut payload = fs::read(&payload_zip).expect("the test fixture is created before this assertion reads it");
+        let mut payload = fs::read(&payload_zip).fixture("the test fixture is created before this assertion reads it");
         for level in 0..SAMPLE_LEVELS_02
         {
             let wrapper = root.join(format!("layer-{level}.zip"));
             let name = format!("layer-{level}.zip");
             write_zip_package_bytes(&wrapper, &[(name.as_str(), &payload)]);
-            payload = fs::read(&wrapper).expect("the test fixture is created before this assertion reads it");
+            payload = fs::read(&wrapper).fixture("the test fixture is created before this assertion reads it");
         }
         let outer = root.join("deepest.zip");
-        fs::write(&outer, &payload).expect("the test fixture is created before this assertion reads it");
+        fs::write(&outer, &payload).fixture("the test fixture is created before this assertion reads it");
 
         let report = analyze_package_with_options(
             &outer,
@@ -430,11 +430,11 @@ const SAMPLE_THREE_02: usize = 3;
                 deep: true,
             },
         )
-        .expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
         // Layers 1..=3 are inspected; the fourth is past the cap.
         assert_eq!(report.nested.len(), super::DEEP_INSPECT_MAX_DEPTH);
         assert!(report.nested.iter().all(|info| info.depth <= super::DEEP_INSPECT_MAX_DEPTH));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -443,16 +443,16 @@ const SAMPLE_THREE_02: usize = 3;
         let root = test_root("detected_options");
         let package = root.join("options");
         fs::create_dir_all(package.join("Optional").join("Extra"))
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::create_dir_all(package.join("data"))
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::write(package.join("Optional").join("Extra").join("x.txd"), "texture")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::write(package.join("data").join("handling.cfg"), "handling")
-            .expect("the test fixture is created before this assertion reads it");
-        let report = analyze_package(&package, &root).expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
+        let report = analyze_package(&package, &root).fixture("the test fixture is created before this assertion reads it");
         assert!(report.option_groups.iter().any(|option| option.to_ascii_lowercase().contains("optional")));
         let sources = detected_option_sources(&report);
         assert!(sources.iter().any(|source| source.to_ascii_lowercase().contains("optional")));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }

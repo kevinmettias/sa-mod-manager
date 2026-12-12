@@ -19,6 +19,7 @@ fn payload_inside_unselected_option(config: &ModConfigJson, payload: &ManualPayl
 #[cfg(test)]
 mod tests
 {
+    use super::*;
     include!("sections/part_01.rs");
     include!("sections/part_02.rs");
     include!("sections/part_03.rs");

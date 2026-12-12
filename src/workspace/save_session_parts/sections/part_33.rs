@@ -19,10 +19,10 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
+        .fixture("begin");
         record_session_game_pid(&root, &session.session_id, std::process::id())
-            .expect("record the game process");
-        let reports = recover_save_sessions(&root).expect("recover");
+            .fixture("record the game process");
+        let reports = recover_save_sessions(&root).fixture("recover");
         assert_eq!(reports.len(), 1);
         assert!(
             reports[0]
@@ -35,5 +35,5 @@
         assert!(!reports[0].live_restored);
         // The session is untouched and remains recoverable after the game exits.
         assert!(active_session(&root).is_some());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

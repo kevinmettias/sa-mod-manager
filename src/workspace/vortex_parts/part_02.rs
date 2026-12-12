@@ -339,21 +339,21 @@ mod tests
     fn lists_only_game_buckets_not_extensions_by_default()
     {
         let root = fixture("list");
-        fs::create_dir_all(root.join("downloads").join("gta4")).expect("create bucket");
-        fs::create_dir_all(root.join("downloads").join("site")).expect("create site");
+        fs::create_dir_all(root.join("downloads").join("gta4")).fixture("create bucket");
+        fs::create_dir_all(root.join("downloads").join("site")).fixture("create site");
         fs::write(root.join("downloads").join("gta4").join("Fix-10-1-1700000000.zip"), b"zip")
-            .expect("write download");
+            .fixture("write download");
         fs::write(root.join("downloads").join("site").join("Extension 12 1 2026.zip"), b"zip")
-            .expect("write extension");
+            .fixture("write extension");
         let downloads =
-            list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Exclude).expect("list");
+            list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Exclude).fixture("list");
         assert_eq!(downloads.len(), 1);
         assert_eq!(downloads[0].game_id, "gta4");
         assert_eq!(downloads[0].nexus_mod_id, Some(SAMPLE_DOWNLOAD_ID));
         let with_extensions =
-            list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Include).expect("list extensions");
+            list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Include).fixture("list extensions");
         assert_eq!(with_extensions.len(), SAMPLE_DOWNLOAD_COUNT);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -361,17 +361,17 @@ mod tests
     {
         let root = fixture("dry_run");
         let downloads = root.join("downloads");
-        fs::create_dir_all(downloads.join("gta4")).expect("create bucket");
+        fs::create_dir_all(downloads.join("gta4")).fixture("create bucket");
         fs::write(
             downloads
                 .join("gta4")
                 .join("Prop Vehicles Project-233008-1.4-1700000000.zip"),
             b"placeholder",
         )
-        .expect("write download");
+        .fixture("write download");
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("create game");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write exe");
+        fs::create_dir_all(&game_root).fixture("create game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write exe");
         let report = import_vortex_downloads_from(
             &downloads,
             &game_root,
@@ -382,7 +382,7 @@ mod tests
                 ..Default::default()
             },
         )
-        .expect("dry run");
+        .fixture("dry run");
         assert_eq!(report.imported, 1);
         assert_eq!(report.entries[0].status, "would import");
         assert_eq!(report.entries[0].display_name, "Prop Vehicles Project");
@@ -390,7 +390,7 @@ mod tests
             report.entries[0].mod_id.as_deref(),
             Some("prop_vehicles_project-233008-1.4-1700000000")
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -399,24 +399,24 @@ mod tests
         use std::io::Write;
         let root = fixture("import");
         let downloads = root.join("downloads");
-        fs::create_dir_all(downloads.join("gta4")).expect("create bucket");
+        fs::create_dir_all(downloads.join("gta4")).fixture("create bucket");
         let archive = downloads
             .join("gta4")
             .join("Test Mod-123-1.0-1700000000.zip");
-        let file = fs::File::create(&archive).expect("create zip");
+        let file = fs::File::create(&archive).fixture("create zip");
         let mut zip = zip::ZipWriter::new(file);
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file("modloader/TestMod/readme.txt", options)
-            .expect("start zip entry");
-        zip.write_all(b"A test mod.").expect("write zip entry");
+            .fixture("start zip entry");
+        zip.write_all(b"A test mod.").fixture("write zip entry");
         zip.start_file("modloader/TestMod/model.dff", options)
-            .expect("start zip model");
-        zip.write_all(b"model").expect("write zip model");
-        zip.finish().expect("finish zip");
+            .fixture("start zip model");
+        zip.write_all(b"model").fixture("write zip model");
+        zip.finish().fixture("finish zip");
 
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("create game");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write exe");
+        fs::create_dir_all(&game_root).fixture("create game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write exe");
         let report = import_vortex_downloads_from(
             &downloads,
             &game_root,
@@ -427,7 +427,7 @@ mod tests
                 ..Default::default()
             },
         )
-        .expect("import");
+        .fixture("import");
         assert_eq!(report.imported, 1, "{:?}", report.entries);
         assert_eq!(report.entries[0].display_name, "Test Mod");
         let state = state_directory(&game_root);
@@ -436,11 +436,11 @@ mod tests
         let display = read_display_meta(&state);
         let record = display
             .get("test_mod-123-1.0-1700000000")
-            .expect("display record");
+            .fixture("display record");
         assert_eq!(record.title.as_deref(), Some("Test Mod"));
         assert_eq!(record.version.as_deref(), Some("1.0"));
         assert_eq!(record.nexus_mod_id, Some(SAMPLE_RECORD_ID));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     fn fixture(name: &str) -> PathBuf
@@ -452,9 +452,9 @@ mod tests
         ));
         if root.exists()
         {
-            fs::remove_dir_all(&root).expect("remove old fixture");
+            fs::remove_dir_all(&root).fixture("remove old fixture");
         }
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         return root;
     }
 }

@@ -10,12 +10,12 @@
             label: "saves",
             path: &live,
         }];
-        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
-        let first = read_save_set_index(&root, "main").expect("index").revisions[0]
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
+        let first = read_save_set_index(&root, "main").fixture("index").revisions[0]
             .id
             .clone();
         write_save(&live, "GTASAsf1.b", b"one changed");
-        fs::remove_file(live.join("GTASAsf2.b")).expect("delete");
+        fs::remove_file(live.join("GTASAsf2.b")).fixture("delete");
         write_save(&live, "GTASAsf3.b", b"three");
         let second =
             capture_save_set(CaptureRequest {
@@ -27,8 +27,8 @@
             make_active: true,
             options: CaptureOptions::default(),
         })
-                .expect("capture");
-        let diff = diff_save_revisions(&root, "main", &first, &second.id).expect("diff");
+                .fixture("capture");
+        let diff = diff_save_revisions(&root, "main", &first, &second.id).fixture("diff");
         assert_eq!(diff.files.added, 1);
         assert_eq!(diff.files.removed, 1);
         assert_eq!(diff.files.changed, 1);
@@ -43,8 +43,8 @@
             root_diff.changed[0].to_sha256
         );
 
-        let same = diff_save_revisions(&root, "main", &second.id, &second.id).expect("self diff");
+        let same = diff_save_revisions(&root, "main", &second.id, &second.id).fixture("self diff");
         assert_eq!(same.files.added + same.files.removed + same.files.changed, 0);
         assert_eq!(same.files.unchanged, SAMPLE_FILE_COUNT);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

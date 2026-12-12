@@ -16,11 +16,11 @@
             Some("main campaign"),
             NewSaveSetSource::Live(&roots),
         )
-        .expect("create");
+        .fixture("create");
         assert_eq!(created.revisions, 1);
 
         // A capture reflects a deletion but the old revision keeps the file.
-        fs::remove_file(live.join("GTASAsf2.b")).expect("delete save");
+        fs::remove_file(live.join("GTASAsf2.b")).fixture("delete save");
         write_save(&live, "GTASAsf1.b", b"one-updated");
         let captured = capture_save_set(CaptureRequest {
             game_root: &root,
@@ -31,9 +31,9 @@
             make_active: true,
             options: CaptureOptions::default(),
         })
-            .expect("capture");
+            .fixture("capture");
         assert_eq!(captured.file_count, 1);
-        let index = read_save_set_index(&root, "main").expect("index");
+        let index = read_save_set_index(&root, "main").fixture("index");
         let first = &index.revisions[0];
         assert_eq!(first.file_count, SAMPLE_FILE_COUNT);
         // Content lives in the shared object store, not per-revision copies.
@@ -48,8 +48,8 @@
             label: "saves",
             path: &target,
         }];
-        materialize_revision(&root, "main", &first.id, &target_roots).expect("materialize");
-        assert_eq!(fs::read(target.join("GTASAsf2.b")).expect("read"), b"two");
-        assert_eq!(fs::read(target.join("GTASAsf1.b")).expect("read"), b"one");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        materialize_revision(&root, "main", &first.id, &target_roots).fixture("materialize");
+        assert_eq!(fs::read(target.join("GTASAsf2.b")).fixture("read"), b"two");
+        assert_eq!(fs::read(target.join("GTASAsf1.b")).fixture("read"), b"one");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

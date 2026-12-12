@@ -18,7 +18,7 @@
             refresh_roots: false,
             as_id: Some("m"),
         })
-            .expect("import v1");
+            .fixture("import v1");
         import_package_with_options_as(ImportRequest {
             package: &v2,
             options: &options,
@@ -26,7 +26,7 @@
             refresh_roots: false,
             as_id: Some("m"),
         })
-            .expect("import v2");
+            .fixture("import v2");
         let batch = UpdateBatch {
             version: 1,
             batch_id: "batch-no-key".to_string(),
@@ -49,8 +49,8 @@
             environment_root: None,
             notes: Vec::new(),
         };
-        write_batch(&game, &batch).expect("write batch");
-        let rolled = rollback_update_batch(&game, "batch-no-key", Redeployment::Skip).expect("rollback");
+        write_batch(&game, &batch).fixture("write batch");
+        let rolled = rollback_update_batch(&game, "batch-no-key", Redeployment::Skip).fixture("rollback");
         assert_eq!(rolled.batch.status, "rollback-incomplete");
         assert_eq!(rolled.batch.items[0].status, "rollback-unavailable");
         assert!(
@@ -62,5 +62,5 @@
             "{:?}",
             rolled.batch.items[0].error
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

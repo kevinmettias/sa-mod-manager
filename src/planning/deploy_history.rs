@@ -141,6 +141,7 @@ pub(crate) fn latest_deploy_evidence(
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use std::env;
 
@@ -152,26 +153,26 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         assert!(read_deploy_history(&root).is_empty());
         assert!(latest_deploy_evidence(&read_deploy_history(&root), "p").is_none());
 
         record_deploy_event(&root, "prepared", "p", Path::new("C:\\State\\A.JOURNAL"))
-            .expect("record prepared");
+            .fixture("record prepared");
         let history = read_deploy_history(&root);
-        let evidence = latest_deploy_evidence(&history, "p").expect("evidence");
+        let evidence = latest_deploy_evidence(&history, "p").fixture("evidence");
         assert!(!evidence.rolled_back);
         assert_eq!(evidence.journal, "c:/state/a.journal");
 
         record_deploy_event(&root, "rolled-back", "", Path::new("C:/State/a.journal"))
-            .expect("record rollback");
+            .fixture("record rollback");
         let evidence = latest_deploy_evidence(&read_deploy_history(&root), "p")
-            .expect("evidence");
+            .fixture("evidence");
         assert!(
             evidence.rolled_back,
             "a slash-variant journal path pairs with the prepared event"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -200,11 +201,11 @@ mod tests
                 unix: SECOND_STAMP,
             },
         ];
-        let a = latest_deploy_evidence(&history, "a").expect("a evidence");
+        let a = latest_deploy_evidence(&history, "a").fixture("a evidence");
         assert_eq!(a.journal, "j/a");
         assert_eq!(a.manifest_hash.as_deref(), Some("sha256:aaa"));
         assert!(!a.rolled_back, "b's rollback does not apply to a");
-        let b = latest_deploy_evidence(&history, "b").expect("b evidence");
+        let b = latest_deploy_evidence(&history, "b").fixture("b evidence");
         assert!(b.rolled_back);
         assert!(latest_deploy_evidence(&history, "c").is_none());
     }

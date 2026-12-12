@@ -9,10 +9,10 @@
             label: "saves",
             path: &live,
         }];
-        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
         let snapshot = root.join("snapshot");
-        fs::create_dir_all(&snapshot).expect("snapshot");
-        fs::write(snapshot.join("GTASAsf1.b"), b"checkpoint").expect("file");
+        fs::create_dir_all(&snapshot).fixture("snapshot");
+        fs::write(snapshot.join("GTASAsf1.b"), b"checkpoint").fixture("file");
         let error = import_save_revision(ImportSaveRevision {
             game_root: &root,
             save_set: "main",
@@ -30,5 +30,5 @@
             matches!(error, AppError::Usage(ref message) if message.contains("unknown capture provider")),
             "{error}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

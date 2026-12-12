@@ -3,7 +3,7 @@
     fn in_game_deletions_are_mirrored_in_the_active_set_and_kept_in_history()
     {
         let SessionFixture { root, live } = fixture();
-        fs::write(live.join("GTASAsf2.b"), b"keep").expect("write");
+        fs::write(live.join("GTASAsf2.b"), b"keep").fixture("write");
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",
@@ -20,20 +20,20 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
+        .fixture("begin");
         // The game deletes one save and writes a new one during the session.
-        fs::remove_file(live.join("GTASAsf1.b")).expect("delete");
-        fs::write(live.join("GTASAsf3.b"), b"new").expect("new");
-        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
+        fs::remove_file(live.join("GTASAsf1.b")).fixture("delete");
+        fs::write(live.join("GTASAsf3.b"), b"new").fixture("new");
+        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).fixture("end");
         assert!(ended.live_restored);
 
-        let index = read_save_set_index(&root, "main").expect("index");
-        let active = index.active.clone().expect("active");
+        let index = read_save_set_index(&root, "main").fixture("index");
+        let active = index.active.clone().fixture("active");
         let revision = index
             .revisions
             .iter()
             .find(|revision| revision.id == active)
-            .expect("active revision");
+            .fixture("active revision");
         let paths = revision
             .roots
             .iter()
@@ -56,5 +56,5 @@
         // not leak back into the live directory.
         assert!(live.join("GTASAsf1.b").is_file());
         assert!(!live.join("GTASAsf3.b").exists());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

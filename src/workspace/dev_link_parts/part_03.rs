@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
 
     /// Fixture values: the linked folder under judgment is what these name.
@@ -28,13 +29,13 @@ mod tests
         ));
         if root.exists()
         {
-            fs::remove_dir_all(&root).expect("clear fixture");
+            fs::remove_dir_all(&root).fixture("clear fixture");
         }
         let state = state_directory(&root);
         let source = root.join("DevSource");
-        fs::create_dir_all(&source).expect("create source");
-        fs::write(source.join("a.cfg"), b"dev").expect("write source");
-        fs::create_dir_all(state.join("local-packages").join("dev1")).expect("package dir");
+        fs::create_dir_all(&source).fixture("create source");
+        fs::write(source.join("a.cfg"), b"dev").fixture("write source");
+        fs::create_dir_all(state.join("local-packages").join("dev1")).fixture("package dir");
         fs::write(
             state.join("local-packages").join("dev1").join("manifest.json"),
             serde_json::json!({
@@ -46,8 +47,8 @@ mod tests
             })
             .to_string(),
         )
-        .expect("write manifest");
-        fs::create_dir_all(state.join("mods").join("dev1")).expect("config dir");
+        .fixture("write manifest");
+        fs::create_dir_all(state.join("mods").join("dev1")).fixture("config dir");
         fs::write(
             state.join("mods").join("dev1").join("mod.json"),
             serde_json::json!({
@@ -65,10 +66,10 @@ mod tests
             })
             .to_string(),
         )
-        .expect("write config");
+        .fixture("write config");
         for profile in ["p1", "p2"]
         {
-            fs::create_dir_all(state.join("profiles")).expect("profiles");
+            fs::create_dir_all(state.join("profiles")).fixture("profiles");
             fs::write(
                 state.join("profiles").join(format!("{profile}.json")),
                 serde_json::json!({
@@ -78,7 +79,7 @@ mod tests
                 })
                 .to_string(),
             )
-            .expect("write profile");
+            .fixture("write profile");
         }
         return UnlinkFixture { root, source };
     }
@@ -88,7 +89,7 @@ mod tests
     {
         let UnlinkFixture { root, source } = unlink_fixture("full");
         let state = state_directory(&root);
-        let report = unlink_dev_package(&root, "dev1", None).expect("unlink");
+        let report = unlink_dev_package(&root, "dev1", None).fixture("unlink");
         assert!(report.package_removed);
         assert_eq!(report.profiles, vec!["p1".to_string(), "p2".to_string()]);
         assert!(!state.join("local-packages").join("dev1").exists());
@@ -96,11 +97,11 @@ mod tests
         assert!(source.is_dir(), "the developer's folder is never touched");
         assert!(
             load_profile_for_edit(&root, "p1")
-                .expect("read profile")
+                .fixture("read profile")
                 .mods
                 .is_empty()
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -111,13 +112,13 @@ mod tests
         // profile and trashed its config, orphaning its library copy.
         let UnlinkFixture { root, source: _source } = unlink_fixture("imported");
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("plain")).expect("config dir");
+        fs::create_dir_all(state.join("mods").join("plain")).fixture("config dir");
         fs::write(
             state.join("mods").join("plain").join("mod.json"),
             r#"{"version":1,"id":"plain","package":"plain.zip","enabled":true,"install_roots":[]}"#,
         )
-        .expect("write config");
-        let mut profile = load_profile_for_edit(&root, "p1").expect("read p1");
+        .fixture("write config");
+        let mut profile = load_profile_for_edit(&root, "p1").fixture("read p1");
         profile.mods.push(crate::prelude::ProfileModEntry {
             id: "plain".to_string(),
             enabled: true,
@@ -125,7 +126,7 @@ mod tests
             config: state.join("mods").join("plain").join("mod.json"),
             ..Default::default()
         });
-        write_profile_json(&root, &profile).expect("write p1");
+        write_profile_json(&root, &profile).fixture("write p1");
 
         let refused = unlink_dev_package(&root, "plain", None);
 
@@ -133,14 +134,14 @@ mod tests
         assert!(state.join("mods").join("plain").join("mod.json").is_file());
         assert!(
             load_profile_for_edit(&root, "p1")
-                .expect("read p1")
+                .fixture("read p1")
                 .mods
                 .iter()
                 .any(|entry| entry.id == "plain"),
             "its profile membership stays"
         );
         assert!(unlink_dev_package(&root, "plain", Some("p1")).is_err());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -148,26 +149,26 @@ mod tests
     {
         let UnlinkFixture { root, source: _source } = unlink_fixture("scoped");
         let state = state_directory(&root);
-        let report = unlink_dev_package(&root, "dev1", Some("p1")).expect("unlink");
+        let report = unlink_dev_package(&root, "dev1", Some("p1")).fixture("unlink");
         assert!(!report.package_removed);
         assert_eq!(report.profiles, vec!["p1".to_string()]);
         assert!(state.join("local-packages").join("dev1").is_dir());
         assert!(state.join("mods").join("dev1").is_dir());
         assert!(
             load_profile_for_edit(&root, "p1")
-                .expect("read p1")
+                .fixture("read p1")
                 .mods
                 .is_empty()
         );
         assert_eq!(
             load_profile_for_edit(&root, "p2")
-                .expect("read p2")
+                .fixture("read p2")
                 .mods
                 .len(),
             1,
             "the other profile keeps its membership"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -180,15 +181,15 @@ mod tests
         ));
         if root.exists()
         {
-            fs::remove_dir_all(&root).expect("clear fixture");
+            fs::remove_dir_all(&root).fixture("clear fixture");
         }
         let state = state_directory(&root);
         let source = root.join("MyDevMod");
-        fs::create_dir_all(&source).expect("create source");
-        fs::write(source.join("a.cfg"), b"abc").expect("write source");
-        fs::write(source.join("b.cfg"), b"def").expect("write source");
+        fs::create_dir_all(&source).fixture("create source");
+        fs::write(source.join("a.cfg"), b"abc").fixture("write source");
+        fs::write(source.join("b.cfg"), b"def").fixture("write source");
         let packages = state.join("local-packages");
-        fs::create_dir_all(packages.join("mymod")).expect("create manifest dir");
+        fs::create_dir_all(packages.join("mymod")).fixture("create manifest dir");
         fs::write(
             packages.join("mymod").join("manifest.json"),
             serde_json::json!({
@@ -204,8 +205,8 @@ mod tests
             })
             .to_string(),
         )
-        .expect("write manifest");
-        fs::create_dir_all(packages.join("gone")).expect("create manifest dir");
+        .fixture("write manifest");
+        fs::create_dir_all(packages.join("gone")).fixture("create manifest dir");
         fs::write(
             packages.join("gone").join("manifest.json"),
             serde_json::json!({
@@ -216,9 +217,9 @@ mod tests
             })
             .to_string(),
         )
-        .expect("write manifest");
+        .fixture("write manifest");
         let gone_config = state.join("mods").join("gone");
-        fs::create_dir_all(&gone_config).expect("create config dir");
+        fs::create_dir_all(&gone_config).fixture("create config dir");
         fs::write(
             gone_config.join("mod.json"),
             serde_json::json!({
@@ -236,9 +237,9 @@ mod tests
             })
             .to_string(),
         )
-        .expect("write config");
+        .fixture("write config");
         let profiles = state.join("profiles");
-        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::create_dir_all(&profiles).fixture("create profiles");
         fs::write(
             profiles.join("p.json"),
             serde_json::json!({
@@ -248,11 +249,11 @@ mod tests
             })
             .to_string(),
         )
-        .expect("write profile");
+        .fixture("write profile");
 
-        let statuses = collect_local_packages(&root, "p").expect("collect local packages");
+        let statuses = collect_local_packages(&root, "p").fixture("collect local packages");
         assert_eq!(statuses.len(), SAMPLE_FILE_COUNT);
-        let linked = statuses.iter().find(|status| status.id == "mymod").expect("linked");
+        let linked = statuses.iter().find(|status| status.id == "mymod").fixture("linked");
         assert_eq!(linked.kind, "dev");
         assert_eq!(linked.target.as_deref(), Some("modloader/MyDevMod"));
         assert!(linked.source_exists);
@@ -262,7 +263,7 @@ mod tests
         assert!(linked.in_profile);
         assert!(linked.enabled);
 
-        let missing = statuses.iter().find(|status| status.id == "gone").expect("gone");
+        let missing = statuses.iter().find(|status| status.id == "gone").fixture("gone");
         assert_eq!(missing.kind, "adopt");
         assert_eq!(missing.target.as_deref(), Some("modloader/Gone"));
         assert!(!missing.source_exists);
@@ -273,12 +274,12 @@ mod tests
             linked.drift.is_none(),
             "a manifest without fingerprints cannot claim a file-level diff"
         );
-        refresh_local_package(&root, "mymod").expect("refresh baseline");
-        let refreshed = collect_local_packages(&root, "p").expect("collect after refresh");
+        refresh_local_package(&root, "mymod").fixture("refresh baseline");
+        let refreshed = collect_local_packages(&root, "p").fixture("collect after refresh");
         let linked = refreshed
             .iter()
             .find(|status| status.id == "mymod")
-            .expect("linked");
+            .fixture("linked");
         assert_eq!(linked.recorded_files, SAMPLE_FILE_COUNT, "refresh records the current counts");
         assert!(
             linked
@@ -289,7 +290,7 @@ mod tests
                     && drift.removed.is_empty()),
             "refresh makes the current files the baseline"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -302,8 +303,8 @@ mod tests
         let stamp = format!("{}-{}", std::process::id(), unix_now());
         let top = PathBuf::from("target").join(format!("dev-link-relative-{stamp}"));
         let relative = top.join("MyMod");
-        fs::create_dir_all(relative.join("scripts")).expect("create source");
-        fs::write(relative.join("scripts").join("a.cs"), b"abc").expect("write source");
+        fs::create_dir_all(relative.join("scripts")).fixture("create source");
+        fs::write(relative.join("scripts").join("a.cs"), b"abc").fixture("write source");
         let root = env::temp_dir().join(format!("sa-mod-manager-dev-relative-{stamp}"));
 
         let report = link_dev_folder(DevLinkRequest {
@@ -314,20 +315,20 @@ mod tests
             id: None,
             source_subpath: None,
         })
-        .expect("link dev folder");
+        .fixture("link dev folder");
 
         assert!(Path::new(&report.source).is_absolute(), "{}", report.source);
         let config = crate::prelude::read_mod_config_json(
             &state_directory(&root).join("mods").join(&report.id).join("mod.json"),
         )
-        .expect("read config");
+        .fixture("read config");
         assert!(
             config.source_root.as_ref().is_some_and(|source| source.is_absolute()),
             "{:?}",
             config.source_root
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
-        fs::remove_dir_all(&top).expect("remove source fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+        fs::remove_dir_all(&top).fixture("remove source fixture");
     }
 
     #[test]
@@ -339,9 +340,9 @@ mod tests
             unix_now()
         ));
         let source = root.join("MyDevMod");
-        fs::create_dir_all(source.join("scripts")).expect("create source");
-        fs::write(source.join("scripts").join("a.cs"), b"abc").expect("write source");
-        fs::write(source.join("scripts").join("b.cs"), b"def").expect("write source");
+        fs::create_dir_all(source.join("scripts")).fixture("create source");
+        fs::write(source.join("scripts").join("a.cs"), b"abc").fixture("write source");
+        fs::write(source.join("scripts").join("b.cs"), b"def").fixture("write source");
 
         let report = link_dev_folder(DevLinkRequest {
             game_root: &root,
@@ -351,47 +352,47 @@ mod tests
             id: Some("mymod"),
             source_subpath: None,
         })
-        .expect("link dev folder");
+        .fixture("link dev folder");
         assert_eq!(report.files, SAMPLE_FILE_COUNT);
 
-        let statuses = collect_local_packages(&root, "dev").expect("collect");
+        let statuses = collect_local_packages(&root, "dev").fixture("collect");
         let status = statuses
             .iter()
             .find(|status| status.id == "mymod")
-            .expect("linked package");
-        let drift = status.drift.as_ref().expect("fingerprints are recorded");
+            .fixture("linked package");
+        let drift = status.drift.as_ref().fixture("fingerprints are recorded");
         assert!(
             drift.changed.is_empty() && drift.added.is_empty() && drift.removed.is_empty(),
             "a just-linked folder has no drift"
         );
 
-        fs::write(source.join("scripts").join("a.cs"), b"abcd").expect("edit source");
-        fs::write(source.join("scripts").join("c.cs"), b"new").expect("add source");
-        fs::remove_file(source.join("scripts").join("b.cs")).expect("remove source");
-        let statuses = collect_local_packages(&root, "dev").expect("collect again");
+        fs::write(source.join("scripts").join("a.cs"), b"abcd").fixture("edit source");
+        fs::write(source.join("scripts").join("c.cs"), b"new").fixture("add source");
+        fs::remove_file(source.join("scripts").join("b.cs")).fixture("remove source");
+        let statuses = collect_local_packages(&root, "dev").fixture("collect again");
         let drift = statuses
             .iter()
             .find(|status| status.id == "mymod")
-            .expect("linked package")
+            .fixture("linked package")
             .drift
             .as_ref()
-            .expect("fingerprints are recorded");
+            .fixture("fingerprints are recorded");
         assert_eq!(drift.changed, vec!["scripts/a.cs".to_string()]);
         assert_eq!(drift.added, vec!["scripts/c.cs".to_string()]);
         assert_eq!(drift.removed, vec!["scripts/b.cs".to_string()]);
 
-        refresh_local_package(&root, "mymod").expect("refresh baseline");
-        let statuses = collect_local_packages(&root, "dev").expect("collect after refresh");
+        refresh_local_package(&root, "mymod").fixture("refresh baseline");
+        let statuses = collect_local_packages(&root, "dev").fixture("collect after refresh");
         let status = statuses
             .iter()
             .find(|status| status.id == "mymod")
-            .expect("linked package");
+            .fixture("linked package");
         assert_eq!(status.recorded_files, status.current_files);
-        let drift = status.drift.as_ref().expect("fingerprints are recorded");
+        let drift = status.drift.as_ref().fixture("fingerprints are recorded");
         assert!(
             drift.changed.is_empty() && drift.added.is_empty() && drift.removed.is_empty(),
             "a refreshed baseline reports no drift"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

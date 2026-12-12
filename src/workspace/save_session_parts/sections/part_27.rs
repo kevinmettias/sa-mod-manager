@@ -19,8 +19,8 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
-        fs::write(live.join("GTASAsf1.b"), b"progress").expect("progress");
+        .fixture("begin");
+        fs::write(live.join("GTASAsf1.b"), b"progress").fixture("progress");
         let capture_id = format!("session-{}-test", safe_name(&session.session_id));
         let captured = capture_save_set_with_options(CaptureRequest {
             game_root: &root,
@@ -34,31 +34,31 @@
                 revision_id: Some(&capture_id),
             },
         })
-        .expect("capture");
+        .fixture("capture");
         assert_eq!(captured.id, capture_id);
         let before = read_save_set_index(&root, "main")
-            .expect("index")
+            .fixture("index")
             .revisions
             .len();
 
         // Crash after the capture was written but before the session journal
         // recorded the result.
-        let mut record = read_session(&root, &session.session_id).expect("read");
+        let mut record = read_session(&root, &session.session_id).fixture("read");
         record.state = "materialized".to_string();
         record.pending_capture_id = Some(capture_id.clone());
-        write_session(&root, &record).expect("write interrupted state");
+        write_session(&root, &record).fixture("write interrupted state");
 
-        let reports = recover_save_sessions(&root).expect("recover");
+        let reports = recover_save_sessions(&root).fixture("recover");
         assert_eq!(
             reports[0].recovered_revision.as_deref(),
             Some(capture_id.as_str())
         );
         assert_eq!(
-            fs::read(live.join("GTASAsf1.b")).expect("read"),
+            fs::read(live.join("GTASAsf1.b")).fixture("read"),
             b"pre",
             "the pre-session live set is restored"
         );
-        let index = read_save_set_index(&root, "main").expect("index");
+        let index = read_save_set_index(&root, "main").fixture("index");
         assert_eq!(
             index.revisions.len(),
             before,
@@ -72,5 +72,5 @@
                 .count(),
             1
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

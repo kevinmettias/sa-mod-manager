@@ -12,7 +12,7 @@
                 "id": "t", "kind": "warning", "when": when, "unless": unless,
                 "severity": "warning", "message": "m"
             }))
-            .expect("rule");
+            .fixture("rule");
         };
         let ids = |values: &[&str]| -> BTreeSet<String> {
             return values.iter().map(|value| value.to_string()).collect();

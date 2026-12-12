@@ -21,13 +21,13 @@ mod tests
         assert!(err.contains("newer than this manager supports"), "{err}");
         fs::remove_dir_all(
             path.parent()
-                .expect("the test fixture is created before this assertion reads it")
+                .fixture("the test fixture is created before this assertion reads it")
                 .parent()
-                .expect("the test fixture is created before this assertion reads it")
+                .fixture("the test fixture is created before this assertion reads it")
                 .parent()
-                .expect("the test fixture is created before this assertion reads it"),
+                .fixture("the test fixture is created before this assertion reads it"),
         )
-        .expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -40,7 +40,7 @@ mod tests
             contents: "{\"name\": \"portable\", \"game_root\": \"Z:/Custom Install\", \"custom_note\": \"keep me\", \"mods\": [{\"id\": \"cleo\"}]}",
         });
         let profile = read_profile_json(&path)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         // The mod config resolves under the explicit game root (the `Z:/…` prefix
         // is preserved verbatim in the joined path root).
         assert!(
@@ -61,13 +61,13 @@ mod tests
         );
         fs::remove_dir_all(
             path.parent()
-                .expect("the test fixture is created before this assertion reads it")
+                .fixture("the test fixture is created before this assertion reads it")
                 .parent()
-                .expect("the test fixture is created before this assertion reads it")
+                .fixture("the test fixture is created before this assertion reads it")
                 .parent()
-                .expect("the test fixture is created before this assertion reads it"),
+                .fixture("the test fixture is created before this assertion reads it"),
         )
-        .expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -78,13 +78,13 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let path = root.join("mod.json");
         fs::write(
             &path,
             r#"{"version":2,"id":"m","package":"x","install_roots":[]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let err = match read_mod_config_json(&path)
         {
             Ok(_) => panic!("newer version must be refused"),
@@ -96,8 +96,8 @@ mod tests
             &path,
             r#"{"version":1,"id":"m","package":"x","shape":"cleo-package","review":"approved","install_roots":[]}"#,
         )
-        .expect("write fixture");
-        let config = read_mod_config_json(&path).expect("read config");
+        .fixture("write fixture");
+        let config = read_mod_config_json(&path).fixture("read config");
         assert_eq!(config.shape.as_deref(), Some("cleo-package"));
         assert_eq!(config.review.as_deref(), Some("approved"));
 
@@ -105,11 +105,11 @@ mod tests
             &path,
             r#"{"version":1,"id":"m","package":"x","shape":"future-shape","review":"maybe","install_roots":[]}"#,
         )
-        .expect("write fixture");
-        let config = read_mod_config_json(&path).expect("read config");
+        .fixture("write fixture");
+        let config = read_mod_config_json(&path).fixture("read config");
         assert!(config.shape.is_none(), "unknown shape is not trusted");
         assert!(config.review.is_none(), "unknown review is not trusted");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     fn temporary_profile(profile: TemporaryProfile<'_>) -> PathBuf
@@ -127,11 +127,11 @@ mod tests
             .join(format!("{name}.json"));
         fs::create_dir_all(
             path.parent()
-                .expect("the test fixture is created before this assertion reads it"),
+                .fixture("the test fixture is created before this assertion reads it"),
         )
-        .expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
         fs::write(&path, contents)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         return path;
     }
 
@@ -144,17 +144,17 @@ mod tests
             unix_now()
         ));
         let dir = root.join("mods").join("m");
-        fs::create_dir_all(&dir).expect("create fixture");
+        fs::create_dir_all(&dir).fixture("create fixture");
         fs::write(
             dir.join("mod.json"),
             r#"{"version":1,"id":"m","package":"C:/pkg.zip","available_options":["1 - High","2 - Medium"],"notes":["readme option-set 78%"]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let config =
-            read_mod_config_json(&dir.join("mod.json")).expect("read mod config");
+            read_mod_config_json(&dir.join("mod.json")).fixture("read mod config");
         assert_eq!(config.available_options, vec!["1 - High", "2 - Medium"]);
         assert_eq!(config.notes, vec!["readme option-set 78%"]);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -166,14 +166,14 @@ mod tests
             unix_now()
         ));
         let dir = root.join("mods").join("m");
-        fs::create_dir_all(&dir).expect("create fixture");
+        fs::create_dir_all(&dir).fixture("create fixture");
         fs::write(
             dir.join("mod.json"),
             r#"{"version":1,"id":"m","package":"C:/pkg.zip","included_options":["en","Optionals/HD"]}"#,
         )
-        .expect("write fixture");
-        let config = read_mod_config_json(&dir.join("mod.json")).expect("read mod config");
+        .fixture("write fixture");
+        let config = read_mod_config_json(&dir.join("mod.json")).fixture("read mod config");
         assert_eq!(config.included_options, vec!["en", "Optionals/HD"]);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

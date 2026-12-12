@@ -9,9 +9,9 @@
         let state = state_directory(&root);
         write_empty_profile(&root, "portable");
         write_modloader_overrides(&state, "portable", &BTreeMap::from([("skygfx".to_string(), 0)]))
-            .expect("write overrides");
+            .fixture("write overrides");
 
-        let export = export_profile_bundle(&root, "portable", None).expect("export");
+        let export = export_profile_bundle(&root, "portable", None).fixture("export");
         import_profile_bundle(BundleImportRequest {
         game_root: &root,
         bundle_path: Path::new(&export.path),
@@ -19,8 +19,8 @@
         force: false,
         activate: false,
     })
-            .expect("import");
+            .fixture("import");
 
         assert_eq!(read_modloader_overrides(&state, "restored").get("skygfx"), Some(&0));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

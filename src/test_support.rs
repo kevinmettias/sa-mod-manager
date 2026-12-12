@@ -41,6 +41,7 @@ impl<T, E: std::fmt::Debug> FixtureValue<T> for Result<T, E>
         return match self
         {
             Ok(value) => value,
+            // rust-panic: allow: a fixture failure aborts the test by design, reporting the fixture name
             Err(err) => unreachable!("{what}: {err:?}"),
         };
     }
@@ -53,6 +54,7 @@ impl<T> FixtureValue<T> for Option<T>
         return match self
         {
             Some(value) => value,
+            // rust-panic: allow: a fixture failure aborts the test by design, reporting the fixture name
             None => unreachable!("{what}"),
         };
     }

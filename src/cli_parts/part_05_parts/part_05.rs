@@ -406,8 +406,8 @@ fn handle_save_edit_command(arguments: Vec<String>) -> Result<(), AppError>
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves edit --money requires a value"));
                 };
-                money = Some(value.parse::<i64>().map_err(|_| {
-                    usage_error("saves edit --money requires an integer")
+                money = Some(value.parse::<i64>().map_err(|err| {
+                    usage_error(&format!("saves edit --money requires an integer: {err}"))
                 })?);
             }
             other if other.starts_with('-') =>

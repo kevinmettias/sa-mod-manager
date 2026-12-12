@@ -225,66 +225,66 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         let source = root.join("gta3.img");
         let original = sample_img();
-        fs::write(&source, &original).expect("write img");
+        fs::write(&source, &original).fixture("write img");
 
         let extracted = root.join("alpha.bin");
         let report = extract_img_entry(&source, "ALPHA.DFF", &extracted)
-            .expect("extract entry");
+            .fixture("extract entry");
         assert_eq!(report.bytes, SECTOR_BYTES);
-        let alpha = fs::read(&extracted).expect("read extracted");
+        let alpha = fs::read(&extracted).fixture("read extracted");
         assert_eq!(&alpha[..SAMPLE_PAYLOAD_BYTES], b"alpha-data");
         assert!(alpha[SAMPLE_PAYLOAD_BYTES..].iter().all(|byte| *byte == 0));
 
         let payload = root.join("replacement.bin");
-        fs::write(&payload, b"replacement-payload").expect("payload");
+        fs::write(&payload, b"replacement-payload").fixture("payload");
         let output = root.join("derived.img");
         let report = replace_img_entry(&source, "alpha.dff", &payload, &output)
-            .expect("replace entry");
+            .fixture("replace entry");
         assert!(report.replaced);
         assert_eq!(report.entries, SAMPLE_ENTRY_COUNT);
         assert_eq!(report.sectors, 1);
         assert_eq!(
-            fs::read(&source).expect("source"),
+            fs::read(&source).fixture("source"),
             original,
             "the source archive is never modified"
         );
-        let info = inspect_img_archive(&output, SAMPLE_LIMIT, None).expect("inspect derived");
+        let info = inspect_img_archive(&output, SAMPLE_LIMIT, None).fixture("inspect derived");
         assert_eq!(info.entries, SAMPLE_ENTRY_COUNT);
         assert_eq!(info.out_of_bounds, 0);
         let beta = extract_img_entry(&output, "beta.txd", &root.join("beta.bin"))
-            .expect("extract beta");
+            .fixture("extract beta");
         assert_eq!(
-            fs::read(root.join("beta.bin")).expect("beta"),
+            fs::read(root.join("beta.bin")).fixture("beta"),
             original[SECOND_SECTOR_START..SECOND_SECTOR_START + SAMPLE_ENTRY_BYTES as usize].to_vec(),
             "the untouched entry's bytes are preserved"
         );
         assert!(beta.bytes > 0);
         let transformed = extract_img_entry(&output, "alpha.dff", &root.join("new-alpha.bin"))
-            .expect("extract new alpha");
+            .fixture("extract new alpha");
         assert!(transformed.bytes > 0);
-        let new_alpha = fs::read(root.join("new-alpha.bin")).expect("new alpha");
+        let new_alpha = fs::read(root.join("new-alpha.bin")).fixture("new alpha");
         assert_eq!(&new_alpha[..REPLACEMENT_BYTES], b"replacement-payload");
 
         // Adding a new entry appends it without disturbing the existing two.
         let added = root.join("added.img");
         let report = replace_img_entry(&output, "gamma.txd", &payload, &added)
-            .expect("add entry");
+            .fixture("add entry");
         assert!(!report.replaced);
         assert_eq!(report.entries, ADDED_ENTRY_COUNT);
-        let info = inspect_img_archive(&added, SAMPLE_LIMIT, None).expect("inspect added");
+        let info = inspect_img_archive(&added, SAMPLE_LIMIT, None).fixture("inspect added");
         assert_eq!(info.entries, ADDED_ENTRY_COUNT);
         extract_img_entry(&added, "beta.txd", &root.join("added-beta.bin"))
-            .expect("beta still present");
+            .fixture("beta still present");
 
         // Removing an entry rebuilds the archive and preserves the others.
         let removed = root.join("removed.img");
         let report = remove_img_entry(&added, "beta.txd", &removed)
-            .expect("remove entry");
+            .fixture("remove entry");
         assert_eq!(report.entries, SAMPLE_ENTRY_COUNT);
-        let info = inspect_img_archive(&removed, SAMPLE_LIMIT, None).expect("inspect removed");
+        let info = inspect_img_archive(&removed, SAMPLE_LIMIT, None).fixture("inspect removed");
         assert_eq!(info.entries, SAMPLE_ENTRY_COUNT);
         assert!(
             info.sample
@@ -292,7 +292,7 @@ mod tests
                 .all(|entry| !entry.name.eq_ignore_ascii_case("beta.txd"))
         );
         extract_img_entry(&removed, "alpha.dff", &root.join("removed-alpha.bin"))
-            .expect("alpha still present");
+            .fixture("alpha still present");
         assert!(extract_img_entry(&removed, "beta.txd", &root.join("x.bin")).is_err());
 
         // Existing outputs are never overwritten, and a corrupt directory is
@@ -301,9 +301,9 @@ mod tests
         let corrupt = root.join("corrupt.img");
         let mut bytes = sample_img();
         bytes[HEADER_BYTES..HEADER_BYTES + U32_BYTES].copy_from_slice(&u32::MAX.to_le_bytes());
-        fs::write(&corrupt, bytes).expect("corrupt img");
+        fs::write(&corrupt, bytes).fixture("corrupt img");
         assert!(replace_img_entry(&corrupt, "alpha.dff", &payload, &root.join("x.img")).is_err());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -314,10 +314,10 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         let path = root.join("gta3.img");
-        fs::write(&path, sample_img()).expect("img");
-        let report = verify_img_archive(&path).expect("verify");
+        fs::write(&path, sample_img()).fixture("img");
+        let report = verify_img_archive(&path).fixture("verify");
         assert!(report.valid, "{report:?}");
         assert_eq!(report.entries, SAMPLE_ENTRY_COUNT as usize);
         assert!(report.out_of_bounds.is_empty());
@@ -329,8 +329,8 @@ mod tests
         let mut name = [0u8; NAME_BYTES];
         name[..SAMPLE_NAME_BYTES].copy_from_slice(b"alpha.dff");
         bytes[second + ENTRY_NAME_AT..second + ENTRY_NAME_AT + NAME_BYTES].copy_from_slice(&name);
-        fs::write(&path, &bytes).expect("corrupt img");
-        let report = verify_img_archive(&path).expect("verify");
+        fs::write(&path, &bytes).fixture("corrupt img");
+        let report = verify_img_archive(&path).fixture("verify");
         assert!(!report.valid);
         assert_eq!(report.duplicate_names.len(), 1, "{report:?}");
         assert_eq!(report.overlaps.len(), 1, "{report:?}");
@@ -338,11 +338,11 @@ mod tests
 
         // A data range beyond the file is reported, not stopped at.
         bytes[second..second + U32_BYTES].copy_from_slice(&u32::MAX.to_le_bytes());
-        fs::write(&path, &bytes).expect("out of bounds img");
-        let report = verify_img_archive(&path).expect("verify");
+        fs::write(&path, &bytes).fixture("out of bounds img");
+        let report = verify_img_archive(&path).fixture("verify");
         assert!(!report.valid);
         assert_eq!(report.out_of_bounds.len(), 1, "{report:?}");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -353,10 +353,10 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         let path = root.join("gta3.img");
-        fs::write(&path, sample_img()).expect("write img");
-        let info = inspect_img_archive(&path, SAMPLE_LIMIT, None).expect("inspect");
+        fs::write(&path, sample_img()).fixture("write img");
+        let info = inspect_img_archive(&path, SAMPLE_LIMIT, None).fixture("inspect");
         assert_eq!(info.entries, SAMPLE_ENTRY_COUNT);
         assert_eq!(info.sample.len(), SAMPLE_ENTRY_COUNT as usize);
         assert_eq!(info.sample[0].name, "alpha.dff");
@@ -364,15 +364,15 @@ mod tests
         assert_eq!(info.sample[1].bytes, SAMPLE_ENTRY_BYTES);
         assert_eq!(info.out_of_bounds, 0);
 
-        let filtered = inspect_img_archive(&path, SAMPLE_LIMIT, Some("BETA")).expect("filter");
+        let filtered = inspect_img_archive(&path, SAMPLE_LIMIT, Some("BETA")).fixture("filter");
         assert_eq!(filtered.sample.len(), 1);
         assert_eq!(filtered.sample[0].name, "beta.txd");
         assert_eq!(filtered.matched, 1);
         assert_eq!(filtered.filter.as_deref(), Some("beta"));
 
-        let limited = inspect_img_archive(&path, 1, None).expect("limit");
+        let limited = inspect_img_archive(&path, 1, None).fixture("limit");
         assert_eq!(limited.sample.len(), 1);
         assert_eq!(limited.listed, 1);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

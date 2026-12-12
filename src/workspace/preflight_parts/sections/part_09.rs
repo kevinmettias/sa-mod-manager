@@ -13,16 +13,16 @@
         ));
         let state = state_directory(&root);
         let profiles = state.join("profiles");
-        fs::create_dir_all(&profiles).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&profiles).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let mut configs = Vec::new();
         for (id, enabled, requires) in [("a", true, r#"["b"]"#), ("b", false, "[]")]
         {
             let source = state.join("library").join(id).join("source");
-            fs::create_dir_all(source.join("files")).expect("create fixture");
-            fs::write(source.join("files").join("same.cs"), id.as_bytes()).expect("write fixture");
+            fs::create_dir_all(source.join("files")).fixture("create fixture");
+            fs::write(source.join("files").join("same.cs"), id.as_bytes()).fixture("write fixture");
             let config_path = state.join("mods").join(id).join("mod.json");
-            fs::create_dir_all(config_path.parent().expect("parent")).expect("create fixture");
+            fs::create_dir_all(config_path.parent().fixture("parent")).fixture("create fixture");
             fs::write(
                 &config_path,
                 format!(
@@ -30,7 +30,7 @@
                     source.display().to_string().replace('\\', "\\\\")
                 ),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
             configs.push(config_path);
         }
         fs::write(
@@ -41,9 +41,9 @@
                 configs[1].display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let outcome = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight runs");
+        let outcome = preflight_profile(&root, "p", ForceMode::Unforced).fixture("preflight runs");
         assert!(
             outcome.blockers.iter().any(|line| line.contains("a requires `b`")),
             "b never deploys, so a's requirement is unmet: {:?}",
@@ -54,5 +54,5 @@
             "only a copies same.cs: {:?}",
             outcome.warnings
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

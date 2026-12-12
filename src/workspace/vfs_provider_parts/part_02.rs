@@ -2,9 +2,13 @@
 #[cfg(windows)]
 pub(crate) mod api
 {
-    use super::*;
-    use std::ffi::c_void;
+    use super::{
+        ERROR_BUFFER_CHARS, VFS_ABI_VERSION, hash_gate, provider_path, vfs_provider_status,
+    };
+    use crate::prelude::{AppError, sha256_file};
+    use std::ffi::{OsStr, c_void};
     use std::os::windows::ffi::OsStrExt;
+    use std::path::Path;
 
     type AbiFn = unsafe extern "system" fn() -> u32;
     type CapabilitiesFn = unsafe extern "system" fn() -> u32;
@@ -70,6 +74,7 @@ pub(crate) mod api
     {
         fn drop(&mut self)
         {
+            // SAFETY: module is the handle LoadLibraryExW returned when this value was built and is released only here, once, in Drop.
             unsafe
             {
                 FreeLibrary(self.module);
@@ -96,6 +101,7 @@ pub(crate) mod api
 
     fn resolve(module: *mut c_void, name: &[u8]) -> Result<*const c_void, String>
     {
+        // SAFETY: module is a live module handle owned by VfsProviderApi; name is a NUL-terminated export string from a static constant.
         let procedure = unsafe { GetProcAddress(module, name.as_ptr()) };
         if procedure.is_null()
         {
@@ -134,6 +140,7 @@ pub(crate) mod api
             return Err(AppError::Usage(reason));
         }
         let wide_path = wide(path.as_os_str());
+        // SAFETY: wide_path is NUL-terminated and lives for the call; the returned handle is checked for null before any use.
         let module = unsafe {
             LoadLibraryExW(
                 wide_path.as_ptr(),
@@ -150,7 +157,9 @@ pub(crate) mod api
         }
         let result = (|| -> Result<VfsProviderApi, AppError> {
             let abi_pointer = resolve(module, EXPORT_ABI).map_err(AppError::Usage)?;
+            // SAFETY: resolve proved GetProcAddress returned samm_vfs_abi_version; include/samm_vfs_usvfs.h pins that export to an extern "system" fn() -> u32.
             let abi: AbiFn = unsafe { std::mem::transmute(abi_pointer) };
+            // SAFETY: abi is the resolved export whose signature the provider header pins, and the module stays loaded for the call.
             let abi_version = unsafe { abi() };
             if abi_version != VFS_ABI_VERSION
             {
@@ -161,7 +170,9 @@ pub(crate) mod api
             let capabilities_pointer =
                 resolve(module, EXPORT_CAPABILITIES).map_err(AppError::Usage)?;
             let capabilities_fn: CapabilitiesFn =
+                // SAFETY: resolve proved GetProcAddress returned samm_vfs_capabilities; the provider header pins the export to an extern "system" fn() -> u32.
                 unsafe { std::mem::transmute(capabilities_pointer) };
+            // SAFETY: capabilities_fn is the resolved export whose signature the provider header pins, and the module stays loaded for the call.
             let capabilities = unsafe { capabilities_fn() };
             let create_pointer =
                 resolve(module, EXPORT_CREATE).map_err(AppError::Usage)?;
@@ -171,9 +182,13 @@ pub(crate) mod api
                 resolve(module, EXPORT_LAUNCH).map_err(AppError::Usage)?;
             let destroy_pointer =
                 resolve(module, EXPORT_DESTROY).map_err(AppError::Usage)?;
+            // SAFETY: resolve proved GetProcAddress returned samm_vfs_create; the provider header pins its signature, so the address is a CreateFn.
             let create_fn: CreateFn = unsafe { std::mem::transmute(create_pointer) };
+            // SAFETY: resolve proved GetProcAddress returned samm_vfs_mount; the provider header pins its signature, so the address is a MountFn.
             let mount_fn: MountFn = unsafe { std::mem::transmute(mount_pointer) };
+            // SAFETY: resolve proved GetProcAddress returned samm_vfs_launch; the provider header pins its signature, so the address is a LaunchFn.
             let launch_fn: LaunchFn = unsafe { std::mem::transmute(launch_pointer) };
+            // SAFETY: resolve proved GetProcAddress returned samm_vfs_destroy; the provider header pins its signature, so the address is a DestroyFn.
             let destroy_fn: DestroyFn = unsafe { std::mem::transmute(destroy_pointer) };
             return Ok(VfsProviderApi {
                 module,
@@ -189,6 +204,7 @@ pub(crate) mod api
         })();
         if result.is_err()
         {
+            // SAFETY: module was loaded just above on a path that stores it nowhere, so this is its only owner.
             unsafe
             {
                 FreeLibrary(module);
@@ -208,6 +224,7 @@ pub(crate) mod api
             let root = wide(game_root.as_os_str());
             let log = log_path.map(|path| wide(path.as_os_str()));
             let mut error = [0u16; ERROR_BUFFER_CHARS];
+            // SAFETY: the function pointer was resolved and ABI-checked at load; root and log are NUL-terminated wide buffers outliving the call, and the error buffer's length is passed.
             let handle = unsafe {
                 (self.api.create)(
                     root.as_ptr(),
@@ -238,6 +255,7 @@ pub(crate) mod api
         {
             let source = wide(source.as_os_str());
             let target = wide(OsStr::new(target));
+            // SAFETY: handle is a non-null session handle returned by create and owned by the caller; source and target are NUL-terminated wide buffers outliving the call.
             let result = unsafe {
                 (self.api.mount)(
                     handle,
@@ -267,6 +285,7 @@ pub(crate) mod api
             let arguments_wide = arguments.map(|value| wide(OsStr::new(value)));
             let working_wide = wide(working_dir.as_os_str());
             let mut error = [0u16; ERROR_BUFFER_CHARS];
+            // SAFETY: handle is a non-null session handle returned by create; the wide buffers and the error buffer outlive the call and their lengths are passed.
             let result = unsafe {
                 (self.api.launch)(
                     handle,
@@ -294,6 +313,7 @@ pub(crate) mod api
         {
             if !handle.is_null()
             {
+                // SAFETY: handle was checked non-null and came from create; destroy is its final use.
                 unsafe
                 {
                     (self.api.destroy)(handle);

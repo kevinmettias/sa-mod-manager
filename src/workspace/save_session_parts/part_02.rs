@@ -83,6 +83,7 @@ fn acquire_root_guard(
             }
         }
     }
+    // rust-panic: allow: the acquisition guard loop returns from every path above
     unreachable!("the acquisition guard loop returns or errors")
 }
 

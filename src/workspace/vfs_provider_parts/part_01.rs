@@ -112,6 +112,7 @@ fn load_abi_version(path: &Path) -> AbiVersion
         .collect();
     let export = b"samm_vfs_abi_version\0";
     let capabilities_export = b"samm_vfs_capabilities\0";
+    // SAFETY: every pointer passed to the loader and the exports comes from this function's own wide vector or from the provider's export table; the module stays loaded until FreeLibrary at the end, and each export's signature is pinned by include/samm_vfs_usvfs.h.
     return unsafe
     {
         let module = LoadLibraryExW(

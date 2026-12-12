@@ -19,15 +19,15 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
+        .fixture("begin");
         // Simulate a lost pre-session snapshot file.
         let pre = pre_root_directory(&root, &session.session_id, 0);
-        fs::remove_file(pre.join("GTASAsf1.b")).expect("remove pre snapshot");
+        fs::remove_file(pre.join("GTASAsf1.b")).fixture("remove pre snapshot");
         let error = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore)
             .expect_err("restore failure");
         assert!(format!("{error}").contains("restored"));
-        let stored = read_session(&root, &session.session_id).expect("session");
+        let stored = read_session(&root, &session.session_id).fixture("session");
         assert_eq!(stored.state, "restore-failed");
         assert!(stored.revisions.result.is_some());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

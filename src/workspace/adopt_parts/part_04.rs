@@ -28,29 +28,29 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&game_root).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&game_root).fixture("the test fixture is created before this assertion reads it");
         fs::write(game_root.join("GTAIV.exe"), b"exe")
-            .expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(game_root.join("plugins")).expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(game_root.join("plugins")).fixture("the test fixture is created before this assertion reads it");
         fs::write(game_root.join("plugins").join("Mod.asi"), b"asi")
-            .expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(game_root.join("scripts")).expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(game_root.join("scripts")).fixture("the test fixture is created before this assertion reads it");
         fs::write(game_root.join("scripts").join("My.net.dll"), b"dll")
-            .expect("the test fixture is created before this assertion reads it");
-        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
+        ensure_state(&game_root).fixture("the test fixture is created before this assertion reads it");
 
-        apply_adopt(&game_root, "adopted-iv", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt applies");
+        apply_adopt(&game_root, "adopted-iv", Activation::LeaveInactive, ProfileMerge::RefuseExisting).fixture("adopt applies");
 
         let profile = read_profile_json(
             &state_directory(&game_root)
                 .join("profiles")
                 .join("adopted-iv.json"),
         )
-        .expect("profile was written");
+        .fixture("profile was written");
         let mut targets: Vec<String> = Vec::new();
         for entry in &profile.mods
         {
-            let config = read_mod_config_json(&entry.config).expect("mod config was written");
+            let config = read_mod_config_json(&entry.config).fixture("mod config was written");
             assert_eq!(config.shape.as_deref(), Some("mixed"));
             for root in &config.install_roots
             {
@@ -62,7 +62,7 @@ mod tests
         }
         targets.sort();
         assert_eq!(targets, vec!["plugins".to_string(), "scripts".to_string()]);
-        fs::remove_dir_all(&game_root).expect("the test fixture is created before this assertion reads it");
+        fs::remove_dir_all(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -74,15 +74,15 @@ mod tests
             unix_now()
         ));
         fs::create_dir_all(game_root.join("modloader").join("KnownMod"))
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::create_dir_all(game_root.join("modloader").join("UnknownMod"))
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::write(game_root.join("modloader").join("KnownMod").join("a.dff"), b"a")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::write(game_root.join("modloader").join("UnknownMod").join("b.dff"), b"b")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::create_dir_all(game_root.join(".sa-mod-manager").join("mods").join("known"))
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::write(
             game_root
                 .join(".sa-mod-manager")
@@ -91,24 +91,24 @@ mod tests
                 .join("mod.json"),
             r#"{"id":"known","package":"known","install_roots":[{"source":".","target":"modloader/KnownMod","kind":"modloader"}]}"#,
         )
-        .expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
 
-        let report = collect_adopt_report(&game_root).expect("adopt the fixture");
+        let report = collect_adopt_report(&game_root).fixture("adopt the fixture");
         let known = report
             .candidates
             .iter()
             .find(|candidate| candidate.folder == "KnownMod")
-            .expect("KnownMod is listed");
+            .fixture("KnownMod is listed");
         assert_eq!(known.matched_mod.as_deref(), Some("known"));
         assert!(known.confidence > CONFIDENCE_EXACT_ID);
         let unknown = report
             .candidates
             .iter()
             .find(|candidate| candidate.folder == "UnknownMod")
-            .expect("UnknownMod is listed");
+            .fixture("UnknownMod is listed");
         assert!(unknown.matched_mod.is_none());
         assert!(!game_root.join("library").exists(), "adopt must not copy");
-        fs::remove_dir_all(&game_root).expect("remove the test fixture");
+        fs::remove_dir_all(&game_root).fixture("remove the test fixture");
     }
 
     #[test]
@@ -122,25 +122,25 @@ mod tests
         for folder in ["KnownMod", "UnknownMod"]
         {
             fs::create_dir_all(game_root.join("modloader").join(folder))
-                .expect("create fixture");
+                .fixture("create fixture");
             fs::write(
                 game_root.join("modloader").join(folder).join("file.dff"),
                 b"x",
             )
-            .expect("write fixture");
+            .fixture("write fixture");
         }
         let known_dir = game_root
             .join(".sa-mod-manager")
             .join("mods")
             .join("known");
-        fs::create_dir_all(&known_dir).expect("create fixture");
+        fs::create_dir_all(&known_dir).fixture("create fixture");
         fs::write(
             known_dir.join("mod.json"),
             r#"{"version":1,"id":"known","package":"known","install_roots":[{"source":".","target":"modloader/KnownMod","kind":"modloader"}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("apply adopt");
+        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).fixture("apply adopt");
         assert_eq!(result.matched, 1);
         assert_eq!(result.local, 1);
         let profile = read_profile_json(
@@ -149,7 +149,7 @@ mod tests
                 .join("profiles")
                 .join("adopted.json"),
         )
-        .expect("read adopted profile");
+        .fixture("read adopted profile");
         assert_eq!(profile.mods.len(), SAMPLE_TWO);
         assert!(!game_root.join(".sa-mod-manager").join("library").exists());
         assert!(game_root
@@ -165,7 +165,7 @@ mod tests
         assert!(refused.to_string().contains("--merge"));
 
         fs::create_dir_all(game_root.join("modloader").join("LaterMod"))
-            .expect("create fixture");
+            .fixture("create fixture");
         fs::write(
             game_root
                 .join("modloader")
@@ -173,8 +173,8 @@ mod tests
                 .join("file.dff"),
             b"x",
         )
-        .expect("write fixture");
-        let merged = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).expect("merge");
+        .fixture("write fixture");
+        let merged = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).fixture("merge");
         assert_eq!(merged.skipped_existing, SAMPLE_TWO);
         assert_eq!(merged.local, 1);
         let profile = read_profile_json(
@@ -183,14 +183,14 @@ mod tests
                 .join("profiles")
                 .join("adopted.json"),
         )
-        .expect("read merged profile");
+        .fixture("read merged profile");
         assert_eq!(profile.mods.len(), SAMPLE_THREE);
 
-        let again = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).expect("merge again");
+        let again = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).fixture("merge again");
         assert_eq!(again.local, 0);
         assert_eq!(again.matched, 0);
         assert_eq!(again.skipped_existing, SAMPLE_THREE);
-        fs::remove_dir_all(&game_root).expect("remove fixture");
+        fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -208,47 +208,47 @@ mod tests
         ));
         for folder in ["SkyGfx", "SkyGfx_Extra", "Car"]
         {
-            fs::create_dir_all(game_root.join("modloader").join(folder)).expect("create fixture");
+            fs::create_dir_all(game_root.join("modloader").join(folder)).fixture("create fixture");
             fs::write(game_root.join("modloader").join(folder).join("file.dff"), b"x")
-                .expect("write fixture");
+                .fixture("write fixture");
         }
         for (id, target) in [("skygfx", "modloader/SkyGfx"), ("cartoon_shader", ".")]
         {
             let config_dir = state_directory(&game_root).join("mods").join(id);
-            fs::create_dir_all(&config_dir).expect("create fixture");
+            fs::create_dir_all(&config_dir).fixture("create fixture");
             fs::write(
                 config_dir.join("mod.json"),
                 format!(
                     r#"{{"version":1,"id":"{id}","package":"{id}","install_roots":[{{"source":".","target":"{target}","kind":"modloader","enabled":true,"optional":false}}]}}"#
                 ),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
         }
         let profile_path = state_directory(&game_root).join("profiles").join("adopted.json");
 
-        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt");
+        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).fixture("adopt");
 
         assert_eq!(result.matched, 1);
         assert_eq!(result.local, SAMPLE_TWO);
-        let profile = read_profile_json(&profile_path).expect("read profile");
+        let profile = read_profile_json(&profile_path).fixture("read profile");
         let mut ids: Vec<&str> = profile.mods.iter().map(|entry| entry.id.as_str()).collect();
         ids.sort_unstable();
         assert_eq!(ids, vec!["local_car", "local_skygfx_extra", "skygfx"]);
 
-        fs::create_dir_all(game_root.join("modloader").join("SkyGfx_HD")).expect("create fixture");
+        fs::create_dir_all(game_root.join("modloader").join("SkyGfx_HD")).fixture("create fixture");
         fs::write(game_root.join("modloader").join("SkyGfx_HD").join("file.dff"), b"x")
-            .expect("write fixture");
-        let merged = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).expect("merge");
+            .fixture("write fixture");
+        let merged = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).fixture("merge");
 
         assert_eq!(merged.local, 1);
-        let profile = read_profile_json(&profile_path).expect("read profile");
+        let profile = read_profile_json(&profile_path).fixture("read profile");
         let skygfx = profile
             .mods
             .iter()
             .find(|entry| entry.id == "skygfx")
-            .expect("skygfx stays in the profile");
+            .fixture("skygfx stays in the profile");
         assert!(skygfx.root_overrides.is_empty(), "{:?}", skygfx.root_overrides);
-        fs::remove_dir_all(&game_root).expect("remove fixture");
+        fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -264,27 +264,27 @@ mod tests
         ));
         for folder in ["PackCars", "PackSkins"]
         {
-            fs::create_dir_all(game_root.join("modloader").join(folder)).expect("create fixture");
+            fs::create_dir_all(game_root.join("modloader").join(folder)).fixture("create fixture");
             fs::write(game_root.join("modloader").join(folder).join("file.dff"), b"x")
-                .expect("write fixture");
+                .fixture("write fixture");
         }
         let config_dir = state_directory(&game_root).join("mods").join("pack");
-        fs::create_dir_all(&config_dir).expect("create fixture");
+        fs::create_dir_all(&config_dir).fixture("create fixture");
         fs::write(
             config_dir.join("mod.json"),
             r#"{"version":1,"id":"pack","package":"pack","install_roots":[{"source":"cars","target":"modloader/PackCars","kind":"modloader","enabled":true,"optional":false},{"source":"skins","target":"modloader/PackSkins","kind":"modloader","enabled":true,"optional":false}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt");
+        apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).fixture("adopt");
 
         let profile = read_profile_json(
             &state_directory(&game_root).join("profiles").join("adopted.json"),
         )
-        .expect("read profile");
+        .fixture("read profile");
         let ids: Vec<&str> = profile.mods.iter().map(|entry| entry.id.as_str()).collect();
         assert_eq!(ids, vec!["pack"]);
-        fs::remove_dir_all(&game_root).expect("remove fixture");
+        fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
     fn saints_row_fixture(label: &str, executable: &str) -> PathBuf
@@ -294,11 +294,11 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(game_root.join("Mods").join("MyMod")).expect("create fixture");
-        fs::write(game_root.join(executable), b"exe").expect("write fixture");
+        fs::create_dir_all(game_root.join("Mods").join("MyMod")).fixture("create fixture");
+        fs::write(game_root.join(executable), b"exe").fixture("write fixture");
         fs::write(game_root.join("Mods").join("MyMod").join("x.xtbl"), b"x")
-            .expect("write fixture");
-        ensure_state(&game_root).expect("create state");
+            .fixture("write fixture");
+        ensure_state(&game_root).fixture("create state");
         return game_root;
     }
 
@@ -311,25 +311,25 @@ mod tests
         // game reads, and the next run copied the mod there.
         let game_root = saints_row_fixture("sr2-matched", "SR2_pc.exe");
         let config_dir = state_directory(&game_root).join("mods").join("mymod");
-        fs::create_dir_all(&config_dir).expect("create fixture");
+        fs::create_dir_all(&config_dir).fixture("create fixture");
         fs::write(
             config_dir.join("mod.json"),
             r#"{"version":1,"id":"mymod","package":"mymod","install_roots":[{"source":"payload","target":".","kind":"direct_managed","enabled":true,"optional":false}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt");
+        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).fixture("adopt");
 
         assert_eq!(result.matched, 1);
         let profile = read_profile_json(
             &state_directory(&game_root).join("profiles").join("adopted.json"),
         )
-        .expect("read profile");
+        .fixture("read profile");
         let entry = profile
             .mods
             .iter()
             .find(|entry| entry.id == "mymod")
-            .expect("the matched mod is in the profile");
+            .fixture("the matched mod is in the profile");
         assert_eq!(
             entry
                 .root_overrides
@@ -337,7 +337,7 @@ mod tests
                 .and_then(|root_override| root_override.target.as_deref()),
             Some("Mods/MyMod")
         );
-        fs::remove_dir_all(&game_root).expect("remove fixture");
+        fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -351,18 +351,18 @@ mod tests
         {
             let game_root = saints_row_fixture(label, executable);
 
-            let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("adopt");
+            let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).fixture("adopt");
 
             assert_eq!(result.local, 1, "{executable}");
             let profile = read_profile_json(
                 &state_directory(&game_root).join("profiles").join("adopted.json"),
             )
-            .expect("read profile");
+            .fixture("read profile");
             let config =
-                read_mod_config_json(&profile.mods[0].config).expect("read local package");
+                read_mod_config_json(&profile.mods[0].config).fixture("read local package");
             assert_eq!(config.install_roots[0].target, "Mods/MyMod", "{executable}");
             assert_ne!(config.install_roots[0].kind, "modloader", "{executable}");
-            fs::remove_dir_all(&game_root).expect("remove fixture");
+            fs::remove_dir_all(&game_root).fixture("remove fixture");
         }
     }
 
@@ -375,20 +375,20 @@ mod tests
             unix_now()
         ));
         let live = game_root.join("modloader").join("Weapons Pack");
-        fs::create_dir_all(&live).expect("create fixture");
-        fs::write(live.join("file.dff"), b"x").expect("write fixture");
+        fs::create_dir_all(&live).fixture("create fixture");
+        fs::write(live.join("file.dff"), b"x").fixture("write fixture");
         let weapons_dir = game_root
             .join(".sa-mod-manager")
             .join("mods")
             .join("weapons_pack");
-        fs::create_dir_all(&weapons_dir).expect("create fixture");
+        fs::create_dir_all(&weapons_dir).fixture("create fixture");
         fs::write(
             weapons_dir.join("mod.json"),
             r#"{"version":1,"id":"weapons_pack","package":"weapons_pack","install_roots":[{"source":"To the GTA root folder","target":".","kind":"direct"}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).expect("apply adopt");
+        let result = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting).fixture("apply adopt");
         assert_eq!(result.matched, 1);
         assert_eq!(result.identity_roots, 1);
         let profile = read_profile_json(
@@ -397,28 +397,28 @@ mod tests
                 .join("profiles")
                 .join("adopted.json"),
         )
-        .expect("read adopted profile");
+        .fixture("read adopted profile");
         let entry = profile
             .mods
             .iter()
             .find(|entry| entry.id == "weapons_pack")
-            .expect("matched mod is in the profile");
+            .fixture("matched mod is in the profile");
         let root_override = entry
             .root_overrides
             .get("To the GTA root folder")
-            .expect("the root is overridden");
+            .fixture("the root is overridden");
         assert_eq!(
             root_override.target.as_deref(),
             Some("modloader/Weapons Pack")
         );
         // The mod's own config is untouched: the override is per profile.
         let config = read_mod_config_json(&weapons_dir.join("mod.json"))
-            .expect("read mod config");
+            .fixture("read mod config");
         assert_eq!(config.install_roots[0].target, ".");
 
-        let again = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).expect("merge again");
+        let again = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).fixture("merge again");
         assert_eq!(again.identity_roots, 0, "re-applying is idempotent");
         assert_eq!(again.skipped_existing, 1);
-        fs::remove_dir_all(&game_root).expect("remove fixture");
+        fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 }

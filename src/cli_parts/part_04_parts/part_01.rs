@@ -173,7 +173,7 @@ fn parse_line_limit(iter: &mut impl Iterator<Item = String>) -> Result<usize, Ap
     let parsed = value
         .trim()
         .parse::<usize>()
-        .map_err(|_| usage_error("--lines needs a whole number of line differences"))?;
+        .map_err(|err| usage_error(&format!("--lines needs a whole number of line differences: {err}")))?;
     if parsed == 0
     {
         return Err(usage_error("--lines needs a number of at least 1"));
@@ -204,8 +204,8 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
                 let value = iter
                     .next()
                     .ok_or_else(|| usage_error("--limit needs a number"))?;
-                limit = value.trim().parse::<usize>().map_err(|_| {
-                    usage_error("--limit needs a whole number of conflict entries")
+                limit = value.trim().parse::<usize>().map_err(|err| {
+                    usage_error(&format!("--limit needs a whole number of conflict entries: {err}"))
                 })?;
             }
             "--lines" => lines = Some(parse_line_limit(&mut iter)?),

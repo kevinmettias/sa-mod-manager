@@ -17,9 +17,9 @@
                 path: &second,
             },
         ];
-        create_save_set(&root, "pair", None, NewSaveSetSource::Live(&roots)).expect("create");
-        let index = read_save_set_index(&root, "pair").expect("index");
-        let active = find_revision(&index, None).expect("active");
+        create_save_set(&root, "pair", None, NewSaveSetSource::Live(&roots)).fixture("create");
+        let index = read_save_set_index(&root, "pair").fixture("index");
+        let active = find_revision(&index, None).fixture("active");
 
         let target_first = root.join("target-first");
         let target_second = root.join("target-second");
@@ -34,10 +34,10 @@
                 path: &target_first,
             },
         ];
-        materialize_revision(&root, "pair", &active.id, &targets).expect("materialize");
-        assert_eq!(fs::read(target_first.join("a.save")).expect("read"), b"one");
-        assert_eq!(fs::read(target_second.join("b.save")).expect("read"), b"two");
+        materialize_revision(&root, "pair", &active.id, &targets).fixture("materialize");
+        assert_eq!(fs::read(target_first.join("a.save")).fixture("read"), b"one");
+        assert_eq!(fs::read(target_second.join("b.save")).fixture("read"), b"two");
         assert!(!target_first.join("b.save").exists());
         assert!(!target_second.join("a.save").exists());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -272,7 +272,9 @@ fn link_count(path: &Path) -> Option<u64>
 {
     use std::os::windows::io::AsRawHandle;
     let file = fs::File::open(path).ok()?;
+    // SAFETY: ByHandleFileInformation is a plain Win32 struct of integers; an all-zero value is valid, and the kernel fills it before it is read.
     let mut information: ByHandleFileInformation = unsafe { std::mem::zeroed() };
+    // SAFETY: file.as_raw_handle() is a valid open handle owned by `file` for the whole call; `information` is a live, correctly sized, exclusively borrowed out-parameter.
     let ok = unsafe {
         GetFileInformationByHandle(file.as_raw_handle(), &mut information)
     };
@@ -355,6 +357,7 @@ fn clone_file_block(source: &Path, destination: &Path) -> bool
         byte_count: bytes as i64,
     };
     let mut returned = 0u32;
+    // SAFETY: both raw handles belong to open files owned by locals; `data` is an initialised DuplicateExtentsData whose pointer and size match; a null output buffer with zero size is allowed, and `returned` is a live u32.
     let ok = unsafe {
         DeviceIoControl(
             destination_file.as_raw_handle(),

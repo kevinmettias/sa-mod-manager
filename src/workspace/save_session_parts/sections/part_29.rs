@@ -24,12 +24,12 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
-        let active_before = read_save_set_index(&root, "main").expect("index").active;
-        fs::write(live.join("GTASAsf1.b"), b"shared player's save").expect("partial");
-        let mut record = read_session(&root, &session.session_id).expect("read");
+        .fixture("begin");
+        let active_before = read_save_set_index(&root, "main").fixture("index").active;
+        fs::write(live.join("GTASAsf1.b"), b"shared player's save").fixture("partial");
+        let mut record = read_session(&root, &session.session_id).fixture("read");
         record.state = "prepared".to_string();
-        write_session(&root, &record).expect("write prepared");
+        write_session(&root, &record).fixture("write prepared");
 
         let refused = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore);
         assert!(
@@ -38,11 +38,11 @@
             refused.map(|end| end.captured_revision)
         );
         assert_eq!(
-            read_save_set_index(&root, "main").expect("index").active,
+            read_save_set_index(&root, "main").fixture("index").active,
             active_before,
             "the set's active revision is untouched"
         );
-        let reports = recover_save_sessions(&root).expect("recover finishes it");
+        let reports = recover_save_sessions(&root).fixture("recover finishes it");
         assert!(reports[0].recovered_revision.is_none());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

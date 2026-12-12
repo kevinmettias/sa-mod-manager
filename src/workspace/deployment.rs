@@ -132,22 +132,22 @@ mod tests
             unique
         ));
         let profiles = state_directory(&root).join("profiles");
-        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::create_dir_all(&profiles).fixture("create profiles");
         fs::write(
             profiles.join("p.json"),
             r#"{"version":1,"name":"p","mods":[]}"#,
         )
-        .expect("write profile");
+        .fixture("write profile");
 
-        let profile = read_profile_json(&profiles.join("p.json")).expect("read");
+        let profile = read_profile_json(&profiles.join("p.json")).fixture("read");
         assert_eq!(profile_deployment(&profile), DeploymentMode::Native);
 
-        set_profile_deployment(&root, "p", DeploymentMode::Environment).expect("set");
-        let profile = read_profile_json(&profiles.join("p.json")).expect("read");
+        set_profile_deployment(&root, "p", DeploymentMode::Environment).fixture("set");
+        let profile = read_profile_json(&profiles.join("p.json")).fixture("read");
         assert_eq!(
             profile_deployment(&profile),
             DeploymentMode::Environment
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

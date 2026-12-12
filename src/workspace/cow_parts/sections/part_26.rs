@@ -11,22 +11,22 @@
             (
                 "skip a file",
                 Box::new(|root: &Path| {
-                    crate::workspace::set_profile_skip_file(root, "p", "mod.dat", ProfileModActivation::Enabled).expect("skip");
+                    crate::workspace::set_profile_skip_file(root, "p", "mod.dat", ProfileModActivation::Enabled).fixture("skip");
                 }),
             ),
             (
                 "choose a winner",
                 Box::new(|root: &Path| {
-                    crate::workspace::set_profile_winner(root, "p", "data/mod.dat", Some("m")).expect("winner");
+                    crate::workspace::set_profile_winner(root, "p", "data/mod.dat", Some("m")).fixture("winner");
                 }),
             ),
             (
                 "turn the mod's config off",
                 Box::new(|root: &Path| {
                     let path = state_directory(root).join("mods").join("m").join("mod.json");
-                    let text = fs::read_to_string(&path).expect("read config");
+                    let text = fs::read_to_string(&path).fixture("read config");
                     fs::write(&path, text.replace(r#""enabled":true,"install_roots""#, r#""enabled":false,"install_roots""#))
-                        .expect("write config");
+                        .fixture("write config");
                 }),
             ),
             (
@@ -37,17 +37,17 @@
                         "p",
                         &BTreeMap::from([("m".to_string(), 0)]),
                     )
-                    .expect("write overrides");
+                    .fixture("write overrides");
                 }),
             ),
         ];
         for (edit, apply) in edits
         {
             let root = fixture();
-            build_environment(&root, "p").expect("build");
-            assert!(!environment_status(&root, "p").expect("status").stale, "{edit}: fresh build");
+            build_environment(&root, "p").fixture("build");
+            assert!(!environment_status(&root, "p").fixture("status").stale, "{edit}: fresh build");
             apply(&root);
-            assert!(environment_status(&root, "p").expect("status").stale, "{edit}: marks it stale");
-            fs::remove_dir_all(&root).expect("remove fixture");
+            assert!(environment_status(&root, "p").fixture("status").stale, "{edit}: marks it stale");
+            fs::remove_dir_all(&root).fixture("remove fixture");
         }
     }

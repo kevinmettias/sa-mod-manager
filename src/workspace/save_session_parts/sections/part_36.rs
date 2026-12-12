@@ -19,7 +19,7 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("first");
+        .fixture("first");
         let error = begin_save_session(BeginSaveSession {
             game_root: &root,
             save_set: "main",
@@ -33,6 +33,6 @@
         })
         .expect_err("second session");
         assert!(format!("{error}").contains("active"));
-        end_save_session(&root, Some(&first.session_id), LiveSaves::Restore).expect("end first");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        end_save_session(&root, Some(&first.session_id), LiveSaves::Restore).fixture("end first");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

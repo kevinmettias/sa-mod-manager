@@ -7,20 +7,20 @@
         write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
         write_profile_row(&root, "app", ProfileRowState::Enabled);
         write_profile_row(&root, "library", ProfileRowState::Disabled);
-        let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");
+        let report = satisfy_declared_dependencies(&root, "test").fixture("satisfy");
         assert_eq!(report.enabled.len(), 1);
         assert_eq!(report.enabled[0].provider, "library");
         assert_eq!(report.enabled[0].dependent, "app");
         assert!(report.missing.is_empty());
-        let requirements = collect_declared_requirements(&root, "test").expect("recollect");
+        let requirements = collect_declared_requirements(&root, "test").fixture("recollect");
         assert_eq!(
             status_of(&requirements, "librarymod"),
             DECLARED_STATUS_SATISFIED
         );
         // A second pass has nothing left to enable.
-        let again = satisfy_declared_dependencies(&root, "test").expect("satisfy again");
+        let again = satisfy_declared_dependencies(&root, "test").fixture("satisfy again");
         assert!(again.enabled.is_empty());
-        let profile = load_profile_for_edit(&root, "test").expect("read profile");
+        let profile = load_profile_for_edit(&root, "test").fixture("read profile");
         assert_eq!(
             profile
                 .mods
@@ -33,5 +33,5 @@
             .mods
             .iter()
             .any(|entry| entry.id == "library" && entry.enabled));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

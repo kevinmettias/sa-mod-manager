@@ -76,14 +76,14 @@ mod tests
         ));
         let install = base.join("Grand Theft Auto San Andreas");
         let nested = install.join("sa-mod-manager").join("target").join("debug");
-        fs::create_dir_all(&nested).expect("the test fixture is created before this assertion reads it");
-        fs::write(install.join("gta_sa.exe"), b"").expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&nested).fixture("the test fixture is created before this assertion reads it");
+        fs::write(install.join("gta_sa.exe"), b"").fixture("the test fixture is created before this assertion reads it");
 
         // Walking up from a deeply nested start finds the folder with the exe;
         // a start with no GTA install above it yields nothing.
         assert_eq!(game_root_at_or_above(&nested), Some(install.clone()));
-        assert_eq!(game_root_at_or_above(base.parent().expect("the test fixture is created before this assertion reads it")), None);
-        fs::remove_dir_all(&base).expect("the test fixture is created before this assertion reads it");
+        assert_eq!(game_root_at_or_above(base.parent().fixture("the test fixture is created before this assertion reads it")), None);
+        fs::remove_dir_all(&base).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -107,7 +107,7 @@ mod tests
 
         assert_eq!(s.component_rules.len(), builtin_components + 1);
         // The appended rule classifies a pattern the built-ins would miss.
-        let custom = s.component_rules.last().expect("the test fixture is created before this assertion reads it");
+        let custom = s.component_rules.last().fixture("the test fixture is created before this assertion reads it");
         assert_eq!(custom.component, Component::Cleo);
         assert!(custom.suffixes.iter().any(|suffix| suffix == ".cs4"));
         assert!(s.context_rules.iter().any(|rule| rule.hint == "custom"));
@@ -207,7 +207,7 @@ mod tests
             "game_root": "G",
             "custom_extension": {"keep": true},
         });
-        let object = root.as_object_mut().expect("object");
+        let object = root.as_object_mut().fixture("object");
         merge_config_object(
             object,
             &serde_json::json!({
@@ -270,8 +270,8 @@ mod tests
             environment_trash_keep: Some(1),
             vfs_provider_sha256: Some("ABC123".to_string()),
         };
-        let text = serde_json::to_string_pretty(&example).expect("the test fixture is created before this assertion reads it");
-        let parsed: SettingsFile = serde_json::from_str(&text).expect("the test fixture is created before this assertion reads it");
+        let text = serde_json::to_string_pretty(&example).fixture("the test fixture is created before this assertion reads it");
+        let parsed: SettingsFile = serde_json::from_str(&text).fixture("the test fixture is created before this assertion reads it");
         let resolved = resolve_settings(parsed, empty_environment());
         assert_eq!(resolved.game_root, PathBuf::from("G"));
         assert_eq!(resolved.mod_roots, vec![PathBuf::from("M")]);

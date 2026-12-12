@@ -7,7 +7,7 @@
             std::process::id(),
             unix_now()
         ));
-        ensure_state(&root).expect("create fixture state");
+        ensure_state(&root).fixture("create fixture state");
         let profile = ProfileJson {
             name: "groups".to_string(),
             mods: vec![
@@ -16,9 +16,9 @@
             ],
             ..Default::default()
         };
-        write_profile_json(&root, &profile).expect("write fixture profile");
+        write_profile_json(&root, &profile).fixture("write fixture profile");
         let list = root.join("modlist.txt");
-        fs::write(&list, "+high\n+Graphics_separator\n+low\n").expect("write list");
+        fs::write(&list, "+high\n+Graphics_separator\n+low\n").fixture("write list");
         let imported = import_profile_order(
             &root,
             "groups",
@@ -29,7 +29,7 @@
                 dry_run: false,
             },
         )
-        .expect("import list");
+        .fixture("import list");
         assert!(imported.unmatched.is_empty(), "{:?}", imported.unmatched);
         let separators = read_separators(&state_directory(&root), "groups");
         assert_eq!(separators.len(), 1);
@@ -38,5 +38,5 @@
             separators[0].position, 1,
             "the divider sits above high in the ascending list"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

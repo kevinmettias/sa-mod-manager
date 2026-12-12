@@ -27,9 +27,9 @@
                 accept_external: false,
                 allow_cloud: true,
             })
-            .expect("begin");
-            fs::write(live.join("GTASAsf1.b"), b"progress").expect("progress");
-            let mut record = read_session(&root, &session.session_id).expect("read");
+            .fixture("begin");
+            fs::write(live.join("GTASAsf1.b"), b"progress").fixture("progress");
+            let mut record = read_session(&root, &session.session_id).fixture("read");
             record.state = state.to_string();
             if matches!(state, "captured" | "restoring" | "restore-failed")
             {
@@ -47,19 +47,19 @@
                         revision_id: None,
                     },
                 })
-                .expect("capture");
+                .fixture("capture");
                 record.revisions.result = Some(captured.id);
             }
-            write_session(&root, &record).expect("write state");
-            let reports = recover_save_sessions(&root).expect("recover");
+            write_session(&root, &record).fixture("write state");
+            let reports = recover_save_sessions(&root).fixture("recover");
             assert_eq!(reports.len(), 1, "{state}");
             assert!(reports[0].live_restored, "{state}");
             assert_eq!(
-                fs::read(live.join("GTASAsf1.b")).expect("read"),
+                fs::read(live.join("GTASAsf1.b")).fixture("read"),
                 b"pre",
                 "{state}"
             );
-            let index = read_save_set_index(&root, "main").expect("index");
+            let index = read_save_set_index(&root, "main").fixture("index");
             let recovered = index
                 .revisions
                 .iter()
@@ -67,6 +67,6 @@
                 .count();
             assert_eq!(recovered, usize::from(expect_capture), "{state}");
             assert!(active_session(&root).is_none(), "{state} is finalized");
-            fs::remove_dir_all(&root).expect("remove fixture");
+            fs::remove_dir_all(&root).fixture("remove fixture");
         }
     }

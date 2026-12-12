@@ -236,7 +236,7 @@ mod tests
         let state = state_directory(&root);
         let mods = state.join("mods");
         let profiles = state.join("profiles");
-        fs::create_dir_all(&profiles).expect("profiles");
+        fs::create_dir_all(&profiles).fixture("profiles");
         let mut config_paths = Vec::new();
         for (id, load_order, target) in [
             ("first", FIRST_WEIGHT, "data"),
@@ -244,21 +244,21 @@ mod tests
         ]
         {
             let source = state.join("library").join(id).join("source");
-            fs::create_dir_all(source.join("payload")).expect("source");
+            fs::create_dir_all(source.join("payload")).fixture("source");
             fs::write(source.join("payload").join(format!("{id}.dat")), b"x")
-                .expect("file");
+                .fixture("file");
             if id == "second"
             {
-                fs::write(source.join("second.asi"), b"asi").expect("file root");
+                fs::write(source.join("second.asi"), b"asi").fixture("file root");
             }
             let config_dir = mods.join(id);
-            fs::create_dir_all(&config_dir).expect("config dir");
+            fs::create_dir_all(&config_dir).fixture("config dir");
             let config_path = config_dir.join("mod.json");
             fs::write(
                 &config_path,
                 format!(
                     r#"{{"version":1,"id":"{id}","package":"x","enabled":true,"source_root":{},"install_roots":[{{"source":"payload","target":"{target}","kind":"modloader","enabled":true,"optional":false}}{}]}}"#,
-                    serde_json::to_string(&source).expect("path"),
+                    serde_json::to_string(&source).fixture("path"),
                     if id == "second"
                     {
                         r#",{"source":"second.asi","target":"second.asi","kind":"asi","enabled":true,"optional":false}"#
@@ -269,7 +269,7 @@ mod tests
                     }
                 ),
             )
-            .expect("config");
+            .fixture("config");
             config_paths.push((id, load_order, config_path));
         }
         let entries = config_paths
@@ -290,10 +290,10 @@ mod tests
                 "name": "p",
                 "mods": entries,
             }))
-            .expect("profile"),
+            .fixture("profile"),
         )
-        .expect("write profile");
-        let plan = collect_vfs_mount_plan(&root, "p").expect("plan");
+        .fixture("write profile");
+        let plan = collect_vfs_mount_plan(&root, "p").fixture("plan");
         assert_eq!(plan.mounts.len(), SAMPLE_MOUNT_COUNT);
         assert_eq!(plan.mounts[0].mod_id, "first");
         assert_eq!(plan.mounts[0].target, "data");
@@ -302,7 +302,7 @@ mod tests
         assert!(plan.mounts[0].load_order < plan.mounts[1].load_order);
         assert_eq!(plan.files.len(), 1);
         assert_eq!(plan.files[0].target, "second.asi");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -319,7 +319,7 @@ mod tests
             unique
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("profiles")).expect("profiles");
+        fs::create_dir_all(state.join("profiles")).fixture("profiles");
         let mut entries = Vec::new();
         for (index, (id, enabled, review)) in [
             ("ready", true, "auto"),
@@ -330,10 +330,10 @@ mod tests
         .enumerate()
         {
             let source = state.join("library").join(id).join("source");
-            fs::create_dir_all(source.join("payload")).expect("source");
-            fs::write(source.join("payload").join("a.dat"), b"x").expect("file");
+            fs::create_dir_all(source.join("payload")).fixture("source");
+            fs::write(source.join("payload").join("a.dat"), b"x").fixture("file");
             let config_path = state.join("mods").join(id).join("mod.json");
-            fs::create_dir_all(config_path.parent().expect("config dir")).expect("config dir");
+            fs::create_dir_all(config_path.parent().fixture("config dir")).fixture("config dir");
             fs::write(
                 &config_path,
                 serde_json::json!({
@@ -347,7 +347,7 @@ mod tests
                 })
                 .to_string(),
             )
-            .expect("config");
+            .fixture("config");
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
@@ -359,13 +359,13 @@ mod tests
             state.join("profiles").join("p.json"),
             serde_json::json!({"version": 1, "name": "p", "mods": entries}).to_string(),
         )
-        .expect("write profile");
+        .fixture("write profile");
 
-        let plan = collect_vfs_mount_plan(&root, "p").expect("plan");
+        let plan = collect_vfs_mount_plan(&root, "p").fixture("plan");
 
         let mounted: Vec<&str> = plan.mounts.iter().map(|mount| mount.mod_id.as_str()).collect();
         assert_eq!(mounted, vec!["ready"], "notes: {:?}", plan.notes);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -383,14 +383,14 @@ mod tests
             unique
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("profiles")).expect("profiles");
+        fs::create_dir_all(state.join("profiles")).fixture("profiles");
         let source = state.join("library").join("m").join("source");
-        fs::create_dir_all(source.join("payload")).expect("source");
-        fs::write(source.join("payload").join("a.dat"), b"x").expect("file");
-        fs::create_dir_all(state.join("library").join("outside")).expect("outside folder");
-        fs::write(state.join("library").join("outside").join("b.dat"), b"x").expect("file");
+        fs::create_dir_all(source.join("payload")).fixture("source");
+        fs::write(source.join("payload").join("a.dat"), b"x").fixture("file");
+        fs::create_dir_all(state.join("library").join("outside")).fixture("outside folder");
+        fs::write(state.join("library").join("outside").join("b.dat"), b"x").fixture("file");
         let config_path = state.join("mods").join("m").join("mod.json");
-        fs::create_dir_all(config_path.parent().expect("config dir")).expect("config dir");
+        fs::create_dir_all(config_path.parent().fixture("config dir")).fixture("config dir");
         fs::write(
             &config_path,
             serde_json::json!({
@@ -407,7 +407,7 @@ mod tests
             })
             .to_string(),
         )
-        .expect("config");
+        .fixture("config");
         fs::write(
             state.join("profiles").join("p.json"),
             serde_json::json!({
@@ -417,9 +417,9 @@ mod tests
             })
             .to_string(),
         )
-        .expect("write profile");
+        .fixture("write profile");
 
-        let plan = collect_vfs_mount_plan(&root, "p").expect("plan");
+        let plan = collect_vfs_mount_plan(&root, "p").fixture("plan");
 
         let mounts: Vec<(String, String)> = plan
             .mounts
@@ -432,6 +432,6 @@ mod tests
             "notes: {:?}",
             plan.notes
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

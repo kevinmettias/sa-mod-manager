@@ -6,11 +6,13 @@ static QUIET: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn set_quiet(value: bool)
 {
+    // atomic-ordering: allow: the quiet flag only suppresses progress output in this process; a stale read costs a log line, never data
     QUIET.store(value, Ordering::Relaxed);
 }
 
 pub(crate) fn is_quiet() -> bool
 {
+    // atomic-ordering: allow: the quiet flag only suppresses progress output in this process; a stale read costs a log line, never data
     return QUIET.load(Ordering::Relaxed);
 }
 

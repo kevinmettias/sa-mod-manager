@@ -7,7 +7,7 @@
             std::process::id(),
             unix_now()
         ));
-        ensure_state(&root).expect("create fixture state");
+        ensure_state(&root).fixture("create fixture state");
         let profile = ProfileJson {
             name: "plugins".to_string(),
             mods: vec![
@@ -16,9 +16,9 @@
             ],
             ..Default::default()
         };
-        write_profile_json(&root, &profile).expect("write fixture profile");
+        write_profile_json(&root, &profile).fixture("write fixture profile");
         let list = root.join("plugins.txt");
-        fs::write(&list, "*keeper\noff\n").expect("write list");
+        fs::write(&list, "*keeper\noff\n").fixture("write list");
         let imported = import_profile_order(
             &root,
             "plugins",
@@ -29,18 +29,18 @@
                 dry_run: false,
             },
         )
-        .expect("import list");
+        .fixture("import list");
         assert_eq!(imported.activated, 0);
         assert_eq!(imported.deactivated, 1);
-        let read = load_profile_for_edit(&root, "plugins").expect("read profile");
+        let read = load_profile_for_edit(&root, "plugins").fixture("read profile");
         let off = read
             .mods
             .iter()
             .find(|entry| entry.id == "off")
-            .expect("off is present");
+            .fixture("off is present");
         assert!(
             !off.enabled,
             "an unprefixed plugins.txt line disables the plugin"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

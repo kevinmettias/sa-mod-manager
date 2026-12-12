@@ -9,15 +9,15 @@
         let state = state_directory(&root);
         write_empty_profile(&root, "portable");
         write_modloader_overrides(&state, "portable", &BTreeMap::from([("skygfx".to_string(), 0)]))
-            .expect("write overrides");
-        let export = export_profile_bundle(&root, "portable", None).expect("export");
+            .fixture("write overrides");
+        let export = export_profile_bundle(&root, "portable", None).fixture("export");
         let mut bundle: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&export.path).expect("read bundle")).expect("parse bundle");
+            serde_json::from_str(&fs::read_to_string(&export.path).fixture("read bundle")).fixture("parse bundle");
         bundle
             .as_object_mut()
-            .expect("bundle object")
+            .fixture("bundle object")
             .remove("modloader_priority");
-        fs::write(&export.path, bundle.to_string()).expect("write older bundle");
+        fs::write(&export.path, bundle.to_string()).fixture("write older bundle");
 
         import_profile_bundle(BundleImportRequest {
         game_root: &root,
@@ -26,8 +26,8 @@
         force: true,
         activate: false,
     })
-            .expect("import");
+            .fixture("import");
 
         assert_eq!(read_modloader_overrides(&state, "portable").get("skygfx"), Some(&0));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

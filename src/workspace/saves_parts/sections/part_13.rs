@@ -8,10 +8,10 @@
             unix_now()
         ));
         let provenance = state_directory(&root).join("provenance");
-        fs::create_dir_all(&provenance).expect("create fixture");
+        fs::create_dir_all(&provenance).fixture("create fixture");
         let archives = root.join("mods");
-        fs::create_dir_all(&archives).expect("create fixture");
-        fs::write(archives.join("old.zip"), b"zip").expect("write fixture");
+        fs::create_dir_all(&archives).fixture("create fixture");
+        fs::write(archives.join("old.zip"), b"zip").fixture("write fixture");
         let now = unix_now();
         fs::write(
             provenance.join("saves.jsonl"),
@@ -19,13 +19,13 @@
                 "{{\"version\":1,\"save\":\"GTASAsf2.b\",\"mtime_unix\":{now},\"profile\":\"save-era\",\"journal\":\"run-x.journal\",\"snapshot\":null}}\n"
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let record = profile_for_save(&root, "GTASAsf2.b").expect("record matches");
+        let record = profile_for_save(&root, "GTASAsf2.b").fixture("record matches");
         assert_eq!(record.profile, "save-era");
 
         let reconstruction = reconstruct_save(&root, "GTASAsf2.b", std::slice::from_ref(&archives))
-            .expect("reconstruct");
+            .fixture("reconstruct");
         assert!(reconstruction.inference);
         assert_eq!(reconstruction.save_mtime_unix, now);
         assert!(
@@ -40,5 +40,5 @@
                 .iter()
                 .all(|candidate| candidate.confidence == "high")
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

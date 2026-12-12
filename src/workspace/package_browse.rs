@@ -260,14 +260,14 @@ mod tests
             ),
         ]
         {
-            fs::create_dir_all(state.join("mods").join(id)).expect("mod dir");
+            fs::create_dir_all(state.join("mods").join(id)).fixture("mod dir");
             fs::write(
                 state.join("mods").join(id).join("mod.json"),
                 format!(
                     r#"{{"version":1,"id":"{id}","name":"{name}","package":"{id}.zip","enabled":true,"release_version":"{version}","update_source":{{"kind":"{kind}","page_url":"{url}","confirmed":true}}}}"#
                 ),
             )
-            .expect("mod config");
+            .fixture("mod config");
         }
         let mut profile = ProfileJson {
             name: "p".to_string(),
@@ -280,16 +280,16 @@ mod tests
             config: state.join("mods").join("alpha").join("mod.json"),
             root_overrides: BTreeMap::new(),
         });
-        write_profile_json(&root, &profile).expect("profile");
+        write_profile_json(&root, &profile).fixture("profile");
 
-        let all = browse_packages(&root, None).expect("browse");
+        let all = browse_packages(&root, None).fixture("browse");
         assert_eq!(all.available, SAMPLE_COUNT);
         assert_eq!(all.matched, SAMPLE_COUNT);
         let alpha = all
             .entries
             .iter()
             .find(|entry| entry.id == "alpha")
-            .expect("alpha");
+            .fixture("alpha");
         assert_eq!(alpha.name.as_deref(), Some("Alpha Pack"));
         assert_eq!(alpha.release_version.as_deref(), Some("1.2.0"));
         assert_eq!(alpha.profiles, vec!["p".to_string()]);
@@ -298,13 +298,13 @@ mod tests
             Some("github")
         );
 
-        let github = browse_packages(&root, Some("GITHUB")).expect("query");
+        let github = browse_packages(&root, Some("GITHUB")).fixture("query");
         assert_eq!(github.matched, 1);
         assert_eq!(github.entries[0].id, "alpha");
-        let beta = browse_packages(&root, Some("Beta Tweak")).expect("query");
+        let beta = browse_packages(&root, Some("Beta Tweak")).fixture("query");
         assert_eq!(beta.matched, 1);
         assert_eq!(beta.entries[0].id, "beta");
-        assert_eq!(browse_packages(&root, Some("nothing")).expect("query").matched, 0);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        assert_eq!(browse_packages(&root, Some("nothing")).fixture("query").matched, 0);
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

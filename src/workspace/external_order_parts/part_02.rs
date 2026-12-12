@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use crate::prelude::{
         ProfileJson, ProfileModActivation, ProfileModEntry, ensure_state, load_profile_for_edit,
@@ -29,7 +30,7 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        ensure_state(&root).expect("create fixture state");
+        ensure_state(&root).fixture("create fixture state");
         let profile = ProfileJson {
             name: "act".to_string(),
             mods: vec![
@@ -38,11 +39,11 @@ mod tests
             ],
             ..Default::default()
         };
-        write_profile_json(&root, &profile).expect("write fixture profile");
+        write_profile_json(&root, &profile).fixture("write fixture profile");
         let list = root.join("modlist.txt");
         fs::write(&list, "-low
 +high
-").expect("write list");
+").fixture("write list");
         let imported = import_profile_order(
             &root,
             "act",
@@ -53,7 +54,7 @@ mod tests
                 dry_run: false,
             },
         )
-        .expect("import list");
+        .fixture("import list");
         assert_eq!(imported.deactivated, 1);
         assert_eq!(imported.activated, 0);
         assert_eq!(
@@ -61,14 +62,14 @@ mod tests
             vec!["high".to_string(), "low".to_string()],
             "a disabled entry keeps its slot; MO2's top is highest priority"
         );
-        let read = load_profile_for_edit(&root, "act").expect("read profile");
+        let read = load_profile_for_edit(&root, "act").fixture("read profile");
         let low = read
             .mods
             .iter()
             .find(|entry| entry.id == "low")
-            .expect("low is present");
+            .fixture("low is present");
         assert!(!low.enabled, "the - marker disables the matched entry");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -79,7 +80,7 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        ensure_state(&root).expect("create fixture state");
+        ensure_state(&root).fixture("create fixture state");
         let profile = ProfileJson {
             name: "preview".to_string(),
             mods: vec![
@@ -88,12 +89,12 @@ mod tests
             ],
             ..Default::default()
         };
-        write_profile_json(&root, &profile).expect("write fixture profile");
+        write_profile_json(&root, &profile).fixture("write fixture profile");
         let list = root.join("modlist.txt");
         fs::write(&list, "-low
 +high
 ")
-        .expect("write list");
+        .fixture("write list");
         let imported = import_profile_order(
             &root,
             "preview",
@@ -104,18 +105,18 @@ mod tests
                 dry_run: true,
             },
         )
-        .expect("preview import");
+        .fixture("preview import");
         assert_eq!(imported.matched, vec!["high".to_string(), "low".to_string()]);
         assert_eq!(imported.deactivated, 1);
-        let read = load_profile_for_edit(&root, "preview").expect("read profile");
+        let read = load_profile_for_edit(&root, "preview").fixture("read profile");
         let low = read
             .mods
             .iter()
             .find(|entry| entry.id == "low")
-            .expect("low is present");
+            .fixture("low is present");
         assert!(low.enabled, "a dry run does not apply the - marker");
         assert_eq!(low.load_order, 0, "a dry run does not reorder");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
 }

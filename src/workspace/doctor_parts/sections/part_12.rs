@@ -16,11 +16,11 @@
             "deployment".to_string(),
             serde_json::json!("environment"),
         );
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
         let deployments = state.join("deployments").join("p");
         // A built environment has its root; a manifest alone is a build that
         // never finished.
-        fs::create_dir_all(deployments.join("root")).expect("deployments");
+        fs::create_dir_all(deployments.join("root")).fixture("deployments");
         fs::write(
             deployments.join("environment.json"),
             serde_json::json!({
@@ -37,14 +37,14 @@
             })
             .to_string(),
         )
-        .expect("manifest");
+        .fixture("manifest");
         let mut findings = Vec::new();
         collect_environment_deployment_findings(&root, "p", &mut findings);
         let ids: Vec<&str> = findings.iter().map(|finding| finding.id.as_str()).collect();
         assert!(ids.contains(&"environment.stale"), "{ids:?}");
         assert!(ids.contains(&"environment.hardlinked"), "{ids:?}");
 
-        fs::remove_file(deployments.join("environment.json")).expect("remove manifest");
+        fs::remove_file(deployments.join("environment.json")).fixture("remove manifest");
         let mut findings = Vec::new();
         collect_environment_deployment_findings(&root, "p", &mut findings);
         assert_eq!(findings[0].id, "environment.missing");

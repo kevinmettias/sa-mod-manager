@@ -1,5 +1,6 @@
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests
 {
     use super::*;
@@ -16,20 +17,20 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(state_directory(&root).join("profiles")).expect("create fixture");
-        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
-        fs::write(root.join("EFLC.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").fixture("write fixture");
+        fs::write(root.join("EFLC.exe"), b"exe").fixture("write fixture");
         fs::write(
             state_directory(&root).join("profiles").join("p.json"),
             r#"{"version":1,"name":"p","mods":[]}"#,
         )
-        .expect("write profile");
+        .fixture("write profile");
 
-        let explicit = vfs_launch_executable(&root, "p", Some("eflc")).expect("resolve");
+        let explicit = vfs_launch_executable(&root, "p", Some("eflc")).fixture("resolve");
         assert_eq!(explicit.file_name().and_then(OsStr::to_str), Some("EFLC.exe"));
-        let default = vfs_launch_executable(&root, "p", None).expect("resolve");
+        let default = vfs_launch_executable(&root, "p", None).fixture("resolve");
         assert_eq!(default.file_name().and_then(OsStr::to_str), Some("GTAIV.exe"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -81,9 +82,9 @@ mod tests
             .join("library")
             .join("m")
             .join("source");
-        fs::create_dir_all(&source).expect("source");
-        fs::write(source.join("overlay.txt"), b"original").expect("file");
-        let tree = hash_tree(&source).expect("hash");
+        fs::create_dir_all(&source).fixture("source");
+        fs::write(source.join("overlay.txt"), b"original").fixture("file");
+        let tree = hash_tree(&source).fixture("hash");
         let manifest = serde_json::json!({
             "version": 1,
             "id": "m",
@@ -97,9 +98,9 @@ mod tests
                 .join("library")
                 .join("m")
                 .join("import.json"),
-            serde_json::to_string(&manifest).expect("manifest"),
+            serde_json::to_string(&manifest).fixture("manifest"),
         )
-        .expect("write");
+        .fixture("write");
         let plan = super::super::vfs_plan::VfsMountPlan {
             profile: "p".to_string(),
             game_root: root.display().to_string(),
@@ -114,11 +115,11 @@ mod tests
             notes: Vec::new(),
         };
         assert!(verify_vfs_drift(&root, &plan, &[]).is_empty());
-        fs::write(source.join("overlay.txt"), b"changed").expect("change");
+        fs::write(source.join("overlay.txt"), b"changed").fixture("change");
         let drift = verify_vfs_drift(&root, &plan, &[]);
         assert_eq!(drift.len(), 1);
         assert!(drift[0].contains("changed during the session"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }
 

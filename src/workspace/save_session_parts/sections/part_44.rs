@@ -19,22 +19,22 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
+        .fixture("begin");
         // The game writes progress, then the manager (or the machine) dies
         // before the session can be ended.
-        fs::write(live.join("GTASAsf1.b"), b"progress").expect("write");
-        let reports = recover_save_sessions(&root).expect("recover");
+        fs::write(live.join("GTASAsf1.b"), b"progress").fixture("write");
+        let reports = recover_save_sessions(&root).fixture("recover");
         assert_eq!(reports.len(), 1);
         assert!(reports[0].live_restored);
-        let index = read_save_set_index(&root, "main").expect("index");
+        let index = read_save_set_index(&root, "main").fixture("index");
         assert!(
             index.revisions.iter().any(|revision| revision.source == "recovered"),
             "recovery captures the progress the game wrote"
         );
         assert_eq!(
-            fs::read(live.join("GTASAsf1.b")).expect("read"),
+            fs::read(live.join("GTASAsf1.b")).fixture("read"),
             b"pre",
             "recovery restores the pre-session live set"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

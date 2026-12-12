@@ -72,12 +72,15 @@ mod wincred
     {
         let target = wide(target);
         let mut pointer: *mut Credential = ptr::null_mut();
+        // SAFETY: target is a NUL-terminated wide string living for the call; `pointer` is a live out-parameter that the API fills before it is read.
         let ok = unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut pointer) };
         if ok == 0 || pointer.is_null()
         {
             return None;
         }
+        // SAFETY: CredReadW returned success and a non-null pointer; the CREDENTIAL lives until CredFree below, after the borrow ends.
         let credential = unsafe { &*pointer };
+        // SAFETY: the blob pointer and size are the CREDENTIAL's own buffer, valid until CredFree below, and the slice is only read.
         let blob = unsafe {
             std::slice::from_raw_parts(
                 credential.credential_blob,
@@ -85,6 +88,7 @@ mod wincred
             )
         };
         let secret = String::from_utf8_lossy(blob).to_string();
+        // SAFETY: pointer came from CredReadW and has not been freed; CredFree releases exactly that buffer.
         unsafe { CredFree(pointer as *mut c_void) };
         return Some(secret);
     }
@@ -108,6 +112,7 @@ mod wincred
             target_alias: ptr::null_mut(),
             user_name: user_name.as_mut_ptr(),
         };
+        // SAFETY: every pointer in `credential` refers to a local vector or string that outlives the call, with NUL terminators and lengths that match; Windows copies them.
         let ok = unsafe { CredWriteW(&credential, 0) };
         blob.iter_mut().for_each(|byte| *byte = 0);
         if ok == 0
@@ -123,6 +128,7 @@ mod wincred
     pub(super) fn delete(target: &str) -> Result<(), String>
     {
         let target = wide(target);
+        // SAFETY: target is a NUL-terminated wide string living for the call; CredDeleteW takes no other pointer.
         let ok = unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) };
         if ok == 0
         {

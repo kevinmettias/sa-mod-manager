@@ -18,7 +18,7 @@
             refresh_roots: false,
             as_id: Some("m"),
         })
-            .expect("import v1");
+            .fixture("import v1");
         import_package_with_options_as(ImportRequest {
             package: &v2,
             options: &options,
@@ -26,13 +26,13 @@
             refresh_roots: false,
             as_id: Some("m"),
         })
-            .expect("import v2");
+            .fixture("import v2");
         let captured_key = list_mod_versions(&game, "m")
-            .expect("versions")
+            .fixture("versions")
             .into_iter()
             .find(|entry| entry.reason == "pre-import")
             .map(|entry| entry.key)
-            .expect("pre-import capture");
+            .fixture("pre-import capture");
         let batch = UpdateBatch {
             version: 1,
             batch_id: "batch-interrupted".to_string(),
@@ -67,9 +67,9 @@
             environment_root: None,
             notes: Vec::new(),
         };
-        write_batch(&game, &batch).expect("write interrupted batch");
+        write_batch(&game, &batch).fixture("write interrupted batch");
         let rolled =
-            rollback_update_batch(&game, "batch-interrupted", Redeployment::Skip).expect("rollback");
+            rollback_update_batch(&game, "batch-interrupted", Redeployment::Skip).fixture("rollback");
         assert_eq!(rolled.batch.status, "rolled-back");
         assert_eq!(
             fs::read_to_string(
@@ -79,7 +79,7 @@
                     .join("source")
                     .join("Mod.asi")
             )
-            .expect("read source"),
+            .fixture("read source"),
             "one",
             "the applied item is restored from its captured version"
         );
@@ -88,10 +88,10 @@
             .items
             .iter()
             .find(|item| item.mod_id == "n")
-            .expect("pending item");
+            .fixture("pending item");
         assert_eq!(
             pending.status, "pending",
             "an item that was never applied is left alone"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

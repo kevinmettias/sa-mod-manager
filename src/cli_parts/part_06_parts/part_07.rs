@@ -318,7 +318,7 @@ fn parse_nexus_flag(
     };
     let id = id
         .parse::<u64>()
-        .map_err(|_| usage_error("--nexus mod id must be an integer"))?;
+        .map_err(|err| usage_error(&format!("--nexus mod id must be an integer: {err}")))?;
     return Ok((domain, id));
 }
 

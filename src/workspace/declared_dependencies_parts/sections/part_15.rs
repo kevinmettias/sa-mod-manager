@@ -18,12 +18,12 @@
         write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
         write_profile_row(&root, "app", ProfileRowState::Enabled);
         write_profile_row(&root, "library", ProfileRowState::Enabled);
-        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let requirements = collect_declared_requirements(&root, "test").fixture("collect");
         let status_for = |predicate: &str| -> &str {
             &requirements
                 .iter()
                 .find(|requirement| requirement.version.as_deref() == Some(predicate))
-                .expect("versioned requirement")
+                .fixture("versioned requirement")
                 .status
         };
         assert_eq!(status_for(">=1.0"), DECLARED_STATUS_SATISFIED);
@@ -40,7 +40,7 @@
         let mismatch = requirements
             .iter()
             .find(|requirement| requirement.version.as_deref() == Some(">=2.0"))
-            .expect("mismatch row");
+            .fixture("mismatch row");
         assert_eq!(mismatch.provider_version.as_deref(), Some("1.0.0"));
         crate::test_support::remove_fixture_tree(&root);
     }

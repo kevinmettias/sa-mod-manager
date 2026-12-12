@@ -127,34 +127,34 @@ mod tests
         let state = state_directory(&root);
         let journals = state.join("journals");
         let backups = state.join("backups");
-        fs::create_dir_all(&journals).expect("create fixture");
-        fs::create_dir_all(&backups).expect("create fixture");
+        fs::create_dir_all(&journals).fixture("create fixture");
+        fs::create_dir_all(&backups).fixture("create fixture");
         for (age, txid) in [(SAMPLE_OLD_AGE_DAYS, "old"), (SAMPLE_MIDDLE_AGE_DAYS, "middle"), (SAMPLE_NEW_AGE_DAYS, "new")]
         {
             let journal = journals.join(format!("{txid}.journal"));
-            fs::write(&journal, "version=1\n").expect("write fixture");
+            fs::write(&journal, "version=1\n").fixture("write fixture");
             fs::File::options()
                 .write(true)
                 .open(&journal)
-                .expect("open fixture")
+                .fixture("open fixture")
                 .set_modified(
                     SystemTime::now() - Duration::from_secs(age),
                 )
-                .expect("set fixture mtime");
-            fs::create_dir_all(backups.join(txid)).expect("create fixture");
-            fs::write(backups.join(txid).join("file.bin"), b"data").expect("write fixture");
+                .fixture("set fixture mtime");
+            fs::create_dir_all(backups.join(txid)).fixture("create fixture");
+            fs::write(backups.join(txid).join("file.bin"), b"data").fixture("write fixture");
         }
 
-        let report = collect_gc(&root, 1).expect("collect");
+        let report = collect_gc(&root, 1).fixture("collect");
         assert_eq!(report.journals.len(), SAMPLE_JOURNAL_KEEP, "only the newest is kept");
 
-        let applied = run_gc(&root, 1, DryRun::Apply).expect("run gc");
+        let applied = run_gc(&root, 1, DryRun::Apply).fixture("run gc");
         assert!(journals.join("new.journal").exists());
         assert!(!journals.join("old.journal").exists());
         assert!(backups.join("new").exists());
         assert!(!backups.join("old").exists());
         assert!(!applied.trash_batches.is_empty());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -167,20 +167,20 @@ mod tests
         ));
         let state = state_directory(&root);
         let journals = state.join("journals");
-        fs::create_dir_all(&journals).expect("create fixture");
+        fs::create_dir_all(&journals).fixture("create fixture");
         let stamp = SystemTime::now() - Duration::from_secs(SAMPLE_STAMP_AGE_SECS);
         for txid in ["a-old", "b-middle", "c-new"]
         {
             let path = journals.join(format!("{txid}.journal"));
-            fs::write(&path, "version=1\n").expect("write fixture");
+            fs::write(&path, "version=1\n").fixture("write fixture");
             fs::File::options()
                 .write(true)
                 .open(&path)
-                .expect("open fixture")
+                .fixture("open fixture")
                 .set_modified(stamp)
-                .expect("set fixture mtime");
+                .fixture("set fixture mtime");
         }
-        let report = collect_gc(&root, 1).expect("collect");
+        let report = collect_gc(&root, 1).fixture("collect");
         assert_eq!(report.journals.len(), SAMPLE_JOURNAL_KEEP);
         assert!(
             !report.journals.iter().any(|path| path.ends_with("c-new.journal")),
@@ -192,7 +192,7 @@ mod tests
             "{:?}",
             report.journals
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -204,23 +204,23 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("journals")).expect("create fixture");
+        fs::create_dir_all(state.join("journals")).fixture("create fixture");
         for txid in ["a", "b"]
         {
             fs::write(state.join("journals").join(format!("{txid}.journal")), "version=1\n")
-                .expect("write fixture");
+                .fixture("write fixture");
             let backup = state.join("backups").join(txid);
-            fs::create_dir_all(&backup).expect("create fixture");
-            fs::write(backup.join("file.bin"), vec![0u8; SAMPLE_FILE_BYTES]).expect("write fixture");
+            fs::create_dir_all(&backup).fixture("create fixture");
+            fs::write(backup.join("file.bin"), vec![0u8; SAMPLE_FILE_BYTES]).fixture("write fixture");
         }
         let options = GcOptions {
             keep: SAMPLE_KEEP,
             max_bytes: Some(SAMPLE_MAX_BYTES),
             ..Default::default()
         };
-        let report = collect_gc_with(&root, &options).expect("collect");
+        let report = collect_gc_with(&root, &options).fixture("collect");
         assert_eq!(report.backups.len(), 1);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -233,18 +233,18 @@ mod tests
         ));
         let state = state_directory(&root);
         let profiles = state.join("profiles");
-        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::create_dir_all(&profiles).fixture("create fixture");
         let stale = profiles.join("p.json.staging-1-0");
         let fresh = profiles.join("q.json.staging-2-0");
-        fs::write(&stale, b"partial").expect("write stale");
-        fs::write(&fresh, b"live").expect("write fresh");
+        fs::write(&stale, b"partial").fixture("write stale");
+        fs::write(&fresh, b"live").fixture("write fresh");
         fs::File::options()
             .write(true)
             .open(&stale)
-            .expect("open stale")
+            .fixture("open stale")
             .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
-            .expect("age stale");
-        let report = collect_gc(&root, DEFAULT_GC_KEEP).expect("collect");
+            .fixture("age stale");
+        let report = collect_gc(&root, DEFAULT_GC_KEEP).fixture("collect");
         assert!(
             report.staging.iter().any(|path| path == &stale),
             "old debris is collected"
@@ -253,7 +253,7 @@ mod tests
             !report.staging.iter().any(|path| path == &fresh),
             "a fresh staging file may belong to a live writer"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     /// Make a file or folder look two days old.
@@ -274,9 +274,9 @@ mod tests
         }
         options
             .open(path)
-            .expect("open for backdating")
+            .fixture("open for backdating")
             .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
-            .expect("backdate");
+            .fixture("backdate");
     }
 
     #[test]
@@ -292,17 +292,17 @@ mod tests
             unix_now()
         ));
         let folder = state_directory(&root).join("staging").join("old-import");
-        fs::create_dir_all(&folder).expect("create fixture");
+        fs::create_dir_all(&folder).fixture("create fixture");
         let debris = folder.join("x.json.staging-1-0");
-        fs::write(&debris, b"partial").expect("write fixture");
+        fs::write(&debris, b"partial").fixture("write fixture");
         backdate(&debris);
         backdate(&folder);
 
-        let report = run_gc_with(&root, &GcOptions::default()).expect("gc completes");
+        let report = run_gc_with(&root, &GcOptions::default()).fixture("gc completes");
 
         assert_eq!(report.staging, vec![folder.clone()]);
         assert!(!folder.exists());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -317,18 +317,18 @@ mod tests
             unix_now()
         ));
         let profiles = state_directory(&root).join("profiles");
-        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::create_dir_all(&profiles).fixture("create fixture");
         let debris = profiles.join("p.json.staging-1-0");
-        fs::write(&debris, b"partial").expect("write fixture");
+        fs::write(&debris, b"partial").fixture("write fixture");
         backdate(&debris);
-        let first = run_gc_with(&root, &GcOptions::default()).expect("first gc");
+        let first = run_gc_with(&root, &GcOptions::default()).fixture("first gc");
         assert_eq!(first.staging, vec![debris]);
 
-        let second = run_gc_with(&root, &GcOptions::default()).expect("second gc");
+        let second = run_gc_with(&root, &GcOptions::default()).fixture("second gc");
 
         assert!(second.staging.is_empty(), "{:?}", second.staging);
         assert!(second.trash_batches.is_empty(), "{:?}", second.trash_batches);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -340,18 +340,18 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("journals")).expect("create fixture");
-        fs::create_dir_all(state.join("pending-runs")).expect("create fixture");
+        fs::create_dir_all(state.join("journals")).fixture("create fixture");
+        fs::create_dir_all(state.join("pending-runs")).fixture("create fixture");
         fs::write(state.join("journals").join("active.journal"), "version=1\n")
-            .expect("write fixture");
+            .fixture("write fixture");
         fs::write(
             state.join("pending-runs").join("active.pending"),
             "journal=/game/.sa-mod-manager/journals/active.journal\n",
         )
-        .expect("write fixture");
-        let report = collect_gc(&root, 0).expect("collect");
+        .fixture("write fixture");
+        let report = collect_gc(&root, 0).fixture("collect");
         assert!(!report.journals.iter().any(|path| path.ends_with("active.journal")));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -373,15 +373,15 @@ mod tests
                 marker.len()
             ));
             let state = state_directory(&root);
-            fs::create_dir_all(state.join("journals")).expect("create fixture");
-            fs::create_dir_all(state.join("backups").join("active")).expect("create fixture");
+            fs::create_dir_all(state.join("journals")).fixture("create fixture");
+            fs::create_dir_all(state.join("backups").join("active")).fixture("create fixture");
             fs::write(state.join("journals").join("active.journal"), "version=1\n")
-                .expect("write fixture");
+                .fixture("write fixture");
             fs::write(state.join("backups").join("active").join("original.dat"), b"original")
-                .expect("write fixture");
+                .fixture("write fixture");
             let marker_path = state.join(marker);
-            fs::create_dir_all(marker_path.parent().expect("parent")).expect("create fixture");
-            fs::write(&marker_path, contents).expect("write marker");
+            fs::create_dir_all(marker_path.parent().fixture("parent")).fixture("create fixture");
+            fs::write(&marker_path, contents).fixture("write marker");
 
             for options in [
                 GcOptions {
@@ -402,14 +402,14 @@ mod tests
                 },
             ]
             {
-                let report = collect_gc_with(&root, &options).expect("collect");
+                let report = collect_gc_with(&root, &options).fixture("collect");
                 assert!(
                     !report.backups.iter().any(|path| path.ends_with("active")),
                     "{marker}: the protected transaction keeps its backups: {:?}",
                     report.backups
                 );
             }
-            fs::remove_dir_all(&root).expect("remove fixture");
+            fs::remove_dir_all(&root).fixture("remove fixture");
         }
     }
 }

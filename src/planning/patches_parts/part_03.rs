@@ -163,8 +163,8 @@ mod tests
         let extra: BTreeMap<String, serde_json::Value> = serde_json::from_str(
             r#"{"patches":{"enbseries.ini":[{"op":"set-key","key":"EnableProxyLibrary","value":"true","section":"[PROXY]"},{"op":"remove-key","key":"Obsolete"}]}}"#,
         )
-        .expect("parse extra");
-        let patches = parse_profile_patches(&extra).expect("valid key patches");
+        .fixture("parse extra");
+        let patches = parse_profile_patches(&extra).fixture("valid key patches");
         let proxy = &patches["enbseries.ini"][0];
         assert_eq!(proxy.operation, PatchOperation::SetKey);
         assert_eq!(proxy.key.as_deref(), Some("EnableProxyLibrary"));
@@ -175,7 +175,7 @@ mod tests
         let missing_value: BTreeMap<String, serde_json::Value> = serde_json::from_str(
             r#"{"patches":{"x.ini":[{"op":"set-key","key":"A"}]}}"#,
         )
-        .expect("parse extra");
+        .fixture("parse extra");
         assert!(parse_profile_patches(&missing_value).is_err());
     }
 
@@ -185,14 +185,14 @@ mod tests
         let extra: BTreeMap<String, serde_json::Value> = serde_json::from_str(
             r#"{"patches":{"common/data/handling.dat":[{"op":"replace-line","match":"APC","line":"APC 9"}]}}"#,
         )
-        .expect("parse extra");
-        let patches = parse_profile_patches(&extra).expect("valid patches");
+        .fixture("parse extra");
+        let patches = parse_profile_patches(&extra).fixture("valid patches");
         assert_eq!(patches["common/data/handling.dat"].len(), 1);
 
         let bad: BTreeMap<String, serde_json::Value> = serde_json::from_str(
             r#"{"patches":{"x":[{"op":"explode"}]}}"#,
         )
-        .expect("parse extra");
+        .fixture("parse extra");
         assert!(parse_profile_patches(&bad).is_err());
     }
 

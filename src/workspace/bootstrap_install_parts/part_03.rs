@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use crate::test_support::remove_fixture_tree;
     use std::env;
@@ -21,11 +22,11 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(root.join("source")).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(root.join("source")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let source = root.join("source");
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("m")).fixture("create fixture");
         fs::write(
             state.join("mods").join("m").join("mod.json"),
             format!(
@@ -33,7 +34,7 @@ mod tests
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         return BootstrapFixture { root, source };
     }
 
@@ -41,17 +42,17 @@ mod tests
     fn installs_and_uninstalls_a_new_runtime_file()
     {
         let BootstrapFixture { root, source } = fixture("new");
-        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
-        let install = install_bootstrap(&root, "m", DryRun::Apply).expect("install");
+        fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
+        let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
         assert_eq!(install.actions.len(), 1);
         assert_eq!(install.actions[0].action, "copied");
-        assert_eq!(fs::read(root.join("loader.asi")).expect("read dest"), b"loader");
+        assert_eq!(fs::read(root.join("loader.asi")).fixture("read dest"), b"loader");
         assert!(state_directory(&root)
             .join("bootstrap-installs")
             .join("m.json")
             .is_file());
 
-        let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply).expect("uninstall");
+        let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("uninstall");
         assert_eq!(uninstall.actions[0].action, "removed");
         assert!(!root.join("loader.asi").exists());
         assert!(!state_directory(&root)
@@ -65,17 +66,17 @@ mod tests
     fn restores_an_overwritten_destination()
     {
         let BootstrapFixture { root, source } = fixture("restore");
-        fs::write(source.join("d3d9.dll"), b"new").expect("write fixture");
-        fs::write(root.join("d3d9.dll"), b"original").expect("write fixture");
-        let install = install_bootstrap(&root, "m", DryRun::Apply).expect("install");
+        fs::write(source.join("d3d9.dll"), b"new").fixture("write fixture");
+        fs::write(root.join("d3d9.dll"), b"original").fixture("write fixture");
+        let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
         assert_eq!(install.actions[0].action, "overwritten");
         assert!(install.actions[0].backup.is_some());
-        assert_eq!(fs::read(root.join("d3d9.dll")).expect("read dest"), b"new");
+        assert_eq!(fs::read(root.join("d3d9.dll")).fixture("read dest"), b"new");
 
-        let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply).expect("uninstall");
+        let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("uninstall");
         assert_eq!(uninstall.actions[0].action, "restored");
         assert_eq!(
-            fs::read(root.join("d3d9.dll")).expect("read restored"),
+            fs::read(root.join("d3d9.dll")).fixture("read restored"),
             b"original"
         );
         remove_fixture_tree(&root);
@@ -88,25 +89,25 @@ mod tests
         // attribute. Deploying such a file must not leave a destination the
         // manager can no longer remove or restore its original over.
         let BootstrapFixture { root, source } = fixture("read-only-source");
-        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
-        fs::write(source.join("d3d9.dll"), b"new").expect("write fixture");
-        fs::write(root.join("d3d9.dll"), b"original").expect("write fixture");
+        fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
+        fs::write(source.join("d3d9.dll"), b"new").fixture("write fixture");
+        fs::write(root.join("d3d9.dll"), b"original").fixture("write fixture");
         for name in ["loader.asi", "d3d9.dll"]
         {
             let path = source.join(name);
-            let mut permissions = fs::metadata(&path).expect("read fixture").permissions();
+            let mut permissions = fs::metadata(&path).fixture("read fixture").permissions();
             permissions.set_readonly(true);
-            fs::set_permissions(&path, permissions).expect("mark fixture read-only");
+            fs::set_permissions(&path, permissions).fixture("mark fixture read-only");
         }
 
-        install_bootstrap(&root, "m", DryRun::Apply).expect("install");
-        assert_eq!(fs::read(root.join("loader.asi")).expect("read dest"), b"loader");
+        install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
+        assert_eq!(fs::read(root.join("loader.asi")).fixture("read dest"), b"loader");
         let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply)
-            .expect("the manager can undo its own deployment of a read-only source");
+            .fixture("the manager can undo its own deployment of a read-only source");
 
         assert!(!root.join("loader.asi").exists(), "the new file is removed");
         assert_eq!(
-            fs::read(root.join("d3d9.dll")).expect("read restored"),
+            fs::read(root.join("d3d9.dll")).fixture("read restored"),
             b"original",
             "the overwritten original is restored"
         );
@@ -118,13 +119,13 @@ mod tests
     fn refuses_to_remove_a_file_changed_after_install()
     {
         let BootstrapFixture { root, source } = fixture("changed");
-        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
-        install_bootstrap(&root, "m", DryRun::Apply).expect("install");
-        fs::write(root.join("loader.asi"), b"tampered").expect("write fixture");
+        fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
+        install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
+        fs::write(root.join("loader.asi"), b"tampered").fixture("write fixture");
         let error = uninstall_bootstrap(&root, "m", DryRun::Apply).expect_err("changed file");
         assert!(error.to_string().contains("changed since the install"));
         assert_eq!(
-            fs::read(root.join("loader.asi")).expect("read tampered"),
+            fs::read(root.join("loader.asi")).fixture("read tampered"),
             b"tampered"
         );
         remove_fixture_tree(&root);
@@ -134,18 +135,18 @@ mod tests
     fn skips_the_game_executable_and_keeps_identical_files()
     {
         let BootstrapFixture { root, source } = fixture("identical");
-        fs::write(source.join("gta_sa.exe"), b"bundled exe").expect("write fixture");
-        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
-        fs::write(root.join("loader.asi"), b"loader").expect("write fixture");
-        let install = install_bootstrap(&root, "m", DryRun::Apply).expect("install");
+        fs::write(source.join("gta_sa.exe"), b"bundled exe").fixture("write fixture");
+        fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
+        fs::write(root.join("loader.asi"), b"loader").fixture("write fixture");
+        let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
         assert_eq!(install.skipped.len(), 1, "the game executable is skipped");
         assert_eq!(install.actions.len(), 1);
         assert_eq!(install.actions[0].action, "unchanged");
-        assert_eq!(fs::read(root.join("gta_sa.exe")).expect("read exe"), b"exe");
+        assert_eq!(fs::read(root.join("gta_sa.exe")).fixture("read exe"), b"exe");
 
-        uninstall_bootstrap(&root, "m", DryRun::Apply).expect("uninstall");
+        uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("uninstall");
         assert_eq!(
-            fs::read(root.join("loader.asi")).expect("read unchanged"),
+            fs::read(root.join("loader.asi")).fixture("read unchanged"),
             b"loader"
         );
         remove_fixture_tree(&root);
@@ -155,16 +156,16 @@ mod tests
     fn an_interrupted_install_is_recoverable_and_leaves_unapplied_files_alone()
     {
         let BootstrapFixture { root, source } = fixture("interrupted");
-        fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
-        fs::write(source.join("d3d9.dll"), b"new-d3d").expect("write fixture");
-        fs::write(root.join("d3d9.dll"), b"original").expect("write fixture");
+        fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
+        fs::write(source.join("d3d9.dll"), b"new-d3d").fixture("write fixture");
+        fs::write(root.join("d3d9.dll"), b"original").fixture("write fixture");
         let state = state_directory(&root);
         // Simulate a crash: the overwrite landed and its backup exists, while
         // the new file was never copied.
-        fs::write(root.join("d3d9.dll"), b"new-d3d").expect("write fixture");
+        fs::write(root.join("d3d9.dll"), b"new-d3d").fixture("write fixture");
         let backup = state.join("bootstrap-backups").join("m").join("1-d3d9.dll");
-        fs::create_dir_all(backup.parent().expect("parent")).expect("create fixture");
-        fs::write(&backup, b"original").expect("write fixture");
+        fs::create_dir_all(backup.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&backup, b"original").fixture("write fixture");
         let manifest = BootstrapManifest {
             version: 1,
             mod_id: "m".to_string(),
@@ -177,13 +178,13 @@ mod tests
                     backup: Some(
                         "bootstrap-backups/m/1-d3d9.dll".to_string(),
                     ),
-                    sha256: Some(sha256_file(&source.join("d3d9.dll")).expect("hash")),
+                    sha256: Some(sha256_file(&source.join("d3d9.dll")).fixture("hash")),
                 },
                 BootstrapManifestFile {
                     destination: root.join("a.asi").display().to_string(),
                     action: "copied".to_string(),
                     backup: None,
-                    sha256: Some(sha256_file(&source.join("a.asi")).expect("hash")),
+                    sha256: Some(sha256_file(&source.join("a.asi")).fixture("hash")),
                 },
             ],
         };
@@ -191,15 +192,15 @@ mod tests
             &state.join("bootstrap-installs").join("m.json"),
             manifest,
         )
-        .expect("write manifest");
+        .fixture("write manifest");
         let statuses = collect_bootstrap_installs(&root);
         assert!(statuses[0].in_progress);
 
-        let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply).expect("recover");
+        let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("recover");
         assert_eq!(uninstall.actions[0].action, "restored");
         assert_eq!(uninstall.actions[1].action, "unchanged");
         assert_eq!(
-            fs::read(root.join("d3d9.dll")).expect("read restored"),
+            fs::read(root.join("d3d9.dll")).fixture("read restored"),
             b"original"
         );
         assert!(!root.join("a.asi").exists());
@@ -211,8 +212,8 @@ mod tests
     fn an_interrupted_install_refuses_a_file_changed_since_it_was_written()
     {
         let BootstrapFixture { root, source } = fixture("interrupted-changed");
-        fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
-        fs::write(root.join("a.asi"), b"tampered").expect("write fixture");
+        fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
+        fs::write(root.join("a.asi"), b"tampered").fixture("write fixture");
         let state = state_directory(&root);
         let manifest = BootstrapManifest {
             version: 1,
@@ -223,17 +224,17 @@ mod tests
                 destination: root.join("a.asi").display().to_string(),
                 action: "copied".to_string(),
                 backup: None,
-                sha256: Some(sha256_file(&source.join("a.asi")).expect("hash")),
+                sha256: Some(sha256_file(&source.join("a.asi")).fixture("hash")),
             }],
         };
         write_manifest(
             &state.join("bootstrap-installs").join("m.json"),
             manifest,
         )
-        .expect("write manifest");
+        .fixture("write manifest");
         let error = uninstall_bootstrap(&root, "m", DryRun::Apply).expect_err("tampered file");
         assert!(error.to_string().contains("changed since the install"));
-        assert_eq!(fs::read(root.join("a.asi")).expect("read"), b"tampered");
+        assert_eq!(fs::read(root.join("a.asi")).fixture("read"), b"tampered");
         assert!(state.join("bootstrap-installs").join("m.json").exists());
         remove_fixture_tree(&root);
     }
@@ -242,30 +243,30 @@ mod tests
     fn an_interrupted_uninstall_is_finished_by_a_rerun()
     {
         let BootstrapFixture { root, source } = fixture("uninstall-resume");
-        fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
-        fs::write(source.join("b.asi"), b"new-b").expect("write fixture");
-        fs::write(root.join("a.asi"), b"old-a").expect("write fixture");
-        fs::write(root.join("b.asi"), b"old-b").expect("write fixture");
-        install_bootstrap(&root, "m", DryRun::Apply).expect("install");
+        fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
+        fs::write(source.join("b.asi"), b"new-b").fixture("write fixture");
+        fs::write(root.join("a.asi"), b"old-a").fixture("write fixture");
+        fs::write(root.join("b.asi"), b"old-b").fixture("write fixture");
+        install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
 
         // A file that changed since the install stops the uninstall partway;
         // the record stays so the rest can be finished.
-        fs::write(root.join("b.asi"), b"tampered").expect("write fixture");
+        fs::write(root.join("b.asi"), b"tampered").fixture("write fixture");
         uninstall_bootstrap(&root, "m", DryRun::Apply).expect_err("tampered file refuses");
         let state = state_directory(&root);
         let manifest_path = state.join("bootstrap-installs").join("m.json");
         let manifest: serde_json::Value = serde_json::from_str(
-            &fs::read_to_string(&manifest_path).expect("read manifest"),
+            &fs::read_to_string(&manifest_path).fixture("read manifest"),
         )
-        .expect("parse manifest");
+        .fixture("parse manifest");
         assert_eq!(manifest["in_progress"], serde_json::json!(true));
 
         // Resolve the tampered file and rerun: the already-restored file is
         // left alone and the remaining one is restored.
-        fs::write(root.join("b.asi"), b"new-b").expect("write fixture");
-        uninstall_bootstrap(&root, "m", DryRun::Apply).expect("finish uninstall");
-        assert_eq!(fs::read(root.join("a.asi")).expect("read"), b"old-a");
-        assert_eq!(fs::read(root.join("b.asi")).expect("read"), b"old-b");
+        fs::write(root.join("b.asi"), b"new-b").fixture("write fixture");
+        uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("finish uninstall");
+        assert_eq!(fs::read(root.join("a.asi")).fixture("read"), b"old-a");
+        assert_eq!(fs::read(root.join("b.asi")).fixture("read"), b"old-b");
         assert!(!manifest_path.exists());
         assert!(!state.join("bootstrap-backups").join("m").exists());
         remove_fixture_tree(&root);
@@ -275,19 +276,19 @@ mod tests
     fn status_reports_unchanged_changed_and_missing_files()
     {
         let BootstrapFixture { root, source } = fixture("status");
-        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
-        install_bootstrap(&root, "m", DryRun::Apply).expect("install");
+        fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
+        install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
         let statuses = collect_bootstrap_installs(&root);
         assert_eq!(statuses.len(), 1);
         assert!(!statuses[0].in_progress);
         assert_eq!(statuses[0].changed, 0);
         assert_eq!(statuses[0].missing, 0);
 
-        fs::write(root.join("loader.asi"), b"tampered").expect("write fixture");
+        fs::write(root.join("loader.asi"), b"tampered").fixture("write fixture");
         let statuses = collect_bootstrap_installs(&root);
         assert_eq!(statuses[0].changed, 1);
 
-        fs::remove_file(root.join("loader.asi")).expect("remove fixture");
+        fs::remove_file(root.join("loader.asi")).fixture("remove fixture");
         let statuses = collect_bootstrap_installs(&root);
         assert_eq!(statuses[0].missing, 1);
         remove_fixture_tree(&root);
@@ -297,27 +298,27 @@ mod tests
     fn a_failed_install_restores_earlier_files_and_leaves_no_manifest()
     {
         let BootstrapFixture { root, source } = fixture("failure");
-        fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
-        fs::write(source.join("b.asi"), b"new-b").expect("write fixture");
-        fs::write(root.join("a.asi"), b"old-a").expect("write fixture");
-        fs::write(root.join("b.asi"), b"old-b").expect("write fixture");
+        fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
+        fs::write(source.join("b.asi"), b"new-b").fixture("write fixture");
+        fs::write(root.join("a.asi"), b"old-a").fixture("write fixture");
+        fs::write(root.join("b.asi"), b"old-b").fixture("write fixture");
         let locked = root.join("b.asi");
         let mut permissions = fs::metadata(&locked)
-            .expect("the test fixture is created before this assertion reads it")
+            .fixture("the test fixture is created before this assertion reads it")
             .permissions();
         permissions.set_readonly(true);
-        fs::set_permissions(&locked, permissions).expect("the test fixture is created before this assertion reads it");
+        fs::set_permissions(&locked, permissions).fixture("the test fixture is created before this assertion reads it");
 
         install_bootstrap(&root, "m", DryRun::Apply)
             .expect_err("writing over a read-only destination fails the install");
 
         assert_eq!(
-            fs::read(root.join("a.asi")).expect("the test fixture is created before this assertion reads it"),
+            fs::read(root.join("a.asi")).fixture("the test fixture is created before this assertion reads it"),
             b"old-a",
             "an earlier overwritten file is restored"
         );
         assert_eq!(
-            fs::read(&locked).expect("the test fixture is created before this assertion reads it"),
+            fs::read(&locked).fixture("the test fixture is created before this assertion reads it"),
             b"old-b",
             "the read-only original is untouched"
         );
@@ -329,7 +330,7 @@ mod tests
             .join("bootstrap-backups")
             .join("m")
             .exists());
-        for entry in fs::read_dir(&root).expect("the test fixture is created before this assertion reads it").flatten()
+        for entry in fs::read_dir(&root).fixture("the test fixture is created before this assertion reads it").flatten()
         {
             let name = entry.file_name().to_string_lossy().to_string();
             assert!(
@@ -344,14 +345,14 @@ mod tests
     fn a_second_provider_must_wait_for_the_recorded_owner_to_be_uninstalled()
     {
         let BootstrapFixture { root, source } = fixture("ownership");
-        fs::write(source.join("loader.asi"), b"first").expect("write fixture");
-        install_bootstrap(&root, "m", DryRun::Apply).expect("install first provider");
+        fs::write(source.join("loader.asi"), b"first").fixture("write fixture");
+        install_bootstrap(&root, "m", DryRun::Apply).fixture("install first provider");
 
         let source_two = root.join("source2");
-        fs::create_dir_all(&source_two).expect("create fixture");
-        fs::write(source_two.join("loader.asi"), b"second").expect("write fixture");
+        fs::create_dir_all(&source_two).fixture("create fixture");
+        fs::write(source_two.join("loader.asi"), b"second").fixture("write fixture");
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("m2")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("m2")).fixture("create fixture");
         let config = serde_json::json!({
             "version": 1,
             "id": "m2",
@@ -367,7 +368,7 @@ mod tests
             }]
         });
         fs::write(state.join("mods").join("m2").join("mod.json"), config.to_string())
-            .expect("write fixture");
+            .fixture("write fixture");
 
         let error = install_bootstrap(&root, "m2", DryRun::Apply)
             .expect_err("the recorded owner must be uninstalled first");
@@ -375,12 +376,12 @@ mod tests
             error.to_string().contains("owned by bootstrap install `m`"),
             "{error}"
         );
-        assert_eq!(fs::read(root.join("loader.asi")).expect("read"), b"first");
+        assert_eq!(fs::read(root.join("loader.asi")).fixture("read"), b"first");
 
-        uninstall_bootstrap(&root, "m", DryRun::Apply).expect("uninstall first provider");
-        install_bootstrap(&root, "m2", DryRun::Apply).expect("install second provider");
-        assert_eq!(fs::read(root.join("loader.asi")).expect("read"), b"second");
-        uninstall_bootstrap(&root, "m2", DryRun::Apply).expect("uninstall second provider");
+        uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("uninstall first provider");
+        install_bootstrap(&root, "m2", DryRun::Apply).fixture("install second provider");
+        assert_eq!(fs::read(root.join("loader.asi")).fixture("read"), b"second");
+        uninstall_bootstrap(&root, "m2", DryRun::Apply).fixture("uninstall second provider");
         remove_fixture_tree(&root);
     }
 }

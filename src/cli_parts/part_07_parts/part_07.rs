@@ -16,14 +16,14 @@ fn handle_update_gc_command(arguments: Vec<String>) -> Result<(), AppError>
                     .next()
                     .ok_or_else(|| usage_error("--keep needs a version count"))?
                     .parse()
-                    .map_err(|_| usage_error("--keep needs a version count"))?;
+                    .map_err(|err| usage_error(&format!("--keep needs a version count: {err}")))?;
             }
             "--keep-records" => {
                 keep_records = iter
                     .next()
                     .ok_or_else(|| usage_error("--keep-records needs a count"))?
                     .parse()
-                    .map_err(|_| usage_error("--keep-records needs a count"))?;
+                    .map_err(|err| usage_error(&format!("--keep-records needs a count: {err}")))?;
             }
             "--dry-run" => dry_run = true,
             "--json" => json = true,

@@ -7,9 +7,9 @@
             std::process::id(),
             unix_now()
         ));
-        ensure_state(&root).expect("create fixture");
+        ensure_state(&root).fixture("create fixture");
         let profiles = state_directory(&root).join("profiles");
-        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::create_dir_all(&profiles).fixture("create profiles");
         let profile = serde_json::json!({
             "version": 1,
             "name": "p",
@@ -21,30 +21,30 @@
         let profile_path = profiles.join("p.json");
         fs::write(
             &profile_path,
-            serde_json::to_string_pretty(&profile).expect("serialize profile"),
+            serde_json::to_string_pretty(&profile).fixture("serialize profile"),
         )
-        .expect("write profile");
+        .fixture("write profile");
 
         // a currently wins; preferring b moves b after a.
-        prefer_conflict_copy(&root, "p", "a", "b").expect("prefer the losing copy");
+        prefer_conflict_copy(&root, "p", "a", "b").fixture("prefer the losing copy");
         let written: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&profile_path).expect("read profile"))
-                .expect("parse profile");
-        let mods = written["mods"].as_array().expect("mods");
+            serde_json::from_str(&fs::read_to_string(&profile_path).fixture("read profile"))
+                .fixture("parse profile");
+        let mods = written["mods"].as_array().fixture("mods");
         let a_order = mods
             .iter()
             .find(|entry| entry["id"] == "a")
-            .expect("a entry")["load_order"]
+            .fixture("a entry")["load_order"]
             .as_i64()
-            .expect("a order");
+            .fixture("a order");
         let b_order = mods
             .iter()
             .find(|entry| entry["id"] == "b")
-            .expect("b entry")["load_order"]
+            .fixture("b entry")["load_order"]
             .as_i64()
-            .expect("b order");
+            .fixture("b order");
         assert!(b_order > a_order, "b must load after a: {written}");
-        let rules = written["load_order_rules"].as_array().expect("rules");
+        let rules = written["load_order_rules"].as_array().fixture("rules");
         assert!(
             rules
                 .iter()
@@ -56,5 +56,5 @@
             .expect_err("unknown loser refused")
             .to_string();
         assert!(missing.contains("absent"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

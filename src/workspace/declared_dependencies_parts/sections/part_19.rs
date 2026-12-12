@@ -15,11 +15,11 @@
             write_profile_row(&root, "library", ProfileRowState::Disabled);
             write_profile_row(&root, "rival", ProfileRowState::Enabled);
 
-            let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");
+            let report = satisfy_declared_dependencies(&root, "test").fixture("satisfy");
 
             assert!(report.enabled.is_empty(), "{:?}", report.enabled);
             assert_eq!(report.conflicting.len(), 1, "{:?}", report.conflicting);
-            let profile = load_profile_for_edit(&root, "test").expect("read profile");
+            let profile = load_profile_for_edit(&root, "test").fixture("read profile");
             assert!(
                 profile
                     .mods
@@ -29,7 +29,7 @@
             );
             assert!(
                 collect_declared_requirements(&root, "test")
-                    .expect("recollect")
+                    .fixture("recollect")
                     .iter()
                     .all(|requirement| requirement.status != DECLARED_STATUS_CONFLICTING)
             );

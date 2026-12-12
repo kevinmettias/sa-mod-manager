@@ -9,16 +9,16 @@
             label: "saves",
             path: &live,
         }];
-        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
-        let index = read_save_set_index(&root, "main").expect("index");
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
+        let index = read_save_set_index(&root, "main").fixture("index");
         let revision = &index.revisions[0];
         let object = save_object_path(&root, &revision.roots[0].files[0].sha256);
-        fs::write(&object, b"corrupted").expect("corrupt the object store copy");
+        fs::write(&object, b"corrupted").fixture("corrupt the object store copy");
 
         let target = root.join("target");
-        fs::create_dir_all(&target).expect("target");
-        fs::write(target.join("GTASAsf1.b"), b"existing").expect("existing save");
-        fs::write(target.join("keep.txt"), b"unrelated").expect("unrelated file");
+        fs::create_dir_all(&target).fixture("target");
+        fs::write(target.join("GTASAsf1.b"), b"existing").fixture("existing save");
+        fs::write(target.join("keep.txt"), b"unrelated").fixture("unrelated file");
         let error = materialize_revision(
             &root,
             "main",
@@ -34,7 +34,7 @@
             "{error}"
         );
         assert_eq!(
-            fs::read(target.join("GTASAsf1.b")).expect("existing save"),
+            fs::read(target.join("GTASAsf1.b")).fixture("existing save"),
             b"existing",
             "the target is untouched when preflight fails"
         );
@@ -42,5 +42,5 @@
             target.join("keep.txt").exists(),
             "nothing is deleted before every source is verified"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

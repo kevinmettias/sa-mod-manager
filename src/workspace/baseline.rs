@@ -211,22 +211,22 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(root.join("data")).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
-        fs::write(root.join("data").join("handling.cfg"), b"vanilla").expect("write fixture");
+        fs::create_dir_all(root.join("data")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        fs::write(root.join("data").join("handling.cfg"), b"vanilla").fixture("write fixture");
 
-        let (baseline, count) = create_baseline(&root).expect("create baseline");
+        let (baseline, count) = create_baseline(&root).fixture("create baseline");
         assert!(baseline.is_file());
         assert_eq!(count, SAMPLE_COUNT);
-        assert!(diff_baseline(&root).expect("diff").expect("baseline").is_clean());
+        assert!(diff_baseline(&root).fixture("diff").fixture("baseline").is_clean());
 
-        fs::write(root.join("data").join("handling.cfg"), b"modded").expect("modify fixture");
-        let diff = diff_baseline(&root).expect("diff").expect("baseline");
+        fs::write(root.join("data").join("handling.cfg"), b"modded").fixture("modify fixture");
+        let diff = diff_baseline(&root).fixture("diff").fixture("baseline");
         assert_eq!(diff.changed, vec!["data/handling.cfg".to_string()]);
 
-        fs::remove_file(root.join("gta_sa.exe")).expect("remove fixture");
-        let diff = diff_baseline(&root).expect("diff").expect("baseline");
+        fs::remove_file(root.join("gta_sa.exe")).fixture("remove fixture");
+        let diff = diff_baseline(&root).fixture("diff").fixture("baseline");
         assert_eq!(diff.missing, vec!["gta_sa.exe".to_string()]);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

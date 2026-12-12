@@ -9,13 +9,13 @@
         ));
         let state = state_directory(&root);
         let source = state.join("library").join("probe").join("source");
-        fs::create_dir_all(&source).expect("create fixture");
+        fs::create_dir_all(&source).fixture("create fixture");
         fs::write(
             state.join("library").join("probe").join("import.json"),
             r#"{"version":1,"id":"probe","package":"x","file_count":1,"total_bytes":1,"source_tree_sha256":"sha256:bundle"}"#,
         )
-        .expect("write import identity");
-        fs::create_dir_all(state.join("mods").join("probe")).expect("create fixture");
+        .fixture("write import identity");
+        fs::create_dir_all(state.join("mods").join("probe")).fixture("create fixture");
         fs::write(
             state.join("mods").join("probe").join("mod.json"),
             format!(
@@ -23,7 +23,7 @@
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut profile = ProfileJson {
             name: "portable".to_string(),
             ..Default::default()
@@ -39,7 +39,7 @@
             "skip_files".to_string(),
             serde_json::json!(["skip.cs"]),
         );
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
         write_separators(
             &state,
             "portable",
@@ -49,13 +49,13 @@
                 position: 0,
             }],
         )
-        .expect("write separators");
+        .fixture("write separators");
 
-        let export = export_profile_bundle(&root, "portable", None).expect("export");
+        let export = export_profile_bundle(&root, "portable", None).fixture("export");
         assert_eq!(export.mods, 1);
-        fs::remove_file(state.join("profiles").join("portable.json")).expect("remove profile");
+        fs::remove_file(state.join("profiles").join("portable.json")).fixture("remove profile");
         fs::remove_file(state.join("mods").join("probe").join("mod.json"))
-            .expect("remove config");
+            .fixture("remove config");
 
         let import = import_profile_bundle(BundleImportRequest {
         game_root: &root,
@@ -64,14 +64,14 @@
         force: false,
         activate: false,
     })
-        .expect("import");
+        .fixture("import");
         assert_eq!(import.profile, "restored");
         assert_eq!(import.imported_mods, 1);
         assert!(
             import.content_mismatches.is_empty(),
             "the matching local source is recognized"
         );
-        let read = load_profile_for_edit(&root, "restored").expect("read profile");
+        let read = load_profile_for_edit(&root, "restored").fixture("read profile");
         assert_eq!(read.mods.len(), 1);
         let separators = read_separators(&state, "restored");
         assert_eq!(separators.len(), 1, "the separator travels with the bundle");
@@ -83,5 +83,5 @@
                 .map(Vec::len),
             Some(1)
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

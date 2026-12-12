@@ -19,20 +19,20 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
+        .fixture("begin");
         // A materialize that failed after touching live files; no game ran.
-        fs::write(live.join("GTASAsf1.b"), b"partial-materialize").expect("partial");
-        let mut record = read_session(&root, &session.session_id).expect("read");
+        fs::write(live.join("GTASAsf1.b"), b"partial-materialize").fixture("partial");
+        let mut record = read_session(&root, &session.session_id).fixture("read");
         record.state = "prepared".to_string();
-        write_session(&root, &record).expect("write prepared");
-        let reports = recover_save_sessions(&root).expect("recover");
+        write_session(&root, &record).fixture("write prepared");
+        let reports = recover_save_sessions(&root).fixture("recover");
         assert!(reports[0].live_restored);
         assert!(reports[0].recovered_revision.is_none());
-        assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
-        let index = read_save_set_index(&root, "main").expect("index");
+        assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre");
+        let index = read_save_set_index(&root, "main").fixture("index");
         assert!(
             index.revisions.iter().all(|revision| revision.source != "recovered"),
             "a failed materialize is not captured as game progress"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -18,7 +18,7 @@
             refresh_roots: false,
             as_id: Some("m"),
         })
-            .expect("import v1");
+            .fixture("import v1");
         import_package_with_options_as(ImportRequest {
             package: &v2,
             options: &options,
@@ -26,13 +26,13 @@
             refresh_roots: false,
             as_id: Some("m"),
         })
-            .expect("import v2");
+            .fixture("import v2");
         let captured_key = list_mod_versions(&game, "m")
-            .expect("versions")
+            .fixture("versions")
             .into_iter()
             .find(|entry| entry.reason == "pre-import")
             .map(|entry| entry.key)
-            .expect("pre-import capture");
+            .fixture("pre-import capture");
         // An earlier rollback restored this item, then was terminated before it
         // could finish the batch or write the terminal state.
         let batch = UpdateBatch {
@@ -69,24 +69,24 @@
             environment_root: None,
             notes: Vec::new(),
         };
-        write_batch(&game, &batch).expect("write interrupted rollback");
+        write_batch(&game, &batch).fixture("write interrupted rollback");
         let rolled = rollback_update_batch(&game, "batch-rollback-interrupted", Redeployment::Skip)
-            .expect("resume rollback");
+            .fixture("resume rollback");
         assert_eq!(rolled.batch.status, "rolled-back");
         let restored_item = rolled
             .batch
             .items
             .iter()
             .find(|item| item.mod_id == "m")
-            .expect("restored item");
+            .fixture("restored item");
         assert_eq!(
             restored_item.status, "rolled-back",
             "already-restored progress is kept, not repeated"
         );
         // Re-running a completed rollback is a no-op rather than rescanning.
         let again = rollback_update_batch(&game, "batch-rollback-interrupted", Redeployment::Skip)
-            .expect("second rollback");
+            .fixture("second rollback");
         assert_eq!(again.batch.status, "rolled-back");
         assert!(again.environment_rebuilt.is_none());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

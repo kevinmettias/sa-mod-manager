@@ -15,11 +15,11 @@
         for (index, id) in ["early", "late"].into_iter().enumerate()
         {
             let source = state.join("library").join(id).join("source");
-            fs::create_dir_all(source.join("payload")).expect("create fixture");
-            fs::write(source.join("payload").join("handling.cfg"), id).expect("write fixture");
-            fs::write(source.join("payload").join("readme.txt"), id).expect("write fixture");
+            fs::create_dir_all(source.join("payload")).fixture("create fixture");
+            fs::write(source.join("payload").join("handling.cfg"), id).fixture("write fixture");
+            fs::write(source.join("payload").join("readme.txt"), id).fixture("write fixture");
             let config = state.join("mods").join(id).join("mod.json");
-            fs::create_dir_all(config.parent().expect("config folder")).expect("create fixture");
+            fs::create_dir_all(config.parent().fixture("config folder")).fixture("create fixture");
             fs::write(
                 &config,
                 serde_json::json!({
@@ -32,7 +32,7 @@
                 })
                 .to_string(),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
@@ -40,17 +40,17 @@
                 "config": config.display().to_string()
             }));
         }
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             serde_json::json!({"version": 1, "name": "p", "mods": entries, "skip_files": ["readme.txt"]})
                 .to_string(),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let conflicts = collect_profile_conflicts(&root, "p").expect("conflicts");
+        let conflicts = collect_profile_conflicts(&root, "p").fixture("conflicts");
 
         let targets: Vec<&str> = conflicts.iter().map(|conflict| conflict.target.as_str()).collect();
         assert_eq!(targets, vec!["data/handling.cfg"]);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

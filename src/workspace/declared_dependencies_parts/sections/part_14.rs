@@ -14,7 +14,7 @@
         };
         write_mod_fixture(&root, "app", &fixture);
         write_profile_row(&root, "app", ProfileRowState::Enabled);
-        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let requirements = collect_declared_requirements(&root, "test").fixture("collect");
         assert_eq!(status_of(&requirements, "forge"), DECLARED_STATUS_PLATFORM);
         assert_eq!(
             status_of(&requirements, "minecraft"),

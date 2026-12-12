@@ -7,12 +7,12 @@
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(root.join("source")).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(root.join("source")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         fs::write(root.join("source").join("loader.asi"), b"loader")
-            .expect("write fixture");
+            .fixture("write fixture");
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("m")).fixture("create fixture");
         let config = serde_json::json!({
             "version": 1,
             "id": "m",
@@ -28,14 +28,14 @@
             }]
         });
         fs::write(state.join("mods").join("m").join("mod.json"), config.to_string())
-            .expect("write fixture");
-        crate::workspace::install_bootstrap(&root, "m", DryRun::Apply).expect("install");
+            .fixture("write fixture");
+        crate::workspace::install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
 
         let mut findings = Vec::new();
         collect_bootstrap_install_findings(&root, &mut findings);
         assert!(findings.is_empty(), "a fresh install is healthy");
 
-        fs::write(root.join("loader.asi"), b"tampered").expect("write fixture");
+        fs::write(root.join("loader.asi"), b"tampered").fixture("write fixture");
         let mut findings = Vec::new();
         collect_bootstrap_install_findings(&root, &mut findings);
         assert!(
@@ -49,15 +49,15 @@
         // not as drift the user must reconcile by hand.
         let manifest_path = state.join("bootstrap-installs").join("m.json");
         let mut manifest: serde_json::Value = serde_json::from_str(
-            &fs::read_to_string(&manifest_path).expect("read manifest"),
+            &fs::read_to_string(&manifest_path).fixture("read manifest"),
         )
-        .expect("parse manifest");
+        .fixture("parse manifest");
         manifest["in_progress"] = serde_json::json!(true);
         fs::write(
             &manifest_path,
-            serde_json::to_string_pretty(&manifest).expect("serialize manifest"),
+            serde_json::to_string_pretty(&manifest).fixture("serialize manifest"),
         )
-        .expect("write manifest");
+        .fixture("write manifest");
         let mut findings = Vec::new();
         collect_bootstrap_install_findings(&root, &mut findings);
         assert!(

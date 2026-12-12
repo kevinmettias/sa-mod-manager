@@ -11,12 +11,12 @@
             .join("library")
             .join("m")
             .join("versions");
-        fs::create_dir_all(&versions).expect("versions");
+        fs::create_dir_all(&versions).fixture("versions");
         fs::write(
             versions.join("index.json"),
             r#"{"version":1,"mod_id":"m","entries":[{"key":"gone","captured_unix":1,"reason":"pre-import","files":1,"bytes":1}]}"#,
         )
-        .expect("index");
+        .fixture("index");
         let mut findings = Vec::new();
         collect_version_history_findings(&root, &mut findings);
         assert_eq!(findings.len(), 1);

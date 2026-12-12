@@ -117,15 +117,15 @@ mod tests
         let tool = Tool::new("cmd.exe").arg("/C").arg("echo streamed");
         #[cfg(not(windows))]
         let tool = Tool::new("sh").arg("-c").arg("printf streamed");
-        let mut child = tool.spawn().expect("spawn");
+        let mut child = tool.spawn().expect("the test tool names a program present on this machine");
         let mut text = String::new();
         child
             .stdout
             .take()
-            .expect("piped stdout")
+            .expect("spawn above requests piped stdout, so the pipe is present")
             .read_to_string(&mut text)
-            .expect("read stdout");
-        let output = child.wait_with_output().expect("wait");
+            .expect("the piped stdout was opened above and stays readable");
+        let output = child.wait_with_output().expect("the spawned test process was waited on exactly once");
         assert!(output.status.success());
         assert_eq!(text.trim_end(), "streamed");
 

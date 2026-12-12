@@ -18,7 +18,19 @@
     }
   },
   "words": {
-    "approved_abbreviations": ["fmt"]
-  }
+    "approved_abbreviations": [
+      "fmt"
+    ]
+  },
+  "published_api": [
+    "src#experiment_record",
+    "src#verify_experiment_record",
+    "src#provenance",
+    "src#compare_experiment_records",
+    "src#save_set_index",
+    "src#save_set_diff",
+    "src#environment_status_json",
+    "src#environment_verify",
+    "src#run"
+  ]
 }
-

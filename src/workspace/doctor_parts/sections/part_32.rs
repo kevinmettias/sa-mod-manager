@@ -7,12 +7,12 @@
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(root.join("source").join("framework")).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(root.join("source").join("framework")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         fs::write(root.join("source").join("framework").join("d3d9.dll"), b"proxy")
-            .expect("write fixture");
+            .fixture("write fixture");
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("m")).fixture("create fixture");
         let config_path = state.join("mods").join("m").join("mod.json");
         fs::write(
             &config_path,
@@ -21,7 +21,7 @@
                 root.join("source").display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut profile = crate::prelude::ProfileJson {
             name: "default".to_string(),
             ..Default::default()
@@ -33,9 +33,9 @@
             config: config_path,
             root_overrides: std::collections::BTreeMap::new(),
         });
-        crate::prelude::write_profile_json(&root, &profile).expect("write profile");
+        crate::prelude::write_profile_json(&root, &profile).fixture("write profile");
 
-        let report = collect_doctor_report(&root).expect("doctor");
+        let report = collect_doctor_report(&root).fixture("doctor");
         assert!(
             report
                 .findings
@@ -67,8 +67,8 @@
             "a file another finding already names is not repeated"
         );
 
-        fs::write(root.join("d3d9.dll"), b"proxy").expect("install fixture");
-        let report = collect_doctor_report(&root).expect("doctor again");
+        fs::write(root.join("d3d9.dll"), b"proxy").fixture("install fixture");
+        let report = collect_doctor_report(&root).fixture("doctor again");
         assert!(
             !report
                 .findings

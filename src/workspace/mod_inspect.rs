@@ -201,32 +201,32 @@ mod tests
         ));
         let state = state_directory(&root);
         let mod_dir = state.join("mods").join("probe");
-        fs::create_dir_all(&mod_dir).expect("create fixture");
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
-        fs::create_dir_all(state.join("library").join("probe")).expect("create fixture");
+        fs::create_dir_all(&mod_dir).fixture("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
+        fs::create_dir_all(state.join("library").join("probe")).fixture("create fixture");
         fs::write(
             mod_dir.join("mod.json"),
             r#"{"version":1,"id":"probe","package":"x","enabled":true,"install_roots":[{"source":"files","target":"modloader/Probe","kind":"modloader","enabled":true,"optional":false}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             r#"{"version":1,"name":"p","mods":[{"id":"probe","enabled":true,"load_order":100,"config":"x"}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         fs::write(
             state.join("library").join("probe").join("import.json"),
             r#"{"version":1,"id":"probe","package":"x","file_count":2,"total_bytes":10}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let mods = list_imported_mods(&root).expect("list");
+        let mods = list_imported_mods(&root).fixture("list");
         assert_eq!(mods.len(), 1);
         assert_eq!(mods[0].id, "probe");
         assert_eq!(mods[0].profiles, vec!["p".to_string()]);
         assert_eq!(mods[0].import_files, Some(SAMPLE_IMPORT_FILES));
-        assert!(inspect_imported_mod(&root, "probe").expect("inspect").is_some());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        assert!(inspect_imported_mod(&root, "probe").fixture("inspect").is_some());
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -241,14 +241,14 @@ mod tests
         let mod_dir = state.join("mods").join("probe");
         let source = state.join("library").join("probe").join("source");
         let assembly_dir = source.join("step.oiv");
-        fs::create_dir_all(&assembly_dir).expect("create fixture");
+        fs::create_dir_all(&assembly_dir).fixture("create fixture");
         fs::write(
             assembly_dir.join("assembly.xml"),
             r#"<package><content><archive path="common.rpf"><add source="x">/data/x.meta</add></archive></content></package>"#,
         )
-        .expect("write fixture");
-        fs::create_dir_all(&mod_dir).expect("create fixture");
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        .fixture("write fixture");
+        fs::create_dir_all(&mod_dir).fixture("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         let config = serde_json::json!({
             "version": 1,
             "id": "probe",
@@ -263,19 +263,19 @@ mod tests
         });
         fs::write(
             mod_dir.join("mod.json"),
-            serde_json::to_string_pretty(&config).expect("serialize"),
+            serde_json::to_string_pretty(&config).fixture("serialize"),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
         let item = inspect_imported_mod(&root, "probe")
-            .expect("the test fixture is created before this assertion reads it")
-            .expect("the mod is imported");
+            .fixture("the test fixture is created before this assertion reads it")
+            .fixture("the mod is imported");
         assert_eq!(item.step_targets.len(), 1);
         assert_eq!(item.step_targets[0].file, "step.oiv");
         assert_eq!(item.step_targets[0].archive, "common.rpf");
         assert_eq!(item.step_targets[0].destination, "data/x.meta");
         assert_eq!(item.unreadable_manual_steps, vec!["missing.oiv".to_string()]);
         fs::remove_dir_all(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 }

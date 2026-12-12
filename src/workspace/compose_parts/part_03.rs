@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
 
     #[test]
@@ -21,11 +22,11 @@ mod tests
         for (index, id) in ["early", "late"].into_iter().enumerate()
         {
             let source = state.join("library").join(id).join("source");
-            fs::create_dir_all(source.join("payload")).expect("create fixture");
+            fs::create_dir_all(source.join("payload")).fixture("create fixture");
             fs::write(source.join("payload").join("a.ini"), format!("Owner={id}\n"))
-                .expect("write fixture");
+                .fixture("write fixture");
             let config = state.join("mods").join(id).join("mod.json");
-            fs::create_dir_all(config.parent().expect("config folder")).expect("create fixture");
+            fs::create_dir_all(config.parent().fixture("config folder")).fixture("create fixture");
             fs::write(
                 &config,
                 serde_json::json!({
@@ -38,7 +39,7 @@ mod tests
                 })
                 .to_string(),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
@@ -46,7 +47,7 @@ mod tests
                 "config": config.display().to_string()
             }));
         }
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             serde_json::json!({
@@ -57,7 +58,7 @@ mod tests
             })
             .to_string(),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
         let report = compose_package(
             &root,
@@ -74,11 +75,11 @@ mod tests
                 dry_run: true,
             },
         )
-        .expect("compose");
+        .fixture("compose");
 
         assert_eq!(report.files.len(), 1);
         assert_eq!(report.files[0].mod_id, "early");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -100,11 +101,11 @@ mod tests
         for (index, (id, review)) in [("early", "auto"), ("late", "needs-review")].into_iter().enumerate()
         {
             let source = state.join("library").join(id).join("source");
-            fs::create_dir_all(source.join("payload")).expect("create fixture");
+            fs::create_dir_all(source.join("payload")).fixture("create fixture");
             fs::write(source.join("payload").join("a.ini"), format!("Owner={id}\n"))
-                .expect("write fixture");
+                .fixture("write fixture");
             let config = state.join("mods").join(id).join("mod.json");
-            fs::create_dir_all(config.parent().expect("config folder")).expect("create fixture");
+            fs::create_dir_all(config.parent().fixture("config folder")).fixture("create fixture");
             fs::write(
                 &config,
                 serde_json::json!({
@@ -118,7 +119,7 @@ mod tests
                 })
                 .to_string(),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
@@ -126,12 +127,12 @@ mod tests
                 "config": config.display().to_string()
             }));
         }
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             serde_json::json!({"version": 1, "name": "p", "mods": entries}).to_string(),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
         let configs = list_profile_configs(
             &root,
@@ -141,11 +142,11 @@ mod tests
                 from_mod: None,
             },
         )
-        .expect("configs");
+        .fixture("configs");
 
         assert_eq!(configs.len(), 1);
         assert_eq!(configs[0].providers, vec!["early".to_string()]);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -166,12 +167,12 @@ mod tests
             },
         ];
         let document = compose_plan_document(&picks);
-        let plan: ComposePlanFile = serde_json::from_value(document).expect("plan parses");
+        let plan: ComposePlanFile = serde_json::from_value(document).fixture("plan parses");
         assert_eq!(plan.version, COMPOSE_PLAN_VERSION);
         let mut round_tripped = Vec::new();
         for (index, pick) in plan.picks.into_iter().enumerate()
         {
-            round_tripped.push(plan_pick_to_compose(index, pick).expect("valid pick"));
+            round_tripped.push(plan_pick_to_compose(index, pick).fixture("valid pick"));
         }
         assert_eq!(round_tripped.len(), SAMPLE_COUNT);
         assert_eq!(round_tripped[0].pattern, "models/txd/*.txd");

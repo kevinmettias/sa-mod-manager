@@ -300,12 +300,12 @@ mod tests
     fn finds_a_conventional_preview_image()
     {
         let root = fixture("find_preview");
-        fs::create_dir_all(root.join("screenshots")).expect("create screenshots");
+        fs::create_dir_all(root.join("screenshots")).fixture("create screenshots");
         let image = root.join("screenshots").join("preview.png");
         write_tiny_png(&image);
-        let found = find_thumbnail_candidate(&root, &[]).expect("candidate");
+        let found = find_thumbnail_candidate(&root, &[]).fixture("candidate");
         assert_eq!(found, image);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -315,13 +315,13 @@ mod tests
         let source = root.join("preview.png");
         write_tiny_png(&source);
         let thumbnail = cache_thumbnail_from_file(&root, "mod one", &source, "package")
-            .expect("cache thumbnail");
+            .fixture("cache thumbnail");
         assert!(thumbnail.file.starts_with("cache/thumbnails/"));
         assert!(thumbnail.width <= MAX_THUMBNAIL_EDGE && thumbnail.height <= MAX_THUMBNAIL_EDGE);
         let thumbnail_path_value = thumbnail_path(&root, &thumbnail);
-        let decoded = decode_image_file(&thumbnail_path_value).expect("decode");
+        let decoded = decode_image_file(&thumbnail_path_value).fixture("decode");
         assert_eq!((decoded.width, decoded.height), (thumbnail.width, thumbnail.height));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -337,7 +337,7 @@ mod tests
         })
             .expect_err("corrupt image");
         assert!(error.to_string().contains("image"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     fn write_tiny_png(path: &Path)
@@ -345,7 +345,7 @@ mod tests
         let image = image::RgbaImage::from_fn(SAMPLE_IMAGE_EDGE, SAMPLE_IMAGE_EDGE, |x, y| {
             image::Rgba([x as u8, y as u8, SAMPLE_ALPHA, SAMPLE_OPAQUE])
         });
-        image.save_with_format(path, ImageFormat::Png).expect("write png");
+        image.save_with_format(path, ImageFormat::Png).fixture("write png");
     }
 
     fn fixture(name: &str) -> PathBuf
@@ -357,9 +357,9 @@ mod tests
         ));
         if root.exists()
         {
-            fs::remove_dir_all(&root).expect("remove old fixture");
+            fs::remove_dir_all(&root).fixture("remove old fixture");
         }
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         return root;
     }
 }

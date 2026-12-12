@@ -11,20 +11,20 @@
             unix_now()
         ));
         let profiles = state_directory(&root).join("profiles");
-        fs::create_dir_all(&profiles).expect("create fixture");
-        fs::write(root.join("PedFuncs.asi"), b"asi").expect("write fixture");
+        fs::create_dir_all(&profiles).fixture("create fixture");
+        fs::write(root.join("PedFuncs.asi"), b"asi").fixture("write fixture");
         fs::write(
             profiles.join("p.json"),
             r#"{"version":1,"name":"p","mods":[{"id":"alpha","enabled":true,"load_order":100,"config":"alpha/mod.json"}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let rules: Vec<super::super::rules::CompatRule> = serde_json::from_value(serde_json::json!([
             {"id": "needs-pedfuncs", "kind": "requires", "when": ["alpha"], "requires": "PedFuncs", "severity": "warning", "message": "m"}
         ]))
-        .expect("rules");
+        .fixture("rules");
 
-        let findings = check_profile_compat_with(&root, "p", rules).expect("check");
+        let findings = check_profile_compat_with(&root, "p", rules).fixture("check");
 
         assert!(findings.is_empty(), "{findings:?}");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

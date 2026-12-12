@@ -4,7 +4,7 @@
     {
         let root = test_root("modloader_phrase");
         fs::write(root.join("gta_sa.exe"), b"exe")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         let package = root.join("sounds.zip");
         write_zip_package(
             &package,
@@ -14,7 +14,7 @@
             ],
         );
         let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         assert!(
             report.install_candidates.iter().any(|candidate| candidate
                 .component_paths
@@ -30,7 +30,7 @@
             "the bundled executable is still a manual step"
         );
         remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 
     /// Each operation as source -> target (files), for assertion messages.
@@ -62,7 +62,7 @@
         // option as inside it, so one operation copied the whole tree: the
         // plan listed `Extras` as skipped and installed it anyway.
         let root = test_root("root_payload_option");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("cars.zip");
         write_zip_package(
             &package,
@@ -72,7 +72,7 @@
                 ("Extras/data/handling.cfg", "extra"),
             ],
         );
-        let report = analyze_package(&package, &root).expect("analyze");
+        let report = analyze_package(&package, &root).fixture("analyze");
         assert!(
             report.option_groups.iter().any(|group| group == "Extras"),
             "options: {:?}",
@@ -93,7 +93,7 @@
             "data keeps its folder: {}",
             data.target_root.display()
         );
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -104,7 +104,7 @@
         // made the whole source count as optional, and every file of it,
         // the main script included, was skipped.
         let root = test_root("split_with_option");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("mymod.zip");
         write_zip_package(
             &package,
@@ -114,7 +114,7 @@
                 ("MyMod/Optional/extra.cs", "extra"),
             ],
         );
-        let report = analyze_package(&package, &root).expect("analyze");
+        let report = analyze_package(&package, &root).fixture("analyze");
         let installs = |plan: &InstallPlan, path: &str| {
             return plan
                 .operations
@@ -144,7 +144,7 @@
         let selected = build_install_plan(&report, &options);
         assert!(installs_option(&selected), "{:#?}", describe(&selected));
         assert!(installs(&selected, "MyMod/MyMod.cs"), "{:#?}", describe(&selected));
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -154,7 +154,7 @@
         // installed only the HD folder and silently dropped car.dff and
         // vehicles.ide, which every variant needs.
         let root = test_root("variant_shared_files");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("mycar.zip");
         write_zip_package(
             &package,
@@ -165,7 +165,7 @@
                 ("MyCar/textures/SD/car.txd", "sd"),
             ],
         );
-        let report = analyze_package(&package, &root).expect("analyze");
+        let report = analyze_package(&package, &root).fixture("analyze");
         assert!(
             report.option_groups.iter().any(|group| group == "MyCar/textures/HD"),
             "options: {:?}",
@@ -191,7 +191,7 @@
         assert_eq!(planned, SAMPLE_THREE_02, "{:#?}", describe(&plan));
         assert!(sources.iter().any(|source| source == "mycar/textures/hd"), "{sources:?}");
         assert!(!sources.iter().any(|source| source.contains("/sd")), "{sources:?}");
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -201,7 +201,7 @@
         // every child folder was sent to the payload's own target: the files
         // of `MyScript/MyScript/` landed directly in CLEO, not in CLEO/MyScript.
         let root = test_root("split_child_folder");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("myscript.zip");
         write_zip_package(
             &package,
@@ -211,7 +211,7 @@
                 ("MyScript/Settings/hard.ini", "[x]"),
             ],
         );
-        let report = analyze_package(&package, &root).expect("analyze");
+        let report = analyze_package(&package, &root).fixture("analyze");
 
         let plan = plan_without_includes(&report, &root);
 
@@ -226,7 +226,7 @@
             .find(|operation| operation.source_root.eq_ignore_ascii_case("MyScript/MyScript.cs"))
             .unwrap_or_else(|| panic!("the script is a root: {:#?}", describe(&plan)));
         assert_eq!(child.target_root, script.target_root.join("MyScript"));
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -234,7 +234,7 @@
     {
         let root = test_root("hd_sd_options");
         fs::write(root.join("gta_sa.exe"), b"exe")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         let package = root.join("bottles.zip");
         write_zip_package(
             &package,
@@ -244,7 +244,7 @@
             ],
         );
         let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         let options = &report.option_groups;
         assert!(
             options.iter().any(|group| group.ends_with("HD Version")),
@@ -255,7 +255,7 @@
             "options: {options:?}"
         );
         remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -263,24 +263,24 @@
     {
         let root = test_root("conditional_folders");
         fs::write(root.join("gta_sa.exe"), b"exe")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         // A folder package lists its directories, which is what option
         // detection reads; a zip fixture in this test helper lists files only.
         let package = root.join("retexture");
         fs::create_dir_all(package.join("Willowfield/modloader/Willowfield"))
-            .expect("create payload dir");
+            .fixture("create payload dir");
         fs::write(
             package.join("Willowfield/modloader/Willowfield/ground.dff"),
             b"model",
         )
-        .expect("write payload");
+        .fixture("write payload");
         let conditional = package.join("Willowfield/If you also use 'Other Mod' add this");
         fs::create_dir_all(conditional.join("modloader/Extra"))
-            .expect("create conditional modloader dir");
+            .fixture("create conditional modloader dir");
         fs::write(conditional.join("modloader/Extra/ground.dff"), b"model")
-            .expect("write conditional payload");
+            .fixture("write conditional payload");
         let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         let options = &report.option_groups;
         assert!(
             options
@@ -295,7 +295,7 @@
             "the main payload is not an alternative: {options:?}"
         );
         remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -372,7 +372,7 @@
     {
         let root = test_root("sr3_loose_overrides");
         fs::write(root.join("SaintsRowTheThird.exe"), b"exe")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         let package = root.join("nude.zip");
         write_zip_package(
             &package,
@@ -390,7 +390,7 @@
             ],
         );
         let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         assert!(
             report
                 .install_candidates
@@ -417,5 +417,5 @@
             "loose overrides and documentation are not manual steps"
         );
         remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }

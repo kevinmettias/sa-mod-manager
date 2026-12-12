@@ -118,8 +118,10 @@ fn run() -> Result<(), AppError>
     }
     if let Some(name) = extract_flag_value_from_arguments(&mut shell_arguments, PASSWORD_ENV_FLAG)
     {
-        let password = env::var(&name).map_err(|_| {
-            AppError::Usage(format!("password environment variable `{name}` is not set"))
+        let password = env::var(&name).map_err(|err| {
+            AppError::Usage(format!(
+                "password environment variable `{name}` is not set: {err}"
+            ))
         })?;
         set_archive_password(password);
     }

@@ -108,16 +108,16 @@ fn handle_runtime_hook_command(arguments: Vec<String>) -> Result<(), AppError>
                 let Some(value) = iter.next() else {
                     return Err(usage_error("--pid requires a process id"));
                 };
-                pid = Some(value.parse::<u32>().map_err(|_| {
-                    usage_error("--pid requires an integer process id")
+                pid = Some(value.parse::<u32>().map_err(|err| {
+                    usage_error(&format!("--pid requires an integer process id: {err}"))
                 })?);
             }
             "--heartbeat-secs" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("--heartbeat-secs requires a number"));
                 };
-                heartbeat_secs = value.parse::<u64>().map_err(|_| {
-                    usage_error("--heartbeat-secs requires a positive integer")
+                heartbeat_secs = value.parse::<u64>().map_err(|err| {
+                    usage_error(&format!("--heartbeat-secs requires a positive integer: {err}"))
                 })?;
             }
             "--save-root" => {

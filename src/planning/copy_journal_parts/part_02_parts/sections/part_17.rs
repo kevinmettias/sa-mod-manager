@@ -15,8 +15,8 @@
         ));
         let game_root = root.join("game");
         let outside = root.join("outside");
-        fs::create_dir_all(&game_root).expect("create fixture");
-        fs::create_dir_all(&outside).expect("create fixture");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::create_dir_all(&outside).fixture("create fixture");
         let link = game_root.join("scripts");
         let status = std::process::Command::new("cmd")
             .args(["/C", "mklink", "/J"])
@@ -24,17 +24,17 @@
             .arg(&outside)
             .stdout(std::process::Stdio::null())
             .status()
-            .expect("run mklink");
+            .fixture("run mklink");
         assert!(status.success(), "create the junction fixture");
         let source = root.join("source").join("spreadfix.asi");
-        fs::create_dir_all(source.parent().expect("parent")).expect("create fixture");
-        fs::write(&source, b"asi").expect("write fixture");
+        fs::create_dir_all(source.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&source, b"asi").fixture("write fixture");
         let state = game_root.join(".sa-mod-manager");
         let backup_root = state.join("backups").join("tx");
-        fs::create_dir_all(&backup_root).expect("create fixture");
-        fs::create_dir_all(state.join("journals")).expect("create fixture");
+        fs::create_dir_all(&backup_root).fixture("create fixture");
+        fs::create_dir_all(state.join("journals")).fixture("create fixture");
         let mut journal =
-            fs::File::create(state.join("journals").join("tx.journal")).expect("create journal");
+            fs::File::create(state.join("journals").join("tx.journal")).fixture("create journal");
         let mut context = CopyJournalContext {
             game_root: &game_root,
             backup_root: &backup_root,
@@ -51,11 +51,11 @@
                 .to_string();
         assert!(generated.contains("escapes game root"), "{generated}");
         assert_eq!(
-            fs::read_dir(&outside).expect("read outside").count(),
+            fs::read_dir(&outside).fixture("read outside").count(),
             0,
             "nothing is written outside the game root"
         );
         drop(journal);
-        fs::remove_dir(&link).expect("remove the junction itself");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir(&link).fixture("remove the junction itself");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

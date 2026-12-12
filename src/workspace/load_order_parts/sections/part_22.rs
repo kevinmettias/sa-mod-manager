@@ -7,7 +7,7 @@
             std::process::id(),
             unix_now()
         ));
-        ensure_state(&root).expect("create fixture state");
+        ensure_state(&root).fixture("create fixture state");
         let profile = ProfileJson {
             name: "slots".to_string(),
             mods: vec![
@@ -17,9 +17,9 @@
             ],
             ..Default::default()
         };
-        write_profile_json(&root, &profile).expect("write fixture profile");
+        write_profile_json(&root, &profile).fixture("write fixture profile");
         let list = root.join("modlist.txt");
-        fs::write(&list, "+high\n-middle\n+low\n").expect("write list");
+        fs::write(&list, "+high\n-middle\n+low\n").fixture("write list");
         let imported = import_profile_order(
             &root,
             "slots",
@@ -30,7 +30,7 @@
                 dry_run: false,
             },
         )
-        .expect("import list");
+        .fixture("import list");
         assert_eq!(
             imported.matched,
             vec![
@@ -40,5 +40,5 @@
             ],
             "a disabled middle entry keeps its slot between low and high"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

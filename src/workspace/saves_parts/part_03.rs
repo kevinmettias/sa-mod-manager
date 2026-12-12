@@ -61,6 +61,7 @@ fn journal_value(text: &str, prefix: &str) -> Option<String>
 #[cfg(test)]
 mod tests
 {
+    use super::*;
     use crate::prelude::FixtureValue;
     include!("sections/part_01.rs");
     include!("sections/part_02.rs");

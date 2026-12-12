@@ -119,7 +119,7 @@ mod tests
             "readme.txt",
             "This mod requires GTA San Andreas 1.0 US. Do not use with the Steam version.",
         )
-        .expect("compatibility");
+        .fixture("compatibility");
         assert_eq!(compatibility.origin, "readme");
         assert!(!compatibility.confirmed);
         assert_eq!(compatibility.mode, "warn");
@@ -166,18 +166,18 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create root");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
-        let first = refresh_game_version(&root).expect("first");
+        fs::create_dir_all(&root).fixture("create root");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
+        let first = refresh_game_version(&root).fixture("first");
         assert_eq!(first.info.adapter, "gta-sa");
         assert_eq!(first.info.variant, "sa-unknown");
         assert!(!first.changed);
-        fs::write(root.join("gta_sa.exe"), b"exe-updated-longer").expect("update exe");
-        let second = refresh_game_version(&root).expect("second");
+        fs::write(root.join("gta_sa.exe"), b"exe-updated-longer").fixture("update exe");
+        let second = refresh_game_version(&root).fixture("second");
         assert!(second.changed);
         assert_eq!(second.info.generation, SAMPLE_GENERATION);
         assert_eq!(second.previous_display.as_deref(), Some("unreadable"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -188,25 +188,25 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create root");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
-        let first = refresh_game_version(&root).expect("first");
+        fs::create_dir_all(&root).fixture("create root");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
+        let first = refresh_game_version(&root).fixture("first");
         assert!(!first.changed);
         // Simulate a record written before steam_last_updated/exe_fingerprint
         // were recorded.
         let path = state_directory(&root).join("game").join("version.json");
         let mut value: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&path).expect("record")).expect("json");
-        value.as_object_mut().expect("object").remove("steam_last_updated");
-        value.as_object_mut().expect("object").remove("exe_fingerprint");
-        fs::write(&path, serde_json::to_string(&value).expect("json")).expect("write legacy");
-        let second = refresh_game_version(&root).expect("second");
+            serde_json::from_str(&fs::read_to_string(&path).fixture("record")).fixture("json");
+        value.as_object_mut().fixture("object").remove("steam_last_updated");
+        value.as_object_mut().fixture("object").remove("exe_fingerprint");
+        fs::write(&path, serde_json::to_string(&value).fixture("json")).fixture("write legacy");
+        let second = refresh_game_version(&root).fixture("second");
         assert!(
             !second.changed,
             "recording a previously absent field must not look like a game update"
         );
         assert_eq!(second.info.generation, first.info.generation);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -227,14 +227,14 @@ mod tests
         ]
         {
             let directory = mods.join(id);
-            fs::create_dir_all(&directory).expect("mod dir");
+            fs::create_dir_all(&directory).fixture("mod dir");
             fs::write(
                 directory.join("mod.json"),
                 format!(
                     r#"{{"version":1,"id":"{id}","package":"x","enabled":true{compatibility}}}"#
                 ),
             )
-            .expect("mod config");
+            .fixture("mod config");
         }
         let info = GameVersionInfo {
             version: 1,
@@ -250,7 +250,7 @@ mod tests
         let incompatible = evaluated
             .iter()
             .find(|(id, _)| id == "m1")
-            .expect("m1");
+            .fixture("m1");
         assert_eq!(
             incompatible.1.status,
             GameCompatStatus::ExplicitIncompatible
@@ -258,8 +258,8 @@ mod tests
         let undeclared = evaluated
             .iter()
             .find(|(id, _)| id == "m2")
-            .expect("m2");
+            .fixture("m2");
         assert_eq!(undeclared.1.status, GameCompatStatus::NotDeclared);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

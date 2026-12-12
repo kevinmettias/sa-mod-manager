@@ -14,13 +14,13 @@
             CowBuildOptions::default(),
             Some(callback_ref),
         )
-        .expect("build");
+        .fixture("build");
         let seen = seen.into_inner();
         assert!(seen.iter().any(|progress| progress.phase == "base"));
         assert!(seen.iter().any(|progress| progress.phase == "overlay"));
-        let last = seen.last().expect("progress was reported");
+        let last = seen.last().fixture("progress was reported");
         assert_eq!(last.phase, "finalizing");
         assert_eq!(last.files_done, last.files_total);
         assert!(last.files_total >= report.stats.base.files);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

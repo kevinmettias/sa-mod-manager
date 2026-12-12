@@ -18,7 +18,7 @@
             refresh_roots: false,
             as_id: Some("m"),
         })
-            .expect("import v1");
+            .fixture("import v1");
         import_package_with_options_as(ImportRequest {
             package: &v2,
             options: &options,
@@ -26,13 +26,13 @@
             refresh_roots: false,
             as_id: Some("m"),
         })
-            .expect("import v2");
+            .fixture("import v2");
         let captured_key = list_mod_versions(&game, "m")
-            .expect("versions")
+            .fixture("versions")
             .into_iter()
             .find(|entry| entry.reason == "pre-import")
             .map(|entry| entry.key)
-            .expect("pre-import capture");
+            .fixture("pre-import capture");
         let batch = UpdateBatch {
             version: 1,
             batch_id: "batch-rollback-statuses".to_string(),
@@ -67,9 +67,9 @@
             environment_root: None,
             notes: Vec::new(),
         };
-        write_batch(&game, &batch).expect("write batch");
+        write_batch(&game, &batch).fixture("write batch");
         let rolled =
-            rollback_update_batch(&game, "batch-rollback-statuses", Redeployment::Skip).expect("rollback");
+            rollback_update_batch(&game, "batch-rollback-statuses", Redeployment::Skip).fixture("rollback");
         assert_eq!(rolled.batch.status, "rolled-back");
         assert!(rolled
             .batch
@@ -84,9 +84,9 @@
                     .join("source")
                     .join("Mod.asi")
             )
-            .expect("read source"),
+            .fixture("read source"),
             "one",
             "the pre-import version is restored"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

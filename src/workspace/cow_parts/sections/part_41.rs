@@ -8,15 +8,15 @@
         let root = fixture();
         let config_path = state_directory(&root).join("mods").join("m").join("mod.json");
         let mut config: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&config_path).expect("read config"))
-                .expect("parse config");
+            serde_json::from_str(&fs::read_to_string(&config_path).fixture("read config"))
+                .fixture("parse config");
         config["enabled"] = serde_json::Value::Bool(false);
-        fs::write(&config_path, config.to_string()).expect("write config");
+        fs::write(&config_path, config.to_string()).fixture("write config");
 
-        build_environment(&root, "p").expect("build");
+        build_environment(&root, "p").fixture("build");
 
         let environment = environment_root(&root, "p");
         assert!(!environment.join("data").join("mod.dat").exists());
         assert!(!environment.join("data").join("new.dat").exists());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -18,7 +18,7 @@
         let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
         let notes: Vec<&str> = merged["notes"]
             .as_array()
-            .expect("notes")
+            .fixture("notes")
             .iter()
             .filter_map(serde_json::Value::as_str)
             .collect();

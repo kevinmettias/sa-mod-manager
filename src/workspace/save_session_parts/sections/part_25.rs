@@ -19,14 +19,14 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
+        .fixture("begin");
         record_session_game_pid(&root, &session.session_id, std::process::id())
-            .expect("record live pid");
+            .fixture("record live pid");
         let error = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore)
             .expect_err("ending must not touch saves while the game runs");
         assert!(
             format!("{error}").contains("still running"),
             "{error}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -22,7 +22,7 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(state_directory(&root).join("runtime")).expect("runtime");
+        fs::create_dir_all(state_directory(&root).join("runtime")).fixture("runtime");
         return root;
     }
 
@@ -41,9 +41,9 @@ mod tests
         });
         fs::write(
             bridge_path(root),
-            serde_json::to_string_pretty(&manifest).expect("manifest"),
+            serde_json::to_string_pretty(&manifest).fixture("manifest"),
         )
-        .expect("write bridge");
+        .fixture("write bridge");
     }
 
     #[test]
@@ -103,9 +103,9 @@ mod tests
         });
         fs::write(
             bridge_path(&root),
-            serde_json::to_string_pretty(&manifest).expect("manifest"),
+            serde_json::to_string_pretty(&manifest).fixture("manifest"),
         )
-        .expect("write bridge");
+        .fixture("write bridge");
         let status = runtime_bridge_status(&root, Some("p"));
         assert!(status.alive && !status.active);
         assert!(
@@ -116,7 +116,7 @@ mod tests
             "{:?}",
             status.notes
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -125,18 +125,18 @@ mod tests
         let root = fixture();
         write_bridge(&root, unix_now(), &["save-capture"]);
         let live = root.join("live");
-        fs::create_dir_all(&live).expect("live");
+        fs::create_dir_all(&live).fixture("live");
             let sample_save_bytes_value_4 =
             super::super::save_inspect::sample_save_bytes(FIRST_MONEY, FIRST_MISSIONS);
         fs::write(
             live.join("GTASAsf2.b"),sample_save_bytes_value_4,
         )
-        .expect("save");
+        .fixture("save");
         let roots = [SaveRootSource {
             label: "saves",
             path: &live,
         }];
-        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("set");
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("set");
         let request = request_runtime_capture(RuntimeCaptureSpec {
             game_root: &root,
             profile: "p",
@@ -144,7 +144,7 @@ mod tests
             reason: "hook test",
             make_active: false,
         })
-            .expect("request");
+            .fixture("request");
         run_runtime_hook(RuntimeHookConfig {
             game_root: root.clone(),
             adapter: "gta-sa".to_string(),
@@ -154,11 +154,11 @@ mod tests
             once: true,
             heartbeat_secs: 1,
         })
-        .expect("hook");
+        .fixture("hook");
         let ingested = ingest_runtime_response(&root, &request.request.id)
-            .expect("ingest");
+            .fixture("ingest");
         assert_eq!(ingested.format.as_deref(), Some("runtime-save-tree"));
-        let index = read_save_set_index(&root, "main").expect("index");
+        let index = read_save_set_index(&root, "main").fixture("index");
         assert!(
             index
                 .revisions
@@ -166,7 +166,7 @@ mod tests
                 .any(|revision| revision.id == ingested.revision
                     && revision.capture_provider.as_deref() == Some("runtime"))
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -175,18 +175,18 @@ mod tests
         let root = fixture();
         write_bridge(&root, unix_now(), &["save-capture"]);
         let live = root.join("live");
-        fs::create_dir_all(&live).expect("live");
+        fs::create_dir_all(&live).fixture("live");
             let sample_save_bytes_value_3 =
             super::super::save_inspect::sample_save_bytes(SECOND_MONEY, SECOND_MISSIONS);
         fs::write(
             live.join("GTASAsf2.b"),sample_save_bytes_value_3,
         )
-        .expect("save");
+        .fixture("save");
         let roots = [SaveRootSource {
             label: "saves",
             path: &live,
         }];
-        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("set");
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("set");
 
         let report =
             request_runtime_capture(RuntimeCaptureSpec {
@@ -196,15 +196,15 @@ mod tests
             reason: "after mission",
             make_active: true,
         })
-                .expect("request");
+                .fixture("request");
         let staging = PathBuf::from(&report.request.artifact_root);
             let sample_save_bytes_value_2 =
             super::super::save_inspect::sample_save_bytes(THIRD_MONEY, THIRD_MISSIONS);
         fs::write(
             staging.join("GTASAsf2.b"),sample_save_bytes_value_2,
         )
-        .expect("captured save");
-        let tree = hash_tree(&staging).expect("hash");
+        .fixture("captured save");
+        let tree = hash_tree(&staging).fixture("hash");
         let response = serde_json::json!({
             "version": 1,
             "request_id": report.request.id,
@@ -214,23 +214,23 @@ mod tests
             "sha256": tree.tree_sha256,
             "captured_unix": unix_now(),
         });
-        fs::create_dir_all(responses_root(&root)).expect("responses");
+        fs::create_dir_all(responses_root(&root)).fixture("responses");
             let response_path_value_2 = response_path(&root, &report.request.id);
         fs::write(
             response_path_value_2,
-            serde_json::to_string_pretty(&response).expect("response"),
+            serde_json::to_string_pretty(&response).fixture("response"),
         )
-        .expect("write response");
+        .fixture("write response");
 
-        let ingested = ingest_runtime_response(&root, &report.request.id).expect("ingest");
+        let ingested = ingest_runtime_response(&root, &report.request.id).fixture("ingest");
         assert!(ingested.made_active);
         assert_eq!(ingested.format.as_deref(), Some("runtime-save-tree"));
-        let index = read_save_set_index(&root, "main").expect("index");
+        let index = read_save_set_index(&root, "main").fixture("index");
         let revision = index
             .revisions
             .iter()
             .find(|revision| revision.id == ingested.revision)
-            .expect("revision");
+            .fixture("revision");
         assert_eq!(revision.capture_provider.as_deref(), Some("runtime"));
         assert_eq!(
             revision.capture_format.as_deref(),
@@ -247,8 +247,8 @@ mod tests
             reason: "again",
             make_active: false,
         })
-                .expect("request");
-        fs::create_dir_all(root.join("elsewhere")).expect("elsewhere");
+                .fixture("request");
+        fs::create_dir_all(root.join("elsewhere")).fixture("elsewhere");
         let response = serde_json::json!({
             "version": 1,
             "request_id": report.request.id,
@@ -259,12 +259,12 @@ mod tests
             let response_path_value = response_path(&root, &report.request.id);
         fs::write(
             response_path_value,
-            serde_json::to_string_pretty(&response).expect("response"),
+            serde_json::to_string_pretty(&response).fixture("response"),
         )
-        .expect("write response");
+        .fixture("write response");
         let error = ingest_runtime_response(&root, &report.request.id)
             .expect_err("arbitrary path");
         assert!(format!("{error}").contains("not the request's staging directory"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

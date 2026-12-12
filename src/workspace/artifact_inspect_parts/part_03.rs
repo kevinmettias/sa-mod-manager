@@ -252,7 +252,7 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         return root;
     }
 
@@ -285,36 +285,36 @@ at = "500000000"
     {
         let root = fixture("trace");
         let path = root.join("run.toml");
-        fs::write(&path, TRACE_TOML).expect("trace");
-        let report = inspect_artifact("input-lab", None, &path).expect("inspect");
+        fs::write(&path, TRACE_TOML).fixture("trace");
+        let report = inspect_artifact("input-lab", None, &path).fixture("inspect");
         assert!(report.valid, "{:?}", report.notes);
         assert_eq!(report.kind, "input-trace", "{:?}", report.notes);
-        let trace = report.trace.expect("summary");
+        let trace = report.trace.fixture("summary");
         assert_eq!(trace.profile, "Gamepad");
         assert_eq!(trace.arrivals, SAMPLE_ARRIVALS);
         assert_eq!(trace.sticks, 1);
         assert_eq!(trace.duration_millis, Some(SAMPLE_DURATION_MILLIS));
 
         let backwards = TRACE_TOML.replace("\"1000000000\"", "\"50000000\"");
-        fs::write(&path, backwards).expect("backwards");
+        fs::write(&path, backwards).fixture("backwards");
         let report = inspect_artifact("input-lab", Some("xvpe-input-trace"), &path)
-            .expect("inspect");
+            .fixture("inspect");
         assert!(!report.valid);
         assert!(report.notes.iter().any(|note| note.contains("backwards")));
 
         let out_of_range = TRACE_TOML.replace("horizontal = 0.5", "horizontal = 4.0");
-        fs::write(&path, out_of_range).expect("out of range");
-        let report = inspect_artifact("input-lab", None, &path).expect("inspect");
+        fs::write(&path, out_of_range).fixture("out of range");
+        let report = inspect_artifact("input-lab", None, &path).fixture("inspect");
         assert!(!report.valid);
         assert!(report.notes.iter().any(|note| note.contains("outside -1..=1")));
 
         let opaque = root.join("legacy.json");
-        fs::write(&opaque, br#"{"events":[]}"#).expect("legacy");
-        let report = inspect_artifact("input-lab", None, &opaque).expect("inspect");
+        fs::write(&opaque, br#"{"events":[]}"#).fixture("legacy");
+        let report = inspect_artifact("input-lab", None, &opaque).fixture("inspect");
         assert!(report.valid, "an existing opaque recording is still evidence");
         assert_eq!(report.kind, "opaque");
         assert!(report.notes.iter().any(|note| note.contains("opaque")));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -323,23 +323,23 @@ at = "500000000"
         use std::io::Write;
         let root = fixture("state");
         let path = root.join("game.p2s");
-        let file = fs::File::create(&path).expect("state file");
+        let file = fs::File::create(&path).fixture("state file");
         let mut writer = zip::ZipWriter::new(file);
         let options = zip::write::SimpleFileOptions::default();
         writer
             .start_file("PCSX2 Savestate Version.id", options)
-            .expect("version entry");
-        writer.write_all(b"2.0").expect("version");
+            .fixture("version entry");
+        writer.write_all(b"2.0").fixture("version");
         writer
             .start_file("eeMemory.bin", options)
-            .expect("memory entry");
-        writer.write_all(&[0u8; SAMPLE_ENTRY_BYTES as usize]).expect("memory");
-        writer.finish().expect("finish zip");
-        let report = inspect_artifact("emulator", None, &path).expect("inspect");
+            .fixture("memory entry");
+        writer.write_all(&[0u8; SAMPLE_ENTRY_BYTES as usize]).fixture("memory");
+        writer.finish().fixture("finish zip");
+        let report = inspect_artifact("emulator", None, &path).fixture("inspect");
         assert!(report.valid, "{:?}", report.notes);
         assert_eq!(report.kind, "emulator-state");
         assert_eq!(report.format.as_deref(), Some("pcsx2-p2s"));
-        let state = report.emulator.expect("state");
+        let state = report.emulator.fixture("state");
         assert!(state.bytes > 0);
         assert_eq!(state.container.as_deref(), Some("zip"));
         assert_eq!(state.core.as_deref(), Some("pcsx2"));
@@ -371,10 +371,10 @@ at = "500000000"
             root.join("game.p2s.context.json"),
             r#"{"version":1,"core_id":"pcsx2","core_version":"2.0","system":"ps2","image_sha256":"sha256:image","config_sha256":"sha256:config","determinism":"strict"}"#,
         )
-        .expect("context");
-        let report = inspect_artifact("emulator", None, &path).expect("inspect");
+        .fixture("context");
+        let report = inspect_artifact("emulator", None, &path).fixture("inspect");
         assert!(report.valid);
-        let context = report.emulator_context.expect("context");
+        let context = report.emulator_context.fixture("context");
         assert_eq!(context.core_id, "pcsx2");
         assert_eq!(context.image_sha256.as_deref(), Some("sha256:image"));
         assert!(
@@ -387,15 +387,15 @@ at = "500000000"
             root.join("game.p2s.context.json"),
             r#"{"version":9,"core_id":"pcsx2"}"#,
         )
-        .expect("bad context");
-        let report = inspect_artifact("emulator", None, &path).expect("inspect");
+        .fixture("bad context");
+        let report = inspect_artifact("emulator", None, &path).fixture("inspect");
         assert!(!report.valid);
 
         // A renamed file is not a PCSX2 state: the marker inside the ZIP is what
         // identifies the format.
         let fake = root.join("fake.p2s");
-        fs::write(&fake, vec![0u8; SAMPLE_MEMORY_BYTES as usize]).expect("fake state");
-        let report = inspect_artifact("emulator", None, &fake).expect("inspect");
+        fs::write(&fake, vec![0u8; SAMPLE_MEMORY_BYTES as usize]).fixture("fake state");
+        let report = inspect_artifact("emulator", None, &fake).fixture("inspect");
         assert!(!report.valid);
         assert!(
             report
@@ -406,14 +406,14 @@ at = "500000000"
         // A caller-declared name cannot bypass the identity the extension
         // carries: a .p2s is still required to be a PCSX2 container.
         let report = inspect_artifact("emulator", Some("custom-state"), &fake)
-            .expect("inspect");
+            .fixture("inspect");
         assert!(!report.valid, "{:?}", report.notes);
 
         let empty = root.join("empty.sav");
-        fs::write(&empty, b"").expect("empty");
+        fs::write(&empty, b"").fixture("empty");
         let report = inspect_artifact("emulator", Some("generic-savestate"), &empty)
-            .expect("inspect");
+            .fixture("inspect");
         assert!(!report.valid);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

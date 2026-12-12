@@ -192,6 +192,7 @@ fn write_readme(output: &Path) -> Result<String, AppError>
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use crate::prelude::{ProfileJson, write_profile_json};
     use std::env;
@@ -204,16 +205,16 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let profile = ProfileJson {
             name: "default".to_string(),
             ..Default::default()
         };
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
 
         let output = root.join("bundle");
-        let report = write_support_bundle(&root, &output).expect("write bundle");
+        let report = write_support_bundle(&root, &output).fixture("write bundle");
         assert_eq!(report.files.len(), SAMPLE_FILE_COUNT);
         for name in [
             "state.json",
@@ -230,9 +231,9 @@ mod tests
             assert!(path.is_file(), "missing {name}");
         }
         let environment: serde_json::Value = serde_json::from_str(
-            &fs::read_to_string(output.join("environment.json")).expect("read environment"),
+            &fs::read_to_string(output.join("environment.json")).fixture("read environment"),
         )
-        .expect("parse environment");
+        .fixture("parse environment");
         assert_eq!(
             environment["manager_version"].as_str(),
             Some(env!("CARGO_PKG_VERSION"))
@@ -240,10 +241,10 @@ mod tests
         assert!(environment["journals"].is_array());
         assert!(environment["bootstrap_plan"].is_object());
         let doctor: serde_json::Value = serde_json::from_str(
-            &fs::read_to_string(output.join("doctor.json")).expect("read doctor"),
+            &fs::read_to_string(output.join("doctor.json")).fixture("read doctor"),
         )
-        .expect("parse doctor");
+        .fixture("parse doctor");
         assert!(doctor["findings"].is_array());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

@@ -334,6 +334,7 @@ pub(crate) fn active_session(game_root: &Path) -> Option<SaveSession>
 
 fn new_session_id() -> String
 {
+    // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
     let sequence = NEXT_SESSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -444,6 +445,7 @@ impl SaveSessionLock
                 }
             }
         }
+        // rust-panic: allow: the two-attempt lock loop returns from every path above
         unreachable!("the lock loop returns or errors on both attempts")
     }
 

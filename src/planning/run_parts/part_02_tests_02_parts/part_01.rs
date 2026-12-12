@@ -20,12 +20,13 @@ const PAIR_WINDOW: usize = 2;
             below_contains: "rosa".to_string(),
         }];
         let order = super::solve_folder_order_with(&mods, &constraints)
-            .expect("constraints are satisfiable");
+            .fixture("constraints are satisfiable");
         let position = |needle: &str| {
             order
                 .iter()
-                .position(|folder: &String| folder.eq_ignore_ascii_case(needle))
-                .expect("folder is present")
+                .map(String::as_str)
+                .position(|folder| folder.eq_ignore_ascii_case(needle))
+                .fixture("folder is present")
         };
         assert!(position("Proper Fixes") > position("RoSA Project Evolved"));
         assert_eq!(order.len(), SAMPLE_ORDER_LEN);
@@ -39,7 +40,7 @@ const PAIR_WINDOW: usize = 2;
             BTreeSet::from(["Second".to_string()]),
         ];
         assert_eq!(
-            super::solve_folder_order_with(&mods, &[]).expect("no constraints"),
+            super::solve_folder_order_with(&mods, &[]).fixture("no constraints"),
             vec!["First".to_string(), "Second".to_string()]
         );
     }
@@ -60,12 +61,12 @@ const PAIR_WINDOW: usize = 2;
             .join("mods")
             .join("late")
             .join("mod.json");
-        fs::create_dir_all(early_source.join("payload")).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(late_source.join("payload")).expect("the test fixture is created before this assertion reads it");
-        fs::write(early_source.join("payload").join("left.dff"), "e").expect("the test fixture is created before this assertion reads it");
-        fs::write(late_source.join("payload").join("right.dff"), "l").expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(early_source.join("payload")).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(late_source.join("payload")).fixture("the test fixture is created before this assertion reads it");
+        fs::write(early_source.join("payload").join("left.dff"), "e").fixture("the test fixture is created before this assertion reads it");
+        fs::write(late_source.join("payload").join("right.dff"), "l").fixture("the test fixture is created before this assertion reads it");
 
-        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
+        ensure_state(&game_root).fixture("the test fixture is created before this assertion reads it");
         // Each mod is sandboxed in its own modloader/<folder>; on disk they never
         // collide, so only the written priority can order them.
         write_test_mod_config(
@@ -94,12 +95,12 @@ const PAIR_WINDOW: usize = 2;
             ],
         );
 
-        let journal = materialize_profile_for_run(&game_root, "default").expect("the test fixture is created before this assertion reads it");
+        let journal = materialize_profile_for_run(&game_root, "default").fixture("the test fixture is created before this assertion reads it");
 
-        let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini")).expect("the test fixture is created before this assertion reads it");
+        let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini")).fixture("the test fixture is created before this assertion reads it");
         // Later load order -> higher ModLoader priority (wins at runtime, where
         // the run's -modprof profile applies, not the untouched active one).
-        let priorities = crate::planning::read_modloader_priorities_for_profile(&game_root, "default").expect("the test fixture is created before this assertion reads it");
+        let priorities = crate::planning::read_modloader_priorities_for_profile(&game_root, "default").fixture("the test fixture is created before this assertion reads it");
         assert!(
             priorities.for_folder("late_mod") > priorities.for_folder("early_mod"),
             "later mod must get higher ModLoader priority; ini was:\n{ini}"
@@ -120,12 +121,12 @@ const PAIR_WINDOW: usize = 2;
             Some("SAMM_default")
         );
         // The ini write is journaled, so an ephemeral run's rollback restores it.
-        let journal_text = fs::read_to_string(&journal).expect("the test fixture is created before this assertion reads it");
+        let journal_text = fs::read_to_string(&journal).fixture("the test fixture is created before this assertion reads it");
         assert!(
             journal_text.contains("modloader.ini"),
             "ini write should be journaled for rollback"
         );
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -139,10 +140,10 @@ const PAIR_WINDOW: usize = 2;
             .join("one")
             .join("mod.json");
         fs::create_dir_all(source.join("payload"))
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::write(source.join("payload").join("one.dff"), "1")
-            .expect("the test fixture is created before this assertion reads it");
-        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
+        ensure_state(&game_root).fixture("the test fixture is created before this assertion reads it");
         write_test_mod_config(
             &config,
             "one",
@@ -163,16 +164,16 @@ const PAIR_WINDOW: usize = 2;
             Activation::Activate,
             ForceMode::Unforced,
         )
-        .expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
 
         let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini"))
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         assert!(ini.contains("[Folder.Config]"), "ini was:\n{ini}");
         assert!(ini.contains("Profile = SAMM_default"), "ini was:\n{ini}");
         assert!(ini.contains("Parents = Default"), "ini was:\n{ini}");
         assert!(!ini.contains("Parents = SAMM_default"), "self-parent must be avoided");
         remove_directory_if_exists(&game_root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -191,12 +192,12 @@ const PAIR_WINDOW: usize = 2;
             .join("mods")
             .join("off")
             .join("mod.json");
-        fs::create_dir_all(on_source.join("payload")).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(off_source.join("payload")).expect("the test fixture is created before this assertion reads it");
-        fs::write(on_source.join("payload").join("left.dff"), "on").expect("the test fixture is created before this assertion reads it");
-        fs::write(off_source.join("payload").join("right.dff"), "off").expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(on_source.join("payload")).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(off_source.join("payload")).fixture("the test fixture is created before this assertion reads it");
+        fs::write(on_source.join("payload").join("left.dff"), "on").fixture("the test fixture is created before this assertion reads it");
+        fs::write(off_source.join("payload").join("right.dff"), "off").fixture("the test fixture is created before this assertion reads it");
 
-        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
+        ensure_state(&game_root).fixture("the test fixture is created before this assertion reads it");
         write_test_mod_config(
             &on_config,
             "on",
@@ -227,11 +228,11 @@ const PAIR_WINDOW: usize = 2;
         // the case IgnoreMods exists for. A folder that was never materialized is
         // covered by `ignoremods_omits_folders_that_are_not_deployed`.
         fs::create_dir_all(game_root.join("modloader").join("off_mod"))
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
 
-        materialize_profile_for_run(&game_root, "default").expect("the test fixture is created before this assertion reads it");
+        materialize_profile_for_run(&game_root, "default").fixture("the test fixture is created before this assertion reads it");
 
-        let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini")).expect("the test fixture is created before this assertion reads it");
+        let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini")).fixture("the test fixture is created before this assertion reads it");
         assert!(
             ini.contains("[Profiles.SAMM_default.IgnoreMods]"),
             "ini was:\n{ini}"
@@ -243,7 +244,7 @@ const PAIR_WINDOW: usize = 2;
         // The disabled folder was pre-existing (a persistent install); the run
         // ignores it rather than treating it as materialized output.
         assert!(game_root.join("modloader").join("off_mod").exists());
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -255,9 +256,9 @@ const PAIR_WINDOW: usize = 2;
         // profile and IgnoreMods were gone for the session.
         let game_root = test_root("modloader_ini_cp1252");
         let source = game_root.join("sources").join("on");
-        fs::create_dir_all(source.join("payload")).expect("create fixture");
-        fs::write(source.join("payload").join("left.dff"), "on").expect("write fixture");
-        ensure_state(&game_root).expect("create state");
+        fs::create_dir_all(source.join("payload")).fixture("create fixture");
+        fs::write(source.join("payload").join("left.dff"), "on").fixture("write fixture");
+        ensure_state(&game_root).fixture("create state");
         let config = game_root.join(".sa-mod-manager").join("mods").join("on").join("mod.json");
         write_test_mod_config(
             &config,
@@ -272,24 +273,24 @@ const PAIR_WINDOW: usize = 2;
             &game_root,
             &[test_profile_entry("on", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
-        fs::create_dir_all(game_root.join("modloader").join("Carros \u{c7}")).expect("create fixture");
+        fs::create_dir_all(game_root.join("modloader").join("Carros \u{c7}")).fixture("create fixture");
         let ini_path = game_root.join("modloader").join("modloader.ini");
         fs::write(
             &ini_path,
             b"[Folder.Config]\r\nProfile = Mine\r\n\r\n[Profiles.Mine.IgnoreMods]\r\nCarros \xC7\r\n",
         )
-        .expect("write a cp1252 ini");
+        .fixture("write a cp1252 ini");
 
-        materialize_profile_for_run(&game_root, "default").expect("run");
+        materialize_profile_for_run(&game_root, "default").fixture("run");
 
-        let bytes = fs::read(&ini_path).expect("read ini");
+        let bytes = fs::read(&ini_path).fixture("read ini");
         let contains = |needle: &[u8]| bytes.windows(needle.len()).any(|window| window == needle);
         assert!(contains(b"Profile = Mine\r\n"), "keeps its CRLF lines: {}", String::from_utf8_lossy(&bytes));
         assert!(!bytes.windows(PAIR_WINDOW).any(|pair| pair[1] == b'\n' && pair[0] != b'\r'), "no bare LF");
         assert!(contains(b"[Profiles.Mine.IgnoreMods]"), "{}", String::from_utf8_lossy(&bytes));
         assert!(contains(b"Carros \xC7"), "the name keeps its code page bytes");
         assert!(contains(b"[Profiles.SAMM_default.Priority]"), "{}", String::from_utf8_lossy(&bytes));
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -302,9 +303,9 @@ const PAIR_WINDOW: usize = 2;
         // was written and ModLoader loaded the disabled folder.
         let game_root = test_root("ignoremods_without_priorities");
         let off_source = game_root.join("sources").join("off");
-        fs::create_dir_all(off_source.join("payload")).expect("create fixture");
-        fs::write(off_source.join("payload").join("right.dff"), "off").expect("write fixture");
-        ensure_state(&game_root).expect("create state");
+        fs::create_dir_all(off_source.join("payload")).fixture("create fixture");
+        fs::write(off_source.join("payload").join("right.dff"), "off").fixture("write fixture");
+        ensure_state(&game_root).fixture("create state");
         let off_config = game_root.join(".sa-mod-manager").join("mods").join("off").join("mod.json");
         write_test_mod_config(
             &off_config,
@@ -319,12 +320,12 @@ const PAIR_WINDOW: usize = 2;
             &game_root,
             &[test_profile_entry("off", TestModState::Disabled, FIRST_LOAD_ORDER, &off_config)],
         );
-        fs::create_dir_all(game_root.join("modloader").join("off_mod")).expect("create fixture");
+        fs::create_dir_all(game_root.join("modloader").join("off_mod")).fixture("create fixture");
 
-        materialize_profile_for_run(&game_root, "default").expect("run");
+        materialize_profile_for_run(&game_root, "default").fixture("run");
 
         let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini"))
-            .expect("the run writes the managed section");
+            .fixture("the run writes the managed section");
         assert!(ini.contains("[Profiles.SAMM_default.IgnoreMods]"), "ini was:\n{ini}");
         assert!(ini.contains("off_mod"), "ini was:\n{ini}");
         assert_eq!(
@@ -332,7 +333,7 @@ const PAIR_WINDOW: usize = 2;
             Some("SAMM_default"),
             "the launch activates the section that ignores it"
         );
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -341,7 +342,7 @@ const PAIR_WINDOW: usize = 2;
         let game_root = test_root("ignore_missing_folder");
         let modloader = game_root.join("modloader");
         fs::create_dir_all(&modloader)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         let overrides = BTreeMap::from([("Ghost Mod".to_string(), 0)]);
         let rendered = super::render_profile_modloader_ini(
         "",
@@ -353,14 +354,14 @@ const PAIR_WINDOW: usize = 2;
             modloader_root: &modloader,
         },
     )
-        .expect("render profile")
-        .expect("the profile is rendered");
+        .fixture("render profile")
+        .fixture("the profile is rendered");
         // ModLoader 0.3.9 crashes when IgnoreMods names a folder that does not
         // exist, so an override for a never-materialized folder must be dropped.
         assert!(!rendered.contains("Ghost Mod"), "ini was:\n{rendered}");
         assert!(!rendered.contains("IgnoreMods"), "ini was:\n{rendered}");
         remove_directory_if_exists(&game_root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -373,10 +374,10 @@ const PAIR_WINDOW: usize = 2;
             .join("mods")
             .join("cleo_only")
             .join("mod.json");
-        fs::create_dir_all(source.join("payload")).expect("the test fixture is created before this assertion reads it");
-        fs::write(source.join("payload").join("script.cs"), "x").expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(source.join("payload")).fixture("the test fixture is created before this assertion reads it");
+        fs::write(source.join("payload").join("script.cs"), "x").fixture("the test fixture is created before this assertion reads it");
 
-        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
+        ensure_state(&game_root).fixture("the test fixture is created before this assertion reads it");
         // A CLEO-only mod targets CLEO/, never a modloader sandbox.
         write_test_mod_config(
             &config,
@@ -392,10 +393,10 @@ const PAIR_WINDOW: usize = 2;
             &[test_profile_entry("cleo_only", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
 
-        materialize_profile_for_run(&game_root, "default").expect("the test fixture is created before this assertion reads it");
+        materialize_profile_for_run(&game_root, "default").fixture("the test fixture is created before this assertion reads it");
 
         // No modloader mods -> no managed profile written, so nothing to activate.
         assert!(!game_root.join("modloader").join("modloader.ini").exists());
         assert_eq!(modloader_run_profile(&game_root, "default"), None);
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }

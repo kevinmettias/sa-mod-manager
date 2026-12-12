@@ -94,11 +94,11 @@ mod tests
     #[test]
     fn providers_declare_what_state_they_represent()
     {
-        let save = capture_provider_descriptor("save-file").expect("save-file");
+        let save = capture_provider_descriptor("save-file").fixture("save-file");
         assert!(save.file_state && save.restore && !save.machine_state);
-        let runtime = capture_provider_descriptor("runtime").expect("runtime");
+        let runtime = capture_provider_descriptor("runtime").fixture("runtime");
         assert!(runtime.file_state && runtime.restore && runtime.transient_state);
-        let emulator = capture_provider_descriptor("EMULATOR").expect("emulator");
+        let emulator = capture_provider_descriptor("EMULATOR").fixture("emulator");
         assert!(emulator.machine_state && !emulator.file_state);
         assert!(!emulator.restore, "emulator state is not a save-file restore");
         assert!(capture_provider_descriptor("nope").is_none());

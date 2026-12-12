@@ -5,9 +5,9 @@
         let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let profiles = state_directory(&root).join("profiles");
-        fs::create_dir_all(&profiles).expect("profiles");
+        fs::create_dir_all(&profiles).fixture("profiles");
         let write_profile = |body: &str| {
-            fs::write(profiles.join("p.json"), body).expect("profile");
+            fs::write(profiles.join("p.json"), body).fixture("profile");
         };
         write_profile(r#"{"version":1,"name":"p","mods":[]}"#);
         let roots = [SaveRootSource {
@@ -25,8 +25,8 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
-        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
+        .fixture("begin");
+        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).fixture("end");
 
         let unchanged = preflight_save_session(SessionPreflight {
         game_root: &root,
@@ -35,7 +35,7 @@
         roots: &roots,
         profile: Some("p"),
     })
-            .expect("preflight");
+            .fixture("preflight");
         assert!(
             unchanged
                 .warnings
@@ -51,7 +51,7 @@
         roots: &roots,
         profile: Some("p"),
     })
-            .expect("preflight");
+            .fixture("preflight");
         assert!(
             changed
                 .warnings
@@ -59,5 +59,5 @@
                 .any(|warning| warning.contains("mod configuration")),
             "a changed profile configuration is reported"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -174,12 +174,12 @@ mod tests
             unique
         ));
         let dir = state_directory(&root).join("mods").join("m");
-        std::fs::create_dir_all(&dir).expect("create fixture");
+        std::fs::create_dir_all(&dir).fixture("create fixture");
         std::fs::write(
             dir.join("mod.json"),
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         return root;
     }
 
@@ -188,15 +188,15 @@ mod tests
     {
         let root = fixture();
         set_mod_release_version(&root, "m", Some("v1.2.3"), Some("semver"))
-            .expect("set version");
+            .fixture("set version");
         let config = read_mod_config_json(
             &state_directory(&root).join("mods").join("m").join("mod.json"),
         )
-        .expect("read");
+        .fixture("read");
         assert_eq!(config.release_version.as_deref(), Some("v1.2.3"));
         assert_eq!(config.version_scheme.as_deref(), Some("semver"));
         assert_eq!(config.id, "m");
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -206,7 +206,7 @@ mod tests
         let error = set_mod_release_version(&root, "m", Some("1.0"), Some("nonsense"))
             .expect_err("unknown scheme");
         assert!(format!("{error}").contains("unknown version scheme"));
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -219,15 +219,15 @@ mod tests
             confirmed: true,
             ..Default::default()
         };
-        set_mod_update_source(&root, "m", Some(&source)).expect("set source");
+        set_mod_update_source(&root, "m", Some(&source)).fixture("set source");
         let config = read_mod_config_json(
             &state_directory(&root).join("mods").join("m").join("mod.json"),
         )
-        .expect("read");
-        let stored = config.update_source.expect("source");
+        .fixture("read");
+        let stored = config.update_source.fixture("source");
         assert_eq!(stored.kind, "manual");
         assert_eq!(stored.manual_latest_version.as_deref(), Some("1.3"));
         assert!(stored.confirmed);
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

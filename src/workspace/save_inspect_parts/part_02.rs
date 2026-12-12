@@ -57,8 +57,8 @@ impl SaSaveDocument
                 "money must be between 0 and {SA_MONEY_MAX}"
             )));
         }
-        let value = i32::try_from(money).map_err(|_| {
-            AppError::Usage(format!("money {money} does not fit the save's 32-bit field"))
+        let value = i32::try_from(money).map_err(|err| {
+            AppError::Usage(format!("money {money} does not fit the save's 32-bit field: {err}"))
         })?;
         self.bytes[self.money_offset..self.money_offset + U32_BYTES]
             .copy_from_slice(&value.to_le_bytes());
@@ -313,12 +313,12 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         let source = root.join("GTASAsf2.b");
         let original = sample_save(SAMPLE_MONEY, SAMPLE_MISSIONS);
-        fs::write(&source, &original).expect("write save");
+        fs::write(&source, &original).fixture("write save");
 
-        let mut document = open_save_document(&source).expect("open");
+        let mut document = open_save_document(&source).fixture("open");
         assert_eq!(document.name(), "TEST");
         assert_eq!(document.money(), i64::from(SAMPLE_MONEY));
         assert_eq!(
@@ -328,17 +328,17 @@ mod tests
         );
         assert!(document.write_derived(&root.join("unchanged.b")).is_err());
 
-        document.set_name("After the heist").expect("name");
-        document.set_money(i64::from(EDITED_MONEY)).expect("money");
+        document.set_name("After the heist").fixture("name");
+        document.set_money(i64::from(EDITED_MONEY)).fixture("money");
         let output = root.join("GTASAsf3.b");
-        let report = document.write_derived(&output).expect("write derived");
+        let report = document.write_derived(&output).fixture("write derived");
         assert_eq!(report.changes.len(), EXPECTED_EDIT_CHANGES);
         assert_eq!(
-            fs::read(&source).expect("source"),
+            fs::read(&source).fixture("source"),
             original,
             "the source save is never modified"
         );
-        let derived = inspect_save_file(&output).expect("inspect derived");
+        let derived = inspect_save_file(&output).fixture("inspect derived");
         assert!(derived.checksum_ok);
         assert_eq!(derived.save_name.as_deref(), Some("After the heist"));
         assert_eq!(derived.money, Some(i64::from(EDITED_MONEY)));
@@ -353,8 +353,8 @@ mod tests
         assert!(document.set_money(-1).is_err());
         assert!(document.set_money(SA_MONEY_MAX + 1).is_err());
         // The source can never be chosen as the output.
-        let mut same = open_save_document(&source).expect("reopen");
-        same.set_name("Other").expect("name");
+        let mut same = open_save_document(&source).fixture("reopen");
+        same.set_name("Other").fixture("name");
         assert!(same.write_derived(&source).is_err());
 
         // Editing refuses a save whose fixed block-1 framing is wrong, even if
@@ -363,10 +363,10 @@ mod tests
         broken[BLOCK_1_MARKER] = b'X';
         rewrite_checksum(&mut broken);
         let broken_path = root.join("broken.b");
-        fs::write(&broken_path, broken).expect("broken save");
+        fs::write(&broken_path, broken).fixture("broken save");
         let error = open_save_document(&broken_path).expect_err("bad framing");
         assert!(format!("{error}").contains("block 1 marker"), "{error}");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -377,11 +377,11 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         let path = root.join("GTASAsf2.b");
         let sample_save_value = sample_save(SAMPLE_MONEY, SAMPLE_MISSIONS);
-        fs::write(&path, sample_save_value).expect("write save");
-        let info = inspect_save_file(&path).expect("inspect");
+        fs::write(&path, sample_save_value).fixture("write save");
+        let info = inspect_save_file(&path).fixture("inspect");
         assert!(info.checksum_ok);
         assert_eq!(info.slot, Some(SAMPLE_SLOT));
         assert_eq!(info.version, 1);
@@ -389,6 +389,6 @@ mod tests
         assert_eq!(info.money, Some(i64::from(SAMPLE_MONEY)));
         assert_eq!(info.mission_count, Some(SAMPLE_MISSIONS));
         assert!(info.block_markers >= CANONICAL_BLOCK_COUNT);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

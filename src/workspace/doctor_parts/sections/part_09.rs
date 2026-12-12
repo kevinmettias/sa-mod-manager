@@ -8,7 +8,7 @@
             unix_now()
         ));
         let set = super::super::save_sets::save_sets_root(&root).join("main");
-        fs::create_dir_all(&set).expect("set dir");
+        fs::create_dir_all(&set).fixture("set dir");
         let missing = root.join("input-recording.json");
         fs::write(
             set.join("index.json"),
@@ -34,13 +34,13 @@
             })
             .to_string(),
         )
-        .expect("index");
+        .fixture("index");
         let mut findings = Vec::new();
         collect_save_set_findings(&root, &mut findings);
         let artifact = findings
             .iter()
             .find(|finding| finding.id == "saves.linked-artifact-missing")
-            .expect("artifact finding");
+            .fixture("artifact finding");
         assert!(artifact.evidence[0].contains("input-recording.json"));
         remove_fixture(&root);
     }

@@ -248,23 +248,23 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("probe")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("probe")).fixture("create fixture");
         fs::create_dir_all(state.join("library").join("probe").join("source"))
-            .expect("create fixture");
+            .fixture("create fixture");
         fs::create_dir_all(state.join("local-packages").join("probe"))
-            .expect("create fixture");
+            .fixture("create fixture");
         fs::write(
             state.join("local-packages").join("probe").join("manifest.json"),
             "{}",
         )
-        .expect("create fixture");
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        .fixture("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         let config = state.join("mods").join("probe").join("mod.json");
         fs::write(
             &config,
             r#"{"version":1,"id":"probe","package":"x","install_roots":[]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         fs::write(
             state.join("profiles").join("keep.json"),
             format!(
@@ -273,17 +273,17 @@ mod tests
                 config.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let removal = remove_mod(&root, "probe", LibraryRetention::Discard).expect("remove");
+        let removal = remove_mod(&root, "probe", LibraryRetention::Discard).fixture("remove");
         assert_eq!(removal.profiles, vec!["keep".to_string()]);
         assert!(!state.join("mods").join("probe").exists());
         assert!(!state.join("library").join("probe").exists());
         assert!(!state.join("local-packages").join("probe").exists());
         let profile = fs::read_to_string(state.join("profiles").join("keep.json"))
-            .expect("read profile");
+            .fixture("read profile");
         assert!(!profile.contains("probe"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -298,17 +298,17 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         let mut entries = Vec::new();
         for (slot, id) in ["a", "b", "c", "d"].into_iter().enumerate()
         {
             let config = state.join("mods").join(id).join("mod.json");
-            fs::create_dir_all(config.parent().expect("config dir")).expect("create fixture");
+            fs::create_dir_all(config.parent().fixture("config dir")).fixture("create fixture");
             fs::write(
                 &config,
                 format!(r#"{{"version":1,"id":"{id}","package":"x","install_roots":[]}}"#),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
@@ -320,19 +320,19 @@ mod tests
             state.join("profiles").join("keep.json"),
             serde_json::json!({"version": 1, "name": "keep", "mods": entries}).to_string(),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let separator = crate::workspace::Separator {
             id: "s1".to_string(),
             name: "Graphics".to_string(),
             position: SAMPLE_POSITION,
         };
-        crate::workspace::write_separators(&state, "keep", &[separator]).expect("write separators");
+        crate::workspace::write_separators(&state, "keep", &[separator]).fixture("write separators");
 
-        remove_mod(&root, "a", LibraryRetention::Discard).expect("remove");
+        remove_mod(&root, "a", LibraryRetention::Discard).fixture("remove");
 
         let separators = crate::workspace::read_separators(&state, "keep");
         let mut shown = read_profile_json(&state.join("profiles").join("keep.json"))
-            .expect("read profile")
+            .fixture("read profile")
             .mods;
         shown.sort_by(|left, right| {
             left.load_order
@@ -340,7 +340,7 @@ mod tests
                 .then_with(|| left.id.cmp(&right.id))
         });
         assert_eq!(shown[separators[0].position].id, "c", "Graphics stays above c");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -356,12 +356,12 @@ mod tests
         ));
         let state = state_directory(&root);
         let config = state.join("mods").join("probe").join("mod.json");
-        fs::create_dir_all(config.parent().expect("config dir")).expect("create fixture");
+        fs::create_dir_all(config.parent().fixture("config dir")).fixture("create fixture");
         fs::write(
             &config,
             r#"{"version":1,"id":"probe","package":"x","install_roots":[]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut records = BTreeMap::new();
         for id in ["probe", "other"]
         {
@@ -374,7 +374,7 @@ mod tests
                 },
             );
         }
-        crate::workspace::write_display_meta(&state, &records).expect("write display records");
+        crate::workspace::write_display_meta(&state, &records).fixture("write display records");
         let mut meta = BTreeMap::new();
         for id in ["probe", "other"]
         {
@@ -386,9 +386,9 @@ mod tests
                 },
             );
         }
-        crate::workspace::write_mod_meta(&state, &meta).expect("write mod notes");
+        crate::workspace::write_mod_meta(&state, &meta).fixture("write mod notes");
 
-        let removal = remove_mod(&root, "probe", LibraryRetention::Discard).expect("remove");
+        let removal = remove_mod(&root, "probe", LibraryRetention::Discard).fixture("remove");
 
         let records = crate::workspace::read_display_meta(&state);
         let meta = crate::workspace::read_mod_meta(&state);
@@ -404,6 +404,6 @@ mod tests
             });
         });
         assert!(kept_in_trash, "the removed records stay recoverable from the trash");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

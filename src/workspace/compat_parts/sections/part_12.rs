@@ -9,11 +9,11 @@
         ));
         let old_root = root.join("old");
         let new_root = root.join("new");
-        fs::create_dir_all(&old_root).expect("create fixture");
-        fs::create_dir_all(&new_root).expect("create fixture");
+        fs::create_dir_all(&old_root).fixture("create fixture");
+        fs::create_dir_all(&new_root).fixture("create fixture");
         let contents = "# shared copy\nformat=int16\n[general]\nshared=1\n";
-        fs::write(old_root.join("alsoft.ini"), contents).expect("write fixture");
-        fs::write(new_root.join("alsoft.ini"), contents).expect("write fixture");
+        fs::write(old_root.join("alsoft.ini"), contents).fixture("write fixture");
+        fs::write(new_root.join("alsoft.ini"), contents).fixture("write fixture");
         let root_json = || ModInstallRootJson {
             source: ".".to_string(),
             target: ".".to_string(),
@@ -50,7 +50,7 @@
         assert!(all_copies_are_identical(&differences));
 
         // One differing copy makes the target a real line-level conflict.
-        fs::write(new_root.join("alsoft.ini"), "# changed\nformat=float32\n").expect("write");
+        fs::write(new_root.join("alsoft.ini"), "# changed\nformat=float32\n").fixture("write");
         let changed = provider_differences(
             &mods,
             "alsoft.ini",
@@ -59,5 +59,5 @@
         );
         assert_eq!(changed[1].comparison, "text");
         assert!(!all_copies_are_identical(&changed));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

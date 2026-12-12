@@ -4,9 +4,9 @@
     {
         let SessionFixture { root, live: _live } = fixture();
         let state = state_directory(&root);
-        fs::create_dir_all(&state).expect("state dir");
+        fs::create_dir_all(&state).fixture("state dir");
         let path = state.join("save.lock");
-        fs::write(&path, "").expect("empty lock");
+        fs::write(&path, "").fixture("empty lock");
         let error = match SaveSessionLock::acquire(&root, "new")
         {
             Ok(_) => panic!("a fresh empty record has no owner and must fail closed"),
@@ -17,11 +17,11 @@
         fs::File::options()
             .write(true)
             .open(&path)
-            .expect("open lock")
+            .fixture("open lock")
             .set_modified(std::time::SystemTime::now() - Duration::from_secs(SAMPLE_MTIME_AGE_SECS))
-            .expect("age lock");
+            .fixture("age lock");
         let lock = SaveSessionLock::acquire(&root, "new")
-            .expect("an old empty lock is stale");
+            .fixture("an old empty lock is stale");
         drop(lock);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

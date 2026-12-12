@@ -4,11 +4,11 @@
     {
         let SnapshotFixture { root, saves: _saves, policy } = snapshot_fixture("profiles", 1);
         let other = snapshot_saves(&root, "other", &policy, "test")
-            .expect("snapshot")
-            .expect("a snapshot");
+            .fixture("snapshot")
+            .fixture("a snapshot");
         std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
-        snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
-        snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
+        snapshot_saves(&root, "p", &policy, "test").fixture("snapshot").fixture("a snapshot");
+        snapshot_saves(&root, "p", &policy, "test").fixture("snapshot").fixture("a snapshot");
 
         assert!(
             PathBuf::from(&other.directory).join("snapshot.json").is_file(),
@@ -19,5 +19,5 @@
             .filter(|snapshot| snapshot.profile == "p")
             .collect();
         assert_eq!(own.len(), 1, "profile `p` is still pruned to its retention");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

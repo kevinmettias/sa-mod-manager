@@ -8,6 +8,7 @@ static BATCH_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn batch_name() -> String
 {
+    // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
     let sequence = BATCH_COUNTER.fetch_add(1, Ordering::Relaxed);
     return format!("{}-{}-{sequence}", unix_now(), std::process::id());
 }

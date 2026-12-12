@@ -7,12 +7,12 @@
         // so an install whose folder is `ModLoader` leaked every base mod
         // folder into the environment, where ModLoader loaded them.
         let root = fixture();
-        fs::rename(root.join("modloader"), root.join("modloader-renaming")).expect("rename");
-        fs::rename(root.join("modloader-renaming"), root.join("ModLoader")).expect("rename");
-        fs::create_dir_all(root.join("ModLoader").join("stray")).expect("create base mod");
-        fs::write(root.join("ModLoader").join("stray").join("a.dff"), b"a").expect("write base mod");
+        fs::rename(root.join("modloader"), root.join("modloader-renaming")).fixture("rename");
+        fs::rename(root.join("modloader-renaming"), root.join("ModLoader")).fixture("rename");
+        fs::create_dir_all(root.join("ModLoader").join("stray")).fixture("create base mod");
+        fs::write(root.join("ModLoader").join("stray").join("a.dff"), b"a").fixture("write base mod");
 
-        build_environment(&root, "p").expect("build");
+        build_environment(&root, "p").fixture("build");
 
         let environment = environment_root(&root, "p");
         assert!(
@@ -23,5 +23,5 @@
             environment.join("ModLoader").join("modloader.ini").is_file(),
             "the ini directly under it is kept"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

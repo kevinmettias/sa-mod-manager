@@ -368,6 +368,7 @@ pub(crate) fn diff_profile_preset(
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use crate::prelude::{state_directory, unix_now};
     use std::fs;
@@ -386,11 +387,11 @@ mod tests
         for (index, id) in ["early", "late"].into_iter().enumerate()
         {
             let source = state.join("library").join(id).join("source");
-            fs::create_dir_all(source.join("payload")).expect("create fixture");
+            fs::create_dir_all(source.join("payload")).fixture("create fixture");
             fs::write(source.join("payload").join("a.ini"), format!("Owner={id}\n"))
-                .expect("write fixture");
+                .fixture("write fixture");
             let config = state.join("mods").join(id).join("mod.json");
-            fs::create_dir_all(config.parent().expect("config folder")).expect("create fixture");
+            fs::create_dir_all(config.parent().fixture("config folder")).fixture("create fixture");
             fs::write(
                 &config,
                 serde_json::json!({
@@ -403,7 +404,7 @@ mod tests
                 })
                 .to_string(),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
@@ -411,7 +412,7 @@ mod tests
                 "config": config.display().to_string()
             }));
         }
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             serde_json::json!({
@@ -422,7 +423,7 @@ mod tests
             })
             .to_string(),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         return root;
     }
 
@@ -440,7 +441,7 @@ mod tests
             target: "data/a.ini",
             overlay_mod: None,
         })
-        .expect("diff");
+        .fixture("diff");
         assert_eq!(difference.base_mod, "early");
         assert_eq!(difference.overlay_mod, "late");
 
@@ -452,9 +453,9 @@ mod tests
             selectors: &[],
             dry_run: true,
         })
-        .expect("mix from the losing provider");
+        .fixture("mix from the losing provider");
         assert_eq!(mix.base_mod, "early");
         assert_eq!(mix.operations, 1, "Owner differs between the two copies");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

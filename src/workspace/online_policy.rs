@@ -332,6 +332,7 @@ pub(crate) fn resolve_offline_arguments(
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use crate::prelude::{ProfileJson, create_baseline, unix_now};
     use std::env;
@@ -346,7 +347,7 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         let mut profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
@@ -355,30 +356,30 @@ mod tests
             "skip_files".to_string(),
             serde_json::json!(["keep.me"]),
         );
-        write_profile_json(&root, &profile).expect("write fixture");
+        write_profile_json(&root, &profile).fixture("write fixture");
 
         assert_eq!(
-            profile_online_policy(&root, "p").expect("read"),
+            profile_online_policy(&root, "p").fixture("read"),
             OnlinePolicy::Unspecified
         );
         set_profile_online_policy(&root, "p", OnlinePolicy::SinglePlayer)
-            .expect("set single-player");
+            .fixture("set single-player");
         assert_eq!(
-            profile_online_policy(&root, "p").expect("read"),
+            profile_online_policy(&root, "p").fixture("read"),
             OnlinePolicy::SinglePlayer
         );
-        set_profile_online_policy(&root, "p", OnlinePolicy::Unspecified).expect("clear");
+        set_profile_online_policy(&root, "p", OnlinePolicy::Unspecified).fixture("clear");
         assert_eq!(
-            profile_online_policy(&root, "p").expect("read"),
+            profile_online_policy(&root, "p").fixture("read"),
             OnlinePolicy::Unspecified
         );
         let reloaded =
-            read_profile_json(&state.join("profiles").join("p.json")).expect("read profile");
+            read_profile_json(&state.join("profiles").join("p.json")).fixture("read profile");
         assert!(
             reloaded.extra.contains_key("skip_files"),
             "setting the policy must not disturb other profile extras"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -390,19 +391,19 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             r#"{"version":1,"name":"p","mods":[{"id":"m","enabled":true,"load_order":0,"config":"x"}]}"#,
         )
-        .expect("write profile");
+        .fixture("write profile");
         let error = online_launch_gate(&root, "p", OnlinePolicy::Online)
             .expect_err("mods online require acknowledgement");
         assert!(format!("{error}").contains("acknowledge"));
-        set_profile_online_risk_acknowledged(&root, "p", ProfileModActivation::Enabled).expect("acknowledge");
+        set_profile_online_risk_acknowledged(&root, "p", ProfileModActivation::Enabled).fixture("acknowledge");
         assert!(
             online_launch_gate(&root, "p", OnlinePolicy::Online)
-                .expect("acknowledged")
+                .fixture("acknowledged")
                 .is_empty()
         );
         // A profile with no enabled mods is still not verified-clean until a
@@ -412,27 +413,27 @@ mod tests
             state.join("profiles").join("q.json"),
             r#"{"version":1,"name":"q","mods":[]}"#,
         )
-        .expect("write clean profile");
+        .fixture("write clean profile");
         let error = online_launch_gate(&root, "q", OnlinePolicy::Online)
             .expect_err("no baseline means no verified-clean claim");
         assert!(format!("{error}").contains("unknown"));
-        fs::create_dir_all(root.join("data")).expect("create game data");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
-        fs::write(root.join("data").join("handling.cfg"), b"vanilla").expect("write data");
-        create_baseline(&root).expect("create baseline");
+        fs::create_dir_all(root.join("data")).fixture("create game data");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
+        fs::write(root.join("data").join("handling.cfg"), b"vanilla").fixture("write data");
+        create_baseline(&root).fixture("create baseline");
         assert_eq!(
             profile_online_readiness(&root, "q", OnlinePolicy::Online),
             OnlineReadiness::VerifiedClean
         );
         assert!(online_launch_gate(&root, "q", OnlinePolicy::Online)
-            .expect("verified-clean online")
+            .fixture("verified-clean online")
             .is_empty());
         // Any drift invalidates the verified-clean claim.
-        fs::write(root.join("data").join("handling.cfg"), b"modded").expect("modify data");
+        fs::write(root.join("data").join("handling.cfg"), b"modded").fixture("modify data");
         let error = online_launch_gate(&root, "q", OnlinePolicy::Online)
             .expect_err("drift invalidates verified-clean");
         assert!(format!("{error}").contains("unknown"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -451,7 +452,7 @@ mod tests
     {
         let arguments =
             resolve_offline_arguments("p", GameAdapterId::GtaV, OnlineServices::Present, &["-scofflineonly"])
-                .expect("verified offline arguments");
+                .fixture("verified offline arguments");
         assert_eq!(arguments, vec!["-scofflineonly".to_string()]);
     }
 
@@ -459,7 +460,7 @@ mod tests
     fn games_without_online_services_need_no_arguments()
     {
         let arguments =
-            resolve_offline_arguments("p", GameAdapterId::GtaSa, OnlineServices::Absent, &[]).expect("allowed");
+            resolve_offline_arguments("p", GameAdapterId::GtaSa, OnlineServices::Absent, &[]).fixture("allowed");
         assert!(arguments.is_empty());
     }
 }

@@ -263,6 +263,7 @@ pub(crate) fn import_save_revision(
         static NEXT_STAGING: std::sync::atomic::AtomicU64 =
             std::sync::atomic::AtomicU64::new(0);
         let sequence =
+            // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
             NEXT_STAGING.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let staging = state_directory(request.game_root)
             .join("import-staging")

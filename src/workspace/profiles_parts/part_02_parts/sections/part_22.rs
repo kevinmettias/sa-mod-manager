@@ -7,9 +7,9 @@
         // typed on the command line must reach the root it names, and a
         // source no root has must be refused rather than reported as set.
         let root = test_root("profile_root_override_key");
-        ensure_state(&root).expect("create state");
+        ensure_state(&root).fixture("create state");
         let config = state_directory(&root).join("mods").join("m").join("mod.json");
-        fs::create_dir_all(config.parent().expect("parent")).expect("create fixture");
+        fs::create_dir_all(config.parent().fixture("parent")).fixture("create fixture");
         let text = serde_json::json!({
             "version": 1,
             "id": "m",
@@ -20,7 +20,7 @@
                 {"source": "Data/Maps", "target": "data/maps", "kind": "game", "enabled": true}
             ]
         });
-        fs::write(&config, text.to_string()).expect("write fixture");
+        fs::write(&config, text.to_string()).fixture("write fixture");
         let profile = ProfileJson {
             name: "default".to_string(),
             mods: vec![ProfileModEntry {
@@ -32,7 +32,7 @@
             }],
             ..Default::default()
         };
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
 
         for source in ["cleo", r"Data\Maps"]
         {
@@ -42,11 +42,11 @@
                 source,
             };
             set_profile_root_override(&root, selector, ProfileRootEnabledState::from_bool(false))
-                .expect("disable the root");
+                .fixture("disable the root");
         }
-        let entry = load_profile_for_edit(&root, "default").expect("read profile").mods[0].clone();
+        let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods[0].clone();
         let roots = crate::planning::effective_install_roots(
-            &read_mod_config_json(&config).expect("read config").install_roots,
+            &read_mod_config_json(&config).fixture("read config").install_roots,
             &entry.root_overrides,
         );
         assert!(roots.is_empty(), "both roots are disabled: {:?}", roots.iter().map(|root| &root.source).collect::<Vec<_>>());

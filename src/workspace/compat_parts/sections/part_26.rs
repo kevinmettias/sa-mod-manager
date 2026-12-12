@@ -9,7 +9,7 @@
         ));
         let state = state_directory(&root);
         let profiles = state.join("profiles");
-        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::create_dir_all(&profiles).fixture("create fixture");
         let write_profile = |ids: &[&str]| {
             let mods: Vec<serde_json::Value> = ids
                 .iter()
@@ -29,14 +29,14 @@
             });
             fs::write(
                 profiles.join("p.json"),
-                serde_json::to_string(&profile).expect("serialize"),
+                serde_json::to_string(&profile).fixture("serialize"),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
         };
         let rule = |ids: &[&str]| -> bool {
             write_profile(ids);
             check_profile_compat(&root, "p")
-                .expect("check")
+                .fixture("check")
                 .iter()
                 .any(|finding| finding.rule == "proper-fixes-standard-and-rosa-variant")
         };
@@ -50,5 +50,5 @@
             !rule(&["proper_fixes_for_rosa_evolved"]),
             "the RoSA variant alone must not satisfy the `=proper_fixes` token"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

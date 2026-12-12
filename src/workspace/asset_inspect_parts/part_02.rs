@@ -48,9 +48,9 @@ pub(crate) fn replace_img_entry(
     let sectors = payload_bytes
         .len()
         .div_ceil(SECTOR_BYTES as usize);
-    let sectors = u16::try_from(sectors).map_err(|_| {
+    let sectors = u16::try_from(sectors).map_err(|err| {
         AppError::Usage(format!(
-            "IMG replacement payload is {sectors} sectors, above the 65535-sector entry limit"
+            "IMG replacement payload is {sectors} sectors, above the 65535-sector entry limit: {err}"
         ))
     })?;
     let payload_sha256 = sha256_bytes(&payload_bytes);
@@ -88,9 +88,9 @@ pub(crate) fn replace_img_entry(
             {
                 entry.sectors()
             };
-            let offset = u32::try_from(cursor).map_err(|_| {
+            let offset = u32::try_from(cursor).map_err(|err| {
                 AppError::Usage(
-                    "derived IMG would exceed the 32-bit sector address space".to_string(),
+                    format!("derived IMG would exceed the 32-bit sector address space: {err}"),
                 )
             })?;
             cursor = cursor.checked_add(entry_sectors).ok_or_else(|| {
@@ -115,9 +115,9 @@ pub(crate) fn replace_img_entry(
         }
         if !replaced
         {
-            let offset = u32::try_from(cursor).map_err(|_| {
+            let offset = u32::try_from(cursor).map_err(|err| {
                 AppError::Usage(
-                    "derived IMG would exceed the 32-bit sector address space".to_string(),
+                    format!("derived IMG would exceed the 32-bit sector address space: {err}"),
                 )
             })?;
             cursor
@@ -137,8 +137,8 @@ pub(crate) fn replace_img_entry(
                     .to_string(),
             ));
         }
-        let count_u32 = u32::try_from(count).map_err(|_| {
-            AppError::Usage("derived IMG entry count exceeds 32 bits".to_string())
+        let count_u32 = u32::try_from(count).map_err(|err| {
+            AppError::Usage(format!("derived IMG entry count exceeds 32 bits: {err}"))
         })?;
         writer.write_all(VER2_MAGIC)?;
         writer.write_all(&count_u32.to_le_bytes())?;
@@ -303,9 +303,9 @@ pub(crate) fn remove_img_entry(
         let mut cursor = data_start_sectors;
         for entry in &remaining
         {
-            let offset = u32::try_from(cursor).map_err(|_| {
+            let offset = u32::try_from(cursor).map_err(|err| {
                 AppError::Usage(
-                    "derived IMG would exceed the 32-bit sector address space".to_string(),
+                    format!("derived IMG would exceed the 32-bit sector address space: {err}"),
                 )
             })?;
             cursor = cursor
@@ -317,7 +317,7 @@ pub(crate) fn remove_img_entry(
         }
         writer.write_all(VER2_MAGIC)?;
         let count = u32::try_from(count)
-            .map_err(|_| AppError::Usage("derived IMG entry count exceeds 32 bits".to_string()))?;
+            .map_err(|err| AppError::Usage(format!("derived IMG entry count exceeds 32 bits: {err}")))?;
         writer.write_all(&count.to_le_bytes())?;
         writer.write_all(&directory)?;
         let data_start = data_start_sectors * SECTOR_BYTES;

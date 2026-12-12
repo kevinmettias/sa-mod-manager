@@ -13,8 +13,8 @@
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let mut mods = Vec::new();
         for (id, requires, conflicts) in [
             ("proper_fixes_for_rosa_evolved", r#"["rosa_evolved"]"#, r#"["proper_fixes"]"#),
@@ -23,14 +23,14 @@
         ]
         {
             let config = state.join("mods").join(id).join("mod.json");
-            fs::create_dir_all(config.parent().expect("parent")).expect("create fixture");
+            fs::create_dir_all(config.parent().fixture("parent")).fixture("create fixture");
             fs::write(
                 &config,
                 format!(
                     r#"{{"version":1,"id":"{id}","package":"x","install_roots":[],"requires":{requires},"conflicts":{conflicts}}}"#
                 ),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
             mods.push(format!(
                 r#"{{"id":"{id}","enabled":true,"load_order":100,"config":"{}"}}"#,
                 config.display().to_string().replace('\\', "\\\\")
@@ -40,9 +40,9 @@
             state.join("profiles").join("s.json"),
             format!(r#"{{"version":1,"name":"s","mods":[{}]}}"#, mods.join(",")),
         )
-        .expect("write profile");
+        .fixture("write profile");
 
-        let report = preflight_profile(&root, "s", ForceMode::Unforced).expect("preflight runs");
+        let report = preflight_profile(&root, "s", ForceMode::Unforced).fixture("preflight runs");
         assert!(
             report
                 .blockers
@@ -61,5 +61,5 @@
             "`=b` is satisfied by the enabled mod b: {:?}",
             report.blockers
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -16,11 +16,11 @@
             ("upd", "update.rpf", b"rpf".as_slice()),
         ]
         {
-            fs::create_dir_all(source_root.join(dir)).expect("create fixture");
-            fs::write(source_root.join(dir).join(name), bytes).expect("write fixture");
+            fs::create_dir_all(source_root.join(dir)).fixture("create fixture");
+            fs::write(source_root.join(dir).join(name), bytes).fixture("write fixture");
         }
         let config_dir = state.join("mods").join("v");
-        fs::create_dir_all(&config_dir).expect("create fixture");
+        fs::create_dir_all(&config_dir).fixture("create fixture");
         let config_path = config_dir.join("mod.json");
         fs::write(
             &config_path,
@@ -29,8 +29,8 @@
                 source_root.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        .fixture("write fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             format!(
@@ -38,9 +38,9 @@
                 config_path.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let warnings = collect_gta_v_warnings(&root, "p").expect("warnings");
+        let warnings = collect_gta_v_warnings(&root, "p").fixture("warnings");
         assert!(warnings.iter().any(|line| line.contains("ASI loader")));
         assert!(warnings.iter().any(|line| line.contains("ScriptHookV.dll")));
         assert!(warnings
@@ -48,5 +48,5 @@
             .any(|line| line.contains("ScriptHookVDotNet")));
         assert!(warnings.iter().any(|line| line.contains("update.rpf")));
         assert!(warnings.iter().any(|line| line.contains("commandline.txt")));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

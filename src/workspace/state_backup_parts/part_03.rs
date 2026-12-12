@@ -115,6 +115,7 @@ fn snapshot_id() -> String
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_nanos())
         .unwrap_or(0);
+    // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
     let sequence = SNAPSHOT_COUNTER.fetch_add(1, Ordering::Relaxed);
     return format!("{:020}-{}-{sequence:03}", nanos, std::process::id());
 }
@@ -145,6 +146,7 @@ impl RestoreGuard
 {
     fn new() -> Self
     {
+        // atomic-ordering: allow: the flag only suppresses an advisory automatic snapshot; a stale read costs one skipped snapshot, never data
         RESTORING.store(true, Ordering::Relaxed);
         return Self;
     }
@@ -154,6 +156,7 @@ impl Drop for RestoreGuard
 {
     fn drop(&mut self)
     {
+        // atomic-ordering: allow: the flag only suppresses an advisory automatic snapshot; a stale read costs one skipped snapshot, never data
         RESTORING.store(false, Ordering::Relaxed);
     }
 }
@@ -240,18 +243,18 @@ mod tests
             snapshot_id()
         ));
         fs::create_dir_all(root.join(".sa-mod-manager").join("profiles"))
-            .expect("create state");
+            .fixture("create state");
         fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"one")
-            .expect("write profile");
+            .fixture("write profile");
         fs::write(root.join(".sa-mod-manager").join("active-profile"), b"p\n")
-            .expect("write active profile");
+            .fixture("write active profile");
         fs::create_dir_all(root.join(".sa-mod-manager").join("library").join("huge"))
-            .expect("create library");
+            .fixture("create library");
         fs::write(
             root.join(".sa-mod-manager").join("library").join("huge").join("blob"),
             vec![SAMPLE_FILLER; SAMPLE_FILE_BYTES],
         )
-        .expect("write library blob");
+        .fixture("write library blob");
         return root;
     }
 
@@ -265,28 +268,28 @@ mod tests
             "test",
             "manual",
         )
-        .expect("create");
+        .fixture("create");
         assert!(backup.files >= SAMPLE_MIN_FILES);
         assert!(!fs::read_to_string(
             snapshot_directory(StateBackupTarget::Game(&root), &backup.id)
                 .join("manifest.json")
         )
-        .expect("read manifest")
+        .fixture("read manifest")
         .contains("library"));
         fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"two")
-            .expect("mutate");
+            .fixture("mutate");
         fs::write(root.join(".sa-mod-manager").join("profiles").join("new.json"), b"new")
-            .expect("add");
+            .fixture("add");
         let report = restore_state_backup(StateBackupTarget::Game(&root), &backup.id)
-            .expect("restore");
+            .fixture("restore");
         assert_eq!(report.restored, backup.files);
         assert_eq!(
             fs::read(root.join(".sa-mod-manager").join("profiles").join("p.json"))
-                .expect("read restored"),
+                .fixture("read restored"),
             b"one"
         );
         assert!(!root.join(".sa-mod-manager").join("profiles").join("new.json").exists());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -298,19 +301,19 @@ mod tests
         test_backup_root();
         let root = fixture("locks");
         let lock = root.join(".sa-mod-manager").join("install.lock");
-        fs::write(&lock, b"txid=tx\n").expect("write lock");
+        fs::write(&lock, b"txid=tx\n").fixture("write lock");
         let backup = create_state_backup(StateBackupTarget::Game(&root), "test", "manual")
-            .expect("create");
+            .fixture("create");
         assert!(!fs::read_to_string(
             snapshot_directory(StateBackupTarget::Game(&root), &backup.id).join("manifest.json")
         )
-        .expect("read manifest")
+        .fixture("read manifest")
         .contains("install.lock"));
 
-        fs::remove_file(&lock).expect("the install finishes and releases its lock");
-        restore_state_backup(StateBackupTarget::Game(&root), &backup.id).expect("restore");
+        fs::remove_file(&lock).fixture("the install finishes and releases its lock");
+        restore_state_backup(StateBackupTarget::Game(&root), &backup.id).fixture("restore");
         assert!(!lock.exists(), "a restore does not bring a lock back");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -323,20 +326,20 @@ mod tests
             "test",
             "manual",
         )
-        .expect("create");
+        .fixture("create");
         let snapshot_directory_value = snapshot_directory(
             StateBackupTarget::Game(&root),
             &backup.id,
         );
         let manifest = read_manifest(&snapshot_directory_value)
-        .expect("read");
+        .fixture("read");
         let object = object_store(StateBackupTarget::Game(&root))
             .object_path(&manifest.files[0].sha256);
-        fs::write(&object, b"damaged").expect("damage object");
+        fs::write(&object, b"damaged").fixture("damage object");
         let verify = verify_state_backup(StateBackupTarget::Game(&root), &backup.id)
-            .expect("verify");
+            .fixture("verify");
         assert!(!verify.ok);
         assert!(!verify.corrupt.is_empty());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

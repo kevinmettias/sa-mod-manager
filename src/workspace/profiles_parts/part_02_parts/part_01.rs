@@ -69,6 +69,7 @@ pub(crate) fn delete_profile(game_root: &Path, name: &str) -> Result<(), AppErro
 #[cfg(test)]
 mod tests
 {
+    use super::*;
     use crate::prelude::FixtureValue;
     include!("sections/part_01.rs");
     include!("sections/part_02.rs");

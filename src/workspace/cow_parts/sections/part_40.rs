@@ -7,15 +7,15 @@
         // replaced it, but the manifest kept the base entry beside the
         // overlay, so every verify reported the file as changed.
         let root = fixture();
-        fs::write(root.join("data").join("Mod.dat"), b"vanilla").expect("write base");
+        fs::write(root.join("data").join("Mod.dat"), b"vanilla").fixture("write base");
 
-        build_environment(&root, "p").expect("build");
-        let report = verify_environment(&root, "p").expect("verify");
+        build_environment(&root, "p").fixture("build");
+        let report = verify_environment(&root, "p").fixture("verify");
 
         assert!(report.changed.is_empty(), "changed: {:?}", report.changed);
         assert!(report.unexpected.is_empty(), "unexpected: {:?}", report.unexpected);
         assert!(report.ok, "{report:?}");
-        let manifest = read_manifest(&root, "p").expect("read").expect("manifest");
+        let manifest = read_manifest(&root, "p").fixture("read").fixture("manifest");
         assert!(
             manifest
                 .base
@@ -23,5 +23,5 @@
                 .all(|entry| !entry.path.eq_ignore_ascii_case("data/mod.dat")),
             "the overlay owns the path"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

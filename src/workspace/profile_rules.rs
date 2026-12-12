@@ -179,6 +179,7 @@ pub(crate) fn update_profile_order_rules(
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use crate::planning::solve_load_order;
     use crate::prelude::{ProfileJson, unix_now};
@@ -228,7 +229,7 @@ mod tests
             name: "loot".to_string(),
             ..Default::default()
         };
-        write_profile_json(&root, &profile).expect("write fixture profile");
+        write_profile_json(&root, &profile).fixture("write fixture profile");
         let constraint = LoadOrderConstraint {
             id: "loot:after:a:b:a->b".to_string(),
             before: "a".to_string(),
@@ -239,9 +240,9 @@ mod tests
         };
         let constraints = vec![constraint.clone(), constraint];
         let added =
-            persist_loot_rules(&root, "loot", &constraints, "masterlist.yaml").expect("persist");
+            persist_loot_rules(&root, "loot", &constraints, "masterlist.yaml").fixture("persist");
         assert_eq!(added, 1, "the duplicate edge is stored once");
-        let stored = load_profile_for_edit(&root, "loot").expect("read profile");
+        let stored = load_profile_for_edit(&root, "loot").fixture("read profile");
         assert_eq!(stored.load_order_rules.len(), 1);
         assert_eq!(
             stored.load_order_rules[0].source.as_deref(),
@@ -259,9 +260,9 @@ mod tests
             evidence: "masterlist.yaml".to_string(),
             source: "loot".to_string(),
         }];
-        let again = persist_loot_rules(&root, "loot", &repeat, "x").expect("persist again");
+        let again = persist_loot_rules(&root, "loot", &repeat, "x").fixture("persist again");
         assert_eq!(again, 0, "a stored pair is not added twice");
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]

@@ -10,12 +10,12 @@
             label: "saves",
             path: &live,
         }];
-        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
-        set_profile_save_set(&root, "p", Some("main")).expect("bind");
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
+        set_profile_save_set(&root, "p", Some("main")).fixture("bind");
         let (name, created) =
-            ensure_environment_vault(&root, "p", &roots).expect("bound");
+            ensure_environment_vault(&root, "p", &roots).fixture("bound");
         assert_eq!(name, "main");
         assert!(!created);
         assert!(!save_set_exists(&root, &default_vault_name("p")));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

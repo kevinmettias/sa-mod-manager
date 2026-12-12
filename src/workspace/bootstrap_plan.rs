@@ -249,6 +249,7 @@ fn is_game_executable(file: &Path) -> bool
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
 
     /// Fixture values: the bootstrap plan under judgment is what these name.
@@ -269,14 +270,14 @@ mod tests
             unix_now()
         ));
         let source = root.join("source");
-        fs::create_dir_all(&source).expect("create fixture");
-        fs::write(source.join("d3d9.dll"), b"proxy").expect("write fixture");
-        fs::write(source.join("script.cs"), b"script").expect("write fixture");
-        fs::write(source.join("gta_sa.exe"), b"modified").expect("write fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
-        fs::write(root.join("d3d9.dll"), b"proxy").expect("write fixture");
+        fs::create_dir_all(&source).fixture("create fixture");
+        fs::write(source.join("d3d9.dll"), b"proxy").fixture("write fixture");
+        fs::write(source.join("script.cs"), b"script").fixture("write fixture");
+        fs::write(source.join("gta_sa.exe"), b"modified").fixture("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        fs::write(root.join("d3d9.dll"), b"proxy").fixture("write fixture");
         let state = crate::prelude::state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("m")).fixture("create fixture");
         let config_path = state.join("mods").join("m").join("mod.json");
         fs::write(
             &config_path,
@@ -285,7 +286,7 @@ mod tests
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
@@ -297,9 +298,9 @@ mod tests
             config: config_path,
             root_overrides: BTreeMap::new(),
         });
-        crate::prelude::write_profile_json(&root, &profile).expect("write profile");
+        crate::prelude::write_profile_json(&root, &profile).fixture("write profile");
 
-        let plan = collect_bootstrap_plan(&root, "p").expect("plan");
+        let plan = collect_bootstrap_plan(&root, "p").fixture("plan");
         assert_eq!(
             plan.files.len(),
             SAMPLE_FILE_COUNT,
@@ -309,19 +310,19 @@ mod tests
             .files
             .iter()
             .find(|file| file.destination == "d3d9.dll")
-            .expect("d3d9");
+            .fixture("d3d9");
         assert!(installed.exists && installed.identical);
         let script = plan
             .files
             .iter()
             .find(|file| file.destination == "script.cs")
-            .expect("script");
+            .fixture("script");
         assert!(!script.exists);
         let executable = plan
             .files
             .iter()
             .find(|file| file.destination == "gta_sa.exe")
-            .expect("executable");
+            .fixture("executable");
         assert!(
             !executable.installable,
             "bootstrap-install never replaces the game executable"
@@ -358,12 +359,12 @@ mod tests
             unix_now()
         ));
         let source = root.join("source");
-        fs::create_dir_all(source.join("-Main")).expect("create fixture");
-        fs::write(source.join("-Main").join("d3d9.dll"), b"proxy").expect("write fixture");
-        fs::write(source.join("-Main").join("enbseries.ini"), b"enable=1").expect("write fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(source.join("-Main")).fixture("create fixture");
+        fs::write(source.join("-Main").join("d3d9.dll"), b"proxy").fixture("write fixture");
+        fs::write(source.join("-Main").join("enbseries.ini"), b"enable=1").fixture("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let state = crate::prelude::state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("m")).fixture("create fixture");
         let config_path = state.join("mods").join("m").join("mod.json");
         fs::write(
             &config_path,
@@ -372,7 +373,7 @@ mod tests
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
@@ -384,9 +385,9 @@ mod tests
             config: config_path,
             root_overrides: BTreeMap::new(),
         });
-        crate::prelude::write_profile_json(&root, &profile).expect("write profile");
+        crate::prelude::write_profile_json(&root, &profile).fixture("write profile");
 
-        let plan = collect_bootstrap_plan(&root, "p").expect("plan");
+        let plan = collect_bootstrap_plan(&root, "p").fixture("plan");
         assert_eq!(plan.files.len(), 1, "only the proxy DLL is runtime content");
         assert_eq!(
             plan.files[0].destination, "d3d9.dll",

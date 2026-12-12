@@ -41,7 +41,7 @@ mod tests
             skipped: vec!["beta: no source".to_string()],
             notes: Vec::new(),
         };
-        write_update_plan(&root, &plan).expect("write plan");
+        write_update_plan(&root, &plan).fixture("write plan");
         return root;
     }
 
@@ -51,14 +51,14 @@ mod tests
             .join("update")
             .join("batches")
             .join(format!("{batch_id}.json"));
-        fs::create_dir_all(path.parent().expect("batch dir")).expect("batches");
+        fs::create_dir_all(path.parent().fixture("batch dir")).fixture("batches");
         fs::write(
             &path,
             format!(
                 r#"{{"version":1,"batch_id":"{batch_id}","plan_id":"plan-1","created_unix":1,"profile":"p","items":[{{"mod_id":"alpha","from_version":"1","to_version":"2","captured_key":"version-key","status":"applied"}}],"status":"applied","notes":[]}}"#
             ),
         )
-        .expect("batch");
+        .fixture("batch");
     }
 
     #[test]
@@ -66,32 +66,32 @@ mod tests
     {
         let root = fixture();
         write_batch_fixture(&root, "batch-1");
-        let report = propose_rollback_operation(&root, "batch-1").expect("propose");
+        let report = propose_rollback_operation(&root, "batch-1").fixture("propose");
         assert_eq!(report.operation.state, OperationState::PendingAuthorization);
         assert_eq!(report.operation.subject.target, "update-batch");
-        let proposal = report.operation.proposal.as_ref().expect("proposal");
+        let proposal = report.operation.proposal.as_ref().fixture("proposal");
         assert_eq!(proposal.items.len(), 1);
         assert_eq!(proposal.items[0].source_kind, "rollback");
         let digest = proposal.authorization_digest.clone();
         let error = require_authorized_update(&root, &report.operation.id, "batch-1")
             .expect_err("an update permission does not authorize a rollback");
         assert!(format!("{error}").contains("update-batch"), "{error}");
-        authorize_operation(&root, &report.operation.id, &digest).expect("authorize");
+        authorize_operation(&root, &report.operation.id, &digest).fixture("authorize");
         require_authorized_rollback(&root, &report.operation.id, "batch-1")
-            .expect("authorized rollback");
+            .fixture("authorized rollback");
         // A batch changed after authorization invalidates the permission.
         write_batch_fixture(&root, "batch-1");
         let path = state_directory(&root)
             .join("update")
             .join("batches")
             .join("batch-1.json");
-        let text = fs::read_to_string(&path).expect("batch");
+        let text = fs::read_to_string(&path).fixture("batch");
         let tampered = text.replace("\"applied\"", "\"failed\"");
-        fs::write(&path, tampered).expect("tamper");
+        fs::write(&path, tampered).fixture("tamper");
         let error = require_authorized_rollback(&root, &report.operation.id, "batch-1")
             .expect_err("changed batch");
         assert!(format!("{error}").contains("no longer matches"), "{error}");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -99,35 +99,35 @@ mod tests
     {
         let root = fixture();
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("game");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("exe");
+        fs::create_dir_all(&game_root).fixture("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
         let package = root.join("package");
-        fs::create_dir_all(package.join("modloader").join("demo")).expect("package");
+        fs::create_dir_all(package.join("modloader").join("demo")).fixture("package");
         fs::write(
             package.join("modloader").join("demo").join("demo.txd"),
             b"texture",
         )
-        .expect("payload");
+        .fixture("payload");
         let report =
             propose_deploy_operation(&game_root, &package, OptionSelection::DeclaredOnly)
-                .expect("propose");
+                .fixture("propose");
         assert_eq!(report.operation.subject.target, "deployment-package");
         let digest = report
             .operation
             .proposal
             .as_ref()
-            .expect("proposal")
+            .fixture("proposal")
             .authorization_digest
             .clone();
         authorize_operation(&game_root, &report.operation.id, &digest)
-            .expect("authorize");
+            .fixture("authorize");
         require_authorized_deploy(
             &game_root,
             &report.operation.id,
             &package,
             OptionSelection::DeclaredOnly,
         )
-        .expect("authorized deploy");
+        .fixture("authorized deploy");
         let error = require_authorized_deploy(
             &game_root,
             &report.operation.id,
@@ -136,7 +136,7 @@ mod tests
         )
         .expect_err("option selection changed");
         assert!(format!("{error}").contains("different package"), "{error}");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -148,13 +148,13 @@ mod tests
         // line-matching patch as matching nothing.
         let root = fixture();
         let game_root = root.join("game");
-        fs::create_dir_all(game_root.join("data")).expect("game");
-        fs::write(game_root.join("data").join("test.cfg"), "a=1\r\nb=2\r\nc=3\r\n").expect("config");
+        fs::create_dir_all(game_root.join("data")).fixture("game");
+        fs::write(game_root.join("data").join("test.cfg"), "a=1\r\nb=2\r\nc=3\r\n").fixture("config");
         let profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
         };
-        write_profile_json(&game_root, &profile).expect("profile");
+        write_profile_json(&game_root, &profile).fixture("profile");
         let operations = vec![serde_json::json!({
             "op": "replace-line",
             "match": "b=2",
@@ -162,14 +162,14 @@ mod tests
         })];
 
         let report = propose_patch_operation(&game_root, "p", "data/test.cfg", operations)
-            .expect("propose patch");
+            .fixture("propose patch");
 
         let preview = report
             .operation
             .phases
             .iter()
             .find(|phase| phase.kind == OperationPhaseKind::Preview)
-            .expect("preview phase");
+            .fixture("preview phase");
         assert!(
             preview.evidence.iter().any(|line| line == "1 patch(es) would apply; 0 would not match"),
             "{:?}",
@@ -180,7 +180,7 @@ mod tests
             "{:?}",
             preview.evidence
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -188,13 +188,13 @@ mod tests
     {
         let root = fixture();
         let game_root = root.join("game");
-        fs::create_dir_all(game_root.join("data")).expect("game");
-        fs::write(game_root.join("data").join("test.cfg"), "a=1\n").expect("config");
+        fs::create_dir_all(game_root.join("data")).fixture("game");
+        fs::write(game_root.join("data").join("test.cfg"), "a=1\n").fixture("config");
         let profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
         };
-        write_profile_json(&game_root, &profile).expect("profile");
+        write_profile_json(&game_root, &profile).fixture("profile");
         let operations = vec![serde_json::json!({
             "op": "append-line",
             "line": "b=2"
@@ -205,12 +205,12 @@ mod tests
             "data/test.cfg",
             operations.clone(),
         )
-        .expect("propose patch");
+        .fixture("propose patch");
         let digest = report
             .operation
             .proposal
             .as_ref()
-            .expect("proposal")
+            .fixture("proposal")
             .authorization_digest
             .clone();
         assert!(
@@ -221,26 +221,26 @@ mod tests
                 .any(|phase| phase.kind == OperationPhaseKind::Authorization)
         );
         authorize_operation(&game_root, &report.operation.id, &digest)
-            .expect("authorize");
+            .fixture("authorize");
         let authorized = require_authorized_patch(&game_root, &report.operation.id)
-            .expect("authorized patch");
+            .fixture("authorized patch");
         assert_eq!(authorized.state, OperationState::Authorized);
-        begin_operation_execution(&game_root, &report.operation.id).expect("begin");
+        begin_operation_execution(&game_root, &report.operation.id).fixture("begin");
         let applied =
-            apply_patch_operation(&game_root, &report.operation.id).expect("apply");
+            apply_patch_operation(&game_root, &report.operation.id).fixture("apply");
         assert_eq!(applied, 1);
         let stored = read_profile_json(
             &state_directory(&game_root)
                 .join("profiles")
                 .join("p.json"),
         )
-        .expect("profile");
-        let patches = parse_profile_patches(&stored.extra).expect("patches");
+        .fixture("profile");
+        let patches = parse_profile_patches(&stored.extra).fixture("patches");
         assert_eq!(
             patches.get("data/test.cfg").map(Vec::len),
             Some(1)
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -248,25 +248,25 @@ mod tests
     {
         let root = fixture();
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("game");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("exe");
+        fs::create_dir_all(&game_root).fixture("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
         let package = root.join("package");
-        fs::create_dir_all(package.join("modloader").join("demo")).expect("package");
+        fs::create_dir_all(package.join("modloader").join("demo")).fixture("package");
         fs::write(
             package.join("modloader").join("demo").join("demo.txd"),
             b"texture",
         )
-        .expect("payload");
+        .fixture("payload");
         let report = propose_import_operation(
             &game_root,
             &package,
             Some("demo"),
             OptionSelection::DeclaredOnly,
         )
-        .expect("propose import");
+        .fixture("propose import");
         assert_eq!(report.operation.kind, "propose-import");
         assert_eq!(report.operation.subject.target, "import-package");
-        let proposal = report.operation.proposal.as_ref().expect("proposal");
+        let proposal = report.operation.proposal.as_ref().fixture("proposal");
         assert_eq!(proposal.items[0].mod_id, "demo");
         let digest = proposal.authorization_digest.clone();
         let error = require_authorized_import(AuthorizedImportQuery {
@@ -279,7 +279,7 @@ mod tests
         .expect_err("different id is not authorized");
         assert!(format!("{error}").contains("different package"), "{error}");
         authorize_operation(&game_root, &report.operation.id, &digest)
-            .expect("authorize");
+            .fixture("authorize");
         let (operation, preview) = require_authorized_import(AuthorizedImportQuery {
             game_root: &game_root,
             operation_id: &report.operation.id,
@@ -287,7 +287,7 @@ mod tests
             as_id: Some("demo"),
             include_all_options: false,
         })
-        .expect("authorized import");
+        .fixture("authorized import");
         assert_eq!(operation.state, OperationState::Authorized);
         assert_eq!(preview.package_id, "demo");
         assert!(preview.plan_digest.starts_with("sha256:"));
@@ -297,7 +297,7 @@ mod tests
             package.join("modloader").join("demo").join("new.txt"),
             b"changed",
         )
-        .expect("change package");
+        .fixture("change package");
         let error = require_authorized_import(AuthorizedImportQuery {
             game_root: &game_root,
             operation_id: &report.operation.id,
@@ -311,14 +311,14 @@ mod tests
                 || format!("{error}").contains("changed after"),
             "{error}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
     fn proposes_authorizes_and_refuses_a_changed_plan()
     {
         let root = fixture();
-        let report = propose_update_operation(&root, "plan-1").expect("propose");
+        let report = propose_update_operation(&root, "plan-1").fixture("propose");
         assert_eq!(report.operation.state, OperationState::PendingAuthorization);
         let listed = list_operations(&root);
         assert_eq!(listed.len(), 1);
@@ -330,11 +330,11 @@ mod tests
                 .join("damaged.json"),
             b"{not json",
         )
-        .expect("damaged record");
+        .fixture("damaged record");
         let listed = list_operations(&root);
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].id, report.operation.id);
-        let proposal = report.operation.proposal.as_ref().expect("proposal");
+        let proposal = report.operation.proposal.as_ref().fixture("proposal");
         assert_eq!(proposal.items.len(), 1);
         assert!(proposal.items_requiring_archive.is_empty());
         let digest = proposal.authorization_digest.clone();
@@ -359,36 +359,36 @@ mod tests
             .expect_err("wrong digest");
         assert!(format!("{wrong}").contains("does not match"));
         let authorized = authorize_operation(&root, &report.operation.id, &digest)
-            .expect("authorize");
+            .fixture("authorize");
         assert_eq!(authorized.operation.state, OperationState::Authorized);
         let checked = require_authorized_update(&root, &report.operation.id, "plan-1")
-            .expect("authorized plan");
+            .fixture("authorized plan");
         assert_eq!(checked.state, OperationState::Authorized);
 
         // Editing the plan after authorization invalidates the permission.
-        let mut plan = read_update_plan(&root, "plan-1").expect("plan");
+        let mut plan = read_update_plan(&root, "plan-1").fixture("plan");
         plan.items[0].download.sha256 = Some("sha256:other".to_string());
-        write_update_plan(&root, &plan).expect("tamper plan");
+        write_update_plan(&root, &plan).fixture("tamper plan");
         let error = require_authorized_update(&root, &report.operation.id, "plan-1")
             .expect_err("tampered plan");
         assert!(format!("{error}").contains("no longer matches"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
     fn execution_and_verification_are_recorded_as_terminal_phases()
     {
         let root = fixture();
-        let report = propose_update_operation(&root, "plan-1").expect("propose");
+        let report = propose_update_operation(&root, "plan-1").fixture("propose");
         let digest = report
             .operation
             .proposal
             .as_ref()
-            .expect("proposal")
+            .fixture("proposal")
             .authorization_digest
             .clone();
-        authorize_operation(&root, &report.operation.id, &digest).expect("authorize");
-        begin_operation_execution(&root, &report.operation.id).expect("begin");
+        authorize_operation(&root, &report.operation.id, &digest).fixture("authorize");
+        begin_operation_execution(&root, &report.operation.id).fixture("begin");
         finish_operation_execution(
         &root,
         &report.operation.id,
@@ -398,7 +398,7 @@ mod tests
             evidence: vec!["alpha: applied".to_string()],
         },
         )
-        .expect("finish");
+        .fixture("finish");
         record_operation_verification(
         &root,
         &report.operation.id,
@@ -408,8 +408,8 @@ mod tests
             evidence: vec!["alpha: applied".to_string()],
         },
         )
-        .expect("verify");
-        let operation = read_operation(&root, &report.operation.id).expect("read");
+        .fixture("verify");
+        let operation = read_operation(&root, &report.operation.id).fixture("read");
         assert_eq!(operation.state, OperationState::Verified);
         let kinds = operation
             .phases
@@ -428,6 +428,6 @@ mod tests
                 OperationPhaseKind::Verification,
             ]
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

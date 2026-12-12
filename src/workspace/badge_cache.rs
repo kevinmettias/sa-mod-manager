@@ -132,13 +132,13 @@ mod tests
             unix_now()
         ));
         let profiles = state_directory(&root).join("profiles");
-        fs::create_dir_all(&profiles).expect("profiles");
+        fs::create_dir_all(&profiles).fixture("profiles");
         fs::write(
             profiles.join("p.json"),
             r#"{"version":1,"name":"p","mods":[]}"#,
         )
-        .expect("profile");
-        let revision = badge_revision(&root, "p").expect("revision");
+        .fixture("profile");
+        let revision = badge_revision(&root, "p").fixture("revision");
         let cache = BadgeCacheFile {
             version: 1,
             revision: revision.clone(),
@@ -152,8 +152,8 @@ mod tests
             )]),
             game_compat: BTreeMap::new(),
         };
-        store_badge_cache(&root, "p", &cache).expect("store");
-        let loaded = load_badge_cache(&root, "p", &revision).expect("load");
+        store_badge_cache(&root, "p", &cache).fixture("store");
+        let loaded = load_badge_cache(&root, "p", &revision).fixture("load");
         assert_eq!(loaded.overwrite["m"].wins, 1);
         assert!(load_badge_cache(&root, "p", "sha256:other").is_none());
 
@@ -162,33 +162,33 @@ mod tests
             profiles.join("p.json"),
             r#"{"version":1,"name":"p","mods":[],"launch_args":["-x"]}"#,
         )
-        .expect("change profile");
-        let changed = badge_revision(&root, "p").expect("changed revision");
+        .fixture("change profile");
+        let changed = badge_revision(&root, "p").fixture("changed revision");
         assert_ne!(changed, revision);
 
         // A re-import's manifest also invalidates the revision, once the mod is
         // a profile member.
         let config = state_directory(&root).join("mods").join("m").join("mod.json");
-        fs::create_dir_all(config.parent().expect("config parent")).expect("mods");
+        fs::create_dir_all(config.parent().fixture("config parent")).fixture("mods");
         fs::write(&config, r#"{"version":1,"id":"m","package":"x","enabled":true}"#)
-            .expect("mod config");
+            .fixture("mod config");
         fs::write(
             profiles.join("p.json"),
             format!(
                 r#"{{"version":1,"name":"p","mods":[{{"id":"m","enabled":true,"load_order":0,"config":{}}}]}}"#,
-                serde_json::to_string(&config).expect("config path")
+                serde_json::to_string(&config).fixture("config path")
             ),
         )
-        .expect("profile with member");
+        .fixture("profile with member");
         let library = state_directory(&root).join("library").join("m");
-        fs::create_dir_all(&library).expect("library");
+        fs::create_dir_all(&library).fixture("library");
         fs::write(library.join("import.json"), r#"{"source_tree_sha256":"a"}"#)
-            .expect("manifest");
-        let before = badge_revision(&root, "p").expect("before");
+            .fixture("manifest");
+        let before = badge_revision(&root, "p").fixture("before");
         fs::write(library.join("import.json"), r#"{"source_tree_sha256":"b"}"#)
-            .expect("change manifest");
-        let after = badge_revision(&root, "p").expect("after");
+            .fixture("change manifest");
+        let after = badge_revision(&root, "p").fixture("after");
         assert_ne!(before, after);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

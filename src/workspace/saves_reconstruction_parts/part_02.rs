@@ -177,6 +177,7 @@ pub(crate) fn is_save_slot_name(name: &str) -> bool
 #[cfg(test)]
 mod restore_history_tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use std::env;
 
@@ -189,13 +190,13 @@ mod restore_history_tests
             unix_now()
         ));
         let path = provenance_path(&root, "restores.jsonl");
-        fs::create_dir_all(path.parent().expect("parent")).expect("create fixture");
+        fs::create_dir_all(path.parent().fixture("parent")).fixture("create fixture");
         // Recorded before kinds existed: the presence of `restored` marks it.
         fs::write(&path, "{\"version\":1,\"snapshot\":\"x\",\"restored\":1}\n")
-            .expect("write fixture");
+            .fixture("write fixture");
         let history = restore_history(&root);
         assert_eq!(history.len(), 1);
         assert_eq!(history[0]["kind"], serde_json::json!("restored"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

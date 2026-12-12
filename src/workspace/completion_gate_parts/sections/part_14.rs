@@ -7,8 +7,8 @@
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+        fs::create_dir_all(&root).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
         let mut configs = Vec::new();
         for (id, exe, shared) in
         [
@@ -17,14 +17,14 @@
         ]
         {
             let source = root.join("sources").join(id);
-            fs::create_dir_all(source.join("payload")).expect("create source");
-            fs::write(source.join("payload").join("gta_sa.exe"), exe).expect("write payload");
-            fs::write(source.join("payload").join("settings.ini"), shared).expect("write payload");
+            fs::create_dir_all(source.join("payload")).fixture("create source");
+            fs::write(source.join("payload").join("gta_sa.exe"), exe).fixture("write payload");
+            fs::write(source.join("payload").join("settings.ini"), shared).fixture("write payload");
             let config_path = state_directory(&root)
                 .join("mods")
                 .join(id)
                 .join("mod.json");
-            fs::create_dir_all(config_path.parent().expect("mod dir")).expect("create mod dir");
+            fs::create_dir_all(config_path.parent().fixture("mod dir")).fixture("create mod dir");
             fs::write(
                 &config_path,
                 format!(
@@ -32,7 +32,7 @@
                     source.display().to_string().replace('\\', "\\\\")
                 ),
             )
-            .expect("write config");
+            .fixture("write config");
             configs.push(config_path);
         }
         let mut profile = ProfileJson {
@@ -51,14 +51,14 @@
                 root_overrides: BTreeMap::new(),
             });
         }
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
 
-        let report = collect_completion_gate(&root, "p").expect("gate");
+        let report = collect_completion_gate(&root, "p").fixture("gate");
         let item = report
             .items
             .iter()
             .find(|item| item.id == "conflicts")
-            .expect("conflicts item");
+            .fixture("conflicts item");
         assert_eq!(item.status, GateStatus::Attention);
         assert!(
             item.detail.contains("1 conflicting target(s), 1 protected"),
@@ -70,5 +70,5 @@
             "protected targets are not evidence of an unresolved conflict: {:?}",
             item.evidence
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

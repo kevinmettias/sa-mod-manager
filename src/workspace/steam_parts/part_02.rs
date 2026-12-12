@@ -257,6 +257,7 @@ pub(crate) fn render_workshop_inventory(inventory: &WorkshopInventory) -> String
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
 
     /// Fixture values: the Steam status under judgment is what these name.
@@ -299,12 +300,12 @@ mod tests
         ));
         let common = library.join("steamapps").join("common").join("Probe Game");
         let root = common.join("nested");
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         fs::write(
             library.join("steamapps").join("appmanifest_42.acf"),
             "\"AppState\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"name\"\t\t\"Probe Game\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"buildid\"\t\t\"9001\"\n\t\"LastUpdated\"\t\t\"1766000000\"\n\t\"installdir\"\t\t\"Probe Game\"\n}\n",
         )
-        .expect("write manifest");
+        .fixture("write manifest");
         fs::create_dir_all(
             library
                 .join("steamapps")
@@ -313,7 +314,7 @@ mod tests
                 .join("42")
                 .join("1001"),
         )
-        .expect("create workshop fixture");
+        .fixture("create workshop fixture");
 
         let statuses = collect_steam_status(&[("probe".to_string(), root)]);
         assert_eq!(statuses.len(), 1);
@@ -325,7 +326,7 @@ mod tests
         assert_eq!(status.last_updated, Some(SAMPLE_UPDATED_UNIX));
         assert_eq!(status.workshop_items, 1);
         assert!(status.library.is_some());
-        fs::remove_dir_all(&library).expect("remove fixture");
+        fs::remove_dir_all(&library).fixture("remove fixture");
     }
 
     #[test]
@@ -339,12 +340,12 @@ mod tests
                 .map(|duration| duration.as_nanos())
                 .unwrap_or(0)
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let statuses = collect_steam_status(&[("plain".to_string(), root.clone())]);
         assert!(statuses[0].library.is_none());
         assert!(statuses[0].app_id.is_none());
         assert!(steam_status_line(&statuses[0]).contains("not inside a Steam library"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -373,21 +374,21 @@ mod tests
                 .unwrap_or(0)
         ));
         let workshop = library.join("steamapps").join("workshop");
-        fs::create_dir_all(&workshop).expect("create fixture");
+        fs::create_dir_all(&workshop).fixture("create fixture");
         fs::write(
             workshop.join("appworkshop_42.acf"),
             "\"AppWorkshop\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"WorkshopItemsInstalled\"\n\t{\n\t\t\"111\"\n\t\t{\n\t\t\t\"size\"\t\t\"10\"\n\t\t}\n\t\t\"222\"\n\t\t{\n\t\t\t\"size\"\t\t\"20\"\n\t\t}\n\t}\n}\n",
         )
-        .expect("write manifest");
+        .fixture("write manifest");
         fs::create_dir_all(workshop.join("content").join("42").join("111"))
-            .expect("create content");
-        let inventory = collect_workshop_inventory(&library, "42").expect("inventory");
+            .fixture("create content");
+        let inventory = collect_workshop_inventory(&library, "42").fixture("inventory");
         assert_eq!(inventory.items.len(), SAMPLE_COUNT);
         assert_eq!(inventory.total_bytes, SAMPLE_TOTAL_BYTES);
         assert!(inventory.items[0].content_folder.is_some());
         assert!(inventory.items[1].content_folder.is_none());
         assert!(workshop_item_line(&inventory.items[0]).contains("downloaded"));
-        fs::remove_dir_all(&library).expect("remove fixture");
+        fs::remove_dir_all(&library).fixture("remove fixture");
     }
 
     #[test]

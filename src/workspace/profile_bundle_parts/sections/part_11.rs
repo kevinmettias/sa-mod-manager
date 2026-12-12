@@ -8,8 +8,8 @@
         let root = bundle_root("online-consent");
         write_empty_profile(&root, "portable");
         crate::workspace::set_profile_online_risk_acknowledged(&root, "portable", ProfileModActivation::Enabled)
-            .expect("acknowledge");
-        let export = export_profile_bundle(&root, "portable", None).expect("export");
+            .fixture("acknowledge");
+        let export = export_profile_bundle(&root, "portable", None).fixture("export");
 
         import_profile_bundle(BundleImportRequest {
         game_root: &root,
@@ -18,7 +18,7 @@
         force: false,
         activate: false,
     })
-            .expect("import");
+            .fixture("import");
         assert!(
             !crate::workspace::profile_online_risk_acknowledged(&root, "shared"),
             "the importer has not accepted the risk"
@@ -35,7 +35,7 @@
             },
             &BTreeSet::new(),
         )
-        .expect("restore snapshot");
+        .fixture("restore snapshot");
         assert!(crate::workspace::profile_online_risk_acknowledged(&root, "portable"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

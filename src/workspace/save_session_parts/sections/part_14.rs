@@ -5,7 +5,7 @@
         let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         // Simulate an outside change: the set's last_live still says "pre".
-        fs::write(live.join("GTASAsf2.b"), b"outside").expect("write outside");
+        fs::write(live.join("GTASAsf2.b"), b"outside").fixture("write outside");
         let roots = [SaveRootSource {
             label: "saves",
             path: &live,
@@ -35,13 +35,13 @@
             accept_external: true,
             allow_cloud: true,
         })
-        .expect("accepted");
+        .fixture("accepted");
         assert!(!session.external_changes.is_empty());
-        let index = read_save_set_index(&root, "main").expect("index");
+        let index = read_save_set_index(&root, "main").fixture("index");
         assert!(index
             .revisions
             .iter()
             .any(|revision| revision.source == "external"));
-        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).fixture("end");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

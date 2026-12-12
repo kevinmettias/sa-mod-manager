@@ -19,8 +19,8 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
-        fs::write(live.join("GTASAsf1.b"), b"progress").expect("progress");
+        .fixture("begin");
+        fs::write(live.join("GTASAsf1.b"), b"progress").fixture("progress");
         // Another capture moves the set's active revision while the game runs.
         let elsewhere =
             capture_save_set(CaptureRequest {
@@ -31,19 +31,19 @@
             source: "live",
             make_active: true,
             options: CaptureOptions::default(),
-        }).expect("rev2");
-        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
-        let index = read_save_set_index(&root, "main").expect("index");
+        }).fixture("rev2");
+        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).fixture("end");
+        let index = read_save_set_index(&root, "main").fixture("index");
         let captured = index
             .revisions
             .iter()
             .find(|revision| revision.id == ended.captured_revision)
-            .expect("captured revision");
+            .fixture("captured revision");
         assert_eq!(
             captured.parent.as_deref(),
             Some(session.revision.as_str()),
             "the parent is the launched revision, not whatever became active meanwhile"
         );
         assert_ne!(captured.parent.as_deref(), Some(elsewhere.id.as_str()));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

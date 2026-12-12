@@ -19,18 +19,18 @@
         write_mod(&root, "zeta", "librarymod", ModLinks { depends: &[], breaks: &[] });
         let zeta = state_directory(&root).join("mods").join("zeta").join("mod.json");
         let mut config: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&zeta).expect("read")).expect("parse");
+            serde_json::from_str(&fs::read_to_string(&zeta).fixture("read")).fixture("parse");
         config["package_metadata"][0]["version"] = serde_json::json!("2.0.0");
         write_json(&zeta, &config);
         write_profile_row(&root, "app", ProfileRowState::Enabled);
         write_profile_row(&root, "alpha", ProfileRowState::Disabled);
         write_profile_row(&root, "zeta", ProfileRowState::Enabled);
 
-        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let requirements = collect_declared_requirements(&root, "test").fixture("collect");
         let row = requirements
             .iter()
             .find(|requirement| requirement.dependency == "librarymod")
-            .expect("requirement row");
+            .fixture("requirement row");
         assert_eq!(row.provider.as_deref(), Some("zeta"));
         assert_eq!(row.provider_version.as_deref(), Some("2.0.0"), "the chosen provider's version");
         assert_eq!(row.status, DECLARED_STATUS_SATISFIED);

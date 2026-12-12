@@ -11,14 +11,14 @@
         for id in ["probe", "skygfx"]
         {
             let config = state.join("mods").join(id).join("mod.json");
-            fs::create_dir_all(config.parent().expect("config dir")).expect("create fixture");
+            fs::create_dir_all(config.parent().fixture("config dir")).fixture("create fixture");
             fs::write(
                 &config,
                 format!(r#"{{"version":1,"id":"{id}","package":"x","enabled":true,"install_roots":[]}}"#),
             )
-            .expect("write config");
+            .fixture("write config");
         }
-        fs::create_dir_all(state.join("profiles")).expect("create profiles");
+        fs::create_dir_all(state.join("profiles")).fixture("create profiles");
         fs::write(
             state.join("profiles").join("portable.json"),
             serde_json::json!({
@@ -36,9 +36,9 @@
             })
             .to_string(),
         )
-        .expect("write profile");
+        .fixture("write profile");
 
-        let export = export_profile_bundle(&root, "portable", None).expect("export");
+        let export = export_profile_bundle(&root, "portable", None).fixture("export");
         import_profile_bundle(BundleImportRequest {
         game_root: &root,
         bundle_path: Path::new(&export.path),
@@ -46,11 +46,11 @@
         force: false,
         activate: false,
     })
-            .expect("import");
+            .fixture("import");
 
-        let restored = load_profile_for_edit(&root, "restored").expect("read profile");
+        let restored = load_profile_for_edit(&root, "restored").fixture("read profile");
         let mut ids: Vec<String> = restored.mods.iter().map(|entry| entry.id.to_ascii_lowercase()).collect();
         ids.sort();
         assert_eq!(ids, vec!["probe".to_string(), "skygfx".to_string()]);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

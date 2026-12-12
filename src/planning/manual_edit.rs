@@ -56,24 +56,24 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let path = root.join("modloader").join("modloader.ini");
-        fs::create_dir_all(path.parent().expect("parent")).expect("create fixture");
-        fs::write(&path, "Profile = Default\n").expect("write fixture");
+        fs::create_dir_all(path.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&path, "Profile = Default\n").fixture("write fixture");
 
         let journal =
             rewrite_game_file_journaled(&root, &path, "Profile = SAMM_x\n", "test-edit")
-                .expect("rewrite");
+                .fixture("rewrite");
         assert_eq!(
-            fs::read_to_string(&path).expect("read"),
+            fs::read_to_string(&path).fixture("read"),
             "Profile = SAMM_x\n"
         );
-        rollback_journal(&journal, &root).expect("rollback");
+        rollback_journal(&journal, &root).fixture("rollback");
         assert_eq!(
-            fs::read_to_string(&path).expect("read restored"),
+            fs::read_to_string(&path).fixture("read restored"),
             "Profile = Default\n"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -88,27 +88,27 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let path = root.join("modloader").join("modloader.ini");
-        fs::create_dir_all(path.parent().expect("parent")).expect("create fixture");
-        fs::write(&path, "original\n").expect("write fixture");
+        fs::create_dir_all(path.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&path, "original\n").fixture("write fixture");
 
-        let first = rewrite_game_file_journaled(&root, &path, "a\n", "edit").expect("first edit");
-        let second = rewrite_game_file_journaled(&root, &path, "a\n", "edit").expect("repeat edit");
-        let third = rewrite_game_file_journaled(&root, &path, "b\n", "edit").expect("third edit");
+        let first = rewrite_game_file_journaled(&root, &path, "a\n", "edit").fixture("first edit");
+        let second = rewrite_game_file_journaled(&root, &path, "a\n", "edit").fixture("repeat edit");
+        let third = rewrite_game_file_journaled(&root, &path, "b\n", "edit").fixture("third edit");
         assert_ne!(first, second, "each edit has its own journal");
         assert_ne!(second, third, "each edit has its own journal");
         assert_ne!(first, third, "each edit has its own journal");
 
-        rollback_journal(&third, &root).expect("roll back the third edit");
-        assert_eq!(fs::read_to_string(&path).expect("read"), "a\n");
-        rollback_journal(&second, &root).expect("roll back the repeat edit");
-        rollback_journal(&first, &root).expect("roll back the first edit");
+        rollback_journal(&third, &root).fixture("roll back the third edit");
+        assert_eq!(fs::read_to_string(&path).fixture("read"), "a\n");
+        rollback_journal(&second, &root).fixture("roll back the repeat edit");
+        rollback_journal(&first, &root).fixture("roll back the first edit");
         assert_eq!(
-            fs::read_to_string(&path).expect("read restored"),
+            fs::read_to_string(&path).fixture("read restored"),
             "original\n",
             "the original survives edits made within one second"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

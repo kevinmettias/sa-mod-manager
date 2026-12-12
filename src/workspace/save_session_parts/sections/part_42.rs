@@ -5,12 +5,12 @@
         let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let profiles = state_directory(&root).join("profiles");
-        fs::create_dir_all(&profiles).expect("profiles");
+        fs::create_dir_all(&profiles).fixture("profiles");
         fs::write(
             profiles.join("p.json"),
             r#"{"version":1,"name":"p","mods":[],"launch_executable":"PlayGTAIV.exe"}"#,
         )
-        .expect("profile");
+        .fixture("profile");
         let roots = [SaveRootSource {
             label: "saves",
             path: &live,
@@ -30,5 +30,5 @@
         assert!(format!("{error}").contains("launcher"));
         // No session journal or lock was left behind.
         assert!(active_session(&root).is_none());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -54,7 +54,7 @@ fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
                     .ok_or_else(|| usage_error("--limit needs a count"))?;
                 limit = value
                     .parse::<usize>()
-                    .map_err(|_| usage_error("--limit needs a non-negative integer"))?;
+                    .map_err(|err| usage_error(&format!("--limit needs a non-negative integer: {err}")))?;
             }
             "--filter" =>
             {

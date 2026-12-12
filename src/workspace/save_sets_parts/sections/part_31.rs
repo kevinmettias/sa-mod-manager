@@ -9,9 +9,9 @@
             label: "saves",
             path: &live,
         }];
-        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
-        let index = read_save_set_index(&root, "main").expect("index");
-        let revision = index.active.clone().expect("active");
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
+        let index = read_save_set_index(&root, "main").fixture("index");
+        let revision = index.active.clone().fixture("active");
         let labelled = label_save_revision(
             &SaveRevisionTarget {
                 game_root: &root,
@@ -24,7 +24,7 @@
                 clear: false,
             },
         )
-        .expect("label");
+        .fixture("label");
         assert_eq!(labelled.label.as_deref(), Some("Before Mission 12"));
         assert_eq!(labelled.tags, vec!["mission", "checkpoint"]);
         branch_save_set(BranchSaveSet {
@@ -34,8 +34,8 @@
             new_name: "branch",
             description: None,
         })
-        .expect("branch");
-        let branch = read_save_set_index(&root, "branch").expect("branch index");
+        .fixture("branch");
+        let branch = read_save_set_index(&root, "branch").fixture("branch index");
         assert!(branch.revisions[0].label.is_none());
         assert!(branch.revisions[0].tags.is_empty());
         let cleared = label_save_revision(
@@ -50,8 +50,8 @@
                 clear: true,
             },
         )
-        .expect("clear");
+        .fixture("clear");
         assert!(cleared.label.is_none());
         assert!(cleared.tags.is_empty());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

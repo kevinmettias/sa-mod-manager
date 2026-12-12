@@ -10,10 +10,10 @@
             label: "saves",
             path: &live,
         }];
-        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
         let snapshot = root.join("emulator-state");
-        fs::create_dir_all(&snapshot).expect("snapshot");
-        fs::write(snapshot.join("state.bin"), b"machine").expect("state");
+        fs::create_dir_all(&snapshot).fixture("snapshot");
+        fs::write(snapshot.join("state.bin"), b"machine").fixture("state");
         import_save_revision(ImportSaveRevision {
             game_root: &root,
             save_set: "main",
@@ -26,12 +26,12 @@
             format: Some("pcsx2"),
             make_active: true,
         })
-        .expect("import emulator state");
+        .fixture("import emulator state");
         let error = set_profile_save_set(&root, "p", Some("main"))
             .expect_err("machine state cannot be a play set");
         assert!(
             format!("{error}").contains("does not represent save files"),
             "{error}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

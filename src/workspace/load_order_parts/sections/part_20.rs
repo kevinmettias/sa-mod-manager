@@ -10,7 +10,7 @@
             std::process::id(),
             unix_now()
         ));
-        ensure_state(&root).expect("create fixture state");
+        ensure_state(&root).fixture("create fixture state");
         let profile = ProfileJson {
             name: "amb".to_string(),
             mods: vec![
@@ -20,9 +20,9 @@
             ],
             ..Default::default()
         };
-        write_profile_json(&root, &profile).expect("write fixture profile");
+        write_profile_json(&root, &profile).fixture("write fixture profile");
         let list = root.join("order.txt");
-        fs::write(&list, "sky\nother\n").expect("write list");
+        fs::write(&list, "sky\nother\n").fixture("write list");
 
         let imported = import_profile_order(
             &root,
@@ -34,7 +34,7 @@
                 dry_run: true,
             },
         )
-        .expect("import list");
+        .fixture("import list");
 
         assert_eq!(imported.matched, vec!["other".to_string()], "no mod is guessed for `sky`");
         assert!(
@@ -42,5 +42,5 @@
             "the ambiguous entry is reported: {:?}",
             imported.unmatched
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

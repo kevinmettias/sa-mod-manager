@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod diff_tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use crate::prelude::fs;
 
@@ -194,10 +195,10 @@ mod diff_tests
         let base = "[EFFECT]\nSharp=1\n";
         let overlay = parse_preset("[EFFECT]\nSharp=5\n");
         let document =
-            preset_patch_document(base, &overlay, &[], "Presets/custom.ini").expect("document");
+            preset_patch_document(base, &overlay, &[], "Presets/custom.ini").fixture("document");
         let operations = document["patches"]["Presets/custom.ini"]
             .as_array()
-            .expect("operations");
+            .fixture("operations");
         assert_eq!(operations.len(), 1);
         assert_eq!(operations[0]["op"], "set-key");
         assert_eq!(operations[0]["key"], "Sharp");
@@ -213,7 +214,7 @@ mod diff_tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&dir).expect("create fixture dir");
+        fs::create_dir_all(&dir).fixture("create fixture dir");
         return dir;
     }
 
@@ -224,8 +225,8 @@ mod diff_tests
         let dir = mix_plan_fixture("order");
         let first = dir.join("first.ini");
         let second = dir.join("second.ini");
-        fs::write(&first, "[EFFECT]\nSharp=5\nSky=7\n").expect("write first overlay");
-        fs::write(&second, "[EFFECT]\nSharp=9\n").expect("write second overlay");
+        fs::write(&first, "[EFFECT]\nSharp=5\nSky=7\n").fixture("write first overlay");
+        fs::write(&second, "[EFFECT]\nSharp=9\n").fixture("write second overlay");
         let picks = vec![
             PresetMixPlanPick {
                 from: first.display().to_string(),
@@ -237,12 +238,12 @@ mod diff_tests
             },
         ];
         let (text, reports) = mix_preset_plan("[EFFECT]\nSharp=1\nSky=0\n", &picks)
-            .expect("apply mix plan");
+            .fixture("apply mix plan");
         assert_eq!(text, "[EFFECT]\nSharp=9\nSky=0\n");
         assert_eq!(reports.len(), SAMPLE_DIFF_COUNT);
         assert_eq!(reports[0].applied, 1);
         assert_eq!(reports[1].applied, 1);
-        fs::remove_dir_all(&dir).expect("remove fixture");
+        fs::remove_dir_all(&dir).fixture("remove fixture");
     }
 
     #[test]
@@ -276,13 +277,13 @@ mod diff_tests
             "sa-mod-manager-preset-encoding-{}",
             std::process::id()
         ));
-        fs::create_dir_all(&dir).expect("create fixture");
+        fs::create_dir_all(&dir).fixture("create fixture");
         let path = dir.join("enbseries.ini");
         let mut bytes = b"[GENERAL]\r\nName=Animac".to_vec();
         bytes.extend_from_slice(&SAMPLE_ENCODED_BYTES);
         bytes.extend_from_slice(b"o\r\nKey=1\r\n");
-        fs::write(&path, &bytes).expect("write fixture");
-        let document = read_preset_document(&path).expect("read legacy preset");
+        fs::write(&path, &bytes).fixture("write fixture");
+        let document = read_preset_document(&path).fixture("read legacy preset");
         assert_eq!(document.encoding, TextEncoding::Windows1252);
         assert!(document.text.contains("Animacção"), "{}", document.text);
         assert!(
@@ -290,11 +291,11 @@ mod diff_tests
             "line endings survive decoding"
         );
         assert_eq!(
-            encode_text_strict(&document.text, document.encoding).expect("representable"),
+            encode_text_strict(&document.text, document.encoding).fixture("representable"),
             bytes,
             "re-encoding reproduces the original bytes"
         );
-        fs::remove_dir_all(&dir).expect("remove fixture");
+        fs::remove_dir_all(&dir).fixture("remove fixture");
     }
 
     #[test]
@@ -303,12 +304,12 @@ mod diff_tests
         use crate::prelude::fs;
         let dir = mix_plan_fixture("version");
         let plan_path = dir.join("plan.json");
-        fs::write(&plan_path, r#"{"version": 9, "picks": []}"#).expect("write plan");
+        fs::write(&plan_path, r#"{"version": 9, "picks": []}"#).fixture("write plan");
         let error = read_preset_mix_plan(&plan_path).expect_err("newer version is refused");
         assert!(
             format!("{error}").contains("newer than this manager supports"),
             "{error}"
         );
-        fs::remove_dir_all(&dir).expect("remove fixture");
+        fs::remove_dir_all(&dir).fixture("remove fixture");
     }
 }

@@ -291,7 +291,7 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
         save_overrides.retention = Some(
             value
                 .parse::<usize>()
-                .map_err(|_| usage_error("--save-retention requires a positive integer"))?,
+                .map_err(|err| usage_error(&format!("--save-retention requires a positive integer: {err}")))?,
         );
     }
     let mut profile = None;

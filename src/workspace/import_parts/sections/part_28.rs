@@ -8,18 +8,18 @@
         // empty and the update silently dropped the options the user chose.
         let root = test_root("update_keeps_options");
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("create fixture");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("SkyGFX-4.2b");
-        fs::create_dir_all(package.join("modloader").join("skygfx")).expect("create fixture");
-        fs::write(package.join("modloader").join("skygfx").join("a.dff"), b"a").expect("write fixture");
+        fs::create_dir_all(package.join("modloader").join("skygfx")).fixture("create fixture");
+        fs::write(package.join("modloader").join("skygfx").join("a.dff"), b"a").fixture("write fixture");
         let config = state_directory(&game_root).join("mods").join("skygfx").join("mod.json");
-        fs::create_dir_all(config.parent().expect("parent")).expect("create fixture");
+        fs::create_dir_all(config.parent().fixture("parent")).fixture("create fixture");
         fs::write(
             &config,
             r#"{"version":1,"id":"skygfx","package":"SkyGFX-4.1.zip","included_options":["Optionals/HD"]}"#,
         )
-        .expect("write the mod's stored selection");
+        .fixture("write the mod's stored selection");
         let options = CommandOptions {
             game_root: game_root.clone(),
             profile: "default".to_string(),
@@ -34,11 +34,11 @@
             OptionSelection::DeclaredOnly,
             Some("skygfx"),
         )
-            .expect("prepare the update");
+            .fixture("prepare the update");
         assert_eq!(
             prepared.plan.included_options,
             vec!["Optionals/HD".to_string()],
             "the mod's chosen options carry over to its update"
         );
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }

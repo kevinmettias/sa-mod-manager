@@ -13,7 +13,7 @@
             path: &live,
         }];
         create_save_set(&root, "fresh", None, NewSaveSetSource::Empty(&roots))
-            .expect("create an empty set over a folder holding shared saves");
+            .fixture("create an empty set over a folder holding shared saves");
 
         let preflight = preflight_save_session(SessionPreflight {
         game_root: &root,
@@ -22,7 +22,7 @@
         roots: &roots,
         profile: Some("p"),
     })
-            .expect("preflight");
+            .fixture("preflight");
         assert!(
             preflight.external_changes.is_empty(),
             "the shared saves are not this set's outside changes: {:?}",
@@ -39,7 +39,7 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("the first launch of an empty set proceeds");
+        .fixture("the first launch of an empty set proceeds");
         assert!(!live.join("GTASAsf1.b").exists(), "the empty set is what is live now");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

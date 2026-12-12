@@ -32,29 +32,29 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let victim = root.join("victim");
-        fs::create_dir_all(&victim).expect("create fixture");
-        fs::write(victim.join("file.bin"), b"data").expect("write fixture");
+        fs::create_dir_all(&victim).fixture("create fixture");
+        fs::write(victim.join("file.bin"), b"data").fixture("write fixture");
 
         let batch = move_paths_to_trash(&root, "mods", std::slice::from_ref(&victim))
-            .expect("trash move")
-            .expect("a batch exists");
+            .fixture("trash move")
+            .fixture("a batch exists");
         assert!(!victim.exists());
-        let batches = list_trash(&root).expect("list trash");
+        let batches = list_trash(&root).fixture("list trash");
         assert_eq!(batches.len(), 1);
         assert_eq!(batches[0].entries.len(), 1);
         assert!(!batches[0].in_progress);
 
         let restored = restore_trash(
             &root,
-            batch.file_name().and_then(OsStr::to_str).expect("batch name"),
+            batch.file_name().and_then(OsStr::to_str).fixture("batch name"),
             ForceMode::Unforced,
         )
-        .expect("restore");
+        .fixture("restore");
         assert_eq!(restored, 1);
         assert!(victim.join("file.bin").is_file());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -65,17 +65,17 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let victim = root.join("victim.txt");
-        fs::write(&victim, b"old").expect("write fixture");
+        fs::write(&victim, b"old").fixture("write fixture");
         let batch = move_paths_to_trash(&root, "file", std::slice::from_ref(&victim))
-            .expect("trash move")
-            .expect("a batch exists");
-        fs::write(&victim, b"new").expect("recreate fixture");
-        let name = batch.file_name().and_then(OsStr::to_str).expect("batch name");
+            .fixture("trash move")
+            .fixture("a batch exists");
+        fs::write(&victim, b"new").fixture("recreate fixture");
+        let name = batch.file_name().and_then(OsStr::to_str).fixture("batch name");
         assert!(restore_trash(&root, name, ForceMode::Unforced).is_err());
-        assert_eq!(fs::read(&victim).expect("read"), b"new");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        assert_eq!(fs::read(&victim).fixture("read"), b"new");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -86,25 +86,25 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let victim = root.join("victim.txt");
-        fs::write(&victim, b"original").expect("write fixture");
+        fs::write(&victim, b"original").fixture("write fixture");
         let batch = move_paths_to_trash(&root, "file", std::slice::from_ref(&victim))
-            .expect("trash move")
-            .expect("a batch exists");
+            .fixture("trash move")
+            .fixture("a batch exists");
         let manifest: serde_json::Value = serde_json::from_str(
-            &fs::read_to_string(batch.join("manifest.json")).expect("read manifest"),
+            &fs::read_to_string(batch.join("manifest.json")).fixture("read manifest"),
         )
-        .expect("parse manifest");
+        .fixture("parse manifest");
         let trashed = manifest["entries"][0]["trashed"]
             .as_str()
-            .expect("trashed path");
-        fs::write(batch.join(trashed), b"damaged").expect("damage copy");
-        let name = batch.file_name().and_then(OsStr::to_str).expect("batch name");
+            .fixture("trashed path");
+        fs::write(batch.join(trashed), b"damaged").fixture("damage copy");
+        let name = batch.file_name().and_then(OsStr::to_str).fixture("batch name");
         let error = restore_trash(&root, name, ForceMode::Unforced).expect_err("damaged");
         assert!(format!("{error}").contains("damaged"), "{error}");
         assert!(!victim.exists());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -115,10 +115,10 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let batch = trash_root(&root).join("escape-batch");
-        fs::create_dir_all(&batch).expect("create batch");
-        fs::write(batch.join("payload"), b"x").expect("write payload");
+        fs::create_dir_all(&batch).fixture("create batch");
+        fs::write(batch.join("payload"), b"x").fixture("write payload");
         let manifest = serde_json::json!({
             "version": 1,
             "created_unix": unix_now(),
@@ -131,12 +131,12 @@ mod tests
         });
         fs::write(
             batch.join("manifest.json"),
-            serde_json::to_string(&manifest).expect("serialize"),
+            serde_json::to_string(&manifest).fixture("serialize"),
         )
-        .expect("write manifest");
+        .fixture("write manifest");
         let error = restore_trash(&root, "escape-batch", ForceMode::Unforced).expect_err("escape");
         assert!(format!("{error}").contains("escapes"), "{error}");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -147,13 +147,13 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let moved = root.join("moved.txt");
         let kept = root.join("kept.txt");
-        fs::write(&kept, b"keep").expect("write fixture");
+        fs::write(&kept, b"keep").fixture("write fixture");
         let batch = trash_root(&root).join("interrupted-batch");
-        fs::create_dir_all(batch.join("file")).expect("create fixture");
-        fs::write(batch.join("file/0-moved.txt"), b"moved").expect("write fixture");
+        fs::create_dir_all(batch.join("file")).fixture("create fixture");
+        fs::write(batch.join("file/0-moved.txt"), b"moved").fixture("write fixture");
         let manifest = serde_json::json!({
             "version": 1,
             "created_unix": unix_now(),
@@ -173,23 +173,23 @@ mod tests
         });
         fs::write(
             batch.join("manifest.json"),
-            serde_json::to_string_pretty(&manifest).expect("serialize"),
+            serde_json::to_string_pretty(&manifest).fixture("serialize"),
         )
-        .expect("write manifest");
+        .fixture("write manifest");
 
-        let batches = list_trash(&root).expect("list trash");
+        let batches = list_trash(&root).fixture("list trash");
         assert_eq!(batches.len(), 1);
         assert!(batches[0].in_progress);
-        let (emptied, _) = empty_trash(&root, None).expect("empty trash");
+        let (emptied, _) = empty_trash(&root, None).fixture("empty trash");
         assert_eq!(emptied, 0, "an interrupted batch is never emptied");
         assert!(batch.exists());
 
-        let restored = restore_trash(&root, "interrupted-batch", ForceMode::Unforced).expect("restore");
+        let restored = restore_trash(&root, "interrupted-batch", ForceMode::Unforced).fixture("restore");
         assert_eq!(restored, 1, "only the moved path comes back");
-        assert_eq!(fs::read(&moved).expect("read moved"), b"moved");
-        assert_eq!(fs::read(&kept).expect("read kept"), b"keep");
+        assert_eq!(fs::read(&moved).fixture("read moved"), b"moved");
+        assert_eq!(fs::read(&kept).fixture("read kept"), b"keep");
         assert!(!batch.exists());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -200,22 +200,22 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         for (name, body) in [("first", b"first".as_slice()), ("second", b"second".as_slice())]
         {
             let path = root.join(name);
-            fs::create_dir_all(&path).expect("create environment");
-            fs::write(path.join("payload.bin"), body).expect("write environment");
-            move_paths_to_trash(&root, "cow", &[path]).expect("move environment");
+            fs::create_dir_all(&path).fixture("create environment");
+            fs::write(path.join("payload.bin"), body).fixture("write environment");
+            move_paths_to_trash(&root, "cow", &[path]).fixture("move environment");
         }
-        let before = list_trash(&root).expect("list trash");
+        let before = list_trash(&root).fixture("list trash");
         assert_eq!(before.len(), SAMPLE_BATCH_COUNT);
-        let (removed, bytes) = prune_trash_kind(&root, "cow", 1).expect("prune");
+        let (removed, bytes) = prune_trash_kind(&root, "cow", 1).fixture("prune");
         assert_eq!(removed, 1);
         assert!(bytes > 0);
-        let after = list_trash(&root).expect("list trash");
+        let after = list_trash(&root).fixture("list trash");
         assert_eq!(after.len(), 1);
         assert!(!after[0].in_progress);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

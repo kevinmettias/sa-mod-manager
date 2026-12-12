@@ -7,17 +7,17 @@
         // left out every modloader/<folder> the profile did not place, so the
         // environment launched without the adopted mod and still verified.
         let root = fixture();
-        fs::create_dir_all(root.join("modloader").join("Adopted")).expect("create live mod");
+        fs::create_dir_all(root.join("modloader").join("Adopted")).fixture("create live mod");
         fs::write(root.join("modloader").join("Adopted").join("x.dff"), b"adopted")
-            .expect("write live mod");
-        crate::workspace::adopt::apply_adopt(&root, "p", Activation::LeaveInactive, ProfileMerge::Merge).expect("adopt");
+            .fixture("write live mod");
+        crate::workspace::adopt::apply_adopt(&root, "p", Activation::LeaveInactive, ProfileMerge::Merge).fixture("adopt");
 
-        build_environment(&root, "p").expect("build");
+        build_environment(&root, "p").fixture("build");
 
         assert_eq!(
             fs::read(environment_root(&root, "p").join("modloader").join("Adopted").join("x.dff"))
-                .expect("the adopted mod is in the environment"),
+                .fixture("the adopted mod is in the environment"),
             b"adopted"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

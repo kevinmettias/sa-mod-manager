@@ -10,7 +10,7 @@
         mod_id: None,
         include_dependencies: true,
         profile_only: false,
-    }).expect("plan");
+    }).fixture("plan");
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
@@ -26,7 +26,7 @@
         stop_on_error: false,
         progress: Some(&callback),
     })
-        .expect("apply");
+        .fixture("apply");
         let events = events.into_inner();
         assert!(events
             .iter()
@@ -34,7 +34,7 @@
         assert!(events
             .iter()
             .any(|progress| progress.stage == "applying b"));
-        assert_eq!(events.last().expect("finished").stage, "finished");
+        assert_eq!(events.last().fixture("finished").stage, "finished");
         assert!(events.iter().all(|progress| progress.total_items == SAMPLE_ITEM_COUNT));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

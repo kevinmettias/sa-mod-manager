@@ -11,9 +11,9 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(state_directory(&root).join("profiles")).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
-        create_profile(&root, "stress").expect("create profile");
+        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        create_profile(&root, "stress").fixture("create profile");
         return root;
     }
 
@@ -32,21 +32,21 @@ mod tests
             value: None,
             section: None,
         })
-        .expect("add patch");
-        let listed = list_profile_patches(&root, "stress").expect("list");
+        .fixture("add patch");
+        let listed = list_profile_patches(&root, "stress").fixture("list");
         assert_eq!(listed.len(), 1);
         let operations = listed["common/data/handling.dat"]
             .as_array()
-            .expect("operations");
+            .fixture("operations");
         assert_eq!(operations.len(), 1);
 
         assert_eq!(
             clear_profile_patches(&root, "stress", Some("common/data/handling.dat"))
-                .expect("clear target"),
+                .fixture("clear target"),
             1
         );
-        assert!(list_profile_patches(&root, "stress").expect("list").is_empty());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        assert!(list_profile_patches(&root, "stress").fixture("list").is_empty());
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -81,20 +81,20 @@ mod tests
             })
             .is_err()
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
     fn patch_preview_applies_in_memory_without_writing()
     {
         let root = fixture("preview");
-        fs::create_dir_all(root.join("data")).expect("create data dir");
+        fs::create_dir_all(root.join("data")).fixture("create data dir");
         let target = root.join("data").join("settings.ini");
         let original = "[health]
 max=100
 armor=100
 ";
-        fs::write(&target, original).expect("write target");
+        fs::write(&target, original).fixture("write target");
         add_profile_patch(AddProfilePatch {
             game_root: &root,
             profile_name: "stress",
@@ -106,9 +106,9 @@ armor=100
             value: Some("777"),
             section: Some("health"),
         })
-        .expect("add patch");
+        .fixture("add patch");
         let preview =
-            preview_profile_patch(&root, "stress", "data/settings.ini").expect("preview");
+            preview_profile_patch(&root, "stress", "data/settings.ini").fixture("preview");
         assert!(preview.exists);
         assert_eq!(preview.operations, 1);
         assert_eq!(preview.applied, 1);
@@ -123,17 +123,17 @@ armor=100
             preview.removed
         );
         // The preview never writes.
-        assert_eq!(fs::read_to_string(&target).expect("read target"), original);
+        assert_eq!(fs::read_to_string(&target).fixture("read target"), original);
         // A target with no patches is a usage error.
         assert!(preview_profile_patch(&root, "stress", "data/other.ini").is_err());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
     fn patches_export_and_import_round_trip()
     {
         let root = fixture("patch-portable");
-        create_profile(&root, "copy").expect("create profile");
+        create_profile(&root, "copy").fixture("create profile");
         add_profile_patch(AddProfilePatch {
             game_root: &root,
             profile_name: "stress",
@@ -145,17 +145,17 @@ armor=100
             value: Some("777"),
             section: Some("health"),
         })
-        .expect("add patch");
+        .fixture("add patch");
         let file = root.join("patches.json");
         assert_eq!(
-            export_profile_patches(&root, "stress", &file).expect("export"),
+            export_profile_patches(&root, "stress", &file).fixture("export"),
             1
         );
         assert_eq!(
-            import_profile_patches(&root, "copy", &file, PatchMerge::Merge).expect("import"),
+            import_profile_patches(&root, "copy", &file, PatchMerge::Merge).fixture("import"),
             1
         );
-        let imported = list_profile_patches(&root, "copy").expect("list");
+        let imported = list_profile_patches(&root, "copy").fixture("list");
         assert_eq!(
             imported["data/settings.ini"]
                 .as_array()
@@ -164,23 +164,23 @@ armor=100
         );
 
         // The default merges (appends), and --replace swaps the map.
-        import_profile_patches(&root, "copy", &file, PatchMerge::Merge).expect("merge");
-        let merged = list_profile_patches(&root, "copy").expect("list");
+        import_profile_patches(&root, "copy", &file, PatchMerge::Merge).fixture("merge");
+        let merged = list_profile_patches(&root, "copy").fixture("list");
         assert_eq!(
             merged["data/settings.ini"]
                 .as_array()
                 .map(Vec::len),
             Some(SAMPLE_PATCH_COUNT)
         );
-        import_profile_patches(&root, "copy", &file, PatchMerge::Replace).expect("replace");
-        let replaced = list_profile_patches(&root, "copy").expect("list");
+        import_profile_patches(&root, "copy", &file, PatchMerge::Replace).fixture("replace");
+        let replaced = list_profile_patches(&root, "copy").fixture("list");
         assert_eq!(
             replaced["data/settings.ini"]
                 .as_array()
                 .map(Vec::len),
             Some(1)
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -194,10 +194,10 @@ armor=100
             }
         });
         assert_eq!(
-            merge_patch_document(&root, "stress", &document, PatchMerge::Merge).expect("merge"),
+            merge_patch_document(&root, "stress", &document, PatchMerge::Merge).fixture("merge"),
             1
         );
-        let listed = list_profile_patches(&root, "stress").expect("list");
+        let listed = list_profile_patches(&root, "stress").fixture("list");
         assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
 
         // An invalid operation is refused and writes nothing.
@@ -205,9 +205,9 @@ armor=100
             "patches": {"data/x.ini": [{"op": "explode"}]}
         });
         assert!(merge_patch_document(&root, "stress", &bad, PatchMerge::Merge).is_err());
-        let listed = list_profile_patches(&root, "stress").expect("list");
+        let listed = list_profile_patches(&root, "stress").fixture("list");
         assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -232,11 +232,11 @@ armor=100
                 "data/x.ini": [{"op": "set-key", "key": "b", "value": "2"}]
             }
         });
-        merge_patch_document(&root, "stress", &backslashed, PatchMerge::Merge).expect("merge");
-        let listed = list_profile_patches(&root, "stress").expect("list");
+        merge_patch_document(&root, "stress", &backslashed, PatchMerge::Merge).fixture("merge");
+        let listed = list_profile_patches(&root, "stress").fixture("list");
         let targets: Vec<&String> = listed.keys().collect();
         assert_eq!(targets, vec!["data/x.ini"], "one normalized target");
         assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(SAMPLE_PATCH_COUNT));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

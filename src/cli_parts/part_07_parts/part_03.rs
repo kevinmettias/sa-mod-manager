@@ -46,6 +46,7 @@ fn handle_update_auth_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             Ok(())
         }
+        // rust-panic: allow: the caller dispatches only the three action words this match names
         _ => unreachable!("action is one of status, set, clear"),
     };
 }
@@ -318,7 +319,7 @@ fn handle_update_source_command(arguments: Vec<String>) -> Result<(), AppError>
                     iter.next()
                         .ok_or_else(|| usage_error("--nexus-id needs a number"))?
                         .parse()
-                        .map_err(|_| usage_error("--nexus-id needs a number"))?,
+                        .map_err(|err| usage_error(&format!("--nexus-id needs a number: {err}")))?,
                 );
             }
             "--github" => github = iter.next(),

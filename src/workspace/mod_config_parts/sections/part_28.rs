@@ -9,9 +9,9 @@
         ));
         let state = state_directory(&root);
         let config_dir = state.join("mods").join("moved");
-        fs::create_dir_all(&config_dir).expect("create fixture");
+        fs::create_dir_all(&config_dir).fixture("create fixture");
         let real = root.join("Anima\u{00e7}\u{00e3}o.7z");
-        fs::write(&real, b"archive").expect("write fixture");
+        fs::write(&real, b"archive").fixture("write fixture");
         let mojibake = real
             .display()
             .to_string()
@@ -28,17 +28,17 @@
                 "hand_note": "keep me",
                 "install_roots": [{"source": "files", "target": "CLEO", "kind": "cleo", "enabled": true, "optional": false}]
             }))
-            .expect("serialize config"),
+            .fixture("serialize config"),
         )
-        .expect("write config");
-        let repaired = repair_mod_config_package(&root, "moved").expect("repair");
+        .fixture("write config");
+        let repaired = repair_mod_config_package(&root, "moved").fixture("repair");
         assert_eq!(repaired, real);
         let written: serde_json::Value = serde_json::from_str(
-            &fs::read_to_string(&config_path).expect("read config"),
+            &fs::read_to_string(&config_path).fixture("read config"),
         )
-        .expect("parse config");
+        .fixture("parse config");
         assert_eq!(written["package"], real.display().to_string());
         assert_eq!(written["hand_note"], "keep me");
         assert_eq!(written["install_roots"][0]["target"], "CLEO");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

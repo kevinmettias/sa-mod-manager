@@ -441,6 +441,7 @@ pub mod api
     #[cfg(test)]
     mod tests
     {
+        use crate::prelude::FixtureValue;
         use super::*;
 
         #[test]
@@ -451,12 +452,12 @@ pub mod api
                 std::process::id(),
                 crate::reporting::unix_now()
             ));
-            std::fs::create_dir_all(&root).expect("create fixture");
-            let text = environment_status_json(&root, "p").expect("status");
+            std::fs::create_dir_all(&root).fixture("create fixture");
+            let text = environment_status_json(&root, "p").fixture("status");
             let value: serde_json::Value =
-                serde_json::from_str(&text).expect("valid JSON");
+                serde_json::from_str(&text).fixture("valid JSON");
             assert_eq!(value["built"], serde_json::json!(false));
-            std::fs::remove_dir_all(&root).expect("remove fixture");
+            std::fs::remove_dir_all(&root).fixture("remove fixture");
         }
     }
 }

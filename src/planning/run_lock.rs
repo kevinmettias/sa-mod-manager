@@ -152,16 +152,16 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         {
-            let guard = acquire_run_lock(&root).expect("first lock succeeds");
+            let guard = acquire_run_lock(&root).fixture("first lock succeeds");
             let second = acquire_run_lock(&root);
             assert!(second.is_err(), "a live lock must refuse a second run");
             drop(guard);
         }
-        let third = acquire_run_lock(&root).expect("lock released on drop");
+        let third = acquire_run_lock(&root).fixture("lock released on drop");
         drop(third);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -177,9 +177,9 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let path = run_lock_path(&root);
-        let first = acquire_run_lock(&root).expect("first owner");
+        let first = acquire_run_lock(&root).fixture("first owner");
 
         let _ = fs::write(&path, "");
         assert!(
@@ -193,9 +193,9 @@ mod tests
         );
 
         drop(first);
-        let next = acquire_run_lock(&root).expect("the lock is free once its owner releases it");
+        let next = acquire_run_lock(&root).fixture("the lock is free once its owner releases it");
         drop(next);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -208,18 +208,18 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(state_directory(&root)).expect("create fixture");
+        fs::create_dir_all(state_directory(&root)).fixture("create fixture");
         let mut record = format!("pid={}\n", std::process::id());
         if let Some(ticks) = crate::game_launch::current_program_start_ticks()
         {
             record.push_str(&format!("start_ticks={ticks}\n"));
         }
-        fs::write(run_lock_path(&root), record).expect("write legacy lock");
+        fs::write(run_lock_path(&root), record).fixture("write legacy lock");
         assert!(acquire_run_lock(&root).is_err(), "a live legacy owner is honoured");
 
-        fs::write(run_lock_path(&root), "pid=4294967294\n").expect("write stale legacy lock");
-        let guard = acquire_run_lock(&root).expect("a dead legacy owner's lock is free");
+        fs::write(run_lock_path(&root), "pid=4294967294\n").fixture("write stale legacy lock");
+        let guard = acquire_run_lock(&root).fixture("a dead legacy owner's lock is free");
         drop(guard);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

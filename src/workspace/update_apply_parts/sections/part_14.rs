@@ -10,7 +10,7 @@
         mod_id: None,
         include_dependencies: true,
         profile_only: false,
-    }).expect("plan");
+    }).fixture("plan");
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
@@ -55,10 +55,10 @@
         stop_on_error: false,
         progress: Some(&callback),
     })
-        .expect("apply");
+        .fixture("apply");
         assert!(
             *saw_pending.borrow(),
             "the batch record must already name pending items before downloads/imports run"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -256,6 +256,7 @@ fn shared_relative_paths(
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use crate::prelude::{PathBuf, env, fs, unix_now};
 
@@ -300,18 +301,18 @@ mod tests
             unix_now()
         ));
         let game = root.join("game");
-        fs::create_dir_all(&game).expect("create game");
-        fs::write(game.join("GTAIV.exe"), b"exe").expect("write exe");
+        fs::create_dir_all(&game).fixture("create game");
+        fs::write(game.join("GTAIV.exe"), b"exe").fixture("write exe");
         let package = root.join("pkg");
         fs::create_dir_all(package.join("update").join("common").join("data"))
-            .expect("create package");
+            .fixture("create package");
         fs::write(package.join("update").join("common").join("data").join("x.dat"), b"x")
-            .expect("write payload");
+            .fixture("write payload");
         fs::create_dir_all(package.join("update").join("pc").join("data"))
-            .expect("create package");
+            .fixture("create package");
         fs::write(package.join("update").join("pc").join("data").join("y.dat"), b"y")
-            .expect("write payload");
-        let report = crate::prelude::analyze_package(&package, &game).expect("analyze");
+            .fixture("write payload");
+        let report = crate::prelude::analyze_package(&package, &game).fixture("analyze");
 
         let mut operations = vec![
             test_operation("update", game.join("update")),
@@ -327,7 +328,7 @@ mod tests
         );
         assert_eq!(operations[0].source_root, "update");
 
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -339,13 +340,13 @@ mod tests
             unix_now()
         ));
         let game = root.join("game");
-        fs::create_dir_all(&game).expect("create game");
-        fs::write(game.join("GTAIV.exe"), b"exe").expect("write exe");
+        fs::create_dir_all(&game).fixture("create game");
+        fs::write(game.join("GTAIV.exe"), b"exe").fixture("write exe");
         let package = root.join("pkg");
-        fs::create_dir_all(package.join("WrapperVersion")).expect("create package");
+        fs::create_dir_all(package.join("WrapperVersion")).fixture("create package");
         fs::write(package.join("WrapperVersion").join("enbbloom.fx"), b"shader")
-            .expect("write payload");
-        let report = crate::prelude::analyze_package(&package, &game).expect("analyze");
+            .fixture("write payload");
+        let report = crate::prelude::analyze_package(&package, &game).fixture("analyze");
 
         let mut operations = vec![
             test_operation("WrapperVersion", game.clone()),
@@ -355,7 +356,7 @@ mod tests
         assert_eq!(operations.len(), 1);
         assert_eq!(operations[0].source_root, "WrapperVersion");
 
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -367,13 +368,13 @@ mod tests
             unix_now()
         ));
         let game = root.join("game");
-        fs::create_dir_all(&game).expect("create game");
-        fs::write(game.join("GTAIV.exe"), b"exe").expect("write exe");
+        fs::create_dir_all(&game).fixture("create game");
+        fs::write(game.join("GTAIV.exe"), b"exe").fixture("write exe");
         let package = root.join("pkg");
-        fs::create_dir_all(package.join("WrapperVersion")).expect("create package");
+        fs::create_dir_all(package.join("WrapperVersion")).fixture("create package");
         fs::write(package.join("WrapperVersion").join("enbbloom.fx"), b"shader")
-            .expect("write payload");
-        let report = crate::prelude::analyze_package(&package, &game).expect("analyze");
+            .fixture("write payload");
+        let report = crate::prelude::analyze_package(&package, &game).fixture("analyze");
 
         let mut operations = vec![
             test_operation("WrapperVersion", game.clone()),
@@ -386,7 +387,7 @@ mod tests
             "the file lands somewhere the folder does not"
         );
 
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     fn test_operation(source: &str, target: PathBuf) -> InstallOperation

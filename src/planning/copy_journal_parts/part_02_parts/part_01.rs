@@ -70,6 +70,7 @@ pub(super) fn file_hashes(path: &Path) -> Result<(String, String), AppError>
 #[cfg(test)]
 mod tests
 {
+    use super::*;
     include!("sections/part_01.rs");
     include!("sections/part_02.rs");
     include!("sections/part_03.rs");

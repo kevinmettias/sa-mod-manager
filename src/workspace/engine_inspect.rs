@@ -323,7 +323,7 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         let path = root.join("gta_sa.exe");
         fs::write(
             &path,
@@ -332,8 +332,8 @@ mod tests
                 large_address_aware: true,
             }),
         )
-        .expect("exe");
-        let report = inspect_engine(&root).expect("inspect");
+        .fixture("exe");
+        let report = inspect_engine(&root).fixture("inspect");
         assert_eq!(report.image.machine, "x86");
         assert!(!report.image.is_64_bit);
         assert!(report.image.large_address_aware);
@@ -345,6 +345,6 @@ mod tests
                 .iter()
                 .any(|note| note.contains("32-bit image"))
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

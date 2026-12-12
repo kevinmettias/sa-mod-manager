@@ -8,14 +8,14 @@
             unix_now()
         ));
         let source = root.join("source");
-        fs::create_dir_all(source.join("framework")).expect("create fixture");
-        fs::create_dir_all(source.join("cleo")).expect("create fixture");
-        fs::write(source.join("cleo").join("a.cs"), b"script").expect("write fixture");
+        fs::create_dir_all(source.join("framework")).fixture("create fixture");
+        fs::create_dir_all(source.join("cleo")).fixture("create fixture");
+        fs::write(source.join("cleo").join("a.cs"), b"script").fixture("write fixture");
         fs::write(source.join("framework").join("d3d9.dll"), b"proxy")
-            .expect("write fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+            .fixture("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("m")).fixture("create fixture");
         let config_path = state.join("mods").join("m").join("mod.json");
         fs::write(
             &config_path,
@@ -24,15 +24,15 @@
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         // An imported but disabled provider whose version cannot satisfy m's
         // requirement: a warning-level dependency item, not a blocked one.
-        fs::create_dir_all(state.join("mods").join("h")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("h")).fixture("create fixture");
         fs::write(
             state.join("mods").join("h").join("mod.json"),
             r#"{"version":1,"id":"h","package":"x","enabled":false,"install_roots":[],"package_metadata":[{"source":"fabric.mod.json","format":"fabric","id":"helpermod","version":"1.0.0","dependencies":[]}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
@@ -48,7 +48,7 @@
         // the fixture its own root so this test does not depend on whether the
         // machine running it has a GTA SA save folder.
         let save_root = root.join("save-fixture");
-        fs::create_dir_all(&save_root).expect("create save root");
+        fs::create_dir_all(&save_root).fixture("create save root");
         profile.extra.insert(
             "save_policy".to_string(),
             serde_json::json!({
@@ -57,16 +57,16 @@
                 "save_root": save_root.display().to_string()
             }),
         );
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
 
-        let report = collect_completion_gate(&root, "p").expect("gate");
+        let report = collect_completion_gate(&root, "p").fixture("gate");
         assert_eq!(report.items.len(), SAMPLE_ITEM_COUNT);
         let item = |id: &str| {
             report
                 .items
                 .iter()
                 .find(|item| item.id == id)
-                .expect("item")
+                .fixture("item")
         };
         assert_eq!(item("inventory").status, GateStatus::Attention);
         assert!(item("inventory")
@@ -127,15 +127,15 @@
         assert!(render_completion_gate_markdown(&report).contains("[blocked]"));
 
         record_deploy_event(&root, "prepared", "p", Path::new("a.journal"))
-            .expect("record prepared");
+            .fixture("record prepared");
         record_deploy_event(&root, "rolled-back", "", Path::new("a.journal"))
-            .expect("record rollback");
-        let report = collect_completion_gate(&root, "p").expect("gate after history");
+            .fixture("record rollback");
+        let report = collect_completion_gate(&root, "p").fixture("gate after history");
         let deploy = report
             .items
             .iter()
             .find(|item| item.id == "deploy")
-            .expect("deploy item");
+            .fixture("deploy item");
         assert_eq!(deploy.status, GateStatus::Ok);
         assert!(deploy.detail.contains("deploy and restore recorded"));
         assert!(
@@ -153,13 +153,13 @@
             "the evidence path says it is pruned: {:?}",
             deploy.evidence
         );
-        fs::write(root.join("a.journal"), b"{}").expect("write journal");
-        let report = collect_completion_gate(&root, "p").expect("gate with retained journal");
+        fs::write(root.join("a.journal"), b"{}").fixture("write journal");
+        let report = collect_completion_gate(&root, "p").fixture("gate with retained journal");
         let deploy = report
             .items
             .iter()
             .find(|item| item.id == "deploy")
-            .expect("deploy item");
+            .fixture("deploy item");
         assert!(
             !deploy.detail.contains("has since been pruned"),
             "a retained journal is not called pruned: {}",
@@ -167,13 +167,13 @@
         );
 
         profile.mods[0].load_order = SAMPLE_SECOND_LOAD_ORDER;
-        write_profile_json(&root, &profile).expect("change profile");
-        let report = collect_completion_gate(&root, "p").expect("gate after change");
+        write_profile_json(&root, &profile).fixture("change profile");
+        let report = collect_completion_gate(&root, "p").fixture("gate after change");
         let deploy = report
             .items
             .iter()
             .find(|item| item.id == "deploy")
-            .expect("deploy item");
+            .fixture("deploy item");
         assert_eq!(
             deploy.status,
             GateStatus::Attention,
@@ -185,18 +185,18 @@
             name: "q".to_string(),
             ..Default::default()
         };
-        write_profile_json(&root, &other).expect("write other profile");
-        let report = collect_completion_gate(&root, "q").expect("gate other");
+        write_profile_json(&root, &other).fixture("write other profile");
+        let report = collect_completion_gate(&root, "q").fixture("gate other");
         let deploy = report
             .items
             .iter()
             .find(|item| item.id == "deploy")
-            .expect("deploy item");
+            .fixture("deploy item");
         assert_eq!(
             deploy.status,
             GateStatus::Unknown,
             "another profile's deploy is not evidence for this one"
         );
         assert!(deploy.detail.contains("last run: none recorded"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

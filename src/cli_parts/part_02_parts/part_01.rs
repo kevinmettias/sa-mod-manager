@@ -128,7 +128,7 @@ fn handle_profile_save_policy_command(arguments: Vec<String>) -> Result<(), AppE
                 overrides.retention = Some(
                     value
                         .parse::<usize>()
-                        .map_err(|_| usage_error("--retention requires a positive integer"))?,
+                        .map_err(|err| usage_error(&format!("--retention requires a positive integer: {err}")))?,
                 );
             }
             "--clear" => clear = true,
@@ -309,7 +309,7 @@ fn handle_profile_priority_command(arguments: Vec<String>) -> Result<(), AppErro
         Some(
             value
                 .parse::<i32>()
-                .map_err(|_| usage_error("priority must be a number or `off`"))?,
+                .map_err(|err| usage_error(&format!("priority must be a number or `off`: {err}")))?,
         )
     };
     return set_profile_folder_priority(

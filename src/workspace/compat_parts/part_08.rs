@@ -127,7 +127,7 @@ mod patch_template_tests
         let document = patch_template_for_target("data/x.dat", &differences);
         let operations = document["patches"]["data/x.dat"]
             .as_array()
-            .expect("operations array");
+            .fixture("operations array");
         assert_eq!(operations.len(), SAMPLE_FILE_COUNT);
         assert!(operations.iter().any(|operation| {
             operation["key"] == "APC" && operation["value"] == "13000 2.5"
@@ -225,7 +225,7 @@ mod single_value_patch_tests
                     .collect()
             })
             .unwrap_or_default();
-        let patches = parse_profile_patches(&extra).expect("parses as profile patches");
+        let patches = parse_profile_patches(&extra).fixture("parses as profile patches");
         assert!(patches.contains_key("modloader/shared/settings.ini"));
         let operation = &document["patches"]["modloader/shared/settings.ini"][0];
         assert_eq!(operation["op"], "set-key");
@@ -345,22 +345,22 @@ mod manual_step_target_tests
             std::process::id(),
             unix_now()
         ));
-        ensure_state(&root).expect("create fixture");
+        ensure_state(&root).fixture("create fixture");
         let mut configs = Vec::new();
         for (id, model) in [("alpha", "alpha.meta"), ("beta", "beta.meta")]
         {
             let source = root.join("sources").join(id);
             let package = source.join("pkg.oiv");
-            fs::create_dir_all(&package).expect("create fixture");
+            fs::create_dir_all(&package).fixture("create fixture");
             let assembly = format!(
                 "<package><content><archive path=\"update/update.rpf\"><add source=\"{model}\">common/data/shared.meta</add></archive></content></package>"
             );
-            fs::write(package.join("assembly.xml"), assembly).expect("write fixture");
+            fs::write(package.join("assembly.xml"), assembly).fixture("write fixture");
             let config = state_directory(&root)
                 .join("mods")
                 .join(id)
                 .join("mod.json");
-            fs::create_dir_all(config.parent().expect("config dir")).expect("create mod dir");
+            fs::create_dir_all(config.parent().fixture("config dir")).fixture("create mod dir");
             fs::write(
                 &config,
                 serde_json::json!({
@@ -378,7 +378,7 @@ mod manual_step_target_tests
                 })
                 .to_string(),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
             configs.push(config);
         }
         let profile = serde_json::json!({
@@ -390,26 +390,26 @@ mod manual_step_target_tests
             ]
         });
         let profiles = state_directory(&root).join("profiles");
-        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::create_dir_all(&profiles).fixture("create profiles");
         fs::write(
             profiles.join("p.json"),
-            serde_json::to_string_pretty(&profile).expect("serialize profile"),
+            serde_json::to_string_pretty(&profile).fixture("serialize profile"),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let report = suggest_step_choices(&root, "p").expect("suggest");
+        let report = suggest_step_choices(&root, "p").fixture("suggest");
         assert_eq!(report.shared, 1);
         assert_eq!(report.undecided, 1);
         assert_eq!(report.suggestions[0].suggested, "beta");
 
         let recorded =
-            apply_step_suggestions(&root, "p", &report.suggestions).expect("apply suggestions");
+            apply_step_suggestions(&root, "p", &report.suggestions).fixture("apply suggestions");
         assert_eq!(recorded, 1);
-        let after = suggest_step_choices(&root, "p").expect("suggest again");
+        let after = suggest_step_choices(&root, "p").fixture("suggest again");
         assert_eq!(after.undecided, 0);
-        let decided = collect_manual_step_targets(&root, "p").expect("read targets");
+        let decided = collect_manual_step_targets(&root, "p").fixture("read targets");
         assert_eq!(decided.targets[0].chosen.as_deref(), Some("beta"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -420,7 +420,7 @@ mod manual_step_target_tests
             std::process::id(),
             unix_now()
         ));
-        ensure_state(&root).expect("create fixture");
+        ensure_state(&root).fixture("create fixture");
         let mut profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
@@ -434,11 +434,11 @@ mod manual_step_target_tests
             "step_choices".to_string(),
             serde_json::Value::Object(choices),
         );
-        write_profile_json(&root, &profile).expect("write fixture");
-        let problems = stale_step_choices(&root, "p").expect("check choices");
+        write_profile_json(&root, &profile).fixture("write fixture");
+        let problems = stale_step_choices(&root, "p").fixture("check choices");
         assert_eq!(problems.len(), 1);
         assert!(problems[0].contains("names no shared external-tool target"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]

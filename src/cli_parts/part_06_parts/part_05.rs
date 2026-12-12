@@ -277,7 +277,7 @@ fn handle_storefront_search_command(arguments: Vec<String>) -> Result<(), AppErr
                 };
                 limit = value
                     .parse::<usize>()
-                    .map_err(|_| usage_error("--limit requires a positive integer"))?;
+                    .map_err(|err| usage_error(&format!("--limit requires a positive integer: {err}")))?;
             }
             other if other.starts_with('-') =>
             {

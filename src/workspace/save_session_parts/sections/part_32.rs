@@ -9,7 +9,7 @@
         ));
         let parent = base.join("saves");
         let child = parent.join("episodes");
-        fs::create_dir_all(&child).expect("roots");
+        fs::create_dir_all(&child).fixture("roots");
         let lock_dir = base.join("locks");
         let roots = [
             SaveRootSource {
@@ -24,5 +24,5 @@
         let error = SaveRootLocks::acquire(&lock_dir, &base.join("game"), "s1", &roots)
             .expect_err("nested roots must be refused");
         assert!(format!("{error}").contains("overlap"));
-        fs::remove_dir_all(&base).expect("remove fixture");
+        fs::remove_dir_all(&base).fixture("remove fixture");
     }

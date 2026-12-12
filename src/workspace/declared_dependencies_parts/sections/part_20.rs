@@ -40,7 +40,7 @@
         write_profile_row(&root, "library", ProfileRowState::Disabled);
         write_profile_row(&root, "plugin", ProfileRowState::Enabled);
 
-        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let requirements = collect_declared_requirements(&root, "test").fixture("collect");
 
         assert_eq!(status_of(&requirements, "absentmod"), DECLARED_STATUS_MISSING);
         assert_eq!(status_of(&requirements, "library"), DECLARED_STATUS_AVAILABLE);
@@ -50,7 +50,7 @@
                 .any(|requirement| requirement.dependency == "Skyrim.esm"),
             "{requirements:?}"
         );
-        let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");
+        let report = satisfy_declared_dependencies(&root, "test").fixture("satisfy");
         assert_eq!(report.enabled.len(), 1);
         assert_eq!(report.enabled[0].provider, "library");
         crate::test_support::remove_fixture_tree(&root);

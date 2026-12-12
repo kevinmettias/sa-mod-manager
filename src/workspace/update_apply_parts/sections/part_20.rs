@@ -13,7 +13,7 @@
         mod_id: None,
         include_dependencies: true,
         profile_only: false,
-    }).expect("plan");
+    }).fixture("plan");
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
@@ -25,9 +25,9 @@
         stop_on_error: false,
         progress: None,
     })
-            .expect("apply");
+            .fixture("apply");
 
-        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, Redeployment::Skip).expect("rollback");
+        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, Redeployment::Skip).fixture("rollback");
 
         assert_eq!(rolled.batch.status, "rolled-back", "{:?}", rolled.batch.items);
         assert!(
@@ -39,5 +39,5 @@
             "{:?}",
             rolled.batch.items
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

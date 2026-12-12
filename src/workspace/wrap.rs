@@ -152,10 +152,10 @@ mod tests
         ));
         let state = state_directory(&root);
         let source = state.join("library").join("probe").join("source");
-        fs::create_dir_all(source.join("files")).expect("create fixture");
-        fs::write(source.join("files").join("script.cs"), b"script").expect("write fixture");
+        fs::create_dir_all(source.join("files")).fixture("create fixture");
+        fs::write(source.join("files").join("script.cs"), b"script").fixture("write fixture");
         let config_dir = state.join("mods").join("probe");
-        fs::create_dir_all(&config_dir).expect("create fixture");
+        fs::create_dir_all(&config_dir).fixture("create fixture");
         fs::write(
             config_dir.join("mod.json"),
             format!(
@@ -163,14 +163,14 @@ mod tests
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let output = export_wrap(&root, "probe", None).expect("export");
+        let output = export_wrap(&root, "probe", None).fixture("export");
         assert!(output.extension().and_then(OsStr::to_str) == Some("wrap"));
-        let report = analyze_package(&output, &root).expect("analyze exported wrap");
+        let report = analyze_package(&output, &root).fixture("analyze exported wrap");
         assert_eq!(report.manifest_roots.len(), 1);
         assert_eq!(report.manifest_roots[0].source, "files");
         assert_eq!(report.manifest_roots[0].target, "CLEO");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

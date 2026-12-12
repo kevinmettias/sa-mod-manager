@@ -10,7 +10,7 @@
         mod_id: None,
         include_dependencies: true,
         profile_only: false,
-    }).expect("plan");
+    }).fixture("plan");
         assert_eq!(plan.items.len(), SAMPLE_ITEM_COUNT);
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
@@ -23,7 +23,7 @@
         stop_on_error: true,
         progress: None,
     })
-            .expect("apply");
+            .fixture("apply");
         let failed = applied
             .batch
             .items
@@ -44,5 +44,5 @@
             .iter()
             .any(|note| note.contains("stopped after the first failure")));
         assert_eq!(applied.batch.status, "failed");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

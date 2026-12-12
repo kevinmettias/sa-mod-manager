@@ -131,52 +131,52 @@ mod tests
     fn stores_verifies_and_deduplicates()
     {
         let root = fixture();
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         let source = root.join("source.bin");
-        fs::write(&source, b"payload").expect("source");
-        let expected = sha256_file(&source).expect("hash");
+        fs::write(&source, b"payload").fixture("source");
+        let expected = sha256_file(&source).fixture("hash");
         let store = ContentStore::new(root.join("objects"));
-        let first = store.ensure(&source, &expected).expect("store");
+        let first = store.ensure(&source, &expected).fixture("store");
         assert!(first.is_file());
         assert!(store.contains(&expected));
         // The same object is reused, and a bare hex hash matches the prefixed
         // manifest spelling for verification purposes.
-        let bare = expected.strip_prefix("sha256:").expect("prefix");
-        let again = store.ensure(&source, bare).expect("reuse");
+        let bare = expected.strip_prefix("sha256:").fixture("prefix");
+        let again = store.ensure(&source, bare).fixture("reuse");
         assert_eq!(again, store.object_path(bare));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
     fn repairs_an_object_damaged_after_it_was_stored()
     {
         let root = fixture();
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         let source = root.join("source.bin");
-        fs::write(&source, b"payload").expect("source");
-        let expected = sha256_file(&source).expect("hash");
+        fs::write(&source, b"payload").fixture("source");
+        let expected = sha256_file(&source).fixture("hash");
         let store = ContentStore::with_hex_names(root.join("objects"));
-        let object = store.ensure(&source, &expected).expect("store");
-        fs::write(&object, b"damaged").expect("damage object");
-        let repaired = store.ensure(&source, &expected).expect("repair");
-        assert_eq!(sha256_file(&repaired).expect("hash repaired"), expected);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        let object = store.ensure(&source, &expected).fixture("store");
+        fs::write(&object, b"damaged").fixture("damage object");
+        let repaired = store.ensure(&source, &expected).fixture("repair");
+        assert_eq!(sha256_file(&repaired).fixture("hash repaired"), expected);
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
     fn refuses_a_hash_mismatch_and_leaves_no_object()
     {
         let root = fixture();
-        fs::create_dir_all(&root).expect("fixture");
+        fs::create_dir_all(&root).fixture("fixture");
         let source = root.join("source.bin");
-        fs::write(&source, b"payload").expect("source");
+        fs::write(&source, b"payload").fixture("source");
         let store = ContentStore::new(root.join("objects"));
         let error = store
             .ensure(&source, "sha256:0000")
             .expect_err("mismatch");
         assert!(format!("{error}").contains("hash mismatch"));
         assert!(!store.contains("sha256:0000"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
 }

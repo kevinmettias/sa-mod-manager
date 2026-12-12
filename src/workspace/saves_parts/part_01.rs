@@ -13,6 +13,7 @@ static SNAPSHOT_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn snapshot_id(profile: &str, created_unix: u64) -> String
 {
+    // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
     let sequence = SNAPSHOT_COUNTER.fetch_add(1, Ordering::Relaxed);
     return format!(
         "save-{}-{created_unix}-{}-{sequence}",

@@ -8,7 +8,7 @@
         fs::write(
             live.join("GTASAsf1.b"),sample_save_bytes_value_6,
         )
-        .expect("first save");
+        .fixture("first save");
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",
@@ -25,15 +25,15 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
+        .fixture("begin");
             let sample_save_bytes_value_5 =
             super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS);
         fs::write(
             live.join("GTASAsf1.b"),sample_save_bytes_value_5,
         )
-        .expect("progress save");
-        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
-        let diff = ended.save_diff.expect("session diff");
+        .fixture("progress save");
+        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).fixture("end");
+        let diff = ended.save_diff.fixture("session diff");
         assert_eq!(
             diff.from_save.as_ref().and_then(|save| save.money),
             Some(i64::from(OLD_MONEY))
@@ -46,5 +46,5 @@
             diff.to_save.as_ref().and_then(|save| save.missions),
             Some(NEW_MISSIONS)
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

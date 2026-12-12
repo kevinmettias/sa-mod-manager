@@ -9,21 +9,21 @@
         ));
         let state = state_directory(&root);
         let source_root = state.join("library").join("iv").join("source");
-        fs::create_dir_all(source_root.join("files")).expect("create fixture");
-        fs::create_dir_all(source_root.join("plugin")).expect("create fixture");
-        fs::write(source_root.join("plugin").join("My.asi"), b"asi").expect("write fixture");
-        fs::create_dir_all(source_root.join("script")).expect("create fixture");
+        fs::create_dir_all(source_root.join("files")).fixture("create fixture");
+        fs::create_dir_all(source_root.join("plugin")).fixture("create fixture");
+        fs::write(source_root.join("plugin").join("My.asi"), b"asi").fixture("write fixture");
+        fs::create_dir_all(source_root.join("script")).fixture("create fixture");
         fs::write(source_root.join("script").join("My.net.dll"), b"dll")
-            .expect("write fixture");
+            .fixture("write fixture");
         fs::write(
             source_root.join("files").join("commandline.txt"),
             b"-norestrictions",
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         fs::write(source_root.join("files").join("GTAIV.exe"), b"exe")
-            .expect("write fixture");
+            .fixture("write fixture");
         let config_dir = state.join("mods").join("iv");
-        fs::create_dir_all(&config_dir).expect("create fixture");
+        fs::create_dir_all(&config_dir).fixture("create fixture");
         let config_path = config_dir.join("mod.json");
         fs::write(
             &config_path,
@@ -32,8 +32,8 @@
                 source_root.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        .fixture("write fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             format!(
@@ -41,9 +41,9 @@
                 config_path.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let warnings = collect_gta_iv_warnings(&root, "p").expect("warnings");
+        let warnings = collect_gta_iv_warnings(&root, "p").fixture("warnings");
         assert!(warnings.iter().any(|line| line.contains("commandline.txt")));
         assert!(warnings.iter().any(|line| line.contains("GTAIV.exe")));
         assert!(warnings.iter().any(|line| line.contains("ASI loader")));
@@ -55,17 +55,17 @@
             .any(|line| line.contains("wholesale")));
 
         // Two proxy loaders can double-load plugins.
-        fs::write(root.join("dinput8.dll"), b"dll").expect("write fixture");
-        fs::write(root.join("dsound.dll"), b"dll").expect("write fixture");
-        let duplicated = collect_gta_iv_warnings(&root, "p").expect("warnings");
+        fs::write(root.join("dinput8.dll"), b"dll").fixture("write fixture");
+        fs::write(root.join("dsound.dll"), b"dll").fixture("write fixture");
+        let duplicated = collect_gta_iv_warnings(&root, "p").fixture("warnings");
         assert!(duplicated.iter().any(|line| line.contains("load twice")));
 
         // An adopted identity root already contains update.rpf; it copies
         // nothing, so it must not raise the wholesale-replacement warning.
-        fs::create_dir_all(root.join("update")).expect("create fixture");
-        fs::write(root.join("update").join("update.rpf"), b"rpf").expect("write fixture");
+        fs::create_dir_all(root.join("update")).fixture("create fixture");
+        fs::write(root.join("update").join("update.rpf"), b"rpf").fixture("write fixture");
         let adopted_dir = state.join("mods").join("adopted");
-        fs::create_dir_all(&adopted_dir).expect("create fixture");
+        fs::create_dir_all(&adopted_dir).fixture("create fixture");
         let adopted_config = adopted_dir.join("mod.json");
         fs::write(
             &adopted_config,
@@ -74,7 +74,7 @@
                 root.join("update").display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             format!(
@@ -83,10 +83,10 @@
                 adopted_config.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
-        let adopted_warnings = collect_gta_iv_warnings(&root, "p").expect("warnings");
+        .fixture("write fixture");
+        let adopted_warnings = collect_gta_iv_warnings(&root, "p").fixture("warnings");
         assert!(!adopted_warnings
             .iter()
             .any(|line| line.contains("wholesale")));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

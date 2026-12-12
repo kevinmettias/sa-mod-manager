@@ -12,21 +12,21 @@
             for (name, bytes) in entries
             {
                 zip.start_file(*name, zip::write::SimpleFileOptions::default())
-                    .expect("start entry");
-                zip.write_all(bytes).expect("write entry");
+                    .fixture("start entry");
+                zip.write_all(bytes).fixture("write entry");
             }
-            return zip.finish().expect("finish zip").into_inner();
+            return zip.finish().fixture("finish zip").into_inner();
         };
         let root = test_root("all_options_nested");
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("create fixture");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let inner = zip_bytes(&[
             ("CLEO/main.cs", b"main"),
             ("Optional/CLEO/extra.cs", b"extra"),
         ]);
         let package = root.join("outer.zip");
-        fs::write(&package, zip_bytes(&[("inner.zip", &inner)])).expect("write package");
+        fs::write(&package, zip_bytes(&[("inner.zip", &inner)])).fixture("write package");
         let options = CommandOptions {
             game_root: game_root.clone(),
             profile: "default".to_string(),
@@ -41,12 +41,12 @@
             OptionSelection::IncludeAll,
             RootRefresh::Keep,
         )
-        .expect("import");
+        .fixture("import");
 
         let config = read_mod_config_json(
             &state_directory(&game_root).join("mods").join("outer").join("mod.json"),
         )
-        .expect("read config");
+        .fixture("read config");
         assert!(
             config
                 .included_options
@@ -56,5 +56,5 @@
             config.included_options,
             config.available_options
         );
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }

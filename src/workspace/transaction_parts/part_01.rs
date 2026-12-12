@@ -149,6 +149,7 @@ pub(crate) fn create_lock_file(path: &Path, text: &str) -> std::io::Result<bool>
     let temp = path.with_file_name(format!(
         ".{name}.tmp-{}-{}",
         std::process::id(),
+        // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
         NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
     ));
     {
@@ -227,13 +228,16 @@ pub(crate) fn process_is_alive(pid: u32) -> bool
 
     const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
     const STILL_ACTIVE: u32 = 259;
+    // SAFETY: pid names a process the caller identified; OpenProcess validates the access mask and returns null on failure, which is checked before use.
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
     if handle.is_null()
     {
         return false;
     }
     let mut code = 0u32;
+    // SAFETY: handle is the non-null process handle just opened and owned here; `&mut code` is a live u32 released by CloseHandle below.
     let read = unsafe { GetExitCodeProcess(handle, &mut code) };
+    // SAFETY: handle is the non-null process handle opened above, owned only by this scope; closing it once here is its contract.
     unsafe
     {
         CloseHandle(handle);
@@ -276,6 +280,7 @@ pub(crate) fn process_start_ticks(pid: u32) -> Option<u64>
     }
 
     const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
+    // SAFETY: pid names a process the caller identified; OpenProcess validates the access mask and returns null on failure, which is checked before use.
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
     if handle.is_null()
     {
@@ -285,9 +290,11 @@ pub(crate) fn process_start_ticks(pid: u32) -> Option<u64>
     let mut exit = FileTime { low: 0, high: 0 };
     let mut kernel = FileTime { low: 0, high: 0 };
     let mut user = FileTime { low: 0, high: 0 };
+    // SAFETY: handle is the non-null process handle owned by this scope; all four FileTime out-pointers are live stack values, and the handle is closed below.
     let ok = unsafe {
         GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user)
     };
+    // SAFETY: handle is the non-null process handle opened above, owned only by this scope; closing it once here is its contract.
     unsafe
     {
         CloseHandle(handle);
@@ -341,6 +348,7 @@ pub(crate) fn terminate_process(pid: u32, start_ticks: Option<u64>) -> bool
     {
         return false;
     }
+    // SAFETY: pid was checked against a live process with matching start ticks; OpenProcess validates the access mask and returns null on failure, which is checked.
     let handle = unsafe {
         OpenProcess(
             PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION,
@@ -352,7 +360,9 @@ pub(crate) fn terminate_process(pid: u32, start_ticks: Option<u64>) -> bool
     {
         return false;
     }
+    // SAFETY: handle is a non-null handle for the verified process, owned only by this scope, and the termination request needs no caller memory.
     let ok = unsafe { TerminateProcess(handle, 1) };
+    // SAFETY: handle is the non-null process handle opened above, owned only by this scope; closing it once here is its contract.
     unsafe
     {
         CloseHandle(handle);

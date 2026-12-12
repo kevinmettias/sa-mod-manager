@@ -307,15 +307,15 @@ mod tests
             unix_now()
         ));
         let inner = wrapper.join("GTAIV");
-        fs::create_dir_all(&inner).expect("create fixture");
-        fs::write(inner.join("GTAIV.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&inner).fixture("create fixture");
+        fs::write(inner.join("GTAIV.exe"), b"exe").fixture("write fixture");
 
-        let resolved = resolve_instance_root(&wrapper.display().to_string()).expect("resolve");
+        let resolved = resolve_instance_root(&wrapper.display().to_string()).fixture("resolve");
         assert_eq!(resolved, inner, "the wrapper resolves to the game folder inside it");
         assert_eq!(crate::game::install_root_for(&inner), inner, "the game folder is itself");
         let unrelated = wrapper.join("not-a-game");
         assert_eq!(crate::game::install_root_for(&unrelated), unrelated, "a non-install is unchanged");
-        fs::remove_dir_all(&wrapper).expect("remove fixture");
+        fs::remove_dir_all(&wrapper).fixture("remove fixture");
     }
 
     #[test]
@@ -368,8 +368,8 @@ mod tests
             variants: vec!["sa-1.0".to_string()],
             last_seen_unix: SAMPLE_LAST_SEEN,
         });
-        let text = serde_json::to_string(&file).expect("serialize registry");
-        let read: RegistryFile = serde_json::from_str(&text).expect("read registry");
+        let text = serde_json::to_string(&file).fixture("serialize registry");
+        let read: RegistryFile = serde_json::from_str(&text).fixture("read registry");
         assert_eq!(read.instances.len(), 1);
         assert_eq!(read.instances[0].root, "F:/Games/SA");
         assert_eq!(read.version, 1);

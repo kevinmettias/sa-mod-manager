@@ -20,15 +20,15 @@
             refresh_roots: false,
             as_id: Some(id),
         })
-                .expect("import");
+                .fixture("import");
         }
         let profiles = state_directory(&game).join("profiles");
-        fs::create_dir_all(&profiles).expect("profiles");
+        fs::create_dir_all(&profiles).fixture("profiles");
         fs::write(
             profiles.join("default.json"),
             r#"{"version":1,"name":"default","mods":[]}"#,
         )
-        .expect("profile");
+        .fixture("profile");
         let plan_id = "plan-deps";
         let plan = serde_json::json!({
             "version": 1,
@@ -57,12 +57,12 @@
             "notes": []
         });
         let plans = state_directory(&game).join("update").join("plans");
-        fs::create_dir_all(&plans).expect("plans");
+        fs::create_dir_all(&plans).fixture("plans");
         fs::write(
             plans.join(format!("{plan_id}.json")),
-            serde_json::to_string(&plan).expect("plan"),
+            serde_json::to_string(&plan).fixture("plan"),
         )
-        .expect("write plan");
+        .fixture("write plan");
         let mut archives = BTreeMap::new();
         archives.insert("dep".to_string(), root.join("missing-dep.zip"));
         archives.insert("m".to_string(), v2.clone());
@@ -74,7 +74,7 @@
         redeploy: false,
         stop_on_error: false,
         progress: None,
-    }).expect("apply");
+    }).fixture("apply");
         let statuses: BTreeMap<&str, &str> = applied
             .batch
             .items
@@ -92,8 +92,8 @@
                     .join("source")
                     .join("Mod.asi")
             )
-            .expect("read source"),
+            .fixture("read source"),
             "one"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

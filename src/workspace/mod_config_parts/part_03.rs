@@ -51,6 +51,7 @@ fn is_install_root_match(existing: &serde_json::Value, root: &ModInstallRootJson
 #[cfg(test)]
 mod tests
 {
+    use super::*;
     use crate::prelude::FixtureValue;
     include!("sections/part_01.rs");
     include!("sections/part_02.rs");

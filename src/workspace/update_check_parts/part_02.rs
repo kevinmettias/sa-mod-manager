@@ -321,8 +321,8 @@ mod tests
             unique
         ));
         let dir = state_directory(&root).join("mods").join("m");
-        std::fs::create_dir_all(&dir).expect("create fixture");
-        std::fs::write(dir.join("mod.json"), config).expect("write config");
+        std::fs::create_dir_all(&dir).fixture("create fixture");
+        std::fs::write(dir.join("mod.json"), config).fixture("write config");
         return root;
     }
 
@@ -332,7 +332,7 @@ mod tests
         let root = fixture(
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
         );
-        let report = check_updates(&root).expect("check");
+        let report = check_updates(&root).fixture("check");
         assert_eq!(report.items.len(), 1);
         assert_eq!(report.items[0].status, "update-available");
         assert_eq!(report.items[0].relation, "newer");
@@ -347,7 +347,7 @@ mod tests
             cache.get("m").map(|item| item.status.as_str()),
             Some("update-available")
         );
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -356,10 +356,10 @@ mod tests
         let root = fixture(
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
         );
-        let report = check_updates(&root).expect("check");
+        let report = check_updates(&root).fixture("check");
         assert_eq!(report.items[0].status, "needs-version");
         assert_eq!(report.items[0].relation, "unknown");
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -369,13 +369,13 @@ mod tests
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
         );
         let other = state_directory(&root).join("mods").join("n");
-        std::fs::create_dir_all(&other).expect("create other");
+        std::fs::create_dir_all(&other).fixture("create other");
         std::fs::write(
             other.join("mod.json"),
             r#"{"version":1,"id":"n","package":"y","enabled":true,"install_roots":[],"release_version":"2.0","update_source":{"kind":"manual","manual_latest_version":"2.1","confirmed":true}}"#,
         )
-        .expect("write other");
-        let report = check_updates_matching(&root, Some("n")).expect("check");
+        .fixture("write other");
+        let report = check_updates_matching(&root, Some("n")).fixture("check");
         assert_eq!(report.items.len(), 1);
         assert_eq!(report.items[0].mod_id, "n");
         assert!(report.skipped.is_empty());
@@ -383,10 +383,10 @@ mod tests
 
         // Profile scope keeps only the profile's members.
         let members: BTreeSet<String> = ["m".to_string()].into_iter().collect();
-        let scoped = check_updates_internal(&root, None, Some(&members)).expect("scoped");
+        let scoped = check_updates_internal(&root, None, Some(&members)).fixture("scoped");
         assert_eq!(scoped.items.len(), 1);
         assert_eq!(scoped.items[0].mod_id, "m");
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -395,11 +395,11 @@ mod tests
         let root = fixture(
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"update_source":{"kind":"manual","manual_latest_version":"1.3"}}"#,
         );
-        let report = check_updates(&root).expect("check");
+        let report = check_updates(&root).fixture("check");
         assert!(report.items.is_empty());
         assert_eq!(report.skipped.len(), 1);
         assert!(report.skipped[0].contains("not confirmed"));
-        std::fs::remove_dir_all(&root).expect("remove fixture");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -411,7 +411,7 @@ mod tests
             unix_now()
         ));
         let path = cache_index_path(&root);
-        fs::create_dir_all(path.parent().expect("index parent")).expect("index dir");
+        fs::create_dir_all(path.parent().fixture("index parent")).fixture("index dir");
         let body = serde_json::json!({
             "version": 1,
             "generated_unix": 1,
@@ -435,14 +435,14 @@ mod tests
                 }
             }
         });
-        fs::write(&path, serde_json::to_string(&body).expect("index")).expect("write index");
+        fs::write(&path, serde_json::to_string(&body).fixture("index")).fixture("write index");
         let cache = read_update_cache(&root);
         assert_eq!(cache.len(), 1);
         assert_eq!(cache["m"].latest_version, "2.0");
 
         // A malformed index falls back to the per-mod files (none here).
-        fs::write(&path, "{not json").expect("break index");
+        fs::write(&path, "{not json").fixture("break index");
         assert!(read_update_cache(&root).is_empty());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

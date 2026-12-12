@@ -53,7 +53,7 @@ mod tests
             state: "running".to_string(),
             count: SAMPLE_COUNT,
         };
-        journal.write(&record).expect("write");
+        journal.write(&record).expect("the journal file was created by the fixture and is writable");
         assert_eq!(journal.read::<Record>(SAMPLE_CAP).expect("read"), Some(record));
         assert!(
             journal.read::<Record>(SMALL_CAP).is_err(),

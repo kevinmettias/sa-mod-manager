@@ -11,7 +11,7 @@
         write_empty_profile(&root, "source");
         write_empty_profile(&root, "target");
         write_modloader_overrides(&state, "target", &BTreeMap::from([("skygfx".to_string(), 0)]))
-            .expect("write overrides");
+            .fixture("write overrides");
         write_separators(
             &state,
             "target",
@@ -21,9 +21,9 @@
                 position: 0,
             }],
         )
-        .expect("write separators");
+        .fixture("write separators");
 
-        let export = export_profile_bundle(&root, "source", None).expect("export");
+        let export = export_profile_bundle(&root, "source", None).fixture("export");
         import_profile_bundle(BundleImportRequest {
         game_root: &root,
         bundle_path: Path::new(&export.path),
@@ -31,9 +31,9 @@
         force: true,
         activate: false,
     })
-            .expect("import");
+            .fixture("import");
 
         assert!(read_modloader_overrides(&state, "target").is_empty(), "no stale overrides");
         assert!(read_separators(&state, "target").is_empty(), "no stale separators");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -10,7 +10,7 @@
             {"id": "iv", "kind": "warning", "adapter": "gta-iv", "when": ["alpha"], "severity": "warning", "message": "m"},
             {"id": "v", "kind": "warning", "adapter": "gta-v", "when": ["alpha"], "severity": "warning", "message": "m"}
         ]))
-        .expect("rules");
+        .fixture("rules");
         let fired = |executable: Option<&str>| {
             let root = env::temp_dir().join(format!(
                 "sa-mod-manager-compat-scope-{}-{}-{}",
@@ -19,23 +19,23 @@
                 unix_now()
             ));
             let profiles = state_directory(&root).join("profiles");
-            fs::create_dir_all(&profiles).expect("create fixture");
+            fs::create_dir_all(&profiles).fixture("create fixture");
             if let Some(executable) = executable
             {
-                fs::write(root.join(executable), b"exe").expect("write fixture");
+                fs::write(root.join(executable), b"exe").fixture("write fixture");
             }
             fs::write(
                 profiles.join("p.json"),
                 r#"{"version":1,"name":"p","mods":[{"id":"alpha","enabled":true,"load_order":100,"config":"alpha/mod.json"}]}"#,
             )
-            .expect("write fixture");
+            .fixture("write fixture");
             let mut ids: Vec<String> = check_profile_compat_with(&root, "p", rules.clone())
-                .expect("check")
+                .fixture("check")
                 .into_iter()
                 .map(|finding| finding.rule)
                 .collect();
             ids.sort();
-            fs::remove_dir_all(&root).expect("remove fixture");
+            fs::remove_dir_all(&root).fixture("remove fixture");
             return ids;
         };
 

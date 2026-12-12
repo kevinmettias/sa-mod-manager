@@ -338,11 +338,11 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         let path = root.join("profile.json");
-        write_text_atomic(&path, "{\"a\":1}").expect("first write");
+        write_text_atomic(&path, "{\"a\":1}").expect("the fixture directory from the line above accepts atomic writes");
         write_text_atomic(&path, "{\"a\":2}").expect("replacement write");
         assert_eq!(fs::read_to_string(&path).expect("read back"), "{\"a\":2}");
         let leftovers: Vec<_> = fs::read_dir(&root)
-            .expect("read dir")
+            .expect("the fixture directory was created above and is readable")
             .filter_map(|entry| entry.ok())
             .filter(|entry| entry.file_name().to_string_lossy().contains(".staging-"))
             .collect();
@@ -364,7 +364,7 @@ mod tests
         fs::create_dir_all(&root).expect("create fixture");
         let source = root.join("source.asi");
         fs::write(&source, b"payload").expect("write source");
-        let mut permissions = fs::metadata(&source).expect("read source").permissions();
+        let mut permissions = fs::metadata(&source).expect("the fixture source file was written above and is readable").permissions();
         permissions.set_readonly(true);
         fs::set_permissions(&source, permissions).expect("mark source read-only");
         let destination = root.join("deployed.asi");
@@ -375,10 +375,10 @@ mod tests
         // restore of an original) and a removal (undo) must both succeed.
         write_text_atomic(&destination, "replaced").expect("replace the copy");
         assert_eq!(fs::read_to_string(&destination).expect("read back"), "replaced");
-        copy_file_atomic(&source, &destination).expect("copy again");
+        copy_file_atomic(&source, &destination).expect("the fixture files are readable and the destination stays writable");
         fs::remove_file(&destination).expect("remove the copy");
 
-        let mut permissions = fs::metadata(&source).expect("read source").permissions();
+        let mut permissions = fs::metadata(&source).expect("the fixture source file was written above and is readable").permissions();
         #[allow(clippy::permissions_set_readonly_false)]
         permissions.set_readonly(false);
         fs::set_permissions(&source, permissions).expect("clear fixture read-only");

@@ -7,7 +7,7 @@
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         write_profile_json(
             &root,
             &ProfileJson {
@@ -15,19 +15,19 @@
                 ..Default::default()
             },
         )
-        .expect("write profile");
+        .fixture("write profile");
         let overrides = SavePolicyOverrides {
             mode: Some(SaveBackupMode::Prompt),
             save_root: Some(PathBuf::from("S:/Saves")),
             backup_dir: Some(PathBuf::from("B:/Backups")),
             retention: Some(SAMPLE_SMALL_RETENTION),
         };
-        set_profile_save_policy(&root, "p", &overrides).expect("set policy");
-        let profile = load_profile_for_edit(&root, "p").expect("read profile");
+        set_profile_save_policy(&root, "p", &overrides).fixture("set policy");
+        let profile = load_profile_for_edit(&root, "p").fixture("read profile");
         let policy = profile
             .extra
             .get("save_policy")
-            .expect("save policy stored");
+            .fixture("save policy stored");
         assert_eq!(
             policy.get("mode").and_then(serde_json::Value::as_str),
             Some("prompt")
@@ -36,10 +36,10 @@
             policy.get("retention").and_then(serde_json::Value::as_u64),
             Some(SAMPLE_SMALL_RETENTION_U64)
         );
-        set_profile_save_policy(&root, "p", &SavePolicyOverrides::default()).expect("clear");
+        set_profile_save_policy(&root, "p", &SavePolicyOverrides::default()).fixture("clear");
         assert!(!load_profile_for_edit(&root, "p")
-            .expect("read profile")
+            .fixture("read profile")
             .extra
             .contains_key("save_policy"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

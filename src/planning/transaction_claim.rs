@@ -96,16 +96,16 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
-        let first = claim_transaction(&root, "run-p").expect("claim");
-        let second = claim_transaction(&root, "run-p").expect("claim again");
+        fs::create_dir_all(&root).fixture("create fixture");
+        let first = claim_transaction(&root, "run-p").fixture("claim");
+        let second = claim_transaction(&root, "run-p").fixture("claim again");
         assert_ne!(first.txid, second.txid);
         assert!(first.backup_root.is_dir() && second.backup_root.is_dir());
 
         // A journal whose backup directory was removed still blocks its name.
-        create_claimed_journal(&first.journal_path).expect("create journal");
-        fs::remove_dir(&first.backup_root).expect("remove backup directory");
-        let third = claim_transaction(&root, "run-p").expect("claim a third");
+        create_claimed_journal(&first.journal_path).fixture("create journal");
+        fs::remove_dir(&first.backup_root).fixture("remove backup directory");
+        let third = claim_transaction(&root, "run-p").fixture("claim a third");
         assert_ne!(third.txid, first.txid);
         assert_ne!(third.txid, second.txid);
 
@@ -113,6 +113,6 @@ mod tests
             create_claimed_journal(&first.journal_path).is_err(),
             "an existing journal is never truncated"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

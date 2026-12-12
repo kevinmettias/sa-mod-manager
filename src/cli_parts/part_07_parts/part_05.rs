@@ -263,7 +263,7 @@ fn parse_archives(values: &[String]) -> Result<BTreeMap<String, PathBuf>, AppErr
 
 /// A text progress printer: one line per stage change and per 10% of a
 /// download. JSON output stays clean.
-fn update_progress_printer(json: bool) -> impl Fn(UpdateApplyProgress) + 'static
+fn update_progress_printer(json: bool) -> impl Fn(UpdateApplyProgress)
 {
     let last_decile = std::cell::Cell::new(u64::MAX);
     let last_stage = std::cell::RefCell::new(String::new());

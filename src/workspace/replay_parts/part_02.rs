@@ -106,8 +106,8 @@ mod tests
                 "clicks": [{"Left": {"at": "2500000000"}}]
             }"#,
         )
-        .expect("write trace");
-        let replay = read_replay_trace(&trace).expect("read replay");
+        .fixture("write trace");
+        let replay = read_replay_trace(&trace).fixture("read replay");
         assert_eq!(replay.events.len(), SAMPLE_EVENT_COUNT);
         let labels: Vec<&str> = replay.events.iter().map(|event| event.kind.label()).collect();
         assert_eq!(
@@ -115,9 +115,9 @@ mod tests
             ["arrival", "trigger", "stick", "pointer", "arrival", "click"]
         );
         assert_eq!(replay.duration_millis, SAMPLE_DURATION_MILLIS);
-        let again = read_replay_trace(&trace).expect("read again");
+        let again = read_replay_trace(&trace).fixture("read again");
         assert_eq!(replay.digest, again.digest);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -129,10 +129,10 @@ mod tests
             &trace,
             r#"{"profile":"pad","arrivals":[{"token":"a","at":"2"},{"token":"b","at":"1"}]}"#,
         )
-        .expect("write trace");
+        .fixture("write trace");
         let error = read_replay_trace(&trace).expect_err("backwards trace is refused");
         assert!(error.to_string().contains("backwards") || error.to_string().contains("chronological"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -156,10 +156,10 @@ mod tests
                 "clicks": [{"Left": {"at": "8"}}]
             }"#,
         )
-        .expect("write trace");
-        let replay = read_replay_trace(&trace).expect("read replay");
+        .fixture("write trace");
+        let replay = read_replay_trace(&trace).fixture("read replay");
 
-        let state = simulate_replay(&replay).expect("simulate");
+        let state = simulate_replay(&replay).fixture("simulate");
 
         assert_eq!(state.events, SAMPLE_STATE_EVENTS);
         assert!(!state.held.contains("Jump"), "a released button is not held");
@@ -178,7 +178,7 @@ mod tests
             state.unresolved_arrivals, 1,
             "a token without a phase is counted, never guessed"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -199,12 +199,12 @@ mod tests
             &trace,
             r#"{"profile":"pad","arrivals":[{"token":"a","at":"0"}],"pointers":[{"x":1.0,"y":2.0,"at":"1"}]}"#,
         )
-        .expect("write trace");
-        let replay = read_replay_trace(&trace).expect("read replay");
+        .fixture("write trace");
+        let replay = read_replay_trace(&trace).fixture("read replay");
         let mut sink = Collect(Vec::new());
-        replay_into(&replay, &mut sink).expect("replay");
+        replay_into(&replay, &mut sink).fixture("replay");
         assert_eq!(sink.0, ["arrival", "pointer"]);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     fn fixture(name: &str) -> PathBuf
@@ -216,9 +216,9 @@ mod tests
         ));
         if root.exists()
         {
-            fs::remove_dir_all(&root).expect("remove old fixture");
+            fs::remove_dir_all(&root).fixture("remove old fixture");
         }
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         return root;
     }
 }

@@ -223,6 +223,7 @@ fn claim_record_id(directory: &Path, prefix: &str) -> Result<String, AppError>
     // literal: allow bounded search for a free id within one second
     for _ in 0..LOCK_ATTEMPTS
     {
+        // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
         let sequence = NEXT_PLAN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let id = format!("{prefix}-{seconds}-{sequence}");
         let path = directory.join(format!("{}.json", safe_name(&id)));

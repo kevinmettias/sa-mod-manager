@@ -5,7 +5,7 @@
         let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let version_dir = state_directory(&root).join("game");
-        fs::create_dir_all(&version_dir).expect("version dir");
+        fs::create_dir_all(&version_dir).fixture("version dir");
         let write_version = |variant: &str, executable: &str| {
             fs::write(
                 version_dir.join("version.json"),
@@ -13,7 +13,7 @@
                     r#"{{"version":1,"adapter":"gta-sa","variant":"{variant}","display":"{variant}","exe_fingerprint":"{executable}","detected_unix":1,"generation":1,"evidence":[]}}"#
                 ),
             )
-            .expect("write version");
+            .fixture("write version");
         };
         write_version("gta-sa-us-1.0", "aaa");
         let roots = [SaveRootSource {
@@ -31,8 +31,8 @@
             accept_external: false,
             allow_cloud: true,
         })
-        .expect("begin");
-        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
+        .fixture("begin");
+        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).fixture("end");
 
         let same =
             preflight_save_session(SessionPreflight {
@@ -41,7 +41,7 @@
         revision: None,
         roots: &roots,
         profile: None,
-    }).expect("preflight");
+    }).fixture("preflight");
         assert!(same.warnings.is_empty());
 
         write_version("gta-sa-steam-3.0", "bbb");
@@ -52,8 +52,8 @@
         revision: None,
         roots: &roots,
         profile: None,
-    }).expect("preflight");
+    }).fixture("preflight");
         assert!(changed.warnings.iter().any(|warning| warning.contains("game variant")));
         assert!(changed.warnings.iter().any(|warning| warning.contains("executable")));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

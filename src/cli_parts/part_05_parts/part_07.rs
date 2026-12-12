@@ -139,8 +139,8 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
                 let Some(value) = iter.next() else {
                     return Err(usage_error("--save-retention requires a count"));
                 };
-                overrides.retention = Some(value.parse::<usize>().map_err(|_| {
-                    usage_error("--save-retention requires a positive integer")
+                overrides.retention = Some(value.parse::<usize>().map_err(|err| {
+                    usage_error(&format!("--save-retention requires a positive integer: {err}"))
                 })?);
             }
             other if other.starts_with("--") => {

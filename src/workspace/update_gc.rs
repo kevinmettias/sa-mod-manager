@@ -157,8 +157,8 @@ mod tests
             .join("library")
             .join("m")
             .join("source");
-        fs::create_dir_all(&source).expect("create source");
-        fs::write(source.join("a.dat"), b"one").expect("write source");
+        fs::create_dir_all(&source).fixture("create source");
+        fs::write(source.join("a.dat"), b"one").fixture("write source");
         for index in 0..SAMPLE_COUNT
         {
             super::super::update_history::capture_current_version(
@@ -166,24 +166,24 @@ mod tests
                 "m",
                 &format!("capture-{index}"),
             )
-            .expect("capture");
+            .fixture("capture");
         }
         let plans = state_directory(&root).join("update").join("plans");
         let batches = state_directory(&root).join("update").join("batches");
-        fs::create_dir_all(&plans).expect("create plans");
-        fs::create_dir_all(&batches).expect("create batches");
+        fs::create_dir_all(&plans).fixture("create plans");
+        fs::create_dir_all(&batches).fixture("create batches");
         for index in 0..SAMPLE_COUNT
         {
-            fs::write(plans.join(format!("p{index}.json")), b"{}").expect("write plan");
-            fs::write(batches.join(format!("b{index}.json")), b"{}").expect("write batch");
+            fs::write(plans.join(format!("p{index}.json")), b"{}").fixture("write plan");
+            fs::write(batches.join(format!("b{index}.json")), b"{}").fixture("write batch");
         }
-        let report = prune_update_state(&root, 1, 1, DryRun::Apply).expect("prune");
+        let report = prune_update_state(&root, 1, 1, DryRun::Apply).fixture("prune");
         assert_eq!(report.removed.versions, SAMPLE_REMOVED);
         assert_eq!(report.removed.plans, SAMPLE_REMOVED);
         assert_eq!(report.removed.batches, SAMPLE_REMOVED);
         assert!(report.bytes_freed > 0);
         assert!(state_directory(&root).join("trash").is_dir());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -198,23 +198,23 @@ mod tests
             .join("downloads")
             .join("updates")
             .join("m");
-        fs::create_dir_all(&downloads).expect("create downloads");
+        fs::create_dir_all(&downloads).fixture("create downloads");
         let old = downloads.join("old.zip");
         let fresh = downloads.join("fresh.zip");
-        fs::write(&old, b"old").expect("write old");
-        fs::write(&fresh, b"fresh").expect("write fresh");
+        fs::write(&old, b"old").fixture("write old");
+        fs::write(&fresh, b"fresh").fixture("write fresh");
         fs::File::options()
             .write(true)
             .open(&old)
-            .expect("open old")
+            .fixture("open old")
             .set_modified(
                 SystemTime::now() - Duration::from_secs((DOWNLOAD_RETENTION_DAYS + 1) * SECONDS_PER_DAY),
             )
-            .expect("age old");
-        let report = prune_update_state(&root, SAMPLE_KEEP_VERSIONS, SAMPLE_KEEP_PLANS, DryRun::Apply).expect("prune");
+            .fixture("age old");
+        let report = prune_update_state(&root, SAMPLE_KEEP_VERSIONS, SAMPLE_KEEP_PLANS, DryRun::Apply).fixture("prune");
         assert_eq!(report.removed.downloads, 1);
         assert!(!old.exists());
         assert!(fresh.exists(), "a recent download is kept");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

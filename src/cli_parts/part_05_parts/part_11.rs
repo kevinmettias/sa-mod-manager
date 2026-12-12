@@ -32,7 +32,7 @@ fn handle_backup_command(arguments: Vec<String>) -> Result<(), AppError>
                     iter.next()
                         .ok_or_else(|| usage_error("--keep needs a number"))?
                         .parse::<usize>()
-                        .map_err(|_| usage_error("--keep needs a positive number"))?,
+                        .map_err(|err| usage_error(&format!("--keep needs a positive number: {err}")))?,
                 );
             }
             GAME_FLAG =>

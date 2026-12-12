@@ -122,8 +122,8 @@ mod tests
             unix_now(),
             unique
         ));
-        fs::create_dir_all(&root).expect("create root");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+        fs::create_dir_all(&root).fixture("create root");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
         let mut entries = Vec::new();
         for (id, load_order) in [("a", FIRST_LOAD_ORDER), ("b", SECOND_LOAD_ORDER)]
         {
@@ -131,15 +131,15 @@ mod tests
                 .join("library")
                 .join(id)
                 .join("source");
-            fs::create_dir_all(source.join("payload")).expect("create source");
+            fs::create_dir_all(source.join("payload")).fixture("create source");
             fs::write(source.join("payload").join("shared.dat"), id.as_bytes())
-                .expect("write source");
+                .fixture("write source");
             let config_path = state_directory(&root)
                 .join("mods")
                 .join(id)
                 .join("mod.json");
-            fs::create_dir_all(config_path.parent().expect("config parent"))
-                .expect("create config dir");
+            fs::create_dir_all(config_path.parent().fixture("config parent"))
+                .fixture("create config dir");
             fs::write(
                 &config_path,
                 format!(
@@ -147,7 +147,7 @@ mod tests
                     source.display().to_string().replace('\\', "\\\\")
                 ),
             )
-            .expect("write config");
+            .fixture("write config");
             entries.push(ProfileModEntry {
                 id: id.to_string(),
                 enabled: true,
@@ -161,7 +161,7 @@ mod tests
             ..Default::default()
         };
         profile.mods = entries;
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
         return root;
     }
 
@@ -169,9 +169,9 @@ mod tests
     fn later_mod_wins_and_the_other_is_fully_overridden()
     {
         let root = fixture();
-        let states = collect_overwrite_states(&root, "p").expect("states");
-        let a = states.get("a").expect("a");
-        let b = states.get("b").expect("b");
+        let states = collect_overwrite_states(&root, "p").fixture("states");
+        let a = states.get("a").fixture("a");
+        let b = states.get("b").fixture("b");
         assert_eq!(a.losses, 1);
         assert!(a.overwritten);
         assert!(a.full);
@@ -181,6 +181,6 @@ mod tests
         assert!(!b.overwritten);
         assert!(!b.both);
         assert!(b.win_examples.iter().any(|target| target.contains("shared.dat")));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

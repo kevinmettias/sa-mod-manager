@@ -8,8 +8,6 @@ impl SanAndreasModUi
         &mut self,
         ctx: &egui::Context,
         label: &str,
-        // rust-closure: allow: the worker closure crosses the thread::spawn boundary
-        // rust-lifetime: allow: thread::spawn owns the closure after this stack frame returns
         work: impl FnOnce() -> TaskResult + Send + 'static,
     )
     {

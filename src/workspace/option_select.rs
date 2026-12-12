@@ -152,6 +152,7 @@ pub(crate) fn set_mod_option(
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
     use crate::prelude::unix_now;
     use std::fs;
@@ -169,19 +170,19 @@ mod tests
             unix_now()
         ));
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("create fixture");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("enbseries-shaped");
         for (folder, file) in [("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")]
         {
-            fs::create_dir_all(package.join(folder)).expect("create option");
-            fs::write(package.join(folder).join(file), b"x").expect("write option");
+            fs::create_dir_all(package.join(folder)).fixture("create option");
+            fs::write(package.join(folder).join(file), b"x").fixture("write option");
         }
         fs::write(
             package.join("readme.txt"),
             "Copy the contents of the AsiVersion folder or the WrapperVersion folder to your game folder.\n",
         )
-        .expect("write readme");
+        .fixture("write readme");
         let options = CommandOptions {
             game_root: game_root.clone(),
             profile: "default".to_string(),
@@ -198,21 +199,21 @@ mod tests
                 as_id: Some("enb"),
             },
         )
-        .expect("import under another id");
+        .fixture("import under another id");
 
-        set_mod_option(&game_root, "enb", "AsiVersion", ProfileModActivation::Enabled).expect("select option");
+        set_mod_option(&game_root, "enb", "AsiVersion", ProfileModActivation::Enabled).fixture("select option");
 
         let mods = state_directory(&game_root).join("mods");
-        let config = read_mod_config_json(&mods.join("enb").join("mod.json")).expect("read config");
+        let config = read_mod_config_json(&mods.join("enb").join("mod.json")).fixture("read config");
         assert_eq!(config.included_options, vec!["AsiVersion".to_string()]);
         let stray: Vec<String> = fs::read_dir(&mods)
-            .expect("list mods")
+            .fixture("list mods")
             .flatten()
             .map(|entry| entry.file_name().to_string_lossy().to_string())
             .filter(|name| name != "enb")
             .collect();
         assert!(stray.is_empty(), "no other mod config: {stray:?}");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -228,19 +229,19 @@ mod tests
             unix_now()
         ));
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("create fixture");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("enbseries-shaped");
         for (folder, file) in [("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")]
         {
-            fs::create_dir_all(package.join(folder)).expect("create option");
-            fs::write(package.join(folder).join(file), b"x").expect("write option");
+            fs::create_dir_all(package.join(folder)).fixture("create option");
+            fs::write(package.join(folder).join(file), b"x").fixture("write option");
         }
         fs::write(
             package.join("readme.txt"),
             "Copy the contents of the AsiVersion folder or the WrapperVersion folder to your game folder.\n",
         )
-        .expect("write readme");
+        .fixture("write readme");
         let options = CommandOptions {
             game_root: game_root.clone(),
             profile: "default".to_string(),
@@ -255,7 +256,7 @@ mod tests
             refresh_roots: false,
             as_id: Some("enb"),
         })
-        .expect("import with a lowercase include");
+        .fixture("import with a lowercase include");
         let config_path = state_directory(&game_root).join("mods").join("enb").join("mod.json");
         let installs_asi = |config: &crate::prelude::ModConfigJson| {
             return config
@@ -263,15 +264,15 @@ mod tests
                 .iter()
                 .any(|install_root| install_root.source.eq_ignore_ascii_case("AsiVersion"));
         };
-        assert!(installs_asi(&read_mod_config_json(&config_path).expect("read config")));
+        assert!(installs_asi(&read_mod_config_json(&config_path).fixture("read config")));
 
-        set_mod_option(&game_root, "enb", "AsiVersion", ProfileModActivation::Enabled).expect("select it again");
-        set_mod_option(&game_root, "enb", "AsiVersion", ProfileModActivation::Disabled).expect("turn it off");
+        set_mod_option(&game_root, "enb", "AsiVersion", ProfileModActivation::Enabled).fixture("select it again");
+        set_mod_option(&game_root, "enb", "AsiVersion", ProfileModActivation::Disabled).fixture("turn it off");
 
-        let config = read_mod_config_json(&config_path).expect("read config");
+        let config = read_mod_config_json(&config_path).fixture("read config");
         assert!(config.included_options.is_empty(), "{:?}", config.included_options);
         assert!(!installs_asi(&config), "the option is no longer installed");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -286,20 +287,20 @@ mod tests
             unix_now()
         ));
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("create fixture");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("enbseries-shaped");
         for (folder, file) in [("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")]
         {
-            fs::create_dir_all(package.join(folder)).expect("create option");
-            fs::write(package.join(folder).join(file), b"x").expect("write option");
+            fs::create_dir_all(package.join(folder)).fixture("create option");
+            fs::write(package.join(folder).join(file), b"x").fixture("write option");
         }
         fs::write(
             package.join("readme.txt"),
             "Copy the contents of the AsiVersion folder or the WrapperVersion folder to your game folder.\n",
         )
-        .expect("write readme");
-        let report = analyze_package(&package, &game_root).expect("analyze");
+        .fixture("write readme");
+        let report = analyze_package(&package, &game_root).fixture("analyze");
         let options = CommandOptions {
             game_root: game_root.clone(),
             profile: "default".to_string(),
@@ -320,6 +321,6 @@ mod tests
             "the other option is: {:?}",
             plan.skipped_options
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

@@ -3,15 +3,15 @@
     fn verify_uses_the_winning_overlay_and_retires_shadowed_base_entries()
     {
         let root = fixture();
-        build_environment(&root, "p").expect("build");
+        build_environment(&root, "p").fixture("build");
         let mut manifest = read_manifest(&root, "p")
-            .expect("read manifest")
-            .expect("manifest");
+            .fixture("read manifest")
+            .fixture("manifest");
         let winner = manifest
             .overlay
             .iter()
             .find(|entry| entry.path == "data/mod.dat")
-            .expect("winner entry")
+            .fixture("winner entry")
             .clone();
         let mut loser = winner.clone();
         loser.sha256 = Some("sha256:deadbeef".to_string());
@@ -32,11 +32,11 @@
             let manifest_path_value_3 = manifest_path(&root, "p");
         fs::write(
             manifest_path_value_3,
-            serde_json::to_string_pretty(&manifest).expect("serialize manifest"),
+            serde_json::to_string_pretty(&manifest).fixture("serialize manifest"),
         )
-        .expect("write manifest");
-        let verify = verify_environment(&root, "p").expect("verify");
+        .fixture("write manifest");
+        let verify = verify_environment(&root, "p").fixture("verify");
         assert!(verify.ok, "changed: {:?}", verify.changed);
         assert!(verify.changed.is_empty());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

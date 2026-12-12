@@ -15,29 +15,29 @@
             label: "saves",
             path: &live,
         }];
-        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
 
         let fresh_source = root.join("in-flight.b");
-        fs::write(&fresh_source, b"new progress").expect("write source");
-        let fresh_hash = sha256_file(&fresh_source).expect("hash");
-        ensure_save_object(&root, &fresh_source, &fresh_hash).expect("store a fresh object");
+        fs::write(&fresh_source, b"new progress").fixture("write source");
+        let fresh_hash = sha256_file(&fresh_source).fixture("hash");
+        ensure_save_object(&root, &fresh_source, &fresh_hash).fixture("store a fresh object");
 
         let reused_source = root.join("reused.b");
-        fs::write(&reused_source, b"older content").expect("write source");
-        let reused_hash = sha256_file(&reused_source).expect("hash");
-        ensure_save_object(&root, &reused_source, &reused_hash).expect("store");
+        fs::write(&reused_source, b"older content").fixture("write source");
+        let reused_hash = sha256_file(&reused_source).fixture("hash");
+        ensure_save_object(&root, &reused_source, &reused_hash).fixture("store");
         let object_path = save_object_path(&root, &reused_hash);
         fs::File::options()
             .write(true)
             .open(object_path)
-            .expect("open object")
+            .fixture("open object")
             .set_modified(std::time::SystemTime::now() - Duration::from_secs(SAMPLE_AGE_SECS))
-            .expect("age the object");
-        ensure_save_object(&root, &reused_source, &reused_hash).expect("the capture reuses it");
+            .fixture("age the object");
+        ensure_save_object(&root, &reused_source, &reused_hash).fixture("the capture reuses it");
 
-        prune_save_objects(&root, DryRun::Apply).expect("gc alongside the capture");
+        prune_save_objects(&root, DryRun::Apply).fixture("gc alongside the capture");
 
         assert!(save_object_path(&root, &fresh_hash).is_file(), "the fresh object is kept");
         assert!(save_object_path(&root, &reused_hash).is_file(), "the reused object is kept");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

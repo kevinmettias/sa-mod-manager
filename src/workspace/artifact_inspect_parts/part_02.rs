@@ -324,9 +324,9 @@ fn inspect_pcsx2_state(
     }
     let mut version = None;
     {
-        let marker_file = archive.by_name(MARKER).map_err(|_| {
+        let marker_file = archive.by_name(MARKER).map_err(|err| {
             notes.push(format!(
-                "ZIP container has no `{MARKER}` entry, so it is not a PCSX2 save state"
+                "ZIP container has no `{MARKER}` entry, so it is not a PCSX2 save state: {err}"
             ));
         })?;
         let mut marker_text = String::new();

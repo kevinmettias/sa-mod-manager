@@ -221,9 +221,9 @@ mod tests
             unix_now()
         ));
         let source = root.join(".sa-mod-manager").join("library").join("probe").join("source");
-        fs::create_dir_all(&source).expect("create fixture");
-        fs::write(source.join("file.bin"), b"data").expect("write fixture");
-        let hash = crate::workspace::hash_tree(&source).expect("hash tree");
+        fs::create_dir_all(&source).fixture("create fixture");
+        fs::write(source.join("file.bin"), b"data").fixture("write fixture");
+        let hash = crate::workspace::hash_tree(&source).fixture("hash tree");
         let manifest = serde_json::json!({
             "version": 1,
             "id": "probe",
@@ -234,9 +234,9 @@ mod tests
         });
         fs::write(
             root.join(".sa-mod-manager").join("library").join("probe").join("import.json"),
-            serde_json::to_string(&manifest).expect("serialize"),
+            serde_json::to_string(&manifest).fixture("serialize"),
         )
-        .expect("write manifest");
+        .fixture("write manifest");
         let config = ModConfigJson {
             id: "probe".to_string(),
             name: None,
@@ -264,17 +264,17 @@ mod tests
         };
 
         let clean = verify_library(&root, &config, HashDepth::Full)
-            .expect("verify")
-            .expect("manifest exists");
+            .fixture("verify")
+            .fixture("manifest exists");
         assert!(!clean.is_drifted());
 
-        fs::write(source.join("extra.bin"), b"more").expect("write fixture");
+        fs::write(source.join("extra.bin"), b"more").fixture("write fixture");
         let drifted = verify_library(&root, &config, HashDepth::Full)
-            .expect("verify")
-            .expect("manifest exists");
+            .fixture("verify")
+            .fixture("manifest exists");
         assert!(drifted.is_drifted());
         assert_eq!(drifted.tree_matches, Some(false));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -286,7 +286,7 @@ mod tests
             unix_now()
         ));
         let profiles = root.join(".sa-mod-manager").join("profiles");
-        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::create_dir_all(&profiles).fixture("create fixture");
         let write_profile = |order: i32| {
             let document = serde_json::json!({
                 "version": 1,
@@ -295,17 +295,17 @@ mod tests
             });
             fs::write(
                 profiles.join("p.json"),
-                serde_json::to_string(&document).expect("serialize"),
+                serde_json::to_string(&document).fixture("serialize"),
             )
-            .expect("write profile");
+            .fixture("write profile");
         };
         write_profile(FIRST_LOAD_ORDER);
-        let first = profile_manifest_hash(&root, "p").expect("hash");
-        let second = profile_manifest_hash(&root, "p").expect("hash");
+        let first = profile_manifest_hash(&root, "p").fixture("hash");
+        let second = profile_manifest_hash(&root, "p").fixture("hash");
         assert_eq!(first, second);
         write_profile(SECOND_LOAD_ORDER);
-        assert_ne!(first, profile_manifest_hash(&root, "p").expect("hash"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        assert_ne!(first, profile_manifest_hash(&root, "p").fixture("hash"));
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -317,7 +317,7 @@ mod tests
             unix_now()
         ));
         let profiles = root.join(".sa-mod-manager").join("profiles");
-        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::create_dir_all(&profiles).fixture("create fixture");
         let document = |title: &str| {
             serde_json::json!({
                 "version": 1,
@@ -328,16 +328,16 @@ mod tests
         };
         fs::write(
             profiles.join("p.json"),
-            serde_json::to_string(&document("Save July 2026")).expect("serialize"),
+            serde_json::to_string(&document("Save July 2026")).fixture("serialize"),
         )
-        .expect("write profile");
-        let first = profile_manifest_hash(&root, "p").expect("hash");
+        .fixture("write profile");
+        let first = profile_manifest_hash(&root, "p").fixture("hash");
         fs::write(
             profiles.join("p.json"),
-            serde_json::to_string(&document("A different display title")).expect("serialize"),
+            serde_json::to_string(&document("A different display title")).fixture("serialize"),
         )
-        .expect("write profile");
-        assert_eq!(first, profile_manifest_hash(&root, "p").expect("hash"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        .fixture("write profile");
+        assert_eq!(first, profile_manifest_hash(&root, "p").fixture("hash"));
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

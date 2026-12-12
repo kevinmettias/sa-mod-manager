@@ -56,11 +56,11 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(root.join("Mods").join("MyMod")).expect("create fixture");
+        fs::create_dir_all(root.join("Mods").join("MyMod")).fixture("create fixture");
         fs::write(root.join("Mods").join("MyMod").join("a.xtbl"), b"x")
-            .expect("write fixture");
-        fs::create_dir_all(state.join("mods").join("live")).expect("create fixture");
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+            .fixture("write fixture");
+        fs::create_dir_all(state.join("mods").join("live")).fixture("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("mods").join("live").join("mod.json"),
             format!(
@@ -68,7 +68,7 @@ mod tests
                 root.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             format!(
@@ -82,13 +82,13 @@ mod tests
                     .replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let plan = collect_run_plan(&root, "p").expect("plan");
+        let plan = collect_run_plan(&root, "p").fixture("plan");
         assert_eq!(plan.files.total, 0);
         assert_eq!(plan.files.already_present, 1);
         assert_eq!(plan.roots[0].files, 0);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -102,13 +102,13 @@ mod tests
         let state = state_directory(&root);
         let source_a = state.join("library").join("a").join("source");
         let source_b = state.join("library").join("b").join("source");
-        fs::create_dir_all(source_a.join("files")).expect("create fixture");
-        fs::create_dir_all(source_b.join("files")).expect("create fixture");
-        fs::write(source_a.join("files").join("same.cs"), b"a").expect("write fixture");
-        fs::write(source_b.join("files").join("same.cs"), b"b").expect("write fixture");
-        fs::create_dir_all(state.join("mods").join("a")).expect("create fixture");
-        fs::create_dir_all(state.join("mods").join("b")).expect("create fixture");
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(source_a.join("files")).fixture("create fixture");
+        fs::create_dir_all(source_b.join("files")).fixture("create fixture");
+        fs::write(source_a.join("files").join("same.cs"), b"a").fixture("write fixture");
+        fs::write(source_b.join("files").join("same.cs"), b"b").fixture("write fixture");
+        fs::create_dir_all(state.join("mods").join("a")).fixture("create fixture");
+        fs::create_dir_all(state.join("mods").join("b")).fixture("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("mods").join("a").join("mod.json"),
             format!(
@@ -116,7 +116,7 @@ mod tests
                 source_a.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         fs::write(
             state.join("mods").join("b").join("mod.json"),
             format!(
@@ -124,7 +124,7 @@ mod tests
                 source_b.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             format!(
@@ -133,9 +133,9 @@ mod tests
                 state.join("mods").join("b").join("mod.json").display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let plan = collect_run_plan(&root, "p").expect("plan");
+        let plan = collect_run_plan(&root, "p").fixture("plan");
         assert_eq!(plan.files.total, SAMPLE_TWO);
         assert_eq!(plan.roots.len(), SAMPLE_TWO);
         assert_eq!(plan.overwrites.len(), 1);
@@ -149,7 +149,7 @@ mod tests
 
         // A skip pattern and a winner override change the preview: the skipped
         // file and the suppressed losing copy are reported, not silently dropped.
-        fs::write(source_a.join("files").join("skip.me"), b"skip").expect("write fixture");
+        fs::write(source_a.join("files").join("skip.me"), b"skip").fixture("write fixture");
         fs::write(
             state.join("profiles").join("p2.json"),
             format!(
@@ -158,13 +158,13 @@ mod tests
                 state.join("mods").join("b").join("mod.json").display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
-        let plan = collect_run_plan(&root, "p2").expect("plan");
+        .fixture("write fixture");
+        let plan = collect_run_plan(&root, "p2").fixture("plan");
         assert_eq!(plan.files.total, 1);
         assert_eq!(plan.files.skipped, 1);
         assert_eq!(plan.files.suppressed, 1);
         assert!(plan.overwrites.is_empty());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -183,9 +183,9 @@ mod tests
         for (id, name) in [("a", "Shared.asi"), ("b", "Shared.asi")]
         {
             let source = state.join("library").join(id).join("source");
-            fs::create_dir_all(&source).expect("create fixture");
-            fs::write(source.join(name), b"plugin").expect("write fixture");
-            fs::create_dir_all(state.join("mods").join(id)).expect("create fixture");
+            fs::create_dir_all(&source).fixture("create fixture");
+            fs::write(source.join(name), b"plugin").fixture("write fixture");
+            fs::create_dir_all(state.join("mods").join(id)).fixture("create fixture");
             fs::write(
                 state.join("mods").join(id).join("mod.json"),
                 format!(
@@ -193,9 +193,9 @@ mod tests
                     source.display().to_string().replace('\\', "\\\\")
                 ),
             )
-            .expect("write fixture");
+            .fixture("write fixture");
         }
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             format!(
@@ -204,9 +204,9 @@ mod tests
                 state.join("mods").join("b").join("mod.json").display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let plan = collect_run_plan(&root, "p").expect("plan");
+        let plan = collect_run_plan(&root, "p").fixture("plan");
         assert_eq!(plan.files.total, SAMPLE_TWO);
         assert_eq!(plan.overwrites.len(), 1);
         assert!(
@@ -229,14 +229,14 @@ mod tests
                 state.join("mods").join("b").join("mod.json").display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
-        let skipped = collect_run_plan(&root, "skip").expect("plan");
+        .fixture("write fixture");
+        let skipped = collect_run_plan(&root, "skip").fixture("plan");
         assert_eq!(
             skipped.files.skipped, SAMPLE_TWO,
             "a single-file root is matched by its own file name"
         );
         assert!(skipped.overwrites.is_empty());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -250,16 +250,16 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let state = state_directory(&root);
         let source = state.join("library").join("a").join("source");
-        fs::create_dir_all(source.join("payload")).expect("create fixture");
-        fs::write(source.join("payload").join("script.cs"), b"script").expect("write fixture");
-        fs::write(source.join("payload").join("d3d9.dll"), b"proxy").expect("write fixture");
-        fs::write(source.join("payload").join("GTASAsf1.b"), b"save").expect("write fixture");
-        fs::write(source.join("d3d9.dll"), b"proxy").expect("write fixture");
-        fs::create_dir_all(state.join("mods").join("a")).expect("create fixture");
+        fs::create_dir_all(source.join("payload")).fixture("create fixture");
+        fs::write(source.join("payload").join("script.cs"), b"script").fixture("write fixture");
+        fs::write(source.join("payload").join("d3d9.dll"), b"proxy").fixture("write fixture");
+        fs::write(source.join("payload").join("GTASAsf1.b"), b"save").fixture("write fixture");
+        fs::write(source.join("d3d9.dll"), b"proxy").fixture("write fixture");
+        fs::create_dir_all(state.join("mods").join("a")).fixture("create fixture");
         fs::write(
             state.join("mods").join("a").join("mod.json"),
             format!(
@@ -267,11 +267,11 @@ mod tests
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let blocked_source = state.join("library").join("blocked").join("source");
-        fs::create_dir_all(&blocked_source).expect("create fixture");
-        fs::write(blocked_source.join("payload.asi"), b"pending").expect("write fixture");
-        fs::create_dir_all(state.join("mods").join("blocked")).expect("create fixture");
+        fs::create_dir_all(&blocked_source).fixture("create fixture");
+        fs::write(blocked_source.join("payload.asi"), b"pending").fixture("write fixture");
+        fs::create_dir_all(state.join("mods").join("blocked")).fixture("create fixture");
         fs::write(
             state.join("mods").join("blocked").join("mod.json"),
             format!(
@@ -279,8 +279,8 @@ mod tests
                 blocked_source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        .fixture("write fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             format!(
@@ -289,9 +289,9 @@ mod tests
                 state.join("mods").join("blocked").join("mod.json").display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let plan = collect_run_plan(&root, "p").expect("plan");
+        let plan = collect_run_plan(&root, "p").fixture("plan");
         assert_eq!(
             plan.files.total, 1,
             "only the ordinary script is a planned copy"
@@ -301,7 +301,7 @@ mod tests
         assert_eq!(plan.files.review_blocked, 1, "the needs-review package");
         assert!(plan.overwrites.is_empty());
 
-        let environment = collect_run_plan_including_runtime(&root, "p").expect("environment plan");
+        let environment = collect_run_plan_including_runtime(&root, "p").fixture("environment plan");
         assert_eq!(
             environment.files.total, SAMPLE_THREE,
             "an environment materializes the runtime DLLs as well as the ordinary script"
@@ -309,7 +309,7 @@ mod tests
         assert_eq!(environment.files.runtime, 0, "nothing runtime is skipped in an environment");
         assert_eq!(environment.files.save, 1, "a save file is still never materialized");
         assert_eq!(environment.files.review_blocked, 1, "a needs-review package is still blocked");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -322,13 +322,13 @@ mod tests
         ));
         let state = state_directory(&root);
         let source = state.join("library").join("a").join("source");
-        fs::create_dir_all(&source).expect("create fixture");
-        fs::write(source.join("same.txt"), b"same").expect("write fixture");
-        fs::write(source.join("changed.txt"), b"new").expect("write fixture");
-        fs::write(source.join("absent.txt"), b"absent").expect("write fixture");
-        fs::write(root.join("same.txt"), b"same").expect("write fixture");
-        fs::write(root.join("changed.txt"), b"old").expect("write fixture");
-        fs::create_dir_all(state.join("mods").join("a")).expect("create fixture");
+        fs::create_dir_all(&source).fixture("create fixture");
+        fs::write(source.join("same.txt"), b"same").fixture("write fixture");
+        fs::write(source.join("changed.txt"), b"new").fixture("write fixture");
+        fs::write(source.join("absent.txt"), b"absent").fixture("write fixture");
+        fs::write(root.join("same.txt"), b"same").fixture("write fixture");
+        fs::write(root.join("changed.txt"), b"old").fixture("write fixture");
+        fs::create_dir_all(state.join("mods").join("a")).fixture("create fixture");
         fs::write(
             state.join("mods").join("a").join("mod.json"),
             format!(
@@ -336,8 +336,8 @@ mod tests
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        .fixture("write fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(
             state.join("profiles").join("p.json"),
             format!(
@@ -345,9 +345,9 @@ mod tests
                 state.join("mods").join("a").join("mod.json").display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let plain = collect_run_plan(&root, "p").expect("plain plan");
+        let plain = collect_run_plan(&root, "p").fixture("plain plan");
         assert_eq!(plain.files.total, SAMPLE_THREE);
         assert_eq!(plain.files.identical, 0, "content is not checked by default");
         assert_eq!(plain.files.existing, 0);
@@ -360,10 +360,10 @@ mod tests
                     check_identical: true,
                     include_runtime: false,
                 },
-            ).expect("identity plan");
+            ).fixture("identity plan");
         assert_eq!(checked.files.identical, 1, "same.txt is skipped by a run");
         assert_eq!(checked.files.existing, 1, "changed.txt replaces existing bytes");
         assert_eq!(checked.files.total, SAMPLE_TWO, "the identical file is not a copy");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

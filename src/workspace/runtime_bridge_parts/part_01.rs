@@ -269,6 +269,7 @@ pub(crate) fn request_runtime_capture(
     let id = {
         static NEXT: std::sync::atomic::AtomicU64 =
             std::sync::atomic::AtomicU64::new(0);
+        // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
         let sequence = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         format!("req-{}-{}-{sequence}", std::process::id(), unix_now())
     };

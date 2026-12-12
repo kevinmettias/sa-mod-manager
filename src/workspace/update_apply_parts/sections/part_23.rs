@@ -17,36 +17,36 @@
             include_all_options: false,
             refresh_roots: false,
             as_id: Some("m"),
-        }).expect("import v1");
-        set_mod_release_version(&game, "m", Some("1.0"), Some("numeric")).expect("set version");
+        }).fixture("import v1");
+        set_mod_release_version(&game, "m", Some("1.0"), Some("numeric")).fixture("set version");
         let source = ModUpdateSource {
             kind: "manual".to_string(),
             manual_latest_version: Some("2.0".to_string()),
             confirmed: true,
             ..Default::default()
         };
-        set_mod_update_source(&game, "m", Some(&source)).expect("set source");
+        set_mod_update_source(&game, "m", Some(&source)).fixture("set source");
         let profiles = state_directory(&game).join("profiles");
-        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::create_dir_all(&profiles).fixture("create profiles");
         fs::write(
             profiles.join("default.json"),
             r#"{"version":1,"name":"default","mods":[]}"#,
         )
-        .expect("write profile");
+        .fixture("write profile");
         let version_dir = state_directory(&game).join("game");
-        fs::create_dir_all(&version_dir).expect("version dir");
+        fs::create_dir_all(&version_dir).fixture("version dir");
         fs::write(
             version_dir.join("version.json"),
             r#"{"version":1,"adapter":"gta-sa","variant":"sa-1.0-us","display":"1.0 US","detected_unix":1,"generation":1,"evidence":[]}"#,
         )
-        .expect("version record");
+        .fixture("version record");
         let plan = build_update_plan(UpdatePlanRequest {
         game_root: &game,
         profile_name: "default",
         mod_id: Some("m"),
         include_dependencies: false,
         profile_only: false,
-    }).expect("plan");
+    }).fixture("plan");
         assert_eq!(plan.items.len(), 1);
         assert_eq!(plan.items[0].mod_id, "m");
         assert_eq!(
@@ -70,7 +70,7 @@
         stop_on_error: false,
         progress: None,
     })
-            .expect("apply");
+            .fixture("apply");
         assert_eq!(applied.batch.status, "applied");
         assert!(
             applied.batch.items[0].captured_key.is_some(),
@@ -100,8 +100,8 @@
             profiles.join("default.json"),
             r#"{"version":1,"name":"default","mods":[],"launch_args":["-changed"]}"#,
         )
-        .expect("edit profile after apply");
-        let batches = list_update_batches(&game).expect("list batches");
+        .fixture("edit profile after apply");
+        let batches = list_update_batches(&game).fixture("list batches");
         assert_eq!(batches.len(), 1);
         assert_eq!(batches[0].batch_id, applied.batch.batch_id);
         assert_eq!(
@@ -112,10 +112,10 @@
                     .join("source")
                     .join("Mod.asi")
             )
-            .expect("read source"),
+            .fixture("read source"),
             "two"
         );
-        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, Redeployment::Skip).expect("rollback");
+        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, Redeployment::Skip).fixture("rollback");
         assert_eq!(rolled.batch.status, "rolled-back");
         assert!(
             rolled
@@ -125,7 +125,7 @@
                 .any(|note| note.contains("restored the pre-update profile snapshot"))
         );
         let restored_profile =
-            read_profile_json(&profiles.join("default.json")).expect("restored profile");
+            read_profile_json(&profiles.join("default.json")).fixture("restored profile");
         assert!(
             restored_profile.launch_args.is_empty(),
             "the batch rollback restores the pre-update profile"
@@ -138,8 +138,8 @@
                     .join("source")
                     .join("Mod.asi")
             )
-            .expect("read source"),
+            .fixture("read source"),
             "one"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

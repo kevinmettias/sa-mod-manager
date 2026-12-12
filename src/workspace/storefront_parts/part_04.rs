@@ -35,15 +35,15 @@ mod tests
             updated_at: None,
             license: Some("MIT".to_string()),
         };
-        save_external_catalog(&root, std::slice::from_ref(&entry)).expect("save");
+        save_external_catalog(&root, std::slice::from_ref(&entry)).fixture("save");
         let mut changed = entry.clone();
         changed.stars = SAMPLE_NEW_STARS;
-        save_external_catalog(&root, &[changed]).expect("merge");
-        let catalog = read_storefront_catalog(&root).expect("read");
+        save_external_catalog(&root, &[changed]).fixture("merge");
+        let catalog = read_storefront_catalog(&root).fixture("read");
         assert_eq!(catalog.entries.len(), 1);
         assert_eq!(catalog.entries[0].stars, SAMPLE_NEW_STARS);
         assert_eq!(catalog.entries[0].license.as_deref(), Some("MIT"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -56,7 +56,7 @@ mod tests
             sha256: None,
         }];
         assert_eq!(
-            selected_asset(&one, None).expect("only asset").name,
+            selected_asset(&one, None).fixture("only asset").name,
             "mod.zip"
         );
         let many = [
@@ -71,7 +71,7 @@ mod tests
         assert!(selected_asset(&many, None).is_err());
         assert_eq!(
             selected_asset(&many, Some("SOURCE.TAR.GZ"))
-                .expect("named asset")
+                .fixture("named asset")
                 .name,
             "source.tar.gz"
         );
@@ -140,19 +140,19 @@ mod tests
             unix_now()
         ));
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("game");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("exe");
+        fs::create_dir_all(&game_root).fixture("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
         let source = root.join("source");
         let package = source.join("demo");
-        fs::create_dir_all(package.join("modloader").join("demo")).expect("package");
+        fs::create_dir_all(package.join("modloader").join("demo")).fixture("package");
         fs::write(
             package.join("modloader").join("demo").join("demo.txd"),
             b"texture",
         )
-        .expect("payload");
-        fs::write(source.join("README.txt"), b"not a package").expect("readme");
+        .fixture("payload");
+        fs::write(source.join("README.txt"), b"not a package").fixture("readme");
 
-        let report = browse_package_source(&game_root, &source, None).expect("browse");
+        let report = browse_package_source(&game_root, &source, None).fixture("browse");
         assert_eq!(report.entries.len(), SAMPLE_ENTRY_COUNT);
         assert_eq!(report.installable, 1);
         assert_eq!(report.refused, 1);
@@ -160,13 +160,13 @@ mod tests
             .entries
             .iter()
             .find(|entry| entry.package_id.as_deref() == Some("demo"))
-            .expect("demo");
+            .fixture("demo");
         assert_eq!(demo.status, "installable");
         assert!(!demo.already_imported);
         assert!(demo.operations > 0);
         assert!(report.entries.iter().any(|entry| entry.status == "refused"));
         let filtered =
-            browse_package_source(&game_root, &source, Some("DEMO")).expect("query");
+            browse_package_source(&game_root, &source, Some("DEMO")).fixture("query");
         assert_eq!(filtered.entries.len(), 1);
         assert_eq!(filtered.query.as_deref(), Some("demo"));
         assert!(
@@ -178,14 +178,14 @@ mod tests
         );
         let installed =
             install_storefront_package(&game_root, &source, "demo", Some("p"))
-                .expect("install");
+                .fixture("install");
         assert!(installed.imported && installed.profile_added);
         let profile = read_profile_json(
             &state_directory(&game_root)
                 .join("profiles")
                 .join("p.json"),
         )
-        .expect("profile");
+        .fixture("profile");
         assert!(
             profile
                 .mods
@@ -193,7 +193,7 @@ mod tests
                 .any(|entry| entry.id == "demo"),
             "the package is added to the requested profile"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -210,11 +210,11 @@ mod tests
             unix_now()
         ));
         let game_root = root.join("game");
-        fs::create_dir_all(&game_root).expect("game");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("exe");
+        fs::create_dir_all(&game_root).fixture("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
         let write_package = |folder: &Path, file: &str| {
-            fs::create_dir_all(folder.join("modloader").join("hd")).expect("package");
-            fs::write(folder.join("modloader").join("hd").join(file), b"x").expect("payload");
+            fs::create_dir_all(folder.join("modloader").join("hd")).fixture("package");
+            fs::write(folder.join("modloader").join("hd").join(file), b"x").fixture("payload");
         };
         let weapons = root.join("downloads").join("HD.Weapons");
         write_package(&weapons, "weapon.dff");
@@ -231,7 +231,7 @@ mod tests
             super::super::import::OptionSelection::DeclaredOnly,
             super::super::import::RootRefresh::Keep,
         )
-        .expect("import HD.Weapons");
+        .fixture("import HD.Weapons");
         let source = root.join("source");
         write_package(&source.join("HD.Vehicles"), "car.dff");
 
@@ -244,6 +244,6 @@ mod tests
             "the library keeps HD.Weapons"
         );
         assert!(!library.join("modloader").join("hd").join("car.dff").exists());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

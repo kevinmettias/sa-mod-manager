@@ -96,6 +96,7 @@ fn shadowed_winner(shadowed: &[ShadowedMod], mod_id: &str) -> Option<String>
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     use super::*;
 
     /// Fixture values: the review queue under judgment is what these name.
@@ -117,20 +118,20 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        fs::create_dir_all(state.join("mods").join("b")).expect("create fixture");
-        fs::create_dir_all(state.join("mods").join("a")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("b")).fixture("create fixture");
+        fs::create_dir_all(state.join("mods").join("a")).fixture("create fixture");
         let config_b = state.join("mods").join("b").join("mod.json");
         fs::write(
             &config_b,
             r#"{"version":1,"id":"b","package":"x","enabled":true,"shape":"img-pack","review":"needs-review","install_roots":[{"source":"img","target":"models","kind":"img","enabled":true,"optional":false},{"source":"to SA folder/gta_sa.exe","target":".","kind":"direct-managed","enabled":true,"optional":false}],"manual_payloads":[{"path":"a.img","tool":"OpenIV","reason":"archive"}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let config_a = state.join("mods").join("a").join("mod.json");
         fs::write(
             &config_a,
             r#"{"version":1,"id":"a","package":"x","enabled":true,"review":"auto","install_roots":[]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
@@ -145,9 +146,9 @@ mod tests
                 root_overrides: BTreeMap::new(),
             });
         }
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
 
-        let report = collect_review_queue(&root, "p").expect("queue");
+        let report = collect_review_queue(&root, "p").fixture("queue");
         assert_eq!(report.entries.len(), 1, "only the needs-review package");
         let entry = &report.entries[0];
         assert_eq!(entry.id, "b");
@@ -160,7 +161,7 @@ mod tests
             .roots
             .iter()
             .find(|root| root.source.ends_with("gta_sa.exe"))
-            .expect("the executable root is listed");
+            .fixture("the executable root is listed");
         assert!(
             executable.runtime_file,
             "approving does not install a runtime-layer file"
@@ -171,7 +172,7 @@ mod tests
             "a package with no shared targets deploys something"
         );
         assert_eq!(entry.approve, "review b approved");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]

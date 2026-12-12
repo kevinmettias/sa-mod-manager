@@ -8,8 +8,8 @@
         // that install's updates and removals then changed under this one.
         let root = bundle_root("missing-source");
         let archive = root.join("downloads").join("SkyGfx.zip");
-        fs::create_dir_all(archive.parent().expect("downloads")).expect("create downloads");
-        fs::write(&archive, b"zip").expect("write archive");
+        fs::create_dir_all(archive.parent().fixture("downloads")).fixture("create downloads");
+        fs::write(&archive, b"zip").fixture("write archive");
         let gone = state_directory(&root).join("library").join("probe").join("source");
         let probe = round_trip_probe(&root, &archive, &gone, "from-archive");
         assert_eq!(probe.import.missing_library, vec!["probe".to_string()], "the archive");
@@ -25,7 +25,7 @@
             .join("library")
             .join("probe")
             .join("source");
-        fs::create_dir_all(&other_library).expect("create the other install's library");
+        fs::create_dir_all(&other_library).fixture("create the other install's library");
         let probe = round_trip_probe(&root, &archive, &other_library, "from-other-library");
         assert_eq!(
             probe.import.missing_library,
@@ -37,5 +37,5 @@
             probe.source_root.as_deref(),
             Some(other_library.display().to_string().as_str())
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -9,12 +9,12 @@
         ));
         let state = state_directory(&root);
         let source = state.join("library").join("moved").join("source");
-        fs::create_dir_all(source.join("files")).expect("create fixture");
-        fs::write(source.join("files").join("a.cs"), b"script").expect("write fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(source.join("files")).fixture("create fixture");
+        fs::write(source.join("files").join("a.cs"), b"script").fixture("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let config_path = state.join("mods").join("moved").join("mod.json");
-        fs::create_dir_all(config_path.parent().expect("config parent"))
-            .expect("create fixture");
+        fs::create_dir_all(config_path.parent().fixture("config parent"))
+            .fixture("create fixture");
         fs::write(
             &config_path,
             format!(
@@ -22,7 +22,7 @@
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
@@ -34,9 +34,9 @@
             config: config_path,
             root_overrides: std::collections::BTreeMap::new(),
         });
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
 
-        let report = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight");
+        let report = preflight_profile(&root, "p", ForceMode::Unforced).fixture("preflight");
         assert!(!report.is_blocked(), "{:?}", report.blockers);
         assert!(
             report
@@ -47,5 +47,5 @@
             "a moved download is named: {:?}",
             report.warnings
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -236,7 +236,7 @@ mod tests
     fn fluffy_modinfo_names_the_mod()
     {
         let text = "; comment\nname: Sherry with pink clothes\ndescription: Turns Sherry pink: really.\nauthor: Someone\nversion: v1.0\n";
-        let parsed = parse_fluffy_modinfo(text, "Mod/modinfo.ini").expect("modinfo parses");
+        let parsed = parse_fluffy_modinfo(text, "Mod/modinfo.ini").fixture("modinfo parses");
         assert_eq!(parsed.format, "fluffy-modinfo");
         assert_eq!(parsed.name.as_deref(), Some("Sherry with pink clothes"));
         assert_eq!(parsed.version.as_deref(), Some("v1.0"));
@@ -249,7 +249,7 @@ mod tests
             "name=Style Switch Text Effects - Short\nscreenshot=SS.png\nauthor=Nxus64\n",
             "Mod/modinfo.ini",
         )
-        .expect("key=value modinfo parses");
+        .fixture("key=value modinfo parses");
         assert_eq!(
             equals.name.as_deref(),
             Some("Style Switch Text Effects - Short")
@@ -260,7 +260,7 @@ mod tests
     fn bethesda_plugin_masters_become_ordering_declarations()
     {
         let bytes = bethesda_plugin(&["Skyrim.esm", "Update.esm"]);
-        let metadata = parse_bethesda_plugin(&bytes, "Mods/Example.esp").expect("parse plugin");
+        let metadata = parse_bethesda_plugin(&bytes, "Mods/Example.esp").fixture("parse plugin");
         assert_eq!(metadata.format, "bethesda");
         assert_eq!(metadata.id.as_deref(), Some("Example"));
         assert_eq!(metadata.version.as_deref(), Some("1.7"));
@@ -283,7 +283,7 @@ mod tests
             r#"{"pack":{"pack_format":34,"description":"Better Textures"}}"#,
             "pack.mcmeta",
         )
-        .expect("parse pack");
+        .fixture("parse pack");
         assert_eq!(metadata.format, "minecraft-pack");
         assert_eq!(metadata.version.as_deref(), Some("34"));
         assert_eq!(metadata.name.as_deref(), Some("Better Textures"));
@@ -301,7 +301,7 @@ mod tests
             "breaks": {"badmod": "<1.0"},
             "suggests": {"jei": "*"}
         }"#;
-        let metadata = parse_fabric_metadata(text, "fabric.mod.json").expect("parse");
+        let metadata = parse_fabric_metadata(text, "fabric.mod.json").fixture("parse");
         assert_eq!(metadata.id.as_deref(), Some("examplemod"));
         assert_eq!(metadata.version.as_deref(), Some("2.0.1"));
         assert!(metadata.dependencies.iter().any(|dependency| {
@@ -347,7 +347,7 @@ modId="optionalmod"
 mandatory=false
 versionRange="*"
 "#;
-        let metadata = parse_forge_metadata(text, "META-INF/mods.toml", "forge").expect("parse");
+        let metadata = parse_forge_metadata(text, "META-INF/mods.toml", "forge").fixture("parse");
         assert_eq!(metadata.id.as_deref(), Some("examplemod"));
         assert_eq!(metadata.name.as_deref(), Some("Example Forge Mod"));
         assert_eq!(metadata.version.as_deref(), Some("1.4.0"));

@@ -12,10 +12,10 @@
             .join("library")
             .join("rosa_evolved_june")
             .join("source");
-        fs::create_dir_all(&rosa_source).expect("create fixture");
-        fs::write(rosa_source.join("weapon.dat"), b"weapon").expect("write fixture");
+        fs::create_dir_all(&rosa_source).fixture("create fixture");
+        fs::write(rosa_source.join("weapon.dat"), b"weapon").fixture("write fixture");
         let profiles = state.join("profiles");
-        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::create_dir_all(&profiles).fixture("create fixture");
         let profile = serde_json::json!({
             "version": 1,
             "name": "p",
@@ -26,15 +26,15 @@
         });
         fs::write(
             profiles.join("p.json"),
-            serde_json::to_string(&profile).expect("serialize"),
+            serde_json::to_string(&profile).fixture("serialize"),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
-        let findings = check_profile_compat(&root, "p").expect("check");
+        let findings = check_profile_compat(&root, "p").fixture("check");
         let finding = findings
             .iter()
             .find(|finding| finding.rule == "immersive-weapons-rosa-weapon-dat")
-            .expect("the file-ignore rule fires");
+            .fixture("the file-ignore rule fires");
         assert!(
             finding
                 .evidence
@@ -44,18 +44,18 @@
             finding.evidence
         );
 
-        let fixed = apply_compat_fixes(&root, "p").expect("fix");
+        let fixed = apply_compat_fixes(&root, "p").fixture("fix");
         assert_eq!(fixed.len(), 1);
-        let after = read_profile_json(&profiles.join("p.json")).expect("read profile");
+        let after = read_profile_json(&profiles.join("p.json")).fixture("read profile");
         let ignored = after
             .extra
             .get("ignore_files")
             .and_then(serde_json::Value::as_array)
-            .expect("ignore_files array");
+            .fixture("ignore_files array");
         assert!(ignored.iter().any(|value| value.as_str() == Some("weapon.dat")));
         assert!(check_profile_compat(&root, "p")
-            .expect("recheck")
+            .fixture("recheck")
             .iter()
             .all(|finding| finding.rule != "immersive-weapons-rosa-weapon-dat"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

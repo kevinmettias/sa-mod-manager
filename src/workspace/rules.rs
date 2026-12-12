@@ -152,7 +152,7 @@ mod tests
         let priority = rules
             .iter()
             .find(|rule| rule.id == "priority-proper-fixes-above-rosa")
-            .expect("bundled priority rule");
+            .fixture("bundled priority rule");
         assert_eq!(
             priority.adapter.as_deref(),
             Some("gta-sa"),
@@ -172,21 +172,21 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         let path = root.join("rules.json");
         fs::write(
             &path,
             r#"{"version":1,"rules":[{"id":"storyline-proper-fixes","kind":"warning","severity":"info","message":"downgraded","when":[]}]}"#,
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let rules = compat_rules_with(Some(&path));
         let rule = rules
             .iter()
             .find(|rule| rule.id == "storyline-proper-fixes")
-            .expect("rule present");
+            .fixture("rule present");
         assert_eq!(rule.severity, "info");
         assert_eq!(rule.message, "downgraded");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -204,17 +204,17 @@ mod tests
                 {"id":"generic-priority","kind":"priority_above","above":"x","below":"y","severity":"error","message":"m"}
             ]}"#,
         )
-        .expect("write catalog");
+        .fixture("write catalog");
         let rules = compat_rules_with(Some(&path));
         let scoped = rules
             .iter()
             .find(|rule| rule.id == "iv-priority")
-            .expect("scoped rule");
+            .fixture("scoped rule");
         assert_eq!(scoped.adapter.as_deref(), Some("gta-iv"));
         let generic = rules
             .iter()
             .find(|rule| rule.id == "generic-priority")
-            .expect("generic rule");
+            .fixture("generic rule");
         assert!(generic.adapter.is_none());
 
         let scoped = PriorityConstraint {
@@ -230,6 +230,6 @@ mod tests
             ..scoped
         };
         assert!(generic.applies_to(GameAdapterId::SaintsRow2));
-        std::fs::remove_file(&path).expect("remove catalog");
+        std::fs::remove_file(&path).fixture("remove catalog");
     }
 }

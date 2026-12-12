@@ -359,9 +359,9 @@ pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError
             ))
         })?;
     let name = std::str::from_utf8(&raw_name[..name_end])
-        .map_err(|_| {
+        .map_err(|err| {
             AppError::Usage(format!(
-                "{} has a save name that is not UTF-8; refusing to rewrite it",
+                "{} has a save name that is not UTF-8; refusing to rewrite it: {err}",
                 path.display()
             ))
         })?

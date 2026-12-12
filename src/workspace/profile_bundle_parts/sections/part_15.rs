@@ -8,14 +8,14 @@
         // overwrote, the original profile.
         let root = bundle_root("named-by-file");
         let profiles = state_directory(&root).join("profiles");
-        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::create_dir_all(&profiles).fixture("create profiles");
         for file in ["original.json", "copy.json"]
         {
             fs::write(profiles.join(file), r#"{"version":1,"name":"original","mods":[]}"#)
-                .expect("write profile");
+                .fixture("write profile");
         }
-        let export = export_profile_bundle(&root, "copy", None).expect("export");
-        fs::remove_file(profiles.join("copy.json")).expect("remove the copy");
+        let export = export_profile_bundle(&root, "copy", None).fixture("export");
+        fs::remove_file(profiles.join("copy.json")).fixture("remove the copy");
 
         let import = import_profile_bundle(BundleImportRequest {
         game_root: &root,
@@ -24,13 +24,13 @@
         force: false,
         activate: false,
     })
-            .expect("the copy imports as itself");
+            .fixture("the copy imports as itself");
 
         assert_eq!(import.profile, "copy");
         assert_eq!(
-            fs::read_to_string(profiles.join("original.json")).expect("read original"),
+            fs::read_to_string(profiles.join("original.json")).fixture("read original"),
             r#"{"version":1,"name":"original","mods":[]}"#,
             "the original is untouched"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }

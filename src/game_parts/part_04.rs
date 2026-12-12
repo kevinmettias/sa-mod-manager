@@ -223,11 +223,11 @@ mod tests
                 "{} declares no save location",
                 adapter.as_str()
             );
-            let _ = adapter.save_snapshot_kind();
-            let _ = adapter.save_scan_kind();
-            let _ = adapter.bootstrap_kind();
-            let _ = adapter.runtime_log_files();
-            let _ = adapter.variant_folder_tokens();
+            adapter.save_snapshot_kind();
+            adapter.save_scan_kind();
+            adapter.bootstrap_kind();
+            adapter.runtime_log_files();
+            adapter.variant_folder_tokens();
         }
     }
 
