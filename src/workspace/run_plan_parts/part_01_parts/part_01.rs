@@ -220,10 +220,12 @@ fn record_plan_placements(
             source: file.clone(),
             destination: destination.clone(),
         });
+        // Folded as a run folds its destinations (Unicode, as NTFS does), so
+        // one file under two spellings is one destination here as well.
         let key = destination
             .to_string_lossy()
             .replace('\\', "/")
-            .to_ascii_lowercase();
+            .to_lowercase();
         let Some(previous) = destinations.insert(key.clone(), mod_id.to_string())
         else
         {
