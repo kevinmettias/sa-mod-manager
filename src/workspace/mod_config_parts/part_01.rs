@@ -93,12 +93,20 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     let existing = fs::read_to_string(&config_path)
         .ok()
         .and_then(|existing| serde_json::from_str::<serde_json::Value>(&existing).ok());
-    let final_text = match existing
+    let (final_text, splits) = match existing
     {
         Some(existing) => merged_config_text(&existing, generated, refresh_mode)?,
-        None => text,
+        None => (text, Vec::new()),
     };
     write_text_atomic(&config_path, &format!("{final_text}\n"))?;
+    if !splits.is_empty()
+        && let Err(err) = carry_split_root_settings(&plan.game_root, &plan.package_id, &splits)
+    {
+        log_warn!(
+            "could not carry profile root settings to the parts of {}'s split roots: {err}",
+            plan.package_id
+        );
+    }
 
     crate::progressln!("mod json: {}", config_path.display());
     return Ok(());
@@ -183,11 +191,13 @@ struct RootMergeContext<'a>
 }
 
 /// Merge human-owned fields into the generated config and serialize it.
+/// The merged config's text, and each root the planner split into parts as
+/// (part source, previous root source).
 fn merged_config_text(
     existing: &serde_json::Value,
     generated: serde_json::Value,
     refresh_roots: RootRefresh,
-) -> Result<String, AppError>
+) -> Result<(String, Vec<(String, String)>), AppError>
 {
     let merging = merge_mod_config(existing, generated, refresh_roots);
     let merged = merging.value;
@@ -195,8 +205,74 @@ fn merged_config_text(
     {
         crate::progressln!("preserved: {note}");
     }
-    return serde_json::to_string_pretty(&merged)
-        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")));
+    let text = serde_json::to_string_pretty(&merged)
+        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;
+    return Ok((text, merging.splits));
+}
+
+/// A re-import that splits a root into parts (`models` out of the package
+/// root) leaves each profile's setting for the previous root naming a root the
+/// mod no longer has. Its switch moves to the parts that have no setting of
+/// their own. A setting that also retargeted the root stays where it is (a
+/// retarget does not carry to parts), so preflight still names it.
+fn carry_split_root_settings(
+    game_root: &Path,
+    mod_id: &str,
+    splits: &[(String, String)],
+) -> Result<(), AppError>
+{
+    let Ok(entries) = fs::read_dir(state_directory(game_root).join("profiles")) else {
+        return Ok(());
+    };
+    let wholes: BTreeSet<&str> = splits.iter().map(|(_, whole)| whole.as_str()).collect();
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let path = entry.path();
+        if path.extension().and_then(OsStr::to_str) != Some("json")
+        {
+            continue;
+        }
+        let Ok(mut profile) = read_profile_json(&path) else {
+            continue;
+        };
+        let mut changed = false;
+        for member in profile
+            .mods
+            .iter_mut()
+            .filter(|member| member.id.eq_ignore_ascii_case(mod_id))
+        {
+            for (part, whole) in splits
+            {
+                let Some(enabled) = ProfileRootOverride::for_root(&member.root_overrides, whole)
+                    .and_then(|setting| setting.enabled)
+                else
+                {
+                    continue;
+                };
+                if ProfileRootOverride::for_root(&member.root_overrides, part).is_none()
+                {
+                    member.root_overrides.insert(
+                        part.clone(),
+                        ProfileRootOverride {
+                            enabled: Some(enabled),
+                            target: None,
+                        },
+                    );
+                    changed = true;
+                }
+            }
+            let before = member.root_overrides.len();
+            member.root_overrides.retain(|key, setting| {
+                return setting.target.is_some() || !wholes.iter().any(|whole| same_game_path(key, whole));
+            });
+            changed |= member.root_overrides.len() != before;
+        }
+        if changed
+        {
+            write_profile_json_file(&path, game_root, &profile)?;
+        }
+    }
+    return Ok(());
 }
 
 /// The mod.json a version rollback writes: the captured version's
@@ -252,6 +328,9 @@ struct MergedModConfig
 {
     value: serde_json::Value,
     notes: Vec<String>,
+    /// Fresh roots that are parts of a previous root the planner split, as
+    /// (part source, previous root source).
+    splits: Vec<(String, String)>,
 }
 
 fn root_map(
@@ -281,8 +360,9 @@ fn merge_mod_config(
 {
     let refresh_roots = refresh_roots.refreshes();
     let mut notes = Vec::new();
+    let mut splits: Vec<(String, String)> = Vec::new();
     let (Some(old), Some(new)) = (existing.as_object(), generated.as_object()) else {
-        return MergedModConfig { value: generated, notes };
+        return MergedModConfig { value: generated, notes, splits: Vec::new() };
     };
     let mut merged = new.clone();
     let shape_changed = old.get("shape") != new.get("shape");
@@ -440,6 +520,7 @@ fn merge_mod_config(
                 });
                 if let Some(whole) = whole
                 {
+                    splits.push((source.clone(), root_text(whole, "source").to_string()));
                     let mut context = RootMergeContext {
                         source: &source,
                         planner_snapshot: None,
@@ -495,7 +576,7 @@ fn merge_mod_config(
             }
         }
     }
-    return MergedModConfig { value: serde_json::Value::Object(merged), notes };
+    return MergedModConfig { value: serde_json::Value::Object(merged), notes, splits };
 }
 
 /// The previous root each source's fresh root merges with. One source can
