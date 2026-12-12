@@ -50,18 +50,20 @@ pub(crate) fn export_loot_userlist(
     });
 }
 
-/// A LOOT userlist with one `plugins:` entry per rule subject. Single-quoted
-/// scalars keep plugin names with spaces or colons unambiguous; a quote inside
-/// a name is doubled, the YAML single-quoted escape.
+/// A LOOT userlist with one `plugins:` entry per rule subject. `name: X,
+/// after: [Y]` means X loads after Y, as `--import-loot` reads it, so each
+/// edge is keyed by the plugin that loads later. Single-quoted scalars keep
+/// plugin names with spaces or colons unambiguous; a quote inside a name is
+/// doubled, the YAML single-quoted escape.
 fn render_loot_userlist(constraints: &[ConstraintReport]) -> String
 {
     let mut after_by_subject: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for constraint in constraints.iter().filter(|constraint| is_exportable_loot_edge(constraint))
     {
         after_by_subject
-            .entry(constraint.before.clone())
+            .entry(constraint.after.clone())
             .or_default()
-            .insert(constraint.after.clone());
+            .insert(constraint.before.clone());
     }
     if after_by_subject.is_empty()
     {
@@ -109,9 +111,25 @@ mod loot_export_tests
         ];
         assert_eq!(
             render_loot_userlist(&constraints),
-            "plugins:\n  - name: 'alpha'\n    after:\n      - 'beta'\n      - 'gamma'\n",
-            "one entry per subject, deduped, and LOOT-sourced edges are not echoed"
+            "plugins:\n  - name: 'beta'\n    after:\n      - 'alpha'\n  - name: 'gamma'\n    after:\n      - 'alpha'\n",
+            "one entry per later plugin, deduped, and LOOT-sourced edges are not echoed"
         );
+    }
+
+    #[test]
+    fn an_exported_rule_reads_back_in_the_same_order()
+    {
+        // `name: X, after: [Y]` tells LOOT (and `--import-loot`) that X loads
+        // after Y. The export wrote the plugin that loads first as the name,
+        // so every rule came back reversed and a re-import contradicted the
+        // rule it came from.
+        let document = render_loot_userlist(&[edge("alpha", "beta", "catalog")]);
+
+        let rules = crate::prelude::parse_loot_rules(&document);
+
+        assert_eq!(rules.plugins.len(), 1, "{document}");
+        assert_eq!(rules.plugins[0].name, "beta", "the later plugin names the rule");
+        assert_eq!(rules.plugins[0].after, vec!["alpha".to_string()], "after the earlier one");
     }
 
     #[test]
@@ -120,8 +138,8 @@ mod loot_export_tests
         assert_eq!(render_loot_userlist(&[]), "plugins: []\n");
         let constraints = vec![edge("Bob's Mod: HD", "Other Mod", "creators")];
         let document = render_loot_userlist(&constraints);
-        assert!(document.contains("'Bob''s Mod: HD'"));
-        assert!(document.contains("      - 'Other Mod'"));
+        assert!(document.contains("  - name: 'Other Mod'"));
+        assert!(document.contains("      - 'Bob''s Mod: HD'"));
     }
 
     fn edge(before: &str, after: &str, source: &str) -> ConstraintReport
