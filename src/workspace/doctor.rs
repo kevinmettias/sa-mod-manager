@@ -7,3 +7,4 @@ include!("doctor_parts/part_06.rs");
 include!("doctor_parts/part_07.rs");
 include!("doctor_parts/part_08.rs");
 include!("doctor_parts/part_09.rs");
+include!("doctor_parts/part_10.rs");

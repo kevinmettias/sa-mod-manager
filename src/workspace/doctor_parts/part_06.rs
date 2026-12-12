@@ -158,6 +158,8 @@ fn collect_unmanaged_modloader_findings(
             imported.push((config.id.clone(), haystack, targets));
         }
     }
+    let installed = installed_modloader_folders(game_root, &modloader);
+    owned.extend(installed);
     let mut unmanaged = Vec::new();
     for entry in entries.filter_map(|entry| entry.ok())
     {

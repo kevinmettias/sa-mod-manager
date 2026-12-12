@@ -326,7 +326,7 @@ fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
 /// rollback (as it does for runs). The header says what a journal records,
 /// since a package can be named like a run: an install's names its
 /// `package_id` and has no `mode`.
-fn permanent_installs_still_applied(game_root: &Path, state: &Path) -> BTreeSet<String>
+pub(crate) fn permanent_installs_still_applied(game_root: &Path, state: &Path) -> BTreeSet<String>
 {
     let rolled_back: BTreeSet<String> = crate::planning::read_deploy_history(game_root)
         .into_iter()
