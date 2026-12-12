@@ -173,6 +173,32 @@ pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
         .collect();
 }
 
+/// Runs still applied that were prepared after `journal`'s run, oldest first.
+/// One stacked on it may have replaced its files, so it is cleaned up first.
+pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String>
+{
+    let identity = journal_identity(journal);
+    let history = read_deploy_history(game_root);
+    let Some(prepared_at) = history
+        .iter()
+        .rposition(|event| event.kind == "prepared" && event.journal == identity)
+    else {
+        return Vec::new();
+    };
+    let still_applied = applied_runs(game_root);
+    let mut later = Vec::new();
+    for event in &history[prepared_at + 1..]
+    {
+        let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
+        let txid = name.strip_suffix(".journal").unwrap_or(name).to_string();
+        if event.kind == "prepared" && still_applied.contains(&txid) && !later.contains(&txid)
+        {
+            later.push(txid);
+        }
+    }
+    return later;
+}
+
 fn history_path(game_root: &Path) -> PathBuf
 {
     return state_directory(game_root)

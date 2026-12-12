@@ -57,8 +57,30 @@ pub(crate) fn rollback_journal_with_options(
         skipped.keep(&game_root.join("modloader").join("modloader.ini"));
     }
 
-    preflight_new_files(game_root, &rollback.new_files, &skipped)?;
-    preflight_backups(game_root, &rollback.backups, &skipped)?;
+    let preflight = preflight_new_files(game_root, &rollback.new_files, &skipped)
+        .and_then(|()| preflight_backups(game_root, &rollback.backups, &skipped));
+    if let Err(err) = preflight
+    {
+        // A run stacked on this one replaces its files; cleaning that run up
+        // first is all a refusal then takes, so say which one it is.
+        let later = super::deploy_history::applied_runs_after(game_root, journal_path);
+        if later.is_empty()
+        {
+            return Err(err);
+        }
+        let (runs, state) = if later.len() == 1
+        {
+            ("run", "was prepared after this one and is still applied")
+        }
+        else
+        {
+            ("runs", "were prepared after this one and are still applied")
+        };
+        return Err(AppError::Usage(format!(
+            "{err}; {runs} {} {state} and may have replaced its files: clean up the later runs first, newest first",
+            later.join(", ")
+        )));
+    }
 
     apply_rollback_actions(game_root, &rollback, &skipped)?;
     // Before the created directories go: a staged copy would keep one.
