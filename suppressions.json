@@ -3,6 +3,14 @@
   "waivers": [
     {
       "check": "check-parameter-count",
+      "path": "src/workspace/steam_parts/part_03.rs",
+      "message": "RegGetValueW",
+      "reason": "RegGetValueW is an `extern \"system\"` declaration; its seven parameters are the Win32 ABI and cannot be grouped into a Rust struct without breaking the call.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-parameter-count",
       "path": "src/workspace/cow_parts/part_01.rs",
       "message": "DeviceIoControl",
       "reason": "DeviceIoControl is an `extern \"system\"` declaration; its eight parameters are the Win32 ABI and cannot be grouped into a Rust struct without breaking the call.",

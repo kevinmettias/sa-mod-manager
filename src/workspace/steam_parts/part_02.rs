@@ -274,6 +274,53 @@ mod tests
     use std::env;
 
     #[test]
+    fn a_steam_client_installed_outside_program_files_is_found()
+    {
+        // Steam is often installed on another drive (`D:\Steam`), and
+        // Windows records where. Only Program Files and the local app data
+        // folder were tried, so that client was never found: its library
+        // list went unread, so installs in its other libraries went
+        // undiscovered, the launch prompt could not find its config, and its
+        // cloud saves were not snapshotted.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-steam-client-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let client = root.join("Steam");
+        let library = root.join("SteamLibrary");
+        fs::create_dir_all(client.join("steamapps")).fixture("the Steam client");
+        fs::create_dir_all(&library).fixture("the other library");
+        let escaped = library.display().to_string().replace('\\', "\\\\");
+        fs::write(
+            client.join("steamapps").join("libraryfolders.vdf"),
+            format!("\"libraryfolders\"\n{{\n\t\"1\"\n\t{{\n\t\t\"path\"\t\t\"{escaped}\"\n\t}}\n}}\n"),
+        )
+        .fixture("the client's library list");
+
+        let clients = steam_client_roots_from(vec![client.clone()]);
+
+        assert_eq!(clients.first(), Some(&client), "the recorded client comes first: {clients:?}");
+        let libraries = collect_steam_library_roots_with(&[], &clients);
+        assert!(libraries.iter().any(|found| same_path(found, &library)), "{libraries:?}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_steam_client_windows_records_leads_the_candidates()
+    {
+        let reported = registry_steam_roots();
+        assert!(reported.iter().all(|root| root.is_absolute()), "{reported:?}");
+        let clients = steam_client_roots();
+        if let Some(first) = reported.first()
+        {
+            assert!(clients.first().is_some_and(|client| same_path(client, first)), "{clients:?}");
+        }
+        println!("reported Steam clients: {reported:?}");
+    }
+
+    #[test]
     fn app_state_ignores_nested_sections()
     {
         let text = "\"AppState\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"name\"\t\t\"Probe Game\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"installdir\"\t\t\"Probe Game\"\n\t\"UserConfig\"\n\t{\n\t\t\"name\"\t\t\"nested\"\n\t}\n\t\"InstalledDepots\"\n\t{\n\t\t\"42\"\n\t\t{\n\t\t\t\"installdir\"\t\t\"nested-depot\"\n\t\t}\n\t}\n}\n";

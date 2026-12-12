@@ -166,14 +166,12 @@ pub(crate) fn steam_library_root_for_game(root: &Path) -> Option<PathBuf>
 /// already live in. The client stays the authority for which libraries exist.
 pub(crate) fn collect_steam_library_roots(registered_roots: &[PathBuf]) -> Vec<PathBuf>
 {
-    let mut steam_clients: Vec<PathBuf> = Vec::new();
-    for variable in ["ProgramFiles(x86)", "ProgramFiles"]
-    {
-        if let Ok(base) = env::var(variable)
-        {
-            steam_clients.push(PathBuf::from(base).join("Steam"));
-        }
-    }
+    return collect_steam_library_roots_with(registered_roots, &steam_client_roots());
+}
+
+fn collect_steam_library_roots_with(registered_roots: &[PathBuf], clients: &[PathBuf]) -> Vec<PathBuf>
+{
+    let mut steam_clients: Vec<PathBuf> = clients.to_vec();
     for root in registered_roots
     {
         if let Some(library) = steam_library_root_for_game(root)
@@ -232,6 +230,33 @@ fn parse_library_paths(text: &str) -> Vec<PathBuf>
     return paths;
 }
 
+/// Every place a Steam client can be installed, most likely first: the
+/// folders Windows records for it, then Steam's default locations. Every
+/// caller that looks for the client (its library list, its config, its
+/// cloud saves) asks here.
+pub(crate) fn steam_client_roots() -> Vec<PathBuf>
+{
+    return steam_client_roots_from(registry_steam_roots());
+}
+
+/// `reported` first (the folders Windows records), then Steam's defaults.
+fn steam_client_roots_from(reported: Vec<PathBuf>) -> Vec<PathBuf>
+{
+    let mut roots: Vec<PathBuf> = Vec::new();
+    let defaults = ["ProgramFiles(x86)", "ProgramFiles", "ProgramW6432", "LOCALAPPDATA"]
+        .into_iter()
+        .filter_map(env::var_os)
+        .map(|base| PathBuf::from(base).join("Steam"));
+    for root in reported.into_iter().chain(defaults)
+    {
+        if !roots.iter().any(|known| same_path(known, &root))
+        {
+            roots.push(root);
+        }
+    }
+    return roots;
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SteamLibraryInstall
 {
@@ -246,13 +271,6 @@ pub(crate) struct SteamLibraryInventory
 {
     pub(crate) path: String,
     pub(crate) installs: Vec<SteamLibraryInstall>,
-}
-
-fn same_path(left: &Path, right: &Path) -> bool
-{
-    return left
-        .to_string_lossy()
-        .eq_ignore_ascii_case(&right.to_string_lossy());
 }
 
 /// Supported game installs found in each Steam library, marking the ones the
@@ -370,6 +388,13 @@ pub(crate) fn collect_workshop_inventory(
         items,
         total_bytes,
     });
+}
+
+fn same_path(left: &Path, right: &Path) -> bool
+{
+    return left
+        .to_string_lossy()
+        .eq_ignore_ascii_case(&right.to_string_lossy());
 }
 
 /// The Steam library an install belongs to: the nearest `steamapps` ancestor

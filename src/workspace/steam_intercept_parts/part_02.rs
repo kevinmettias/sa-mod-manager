@@ -1,18 +1,9 @@
 
 fn find_steam_client_root() -> Option<PathBuf>
 {
-    for key in ["ProgramFiles(x86)", "ProgramFiles", "ProgramW6432", "LOCALAPPDATA"]
-    {
-        let Some(base) = env::var_os(key) else {
-            continue;
-        };
-        let root = PathBuf::from(base).join("Steam");
-        if root.join("userdata").is_dir()
-        {
-            return Some(root);
-        }
-    }
-    return None;
+    return super::steam::steam_client_roots()
+        .into_iter()
+        .find(|root| root.join("userdata").is_dir());
 }
 
 fn read_localconfig(path: &Path) -> Result<String, AppError>
