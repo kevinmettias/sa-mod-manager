@@ -336,40 +336,29 @@ fn collect_run_plan_with_options(
             }
             else
             {
+                let check = RunFileCheck {
+                    policy: &policy,
+                    game_root,
+                    source: &source,
+                    target_relative: &target_relative,
+                    single_file,
+                    include_runtime,
+                };
                 planned_files.retain(|file| {
-                    let relative = install_root_relative(file, &source, if single_file { RootShape::SingleFile } else { RootShape::Tree });
-                    let destination =
-                        install_root_destination(file, &source, &target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
-                    if is_runtime_layer_file(file) && !include_runtime
+                    let (decision, destination) = run_file_decision(&check, file);
+                    match decision
                     {
-                        plan.files.runtime += 1;
-                        return false;
+                        RunFileDecision::Copy => return true,
+                        RunFileDecision::Runtime => plan.files.runtime += 1,
+                        RunFileDecision::Save => plan.files.save += 1,
+                        RunFileDecision::InPlace => {
+                            plan.files.already_present += 1;
+                            plan.in_place.push(destination);
+                        }
+                        RunFileDecision::Skipped => plan.files.skipped += 1,
+                        RunFileDecision::Suppressed => plan.files.suppressed += 1,
                     }
-                    if is_save_file(file, game_root)
-                    {
-                        plan.files.save += 1;
-                        return false;
-                    }
-                    if paths_equal_ignore_case(file, &destination)
-                    {
-                        // Adopted identity root: the source already is the
-                        // destination, so materialization skips it as identical.
-                        plan.files.already_present += 1;
-                        plan.in_place.push(destination);
-                        return false;
-                    }
-                    // Skip patterns name where the run places a file.
-                    if should_skip_file(&skip_files, &target_relative.join(&relative))
-                    {
-                        plan.files.skipped += 1;
-                        return false;
-                    }
-                    if !destination_winner_allows(&policy, &destination, game_root)
-                    {
-                        plan.files.suppressed += 1;
-                        return false;
-                    }
-                    true
+                    return false;
                 });
             }
             planned_files = classify_plan_destinations(
@@ -420,6 +409,73 @@ fn collect_run_plan_with_options(
     }
     plan.overwrites.sort();
     return Ok(plan);
+}
+
+/// What a run does with one file of an install root.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RunFileDecision
+{
+    /// Copied into the game folder.
+    Copy,
+    /// A loader proxy DLL or game executable: installed only through the
+    /// reviewed bootstrap flow (an environment build includes it).
+    Runtime,
+    /// Save data, which belongs in the user's save folder.
+    Save,
+    /// The source already is the destination (an adopted identity root).
+    InPlace,
+    /// Held back by the profile's `skip_files`.
+    Skipped,
+    /// Another mod's `winners` claim takes the destination.
+    Suppressed,
+}
+
+/// One install root's files, judged under a profile's rules.
+pub(crate) struct RunFileCheck<'a>
+{
+    pub(crate) policy: &'a CopyPolicy<'a>,
+    pub(crate) game_root: &'a Path,
+    pub(crate) source: &'a Path,
+    /// The root's target, relative to the game root.
+    pub(crate) target_relative: &'a Path,
+    pub(crate) single_file: bool,
+    pub(crate) include_runtime: bool,
+}
+
+/// What a run does with `file` of the checked root, and where it would land.
+/// The one judgment the run preview, an environment build and a VFS mount
+/// plan share, so none of them deploys what a run holds back.
+pub(crate) fn run_file_decision(check: &RunFileCheck<'_>, file: &Path) -> (RunFileDecision, PathBuf)
+{
+    let shape = if check.single_file { RootShape::SingleFile } else { RootShape::Tree };
+    let relative = install_root_relative(file, check.source, shape);
+    let destination = install_root_destination(file, check.source, &check.game_root.join(check.target_relative), shape);
+    let decision = if is_runtime_layer_file(file) && !check.include_runtime
+    {
+        RunFileDecision::Runtime
+    }
+    else if is_save_file(file, check.game_root)
+    {
+        RunFileDecision::Save
+    }
+    else if paths_equal_ignore_case(file, &destination)
+    {
+        RunFileDecision::InPlace
+    }
+    // Skip patterns name where the run places a file.
+    else if should_skip_file(check.policy.skip, &check.target_relative.join(&relative))
+    {
+        RunFileDecision::Skipped
+    }
+    else if !destination_winner_allows(check.policy, &destination, check.game_root)
+    {
+        RunFileDecision::Suppressed
+    }
+    else
+    {
+        RunFileDecision::Copy
+    };
+    return (decision, destination);
 }
 
 /// Where one root's files land, plus whether the preview should hash them.

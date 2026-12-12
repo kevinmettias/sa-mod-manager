@@ -62,6 +62,13 @@ pub(crate) fn collect_vfs_mount_plan(
     let mut mounts = Vec::new();
     let mut files = Vec::new();
     let mut notes = Vec::new();
+    // A mount shows the game what a copy run would place, judged by the same
+    // rules (skip patterns, winner claims, the runtime layer, save data).
+    let skip_files = crate::planning::profile_skip_files(&profile);
+    let winners = crate::planning::profile_winners(&profile);
+    let enabled_mods: Vec<ProfileModEntry> = entries.iter().map(|entry| (*entry).clone()).collect();
+    let winner_provides =
+        crate::planning::winner_provided_destinations(&enabled_mods, game_root, &winners, &skip_files);
     for entry in entries
     {
         let config = match read_mod_config_json(&entry.config)
@@ -110,8 +117,24 @@ pub(crate) fn collect_vfs_mount_plan(
             notes.push(format!("{}: no enabled install roots", entry.id));
             continue;
         }
+        let policy = CopyPolicy {
+            skip: &skip_files,
+            winners: if winners.is_empty() { None } else { Some(&winners) },
+            winner_provides: Some(&winner_provides),
+            mod_id: &entry.id,
+        };
         for root in roots
         {
+            // A run never deploys a bootstrap root: the loader it carries is
+            // installed only through the reviewed bootstrap flow.
+            if root.kind.eq_ignore_ascii_case("bootstrap")
+            {
+                notes.push(format!(
+                    "{}: bootstrap root {} not mounted; install it with bootstrap-install",
+                    entry.id, root.source
+                ));
+                continue;
+            }
             // Resolve both ends the way a run does: a source outside the
             // mod's package or a target outside the game is refused.
             let (Ok(relative_source), Ok(relative_target)) = (
@@ -142,8 +165,24 @@ pub(crate) fn collect_vfs_mount_plan(
             {
                 resolved_target
             };
+            let check = super::run_plan::RunFileCheck {
+                policy: &policy,
+                game_root,
+                source: &source,
+                target_relative: &relative_target,
+                single_file: source.is_file(),
+                include_runtime: false,
+            };
             if source.is_file()
             {
+                if super::run_plan::run_file_decision(&check, &source).0 != super::run_plan::RunFileDecision::Copy
+                {
+                    notes.push(format!(
+                        "{}: {} not mounted; a run does not copy it",
+                        entry.id, root.source
+                    ));
+                    continue;
+                }
                 let file_name = source
                     .file_name()
                     .and_then(OsStr::to_str)
@@ -170,13 +209,48 @@ pub(crate) fn collect_vfs_mount_plan(
                 ));
                 continue;
             }
-            mounts.push(VfsMount {
-                mod_id: entry.id.clone(),
-                load_order: entry.load_order,
-                source: source.display().to_string(),
-                target: root_target,
-                kind: root.kind,
-            });
+            // A folder mounts whole only when a run would copy every file in
+            // it; otherwise the files the run copies are overlaid one by one.
+            let tree = collect_files_recursive(&source).unwrap_or_default();
+            let copied: Vec<(PathBuf, PathBuf)> = tree
+                .iter()
+                .filter_map(|file| {
+                    let (decision, destination) = super::run_plan::run_file_decision(&check, file);
+                    return (decision == super::run_plan::RunFileDecision::Copy)
+                        .then(|| (file.clone(), destination));
+                })
+                .collect();
+            if copied.len() == tree.len()
+            {
+                mounts.push(VfsMount {
+                    mod_id: entry.id.clone(),
+                    load_order: entry.load_order,
+                    source: source.display().to_string(),
+                    target: root_target,
+                    kind: root.kind,
+                });
+                continue;
+            }
+            notes.push(format!(
+                "{}: {} mounted file by file; {} file(s) a run does not copy are left out",
+                entry.id,
+                root.source,
+                tree.len() - copied.len()
+            ));
+            for (file, destination) in copied
+            {
+                let target = destination
+                    .strip_prefix(game_root)
+                    .map(|relative| relative.to_string_lossy().replace('\\', "/"))
+                    .unwrap_or_default();
+                files.push(VfsFile {
+                    mod_id: entry.id.clone(),
+                    load_order: entry.load_order,
+                    source: file.display().to_string(),
+                    target,
+                    kind: root.kind.clone(),
+                });
+            }
         }
     }
     if mounts.is_empty() && files.is_empty()
@@ -432,6 +506,85 @@ mod tests
             "notes: {:?}",
             plan.notes
         );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_vfs_launch_mounts_only_what_a_run_copies()
+    {
+        // A run never deploys a bootstrap root or a loader proxy DLL (they
+        // are installed only through the reviewed bootstrap flow), never a
+        // file the profile skips. The mount plan overlaid whole folders, so a
+        // VFS launch loaded the proxy the copy run holds back and the file
+        // the user asked to skip.
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-plan-runtime-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).fixture("profiles");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("exe");
+        let source = state.join("library").join("m").join("source");
+        fs::create_dir_all(source.join("payload")).fixture("source");
+        fs::create_dir_all(source.join("loader")).fixture("source");
+        for (name, folder) in [("a.dat", "payload"), ("d3d9.dll", "payload"), ("skip.me", "payload"), ("dinput8.dll", "loader")]
+        {
+            fs::write(source.join(folder).join(name), b"x").fixture("file");
+        }
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config_path.parent().fixture("config dir")).fixture("config dir");
+        fs::write(
+            &config_path,
+            serde_json::json!({
+                "version": 1,
+                "id": "m",
+                "package": "x",
+                "enabled": true,
+                "source_root": source,
+                "install_roots": [
+                    {"source": "payload", "target": ".", "kind": "direct_managed", "enabled": true, "optional": false},
+                    {"source": "loader", "target": ".", "kind": "bootstrap", "enabled": true, "optional": false}
+                ]
+            })
+            .to_string(),
+        )
+        .fixture("config");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": [{"id": "m", "enabled": true, "load_order": 0, "config": config_path}],
+                "skip_files": ["skip.me"]
+            })
+            .to_string(),
+        )
+        .fixture("write profile");
+
+        let plan = collect_vfs_mount_plan(&root, "p").fixture("plan");
+
+        let mounted: Vec<String> = plan
+            .mounts
+            .iter()
+            .map(|mount| mount.source.clone())
+            .chain(plan.files.iter().map(|file| file.source.clone()))
+            .collect();
+        for held_back in ["d3d9.dll", "skip.me", "dinput8.dll", "loader"]
+        {
+            assert!(
+                !plan.mounts.iter().any(|mount| Path::new(&mount.source).join(held_back).exists() || mount.source.ends_with(held_back)),
+                "no folder mount exposes {held_back}: {mounted:?}"
+            );
+            assert!(
+                !plan.files.iter().any(|file| file.source.ends_with(held_back)),
+                "no file overlay is {held_back}: {mounted:?}"
+            );
+        }
+        let files: Vec<&str> = plan.files.iter().map(|file| file.target.as_str()).collect();
+        assert_eq!(files, vec!["a.dat"], "what the run copies is still mounted: {mounted:?}; notes: {:?}", plan.notes);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

@@ -399,7 +399,10 @@ The provider is resolved from `SA_MOD_MANAGER_VFS_PROVIDER` or, by default,
 `%APPDATA%\sa-mod-manager\providers\samm-vfs-usvfs.dll`. `vfs plan [profile]`
 shows the ordered directory mounts a provider would receive (the mods' enabled
 install roots, load order and root overrides) plus any file-level overlays,
-without mounting or launching anything. `vfs probe` performs an end-to-end
+without mounting or launching anything. It mounts what a copy run would place:
+a bootstrap root is never mounted, and a folder holding a file a run leaves out
+(a loader proxy DLL, save data, a `skip_files` match, a copy another mod's
+`winners` claim takes) is overlaid file by file instead of whole. `vfs probe` performs an end-to-end
 check against a disposable directory: it mounts virtual files and launches both
 a 64-bit and a 32-bit hooked `cmd.exe` to read them, then checks that a new file
 was redirected to the overwrite directory. The 32-bit check requires the x86
