@@ -210,4 +210,5 @@ mod tests
     include!("sections/part_37.rs");
     include!("sections/part_38.rs");
     include!("sections/part_39.rs");
+    include!("sections/part_40.rs");
 }

@@ -59,11 +59,7 @@ pub(crate) fn load_instances() -> Vec<GameInstance>
     let Some(path) = instance_registry_path() else {
         return Vec::new();
     };
-    let Ok(text) = fs::read_to_string(&path) else {
-        return Vec::new();
-    };
-    let file: RegistryFile = serde_json::from_str(&text).unwrap_or_default();
-    return file.instances;
+    return read_registry_file(&path).instances;
 }
 
 /// Merge discovered installs into the registry (matched by stable id), stamping
@@ -291,9 +287,11 @@ pub(crate) fn render_instances(instances: &[GameInstance]) -> String
     return out;
 }
 
+/// The registry, read as other control files are: one saved with a
+/// byte-order mark read as empty, and the next registration rewrote it.
 fn read_registry_file(path: &Path) -> RegistryFile
 {
-    return fs::read_to_string(path)
+    return read_capped(path, MAX_CONTROL_FILE_BYTES)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();

@@ -90,7 +90,9 @@ pub(crate) fn write_mod_config_json_with_source_mode(
         .map_err(|err| AppError::Tool(format!("mod json is not valid UTF-8: {err}")))?;
     let generated: serde_json::Value = serde_json::from_str(&text)
         .map_err(|err| AppError::Tool(format!("generated mod json is invalid: {err}")))?;
-    let existing = fs::read_to_string(&config_path)
+    // Read as every mod.json reader does: one saved with a byte-order mark
+    // read as no config here, and the new one replaced the user's fields.
+    let existing = read_capped(&config_path, MAX_CONTROL_FILE_BYTES)
         .ok()
         .and_then(|existing| serde_json::from_str::<serde_json::Value>(&existing).ok());
     let (final_text, splits) = match existing

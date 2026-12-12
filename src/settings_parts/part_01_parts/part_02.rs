@@ -118,7 +118,9 @@ pub(crate) fn update_user_config(
     })?;
     let mut root = if path.is_file()
     {
-        let text = fs::read_to_string(&path)
+        // Read as the settings are read: a byte-order mark is no reason to
+        // refuse a config every other reader takes.
+        let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
             .with_context(|| format!("read config {}", path.display()))?;
         serde_json::from_str::<serde_json::Value>(&text).map_err(|err| {
             AppError::Usage(format!("invalid config {}: {err}", path.display()))
