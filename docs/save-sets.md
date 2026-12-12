@@ -122,7 +122,11 @@ Managed sessions require waiting for the game to exit (the default); detached
 launches are refused. A configured profile launcher is refused for a managed
 session unless it names the same executable the game variant launches directly,
 because a launcher can exit before the game and the session would capture too
-early. `--save-root` is repeatable when a game keeps several save roots (for
+early. The game executable itself can hand off too (GTA V started directly, a
+game Steam restarts): when the launched process exits, the session also waits
+for every game of the install to close, giving one that ended quickly a grace
+period to reappear, and ending or recovering a session is refused while one
+runs. `--save-root` is repeatable when a game keeps several save roots (for
 example episodes); roots are positional and labeled `saves`, `saves-2`, … in
 evidence.
 

@@ -48,7 +48,16 @@ pub(crate) fn run_managed_save_session<T>(
 {
     let game_root = request.game_root;
     let session = begin_save_session(request)?;
+    let launched = std::time::Instant::now();
     let run_result = run(&session.session_id);
+    // The process the launch waited on may have handed the game off (GTA V's
+    // executable started directly, a game Steam restarts) and exited while
+    // the game plays on. Ending now would capture, then put the player's own
+    // saves back under a game that is still saving.
+    if run_result.is_ok()
+    {
+        crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed());
+    }
     let ended = end_save_session(game_root, Some(&session.session_id), LiveSaves::Restore);
     return Ok(ManagedRunOutcome {
         run: run_result,
@@ -253,6 +262,20 @@ fn ensure_game_process_stopped(session: &SaveSession) -> Result<(), AppError>
              to exit before ending or recovering the session",
             session.session_id
         )));
+    }
+    // The launched process may have handed the game off and exited; any game
+    // of this install still running can be writing the session's saves.
+    if !session.game.root.is_empty()
+    {
+        let running = crate::game_launch::running_install_programs(Path::new(&session.game.root));
+        if let Some(pid) = running.first()
+        {
+            return Err(AppError::Usage(format!(
+                "a game of the install save session `{}` ran (pid {pid}) is still running; wait \
+                 for it to exit before ending or recovering the session",
+                session.session_id
+            )));
+        }
     }
     return Ok(());
 }
