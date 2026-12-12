@@ -217,8 +217,10 @@ until callers move. No persisted-format change until Phase 4.
    program's §11 asks for a name that cannot be read as its semantic platform).
 8. **Deployment engines.** Needs G2.
 9. **Readme interpretation (MM-D16).** Replaced, not moved: `has_requirement`,
-   `planning/readme_prose` and the `ReadmeAction` mapping give way to XVPE's
-   reader of package documents. It needs:
+   `planning/readme_prose`, the `ReadmeAction` mapping and
+   `compat_from_readme_text` give way to XVPE's reader of package documents.
+   `compat_from_readme_text` answers only for GTA SA today, so its
+   compatibility reading is not patched game by game in the meantime. It needs:
    - the semantic platform's installation reader (its SP18c);
    - an RTF backend in XVPE;
    - G2's reading data in vocabulary and construction-layer form (MM-D17);
