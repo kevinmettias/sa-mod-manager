@@ -302,6 +302,52 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    #[test]
+    fn a_snapshot_of_unchanged_state_repairs_the_snapshot_it_reuses()
+    {
+        // With state unchanged, a snapshot reuses the latest one. It returned
+        // it without the check-and-repair a new snapshot runs, so a damaged
+        // object stayed damaged, even when that snapshot was the one taken
+        // before a restore to undo it.
+        test_backup_root();
+        let root = fixture("reuse-damaged");
+        let target = StateBackupTarget::Game(&root);
+        let first = create_state_backup(target, "test", "manual").fixture("create");
+        let manifest = read_manifest(&snapshot_directory(target, &first.id)).fixture("read");
+        let object = object_store(target).object_path(&manifest.files[0].sha256);
+        fs::write(&object, b"damaged").fixture("damage object");
+
+        let again = create_state_backup(target, "test", "manual").fixture("snapshot again");
+
+        let verify = verify_state_backup(target, &again.id).fixture("verify");
+        assert!(verify.ok, "the snapshot a write relies on verifies: {:?}", verify.corrupt);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_write_is_not_refused_when_old_snapshots_cannot_be_pruned()
+    {
+        // The snapshot a write needs is taken before old ones are pruned. A
+        // prune that failed (an old snapshot's folder held open by Explorer
+        // or a scanner) refused the write anyway, so every save failed.
+        test_backup_root();
+        let root = fixture("prune-blocked");
+        let target = StateBackupTarget::Game(&root);
+        create_state_backup_inner(target, "test", "manual", Pruning::Keep).fixture("first");
+        fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"two")
+            .fixture("change state");
+        // Pruning moves old snapshots into a `trash` folder; a file there
+        // makes that fail.
+        let trash = scope_root(target).join("trash");
+        fs::write(&trash, b"not a folder").fixture("block pruning");
+
+        let second = create_state_backup_inner(target, "test", "manual", Pruning::KeepNewest(1));
+
+        fs::remove_file(&trash).fixture("unblock pruning");
+        assert!(second.is_ok(), "the write's snapshot was taken: {second:?}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
     fn test_backup_root()
     {
         static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();

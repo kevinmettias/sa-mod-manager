@@ -140,7 +140,12 @@ pub(crate) fn create_state_backup(
     trigger: &str,
 ) -> Result<StateBackupEntry, AppError>
 {
-    return create_state_backup_inner(target, reason, trigger, Pruning::Prune);
+    return create_state_backup_inner(
+        target,
+        reason,
+        trigger,
+        Pruning::KeepNewest(crate::settings::state_backup_keep()),
+    );
 }
 
 pub(crate) fn list_state_backups(
@@ -185,19 +190,23 @@ pub(crate) fn list_state_backups(
     return Ok(backups);
 }
 
-/// Whether a new state backup also prunes older ones.
+/// Whether a new state backup also prunes older ones, and how many it keeps.
 #[derive(Clone, Copy)]
 enum Pruning
 {
-    Prune,
+    KeepNewest(usize),
     Keep,
 }
 
 impl Pruning
 {
-    fn prunes(self) -> bool
+    fn keep_newest(self) -> Option<usize>
     {
-        return matches!(self, Pruning::Prune);
+        return match self
+        {
+            Pruning::KeepNewest(count) => Some(count),
+            Pruning::Keep => None,
+        };
     }
 }
 
@@ -377,12 +386,19 @@ fn create_state_backup_inner(
     pruning: Pruning,
 ) -> Result<StateBackupEntry, AppError>
 {
-    let prune = pruning.prunes();
     let plan = plan_files(target)?;
     let digest = aggregate_digest(&plan);
     if let Some(latest) = latest_complete_manifest(target)?
         && latest.digest == digest
     {
+        // The latest snapshot already holds this state, but it is only as
+        // good as its objects: check and repair them from the live files, as
+        // a new snapshot would, before a write (or a restore) relies on it.
+        let store = object_store(target);
+        for file in &plan
+        {
+            store.ensure(&file.source, &file.sha256)?;
+        }
         return Ok(entry_from_manifest(&latest));
     }
     let id = snapshot_id();
@@ -418,10 +434,12 @@ fn create_state_backup_inner(
     let mut complete = manifest;
     complete.in_progress = false;
     write_manifest(&directory, &complete)?;
-    if prune
+    if let Some(keep) = pruning.keep_newest()
+        && let Err(err) = prune_state_backups(target, keep)
     {
-        let keep = crate::settings::state_backup_keep();
-        let _ = prune_state_backups(target, keep)?;
+        // The snapshot the write needs is taken; pruning old ones is cleanup,
+        // and one held open (Explorer, a scanner) must not refuse the write.
+        log_warn!("could not prune old state backups: {err}");
     }
     return Ok(entry_from_manifest(&complete));
 }
