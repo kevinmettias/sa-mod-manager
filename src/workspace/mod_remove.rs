@@ -169,6 +169,9 @@ pub(crate) fn remove_mod(
         }
     }
     forget_mod_records(game_root, &mut removal)?;
+    // The cached update result is keyed by the id too; it is only a cache, so
+    // nothing is kept: the next mod under this id gets its own check.
+    super::update_check::forget_update_cache(game_root, &removal.id);
     if let Some(path) = &removal.config_dir
         && let Some(batch) =
             crate::workspace::trash::move_paths_to_trash(game_root, "mod-config", std::slice::from_ref(path))?
@@ -406,6 +409,56 @@ mod tests
             });
         });
         assert!(kept_in_trash, "the removed records stay recoverable from the trash");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_removed_mods_update_result_does_not_pass_to_the_next_mod_with_its_id()
+    {
+        // The cached update result is keyed by the mod's id, like its title
+        // and notes. Removing the mod left it, so the next, unrelated mod
+        // imported under that id showed the old mod's "update available",
+        // with its version and download, until its own check ran.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modremove-update-cache-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let config = state.join("mods").join("probe").join("mod.json");
+        fs::create_dir_all(config.parent().fixture("config dir")).fixture("create fixture");
+        fs::write(&config, r#"{"version":1,"id":"probe","package":"x","install_roots":[]}"#)
+            .fixture("write fixture");
+        let cache = state.join("update").join("cache");
+        fs::create_dir_all(&cache).fixture("create fixture");
+        for id in ["probe", "other"]
+        {
+            fs::write(
+                cache.join(format!("{id}.json")),
+                serde_json::json!({
+                    "version": 1,
+                    "checked_unix": 1,
+                    "item": {
+                        "mod_id": id,
+                        "latest_version": "2.0",
+                        "scheme": "semver",
+                        "relation": "newer",
+                        "status": "update-available",
+                        "source_kind": "github",
+                        "checked_unix": 1
+                    }
+                })
+                .to_string(),
+            )
+            .fixture("write cached result");
+        }
+        assert!(crate::workspace::read_update_cache(&root).contains_key("probe"), "fixture is cached");
+
+        remove_mod(&root, "probe", LibraryRetention::Discard).fixture("remove");
+
+        let cached = crate::workspace::read_update_cache(&root);
+        assert!(!cached.contains_key("probe"), "the removed mod's update result is gone");
+        assert!(cached.contains_key("other"), "other mods keep theirs");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }
