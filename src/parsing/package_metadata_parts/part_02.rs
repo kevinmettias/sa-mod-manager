@@ -94,15 +94,33 @@ fn parse_forge_metadata(text: &str, source: &str, format: &str) -> Option<Packag
         let Some(dependency_id) = dependency.get("modId").cloned() else {
             continue;
         };
-        let mandatory = dependency
-            .get("mandatory")
-            .map(|value| value.eq_ignore_ascii_case("true"))
-            .unwrap_or(true);
+        // NeoForge names the role with `type` (required, optional,
+        // incompatible, discouraged) where Forge uses `mandatory`.
+        let role = dependency.get("type").map(|value| value.to_ascii_lowercase());
+        let mandatory = match role.as_deref()
+        {
+            Some("optional" | "discouraged") => false,
+            Some(_) => true,
+            None => dependency
+                .get("mandatory")
+                .map(|value| value.eq_ignore_ascii_case("true"))
+                .unwrap_or(true),
+        };
         let ordering = dependency
             .get("ordering")
             .map(|value| value.to_ascii_uppercase())
             .unwrap_or_default();
-        let kind = if !mandatory
+        let kind = if role.as_deref() == Some("incompatible")
+        {
+            "conflicts"
+        }
+        else if role.as_deref() == Some("discouraged")
+        {
+            // A warning in NeoForge, never a hard conflict; recorded, but no
+            // evaluator kind acts on it.
+            "discourages"
+        }
+        else if !mandatory
         {
             "suggests"
         }
@@ -362,5 +380,54 @@ versionRange="*"
         assert!(metadata.dependencies.iter().any(|dependency| {
             dependency.id == "forge" && dependency.kind == "requires"
         }));
+    }
+
+    #[test]
+    fn neoforge_dependency_types_keep_their_meaning()
+    {
+        // NeoForge's mods.toml names each dependency's role with `type`
+        // instead of Forge's `mandatory`. Only `mandatory` was read, and it
+        // defaults to true, so an optional integration became a required
+        // dependency (a preflight blocker when absent) and an incompatible
+        // mod read as one the package needs.
+        let text = r#"
+[[mods]]
+modId="examplemod"
+version="1.0.0"
+
+[[dependencies.examplemod]]
+modId="neoforge"
+type="required"
+versionRange="[20.4,)"
+ordering="NONE"
+
+[[dependencies.examplemod]]
+modId="jei"
+type="optional"
+versionRange="*"
+
+[[dependencies.examplemod]]
+modId="rivalmod"
+type="incompatible"
+versionRange="*"
+
+[[dependencies.examplemod]]
+modId="oldmod"
+type="discouraged"
+versionRange="*"
+"#;
+        let metadata = parse_forge_metadata(text, "META-INF/neoforge.mods.toml", "neoforge").fixture("parse");
+        let kind = |id: &str| {
+            let dependency = metadata
+                .dependencies
+                .iter()
+                .find(|dependency| dependency.id == id)
+                .fixture("dependency");
+            return (dependency.kind.clone(), dependency.mandatory);
+        };
+        assert_eq!(kind("neoforge"), ("requires".to_string(), true));
+        assert_eq!(kind("jei"), ("suggests".to_string(), false));
+        assert_eq!(kind("rivalmod"), ("conflicts".to_string(), true));
+        assert_eq!(kind("oldmod"), ("discourages".to_string(), false));
     }
 }
