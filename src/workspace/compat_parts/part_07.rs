@@ -66,7 +66,9 @@ pub(crate) fn explain_target_with_diff(
     let priorities = crate::planning::read_modloader_priorities_for_profile(game_root, profile_name);
     let winners = profile_winner_map(game_root, profile_name)?;
     let adapter = discover_install_at(game_root).map(|install| install.adapter);
-    let normalized = normalize_path(query.trim()).to_ascii_lowercase();
+    // Spelled as a game file: `./x` and `.\x` (typed in a shell at the game
+    // folder) name `x`.
+    let normalized = crate::reporting::normalize_game_file_path(query.trim()).to_ascii_lowercase();
     let mut matches = Vec::new();
     for entry in &index.entries
     {
