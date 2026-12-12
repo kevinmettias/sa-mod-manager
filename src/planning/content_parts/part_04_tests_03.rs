@@ -98,3 +98,39 @@ Using data from \"modloader/b\"
         assert!(summary.is_clean());
         assert!(!summary.truncated);
     }
+
+    #[test]
+    fn activating_a_profile_joins_an_existing_folder_config_section()
+    {
+        // A `[Folder.Config]` section without a `Profile` line (other settings
+        // only) got a second `[Folder.Config]` section appended at the end of
+        // modloader.ini for the profile, leaving ModLoader two sections of one
+        // name to choose between.
+        let ini = "[Folder.Config]
+PriorityLimit = 100
+
+[Profiles.Default.Priority]
+A = 1
+";
+        let activated = set_folder_config_profile(ini, "SAMM_p");
+        assert_eq!(activated.matches("[Folder.Config]").count(), 1, "{activated}");
+        assert_eq!(
+            activated,
+            "[Folder.Config]
+PriorityLimit = 100
+Profile = SAMM_p
+
+[Profiles.Default.Priority]
+A = 1
+"
+        );
+        assert_eq!(set_folder_config_profile(&activated, "SAMM_p"), activated, "activating again changes nothing");
+        // With no such section, one is still added.
+        let added = set_folder_config_profile("[Profiles.Default.Priority]
+A = 1
+", "SAMM_p");
+        assert!(added.ends_with("[Folder.Config]
+Profile = SAMM_p
+"), "{added}");
+    }
+

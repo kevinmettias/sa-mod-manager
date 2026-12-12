@@ -315,12 +315,25 @@ pub(crate) fn set_folder_config_profile(text: &str, profile: &str) -> String
     let mut out: Vec<String> = Vec::new();
     let mut in_folder_config = false;
     let mut replaced = false;
+    // Where a missing `Profile` line goes: after the last line of the first
+    // `[Folder.Config]` section that is not blank (or after its header).
+    let mut insert_at: Option<usize> = None;
+    let mut seen_folder_config = false;
     for line in text.lines()
     {
         let trimmed = line.trim();
         if trimmed.starts_with('[') && trimmed.ends_with(']')
         {
-            in_folder_config = trimmed.eq_ignore_ascii_case("[Folder.Config]");
+            in_folder_config = trimmed.eq_ignore_ascii_case("[Folder.Config]") && !seen_folder_config;
+            if in_folder_config
+            {
+                seen_folder_config = true;
+                insert_at = Some(out.len() + 1);
+            }
+        }
+        else if in_folder_config && !trimmed.is_empty()
+        {
+            insert_at = Some(out.len() + 1);
         }
         let key = trimmed.split('=').next().unwrap_or("").trim();
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
@@ -331,6 +344,14 @@ pub(crate) fn set_folder_config_profile(text: &str, profile: &str) -> String
             continue;
         }
         out.push(line.to_string());
+    }
+    // A `[Folder.Config]` section without a `Profile` line takes it in place:
+    // a second section of that name left ModLoader two to choose between.
+    if !replaced
+        && let Some(index) = insert_at
+    {
+        out.insert(index, format!("Profile = {profile}"));
+        replaced = true;
     }
     let mut result = out.join("\n");
     if !replaced
