@@ -112,6 +112,14 @@ fn payload_is_planned(payload: &ManualPayload, plan: &InstallPlan) -> bool
         return false;
     }
     let path = normalize_path(&payload.path).to_ascii_lowercase();
+    // A copy never applies these, so a planned folder holding one still
+    // leaves the step to do: an OpenIV package is installed through OpenIV
+    // (the game never reads it loose), and a game executable is a protected
+    // file no run copies.
+    if path.ends_with(".oiv") || payload.tool == "game executable"
+    {
+        return false;
+    }
     return plan.operations.iter().any(|operation| {
         let source = normalize_path(&operation.source_root).to_ascii_lowercase();
         source == "."

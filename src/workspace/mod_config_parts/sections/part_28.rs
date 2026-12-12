@@ -42,3 +42,48 @@
         assert_eq!(written["install_roots"][0]["target"], "CLEO");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn an_openiv_package_in_a_copied_folder_stays_a_manual_step()
+    {
+        // A folder the plan copies covered every manual step inside it, so
+        // an `.oiv` shipped beside the mod's `.asi` was dropped from the mod's
+        // steps: mod info, preflight and the completion gate never asked for
+        // the OpenIV install, which a loose copy does not perform.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-oiv-step-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).fixture("create game");
+        fs::write(game_root.join("GTA5.exe"), b"exe").fixture("write exe");
+        let package = root.join("ModName");
+        fs::create_dir_all(package.join("ModName")).fixture("create package");
+        fs::write(package.join("ModName").join("ModName.asi"), b"asi").fixture("write asi");
+        fs::write(package.join("ModName").join("ModName.oiv"), b"oiv").fixture("write oiv");
+        let report = analyze_package(&package, &game_root).fixture("analyze");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        assert!(
+            report.manual_payloads.iter().any(|payload| payload.path.ends_with(".oiv")),
+            "the analysis records the OpenIV step: {:?}",
+            report.manual_payloads
+        );
+
+        let steps = manual_payloads_not_planned(&report, &plan);
+
+        assert!(
+            steps.iter().any(|payload| payload.path.ends_with("ModName.oiv")),
+            "the OpenIV package is still a step: {:?} with operations {:?}",
+            steps,
+            plan.operations.iter().map(|operation| &operation.source_root).collect::<Vec<_>>()
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
