@@ -309,21 +309,13 @@ fn ensure_lock_parent(path: &Path) -> Result<(), AppError>
 
 fn is_lock_owner_running(lock: &InstallLock) -> bool
 {
-    let Some(pid) = lock.pid else {
-        return false;
-    };
-    if !crate::game_launch::is_child_program_running(pid)
-    {
-        return false;
-    }
-    // If the owner's creation-time fingerprint was recorded, require the live
-    // PID to still carry it. A mismatch means the original install process
-    // exited and the OS handed its PID to an unrelated process, so the install
-    // is not actually running and recovery must not be blocked on it.
-    return match lock.pid_start {
-        Some(expected) => crate::game_launch::program_start_ticks(pid) == Some(expected),
-        None => true,
-    };
+    // If the owner's creation-time fingerprint was recorded, the live PID must
+    // still carry it. A mismatch means the original install process exited
+    // and the OS handed its PID to an unrelated process, so the install is not
+    // actually running and recovery must not be blocked on it.
+    return lock
+        .pid
+        .is_some_and(|pid| crate::game_launch::is_program_running_as(pid, lock.pid_start));
 }
 
 #[cfg(test)]

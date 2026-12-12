@@ -390,6 +390,12 @@ fn remember_pending_run(
     if let Some(pid) = pid
     {
         text.push_str(&format!("pid={pid}\n"));
+        // The id alone can later name another program; its creation
+        // fingerprint tells the game apart from one given its id after it.
+        if let Some(start) = crate::game_launch::program_start_ticks(pid)
+        {
+            text.push_str(&format!("pid_start={start}\n"));
+        }
     }
     text.push_str(&format!("created_unix={}\n", unix_now()));
     write_text_atomic(&path, &text)?;

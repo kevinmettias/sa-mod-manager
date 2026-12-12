@@ -30,17 +30,12 @@ fn read_pending_run_record(path: &Path) -> Result<Option<PendingRunRecord>, AppE
     // corrupt/oversized file can't dictate our memory use.
     let text = read_capped(path, README_ACCEPT_MAX_BYTES)?;
     let mut journal = None;
-    let mut pid = None;
     let mut handed_off_unix = None;
     for line in text.lines()
     {
         if let Some(value) = line.strip_prefix("journal=")
         {
             journal = Some(PathBuf::from(value));
-        }
-        else if let Some(value) = line.strip_prefix("pid=")
-        {
-            pid = value.parse::<u32>().ok();
         }
         else if let Some(value) = line.strip_prefix("handed_off_unix=")
         {
@@ -50,7 +45,7 @@ fn read_pending_run_record(path: &Path) -> Result<Option<PendingRunRecord>, AppE
     let Some(journal) = journal else {
         return Ok(None);
     };
-    let mut record = classify_pending_run_record(path, journal, pid);
+    let mut record = classify_pending_run_record(path, journal, recorded_process(&text));
     if record.status == PendingRunStatus::Stale
     {
         handed_off_status(path, handed_off_unix, &mut record);
@@ -61,9 +56,10 @@ fn read_pending_run_record(path: &Path) -> Result<Option<PendingRunRecord>, AppE
 fn classify_pending_run_record(
     record_path: &Path,
     journal: PathBuf,
-    pid: Option<u32>,
+    process: RecordedProcess,
 ) -> PendingRunRecord
 {
+    let pid = process.pid;
     let game_root = record_path
         .parent()
         .and_then(Path::parent)
@@ -74,7 +70,7 @@ fn classify_pending_run_record(
     {
         Ok(()) => {
             let (status, detail) = match pid {
-                Some(pid) if is_child_program_running(pid) => (
+                Some(pid) if process.is_running() => (
                     PendingRunStatus::Running,
                     format!("process {pid} is still running"),
                 ),
@@ -191,9 +187,57 @@ fn pending_runs_directory(game_root: &Path) -> PathBuf
     return state_directory(game_root).join("pending-runs");
 }
 
-fn is_child_program_running(pid: u32) -> bool
+/// The program a pending-run record names: its id and the creation
+/// fingerprint taken with it (absent from records written before it was kept).
+#[derive(Clone, Copy)]
+struct RecordedProcess
 {
-    // Single source of truth: the same OpenProcess-based liveness check the
-    // install lock uses, rather than a second copy that could drift from it.
-    return crate::game_launch::is_child_program_running(pid);
+    pid: Option<u32>,
+    start_ticks: Option<u64>,
+}
+
+impl RecordedProcess
+{
+    /// Judged as the install lock judges its owner, by one shared check: a
+    /// live id whose fingerprint differs names a program started later.
+    fn is_running(self) -> bool
+    {
+        return self
+            .pid
+            .is_some_and(|pid| crate::game_launch::is_program_running_as(pid, self.start_ticks));
+    }
+}
+
+fn recorded_process(text: &str) -> RecordedProcess
+{
+    let mut process = RecordedProcess {
+        pid: None,
+        start_ticks: None,
+    };
+    for line in text.lines()
+    {
+        if let Some(value) = line.strip_prefix("pid=")
+        {
+            process.pid = value.parse::<u32>().ok();
+        }
+        else if let Some(value) = line.strip_prefix("pid_start=")
+        {
+            process.start_ticks = value.parse::<u64>().ok();
+        }
+    }
+    return process;
+}
+
+/// Whether the program a pending run recorded still runs, judged with the
+/// fingerprint its record file keeps beside the id.
+fn pending_run_process_running(game_root: &Path, record: &PendingRunRecord) -> bool
+{
+    let start_ticks = read_capped(&pending_record_path(game_root, &record.journal), README_ACCEPT_MAX_BYTES)
+        .ok()
+        .and_then(|text| recorded_process(&text).start_ticks);
+    return RecordedProcess {
+        pid: record.pid,
+        start_ticks,
+    }
+    .is_running();
 }

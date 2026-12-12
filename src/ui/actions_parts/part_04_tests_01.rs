@@ -1,4 +1,4 @@
-    use super::{OTHER_TEST_PID, TEST_PENDING_PID, TEST_PID, forget_pending_run, load_pending_run_records, is_pending_run_match_for_current_session, is_child_program_running, readme_proposal_from_instruction, readme_copy_install_root, remember_pending_run, validate_install_root};
+    use super::{OTHER_TEST_PID, TEST_PENDING_PID, TEST_PID, forget_pending_run, load_pending_run_records, is_pending_run_match_for_current_session, readme_proposal_from_instruction, readme_copy_install_root, remember_pending_run, validate_install_root};
     use crate::prelude::*;
     use crate::ui::actions::{PendingRunRecord, PendingRunStatus, ReadmeCopyInstallRoot, ReadmeProposalState};
     use crate::ui::san_andreas_mod_ui::SanAndreasModUi;
@@ -275,7 +275,7 @@
     #[test]
     fn zero_pid_is_not_running()
     {
-        assert!(!is_child_program_running(0));
+        assert!(!crate::game_launch::is_program_running_as(0, None));
     }
 
     #[test]
@@ -468,6 +468,71 @@
         .fixture("write fixture");
         remember_pending_run(game_root, &journal, Some(u32::MAX)).fixture("remember the run");
         return StaleUiRun { journal, materialized };
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_pending_run_whose_process_id_was_reused_can_be_cleaned_up()
+    {
+        // Windows gives a closed program's id to a program it starts later, so
+        // once the game closed (or the machine restarted under it) the id a
+        // pending run recorded can name an unrelated program. Judged by the id
+        // alone, that program kept the run "running": its cleanup was blocked
+        // until the unrelated program exited, and the game folder stayed modded.
+        let game_root = test_root("pending_run_reused_pid");
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("run-default-reused.journal");
+        let materialized = game_root.join("CLEO").join("reused.cs");
+        fs::create_dir_all(journal.parent().fixture("journal folder")).fixture("create the journal folder");
+        fs::create_dir_all(materialized.parent().fixture("CLEO folder")).fixture("create the CLEO folder");
+        fs::write(&materialized, "script").fixture("write the run's file");
+        fs::write(
+            &journal,
+            format!(
+                "version=1\nmode=ephemeral-run\nnew={}\n",
+                escape_value(&materialized.display().to_string())
+            ),
+        )
+        .fixture("write the run journal");
+        let mut game = spawn_waiting_program();
+        let game_pid = game.id();
+        remember_pending_run(&game_root, &journal, Some(game_pid)).fixture("remember the run");
+        game.kill().fixture("close the game");
+        game.wait().fixture("the game closed");
+        drop(game);
+        // The game's id now names another program.
+        let mut unrelated = spawn_waiting_program();
+        let record_path = super::pending_record_path(&game_root, &journal);
+        let record = fs::read_to_string(&record_path)
+            .fixture("read the pending record")
+            .replace(&format!("pid={game_pid}\n"), &format!("pid={}\n", unrelated.id()));
+        fs::write(&record_path, record).fixture("the record names the reused id");
+
+        let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
+        let status = ui.pending_runs[0].status;
+        let detail = ui.pending_runs[0].detail.clone();
+        let pending = ui.pending_runs[0].clone();
+        ui.cleanup_pending_run_record(pending);
+        let cleaned = !materialized.exists();
+        let ui_status = ui.status.clone();
+
+        let _ = unrelated.kill();
+        let _ = unrelated.wait();
+        remove_directory_if_exists(&game_root).fixture("remove the fixture");
+        assert_eq!(status, PendingRunStatus::Stale, "{detail}");
+        assert!(cleaned, "the run is cleaned up: {ui_status}");
+    }
+
+    #[cfg(windows)]
+    fn spawn_waiting_program() -> std::process::Child
+    {
+        return std::process::Command::new("ping")
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .fixture("start a program that waits");
     }
 
     fn test_root(name: &str) -> PathBuf

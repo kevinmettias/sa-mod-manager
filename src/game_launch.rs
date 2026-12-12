@@ -214,18 +214,19 @@ fn first_existing_executable(
     return None;
 }
 
-/// Best-effort check for whether a process id is currently alive.
-///
-/// Used to tell an install that is genuinely still running from one whose
-/// process died mid-transaction (leaving an interrupted install to recover).
-/// Non-Windows targets conservatively report `false`.
-pub(crate) fn is_child_program_running(pid: u32) -> bool
+/// Whether `pid` names a live program and, when the creation fingerprint taken
+/// with the id was recorded, still that program. Windows gives a closed
+/// program's id to programs it starts later, so an id alone can name an
+/// unrelated program; every record that keeps a process id (the install and
+/// run locks, a pending run) is judged here. It tells an install or run that
+/// is genuinely still running from one whose process died part way. Off
+/// Windows no fingerprint can be taken and it conservatively reports `false`.
+pub(crate) fn is_program_running_as(pid: u32, start_ticks: Option<u64>) -> bool
 {
-    if pid == 0
-    {
+    let Some(current) = program_start_ticks(pid) else {
         return false;
-    }
-    return program_start_ticks(pid).is_some();
+    };
+    return start_ticks.is_none_or(|expected| expected == current);
 }
 
 /// A Windows creation-time fingerprint for `pid`, used to tell a live process

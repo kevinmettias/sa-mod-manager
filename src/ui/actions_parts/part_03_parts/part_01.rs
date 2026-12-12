@@ -168,7 +168,7 @@ impl SanAndreasModUi
             return true;
         }
         return record.status == PendingRunStatus::Running
-            || record.pid.map(is_child_program_running).unwrap_or(false);
+            || pending_run_process_running(&self.game_root(), record);
     }
 
     fn has_unsafe_pending_runs_for_launch(&self) -> bool

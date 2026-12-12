@@ -126,17 +126,9 @@ fn lock_owner_is_running(fields: &RunLockFields) -> bool
     let Some(pid) = fields.pid else {
         return false;
     };
-    if !crate::game_launch::is_child_program_running(pid)
-    {
-        return false;
-    }
-    // A reused PID is a different process; compare the creation fingerprint when
-    // both sides recorded one.
-    return match (fields.start_ticks, crate::game_launch::program_start_ticks(pid))
-    {
-        (Some(recorded), Some(current)) => recorded == current,
-        _ => true,
-    };
+    // A reused PID is a different process: the creation fingerprint decides
+    // when the record kept one.
+    return crate::game_launch::is_program_running_as(pid, fields.start_ticks);
 }
 
 #[cfg(test)]
