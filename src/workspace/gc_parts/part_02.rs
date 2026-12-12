@@ -390,6 +390,47 @@ mod tests
     }
 
     #[test]
+    fn a_replaced_source_is_kept_while_it_is_the_only_copy_of_the_mod()
+    {
+        // A library swap renames the current source aside, then renames the
+        // new one into place. Interrupted between the two, the mod has no
+        // `source` and its files are only in `.replaced-source-*`; gc swept
+        // that folder as swap debris once it was a day old, so the mod's only
+        // library copy went to the trash and then expired.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-replaced-source-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let library = state_directory(&root).join("library");
+        for (id, swap_finished) in [("done", true), ("crashed", false)]
+        {
+            let replaced = library.join(id).join(format!(".replaced-source-{id}-1"));
+            fs::create_dir_all(&replaced).fixture("create fixture");
+            fs::write(replaced.join("mod.asi"), b"files").fixture("write fixture");
+            backdate(&replaced);
+            if swap_finished
+            {
+                fs::create_dir_all(library.join(id).join("source")).fixture("create fixture");
+            }
+        }
+
+        let report = collect_gc(&root, DEFAULT_GC_KEEP).fixture("collect");
+
+        assert!(
+            report.orphan_sources.iter().any(|path| path.ends_with(".replaced-source-done-1")),
+            "a finished swap's leftover is swept: {:?}",
+            report.orphan_sources
+        );
+        assert!(
+            !report.orphan_sources.iter().any(|path| path.ends_with(".replaced-source-crashed-1")),
+            "the only copy of a mod is kept: {:?}",
+            report.orphan_sources
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn a_run_that_was_never_rolled_back_keeps_its_journal_and_backups()
     {
         // Only a run the UI recorded as pending was protected. A run prepared

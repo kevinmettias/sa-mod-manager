@@ -404,12 +404,16 @@ fn collect_orphan_sources(directory: &Path, staging_age: Duration, report: &mut 
         let Ok(inner) = fs::read_dir(&mod_dir) else {
             continue;
         };
+        // A swap renames the current source aside before renaming the new one
+        // into place; interrupted between the two, the replaced folder is the
+        // mod's only copy, not debris.
+        let swap_finished = mod_dir.join("source").exists();
         for candidate in inner.filter_map(|candidate| candidate.ok())
         {
             let path = candidate.path();
             let name = candidate.file_name().to_string_lossy().to_string();
             let transient = name.starts_with(".pending-source-")
-                || name.starts_with(".replaced-source-");
+                || (name.starts_with(".replaced-source-") && swap_finished);
             if transient && is_older_than(&path, staging_age)
             {
                 report.freed_bytes += path_size(&path);
