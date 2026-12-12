@@ -2,7 +2,8 @@
 #[cfg(test)]
 const SAMPLE_COUNT: usize = 2;
 use crate::prelude::{
-    BTreeMap, BTreeSet, InstallOperation, PackageReport, TargetKind, file_name, normalize_path,
+    BTreeMap, BTreeSet, InstallOperation, PackageReport, PathBuf, TargetKind, file_name,
+    normalize_path,
 };
 
 /// A plan can carry both a whole-folder operation and narrower operations for
@@ -64,6 +65,138 @@ pub(crate) fn collapse_covered_operations(
         }
     }
     *operations = kept;
+}
+
+/// An operation copying a whole folder can enclose the source of another that
+/// installs the same files elsewhere: a car pack's loose models make the
+/// package root (`.`) a ModLoader root while its `CLEO/` is routed to the
+/// game's CLEO folder. Copied whole, the folder deployed those files a second
+/// time at a second place, and a CLEO script ran twice (once by CLEO, once by
+/// ModLoader's CLEO support). The enclosing operation is split into its parts
+/// around the other source; every file it keeps lands exactly where the whole
+/// copy put it. An inner operation placing its files where the enclosing one
+/// would is already gone ([`collapse_covered_operations`]).
+pub(crate) fn split_enclosing_operations(
+    operations: &mut Vec<InstallOperation>,
+    report: &PackageReport,
+)
+{
+    let sources: Vec<String> = operations.iter().map(operation_source_key).collect();
+    let placements: Vec<Option<BTreeMap<String, String>>> = operations
+        .iter()
+        .map(|operation| {
+            return (!matches!(operation.target_kind, TargetKind::Bootstrap))
+                .then(|| operation_placements(operation, report));
+        })
+        .collect();
+    let mut kept = Vec::with_capacity(operations.len());
+    for (index, operation) in operations.drain(..).enumerate()
+    {
+        let Some(own) = &placements[index] else {
+            kept.push(operation);
+            continue;
+        };
+        let elsewhere: Vec<String> = placements
+            .iter()
+            .enumerate()
+            .filter(|(other, inner)| {
+                let enclosed = sources[*other] != sources[index]
+                    && (sources[index] == "."
+                        || sources[*other].starts_with(&(sources[index].clone() + "/")));
+                return enclosed
+                    && inner.as_ref().is_some_and(|inner| {
+                        inner
+                            .iter()
+                            .any(|(file, destination)| own.get(file).is_some_and(|placed| placed != destination))
+                    });
+            })
+            .map(|(other, _)| sources[other].clone())
+            .collect();
+        if elsewhere.is_empty()
+        {
+            kept.push(operation);
+            continue;
+        }
+        let folder = if sources[index] == "." { String::new() } else { normalize_path(&operation.source_root) };
+        split_folder(&operation, &folder, &elsewhere, report, &mut kept);
+    }
+    *operations = kept;
+}
+
+/// The parts of `operation`'s folder `folder` that no other operation routes:
+/// each child placed at its path below the operation's own target, the way
+/// the whole copy placed it, and a child holding a routed source split again.
+fn split_folder(
+    operation: &InstallOperation,
+    folder: &str,
+    elsewhere: &[String],
+    report: &PackageReport,
+    parts: &mut Vec<InstallOperation>,
+)
+{
+    let base = normalize_path(&operation.source_root);
+    let base_parts = if base == "." || base.is_empty() { 0 } else { base.split('/').count() };
+    let folder_parts = if folder.is_empty() { 0 } else { folder.split('/').count() };
+    // Each child once, in its packaged spelling, with whether it is a file.
+    let mut children: BTreeMap<String, (String, bool)> = BTreeMap::new();
+    for entry in &report.entries
+    {
+        let path = normalize_path(&entry.path);
+        let segments: Vec<&str> = path.split('/').collect();
+        let under = segments.len() > folder_parts
+            && (folder.is_empty() || path.to_ascii_lowercase().starts_with(&(folder.to_ascii_lowercase() + "/")));
+        if !under
+        {
+            continue;
+        }
+        let child = segments[..=folder_parts].join("/");
+        let is_file = segments.len() == folder_parts + 1 && !entry.is_dir;
+        children
+            .entry(child.to_ascii_lowercase())
+            .and_modify(|(_, file)| *file &= is_file)
+            .or_insert((child, is_file));
+    }
+    for (key, (child, is_file)) in children
+    {
+        if elsewhere.contains(&key)
+        {
+            continue;
+        }
+        if elsewhere.iter().any(|routed| routed.starts_with(&(key.clone() + "/")))
+        {
+            split_folder(operation, &child, elsewhere, report, parts);
+            continue;
+        }
+        let files: Vec<&crate::prelude::PackageEntry> = report
+            .entries
+            .iter()
+            .filter(|entry| {
+                let path = normalize_path(&entry.path).to_ascii_lowercase();
+                return !entry.is_dir && (path == key || path.starts_with(&(key.clone() + "/")));
+            })
+            .collect();
+        if files.is_empty()
+        {
+            continue;
+        }
+        // Below the operation's source; a file lands in the folder holding it.
+        let relative: Vec<&str> = child.split('/').skip(base_parts).collect();
+        let kept = if is_file { &relative[..relative.len().saturating_sub(1)] } else { &relative[..] };
+        let mut target: PathBuf = operation.target_root.clone();
+        for segment in kept
+        {
+            target.push(segment);
+        }
+        parts.push(InstallOperation {
+            source_root: child,
+            target_kind: operation.target_kind,
+            target_root: target,
+            file_count: files.len(),
+            total_bytes: files.iter().map(|entry| entry.size).sum(),
+            notes: operation.notes.clone(),
+            optional: operation.optional,
+        });
+    }
 }
 
 /// Every package file this operation copies, mapped to its final destination.

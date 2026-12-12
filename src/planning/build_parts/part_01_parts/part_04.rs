@@ -63,6 +63,7 @@ fn make_install_plan(
     );
     operations.extend(reshade_shader_operations_value);
     crate::planning::plan_dedupe::collapse_covered_operations(&mut operations, report);
+    crate::planning::plan_dedupe::split_enclosing_operations(&mut operations, report);
     dedupe_operations(&mut operations);
     retarget_option_overlays(&mut operations, report);
     warnings.extend(
