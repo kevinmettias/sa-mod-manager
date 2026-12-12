@@ -16,7 +16,7 @@ use crate::prelude::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// One file selection for a composition: a target pattern and, optionally, the
 /// mod whose copy to take (`None` takes the profile's winner).

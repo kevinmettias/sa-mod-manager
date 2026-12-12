@@ -6,6 +6,88 @@ mod tests
     use super::*;
 
     #[test]
+    fn compose_never_writes_into_the_game_folder()
+    {
+        use crate::prelude::unix_now;
+
+        // The output was refused only when its path equalled the game root's
+        // spelling exactly. The root written another way (`game/sub/..`, or
+        // in another case on Windows) passed and the picked files were
+        // copied over the game's own with no journal; the manager state in
+        // another case passed too, and so did a folder inside a source mod,
+        // which compose promises never to edit.
+        let stamp = format!("{}-{}", std::process::id(), unix_now());
+        let root = std::env::temp_dir().join(format!("sa-mod-manager-compose-inside-{stamp}"));
+        let source = std::env::temp_dir().join(format!("sa-mod-manager-compose-inside-src-{stamp}"));
+        let state = state_directory(&root);
+        fs::create_dir_all(source.join("payload")).fixture("create fixture");
+        fs::write(source.join("payload").join("a.ini"), "Owner=mod\n").fixture("write fixture");
+        let config = state.join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config.parent().fixture("config folder")).fixture("create fixture");
+        fs::write(
+            &config,
+            serde_json::json!({
+                "version": 1,
+                "id": "m",
+                "package": "x",
+                "source_root": source.display().to_string(),
+                "enabled": true,
+                "install_roots": [{"source": "payload", "target": "data", "kind": "direct", "enabled": true, "optional": false}]
+            })
+            .to_string(),
+        )
+        .fixture("write fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": [{"id": "m", "enabled": true, "load_order": BASE_LOAD_ORDER, "config": config.display().to_string()}]
+            })
+            .to_string(),
+        )
+        .fixture("write fixture");
+        let compose = |output: PathBuf| {
+            return compose_package(
+                &root,
+                &ComposeOptions {
+                    profile: "p".to_string(),
+                    output,
+                    picks: vec![ComposePick {
+                        pattern: "data/a.ini".to_string(),
+                        family: None,
+                        from: None,
+                        skip: Vec::new(),
+                    }],
+                    skips: Vec::new(),
+                    dry_run: true,
+                },
+            );
+        };
+        let mut refused = vec![
+            root.join("data").join(".."),
+            source.join("remix"),
+        ];
+        if cfg!(windows)
+        {
+            refused.push(PathBuf::from(root.display().to_string().to_uppercase()));
+            refused.push(root.join(".SA-MOD-MANAGER").join("remix"));
+        }
+
+        for output in refused
+        {
+            let error = compose(output.clone()).expect_err("an output that overlaps the game, state or a source is refused");
+            assert!(error.to_string().contains("choose a folder"), "{}: {error}", output.display());
+        }
+        // A folder of its own inside the game folder stays a valid output.
+        let report = compose(root.join("remix")).fixture("compose into a new game subfolder");
+        assert_eq!(report.files.len(), 1);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+        fs::remove_dir_all(&source).fixture("remove fixture");
+    }
+
+    #[test]
     fn compose_takes_the_file_the_winner_rule_deploys()
     {
         use crate::prelude::unix_now;

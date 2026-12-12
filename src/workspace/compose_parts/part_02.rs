@@ -16,15 +16,8 @@ pub(crate) fn compose_package(
             "compose needs at least one --take <target pattern>".to_string(),
         ));
     }
-    let state = state_directory(game_root);
-    if options.output == game_root || options.output.starts_with(&state)
-    {
-        return Err(AppError::Usage(format!(
-            "compose output {} must be outside the game root and manager state",
-            options.output.display()
-        )));
-    }
     let indexed = profile_mods(game_root, &options.profile)?;
+    ensure_separate_compose_output(game_root, &options.output, &indexed)?;
     let index = profile_content_index(game_root, &options.profile, &indexed)?;
     let by_id: BTreeMap<String, &IndexedMod> = indexed
         .iter()
@@ -151,6 +144,72 @@ pub(crate) fn compose_package(
         )?;
     }
     return Ok(report);
+}
+
+/// Refuse an output folder whose game-relative copies would land on the
+/// game's own files (the output is the game root), in the manager's state, or
+/// inside a source mod the composition reads, which compose never edits.
+/// Paths are compared as the file system resolves them, so another spelling
+/// of the same folder (`game/data/..`, another case on Windows, a link) is
+/// the same folder. A folder of its own inside the game folder is allowed.
+fn ensure_separate_compose_output(
+    game_root: &Path,
+    output: &Path,
+    mods: &[IndexedMod],
+) -> Result<(), AppError>
+{
+    let resolved = resolved_location(output);
+    let refusal = |what: String| {
+        return Err(AppError::Usage(format!(
+            "compose output {} is {what}; choose a folder outside it",
+            output.display()
+        )));
+    };
+    if resolved == resolved_location(game_root)
+    {
+        return refusal("the game root itself".to_string());
+    }
+    if resolved.starts_with(resolved_location(&state_directory(game_root)))
+    {
+        return refusal("inside the manager state".to_string());
+    }
+    for indexed_mod in mods
+    {
+        if resolved.starts_with(resolved_location(&indexed_mod.source_root))
+        {
+            return refusal(format!("inside the source of mod {}", indexed_mod.id));
+        }
+    }
+    return Ok(());
+}
+
+/// Where a path leads once the file system resolves it: absolute, the part
+/// that exists in its stored spelling (links followed, case as on disk), and
+/// the part still to be created appended with `.` and `..` applied.
+fn resolved_location(path: &Path) -> PathBuf
+{
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let components: Vec<Component<'_>> = absolute.components().collect();
+    for existing in (1..=components.len()).rev()
+    {
+        let Ok(mut resolved) = components[..existing].iter().collect::<PathBuf>().canonicalize() else {
+            continue;
+        };
+        for component in &components[existing..]
+        {
+            match component
+            {
+                Component::ParentDir =>
+                {
+                    resolved.pop();
+                }
+                Component::CurDir => {}
+                other => resolved.push(other),
+            }
+        }
+        return resolved;
+    }
+    return absolute;
 }
 
 /// The asset family of a target path, as the adapter defines it.
