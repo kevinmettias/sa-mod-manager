@@ -88,7 +88,12 @@ pub(crate) fn restore_steam_intercept_backup(
             "Steam is running; close it completely before restoring localconfig.vdf".to_string(),
         ));
     }
-    let backups = localconfig_backups(&paths.backup_dir);
+    let mut backups = localconfig_backups(&paths.backup_dir);
+    if backups.is_empty()
+        && let Some(legacy) = &paths.legacy
+    {
+        backups = localconfig_backups(&legacy.backup_dir);
+    }
     let Some(latest) = backups.last() else {
         return Err(AppError::Usage(format!(
             "no Steam localconfig backup found under {}",
@@ -139,6 +144,7 @@ fn resolve_steam_paths(request: &SteamInterceptRequest<'_>) -> Result<SteamPaths
             localconfig: localconfig.to_path_buf(),
             record_path: parent.join("steam-launch-options.json"),
             backup_dir: parent.join("steam-backups"),
+            legacy: None,
         });
     }
     let steam_root = request
@@ -166,13 +172,58 @@ fn resolve_steam_paths(request: &SteamInterceptRequest<'_>) -> Result<SteamPaths
         .unwrap_or_else(env::temp_dir)
         .join("sa-mod-manager");
     fs::create_dir_all(&base)?;
-    return Ok(SteamPaths {
+    return Ok(account_steam_paths(steam_root, account, localconfig, &base));
+}
+
+/// Where one Steam account's launch-option record and localconfig backups
+/// live, under the manager's own folder `base`. Each account has its own
+/// localconfig.vdf, so the options recorded for it and the copy a restore puts
+/// back must be its own: shared, a restore for one account copied another
+/// account's newer localconfig over it.
+fn account_steam_paths(steam_root: PathBuf, account: String, localconfig: PathBuf, base: &Path) -> SteamPaths
+{
+    let account_key = safe_name(&account);
+    // The record and backups kept before they were per account stay usable
+    // for the one account that shared record names.
+    let legacy_record = base.join("steam-launch-options.json");
+    let legacy = read_steam_intercept_record(&legacy_record)
+        .ok()
+        .filter(|record| same_localconfig(&record.localconfig, &localconfig))
+        .map(|_| LegacySteamState {
+            record_path: legacy_record,
+            backup_dir: base.join("steam-backups"),
+        });
+    return SteamPaths {
         steam_root,
         account,
         localconfig,
-        record_path: base.join("steam-launch-options.json"),
-        backup_dir: base.join("steam-backups"),
-    });
+        // Beside the shared record's old name, so global state snapshots
+        // keep covering it (see `state_backup::global_paths`).
+        record_path: base.join(format!("{STEAM_RECORD_PREFIX}{account_key}.json")),
+        backup_dir: base.join("steam-backups").join(account_key),
+        legacy,
+    };
+}
+
+/// Per-account launch-option records are named `<prefix><account>.json`.
+pub(crate) const STEAM_RECORD_PREFIX: &str = "steam-launch-options-";
+
+fn same_localconfig(recorded: &str, localconfig: &Path) -> bool
+{
+    let normalize = |text: &str| text.replace('\\', "/").to_ascii_lowercase();
+    return !recorded.trim().is_empty() && normalize(recorded) == normalize(&localconfig.display().to_string());
+}
+
+/// The account's launch-option record, or the shared one from before records
+/// were kept per account when it names this account.
+fn read_account_record(paths: &SteamPaths) -> Result<SteamInterceptRecord, AppError>
+{
+    if !paths.record_path.exists()
+        && let Some(legacy) = &paths.legacy
+    {
+        return read_steam_intercept_record(&legacy.record_path);
+    }
+    return read_steam_intercept_record(&paths.record_path);
 }
 
 fn active_steam_account(steam_root: &Path) -> Option<String>

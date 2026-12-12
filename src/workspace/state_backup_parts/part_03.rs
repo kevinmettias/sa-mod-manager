@@ -452,4 +452,17 @@ mod tests
             _ => format!("{parent_hops}{}", outside.file_name().fixture("file name").to_string_lossy()),
         };
     }
+
+    #[test]
+    fn global_snapshots_cover_each_steam_account_record()
+    {
+        // Steam launch-option records are kept per account beside the shared
+        // one; a global snapshot must list and restore them by that name, and
+        // nothing else may pass for one.
+        assert!(is_steam_account_record_name("steam-launch-options-166881402.json"));
+        assert!(!is_steam_account_record_name("steam-launch-options.json"));
+        assert!(!is_steam_account_record_name("steam-launch-options-.json"));
+        assert!(!is_steam_account_record_name("steam-launch-options-../config.json"));
+        assert!(!is_steam_account_record_name("ui-state.json"));
+    }
 }

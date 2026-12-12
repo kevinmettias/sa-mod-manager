@@ -392,9 +392,19 @@ fn destination_for(
                     file.path, file.scope
                 )));
             }
-            let Some((_, path)) = global_paths()
+            let listed = global_paths()
                 .into_iter()
                 .find(|(name, _)| name == &file.path)
+                .map(|(_, path)| path);
+            // A per-account Steam record is listed only while it exists; a
+            // snapshot of one goes back beside the others.
+            let path = listed.or_else(|| {
+                return is_steam_account_record_name(&file.path)
+                    .then(global_state_base)
+                    .flatten()
+                    .map(|base| base.join(&file.path));
+            });
+            let Some(path) = path
             else {
                 return Err(AppError::Usage(format!(
                     "unknown global state file in backup: {}",
@@ -430,24 +440,30 @@ fn game_snapshot_destination(
     return Ok(game_root.join(relative));
 }
 
+/// The folder holding the manager's global state files.
+fn global_state_base() -> Option<PathBuf>
+{
+    return crate::settings::config_file_path()
+        .and_then(|path| path.parent().map(Path::to_path_buf))
+        .or_else(|| {
+            env::var_os("APPDATA")
+                .map(PathBuf::from)
+                .map(|base| base.join("sa-mod-manager"))
+        });
+}
+
 fn global_paths() -> Vec<(String, PathBuf)>
 {
     let mut paths = Vec::new();
-    let mut base = None;
     if let Some(path) = crate::settings::config_file_path()
     {
-        base = path.parent().map(Path::to_path_buf);
         paths.push(("config.json".to_string(), path));
     }
     if let Some(path) = super::instances::instance_registry_path()
     {
         paths.push(("instances.json".to_string(), path));
     }
-    if let Some(base) = base.or_else(|| {
-        env::var_os("APPDATA")
-            .map(PathBuf::from)
-            .map(|base| base.join("sa-mod-manager"))
-    })
+    if let Some(base) = global_state_base()
     {
         for name in [
             "steam-launch-options.json",
@@ -457,8 +473,30 @@ fn global_paths() -> Vec<(String, PathBuf)>
         {
             paths.push((name.to_string(), base.join(name)));
         }
+        // One Steam launch-option record per account, beside the shared one.
+        if let Ok(entries) = fs::read_dir(&base)
+        {
+            for entry in entries.flatten()
+            {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if is_steam_account_record_name(&name)
+                {
+                    paths.push((name, entry.path()));
+                }
+            }
+        }
     }
     return paths;
+}
+
+/// A per-account Steam launch-option record's file name. A snapshot of one
+/// is restorable even after the account's current record is gone.
+fn is_steam_account_record_name(name: &str) -> bool
+{
+    return name
+        .strip_prefix(super::steam_intercept::STEAM_RECORD_PREFIX)
+        .and_then(|rest| rest.strip_suffix(".json"))
+        .is_some_and(|account| !account.is_empty() && account == safe_name(account));
 }
 
 fn state_backup_base() -> PathBuf

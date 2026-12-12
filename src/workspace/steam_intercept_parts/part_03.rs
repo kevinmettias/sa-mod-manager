@@ -359,6 +359,46 @@ mod tests
     }
 
     #[test]
+    fn each_steam_account_keeps_its_own_record_and_backups()
+    {
+        // Every account has its own localconfig.vdf, but the launch-option
+        // record and the localconfig backups were one shared file and folder.
+        // On a machine with two Steam accounts, restoring for one copied the
+        // other's newer localconfig over it, and removal could hand back
+        // options recorded for the other account.
+        let steam_root = PathBuf::from("C:/Steam");
+        let base = std::env::temp_dir().join(format!(
+            "sa-mod-manager-steam-accounts-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        std::fs::create_dir_all(&base).expect("create fixture");
+        let localconfig = |account: &str| {
+            return steam_root.join("userdata").join(account).join("config").join("localconfig.vdf");
+        };
+        // The shared record from before records were per account names 111.
+        std::fs::write(
+            base.join("steam-launch-options.json"),
+            serde_json::json!({"version": 1, "localconfig": localconfig("111").display().to_string(), "apps": {}}).to_string(),
+        )
+        .expect("write legacy record");
+        let first = account_steam_paths(steam_root.clone(), "111".to_string(), localconfig("111"), &base);
+        let second = account_steam_paths(steam_root.clone(), "222".to_string(), localconfig("222"), &base);
+
+        assert_ne!(first.record_path, second.record_path, "each account has its own record");
+        assert_ne!(first.backup_dir, second.backup_dir, "each account has its own backups");
+        assert!(first.legacy.is_some(), "the account the shared record names keeps its old backups");
+        assert!(second.legacy.is_none(), "another account never reads them");
+        // Global state snapshots cover the per-account records by this name.
+        assert!(
+            first.record_path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with(STEAM_RECORD_PREFIX)),
+            "{}",
+            first.record_path.display()
+        );
+        std::fs::remove_dir_all(&base).expect("remove fixture");
+    }
+
+    #[test]
     fn account_conversion_uses_the_steam_id_base()
     {
         let text = "\"users\"\n{\n\t\"76561198127147130\"\n\t{\n\t\t\"MostRecent\"\t\t\"1\"\n\t}\n}\n";

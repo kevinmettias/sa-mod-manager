@@ -278,7 +278,7 @@ fn run_steam_intercept(
     }
     let text = read_localconfig(&paths.localconfig)?;
     let record_path = paths.record_path.clone();
-    let mut record = read_steam_intercept_record(&record_path)?;
+    let mut record = read_account_record(&paths)?;
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     let mut targets: Vec<SteamInterceptTarget> = Vec::new();
     for app in apps
@@ -443,6 +443,16 @@ struct SteamPaths
     steam_root: PathBuf,
     account: String,
     localconfig: PathBuf,
+    record_path: PathBuf,
+    backup_dir: PathBuf,
+    /// The record and backups from before they were kept per account, when
+    /// that shared record names this account's localconfig. Read, never
+    /// written.
+    legacy: Option<LegacySteamState>,
+}
+
+struct LegacySteamState
+{
     record_path: PathBuf,
     backup_dir: PathBuf,
 }
