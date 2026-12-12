@@ -73,7 +73,7 @@ pub(crate) fn register_installs(installs: &[GameInstall]) -> Result<Option<PathB
     let Some(path) = instance_registry_path() else {
         return Ok(None);
     };
-    let mut file = read_registry_file(&path);
+    let mut file = read_registry_for_update(&path)?;
     let now = unix_now();
     for install in installs
     {
@@ -109,7 +109,15 @@ pub(crate) fn mark_instance_used(id: &str)
     let Some(path) = instance_registry_path() else {
         return;
     };
-    let mut file = read_registry_file(&path);
+    let mut file = match read_registry_for_update(&path)
+    {
+        Ok(file) => file,
+        Err(err) =>
+        {
+            log_warn!("could not update the instance registry: {err}");
+            return;
+        }
+    };
     file.last_used = Some(id.to_string());
     if let Some(record) = file.instances.iter_mut().find(|item| item.id == id)
     {
@@ -234,7 +242,7 @@ pub(crate) fn unregister_instance(id: &str) -> Result<bool, AppError>
     let Some(path) = instance_registry_path() else {
         return Ok(false);
     };
-    let mut file = read_registry_file(&path);
+    let mut file = read_registry_for_update(&path)?;
     if !remove_instance_from_registry(&mut file, id)
     {
         return Ok(false);
@@ -289,6 +297,19 @@ fn read_registry_file(path: &Path) -> RegistryFile
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
+}
+
+/// The registry a change is made to. A registry that cannot be read reads as
+/// empty for lookups, but a change written from that empty registry would
+/// drop every install recorded before, so an update refuses it instead.
+fn read_registry_for_update(path: &Path) -> Result<RegistryFile, AppError>
+{
+    crate::reporting::ensure_store_replaceable::<RegistryFile>(
+        path,
+        MAX_CONTROL_FILE_BYTES,
+        "game instance registry",
+    )?;
+    return Ok(read_registry_file(path));
 }
 
 fn write_registry_file(path: &Path, file: &RegistryFile) -> Result<(), AppError>
@@ -347,6 +368,26 @@ mod tests
         let text = render_instances(&instances);
         assert!(text.contains("gta-iv-x"));
         assert!(text.contains("iv-ce, eflc"));
+    }
+
+    #[test]
+    fn a_registry_that_cannot_be_read_is_not_updated_as_empty()
+    {
+        // A registry that cannot be parsed read as empty, so registering
+        // the installs just found (or forgetting one) wrote that over every
+        // install recorded before.
+        let path = std::env::temp_dir().join(format!(
+            "sa-mod-manager-instances-unreadable-{}-{}.json",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::write(&path, r#"{"version":1,"instances":[{"id":"keep","adapter":"gta-sa","root":"F:/keep","display_name":"GTA San Andreas"},]}"#)
+            .fixture("write damaged registry");
+
+        let read = read_registry_for_update(&path);
+
+        fs::remove_file(&path).fixture("remove fixture");
+        assert!(read.is_err(), "an update must not start from an empty registry");
     }
 
     #[test]
