@@ -9,7 +9,8 @@ mod tests
         let game_root = test_root("lock_roundtrip");
         let journal = journal_path(&game_root, "tx-1");
 
-        acquire_install_lock(&game_root, "tx-1", &journal)
+        let run_lock = crate::planning::acquire_run_lock(&game_root).expect("the run lock");
+        acquire_install_lock(&game_root, "tx-1", &journal, &run_lock)
             .expect("the test fixture is created before this assertion reads it");
         let lock = read_install_lock(&game_root)
             .expect("the test fixture is created before this assertion reads it")
@@ -39,7 +40,8 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
 
         let journal_path_2 = journal_path(&game_root, "tx-new");
-        let err = acquire_install_lock(&game_root, "tx-new", &journal_path_2)
+        let run_lock = crate::planning::acquire_run_lock(&game_root).expect("the run lock");
+        let err = acquire_install_lock(&game_root, "tx-new", &journal_path_2, &run_lock)
             .unwrap_err()
             .to_string();
 
@@ -57,7 +59,8 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
 
         let journal_path_4 = journal_path(&game_root, "tx-new");
-        let err = acquire_install_lock(&game_root, "tx-new", &journal_path_4)
+        let run_lock = crate::planning::acquire_run_lock(&game_root).expect("the run lock");
+        let err = acquire_install_lock(&game_root, "tx-new", &journal_path_4, &run_lock)
             .unwrap_err()
             .to_string();
 
@@ -161,7 +164,8 @@ mod tests
         );
 
         let journal_path_7 = journal_path(&game_root, "tx-new");
-        let err = acquire_install_lock(&game_root, "tx-new", &journal_path_7)
+        let run_lock = crate::planning::acquire_run_lock(&game_root).expect("the run lock");
+        let err = acquire_install_lock(&game_root, "tx-new", &journal_path_7, &run_lock)
             .unwrap_err()
             .to_string();
         assert!(err.contains("interrupted"));
@@ -254,6 +258,38 @@ mod tests
                 .expect("the test fixture is created before this assertion reads it")
                 .is_none()
         );
+        remove_directory_if_exists(&game_root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn an_unwritten_lock_record_does_not_refuse_every_later_install()
+    {
+        // A crash, or a full disk, between creating install.lock and writing
+        // its fields leaves a record naming no transaction. Reading it finds no
+        // lock, so `recover` has nothing to do, yet claiming the lock failed on
+        // the existing file: every later install was refused with "try again".
+        let game_root = test_root("lock_unwritten_record");
+        let path = install_lock_path(&game_root);
+        ensure_lock_parent(&path).expect("the state folder");
+        for unwritten in ["", "version=1\n", "version=1\ntxid=tx-torn\n"]
+        {
+            fs::write(&path, unwritten).expect("an unwritten lock record");
+            assert!(read_install_lock(&game_root).expect("read the lock").is_none());
+            let journal = journal_path(&game_root, "tx-next");
+            let run_lock = crate::planning::acquire_run_lock(&game_root).expect("the run lock");
+
+            acquire_install_lock(&game_root, "tx-next", &journal, &run_lock)
+                .expect("a record naming no transaction is no claim");
+
+            drop(run_lock);
+            let lock = read_install_lock(&game_root)
+                .expect("read the lock")
+                .expect("the new install holds the lock");
+            assert_eq!(lock.txid, "tx-next");
+            assert_eq!(lock.pid, Some(std::process::id()));
+            release_install_lock(&game_root).expect("release the lock");
+        }
         remove_directory_if_exists(&game_root)
             .expect("the test fixture is created before this assertion reads it");
     }

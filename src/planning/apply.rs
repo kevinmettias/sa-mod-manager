@@ -21,7 +21,7 @@ pub(crate) fn apply_install_plan_with_overrides(
     // A live run's files are in the game folder while it holds the run lock;
     // an install now would back them up as originals. Holding the lock for the
     // whole install also keeps a run from starting over a half-applied one.
-    let _run_lock = super::run_lock::acquire_run_lock(&plan.game_root)?;
+    let run_lock = super::run_lock::acquire_run_lock(&plan.game_root)?;
     // A run prepared without a launch stays applied after it releases the
     // lock, until `cleanup-run`; the same holds for its files.
     let applied = super::deploy_history::applied_runs(&plan.game_root);
@@ -40,6 +40,7 @@ pub(crate) fn apply_install_plan_with_overrides(
         &plan.game_root,
         &install_state.txid,
         &install_state.journal_path,
+        &run_lock,
     )?;
     let apply_result = apply_locked_install(package, plan, &install_state, preflight_overrides);
     let result = finish_install(&plan.game_root, &install_state, apply_result);

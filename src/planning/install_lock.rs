@@ -131,11 +131,14 @@ fn unknown_pid(lock: &InstallLock) -> String
 /// Claim the game folder for a permanent install.
 ///
 /// Refuses if another install is already running (concurrency guard) or if a
-/// previous install was interrupted and not yet recovered.
+/// previous install was interrupted and not yet recovered. The caller holds
+/// the run lock, as every claimant does: that is what makes a record naming no
+/// transaction safe to clear here.
 pub(crate) fn acquire_install_lock(
     game_root: &Path,
     txid: &str,
     journal: &Path,
+    _serialized: &super::run_lock::RunLock,
 ) -> Result<(), AppError>
 {
     if let Some(existing) = read_install_lock(game_root)?
@@ -144,6 +147,17 @@ pub(crate) fn acquire_install_lock(
     }
     let path = install_lock_path(game_root);
     ensure_lock_parent(&path)?;
+    // A record that names no transaction was left by a claimant that died, or
+    // could not write, between creating the file and writing its fields: no
+    // claimant writes one now, since each holds the run lock. Nothing changed
+    // under it, so it is cleared rather than recovered; left in place, the
+    // create below failed on it and refused every later install.
+    if path.exists()
+    {
+        log_warn!("clearing an install lock record that names no transaction: {}", path.display());
+        fs::remove_file(&path)
+            .with_context(|| format!("clear unwritten install lock {}", path.display()))?;
+    }
     // Create the marker atomically: `create_new` fails if the file already
     // exists, so a second install that raced past the check above cannot
     // silently overwrite our record (or we, theirs). The check above still runs
@@ -153,8 +167,21 @@ pub(crate) fn acquire_install_lock(
         .create_new(true)
         .open(&path)
     {
-        Ok(mut file) => write_lock_fields(&mut file, txid, journal, std::process::id())
-            .with_context(|| format!("write install lock {}", path.display())),
+        Ok(mut file) => {
+            let written = write_lock_fields(&mut file, txid, journal, std::process::id());
+            drop(file);
+            if let Err(err) = written
+            {
+                // Nothing has been changed yet; a half-written record would
+                // only stand in the way of the next install.
+                if let Err(cleanup_err) = fs::remove_file(&path)
+                {
+                    log_warn!("could not remove unwritten install lock {}: {cleanup_err}", path.display());
+                }
+                return Err(err.context(format!("write install lock {}", path.display())));
+            }
+            Ok(())
+        }
         Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
             // Lost the race between the check and the create. Re-read to report
             // who won; fall back to a generic message if the winner already
