@@ -374,6 +374,13 @@ fn handle_profile_import_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("  content mismatch: {id}");
         }
     }
+    if let Some(launcher) = &result.dropped_launcher
+    {
+        println!(
+            "warning: the bundle names a launcher outside the game folder ({launcher}); it was not \
+             imported, so the game's own executable starts. Set a launcher yourself if you need one."
+        );
+    }
     if activate
     {
         println!("active profile: {}", result.profile);

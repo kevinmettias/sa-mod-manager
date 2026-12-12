@@ -201,12 +201,19 @@ fn import_bundle(
     profile.mods.retain(|entry| config_for(&entry.id).is_some());
     profile.name = name.clone();
     profile.game_root_override = None;
+    let mut dropped_launcher = None;
     if origin == BundleOrigin::Shared
     {
         // Accepting the risk of running mods online is the owner's own
         // decision, as the game root is the owner's own install: the
         // exporter's acceptance does not travel with their profile.
         profile.extra.remove("online_risk_acknowledged");
+        // So is which program Play starts. A shared profile may name one of
+        // the game's own programs, but not one elsewhere on this machine (a
+        // shell, given the profile's launch arguments as its command).
+        dropped_launcher = profile
+            .launch_executable
+            .take_if(|launcher| !is_inside_the_game_folder(launcher));
     }
     write_profile_json(game_root, &profile)?;
     let separators: Vec<Separator> = bundle
@@ -248,7 +255,20 @@ fn import_bundle(
         in_place_sources,
         missing_library,
         content_mismatches,
+        dropped_launcher,
     });
+}
+
+/// Whether a launcher names a file inside the game folder: a relative path
+/// that never climbs out of it, as the launch resolves it against the game
+/// root. An absolute path, a drive or a `..` can name any program.
+fn is_inside_the_game_folder(launcher: &str) -> bool
+{
+    let launcher = launcher.trim();
+    return !launcher.is_empty()
+        && Path::new(launcher)
+            .components()
+            .all(|component| matches!(component, std::path::Component::Normal(_) | std::path::Component::CurDir));
 }
 
 fn absolute_config_path(game_root: &Path, path: &Path) -> PathBuf
@@ -281,4 +301,5 @@ mod tests
     include!("sections/part_14.rs");
     include!("sections/part_15.rs");
     include!("sections/part_16.rs");
+    include!("sections/part_17.rs");
 }

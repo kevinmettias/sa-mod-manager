@@ -26,6 +26,11 @@ pub(crate) struct ProfileBundleImport
     /// reproduces is not the exported one for those mods.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) content_mismatches: Vec<String>,
+    /// A shared bundle's launcher that names a program outside the game
+    /// folder. Which program Play starts is the owner's decision, so it is
+    /// not carried into their profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) dropped_launcher: Option<String>,
 }
 
 /// The in-place source a bundle config names (a dev link or adopted folder),

@@ -28,13 +28,19 @@ impl SanAndreasModUi
                 import.content_mismatches.len()
             )
         };
+        let launcher = import
+            .dropped_launcher
+            .as_ref()
+            .map(|launcher| format!("; its launcher outside the game folder ({launcher}) was not imported"))
+            .unwrap_or_default();
         self.status = format!(
-            "imported profile {} ({} mod config(s), {} kept){}{}",
+            "imported profile {} ({} mod config(s), {} kept){}{}{}",
             import.profile,
             import.imported_mods,
             import.kept_existing,
             missing,
-            mismatched
+            mismatched,
+            launcher
         );
         self.selected_profile = import.profile;
         self.refresh();
