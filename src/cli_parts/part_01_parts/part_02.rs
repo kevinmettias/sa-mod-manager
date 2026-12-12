@@ -226,7 +226,12 @@ fn handle_config_new_command(arguments: Vec<String>) -> Result<(), AppError>
     let package = cursor.required("package path")?;
     let mut options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
-    let report = analyze_package(&package_path, &options.game_root)?;
+    // The config keeps no library source, so a run extracts the package and
+    // the archive it carries; the roots must describe that content.
+    let report = crate::parsing::deployed_package_report(
+        analyze_package(&package_path, &options.game_root)?,
+        |unpacked| analyze_package(unpacked, &options.game_root),
+    )?;
     if include_all_options
     {
         options.includes.extend(detected_option_sources(&report));

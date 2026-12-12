@@ -318,6 +318,44 @@ mod usage_coverage_tests
     }
 
     #[test]
+    fn a_new_mod_config_describes_the_archive_a_package_carries()
+    {
+        // A config written straight from a package keeps no library source,
+        // so a run extracts the package, unpacking the archive it carries.
+        // Its roots came from the carrier's own listing (one opaque
+        // `Car.zip`), so the mod deployed nothing.
+        let (root, game_root, package) = carrier_fixture("config-new-carrier");
+
+        super::handle_config_new_command(vec![
+            package.display().to_string(),
+            "--game".to_string(),
+            game_root.display().to_string(),
+        ])
+        .fixture("write the mod config");
+
+        let config = crate::parsing::read_mod_config_json(
+            &crate::prelude::state_directory(&game_root)
+                .join("mods")
+                .join(crate::prelude::package_id(&package))
+                .join("mod.json"),
+        )
+        .fixture("read the mod config");
+        let sources: Vec<&str> = config.install_roots.iter().map(|root| root.source.as_str()).collect();
+        assert!(
+            sources.iter().any(|source| source.to_ascii_lowercase().contains("modloader")),
+            "the config installs the carried content: {sources:?}"
+        );
+        // The roots name folders of the tree a run extracts.
+        let staged = crate::parsing::extract_archive_to_named_staging(&package, &game_root, &config.id)
+            .fixture("extract as a run does");
+        for source in &sources
+        {
+            assert!(staged.join(source).exists(), "{source} is in the extracted package");
+        }
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn a_deploy_operation_authorizes_and_installs_the_archive_a_package_carries()
     {
         // The proposal previewed the carrier's own listing, so the owner
