@@ -4,6 +4,10 @@ use crate::prelude::*;
 /// bytes and the path has a root plus one component.
 const MANAGED_PREFIX_BYTES: usize = 5;
 
+/// The sections ModLoader keeps under one `[Profiles.<name>]`.
+const PROFILE_SUBSECTIONS: [&str; 6] =
+    ["config", "priority", "ignorefiles", "ignoremods", "includemods", "exclusivemods"];
+
 /// Stale manager-owned `[Profiles.SAMM_*]` sections and an active profile that
 /// no longer exists. Pruning is an ini edit, so the caller journals the write.
 #[derive(Clone, Debug, Default)]
@@ -21,17 +25,28 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
     let Ok(text) = fs::read_to_string(&ini_path) else {
         return Ok(result);
     };
-    let existing: BTreeSet<String> = fs::read_dir(state_directory(game_root).join("profiles"))
+    // Each live profile's managed name, as a run writes it into the ini.
+    let live: BTreeSet<String> = fs::read_dir(state_directory(game_root).join("profiles"))
         .map(|entries| {
             entries
                 .filter_map(|entry| entry.ok())
                 .filter_map(|entry| {
                     let name = entry.file_name().to_string_lossy().to_string();
-                    name.strip_suffix(".json").map(str::to_string)
+                    name.strip_suffix(".json")
+                        .map(|profile| crate::planning::modloader_managed_profile_name(profile).to_ascii_lowercase())
                 })
                 .collect()
         })
         .unwrap_or_default();
+    // A section belongs to a live profile when it is that profile's own
+    // `[Profiles.SAMM_<name>]` or one of its subsections. Matching whole
+    // managed names keeps a dotted name (`SAMM_v1.2`) in one piece.
+    let is_live = |section: &str| {
+        let section = section.to_ascii_lowercase();
+        return live
+            .iter()
+            .any(|managed| section == *managed || section.starts_with(&format!("{managed}.")));
+    };
 
     let mut out: Vec<String> = Vec::new();
     let mut skipping = false;
@@ -39,14 +54,19 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
     for line in text.lines()
     {
         let trimmed = line.trim();
-        if let Some(section) = managed_section(trimmed)
+        if trimmed.starts_with('[') && trimmed.ends_with(']')
         {
-            let profile = &section[MANAGED_PREFIX_BYTES..];
-            if !existing.contains(profile)
+            // Every header starts a new section: only a stale managed one is
+            // dropped, and dropping ends at the next header.
+            match managed_section(trimmed)
             {
-                removed.insert(section.to_string());
-                skipping = true;
-                continue;
+                Some(section) if !is_live(section) =>
+                {
+                    removed.insert(managed_profile_of(section).to_string());
+                    skipping = true;
+                    continue;
+                }
+                _ => skipping = false,
             }
         }
         if skipping
@@ -55,7 +75,7 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
         }
         if let Some(profile) = managed_active_profile(trimmed)
         {
-            if !existing.contains(profile)
+            if !is_live(&format!("SAMM_{profile}"))
             {
                 out.push("Profile = Default".to_string());
                 result.reset_active_profile = true;
@@ -75,7 +95,8 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
     return Ok(result);
 }
 
-/// The `samm_<name>` component a managed `[Profiles...]` section names.
+/// What follows `Profiles.` in a managed `[Profiles.SAMM_<name>...]` header:
+/// the profile's managed name, then a subsection such as `.Priority`.
 fn managed_section(line: &str) -> Option<&str>
 {
     if !(line.starts_with('[') && line.ends_with(']'))
@@ -83,16 +104,30 @@ fn managed_section(line: &str) -> Option<&str>
         return None;
     }
     let inner = &line[1..line.len() - 1];
-    let mut parts = inner.split('.');
-    let root = parts.next()?;
-    let profile = parts.next()?;
+    let (root, rest) = inner.split_once('.')?;
     if !root.eq_ignore_ascii_case("Profiles")
         // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        || !profile.to_ascii_lowercase().starts_with("samm_")
+        || !rest.to_ascii_lowercase().starts_with("samm_")
     {
         return None;
     }
-    return Some(profile);
+    return Some(rest);
+}
+
+/// The managed profile name a section belongs to, for reporting: the header
+/// without the ModLoader subsection it ends in. A profile name may itself
+/// contain dots (`SAMM_v1.2`), so only a known subsection is removed.
+fn managed_profile_of(section: &str) -> &str
+{
+    return match section.rsplit_once('.')
+    {
+        Some((profile, subsection))
+            if PROFILE_SUBSECTIONS.contains(&subsection.to_ascii_lowercase().as_str()) =>
+        {
+            profile
+        }
+        _ => section,
+    };
 }
 
 /// The profile a `Profile = samm_<name>` line activates.
@@ -143,6 +178,68 @@ mod tests
         assert!(rendered.contains("Profile = Default"));
         assert!(result.reset_active_profile);
         assert_eq!(result.removed_profiles, vec!["SAMM_gone".to_string()]);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn prune_fixture(name: &str, profiles: &[&str], ini_text: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modloader-prune-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let ini = root.join("modloader").join("modloader.ini");
+        fs::create_dir_all(ini.parent().fixture("parent")).fixture("create fixture");
+        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
+        for profile in profiles
+        {
+            fs::write(state_directory(&root).join("profiles").join(format!("{profile}.json")), "{}")
+                .fixture("write fixture");
+        }
+        fs::write(&ini, ini_text).fixture("write fixture");
+        return root;
+    }
+
+    #[test]
+    fn pruning_a_stale_section_keeps_every_section_after_it()
+    {
+        // Skipping a stale section never ended at the next header, so every
+        // section after it was deleted too: other live profiles' priorities
+        // and IgnoreMods, and the user's own profiles.
+        let root = prune_fixture(
+            "after-stale",
+            &["keep"],
+            "[Folder.Config]\nProfile = SAMM_keep\n[Profiles.SAMM_gone.Priority]\nB = 2\n[Profiles.SAMM_keep.Config]\nParents = Default\n[Profiles.SAMM_keep.Priority]\nA = 1\n[Profiles.Mine.Priority]\nC = 3\n",
+        );
+
+        let result = prune_stale_managed_profiles(&root).fixture("prune");
+
+        let rendered = result.rendered.fixture("changed");
+        assert!(!rendered.contains("SAMM_gone") && !rendered.contains("B = 2"), "{rendered}");
+        for kept in ["[Profiles.SAMM_keep.Config]", "[Profiles.SAMM_keep.Priority]", "A = 1", "[Profiles.Mine.Priority]", "C = 3"]
+        {
+            assert!(rendered.contains(kept), "`{kept}` is kept: {rendered}");
+        }
+        assert_eq!(result.removed_profiles, vec!["SAMM_gone".to_string()]);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_live_profile_with_a_dot_in_its_name_is_not_stale()
+    {
+        // A profile may be named `v1.2`; its sections are
+        // `[Profiles.SAMM_v1.2.*]`. Splitting the header at every dot read
+        // them as profile `v1`, which does not exist, so they were pruned.
+        let root = prune_fixture(
+            "dotted",
+            &["v1.2"],
+            "[Folder.Config]\nProfile = SAMM_v1.2\n[Profiles.SAMM_v1.2.Priority]\nA = 1\n",
+        );
+
+        let result = prune_stale_managed_profiles(&root).fixture("prune");
+
+        assert!(result.rendered.is_none(), "nothing is pruned: {:?}", result.removed_profiles);
+        assert!(result.removed_profiles.is_empty());
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }
