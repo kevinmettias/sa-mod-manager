@@ -292,6 +292,14 @@ let owner = source
                         &release,
                         source.asset_pattern.as_deref(),
                     );
+                    if asset.is_none()
+                        && let Some(pattern) = source.asset_pattern.as_deref().map(str::trim).filter(|pattern| !pattern.is_empty())
+                    {
+                        return SourceLookup::Failed(format!(
+                            "{}: no asset of release {} matches `{pattern}`; update the source's asset pattern",
+                            config.id, release.tag
+                        ));
+                    }
     return SourceLookup::Resolved(ProviderResolution {
         latest: release.tag.clone(),
         page_url: release.page_url.clone().or_else(|| source.page_url.clone()),

@@ -249,8 +249,10 @@ pub(crate) fn fetch_github_release_matching(
         });
 }
 
-/// Pick the release asset to download. An explicit pattern wins; otherwise a
-/// zip, 7z or rar archive is preferred over source archives.
+/// Pick the release asset to download. An explicit pattern decides alone: a
+/// release with no asset it matches has none to download, since another
+/// archive (another game's build) would pass its own hash check. Without a
+/// pattern a zip, 7z or rar archive is preferred over source archives.
 pub(crate) fn select_github_asset<'a>(
     release: &'a GitHubRelease,
     pattern: Option<&str>,
@@ -259,13 +261,10 @@ pub(crate) fn select_github_asset<'a>(
     if let Some(pattern) = pattern.map(str::trim).filter(|pattern| !pattern.is_empty())
     {
         let pattern = pattern.to_ascii_lowercase();
-        if let Some(asset) = release
+        return release
             .assets
             .iter()
-            .find(|asset| asset.name.to_ascii_lowercase().contains(&pattern))
-        {
-            return Some(asset);
-        }
+            .find(|asset| asset.name.to_ascii_lowercase().contains(&pattern));
     }
     for extension in [".zip", ".7z", ".rar"]
     {

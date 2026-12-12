@@ -25,6 +25,34 @@ mod tests
     const SAMPLE_RELEASE_COUNT: usize = 2;
 
     #[test]
+    fn an_asset_pattern_that_matches_nothing_selects_no_asset()
+    {
+        // A source's asset pattern picks one of a release's archives. When a
+        // later release renamed that archive, the pattern matched nothing and
+        // the first archive was taken instead: its own hash checked out, so
+        // another build (the VC one for an SA source) was imported as the mod.
+        let asset = |name: &str| GitHubAsset {
+            name: name.to_string(),
+            url: format!("https://example.invalid/{name}"),
+            size: Some(1),
+            sha256: Some("abc".to_string()),
+        };
+        let release = GitHubRelease {
+            tag: "v2.0".to_string(),
+            name: None,
+            page_url: None,
+            prerelease: false,
+            assets: vec![asset("Mod-VC.zip"), asset("Mod_SA.zip")],
+        };
+
+        assert!(select_github_asset(&release, Some("mod-sa")).is_none());
+        assert_eq!(
+            select_github_asset(&release, Some("mod_sa")).map(|asset| asset.name.as_str()),
+            Some("Mod_SA.zip")
+        );
+    }
+
+    #[test]
     fn parses_release_and_prefers_an_archive()
     {
         let release = parse_github_release(&release()).fixture("parse");
