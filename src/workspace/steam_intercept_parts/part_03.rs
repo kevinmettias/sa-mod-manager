@@ -374,6 +374,44 @@ mod tests
     }
 
     #[test]
+    fn the_launch_prompt_is_not_removed_while_steam_runs()
+    {
+        // Steam keeps localconfig.vdf in memory and rewrites it on exit. An
+        // install was refused while Steam ran, a removal was not: it dropped
+        // the record of the owner's own launch options and wrote the file,
+        // Steam put the wrapper back on exit, and the next removal, finding
+        // no record, cleared the options the owner had before.
+        let roots: Vec<PathBuf> = Vec::new();
+        let request = |localconfig: Option<&'static Path>, dry_run: bool| SteamInterceptRequest {
+            game_roots: &roots,
+            shim: Path::new("shim.exe"),
+            manager: Path::new("sa-mod-manager.exe"),
+            account: None,
+            steam_root: None,
+            localconfig,
+            replace: false,
+            dry_run,
+        };
+        for action in [InterceptAction::Remove, InterceptAction::Install]
+        {
+            assert!(
+                steam_config_write_refusal(action, true, &request(None, false)).is_some(),
+                "no write while Steam runs"
+            );
+            assert!(steam_config_write_refusal(action, false, &request(None, false)).is_none());
+            assert!(
+                steam_config_write_refusal(action, true, &request(Some(Path::new("localconfig.vdf")), false))
+                    .is_none(),
+                "a file named outright is not Steam's live one"
+            );
+            assert!(
+                steam_config_write_refusal(action, true, &request(None, true)).is_none(),
+                "a dry run writes nothing"
+            );
+        }
+    }
+
+    #[test]
     fn each_steam_account_keeps_its_own_record_and_backups()
     {
         // Every account has its own localconfig.vdf, but the launch-option
