@@ -292,7 +292,19 @@ fn collect_wrap_manifest_roots(report: &mut PackageReport) -> Result<(), AppErro
     else {
         return Ok(());
     };
-    let manifest: WrapManifestFile = serde_json::from_str(&text)
+    let parsed = serde_json::from_str::<WrapManifestFile>(&text);
+    // Outside a .wrap package, `manifest.json` is as often another tool's
+    // metadata (a Thunderstore package's, for one). One that declares no
+    // install roots is not a .wrap manifest and stays package content; a
+    // .wrap package must carry a valid one.
+    let declares_roots = parsed
+        .as_ref()
+        .is_ok_and(|manifest| !manifest.install_roots.is_empty());
+    if !matches!(report.kind, PackageKind::Wrap) && !declares_roots
+    {
+        return Ok(());
+    }
+    let manifest = parsed
         .map_err(|err| AppError::Usage(format!("invalid .wrap manifest {manifest_path}: {err}")))?;
     validate_wrap_manifest(report, &manifest_path, &manifest)?;
     if matches!(report.kind, PackageKind::Wrap)

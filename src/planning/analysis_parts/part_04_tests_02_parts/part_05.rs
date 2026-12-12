@@ -132,3 +132,34 @@
         );
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_zip_carrying_another_tools_manifest_json_still_imports()
+    {
+        // `manifest.json` is the manager's .wrap manifest name, but also a
+        // common metadata file of other tools (a Thunderstore package's, for
+        // one). Any package holding one had it read as a .wrap manifest and
+        // was refused for declaring no install roots.
+        let root = test_root("foreign_manifest_json");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        let package = root.join("speedo.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("CLEO/speedo.cs", "script"),
+                ("manifest.json", r#"{"name": "Speedo", "version_number": "1.0.0", "dependencies": []}"#),
+            ],
+        );
+
+        let report = analyze_package(&package, &root).fixture("a zip with a foreign manifest.json analyzes");
+
+        let plan = plan_without_includes(&report, &root);
+        assert!(
+            plan.operations
+                .iter()
+                .any(|operation| operation.source_root.eq_ignore_ascii_case("CLEO")),
+            "its content is planned as usual: {:#?}",
+            describe(&plan)
+        );
+        remove_directory_if_exists(&root).fixture("remove fixture");
+    }
