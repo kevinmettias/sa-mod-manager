@@ -25,11 +25,24 @@ pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
         };
     }
     // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-    if parse_build_id(left).is_some() && parse_build_id(right).is_some()
+    if is_single_build_number(left) && is_single_build_number(right)
     {
         return VersionScheme::BuildId;
     }
     return VersionScheme::Unknown;
+}
+
+/// Whether a label carries one number only (`Build 1234`, `r56`). A build
+/// id compares every digit as one number, so a label with several numbers
+/// (`1.2.1b`, `release-1.9.5`, `1.2.3+20240101`) would be glued into a
+/// value its parts never meant: such a pair is left unknown, never guessed.
+fn is_single_build_number(text: &str) -> bool
+{
+    let runs = normalize_release(text)
+        .split(|character: char| !character.is_ascii_digit())
+        .filter(|run| !run.is_empty())
+        .count();
+    return runs == 1;
 }
 
 pub(crate) fn version_scheme_from_label(label: &str) -> VersionScheme
@@ -179,6 +192,34 @@ mod tests
             relation(VersionScheme::Unknown, "June", "July"),
             VersionRelation::Unknown
         );
+    }
+
+    #[test]
+    fn versions_with_several_numbers_are_never_glued_into_one_build_id()
+    {
+        // With no declared scheme, any pair that was not plain dotted
+        // numbers fell back to build ids, which join every digit into one
+        // number: `1.2.1b` (121) read newer than `1.3` (13), `1.0a` and
+        // `1.0b` read the same, and build metadata read as an update. A pair
+        // the comparator cannot order must stay unknown, never a guess.
+        for (current, latest) in [
+            ("1.2.1b", "1.3"),
+            ("1.0a", "1.0b"),
+            ("MyMod_v2.0.1", "MyMod_v2.1"),
+            ("release-1.9.5", "release-2.0"),
+            ("1.2.3", "1.2.3+20240101"),
+        ]
+        {
+            let scheme = infer_version_scheme(current, latest);
+            assert_eq!(
+                relation(scheme, current, latest),
+                VersionRelation::Unknown,
+                "{current} -> {latest} under {scheme:?}"
+            );
+        }
+        // A real build number still orders.
+        let scheme = infer_version_scheme("Build 120", "Build 121");
+        assert_eq!(relation(scheme, "Build 120", "Build 121"), VersionRelation::Newer);
     }
 
     #[test]
