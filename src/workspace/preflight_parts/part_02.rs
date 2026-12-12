@@ -136,6 +136,22 @@ pub(crate) fn preflight_profile_verified(
                 &evaluation,
             );
         }
+        // A profile setting for a root the mod no longer has (renamed or
+        // dropped by an update) applies to nothing: a root it disabled or
+        // retargeted now deploys as the mod ships it.
+        for key in entry.root_overrides.keys()
+        {
+            if !config
+                .install_roots
+                .iter()
+                .any(|root| crate::reporting::same_game_path(&root.source, key))
+            {
+                outcome.warnings.push(format!(
+                    "{}: this profile's setting for install root `{key}` matches no root of the mod (renamed or removed by an update?), so the mod's roots deploy as it ships them; review them in this profile",
+                    config.id
+                ));
+            }
+        }
         let mut review_blocked = false;
         if let Some(shape) = config.shape.as_deref()
             && shape_requires_review(shape)

@@ -214,7 +214,7 @@ pub(crate) fn effective_install_roots(
     return roots
         .iter()
         .filter_map(|root| {
-            let over = overrides.get(&root.source);
+            let over = ProfileRootOverride::for_root(overrides, &root.source);
             let enabled = over.and_then(|over| over.enabled).unwrap_or(root.enabled);
             if !enabled
             {

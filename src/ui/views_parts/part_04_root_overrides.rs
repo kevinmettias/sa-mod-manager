@@ -49,7 +49,8 @@
     )
     {
         let key = format!("{mod_id}#{}", root.source);
-        let override_entry = entry.root_overrides.get(&root.source);
+        // The same lookup a run makes, so the panel shows what deploys.
+        let override_entry = ProfileRootOverride::for_root(&entry.root_overrides, &root.source);
         let mut enabled = override_entry
             .and_then(|override_value| override_value.enabled)
             .unwrap_or(root.enabled);

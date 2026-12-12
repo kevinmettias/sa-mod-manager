@@ -39,6 +39,7 @@ mod tests
     include!("sections/part_17.rs");
     include!("sections/part_18.rs");
     include!("sections/part_19.rs");
+    include!("sections/part_20.rs");
 }
 
 #[cfg(test)]
