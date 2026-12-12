@@ -41,6 +41,51 @@ mod tests
     }
 
     #[test]
+    fn unlinking_a_package_forgets_it_like_removing_a_mod()
+    {
+        // `mod remove` keeps the profiles it rewrites recoverable and forgets
+        // the mod's title and notes, which are keyed by its id. Unlinking a
+        // dev folder rewrote the same profiles with no copy kept, and left
+        // the title and notes for the next package linked or imported under
+        // that id.
+        let UnlinkFixture { root, source } = unlink_fixture("records");
+        let state = state_directory(&root);
+        let mut records = BTreeMap::new();
+        records.insert(
+            "dev1".to_string(),
+            crate::prelude::ModDisplayRecord {
+                title: Some("Dev build".to_string()),
+                source_kind: "local".to_string(),
+                ..Default::default()
+            },
+        );
+        crate::workspace::write_display_meta(&state, &records).fixture("write display records");
+        let mut meta = BTreeMap::new();
+        meta.insert(
+            "dev1".to_string(),
+            crate::workspace::ModMeta {
+                note: "notes on the dev build".to_string(),
+                ..Default::default()
+            },
+        );
+        crate::workspace::write_mod_meta(&state, &meta).fixture("write mod notes");
+
+        unlink_dev_package(&root, "dev1", None).fixture("unlink");
+
+        assert!(!crate::workspace::read_display_meta(&state).contains_key("dev1"), "its title is gone");
+        assert!(!crate::workspace::read_mod_meta(&state).contains_key("dev1"), "its notes are gone");
+        let kept_profiles = crate::workspace::trash::list_trash(&root)
+            .fixture("list trash")
+            .iter()
+            .flat_map(|batch| batch.entries.iter())
+            .filter(|entry| entry.original.ends_with("p1.json"))
+            .count();
+        assert_eq!(kept_profiles, 1, "the rewritten profile stays recoverable");
+        assert!(source.is_dir(), "the developer's folder is never touched");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn unlink_refuses_an_imported_mod_that_is_not_a_local_package()
     {
         // Nothing checked the id named a linked local package, so

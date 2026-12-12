@@ -78,7 +78,6 @@ pub(crate) fn unlink_dev_package(
     let id = safe_name(package_id);
     let state = state_directory(game_root);
     let package_dir = state.join("local-packages").join(&id);
-    let config_dir = state.join("mods").join(&id);
     // Only a linked local package (a dev link or an adopted folder) is
     // unlinked. Any other id is an imported mod, whose removal is `mod remove`;
     // unlinking it would drop it from every profile and orphan its library copy.
@@ -88,84 +87,37 @@ pub(crate) fn unlink_dev_package(
             "`{id}` is not a linked local package; remove an imported mod with `mod remove {id}`"
         )));
     }
-    let mut profiles = Vec::new();
-    if let Some(name) = profile
-    {
-        let name = safe_name(name);
-        let mut loaded = load_profile_for_edit(game_root, &name)?;
-        let removed_slots = super::separators::shown_slots(&loaded.mods, |entry| entry.id == id);
-        loaded.mods.retain(|entry| entry.id != id);
-        if !removed_slots.is_empty()
-        {
-            write_profile_json(game_root, &loaded)?;
-            super::separators::shift_separators_after_removal(&state, &name, &removed_slots)?;
-            profiles.push(name);
-        }
-    }
+    let Some(name) = profile
     else
     {
-        let Ok(entries) = fs::read_dir(state.join("profiles"))
-        else
-        {
-            return Err(AppError::Usage(format!(
-                "local package `{id}` is not linked and no profiles exist"
-            )));
-        };
-        for entry in entries.flatten()
-        {
-            let path = entry.path();
-            if path.extension().and_then(|extension| extension.to_str()) != Some("json")
-            {
-                continue;
-            }
-            let Ok(mut loaded) = read_profile_json(&path) else {
-                continue;
-            };
-            let removed_slots =
-                super::separators::shown_slots(&loaded.mods, |entry| entry.id == id);
-            loaded.mods.retain(|entry| entry.id != id);
-            if !removed_slots.is_empty()
-            {
-                write_profile_json(game_root, &loaded)?;
-                super::separators::shift_separators_after_removal(
-                    &state,
-                    &loaded.name,
-                    &removed_slots,
-                )?;
-                profiles.push(loaded.name);
-            }
-        }
-    }
-    let mut package_removed = false;
-    if profile.is_none()
-    {
-        let mut targets = Vec::new();
-        if package_dir.is_dir()
-        {
-            targets.push(package_dir);
-        }
-        if config_dir.is_dir()
-        {
-            targets.push(config_dir);
-        }
-        if !targets.is_empty()
-        {
-            super::trash::move_paths_to_trash(game_root, "dev-unlink", &targets)?;
-            package_removed = true;
-        }
-    }
-    if profiles.is_empty() && !package_removed
+        // Forgetting a linked package everywhere is removing that mod: every
+        // profile drops it (each rewritten profile kept in the trash), its
+        // record and config go to the trash, and the title and notes keyed by
+        // its id are forgotten. Its source never lives in the library, so the
+        // developer's folder is not touched.
+        let removal = super::mod_remove::remove_mod(game_root, &id, super::mod_remove::LibraryRetention::Keep)?;
+        return Ok(DevUnlinkReport {
+            id,
+            profiles: removal.profiles,
+            package_removed: true,
+        });
+    };
+    // One profile only: the package and its config stay usable elsewhere.
+    let name = safe_name(name);
+    let mut loaded = load_profile_for_edit(game_root, &name)?;
+    let removed_slots = super::separators::shown_slots(&loaded.mods, |entry| entry.id == id);
+    if removed_slots.is_empty()
     {
         return Err(AppError::Usage(format!(
-            "local package `{id}` is not linked{}",
-            profile
-                .map(|name| format!(" to profile `{}`", safe_name(name)))
-                .unwrap_or_default()
+            "local package `{id}` is not linked to profile `{name}`"
         )));
     }
+    loaded.mods.retain(|entry| entry.id != id);
+    write_profile_json(game_root, &loaded)?;
+    super::separators::shift_separators_after_removal(&state, &name, &removed_slots)?;
     return Ok(DevUnlinkReport {
         id,
-        profiles,
-        package_removed,
+        profiles: vec![name],
+        package_removed: false,
     });
 }
