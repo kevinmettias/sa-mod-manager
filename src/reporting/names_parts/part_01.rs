@@ -59,7 +59,10 @@ pub(crate) fn absolute_path(path: std::path::PathBuf) -> std::path::PathBuf
 /// and `data/settings.ini` are the same file.
 pub(crate) fn is_same_game_path(left: &str, right: &str) -> bool
 {
-    return normalize_game_file_path(left).eq_ignore_ascii_case(&normalize_game_file_path(right));
+    // Case folded beyond ASCII, as NTFS folds it: `ДАННЫЕ/x.ini` and
+    // `данные/x.ini` are one file.
+    let left = normalize_game_file_path(left).to_lowercase();
+    return left == normalize_game_file_path(right).to_lowercase();
 }
 
 /// A path to a file in the game folder in one spelling: forward slashes and no

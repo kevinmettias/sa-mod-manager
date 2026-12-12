@@ -66,4 +66,44 @@ mod run_base_tests
         assert_eq!(added.applied, 1, "{:?}", added.unmatched);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn edits_to_one_file_in_two_unicode_cases_share_one_list()
+    {
+        // NTFS folds case beyond ASCII, so `ДАННЫЕ/x.ini` and `данные/x.ini`
+        // are one file. Patch targets were compared ASCII-only: the edits
+        // became two lists, a run patched the file once per list in key order
+        // rather than in the order the edits were added, and clearing one
+        // spelling left the other's edits in place.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-patch-unicode-target-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("данные")).fixture("create data dir");
+        fs::write(root.join("данные").join("x.ini"), "max=100\n").fixture("write target");
+        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create profiles");
+        crate::workspace::write_profile_json(&root, &ProfileJson { name: "p".to_string(), ..Default::default() })
+            .fixture("write profile");
+        for (target, match_text, line) in [("данные/x.ini", "max=100", "max=200"), ("ДАННЫЕ/x.ini", "max=200", "max=300")]
+        {
+            add_profile_patch(AddProfilePatch {
+                game_root: &root,
+                profile_name: "p",
+                target,
+                operation: "replace-line",
+                match_text: Some(match_text),
+                line: Some(line),
+                key: None,
+                value: None,
+                section: None,
+            })
+            .fixture("add patch");
+        }
+
+        let listed = list_profile_patches(&root, "p").fixture("list");
+
+        assert_eq!(listed.keys().collect::<Vec<_>>(), vec!["данные/x.ini"], "one target for one file");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }
