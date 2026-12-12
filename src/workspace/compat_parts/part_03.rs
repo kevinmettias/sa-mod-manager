@@ -432,7 +432,11 @@ fn manual_step_collisions_from(mods: &[(String, &[ManualPayload])]) -> Vec<Manua
             // classified as `uninstall`.
             let removal_step =
                 payload.tool == "uninstall" || is_uninstall_path(&payload.path);
-            if payload.tool == "game saves" || removal_step
+            // An OpenIV package is named by its author (often `Install.oiv`);
+            // where it writes is in its assembly, and those targets are
+            // compared on their own, so a shared package name is no collision.
+            let openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
+            if payload.tool == "game saves" || removal_step || openiv_package
             {
                 continue;
             }

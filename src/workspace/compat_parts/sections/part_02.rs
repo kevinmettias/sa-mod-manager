@@ -1,6 +1,27 @@
 
 
     #[test]
+    fn two_openiv_packages_with_one_file_name_do_not_collide()
+    {
+        // Unrelated mods often name their OpenIV package `Install.oiv`. The
+        // name says nothing about where it writes (its assembly does, and
+        // those targets are compared on their own), so two of them were a
+        // false "apply one" warning.
+        let installer = |path: &str| ManualPayload {
+            path: path.to_string(),
+            tool: "OpenIV".to_string(),
+            reason: String::new(),
+            readme_evidence: None,
+            choice_group: None,
+        };
+        let first = vec![installer("Install.oiv")];
+        let second = vec![installer("install.OIV")];
+        let mods = vec![("a".to_string(), first.as_slice()), ("b".to_string(), second.as_slice())];
+
+        assert!(manual_step_collisions_from(&mods).is_empty());
+    }
+
+    #[test]
     fn shared_external_tool_paths_are_reported_as_collisions()
     {
         let payload = |path: &str| ManualPayload {
