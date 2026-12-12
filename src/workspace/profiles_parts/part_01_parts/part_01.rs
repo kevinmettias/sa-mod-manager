@@ -354,11 +354,12 @@ pub(crate) fn set_profile_skip_file(
     // A run matches skip patterns without regard to case or separator, so
     // one spelled differently is the same pattern: un-skipping removes every
     // spelling of it, or the file stays skipped.
+    let normalized_file = file.replace('\\', "/");
     let same_pattern = |value: &serde_json::Value| {
         return value.as_str().is_some_and(|value| {
             return value
                 .replace('\\', "/")
-                .eq_ignore_ascii_case(&file.replace('\\', "/"));
+                .eq_ignore_ascii_case(&normalized_file);
         });
     };
     if skip

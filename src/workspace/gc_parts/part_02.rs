@@ -27,6 +27,28 @@ fn remove_path(path: &Path) -> Result<(), AppError>
     return fs::remove_file(path).with_context(|| format!("remove {}", path.display()));
 }
 
+/// The disk a backup set takes, counting each file's size shared out across
+/// its hard links. Identical originals are hardlinked through the backup
+/// store, so two runs' backups of one file take its size once: counting
+/// every link at full size made the size cap remove backups to free space
+/// they share with others and never free. The shares of all of a file's
+/// links add up to its size, so the backups' total stays the real total.
+fn backup_storage_share(path: &Path) -> u64
+{
+    return collect_files_recursive(path)
+        .map(|files| {
+            files
+                .iter()
+                .filter_map(|file| {
+                    let size = fs::metadata(file).ok()?.len();
+                    let links = super::cow::link_count(file).unwrap_or(1).max(1);
+                    return Some(size / links);
+                })
+                .sum()
+        })
+        .unwrap_or(0);
+}
+
 fn collect_stale_staging_files(
     directory: &Path,
     skip: &[PathBuf],
@@ -78,28 +100,6 @@ fn is_older_than(path: &Path, age: Duration) -> bool
         return false;
     };
     return elapsed >= age;
-}
-
-/// The disk a backup set takes, counting each file's size shared out across
-/// its hard links. Identical originals are hardlinked through the backup
-/// store, so two runs' backups of one file take its size once: counting
-/// every link at full size made the size cap remove backups to free space
-/// they share with others and never free. The shares of all of a file's
-/// links add up to its size, so the backups' total stays the real total.
-fn backup_storage_share(path: &Path) -> u64
-{
-    return collect_files_recursive(path)
-        .map(|files| {
-            files
-                .iter()
-                .filter_map(|file| {
-                    let size = fs::metadata(file).ok()?.len();
-                    let links = super::cow::link_count(file).unwrap_or(1).max(1);
-                    return Some(size / links);
-                })
-                .sum()
-        })
-        .unwrap_or(0);
 }
 
 fn path_size(path: &Path) -> u64

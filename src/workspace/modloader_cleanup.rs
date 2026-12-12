@@ -181,25 +181,6 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    fn prune_fixture(name: &str, profiles: &[&str], ini_text: &str) -> PathBuf
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-modloader-prune-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        let ini = root.join("modloader").join("modloader.ini");
-        fs::create_dir_all(ini.parent().fixture("parent")).fixture("create fixture");
-        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
-        for profile in profiles
-        {
-            fs::write(state_directory(&root).join("profiles").join(format!("{profile}.json")), "{}")
-                .fixture("write fixture");
-        }
-        fs::write(&ini, ini_text).fixture("write fixture");
-        return root;
-    }
-
     #[test]
     fn pruning_a_stale_section_keeps_every_section_after_it()
     {
@@ -241,5 +222,24 @@ mod tests
         assert!(result.rendered.is_none(), "nothing is pruned: {:?}", result.removed_profiles);
         assert!(result.removed_profiles.is_empty());
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    fn prune_fixture(name: &str, profiles: &[&str], ini_text: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modloader-prune-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let ini = root.join("modloader").join("modloader.ini");
+        fs::create_dir_all(ini.parent().fixture("parent")).fixture("create fixture");
+        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
+        for profile in profiles
+        {
+            fs::write(state_directory(&root).join("profiles").join(format!("{profile}.json")), "{}")
+                .fixture("write fixture");
+        }
+        fs::write(&ini, ini_text).fixture("write fixture");
+        return root;
     }
 }

@@ -332,7 +332,10 @@ mod tests
         for id in ["pedfuncs", "earshot"]
         {
             let builtin = builtins.iter().find(|item| item.id == id).expect("a built-in entry");
-            let merged = catalog.iter().find(|item| item.id == id).expect("listed");
+            let merged = catalog
+                .iter()
+                .find(|item| item.id == id)
+                .fixture("the catalog lists every built-in dependency");
             assert_eq!(merged.files, builtin.files, "{id} keeps its detection files");
             assert_eq!(merged.folders, builtin.folders, "{id} keeps its detection folders");
             assert_eq!(merged.optional, builtin.optional, "{id} keeps whether it is optional");

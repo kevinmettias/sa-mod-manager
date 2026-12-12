@@ -2,42 +2,6 @@
 /// What an export writes into its output folder.
 const EXPORT_ENTRIES: [&str; 4] = ["files", "assembly.xml", "plan.json", "README.txt"];
 
-/// An export replaces its output folder, so the folder must be new, empty or
-/// a previous export: anything else there (the game folder, a Desktop, a
-/// folder holding the mod's own source) is refused before anything is
-/// deleted.
-fn ensure_replaceable_export_folder(output: &Path, source_dir: &Path) -> Result<(), AppError>
-{
-    if !output.exists()
-    {
-        return Ok(());
-    }
-    if !output.is_dir()
-    {
-        return Err(AppError::Usage(format!("{} is a file, not an export folder", output.display())));
-    }
-    if let (Ok(output), Ok(source)) = (output.canonicalize(), source_dir.canonicalize())
-        && source.starts_with(&output)
-    {
-        return Err(AppError::Usage(format!(
-            "{} holds the source being exported; choose another output folder",
-            output.display()
-        )));
-    }
-    for entry in fs::read_dir(output)?
-    {
-        let name = entry?.file_name().to_string_lossy().to_string();
-        if !EXPORT_ENTRIES.iter().any(|export_entry| export_entry.eq_ignore_ascii_case(&name))
-        {
-            return Err(AppError::Usage(format!(
-                "{} holds `{name}`, which an export did not write; choose an empty or new output folder",
-                output.display()
-            )));
-        }
-    }
-    return Ok(());
-}
-
 pub(crate) fn build_oiv_package(
     request: OivBuildRequest<'_>,
 ) -> Result<PathBuf, AppError>
@@ -135,6 +99,42 @@ fn normalize_relative_destination(value: &str) -> Result<String, AppError>
         .collect::<Vec<_>>()
         .join("/");
     return Ok(if text.is_empty() { String::new() } else { format!("{text}/") });
+}
+
+/// An export replaces its output folder, so the folder must be new, empty or
+/// a previous export: anything else there (the game folder, a Desktop, a
+/// folder holding the mod's own source) is refused before anything is
+/// deleted.
+fn ensure_replaceable_export_folder(output: &Path, source_dir: &Path) -> Result<(), AppError>
+{
+    if !output.exists()
+    {
+        return Ok(());
+    }
+    if !output.is_dir()
+    {
+        return Err(AppError::Usage(format!("{} is a file, not an export folder", output.display())));
+    }
+    if let (Ok(output), Ok(source)) = (output.canonicalize(), source_dir.canonicalize())
+        && source.starts_with(&output)
+    {
+        return Err(AppError::Usage(format!(
+            "{} holds the source being exported; choose another output folder",
+            output.display()
+        )));
+    }
+    for entry in fs::read_dir(output)?
+    {
+        let name = entry?.file_name().to_string_lossy().to_string();
+        if !EXPORT_ENTRIES.iter().any(|export_entry| export_entry.eq_ignore_ascii_case(&name))
+        {
+            return Err(AppError::Usage(format!(
+                "{} holds `{name}`, which an export did not write; choose an empty or new output folder",
+                output.display()
+            )));
+        }
+    }
+    return Ok(());
 }
 
 fn oiv_file_is_content(file: &Path, includes: &[String]) -> bool

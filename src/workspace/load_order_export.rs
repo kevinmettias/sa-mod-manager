@@ -132,16 +132,6 @@ mod loot_export_tests
         assert_eq!(rules.plugins[0].after, vec!["alpha".to_string()], "after the earlier one");
     }
 
-    #[test]
-    fn loot_userlist_quotes_names_and_handles_no_rules()
-    {
-        assert_eq!(render_loot_userlist(&[]), "plugins: []\n");
-        let constraints = vec![edge("Bob's Mod: HD", "Other Mod", "creators")];
-        let document = render_loot_userlist(&constraints);
-        assert!(document.contains("  - name: 'Other Mod'"));
-        assert!(document.contains("      - 'Bob''s Mod: HD'"));
-    }
-
     fn edge(before: &str, after: &str, source: &str) -> ConstraintReport
     {
         return ConstraintReport {
@@ -153,5 +143,15 @@ mod loot_export_tests
             evidence: String::new(),
             status: "applied".to_string(),
         };
+    }
+
+    #[test]
+    fn loot_userlist_quotes_names_and_handles_no_rules()
+    {
+        assert_eq!(render_loot_userlist(&[]), "plugins: []\n");
+        let constraints = vec![edge("Bob's Mod: HD", "Other Mod", "creators")];
+        let document = render_loot_userlist(&constraints);
+        assert!(document.contains("  - name: 'Other Mod'"));
+        assert!(document.contains("      - 'Bob''s Mod: HD'"));
     }
 }

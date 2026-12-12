@@ -66,24 +66,13 @@ fn apply_manifest(
     return Ok(restored);
 }
 
-fn apply_file(target: StateBackupTarget<'_>, file: &StateBackupFile) -> Result<(), AppError>
-{
-    let object = object_store(target).object_path(&file.sha256);
-    let destination = destination_for(target, file)?;
-    if let Some(parent) = destination.parent()
-    {
-        fs::create_dir_all(parent)?;
-    }
-    copy_file_atomic(&object, &destination)?;
-    return Ok(());
-}
-
 /// Put the state back to a snapshot after a failed restore: every file it
 /// holds is written back (one that fails does not stop the rest), and the
 /// files it does not hold, which the failed restore wrote, are removed.
 fn return_to_snapshot(target: StateBackupTarget<'_>, id: &str)
 {
-    let manifest = match read_manifest(&snapshot_directory(target, id))
+    let snapshot = snapshot_directory(target, id);
+    let manifest = match read_manifest(&snapshot)
     {
         Ok(manifest) => manifest,
         Err(err) =>
@@ -103,65 +92,6 @@ fn return_to_snapshot(target: StateBackupTarget<'_>, id: &str)
     {
         log_warn!("could not remove files the failed restore wrote: {err}");
     }
-}
-
-fn destination_for(
-    target: StateBackupTarget<'_>,
-    file: &StateBackupFile,
-) -> Result<PathBuf, AppError>
-{
-    return match target
-    {
-        StateBackupTarget::Game(game_root) => game_snapshot_destination(game_root, file),
-        StateBackupTarget::Global =>
-        {
-            if file.scope != "global"
-            {
-                return Err(AppError::Usage(format!(
-                    "state backup entry {} has scope {} in a global snapshot",
-                    file.path, file.scope
-                )));
-            }
-            let Some((_, path)) = global_paths()
-                .into_iter()
-                .find(|(name, _)| name == &file.path)
-            else {
-                return Err(AppError::Usage(format!(
-                    "unknown global state file in backup: {}",
-                    file.path
-                )));
-            };
-            return Ok(path);
-        }
-    };
-}
-
-/// Resolve a backup entry inside a game snapshot, refusing escapes.
-fn game_snapshot_destination(
-    game_root: &Path,
-    file: &StateBackupFile,
-) -> Result<PathBuf, AppError>
-{
-    if file.scope != "game"
-    {
-        return Err(AppError::Usage(format!(
-            "state backup entry {} has scope {} in a game snapshot",
-            file.path, file.scope
-        )));
-    }
-    let relative = Path::new(&file.path);
-    if relative.is_absolute()
-        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        || relative
-            .components()
-            .any(|component| matches!(component, std::path::Component::ParentDir))
-    {
-        return Err(AppError::Usage(format!(
-            "state backup path escapes the game root: {}",
-            file.path
-        )));
-    }
-    return Ok(game_root.join(relative));
 }
 
 fn remove_extras(
@@ -431,6 +361,77 @@ fn ensure_restore_allowed(game_root: &Path) -> Result<(), AppError>
         }
     }
     return Ok(());
+}
+
+fn apply_file(target: StateBackupTarget<'_>, file: &StateBackupFile) -> Result<(), AppError>
+{
+    let object = object_store(target).object_path(&file.sha256);
+    let destination = destination_for(target, file)?;
+    if let Some(parent) = destination.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    copy_file_atomic(&object, &destination)?;
+    return Ok(());
+}
+
+fn destination_for(
+    target: StateBackupTarget<'_>,
+    file: &StateBackupFile,
+) -> Result<PathBuf, AppError>
+{
+    return match target
+    {
+        StateBackupTarget::Game(game_root) => game_snapshot_destination(game_root, file),
+        StateBackupTarget::Global =>
+        {
+            if file.scope != "global"
+            {
+                return Err(AppError::Usage(format!(
+                    "state backup entry {} has scope {} in a global snapshot",
+                    file.path, file.scope
+                )));
+            }
+            let Some((_, path)) = global_paths()
+                .into_iter()
+                .find(|(name, _)| name == &file.path)
+            else {
+                return Err(AppError::Usage(format!(
+                    "unknown global state file in backup: {}",
+                    file.path
+                )));
+            };
+            return Ok(path);
+        }
+    };
+}
+
+/// Resolve a backup entry inside a game snapshot, refusing escapes.
+fn game_snapshot_destination(
+    game_root: &Path,
+    file: &StateBackupFile,
+) -> Result<PathBuf, AppError>
+{
+    if file.scope != "game"
+    {
+        return Err(AppError::Usage(format!(
+            "state backup entry {} has scope {} in a game snapshot",
+            file.path, file.scope
+        )));
+    }
+    let relative = Path::new(&file.path);
+    if relative.is_absolute()
+        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
+        || relative
+            .components()
+            .any(|component| matches!(component, std::path::Component::ParentDir))
+    {
+        return Err(AppError::Usage(format!(
+            "state backup path escapes the game root: {}",
+            file.path
+        )));
+    }
+    return Ok(game_root.join(relative));
 }
 
 fn global_paths() -> Vec<(String, PathBuf)>

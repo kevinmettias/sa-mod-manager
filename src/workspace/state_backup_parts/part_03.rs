@@ -342,7 +342,8 @@ mod tests
         let root = fixture("reuse-damaged");
         let target = StateBackupTarget::Game(&root);
         let first = create_state_backup(target, "test", "manual").fixture("create");
-        let manifest = read_manifest(&snapshot_directory(target, &first.id)).fixture("read");
+        let snapshot = snapshot_directory(target, &first.id);
+        let manifest = read_manifest(&snapshot).fixture("read");
         let object = object_store(target).object_path(&manifest.files[0].sha256);
         fs::write(&object, b"damaged").fixture("damage object");
 

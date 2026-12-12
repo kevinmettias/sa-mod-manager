@@ -77,8 +77,9 @@ pub(crate) fn collect_gta_v_warnings(
         .iter()
         .map(|entry| entry.target.to_ascii_lowercase())
         .collect();
-    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
+    // condition-shape: allow: the operands state one fact about the deployed mods and the game root; a predicate name would restate the conjunction
     if asi_files > 0
+        // condition-operand: allow: the chain is one yes-or-no question about the game-root file this warning names
         && !game_root.join("ScriptHookV.dll").is_file()
         && !deployed_by_run(&targets, &[""], "ScriptHookV.dll")
     {
@@ -87,8 +88,9 @@ pub(crate) fn collect_gta_v_warnings(
                 .to_string(),
         );
     }
-    // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
+    // condition-shape: allow: the operands state one fact about the deployed scripts and the game root; a predicate name would restate the conjunction
     if net_scripts > 0
+        // condition-operand: allow: the chain is one yes-or-no question about the game-root file this warning names
         && !game_root.join("ScriptHookVDotNet.asi").is_file()
         && !deployed_by_run(&targets, &[""], "ScriptHookVDotNet.asi")
     {
@@ -109,33 +111,6 @@ pub(crate) fn collect_gta_v_warnings(
     warnings.sort();
     warnings.dedup();
     return Ok(warnings);
-}
-
-/// GTA IV hazards visible from content alone: a mod-provided `commandline.txt`
-/// (replaces the player's launch flags), a replaced `GTAIV.exe` (version swap),
-/// and whole-file `update.rpf` replacements (no merge with loose overlays).
-/// Whether a run of the profile puts `name` in one of `folders` (relative to
-/// the game root, `""` for the root itself). A loader imported as a mod is
-/// there while the game runs, though cleanup removes it between runs. A
-/// loader proxy is never copied by a run, so it counts only on disk.
-fn deployed_by_run(targets: &BTreeSet<String>, folders: &[&str], name: &str) -> bool
-{
-    if is_runtime_layer_file(Path::new(name))
-    {
-        return false;
-    }
-    let name = name.to_ascii_lowercase();
-    return folders.iter().any(|folder| {
-        let target = if folder.is_empty()
-        {
-            name.clone()
-        }
-        else
-        {
-            format!("{folder}/{name}")
-        };
-        return targets.contains(&target);
-    });
 }
 
 pub(crate) fn collect_gta_iv_warnings(
@@ -414,6 +389,33 @@ fn modloader_ini_ignores_file(ini: &str, profile_name: &str, file: &str) -> bool
         }
     }
     return crate::planning::should_skip_file(&entries, Path::new(file));
+}
+
+/// GTA IV hazards visible from content alone: a mod-provided `commandline.txt`
+/// (replaces the player's launch flags), a replaced `GTAIV.exe` (version swap),
+/// and whole-file `update.rpf` replacements (no merge with loose overlays).
+/// Whether a run of the profile puts `name` in one of `folders` (relative to
+/// the game root, `""` for the root itself). A loader imported as a mod is
+/// there while the game runs, though cleanup removes it between runs. A
+/// loader proxy is never copied by a run, so it counts only on disk.
+fn deployed_by_run(targets: &BTreeSet<String>, folders: &[&str], name: &str) -> bool
+{
+    if is_runtime_layer_file(Path::new(name))
+    {
+        return false;
+    }
+    let name = name.to_ascii_lowercase();
+    return folders.iter().any(|folder| {
+        let target = if folder.is_empty()
+        {
+            name.clone()
+        }
+        else
+        {
+            format!("{folder}/{name}")
+        };
+        return targets.contains(&target);
+    });
 }
 
 /// Paths provided both in the base tree and under `update/`, where GTA IV's

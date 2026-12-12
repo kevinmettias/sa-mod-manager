@@ -35,6 +35,8 @@
     #[test]
     fn a_manual_edit_journal_is_not_reported_as_a_run_pending_cleanup()
     {
+        const FINISHED_UNIX: u64 = 2;
+        const MANUAL_JOURNAL_AGE_SECS: u64 = 60;
         // Doctor's own fixes (a ModLoader prune, a priority apply) are
         // journaled edits. The newest journal of any kind was taken as the
         // last run: having no launch outcome, it was reported as a run to
@@ -62,7 +64,7 @@
                 duration_ms: None,
                 launch_args: Vec::new(),
                 started_unix: 1,
-                finished_unix: 2,
+                finished_unix: FINISHED_UNIX,
             },
         )
         .expect("record the failed run");
@@ -72,7 +74,7 @@
         fs::OpenOptions::new()
             .write(true)
             .open(&manual)
-            .and_then(|file| file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60)))
+            .and_then(|file| file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(MANUAL_JOURNAL_AGE_SECS)))
             .expect("the manual edit is the newest journal");
 
         let mut findings = Vec::new();

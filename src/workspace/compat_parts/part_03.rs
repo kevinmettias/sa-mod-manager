@@ -436,6 +436,7 @@ fn manual_step_collisions_from(mods: &[(String, &[ManualPayload])]) -> Vec<Manua
             // where it writes is in its assembly, and those targets are
             // compared on their own, so a shared package name is no collision.
             let openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
+            // condition-shape: allow: the three operands enumerate the payload kinds this check has no target for; the enumeration is the definition
             if payload.tool == "game saves" || removal_step || openiv_package
             {
                 continue;

@@ -51,41 +51,6 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// A profile `p` with one mod `m` whose roots copy each `(folder, file)`
-    /// from its library source to the given game target.
-    fn loader_profile(name: &str, files: &[(&str, &str, &str)]) -> PathBuf
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-loader-{name}-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        let state = state_directory(&root);
-        let source_root = state.join("library").join("m").join("source");
-        let mut roots = Vec::new();
-        for (folder, file, target) in files
-        {
-            fs::create_dir_all(source_root.join(folder)).fixture("create fixture");
-            fs::write(source_root.join(folder).join(file), b"x").fixture("write fixture");
-            roots.push(serde_json::json!({"source": folder, "target": target, "kind": "direct", "enabled": true, "optional": false}));
-        }
-        roots.dedup();
-        let config_path = state.join("mods").join("m").join("mod.json");
-        fs::create_dir_all(config_path.parent().fixture("config dir")).fixture("create fixture");
-        fs::write(
-            &config_path,
-            serde_json::json!({"version": 1, "id": "m", "package": "x", "source_root": source_root, "enabled": true, "install_roots": roots}).to_string(),
-        )
-        .fixture("write fixture");
-        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
-        fs::write(
-            state.join("profiles").join("p.json"),
-            serde_json::json!({"version": 1, "name": "p", "mods": [{"id": "m", "enabled": true, "load_order": 100, "config": config_path}]}).to_string(),
-        )
-        .fixture("write fixture");
-        return root;
-    }
-
     #[test]
     fn a_script_loader_the_profile_deploys_is_not_reported_missing()
     {
@@ -114,4 +79,40 @@
             "{warnings:?}"
         );
         fs::remove_dir_all(&gta_iv).fixture("remove fixture");
+    }
+
+    /// A profile `p` with one mod `m` whose roots copy each `(folder, file)`
+    /// from its library source to the given game target.
+    fn loader_profile(name: &str, files: &[(&str, &str, &str)]) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-loader-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source_root = state.join("library").join("m").join("source");
+        let mut roots = Vec::new();
+        for (folder, file, target) in files
+        {
+            fs::create_dir_all(source_root.join(folder)).fixture("create fixture");
+            fs::write(source_root.join(folder).join(file), b"x").fixture("write fixture");
+            roots.push(serde_json::json!({"source": folder, "target": target, "kind": "direct", "enabled": true, "optional": false}));
+        }
+        roots.dedup();
+        const SAMPLE_LOAD_ORDER: i32 = 100;
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config_path.parent().fixture("config dir")).fixture("create fixture");
+        fs::write(
+            &config_path,
+            serde_json::json!({"version": 1, "id": "m", "package": "x", "source_root": source_root, "enabled": true, "install_roots": roots}).to_string(),
+        )
+        .fixture("write fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({"version": 1, "name": "p", "mods": [{"id": "m", "enabled": true, "load_order": SAMPLE_LOAD_ORDER, "config": config_path}]}).to_string(),
+        )
+        .fixture("write fixture");
+        return root;
     }

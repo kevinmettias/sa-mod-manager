@@ -74,7 +74,8 @@ mod oiv_inspect_tests
         let assembly = parse_oiv_assembly(
             r#"<archive path="update\update.rpf"><archive path="x64\data\lang\americanrel.rpf"><add source="g">global.gxt2</add></archive><add source="h">common\data\handling.meta</add></archive>"#,
         );
-        assert_eq!(assembly.targets.len(), 2);
+        const NESTED_ARCHIVE_TARGETS: usize = 2;
+        assert_eq!(assembly.targets.len(), NESTED_ARCHIVE_TARGETS);
         assert_eq!(
             oiv_target_label(&assembly.targets[0].archive, &assembly.targets[0].destination),
             "update/update.rpf/x64/data/lang/americanrel.rpf::global.gxt2"

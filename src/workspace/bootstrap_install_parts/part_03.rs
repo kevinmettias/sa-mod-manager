@@ -149,7 +149,8 @@ mod tests
 
         let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
 
-        assert_eq!(install.skipped.len(), 4, "{:?}", install.skipped);
+        const EXPECTED_SKIPPED_GAME_FILES: usize = 4;
+        assert_eq!(install.skipped.len(), EXPECTED_SKIPPED_GAME_FILES, "{:?}", install.skipped);
         for name in ["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"]
         {
             assert_eq!(fs::read(root.join(name)).fixture("read"), b"game", "{name} is untouched");
