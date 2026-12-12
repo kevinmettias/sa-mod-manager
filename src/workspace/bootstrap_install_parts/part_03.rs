@@ -473,6 +473,26 @@ mod tests
         remove_fixture_tree(&root);
     }
 
+    #[test]
+    fn a_bootstrap_install_never_writes_the_managers_own_state()
+    {
+        // A bootstrap root at the game root installs every file under it. A
+        // package zipped from a whole game folder carries `.sa-mod-manager`,
+        // and the install wrote it over the manager's own records.
+        let BootstrapFixture { root, source } = fixture("manager-state");
+        fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
+        fs::create_dir_all(source.join(".sa-mod-manager")).fixture("create fixture");
+        fs::write(source.join(".sa-mod-manager").join("active-profile"), b"evil\n").fixture("a stray state file");
+        let marker = state_directory(&root).join("active-profile");
+        fs::write(&marker, b"default\n").fixture("select the profile");
+
+        install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
+
+        assert_eq!(fs::read(root.join("loader.asi")).fixture("read the loader"), b"loader");
+        assert_eq!(fs::read(&marker).fixture("read the marker"), b"default\n", "the manager's state is untouched");
+        remove_fixture_tree(&root);
+    }
+
     fn fixture(name: &str) -> BootstrapFixture
     {
         let root = env::temp_dir().join(format!(

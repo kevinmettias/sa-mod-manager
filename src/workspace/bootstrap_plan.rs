@@ -103,12 +103,16 @@ pub(crate) fn plan_bootstrap_files(
                 game_root,
                 runtime_file,
             });
+            // Nothing is installed into the manager's own state folder, which a
+            // package zipped from a whole game folder carries.
+            let installable = !is_game_executable(file)
+                && !crate::reporting::is_in_state_directory(&planned_file.path, game_root);
             planned.push(PlannedBootstrapFile {
                 mod_id: mod_id.to_string(),
                 source: file.clone(),
                 destination: planned_file.path,
                 reason: planned_file.reason,
-                installable: !is_game_executable(file),
+                installable,
             });
         }
     }
