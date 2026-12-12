@@ -48,6 +48,15 @@ pub(crate) fn rollback_journal_with_options(
     if journal_already_rolled_back(&content)
     {
         log_info!("already rolled back, nothing to restore: {}", journal_path.display());
+        // The rollback that marked it records itself in the deploy history
+        // only afterwards, and a failure there is only warned about. Until it
+        // is recorded the history holds the run as applied, and installs,
+        // adopt, baselines and state restores refuse, pointing here.
+        if super::deploy_history::recorded_as_applied(game_root, journal_path)
+            && let Err(err) = crate::planning::record_deploy_event(game_root, "rolled-back", "", journal_path)
+        {
+            log_warn!("could not record deploy history: {err}");
+        }
         return Ok(());
     }
     let rollback = parse_rollback_journal(&content)?;

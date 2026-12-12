@@ -182,6 +182,19 @@ pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
         .collect();
 }
 
+/// Whether the history's last word on `journal`'s run is that it was prepared:
+/// it holds the run as still applied, whatever the journal itself says.
+pub(crate) fn recorded_as_applied(game_root: &Path, journal: &Path) -> bool
+{
+    let identity = journal_identity(journal);
+    let txid = transaction_id(&identity);
+    return read_deploy_history(game_root)
+        .iter()
+        .rev()
+        .find(|event| transaction_id(&event.journal) == txid)
+        .is_some_and(|event| event.kind == "prepared");
+}
+
 /// Runs still applied that were prepared after `journal`'s run, oldest first.
 /// One stacked on it may have replaced its files, so it is cleaned up first.
 pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String>
