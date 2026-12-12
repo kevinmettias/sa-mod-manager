@@ -10,6 +10,8 @@ pub(crate) fn apply_adopt(
     merge: ProfileMerge,
 ) -> Result<AdoptApply, AppError>
 {
+    // A run's files in the game folder are not the user's installed mods.
+    super::baseline::ensure_no_mods_in_place(game_root, "adopting the game folder's mods")?;
     let activate = activate.is_active();
     let merge = merge.merges();
     let report = collect_adopt_report(game_root)?;

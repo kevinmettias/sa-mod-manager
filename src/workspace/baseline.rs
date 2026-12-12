@@ -46,7 +46,7 @@ impl BaselineDiff
 pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppError>
 {
     ensure_state(game_root)?;
-    ensure_no_mods_in_place(game_root)?;
+    ensure_no_mods_in_place(game_root, "taking a baseline")?;
     before_game_state_write(game_root, "baseline", StateWriteKind::Destructive)?;
     let mut files = Vec::new();
     for path in baseline_paths(game_root)?
@@ -88,23 +88,24 @@ pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppE
     return Ok((path, document.files.len()));
 }
 
-/// A baseline records what is on disk as vanilla. A run not cleaned up yet, or
-/// an install interrupted half way, has mod files there, so recording them
-/// would make the modded files the reference a clean diff is judged by.
-fn ensure_no_mods_in_place(game_root: &Path) -> Result<(), AppError>
+/// Refuse `action` while a run not cleaned up yet, or an install interrupted
+/// half way, has its files in the game folder. A baseline would record them as
+/// vanilla, the reference a clean diff is judged by; adopt would register them
+/// as the user's own installed mods, which the run's cleanup then deletes.
+pub(crate) fn ensure_no_mods_in_place(game_root: &Path, action: &str) -> Result<(), AppError>
 {
     let applied = super::gc::applied_runs(game_root);
     if !applied.is_empty()
     {
         return Err(AppError::Usage(format!(
-            "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before taking a baseline",
+            "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before {action}",
             applied.join(", ")
         )));
     }
     if let Some(interrupted) = crate::planning::interrupted_install(game_root)?
     {
         return Err(AppError::Usage(format!(
-            "a permanent install ({}) was interrupted; run `recover` before taking a baseline",
+            "a permanent install ({}) was interrupted; run `recover` before {action}",
             interrupted.txid
         )));
     }
