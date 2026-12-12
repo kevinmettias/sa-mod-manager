@@ -222,9 +222,34 @@ fn discover_saints_row(root: &Path) -> Option<GameInstall>
 /// from.
 pub(crate) fn install_root_for(path: &Path) -> PathBuf
 {
-    return discover_install_at(path)
+    let path = without_stray_quote(path);
+    return discover_install_at(&path)
         .map(|install| PathBuf::from(install.root))
-        .unwrap_or_else(|| path.to_path_buf());
+        .unwrap_or(path);
+}
+
+/// A folder typed on the Windows command line as `"F:\Games\GTA SA\"` arrives as
+/// `F:\Games\GTA SA"`: the backslash before the closing quote escapes it, and
+/// the still-open quote takes every later argument into the same one. No
+/// Windows path holds a `"`, so the folder is the text before it; what was
+/// swallowed after it is lost, and said so.
+fn without_stray_quote(path: &Path) -> PathBuf
+{
+    let Some(text) = path.to_str() else {
+        return path.to_path_buf();
+    };
+    let Some((folder, rest)) = text.split_once('"') else {
+        return path.to_path_buf();
+    };
+    let rest = rest.trim_matches(|character: char| character.is_whitespace() || character == '"');
+    if !rest.is_empty()
+    {
+        log_warn!(
+            "the folder `{folder}` ended in a backslash before its closing quote, which escapes it; \
+             `{rest}` was read as part of it and ignored: drop the trailing backslash"
+        );
+    }
+    return PathBuf::from(folder.trim_end());
 }
 
 /// Whether a compatibility-catalog rule scoped to `scope` (an adapter id, or

@@ -83,6 +83,24 @@ mod tests
     }
 
     #[test]
+    fn a_game_folder_typed_with_a_trailing_backslash_inside_quotes_is_found()
+    {
+        // `--game "F:\Games\GTA San Andreas\"` reaches the program as
+        // `F:\Games\GTA San Andreas"`: on Windows the backslash before the
+        // closing quote escapes it. The folder was then not an install, and
+        // with arguments after it the open quote swallowed them as well.
+        let root = temp_root("quoted_game_root");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let typed = root.display().to_string();
+        for argument in [format!("{typed}\""), format!("{typed}\" --profile racing")]
+        {
+            assert_eq!(install_root_for(Path::new(&argument)), root, "{argument}");
+        }
+        assert_eq!(install_root_for(&root), root, "a plain folder is unchanged");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn detects_sa_iv_ce_and_saints_row_fixtures()
     {
         let root = temp_root("detect");
