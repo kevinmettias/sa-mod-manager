@@ -79,7 +79,10 @@
         assert!(!game_root.join("CLEO").join("pack.cs").exists(), "and it is cleaned up");
         crate::workspace::end_save_session(&game_root, None, crate::workspace::LiveSaves::Restore)
             .fixture("end the session");
-        remove_directory_if_exists(&root).fixture("remove fixture");
+        // The stand-in game is a copied executable: Windows (or a scanner)
+        // can hold it a moment after its process exits, so a single removal
+        // failed the test now and then with "Access is denied".
+        crate::test_support::remove_fixture_tree(&root);
     }
 
     #[test]
