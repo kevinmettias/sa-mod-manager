@@ -79,15 +79,7 @@ pub(crate) fn set_profile_folder_priority(
 {
     let state = state_directory(game_root);
     let mut overrides = read_modloader_overrides(&state, profile_name);
-    match priority
-    {
-        Some(priority) => {
-            overrides.insert(folder.to_string(), priority);
-        }
-        None => {
-            overrides.retain(|existing, _| !existing.eq_ignore_ascii_case(folder));
-        }
-    }
+    super::modloader_priority::set_folder_priority(&mut overrides, folder, priority);
     return write_modloader_overrides(&state, profile_name, &overrides);
 }
 

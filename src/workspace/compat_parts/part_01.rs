@@ -279,8 +279,8 @@ pub(crate) fn apply_compat_fixes(
             };
             let state = state_directory(game_root);
             let mut overrides = read_modloader_overrides(&state, profile_name);
-            overrides.insert(above.to_string(), MAX_MODLOADER_PRIORITY);
-            overrides.insert(below.to_string(), 1);
+            super::modloader_priority::set_folder_priority(&mut overrides, above, Some(MAX_MODLOADER_PRIORITY));
+            super::modloader_priority::set_folder_priority(&mut overrides, below, Some(1));
             write_modloader_overrides(&state, profile_name, &overrides)?;
             fixed.push(format!(
                 "priority {above} above {below} ({})",

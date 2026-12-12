@@ -32,6 +32,24 @@ pub(crate) fn read_modloader_overrides(state_root: &Path, profile: &str) -> BTre
         .unwrap_or_default();
 }
 
+/// Record `folder`'s priority in an override map, replacing the value the
+/// map holds for that folder under any spelling: ModLoader matches folder
+/// names without case, so two spellings would be two rules for one folder,
+/// and the rendered modloader.ini would keep whichever sorts last rather than
+/// the newest. `None` clears the folder's priority.
+pub(crate) fn set_folder_priority(
+    overrides: &mut BTreeMap<String, i32>,
+    folder: &str,
+    priority: Option<i32>,
+)
+{
+    overrides.retain(|existing, _| !existing.eq_ignore_ascii_case(folder));
+    if let Some(priority) = priority
+    {
+        overrides.insert(folder.to_string(), priority);
+    }
+}
+
 pub(crate) fn write_modloader_overrides(
     state_root: &Path,
     profile: &str,

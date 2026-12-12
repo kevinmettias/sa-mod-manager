@@ -45,8 +45,9 @@ impl SanAndreasModUi
             .map(|folder| {
                 let priority = self
                     .modloader_overrides
-                    .get(folder)
-                    .copied()
+                    .iter()
+                    .find(|(existing, _)| existing.eq_ignore_ascii_case(folder))
+                    .map(|(_, priority)| *priority)
                     .or_else(|| priorities.map(|table| table.for_folder(folder)))
                     .unwrap_or(MODLOADER_DEFAULT_PRIORITY);
                 (folder.clone(), priority)
