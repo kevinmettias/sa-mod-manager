@@ -101,6 +101,19 @@ mod tests
     }
 
     #[test]
+    fn a_relative_game_folder_is_resolved_against_the_working_folder_once()
+    {
+        // `--game .` was kept relative, so every path the manager recorded from
+        // it named other files once read from another working folder.
+        let here = env::current_dir().expect("the working folder");
+        assert_eq!(install_root_for(Path::new(".")), here);
+        let typed = Path::new("relative-game-folder");
+        let resolved = install_root_for(typed);
+        assert!(resolved.is_absolute(), "{}", resolved.display());
+        assert_eq!(resolved, here.join(typed));
+    }
+
+    #[test]
     fn detects_sa_iv_ce_and_saints_row_fixtures()
     {
         let root = temp_root("detect");

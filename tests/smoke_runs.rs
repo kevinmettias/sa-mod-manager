@@ -1392,3 +1392,43 @@ fn a_launched_run_that_was_cleaned_up_is_not_recorded_as_still_deployed()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_run_prepared_with_a_relative_game_folder_cleans_up_from_anywhere()
+{
+    // `--game .` typed in the game folder reached the journal as typed, so the
+    // run recorded `.\modloader\...` destinations. Cleaning it up from any
+    // other folder (the UI, a shortcut, another terminal) read them against
+    // that folder and refused ("destination escapes game root"), leaving the
+    // mod in the game.
+    let root = temp_root("relative-game");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", "."]);
+    let source = root.join("sources").join("relative");
+    make_payload(&source, "relative.txt");
+    write_mod_config(&root, "relative", &source, "modloader/Relative", "modloader");
+    let config = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("relative")
+        .join("mod.json");
+    write_profile(&root, "relative", "relative", &config);
+
+    run(&root, &["prepare-run", "relative", "--game", "."]);
+    let deployed = root.join("modloader").join("Relative").join("relative.txt");
+    assert!(deployed.is_file(), "the run deployed the mod");
+    let journal = latest_journal(&root);
+    let elsewhere = root.parent().expect("the fixture sits in a folder");
+    run(
+        elsewhere,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
+
+    assert!(!deployed.exists(), "the run is cleaned up from another folder");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
