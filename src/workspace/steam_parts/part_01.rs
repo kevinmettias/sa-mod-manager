@@ -453,10 +453,27 @@ fn common_folder_of(common: &Path, root: &Path) -> Option<String>
     for entry in entries.flatten()
     {
         let path = entry.path();
-        if path.is_dir() && root.starts_with(&path)
+        // Windows folders match whatever their case, and the root arrives
+        // spelled however it was typed (Steam's registry spells it lowercase).
+        if path.is_dir() && starts_with_ignoring_case(root, &path)
         {
             return path.file_name()?.to_str().map(str::to_string);
         }
     }
     return None;
+}
+
+/// Whether `path` is `folder` or lies inside it, comparing each folder name
+/// without regard to case.
+fn starts_with_ignoring_case(path: &Path, folder: &Path) -> bool
+{
+    let fold = |path: &Path| -> Vec<String> {
+        return path
+            .components()
+            .map(|component| component.as_os_str().to_string_lossy().to_lowercase())
+            .collect();
+    };
+    let path = fold(path);
+    let folder = fold(folder);
+    return path.len() >= folder.len() && path[..folder.len()] == folder[..];
 }

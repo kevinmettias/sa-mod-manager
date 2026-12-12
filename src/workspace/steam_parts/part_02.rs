@@ -321,6 +321,34 @@ mod tests
     }
 
     #[test]
+    fn a_game_folder_spelled_in_another_case_is_found_in_its_library()
+    {
+        // Windows folders match whatever their case, and a game folder reaches
+        // the manager spelled however it was typed (or as Steam's registry
+        // spells it, in lowercase). Its library was matched against the folder
+        // names on disk case-sensitively, so such a folder read as outside
+        // Steam: its app id, workshop items and launch prompt were never found.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-steam-case-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("SteamLibrary").join("steamapps").join("common").join("GTA Test");
+        fs::create_dir_all(&game).fixture("the installed game");
+        let typed = PathBuf::from(game.display().to_string().to_lowercase());
+
+        let library = steam_library_for(&typed);
+
+        assert_eq!(
+            library.as_ref().map(|library| library.install_folder.as_str()),
+            Some("GTA Test"),
+            "{}",
+            typed.display()
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn app_state_ignores_nested_sections()
     {
         let text = "\"AppState\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"name\"\t\t\"Probe Game\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"installdir\"\t\t\"Probe Game\"\n\t\"UserConfig\"\n\t{\n\t\t\"name\"\t\t\"nested\"\n\t}\n\t\"InstalledDepots\"\n\t{\n\t\t\"42\"\n\t\t{\n\t\t\t\"installdir\"\t\t\"nested-depot\"\n\t\t}\n\t}\n}\n";
