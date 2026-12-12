@@ -16,6 +16,10 @@ pub(crate) fn set_mod_config_review(
         .with_context(|| format!("read mod config {}", path.display()))?;
     let mut value: serde_json::Value = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    if review == "approved"
+    {
+        refuse_approval_that_installs_nothing(&value, mod_id)?;
+    }
     let Some(object) = value.as_object_mut() else {
         return Err(AppError::Usage(format!(
             "mod json {} is not an object",
@@ -30,6 +34,45 @@ pub(crate) fn set_mod_config_review(
         .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;
     write_text_atomic(&path, &format!("{formatted}\n"))?;
     return Ok(path);
+}
+
+/// An approval says the mod is ready to run. A mod with no enabled install
+/// root installs nothing, so approving it hides that every profile enabling it
+/// gets nothing at all (its payload is all manual steps, or no rule placed
+/// it). Its pending steps must be resolved, or a root given, first.
+fn refuse_approval_that_installs_nothing(
+    config: &serde_json::Value,
+    mod_id: &str,
+) -> Result<(), AppError>
+{
+    let enabled_roots = config
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
+        .map(|roots| {
+            roots
+                .iter()
+                .filter(|root| {
+                    root.get("enabled")
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(true)
+                })
+                .count()
+        })
+        .unwrap_or(0);
+    if enabled_roots > 0
+    {
+        return Ok(());
+    }
+    let manual_steps = config
+        .get("manual_payloads")
+        .and_then(serde_json::Value::as_array)
+        .map(Vec::len)
+        .unwrap_or(0);
+    return Err(AppError::Usage(format!(
+        "cannot approve `{mod_id}`: it has no enabled install root, so it would install nothing \
+         ({manual_steps} manual step(s) pending). `mod info {mod_id}` shows its roots and steps; \
+         resolve them or give it an install root before approving."
+    )));
 }
 
 fn write_mod_config_install_roots(file: &mut Vec<u8>, plan: &InstallPlan) -> Result<(), AppError>
