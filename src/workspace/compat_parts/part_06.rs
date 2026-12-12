@@ -72,8 +72,15 @@ pub(crate) fn collect_gta_v_warnings(
             commandline.join(", ")
         ));
     }
+    let targets: BTreeSet<String> = index
+        .entries
+        .iter()
+        .map(|entry| entry.target.to_ascii_lowercase())
+        .collect();
     // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-    if asi_files > 0 && !game_root.join("ScriptHookV.dll").is_file()
+    if asi_files > 0
+        && !game_root.join("ScriptHookV.dll").is_file()
+        && !deployed_by_run(&targets, &[""], "ScriptHookV.dll")
     {
         warnings.push(
             "ScriptHookV.dll is missing; .asi mods and ScriptHookVDotNet scripts will not load"
@@ -81,17 +88,14 @@ pub(crate) fn collect_gta_v_warnings(
         );
     }
     // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-    if net_scripts > 0 && !game_root.join("ScriptHookVDotNet.asi").is_file()
+    if net_scripts > 0
+        && !game_root.join("ScriptHookVDotNet.asi").is_file()
+        && !deployed_by_run(&targets, &[""], "ScriptHookVDotNet.asi")
     {
         warnings.push(format!(
             "this profile deploys {net_scripts} ScriptHookVDotNet script(s) but ScriptHookVDotNet.asi is not in the game root; they will not load"
         ));
     }
-    let targets: BTreeSet<String> = index
-        .entries
-        .iter()
-        .map(|entry| entry.target.to_ascii_lowercase())
-        .collect();
     let layered = layered_overlay_conflicts(&targets);
     if !layered.is_empty()
     {
@@ -110,6 +114,30 @@ pub(crate) fn collect_gta_v_warnings(
 /// GTA IV hazards visible from content alone: a mod-provided `commandline.txt`
 /// (replaces the player's launch flags), a replaced `GTAIV.exe` (version swap),
 /// and whole-file `update.rpf` replacements (no merge with loose overlays).
+/// Whether a run of the profile puts `name` in one of `folders` (relative to
+/// the game root, `""` for the root itself). A loader imported as a mod is
+/// there while the game runs, though cleanup removes it between runs. A
+/// loader proxy is never copied by a run, so it counts only on disk.
+fn deployed_by_run(targets: &BTreeSet<String>, folders: &[&str], name: &str) -> bool
+{
+    if is_runtime_layer_file(Path::new(name))
+    {
+        return false;
+    }
+    let name = name.to_ascii_lowercase();
+    return folders.iter().any(|folder| {
+        let target = if folder.is_empty()
+        {
+            name.clone()
+        }
+        else
+        {
+            format!("{folder}/{name}")
+        };
+        return targets.contains(&target);
+    });
+}
+
 pub(crate) fn collect_gta_iv_warnings(
     game_root: &Path,
     profile_name: &str,
@@ -157,7 +185,13 @@ pub(crate) fn collect_gta_iv_warnings(
             _ => {}
         }
     }
-    // ASI plugins load only through a proxy loader at the game root.
+    let targets: BTreeSet<String> = index
+        .entries
+        .iter()
+        .map(|entry| entry.target.to_ascii_lowercase())
+        .collect();
+    // ASI plugins load only through a proxy loader at the game root. A loader
+    // the profile itself deploys is there while the game runs.
     let loader_present = |names: &[&str]| {
         names.iter().any(|name| {
             game_root.join(name).is_file()
@@ -165,6 +199,7 @@ pub(crate) fn collect_gta_iv_warnings(
                     .join("plugins")
                     .join(name)
                     .is_file()
+                || deployed_by_run(&targets, &["", "plugins"], name)
         })
     };
     if plugin_files > 0 && !loader_present(&["dinput8.dll", "dsound.dll"])
@@ -211,11 +246,6 @@ pub(crate) fn collect_gta_iv_warnings(
     }
     // CE loads update/ over the base tree, so a base copy of an update/ path is
     // dead weight at best and usually a stale duplicate.
-    let targets: BTreeSet<String> = index
-        .entries
-        .iter()
-        .map(|entry| entry.target.to_ascii_lowercase())
-        .collect();
     let layered = layered_overlay_conflicts(&targets);
     if !layered.is_empty()
     {
