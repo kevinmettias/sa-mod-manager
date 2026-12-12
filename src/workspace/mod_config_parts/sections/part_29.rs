@@ -94,3 +94,39 @@
             .collect();
         assert_eq!(targets, vec!["data".to_string(), "data/maps".to_string()]);
     }
+
+    #[test]
+    fn a_root_setting_survives_an_update_that_respells_its_folder()
+    {
+        // The game folder ignores case, and so does a profile's root
+        // override; the config's own root settings were matched by exact
+        // spelling, so a release that ships `Cleo` where the last one had
+        // `CLEO` turned a root the user had switched off back on.
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "install_roots": [
+                {"source": "CLEO", "target": "CLEO", "kind": "cleo",
+                 "enabled": false, "optional": false}
+            ],
+            "generated_roots": [
+                {"source": "CLEO", "target": "CLEO", "kind": "cleo"}
+            ]
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "install_roots": [
+                {"source": "Cleo", "target": "Cleo", "kind": "cleo",
+                 "enabled": true, "optional": false}
+            ],
+            "generated_roots": [
+                {"source": "Cleo", "target": "Cleo", "kind": "cleo"}
+            ]
+        });
+        let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
+        let roots = merged["install_roots"].as_array().fixture("roots");
+        assert_eq!(roots.len(), 1, "one root, not the old spelling beside the new: {roots:?}");
+        assert_eq!(roots[0]["source"], serde_json::json!("Cleo"), "the source is spelled as the package has it");
+        assert_eq!(roots[0]["enabled"], serde_json::json!(false), "the user's choice carries over");
+    }

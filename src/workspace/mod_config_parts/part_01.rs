@@ -266,7 +266,7 @@ fn root_map(
                 .filter_map(|root| {
                     root.get("source")
                         .and_then(serde_json::Value::as_str)
-                        .map(|source| (source.to_string(), root))
+                        .map(|source| (root_source_key(source), root))
                 })
                 .collect()
         })
@@ -413,14 +413,18 @@ fn merge_mod_config(
             else {
                 continue;
             };
-            let Some(&old_index) = planner_roots.get(&source) else {
+            // An update can re-case a folder or flip its slashes; on the
+            // game's file system that is the same folder, so the settings
+            // made for it still apply.
+            let source_key = root_source_key(&source);
+            let Some(&old_index) = planner_roots.get(&source_key) else {
                 continue;
             };
             consumed.insert(old_index);
             let old_root = old_roots[old_index];
             let mut context = RootMergeContext {
                 source: &source,
-                planner_snapshot: old_generated.get(&source).copied(),
+                planner_snapshot: old_generated.get(&source_key).copied(),
                 refresh_roots: false,
                 notes: &mut notes,
             };
@@ -477,9 +481,10 @@ fn planner_root_per_source(
         let Some(source) = root.get("source").and_then(serde_json::Value::as_str) else {
             continue;
         };
-        if snapshot.get(source).is_some_and(|generated| same_install_root(generated, root))
+        let key = root_source_key(source);
+        if snapshot.get(&key).is_some_and(|generated| same_install_root(generated, root))
         {
-            chosen.entry(source.to_string()).or_insert(index);
+            chosen.entry(key).or_insert(index);
         }
     }
     // Otherwise, as hand-edited, the first root of its source.
@@ -487,7 +492,7 @@ fn planner_root_per_source(
     {
         if let Some(source) = root.get("source").and_then(serde_json::Value::as_str)
         {
-            chosen.entry(source.to_string()).or_insert(index);
+            chosen.entry(root_source_key(source)).or_insert(index);
         }
     }
     return chosen;
@@ -510,8 +515,15 @@ fn is_planner_root(
     let source = root_text(root, "source");
     let generated_source = snapshot
         .iter()
-        .any(|generated| generated.get("source").and_then(serde_json::Value::as_str) == Some(source));
-    return generated_source && planner_roots.get(source) == Some(&index);
+        .any(|generated| same_game_path(root_text(generated, "source"), source));
+    return generated_source && planner_roots.get(&root_source_key(source)) == Some(&index);
+}
+
+/// A root source's identity: the folder it names on the game's file system,
+/// whatever its case or slashes (as [`same_game_path`] compares).
+fn root_source_key(source: &str) -> String
+{
+    return normalize_path(source).to_ascii_lowercase();
 }
 
 /// Two roots deploy the same thing: one source to one target as one kind.
