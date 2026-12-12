@@ -20,15 +20,9 @@ pub(crate) fn state_directory(game_root: &Path) -> PathBuf
 /// the one meant whenever it exists. Any other path is returned unchanged.
 pub(crate) fn rehome_state_path(recorded: &Path, state_root: &Path) -> PathBuf
 {
-    let components: Vec<std::path::Component<'_>> = recorded.components().collect();
-    let Some(marker) = components
-        .iter()
-        .rposition(|component| component.as_os_str().eq_ignore_ascii_case(STATE_FOLDER_NAME))
-    else
-    {
+    let Some((recorded_state, inside)) = split_at_state_folder(recorded) else {
         return recorded.to_path_buf();
     };
-    let recorded_state: PathBuf = components[..=marker].iter().collect();
     let folder_key = |path: &Path| {
         return path
             .to_string_lossy()
@@ -40,9 +34,18 @@ pub(crate) fn rehome_state_path(recorded: &Path, state_root: &Path) -> PathBuf
     {
         return recorded.to_path_buf();
     }
-    let inside: PathBuf = components[marker + 1..].iter().collect();
     let rehomed = state_root.join(inside);
     return if rehomed.exists() { rehomed } else { recorded.to_path_buf() };
+}
+
+/// The same place as `recorded`, a path inside some state folder, inside
+/// `state_root`, whether or not anything is there yet; `None` for a path in no
+/// state folder. A record kept in a state folder (a trash batch) means its own
+/// state folder, wherever the game folder has moved since it was written.
+pub(crate) fn same_place_in_state(recorded: &Path, state_root: &Path) -> Option<PathBuf>
+{
+    let (_, inside) = split_at_state_folder(recorded)?;
+    return Some(state_root.join(inside));
 }
 
 /// Whether `path` lies in the manager's own state folder under `game_root`,
@@ -206,6 +209,19 @@ pub(crate) fn safe_name(value: &str) -> String
 fn is_safe_name_separator(ch: char) -> bool
 {
     return ch == '-' || ch == '_' || ch == '.';
+}
+
+/// A path recorded inside a state folder, split into that folder and the path
+/// below it; `None` for a path in no state folder.
+fn split_at_state_folder(recorded: &Path) -> Option<(PathBuf, PathBuf)>
+{
+    let components: Vec<std::path::Component<'_>> = recorded.components().collect();
+    let marker = components
+        .iter()
+        .rposition(|component| component.as_os_str().eq_ignore_ascii_case(STATE_FOLDER_NAME))?;
+    let recorded_state: PathBuf = components[..=marker].iter().collect();
+    let inside: PathBuf = components[marker + 1..].iter().collect();
+    return Some((recorded_state, inside));
 }
 
 #[cfg(test)]

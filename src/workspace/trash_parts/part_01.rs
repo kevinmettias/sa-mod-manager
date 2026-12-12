@@ -280,7 +280,7 @@ pub(crate) fn restore_trash(
         {
             continue;
         }
-        let destination = PathBuf::from(&entry.original);
+        let destination = restore_destination(game_root, &entry.original);
         if destination.exists()
         {
             // --force: the trashed copy wins. Move the live file into a
@@ -338,7 +338,7 @@ fn preflight_trash_restore(
                 )));
             }
         }
-        let destination = PathBuf::from(&entry.original);
+        let destination = restore_destination(game_root, &entry.original);
         // Resolved through its nearest existing folder: the entry, and even
         // the folder that held it, can be gone since it was trashed (a mod
         // removed after gc trashed its leftovers).
@@ -410,6 +410,16 @@ pub(crate) fn prune_trash_kind(
         removed += 1;
     }
     return Ok((removed, bytes));
+}
+
+/// Where a trashed entry goes back to. A batch records each entry by its
+/// absolute path, which names the old place once the game folder was moved,
+/// renamed or copied. The batch lives in its game's state folder, so an entry
+/// taken from a state folder goes back to the same place in this one.
+fn restore_destination(game_root: &Path, original: &str) -> PathBuf
+{
+    let recorded = PathBuf::from(original);
+    return crate::reporting::same_place_in_state(&recorded, &state_directory(game_root)).unwrap_or(recorded);
 }
 
 /// [`empty_trash`] for a caller that already holds the run lock (gc).
