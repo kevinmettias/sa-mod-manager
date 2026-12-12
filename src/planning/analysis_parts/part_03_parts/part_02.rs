@@ -71,7 +71,7 @@ fn source_with_extensions(report: &PackageReport, extensions: &[&str]) -> Option
         let parents = &parts[..parts.len().saturating_sub(1)];
         common = Some(match common {
             None => parents.to_vec(),
-            Some(current) => current.iter().zip(parents).take_while(|(l, r)| l == r).map(|(l, _)| l.clone()).collect(),
+            Some(current) => current.iter().zip(parents).take_while(|(left, right)| left == right).map(|(left, _)| left.clone()).collect(),
         });
     }
     let common = common?;
@@ -132,7 +132,7 @@ fn source_with_game_mirror(report: &PackageReport) -> Option<String>
 
 /// Whether the target path begins with the folder's name, so the folder is a
 /// destination segment rather than the source.
-fn target_names_folder(target: &str, folder: &str) -> bool
+fn is_target_naming_folder(target: &str, folder: &str) -> bool
 {
     let name = file_name(&normalize_path(folder).to_ascii_lowercase()).to_string();
     if name.is_empty()
@@ -433,7 +433,7 @@ fn has_optional_marker(line: &str) -> bool
 
 /// Whether a compatibility paragraph declares named incompatibilities, so its
 /// list items inherit the meaning ("These mods are NOT compatible with X:").
-pub(crate) fn paragraph_declares_incompatibility(paragraph: &str) -> bool
+pub(crate) fn has_incompatibility_declaration(paragraph: &str) -> bool
 {
     return paragraph.contains("not compatible") || paragraph.contains("incompatible");
 }

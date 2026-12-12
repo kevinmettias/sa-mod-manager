@@ -165,7 +165,7 @@ fn infer_source_from_line(
     let mut path_matches = matches
         .iter()
         .copied()
-        .filter(|candidate| names_candidate_path(line, candidate))
+        .filter(|candidate| has_candidate_path_name(line, candidate))
         .collect::<Vec<_>>();
     if !path_matches.is_empty()
     {
@@ -228,7 +228,7 @@ fn is_source_candidate_match_for_line(context: SourceCandidateLine<'_>) -> bool
         || line.split(|character: char| !character.is_alphanumeric()).any(|token| token.eq_ignore_ascii_case(&compact_name(name)))
 }
 
-fn names_candidate_path(line: &str, candidate: &str) -> bool
+fn has_candidate_path_name(line: &str, candidate: &str) -> bool
 {
     // A single folder name is the same text as a one-segment path; only a
     // multi-segment candidate can be the path a line spells out.
@@ -281,7 +281,7 @@ fn infer_target_from_line(
     {
         return Some("CLEO".to_string());
     }
-    if names_sa_modloader(line, adapter)
+    if has_sa_modloader_name(line, adapter)
     {
         return Some("modloader".to_string());
     }
@@ -305,7 +305,7 @@ fn infer_target_from_line(
     {
         return Some("audio".to_string());
     }
-    if names_install_folder(line, game_root_aliases)
+    if has_install_folder_name(line, game_root_aliases)
     {
         if let Some(source) = source
         {
@@ -339,7 +339,7 @@ struct SourceCandidateLine<'a>
     line: &'a str,
 }
 
-fn names_install_folder(line: &str, aliases: &[String]) -> bool
+fn has_install_folder_name(line: &str, aliases: &[String]) -> bool
 {
     return has_game_root_mention(line) || has_game_name_root_mention(line, aliases);
 }

@@ -287,7 +287,7 @@ fn push_owner_readme_conflicts(
         }
         for other in mods.iter().filter(|other| other.id != owner.id)
         {
-            if !mod_named_in_readme_conflict(&line, other, owner)
+            if !has_readme_conflict_name(&line, other, owner)
             {
                 continue;
             }
@@ -322,7 +322,7 @@ fn conflict_match_text(text: &str) -> &str
     return if warning_rule { rule } else { text };
 }
 
-fn mod_named_in_readme_conflict(
+fn has_readme_conflict_name(
     line: &str,
     other: &EnabledModFacts,
     owner: &EnabledModFacts,
@@ -332,14 +332,14 @@ fn mod_named_in_readme_conflict(
     // not a named target: "RoSA is not compatible with servers that modify the
     // map" must not accuse every mod whose name also contains RoSA.
     let subject_tokens = distinctive_tokens(owner);
-    if tokens_mentioned_in_line(line, &other.id, &subject_tokens)
+    if has_tokens_mentioned_in_line(line, &other.id, &subject_tokens)
     {
         return true;
     }
     return other
         .name
         .as_deref()
-        .is_some_and(|name| tokens_mentioned_in_line(line, name, &subject_tokens));
+        .is_some_and(|name| has_tokens_mentioned_in_line(line, name, &subject_tokens));
 }
 
 /// The tokens of a mod's id and name that can meaningfully name a mod: long
@@ -369,7 +369,7 @@ fn distinctive_tokens(facts: &EnabledModFacts) -> BTreeSet<String>
 /// Whether any distinctive token of `haystack` appears as a whole word in the
 /// lowercased line. Numeric fragments, short words and generic mod vocabulary
 /// are ignored, so "other ENB preset" cannot accuse every ENB mod.
-fn tokens_mentioned_in_line(line: &str, haystack: &str, subject_tokens: &BTreeSet<String>) -> bool
+fn has_tokens_mentioned_in_line(line: &str, haystack: &str, subject_tokens: &BTreeSet<String>) -> bool
 {
     let words: BTreeSet<&str> = line
         .split(|character: char| !character.is_alphanumeric())
@@ -455,7 +455,7 @@ fn manual_step_alternative_note(config: &ModConfigJson) -> String
         let path = normalize_path(&payload.path).to_ascii_lowercase();
         config.available_options.iter().any(|option| {
             let option = normalize_path(option).to_ascii_lowercase();
-            !option.is_empty() && path_matches_option(&path, &option)
+            !option.is_empty() && is_path_option_match(&path, &option)
         })
     });
     return match (has_choice_groups, inside_options)
@@ -472,7 +472,7 @@ fn manual_step_alternative_note(config: &ModConfigJson) -> String
     };
 }
 
-fn path_matches_option(path: &str, option: &str) -> bool
+fn is_path_option_match(path: &str, option: &str) -> bool
 {
     return path == option || path.starts_with(&format!("{option}/"));
 }

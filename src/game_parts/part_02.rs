@@ -262,7 +262,7 @@ fn without_stray_quote(path: &Path) -> PathBuf
 /// runtime semantics, so another game never matches one by coincidence. An
 /// install the manager cannot identify (`None`) is treated as San Andreas, the
 /// catalog's home.
-pub(crate) fn compat_rule_applies(install: Option<&GameInstall>, scope: Option<&str>) -> bool
+pub(crate) fn is_compat_rule_applicable(install: Option<&GameInstall>, scope: Option<&str>) -> bool
 {
     let adapter = install
         .map(|install| install.adapter)
@@ -270,7 +270,7 @@ pub(crate) fn compat_rule_applies(install: Option<&GameInstall>, scope: Option<&
     return match scope
     {
         Some(scope) => scope.trim().eq_ignore_ascii_case(adapter.as_str()),
-        None => adapter.uses_sa_compatibility_catalog(),
+        None => adapter.has_sa_compatibility_catalog_use(),
     };
 }
 

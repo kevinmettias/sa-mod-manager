@@ -5,7 +5,7 @@ fn run_steam_intercept(
 {
     let install = action.is_install();
     let paths = resolve_steam_paths(request)?;
-    let running = steam_process_running();
+    let running = is_steam_process_running();
     let steam = if running
     {
         SteamRunState::Running

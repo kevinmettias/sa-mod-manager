@@ -204,8 +204,8 @@
         fs::create_dir_all(&folder).fixture("create fixture");
         let debris = folder.join("x.json.staging-1-0");
         fs::write(&debris, b"partial").fixture("write fixture");
-        backdate(&debris);
-        backdate(&folder);
+        backdate_file_time(&debris);
+        backdate_file_time(&folder);
 
         let report = run_gc_with(&root, &GcOptions::default()).fixture("gc completes");
 
@@ -235,8 +235,8 @@
             fs::create_dir_all(folder).fixture("create scratch");
             let file = folder.join("payload.bin");
             fs::write(&file, b"unpacked").fixture("write scratch");
-            backdate(&file);
-            backdate(folder);
+            backdate_file_time(&file);
+            backdate_file_time(folder);
         }
 
         let report = run_gc_with(&root, &GcOptions::default()).fixture("gc completes");
@@ -262,7 +262,7 @@
         fs::create_dir_all(&profiles).fixture("create fixture");
         let debris = profiles.join("p.json.staging-1-0");
         fs::write(&debris, b"partial").fixture("write fixture");
-        backdate(&debris);
+        backdate_file_time(&debris);
         let first = run_gc_with(&root, &GcOptions::default()).fixture("first gc");
         assert_eq!(first.staging, vec![debris]);
 
@@ -315,7 +315,7 @@
             let replaced = library.join(id).join(format!(".replaced-source-{id}-1"));
             fs::create_dir_all(&replaced).fixture("create fixture");
             fs::write(replaced.join("mod.asi"), b"files").fixture("write fixture");
-            backdate(&replaced);
+            backdate_file_time(&replaced);
             if swap_finished
             {
                 fs::create_dir_all(library.join(id).join("source")).fixture("create fixture");
@@ -354,7 +354,7 @@
         let staged = library.join(".pending-version-m-1");
         fs::create_dir_all(&staged).fixture("create fixture");
         fs::write(staged.join("mod.asi"), b"files").fixture("write fixture");
-        backdate(&staged);
+        backdate_file_time(&staged);
 
         let report = collect_gc(&root, DEFAULT_GC_KEEP).fixture("collect");
 

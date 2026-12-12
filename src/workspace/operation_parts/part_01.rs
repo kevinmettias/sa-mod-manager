@@ -305,7 +305,7 @@ struct AuthorizationTarget<'a>
     target_digest: &'a str,
 }
 
-fn phase(
+fn phase_name(
     kind: OperationPhaseKind,
     outcome: OperationOutcome,
     summary: impl Into<String>,

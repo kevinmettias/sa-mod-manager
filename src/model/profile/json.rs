@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// A profile-scoped ordering rule the user authored: `before` must load
 /// earlier than `after`. Stored with the profile (not a mod config) so it

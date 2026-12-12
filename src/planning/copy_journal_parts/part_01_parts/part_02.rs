@@ -1,5 +1,5 @@
 
-fn wildcard_match(pattern: &str, text: &str) -> bool
+fn is_wildcard_match(pattern: &str, text: &str) -> bool
 {
     let pattern: Vec<char> = pattern.to_ascii_lowercase().chars().collect();
     let text: Vec<char> = text.to_ascii_lowercase().chars().collect();
@@ -193,7 +193,7 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
         return Ok(());
     }
     if let Some(policy) = context.policy
-        && !destination_winner_allows(policy, &dest, context.game_root)
+        && !has_destination_winner_allowance(policy, &dest, context.game_root)
     {
         let relative = dest
             .strip_prefix(context.game_root)

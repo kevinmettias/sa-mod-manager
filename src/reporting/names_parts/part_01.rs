@@ -57,14 +57,14 @@ pub(crate) fn absolute_path(path: std::path::PathBuf) -> std::path::PathBuf
 /// Whether two game-relative paths name one file. The games resolve their
 /// files without regard to case or slash direction, so `Data\Settings.ini`
 /// and `data/settings.ini` are the same file.
-pub(crate) fn same_game_path(left: &str, right: &str) -> bool
+pub(crate) fn is_same_game_path(left: &str, right: &str) -> bool
 {
     return normalize_game_file_path(left).eq_ignore_ascii_case(&normalize_game_file_path(right));
 }
 
 /// A path to a file in the game folder in one spelling: forward slashes and no
 /// empty or `.` segments, so `./data/x.ini`, `data//x.ini` and `data\x.ini` all
-/// read `data/x.ini`. Case is kept; [`same_game_path`] ignores it.
+/// read `data/x.ini`. Case is kept; [`is_same_game_path`] ignores it.
 pub(crate) fn normalize_game_file_path(path: &str) -> String
 {
     return path
@@ -98,7 +98,7 @@ pub(crate) fn compact_name(name: &str) -> String
 
 /// Whether `path` is `folder` or lies inside it, comparing normalized,
 /// case-insensitive paths.
-pub(crate) fn path_is_under_folder(path: &str, folder: &str) -> bool
+pub(crate) fn is_path_under_folder(path: &str, folder: &str) -> bool
 {
     let path = normalize_path(path).trim_end_matches('/').to_ascii_lowercase();
     let folder = normalize_path(folder).trim_end_matches('/').to_ascii_lowercase();
@@ -346,7 +346,7 @@ pub(crate) fn is_reference_folder_name(name: &str) -> bool
         .collect();
     // `Old Versions`, `Previous Versions`, and the abbreviated `Old ver. 1.9.3`
     // all name a superseded tree.
-    if starts_with_superseded_version(&tokens)
+    if has_superseded_version_prefix(&tokens)
     {
         return true;
     }
@@ -356,7 +356,7 @@ pub(crate) fn is_reference_folder_name(name: &str) -> bool
 }
 
 /// Whether a name's first two tokens are a superseded word and a version word.
-fn starts_with_superseded_version(tokens: &[&str]) -> bool
+fn has_superseded_version_prefix(tokens: &[&str]) -> bool
 {
     let is_superseded_word = |token: &str| {
         matches!(token, "old" | "older" | "previous" | "outdated")

@@ -132,7 +132,7 @@ fn classify_install_candidate(
         return;
     }
     let saints_row = adapter
-        .map(|adapter| adapter.mods_folder_is_mod_root())
+        .map(|adapter| adapter.is_mods_folder_mod_root())
         .unwrap_or(false);
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if saints_row && (lower == "mods" || lower.starts_with("mods/"))
@@ -206,12 +206,12 @@ fn mark_plugin_config_siblings(
         let Some(stem) = plugin_config_stem(name) else {
             continue;
         };
-        let has_cleo_sibling = cleo_script_beside(entries, &lower, None);
+        let has_cleo_sibling = has_cleo_script_beside(entries, &lower, None);
         if covered.contains(&lower)
         {
             // A coarse folder candidate can own a config that belongs beside a
             // CLEO script elsewhere; move it out of the coarse root.
-            if !has_cleo_sibling || !detach_config_from_coarse(roots, &lower, entry.size)
+            if !has_cleo_sibling || !try_detach_config_from_coarse(roots, &lower, entry.size)
             {
                 continue;
             }
@@ -227,7 +227,7 @@ fn mark_plugin_config_siblings(
         // `CLEO/`, so it follows CLEO rather than the ASI placement rule.
         let cleo_config = match &stem
         {
-            Some(stem) => cleo_script_beside(entries, &lower, Some(stem)),
+            Some(stem) => has_cleo_script_beside(entries, &lower, Some(stem)),
             None => has_cleo_sibling,
         };
         // An option variant often mirrors the game tree
@@ -302,7 +302,7 @@ fn mark_plugin_config_siblings(
 
 /// Whether a CLEO script in this config's folder shares the given stem (or
 /// any CLEO script when `stem` is None).
-fn cleo_script_beside(entries: &[PackageEntry], file_lower: &str, stem: Option<&str>) -> bool
+fn has_cleo_script_beside(entries: &[PackageEntry], file_lower: &str, stem: Option<&str>) -> bool
 {
     let Some((folder, _)) = file_lower.rsplit_once('/') else
     {
@@ -321,7 +321,7 @@ fn cleo_script_beside(entries: &[PackageEntry], file_lower: &str, stem: Option<&
 /// Remove a config file from a coarse folder candidate so it can be placed
 /// beside its CLEO script. Returns false when no coarse root owns it or it
 /// already sits under its own parent.
-fn detach_config_from_coarse(
+fn try_detach_config_from_coarse(
     roots: &mut BTreeMap<String, InstallCandidate>,
     file_lower: &str,
     size: u64,

@@ -10,12 +10,12 @@ use super::save_sets::{
     CaptureOptions, CaptureRequest, SaveFileManifest, SaveRootManifest, SaveRootSource,
     capture_save_set, capture_save_set_with_options, manifest_differences, manifest_for_root,
     manifest_for_roots, materialize_revision, read_save_set_index, replace_root_from_manifest,
-    revision_exists, write_save_set_index, diff_save_revisions,
+    is_revision_present, write_save_set_index, diff_save_revisions,
 };
 use super::transaction::{
-    Journal, create_lock_file, lock_file_is_stale, lock_text, normalized_resource,
-    overlapping_lock, parse_lock, process_is_alive_with_identity, process_start_ticks,
-    resources_overlap,
+    Journal, create_lock_file, is_lock_file_stale, lock_text, normalized_resource,
+    overlapping_lock, parse_lock, is_process_alive_with_identity, process_start_ticks,
+    has_resource_overlap,
 };
 
 /// The journal state a lock refers to, for staleness checks.
@@ -350,7 +350,7 @@ fn clear_stale_session_lock(path: &Path, game_root: &Path, attempt: usize) -> Re
 {
     let existing = fs::read_to_string(path).unwrap_or_default();
     let record = parse_lock(&existing);
-    if lock_file_is_stale(path, &record, game_root, session_state) && attempt == 0
+    if is_lock_file_stale(path, &record, game_root, session_state) && attempt == 0
     {
         let _ = fs::remove_file(path);
         return Ok(());
@@ -373,7 +373,7 @@ fn acquire_guard_contention(path: &Path, game_root: &Path, attempt: usize) -> Re
 {
     let existing = fs::read_to_string(path).unwrap_or_default();
     let record = parse_lock(&existing);
-    if lock_file_is_stale(path, &record, game_root, session_state)
+    if is_lock_file_stale(path, &record, game_root, session_state)
     {
         let _ = fs::remove_file(path);
         return Ok(());
@@ -400,7 +400,7 @@ fn clear_stale_root_lock(
     let existing = fs::read_to_string(path).unwrap_or_default();
     let record = parse_lock(&existing);
     let session_root = record.game_root.as_deref().unwrap_or(game_root);
-    if lock_file_is_stale(path, &record, session_root, session_state) && attempt == 0
+    if is_lock_file_stale(path, &record, session_root, session_state) && attempt == 0
     {
         let _ = fs::remove_file(path);
         return Ok(true);

@@ -7,7 +7,7 @@ const MAX_README_BYTES: u64 = 128 * 1024;
 
 /// A file worth reading for install/update heuristics: a conventional readme or
 /// a small text document. Binary assets are never opened.
-pub(crate) fn looks_like_readme(path: &Path) -> bool
+pub(crate) fn is_readme_shaped(path: &Path) -> bool
 {
     let name = path
         .file_name()
@@ -42,7 +42,7 @@ pub(crate) fn readme_documents(source_root: &Path) -> Vec<(String, String)>
         {
             break;
         }
-        if !looks_like_readme(&file)
+        if !is_readme_shaped(&file)
         {
             continue;
         }

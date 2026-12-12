@@ -7,7 +7,7 @@ mod tests
     #[test]
     fn patches_can_be_added_listed_and_cleared()
     {
-        let root = fixture("add-list-clear");
+        let root = test_fixture("add-list-clear");
         add_profile_patch(AddProfilePatch {
             game_root: &root,
             profile_name: "stress",
@@ -39,7 +39,7 @@ mod tests
     #[test]
     fn invalid_operations_and_escaping_targets_are_refused()
     {
-        let root = fixture("invalid");
+        let root = test_fixture("invalid");
         assert!(
             add_profile_patch(AddProfilePatch {
                 game_root: &root,
@@ -74,7 +74,7 @@ mod tests
     #[test]
     fn patch_preview_applies_in_memory_without_writing()
     {
-        let root = fixture("preview");
+        let root = test_fixture("preview");
         fs::create_dir_all(root.join("data")).fixture("create data dir");
         let target = root.join("data").join("settings.ini");
         let original = "[health]
@@ -119,7 +119,7 @@ armor=100
     #[test]
     fn patches_export_and_import_round_trip()
     {
-        let root = fixture("patch-portable");
+        let root = test_fixture("patch-portable");
         create_profile(&root, "copy").fixture("create profile");
         add_profile_patch(AddProfilePatch {
             game_root: &root,
@@ -173,7 +173,7 @@ armor=100
     #[test]
     fn merge_patch_document_validates_and_merges()
     {
-        let root = fixture("merge-document");
+        let root = test_fixture("merge-document");
         let document = serde_json::json!({
             "version": 1,
             "patches": {
@@ -204,7 +204,7 @@ armor=100
         // game folder; import did neither. `../x.ini` was stored and then
         // failed every run; `data\x.ini` became a second key that clear and
         // preview (which look up `data/x.ini`) could not find.
-        let root = fixture("merge-targets");
+        let root = test_fixture("merge-targets");
         let escaping = serde_json::json!({
             "patches": {"../x.ini": [{"op": "set-key", "key": "a", "value": "1"}]}
         });
@@ -235,7 +235,7 @@ armor=100
         // two keys, so a run patched the file once per key in key order
         // (upper case first) rather than in the order the edits were added,
         // and preview and clear saw only the spelling they were given.
-        let root = fixture("spellings");
+        let root = test_fixture("spellings");
         fs::create_dir_all(root.join("data")).fixture("create data dir");
         fs::write(root.join("data").join("settings.ini"), "max=100\n").fixture("write target");
         for (target, match_text, line) in [
@@ -285,7 +285,7 @@ armor=100
         // its edits ran first (`.` sorts before letters) whatever order they
         // were added in, and preview and clear under one spelling missed the
         // edits filed under the other.
-        let root = fixture("dot-prefix");
+        let root = test_fixture("dot-prefix");
         fs::create_dir_all(root.join("data")).fixture("create data dir");
         fs::write(root.join("data").join("settings.ini"), "max=100\n").fixture("write target");
         for (target, match_text, line) in [
@@ -315,7 +315,7 @@ armor=100
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    fn fixture(name: &str) -> PathBuf
+    fn test_fixture(name: &str) -> PathBuf
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-profile-patch-{name}-{}-{}",

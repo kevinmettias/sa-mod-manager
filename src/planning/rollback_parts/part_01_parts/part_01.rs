@@ -45,14 +45,14 @@ pub(crate) fn rollback_journal_with_options(
         .with_context(|| format!("read rollback journal {}", journal_path.display()))?;
     // Checked before the records are parsed: the marker is written last, so
     // even a journal whose final record was torn is already restored.
-    if journal_already_rolled_back(&content)
+    if is_journal_already_rolled_back(&content)
     {
         log_info!("already rolled back, nothing to restore: {}", journal_path.display());
         // The rollback that marked it records itself in the deploy history
         // only afterwards, and a failure there is only warned about. Until it
         // is recorded the history holds the run as applied, and installs,
         // adopt, baselines and state restores refuse, pointing here.
-        if super::deploy_history::recorded_as_applied(game_root, journal_path)
+        if super::deploy_history::is_recorded_as_applied(game_root, journal_path)
             && let Err(err) = crate::planning::record_deploy_event(game_root, "rolled-back", "", journal_path)
         {
             log_warn!("could not record deploy history: {err}");
@@ -138,7 +138,7 @@ fn ensure_journal_allowed(game_root: &Path, journal_path: &Path) -> Result<(), A
     };
 }
 
-fn journal_already_rolled_back(content: &str) -> bool
+fn is_journal_already_rolled_back(content: &str) -> bool
 {
     return content.lines().any(|line| line.starts_with(ROLLED_BACK_RECORD));
 }
@@ -160,7 +160,7 @@ impl KeptDestinations
         self.identities.insert(kept_identity(dest));
     }
 
-    fn contains(&self, dest: &Path) -> bool
+    fn has_identity(&self, dest: &Path) -> bool
     {
         return self.identities.contains(&kept_identity(dest));
     }
@@ -194,7 +194,7 @@ fn preflight_new_files(
 {
     for new_file in new_files
     {
-        if skipped.contains(&new_file.dest)
+        if skipped.has_identity(&new_file.dest)
         {
             continue;
         }
@@ -212,7 +212,7 @@ fn preflight_backups(
 {
     for backup in backups
     {
-        if skipped.contains(&backup.dest)
+        if skipped.has_identity(&backup.dest)
         {
             continue;
         }

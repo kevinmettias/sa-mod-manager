@@ -37,20 +37,20 @@ mod tests
     #[test]
     fn filters_credit_lines_and_unrelated_repositories()
     {
-        assert!(credit_or_dependency_line(
+        assert!(is_credit_or_dependency_line(
             "This mod uses TinyMPL: https://github.com/sbabbi/tinympl"
         ));
-        assert!(!credit_or_dependency_line(
+        assert!(!is_credit_or_dependency_line(
             "Download: https://github.com/owner/mymod"
         ));
         let mut tokens = BTreeSet::new();
         tokens.insert("earshot".to_string());
-        assert!(github_matches_mod(
+        assert!(is_github_mod_match(
             &tokens,
             "theartemmaps1",
             "earshotopenal"
         ));
-        assert!(!github_matches_mod(&tokens, "sbabbi", "tinympl"));
+        assert!(!is_github_mod_match(&tokens, "sbabbi", "tinympl"));
         assert_eq!(
             embedded_nexus_id("233008-prop-vehicles-project-gtasa_manual"),
             Some(SAMPLE_EMBEDDED_ID)

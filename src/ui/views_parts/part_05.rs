@@ -1,4 +1,4 @@
-﻿
+
 impl SanAndreasModUi
 {
     pub(super) fn mods_panel(&mut self, ui: &mut egui::Ui)

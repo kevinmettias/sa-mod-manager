@@ -250,7 +250,7 @@ enum BoundsCheck
 
 impl BoundsCheck
 {
-    fn enforces(self) -> bool
+    fn is_enforced(self) -> bool
     {
         return matches!(self, BoundsCheck::Enforced);
     }
@@ -441,7 +441,7 @@ fn read_directory_inner(
         let end = entry
             .data_offset()
             .saturating_add(entry.bytes());
-        if bounds.enforces() && end > file_bytes
+        if bounds.is_enforced() && end > file_bytes
         {
             return Err(AppError::Usage(format!(
                 "IMG {} entry `{}` points outside the archive ({} > {file_bytes}); refusing to transform a corrupt directory",

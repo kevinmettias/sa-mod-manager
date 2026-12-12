@@ -12,7 +12,7 @@
                 after: vec!["base".to_string()],
             }],
         };
-        let mods = matchable(&[
+        let mods = matchable_mod(&[
             "skyrim.esm",
             "dawnguard.esm",
             "hudmod.esp",

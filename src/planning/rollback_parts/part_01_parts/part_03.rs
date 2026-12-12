@@ -226,7 +226,7 @@ impl JournalRelocation
     fn for_journal(records: &str, game_root: &Path) -> Option<Self>
     {
         let recorded = recorded_game_root(records)?;
-        if same_game_path(&recorded.to_string_lossy(), &game_root.to_string_lossy())
+        if is_same_game_path(&recorded.to_string_lossy(), &game_root.to_string_lossy())
         {
             return None;
         }

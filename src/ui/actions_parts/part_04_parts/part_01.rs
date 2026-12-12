@@ -1,4 +1,4 @@
-﻿
+
 impl SanAndreasModUi
 {
     pub(super) fn analyze_package(&mut self, ctx: &egui::Context)

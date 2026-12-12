@@ -39,7 +39,7 @@ pub(crate) enum Redeployment
 
 impl Redeployment
 {
-    fn redeploys(self) -> bool
+    fn is_redeploying(self) -> bool
     {
         return matches!(self, Redeployment::Redeploy);
     }
@@ -51,7 +51,7 @@ pub(crate) fn rollback_update_batch(
     redeploy: Redeployment,
 ) -> Result<UpdateRollbackReport, AppError>
 {
-    let redeploy = redeploy.redeploys();
+    let redeploy = redeploy.is_redeploying();
     // Restoring library sources and the profile writes the same files an
     // import or deployment reads; serialize with them.
     let run_lock = acquire_run_lock(game_root)?;

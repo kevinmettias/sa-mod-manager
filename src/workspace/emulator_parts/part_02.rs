@@ -8,7 +8,7 @@ mod tests
     #[test]
     fn registration_round_trips_and_requires_an_executable()
     {
-        let root = fixture("register");
+        let root = test_fixture("register");
         let executable = root.join("emulator.exe");
         fs::write(&executable, b"exe").fixture("write executable");
         let profile = register_emulator(
@@ -22,7 +22,7 @@ mod tests
             },
         )
         .fixture("register");
-        assert!(profile.passes_state());
+        assert!(profile.is_passing_state());
         let profiles = read_emulator_profiles(&state_directory(&root));
         assert_eq!(profiles.len(), 1);
         let error = register_emulator(
@@ -44,7 +44,7 @@ mod tests
     {
         // An unreadable emulator store reads as empty, so registering one
         // emulator wrote just that one over every registered emulator.
-        let root = fixture("register-unreadable");
+        let root = test_fixture("register-unreadable");
         let executable = root.join("emulator.exe");
         fs::write(&executable, b"exe").fixture("write executable");
         let state = state_directory(&root);
@@ -71,7 +71,7 @@ mod tests
     #[test]
     fn a_validated_pcsx2_state_launches_dry_run_with_its_path()
     {
-        let root = fixture("launch");
+        let root = test_fixture("launch");
         let executable = root.join("emulator.exe");
         fs::write(&executable, b"exe").fixture("write executable");
         register_emulator(
@@ -109,7 +109,7 @@ mod tests
     {
         use std::time::{Duration, Instant};
 
-        let root = fixture("spawn");
+        let root = test_fixture("spawn");
         let executable = env::var_os("ComSpec")
             .fixture("the command interpreter is present")
             .to_string_lossy()
@@ -177,7 +177,7 @@ mod tests
     #[test]
     fn opaque_states_are_refused()
     {
-        let root = fixture("opaque");
+        let root = test_fixture("opaque");
         let executable = root.join("emulator.exe");
         fs::write(&executable, b"exe").fixture("write executable");
         register_emulator(
@@ -199,7 +199,7 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    fn fixture(name: &str) -> PathBuf
+    fn test_fixture(name: &str) -> PathBuf
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-emulator-{name}-{}-{}",

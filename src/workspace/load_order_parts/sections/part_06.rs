@@ -1,5 +1,5 @@
 
-    fn matchable(values: &[&str]) -> Vec<MatchableMod>
+    fn matchable_mod(values: &[&str]) -> Vec<MatchableMod>
     {
         return values
             .iter()

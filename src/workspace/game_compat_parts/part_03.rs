@@ -14,39 +14,39 @@ mod tests
     {
         let info = info();
         let compatible = evaluate_mod_game_compat(
-            &config(ModGameCompatibility {
-                supported: vec![range(&["sa-1.0-us"], None)],
+            &parse_game_config(ModGameCompatibility {
+                supported: vec![range_limits(&["sa-1.0-us"], None)],
                 ..Default::default()
             }),
             &info,
         );
         assert_eq!(compatible.status, GameCompatStatus::Compatible);
         let unsupported = evaluate_mod_game_compat(
-            &config(ModGameCompatibility {
-                unsupported: vec![range(&["sa-1.0-us"], None)],
+            &parse_game_config(ModGameCompatibility {
+                unsupported: vec![range_limits(&["sa-1.0-us"], None)],
                 ..Default::default()
             }),
             &info,
         );
         assert_eq!(unsupported.status, GameCompatStatus::ExplicitIncompatible);
         let missing = evaluate_mod_game_compat(
-            &config(ModGameCompatibility {
-                supported: vec![range(&["sa-steam"], None)],
+            &parse_game_config(ModGameCompatibility {
+                supported: vec![range_limits(&["sa-steam"], None)],
                 ..Default::default()
             }),
             &info,
         );
         assert_eq!(missing.status, GameCompatStatus::ExplicitIncompatible);
         let predicate = evaluate_mod_game_compat(
-            &config(ModGameCompatibility {
-                supported: vec![range(&[], Some(">=1.0 <1.01"))],
+            &parse_game_config(ModGameCompatibility {
+                supported: vec![range_limits(&[], Some(">=1.0 <1.01"))],
                 ..Default::default()
             }),
             &info,
         );
         assert_eq!(predicate.status, GameCompatStatus::Compatible);
         let unknown = evaluate_mod_game_compat(
-            &config(ModGameCompatibility {
+            &parse_game_config(ModGameCompatibility {
                 supported: vec![GameVersionRange {
                     min_build: Some(SAMPLE_BUILD),
                     ..Default::default()
@@ -57,7 +57,7 @@ mod tests
         );
         assert_eq!(unknown.status, GameCompatStatus::Unknown);
         let none = evaluate_mod_game_compat(
-            &config(ModGameCompatibility::default()),
+            &parse_game_config(ModGameCompatibility::default()),
             &info,
         );
         assert_eq!(none.status, GameCompatStatus::NotDeclared);
@@ -74,7 +74,7 @@ mod tests
         };
     }
 
-    fn config(compatibility: ModGameCompatibility) -> ModConfigJson
+    fn parse_game_config(compatibility: ModGameCompatibility) -> ModConfigJson
     {
         return ModConfigJson {
             id: "m".to_string(),
@@ -103,7 +103,7 @@ mod tests
         };
     }
 
-    fn range(variants: &[&str], predicate: Option<&str>) -> GameVersionRange
+    fn range_limits(variants: &[&str], predicate: Option<&str>) -> GameVersionRange
     {
         return GameVersionRange {
             variants: variants.iter().map(|variant| variant.to_string()).collect(),

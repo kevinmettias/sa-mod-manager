@@ -81,7 +81,7 @@ pub(crate) fn collect_gta_v_warnings(
     if asi_files > 0
         // condition-operand: allow: the chain is one yes-or-no question about the game-root file this warning names
         && !game_root.join("ScriptHookV.dll").is_file()
-        && !deployed_by_run(&targets, &[""], "ScriptHookV.dll")
+        && !is_deployed_by_run(&targets, &[""], "ScriptHookV.dll")
     {
         warnings.push(
             "ScriptHookV.dll is missing; .asi mods and ScriptHookVDotNet scripts will not load"
@@ -92,7 +92,7 @@ pub(crate) fn collect_gta_v_warnings(
     if net_scripts > 0
         // condition-operand: allow: the chain is one yes-or-no question about the game-root file this warning names
         && !game_root.join("ScriptHookVDotNet.asi").is_file()
-        && !deployed_by_run(&targets, &[""], "ScriptHookVDotNet.asi")
+        && !is_deployed_by_run(&targets, &[""], "ScriptHookVDotNet.asi")
     {
         warnings.push(format!(
             "this profile deploys {net_scripts} ScriptHookVDotNet script(s) but ScriptHookVDotNet.asi is not in the game root; they will not load"
@@ -174,7 +174,7 @@ pub(crate) fn collect_gta_iv_warnings(
                     .join("plugins")
                     .join(name)
                     .is_file()
-                || deployed_by_run(&targets, &["", "plugins"], name)
+                || is_deployed_by_run(&targets, &["", "plugins"], name)
         })
     };
     if plugin_files > 0 && !loader_present(&["dinput8.dll", "dsound.dll"])
@@ -243,7 +243,7 @@ pub(crate) fn collect_gta_iv_warnings(
 /// would satisfy `unless: rosa_evolved`. The rule applies when some
 /// assignment of distinct mods to its `when` tokens leaves no other mod
 /// matching an `unless` token.
-fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
+fn is_rule_match(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
 {
     if rule.when.is_empty()
     {
@@ -254,10 +254,10 @@ fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
         return rule.unless.iter().any(|token| {
             ids.iter()
                 .enumerate()
-                .any(|(index, id)| !assigned.contains(&index) && id_matches(id, token))
+                .any(|(index, id)| !assigned.contains(&index) && is_id_match(id, token))
         });
     };
-    return some_distinct_assignment(&rule.when, &ids, &mut Vec::new(), &|assigned| {
+    return has_distinct_assignment(&rule.when, &ids, &mut Vec::new(), &|assigned| {
         !unless_satisfied_by_another(assigned)
     });
 }
@@ -270,8 +270,8 @@ fn rule_evidence(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> Vec
     let matched: Vec<&String> = ids
         .iter()
         .filter(|id| {
-            rule.when.iter().any(|token| id_matches(id, token))
-                || rule.target.iter().any(|token| id_matches(id, token))
+            rule.when.iter().any(|token| is_id_match(id, token))
+                || rule.target.iter().any(|token| is_id_match(id, token))
         })
         .collect();
     if !matched.is_empty()
@@ -286,7 +286,7 @@ fn rule_evidence(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> Vec
 /// `requires`/`conflicts`. A bare token is a family match (`rosa_evolved`
 /// finds `rosa_evolved_june`); `=name` is one exact id, needed when one mod id
 /// contains another (`proper_fixes` inside `proper_fixes_for_rosa_evolved`).
-pub(crate) fn id_matches(id: &str, token: &str) -> bool
+pub(crate) fn is_id_match(id: &str, token: &str) -> bool
 {
     let token = token.trim();
     if let Some(exact) = token.strip_prefix('=')
@@ -313,7 +313,7 @@ fn rule_finding(rule: &super::rules::CompatRule, evidence: Vec<String>) -> Compa
     };
 }
 
-fn library_contains_file(game_root: &Path, mod_id: &str, file: &str) -> bool
+fn has_library_file(game_root: &Path, mod_id: &str, file: &str) -> bool
 {
     let source = state_directory(game_root)
         .join("library")
@@ -331,7 +331,7 @@ fn library_contains_file(game_root: &Path, mod_id: &str, file: &str) -> bool
         .unwrap_or(false);
 }
 
-fn profile_ignores_file(game_root: &Path, profile_name: &str, file: &str) -> bool
+fn has_profile_file_ignore(game_root: &Path, profile_name: &str, file: &str) -> bool
 {
     let profile_path = state_directory(game_root)
         .join("profiles")
@@ -359,14 +359,14 @@ fn profile_ignores_file(game_root: &Path, profile_name: &str, file: &str) -> boo
         MAX_CONTROL_FILE_BYTES,
     )
     .unwrap_or_default();
-    return modloader_ini_ignores_file(&ini, profile_name, file);
+    return has_modloader_ini_ignore(&ini, profile_name, file);
 }
 
 /// Whether ModLoader itself ignores `file` for this profile: an entry, matched
 /// the way ModLoader matches (globs against the name or mod-relative path), in
 /// the `IgnoreFiles` of the manager's profile or of the user's active profile
 /// it inherits. A mention anywhere else in the ini ignores nothing.
-fn modloader_ini_ignores_file(ini: &str, profile_name: &str, file: &str) -> bool
+fn has_modloader_ini_ignore(ini: &str, profile_name: &str, file: &str) -> bool
 {
     let headers = [
         crate::planning::modloader_managed_profile_name(profile_name),
@@ -398,7 +398,7 @@ fn modloader_ini_ignores_file(ini: &str, profile_name: &str, file: &str) -> bool
 /// the game root, `""` for the root itself). A loader imported as a mod is
 /// there while the game runs, though cleanup removes it between runs. A
 /// loader proxy is never copied by a run, so it counts only on disk.
-fn deployed_by_run(targets: &BTreeSet<String>, folders: &[&str], name: &str) -> bool
+fn is_deployed_by_run(targets: &BTreeSet<String>, folders: &[&str], name: &str) -> bool
 {
     if is_runtime_layer_file(Path::new(name))
     {
@@ -439,7 +439,7 @@ fn layered_overlay_conflicts(targets: &BTreeSet<String>) -> Vec<String>
 /// Whether distinct entries of `ids` can be assigned to every token (in
 /// order) such that `accept` holds for the assignment. Rules have a couple of
 /// tokens, so a small backtracking search suffices.
-fn some_distinct_assignment(
+fn has_distinct_assignment(
     tokens: &[String],
     ids: &[&String],
     assigned: &mut Vec<usize>,
@@ -451,12 +451,12 @@ fn some_distinct_assignment(
     };
     for (index, id) in ids.iter().enumerate()
     {
-        if assigned.contains(&index) || !id_matches(id, token)
+        if assigned.contains(&index) || !is_id_match(id, token)
         {
             continue;
         }
         assigned.push(index);
-        let found = some_distinct_assignment(rest, ids, assigned, accept);
+        let found = has_distinct_assignment(rest, ids, assigned, accept);
         assigned.pop();
         if found
         {

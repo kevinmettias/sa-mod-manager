@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// A UTF-8 byte-order mark opens a text control file.
 #[cfg(test)]
@@ -84,7 +84,7 @@ pub(crate) const MAX_CONTROL_FILE_BYTES: u64 = 4 * 1024 * 1024;
 /// breaks loading; but a caller that read it, changed one entry and writes the
 /// whole store back holds none of what the file kept, and writing would
 /// silently drop all of it. A missing file is fine to create.
-pub(crate) fn ensure_store_replaceable<T: serde::de::DeserializeOwned>(
+pub(crate) fn ensure_store_replaceable<Stored: serde::de::DeserializeOwned>(
     path: &Path,
     max_bytes: u64,
     what: &str,
@@ -95,7 +95,7 @@ pub(crate) fn ensure_store_replaceable<T: serde::de::DeserializeOwned>(
         return Ok(());
     }
     let text = read_capped(path, max_bytes)?;
-    if let Err(err) = serde_json::from_str::<T>(&text)
+    if let Err(err) = serde_json::from_str::<Stored>(&text)
     {
         return Err(AppError::Usage(format!(
             "{what} {} cannot be read ({err}); fix it or move it aside so saving \

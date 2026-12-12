@@ -36,7 +36,7 @@ impl PreflightOutcome
 
 /// Shapes that a human must approve before the package may run. Kept here as
 /// strings so a mod.json written by an older/newer version still gates.
-fn shape_requires_review(shape: &str) -> bool
+fn has_review_requirement(shape: &str) -> bool
 {
     return matches!(shape, "direct-game-tree" | "img-pack" | "installer-payload");
 }
@@ -46,12 +46,12 @@ fn shape_requires_review(shape: &str) -> bool
 /// A mod's own id must not satisfy its own requirement or trip its own
 /// conflict: `proper_fixes_for_rosa_evolved` contains both `rosa_evolved` and
 /// `proper_fixes`.
-fn another_enabled_mod_matches(enabled_ids: &BTreeSet<String>, own_id: &str, token: &str) -> bool
+fn is_another_enabled_mod_match(enabled_ids: &BTreeSet<String>, own_id: &str, token: &str) -> bool
 {
     return enabled_ids
         .iter()
         .filter(|id| !id.eq_ignore_ascii_case(own_id))
-        .any(|id| super::compat::id_matches(id, token));
+        .any(|id| super::compat::is_id_match(id, token));
 }
 
 pub(crate) fn preflight_profile(

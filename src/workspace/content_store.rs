@@ -47,7 +47,7 @@ impl ContentStore
         return self.root.join(safe_name(sha256));
     }
 
-    pub(crate) fn contains(&self, sha256: &str) -> bool
+    pub(crate) fn has_object(&self, sha256: &str) -> bool
     {
         return self.object_path(sha256).is_file();
     }
@@ -127,7 +127,7 @@ mod tests
         let store = ContentStore::new(root.join("objects"));
         let first = store.ensure(&source, &expected).fixture("store");
         assert!(first.is_file());
-        assert!(store.contains(&expected));
+        assert!(store.has_object(&expected));
         // The same object is reused, and a bare hex hash matches the prefixed
         // manifest spelling for verification purposes.
         let bare = expected.strip_prefix("sha256:").fixture("prefix");
@@ -164,7 +164,7 @@ mod tests
             .ensure(&source, "sha256:0000")
             .expect_err("mismatch");
         assert!(format!("{error}").contains("hash mismatch"));
-        assert!(!store.contains("sha256:0000"));
+        assert!(!store.has_object("sha256:0000"));
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
@@ -180,3 +180,5 @@ mod tests
     }
 
 }
+
+// folder-organization: coherent: the flat module files are the facade over the subsystem folders beside them; the two-level layout is deliberate

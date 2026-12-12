@@ -13,11 +13,11 @@ pub(crate) struct LineAt
     /// This line's pairing key repeats in its source document (timecyc rows
     /// share their first token, for example), so pairing it with the other
     /// side would be a guess.
-    #[serde(skip_serializing_if = "flag_is_false")]
+    #[serde(skip_serializing_if = "is_false_flag")]
     pub(crate) ambiguous_key: bool,
 }
 
-fn flag_is_false(value: &bool) -> bool
+fn is_false_flag(value: &bool) -> bool
 {
     return !*value;
 }
@@ -32,7 +32,7 @@ enum CommentPolicy
 
 impl CommentPolicy
 {
-    fn skips(self) -> bool
+    fn is_skipping(self) -> bool
     {
         return matches!(self, CommentPolicy::Skip);
     }
@@ -272,7 +272,7 @@ fn is_ignorable_line(line: &str, comments: CommentPolicy) -> bool
     {
         return true;
     }
-    return comments.skips()
+    return comments.is_skipping()
         && (line.starts_with('#') || line.starts_with(';') || line.starts_with("//"));
 }
 
@@ -336,7 +336,7 @@ fn sectioned_identities(text: &str, comments: CommentPolicy) -> BTreeSet<String>
 
 fn line_identity(section: Option<&str>, line: &str, comments: CommentPolicy) -> String
 {
-    if !comments.skips()
+    if !comments.is_skipping()
     {
         return normalized_tokens(line);
     }

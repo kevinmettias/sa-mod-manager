@@ -1,4 +1,4 @@
-﻿mod analysis;
+mod analysis;
 mod apply;
 mod build;
 mod conditional_options;
@@ -35,15 +35,16 @@ pub(crate) use content::{
     ModLoaderPriorities, asi_view, build_content_index, cleo_view, effective_install_roots,
     effective_winner, group_entries, is_mergeable_game_resource_file, locate_source_for_target,
     modloader_active_profile, modloader_conflicts, modloader_managed_profile_name, per_mod_flags,
-    read_modloader_log, read_modloader_priorities, read_modloader_priorities_for_profile,
+    parse_modloader_priorities_for, read_modloader_log, read_modloader_priorities,
+    read_modloader_priorities_for_profile,
 };
 pub(crate) use deploy_history::{
     DeployEvidence, latest_deploy_evidence, read_deploy_history, record_deploy_event,
 };
 pub(crate) use copy_journal::{
-    CopyPolicy, destination_is_identical, destination_winner_allows, install_root_destination,
+    CopyPolicy, destination_is_identical, has_destination_winner_allowance, install_root_destination,
     install_root_relative, is_runtime_layer_file, is_save_file, should_skip_file, winner_claims,
-    winner_pattern_matches,
+    is_winner_pattern_match,
 };
 pub(crate) use hash_cache::{cached_content_hash, flush_hash_cache};
 pub(crate) use plan_dedupe::{option_collision_message, selected_option_collisions};
@@ -62,7 +63,7 @@ pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_wi
 pub(crate) use run_lock::{RunLock, acquire_run_lock};
 pub(crate) use run::{
     add_modloader_profile_argument, materialize_profile_for_run_preflighted_with_force,
-    mod_config_deploys, prepare_run, profile_skip_files, profile_winners, render_profile_patch,
+    is_mod_config_deployable, prepare_run, profile_skip_files, profile_winners, render_profile_patch,
     winner_provided_destinations,
     render_profile_modloader_ini, ModloaderRender, PrepareRunOptions, PrepareRunReport,
 };

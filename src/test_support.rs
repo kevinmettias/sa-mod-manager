@@ -39,7 +39,8 @@ pub(crate) fn remove_at_exit(path: &Path)
 
     unsafe extern "C"
     {
-        fn atexit(callback: extern "C" fn()) -> i32;
+        #[link_name = "atexit"]
+        fn register_atexit(callback: extern "C" fn()) -> i32;
     }
 
     extern "C" fn remove_registered()
@@ -66,20 +67,20 @@ pub(crate) fn remove_at_exit(path: &Path)
         // lives for the whole process; the C runtime calls it once at exit.
         unsafe
         {
-            atexit(remove_registered);
+            register_atexit(remove_registered);
         }
     });
 }
 
 /// Unwrap a fixture value or fail the test with the fixture context.
-pub(crate) trait FixtureValue<T>
+pub(crate) trait FixtureValue<Unwrapped>
 {
-    fn fixture(self, what: &str) -> T;
+    fn fixture(self, what: &str) -> Unwrapped;
 }
 
-impl<T, E: std::fmt::Debug> FixtureValue<T> for Result<T, E>
+impl<Unwrapped, Failure: std::fmt::Debug> FixtureValue<Unwrapped> for Result<Unwrapped, Failure>
 {
-    fn fixture(self, what: &str) -> T
+    fn fixture(self, what: &str) -> Unwrapped
     {
         return match self
         {
@@ -90,9 +91,9 @@ impl<T, E: std::fmt::Debug> FixtureValue<T> for Result<T, E>
     }
 }
 
-impl<T> FixtureValue<T> for Option<T>
+impl<Unwrapped> FixtureValue<Unwrapped> for Option<Unwrapped>
 {
-    fn fixture(self, what: &str) -> T
+    fn fixture(self, what: &str) -> Unwrapped
     {
         return match self
         {

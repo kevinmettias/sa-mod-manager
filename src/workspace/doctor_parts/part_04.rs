@@ -292,7 +292,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
         .map(|text| text.trim().to_string())
         .unwrap_or_default();
         // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        if !changelist.is_empty() && changelist.chars().all(|c| c.is_ascii_digit())
+        if !changelist.is_empty() && changelist.chars().all(|character| character.is_ascii_digit())
         {
             FindingDraft::new(
                 "bootstrap",
@@ -362,7 +362,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_step_choice_findings(game_root, &mut findings);
-    collect_launch_target_findings(game_root, &mut findings);
+    collect_launch_target_findings(game_root, game_root, &mut findings);
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
     return DoctorReport::new(DoctorReportSeed {

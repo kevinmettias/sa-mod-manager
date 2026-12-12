@@ -83,7 +83,7 @@ pub(crate) fn collect_vfs_mount_plan(
         // Mount exactly what a copy run deploys: a mod awaiting review or
         // disabled in its own mod.json supplies nothing, so the review gate
         // holds for a VFS launch too.
-        if !crate::planning::mod_config_deploys(&config)
+        if !crate::planning::is_mod_config_deployable(&config)
         {
             notes.push(format!(
                 "{}: not mounted (disabled in its mod.json or awaiting review)",

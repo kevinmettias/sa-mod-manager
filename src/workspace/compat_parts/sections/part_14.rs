@@ -10,6 +10,6 @@
             winner_lines: Vec::new(),
             loser_lines: Vec::new(),
         };
-        assert!(!all_copies_are_identical(&[reference]));
-        assert!(!all_copies_are_identical(&[]));
+        assert!(!is_all_copies_identical(&[reference]));
+        assert!(!is_all_copies_identical(&[]));
     }

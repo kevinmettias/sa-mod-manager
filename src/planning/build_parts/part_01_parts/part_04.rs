@@ -27,7 +27,7 @@ fn adapter_unknown_folder_target(
 /// A payload that contains a runtime loader/proxy DLL or a game executable is
 /// a bootstrap action as a whole: copying it as ordinary mod content would
 /// replace the runtime layer without approval.
-fn candidate_is_bootstrap_payload(candidate: &InstallCandidate) -> bool
+fn is_bootstrap_payload_candidate(candidate: &InstallCandidate) -> bool
 {
     let loaders = crate::constants::loader_proxy_file_names();
     let executables = crate::constants::game_executable_names();
@@ -158,7 +158,7 @@ fn order_overlay_operations(operations: &mut [InstallOperation])
     {
         for other in operations.iter().skip(index + 1)
         {
-            if !same_target_root(&operation.target_root, &other.target_root)
+            if !is_same_target_root(&operation.target_root, &other.target_root)
                 || operation.file_count == other.file_count
             {
                 continue;
@@ -193,7 +193,7 @@ fn skipped_options(report: &PackageReport, options: &CommandOptions) -> Vec<Stri
     return report
         .option_groups
         .iter()
-        .filter(|option| !option_selected(&options.includes, option, &report.option_groups))
+        .filter(|option| !is_option_selected(&options.includes, option, &report.option_groups))
         .cloned()
         .collect();
 }
@@ -201,7 +201,7 @@ fn skipped_options(report: &PackageReport, options: &CommandOptions) -> Vec<Stri
 /// Whether the user selected an option, or a parent folder of it. Choosing a
 /// language or option container selects its subtree; requiring every nested
 /// path to be listed separately makes a container include impossible.
-fn option_selected(includes: &BTreeSet<String>, source: &str, option_groups: &[String]) -> bool
+fn is_option_selected(includes: &BTreeSet<String>, source: &str, option_groups: &[String]) -> bool
 {
     let source = normalize_path(source);
     let source_key = source.to_ascii_lowercase();
@@ -333,7 +333,7 @@ fn overlay_readme_target(
         target_root,
     } = request;
     let adapter = plan_adapter(game_root);
-    if target_kind != TargetKind::DirectManaged || !adapter.modloader_overlay_target(target)
+    if target_kind != TargetKind::DirectManaged || !adapter.is_modloader_overlay_target(target)
     {
         return ReadmeTarget { kind: target_kind, root: target_root };
     }
@@ -379,7 +379,7 @@ struct OverlayReadmeTarget<'a>
 
 /// Whether a caller's include selection names this source (an exact path or a
 /// folder containing it).
-fn include_names_source(includes: &BTreeSet<String>, source: &str) -> bool
+fn is_include_naming_source(includes: &BTreeSet<String>, source: &str) -> bool
 {
     let source = normalize_path(source).to_ascii_lowercase();
     return includes.iter().any(|include| {
@@ -388,7 +388,7 @@ fn include_names_source(includes: &BTreeSet<String>, source: &str) -> bool
     });
 }
 
-fn source_is_a_file(source: &str, entries: &[PackageEntry]) -> bool
+fn is_source_file(source: &str, entries: &[PackageEntry]) -> bool
 {
     let source = normalize_path(source);
     return entries

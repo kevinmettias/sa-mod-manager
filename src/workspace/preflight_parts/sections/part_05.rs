@@ -20,8 +20,8 @@
         // "for the first time" and "main.scm" are prose and payload vocabulary,
         // not names of the mods in the profile.
         let line = "of course it is not compatible with other mods that replace the main.scm and script.img files. always start a new game if you will use this mod for the first time.";
-        assert!(!mod_named_in_readme_conflict(line, &first_person, &storyline));
-        assert!(!mod_named_in_readme_conflict(line, &hd_cj, &storyline));
+        assert!(!has_readme_conflict_name(line, &first_person, &storyline));
+        assert!(!has_readme_conflict_name(line, &hd_cj, &storyline));
 
         // The author's own mod name is the sentence subject: "RoSA is not
         // compatible with servers ..." is not an accusation of the RoSA family.
@@ -42,6 +42,6 @@
         };
         let server_line =
             "rosa is not compatible with servers that heavily modify the map, usually servers with custom launchers.";
-        assert!(!mod_named_in_readme_conflict(server_line, &local_rosa, &rosa));
-        assert!(!mod_named_in_readme_conflict(server_line, &proper_fixes, &rosa));
+        assert!(!has_readme_conflict_name(server_line, &local_rosa, &rosa));
+        assert!(!has_readme_conflict_name(server_line, &proper_fixes, &rosa));
     }

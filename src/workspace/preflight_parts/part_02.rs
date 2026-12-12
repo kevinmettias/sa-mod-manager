@@ -40,7 +40,7 @@ pub(crate) fn preflight_profile_verified(
         .filter(|entry| entry.enabled)
         .filter(|entry| {
             read_mod_config_json(&entry.config)
-                .map(|config| crate::planning::mod_config_deploys(&config))
+                .map(|config| crate::planning::is_mod_config_deployable(&config))
                 .unwrap_or(false)
         })
         .map(|entry| entry.id.clone())
@@ -144,7 +144,7 @@ pub(crate) fn preflight_profile_verified(
             if !config
                 .install_roots
                 .iter()
-                .any(|root| crate::reporting::same_game_path(&root.source, key))
+                .any(|root| crate::reporting::is_same_game_path(&root.source, key))
             {
                 outcome.warnings.push(format!(
                     "{}: this profile's setting for install root `{key}` matches no root of the mod (renamed or removed by an update?), so the mod's roots deploy as it ships them; review them in this profile",
@@ -154,7 +154,7 @@ pub(crate) fn preflight_profile_verified(
         }
         let mut review_blocked = false;
         if let Some(shape) = config.shape.as_deref()
-            && shape_requires_review(shape)
+            && has_review_requirement(shape)
             && config.review.as_deref() != Some("approved")
         {
             outcome.blockers.push(format!(
@@ -198,7 +198,7 @@ pub(crate) fn preflight_profile_verified(
         }
         for required in &config.requires
         {
-            let satisfied_by_mod = another_enabled_mod_matches(&enabled_ids, &config.id, required);
+            let satisfied_by_mod = is_another_enabled_mod_match(&enabled_ids, &config.id, required);
             let dependency_id = required.trim().trim_start_matches('=').trim();
             let satisfied_by_dependency = dependencies
                 .iter()
@@ -213,7 +213,7 @@ pub(crate) fn preflight_profile_verified(
         }
         for conflict in &config.conflicts
         {
-            if another_enabled_mod_matches(&enabled_ids, &config.id, conflict)
+            if is_another_enabled_mod_match(&enabled_ids, &config.id, conflict)
             {
                 outcome.blockers.push(format!(
                     "{} conflicts with enabled mod matching `{conflict}`",
@@ -322,7 +322,7 @@ pub(crate) fn preflight_profile_verified(
         let deployable_steps = config
             .manual_payloads
             .iter()
-            .filter(|payload| !payload_inside_unselected_option(&config, payload))
+            .filter(|payload| !is_payload_inside_unselected_option(&config, payload))
             .count();
         if deployable_roots == 0 && deployable_steps == 0
         {

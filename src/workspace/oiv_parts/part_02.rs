@@ -34,7 +34,7 @@ pub(crate) fn build_oiv_package(
     let mut additions: Vec<(String, String)> = Vec::new();
     for file in collect_files_recursive(source_dir)?
     {
-        if !all_files && !oiv_file_is_content(&file, includes)
+        if !all_files && !is_oiv_file_content(&file, includes)
         {
             continue;
         }
@@ -150,7 +150,7 @@ fn ensure_replaceable_export_folder(output: &Path, source_dir: &Path) -> Result<
     return Ok(());
 }
 
-fn oiv_file_is_content(file: &Path, includes: &[String]) -> bool
+fn is_oiv_file_content(file: &Path, includes: &[String]) -> bool
 {
     let name = file
         .file_name()

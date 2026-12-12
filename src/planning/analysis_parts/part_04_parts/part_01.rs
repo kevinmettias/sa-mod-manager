@@ -129,7 +129,7 @@ fn has_line_path(line_path: LinePath<'_>) -> bool
     return line.contains(&path_words);
 }
 
-fn folder_holds_named_file(folder: &str, files: &[String]) -> bool
+fn has_named_file_in_folder(folder: &str, files: &[String]) -> bool
 {
     let prefix = format!("{}/", folder.to_ascii_lowercase());
     return files
@@ -137,7 +137,7 @@ fn folder_holds_named_file(folder: &str, files: &[String]) -> bool
         .any(|path| path.to_ascii_lowercase().starts_with(&prefix));
 }
 
-fn mentions_name(line: &str, name: &str) -> bool
+fn has_name_mention(line: &str, name: &str) -> bool
 {
     let words = name_words(&name.to_ascii_lowercase());
     return !words.is_empty() && has_line_token(LineNeedle { line, needle: &words });
@@ -154,8 +154,8 @@ fn archive_entry_names(line_lower: &str, path_lower: &str) -> Option<bool>
         .next()
         .and_then(|name| name.rsplit_once('.'))
         .is_some_and(|(stem, extension)| !stem.is_empty() && !extension.is_empty());
-    let names_file = has_extension && mentions_file_stem(line_lower, &file_stem(path_lower));
-    let names_folder = names_containing_folder(line_lower, path_lower);
+    let names_file = has_extension && has_file_stem_mention(line_lower, &file_stem(path_lower));
+    let names_folder = has_folder_containing_name(line_lower, path_lower);
     if !names_file && !names_folder
     {
         return None;
@@ -165,7 +165,7 @@ fn archive_entry_names(line_lower: &str, path_lower: &str) -> Option<bool>
 
 /// Whether the line names the stem as a whole word. Short stems are ordinary
 /// words (`wad`, `hud`) and match prose too readily.
-fn mentions_file_stem(line_lower: &str, stem: &str) -> bool
+fn has_file_stem_mention(line_lower: &str, stem: &str) -> bool
 {
     const MIN_EVIDENCE_STEM_CHARS: usize = 5;
     if stem.len() < MIN_EVIDENCE_STEM_CHARS
@@ -193,7 +193,7 @@ fn mentions_file_stem(line_lower: &str, stem: &str) -> bool
 /// Whether the line actually moves content into an archive. A step header
 /// ("Open weapons.img located in …") names one but does not copy into it; only
 /// a transfer verb makes a claim.
-fn claims_archive_content(line_lower: &str) -> bool
+fn has_archive_content_claim(line_lower: &str) -> bool
 {
     let verbs = [
         "drag", "drop", "copy", "install", "put", "place", "move", "transfer", "import",
@@ -220,7 +220,7 @@ fn archive_claim_destination(context: &ReadmeLineContext, line_lower: &str) -> O
 /// A line telling the reader to run a batch/shell installer is a manual step,
 /// not a copy: the manager never runs scripts, and the "install" in
 /// `INSTALL - EHI.bat` must not be read as an install verb.
-fn names_runnable_installer(original: &str, normalized: &str) -> bool
+fn has_runnable_installer_name(original: &str, normalized: &str) -> bool
 {
     let runs = ["run", "execute", "executar", "ejecutar"]
         .iter()

@@ -9,7 +9,7 @@ impl SanAndreasModUi
     /// no binding, so the caller can fall back to an unmanaged launch.
     /// External changes are confirmed first; cloud paths are refused in the UI
     /// (the CLI has an explicit override).
-    pub(super) fn request_managed_environment_launch(
+    pub(super) fn try_request_managed_environment_launch(
         &mut self,
         ctx: &egui::Context,
     ) -> bool
@@ -47,14 +47,14 @@ impl SanAndreasModUi
             }
             LaunchSaveSet::Named(save_set) =>
             {
-                if !save_set_exists(&self.game_root(), &save_set)
+                if !is_save_set_present(&self.game_root(), &save_set)
                 {
                     self.record_error(AppError::Usage(format!(
                         "save set `{save_set}` no longer exists"
                     )));
                     return true;
                 }
-                return self.continue_managed_launch(
+                return self.try_continue_managed_launch(
                     ctx,
                     ManagedLaunchPlan {
                         profile,
@@ -72,7 +72,7 @@ impl SanAndreasModUi
         }
         if let Some(save_set) = self.selected_profile_save_set()
         {
-            return self.continue_managed_launch(
+            return self.try_continue_managed_launch(
                     ctx,
                     ManagedLaunchPlan {
                         profile,
@@ -89,7 +89,7 @@ impl SanAndreasModUi
         // First use of the default vault: honor it only if it already exists;
         // otherwise ask whether to inherit the live saves once or start empty.
         let vault = default_vault_name(&profile);
-        if save_set_exists(&self.game_root(), &vault)
+        if is_save_set_present(&self.game_root(), &vault)
         {
             if let Err(err) =
                 set_profile_save_set(&self.game_root(), &profile, Some(&vault))
@@ -97,7 +97,7 @@ impl SanAndreasModUi
                 self.record_error(err);
                 return true;
             }
-            return self.continue_managed_launch(
+            return self.try_continue_managed_launch(
                     ctx,
                     ManagedLaunchPlan {
                         profile,

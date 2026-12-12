@@ -34,7 +34,7 @@ impl SanAndreasModUi
                 continue;
             };
             // A mod the run skips copies nothing: no provider, no winner.
-            if !crate::planning::mod_config_deploys(&item.config)
+            if !crate::planning::is_mod_config_deployable(&item.config)
             {
                 continue;
             }

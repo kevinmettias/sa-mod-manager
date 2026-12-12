@@ -17,7 +17,7 @@ pub(crate) fn tree_bytes(path: &Path) -> u64
         .sum();
 }
 
-pub(crate) fn tree_is_stale(path: &Path, age: Duration) -> bool
+pub(crate) fn is_tree_stale(path: &Path, age: Duration) -> bool
 {
     let mut newest = None;
     for file in collect_files_recursive(path).unwrap_or_default()

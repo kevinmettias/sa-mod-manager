@@ -38,7 +38,7 @@ impl Default for EmulatorProfile
 
 impl EmulatorProfile
 {
-    pub(crate) fn passes_state(&self) -> bool
+    pub(crate) fn is_passing_state(&self) -> bool
     {
         return self
             .arguments
@@ -304,7 +304,7 @@ pub(crate) fn launch_emulator_state(
         arguments,
         state: state.display().to_string(),
         state_sha256,
-        state_loaded: profile.passes_state(),
+        state_loaded: profile.is_passing_state(),
         dry_run,
         pid: None,
         session: None,

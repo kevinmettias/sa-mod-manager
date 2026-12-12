@@ -9,7 +9,7 @@
                 after: vec!["base".to_string()],
             }],
         };
-        let mods = matchable(&["base.esp"]);
+        let mods = matchable_mod(&["base.esp"]);
         let batch = build_loot_constraints(&rules, &mods, "userlist.yaml");
         assert!(
             batch.unmatched_groups.contains(&"ui".to_string()),

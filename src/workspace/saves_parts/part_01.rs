@@ -242,7 +242,7 @@ pub(crate) fn discover_save_root_for_variant(
         return Ok(root.to_path_buf());
     }
     let prefer_eflc = adapter
-        .map(|adapter| adapter.save_folder_prefers_eflc(variant))
+        .map(|adapter| adapter.is_save_folder_preferring_eflc(variant))
         .unwrap_or(false);
     let candidates = ordered_save_candidates(
         adapter,
@@ -300,7 +300,7 @@ enum EflcPreference
 
 impl EflcPreference
 {
-    fn prefers(self) -> bool
+    fn is_preferred(self) -> bool
     {
         return matches!(self, EflcPreference::Prefer);
     }
@@ -308,7 +308,7 @@ impl EflcPreference
 
 fn ordered_save_candidates(adapter: Option<GameAdapterId>, eflc: EflcPreference) -> Vec<PathBuf>
 {
-    let prefer_eflc = eflc.prefers();
+    let prefer_eflc = eflc.is_preferred();
     let mut candidates = save_root_candidates(adapter);
     if prefer_eflc
     {
@@ -394,7 +394,7 @@ fn steam_userdata_remote_candidates(app_id: &str) -> Vec<PathBuf>
         {
             let name = entry.file_name().to_string_lossy().to_string();
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-            if name.is_empty() || !name.chars().all(|c| c.is_ascii_digit())
+            if name.is_empty() || !name.chars().all(|character| character.is_ascii_digit())
             {
                 continue;
             }

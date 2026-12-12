@@ -43,7 +43,7 @@ impl SanAndreasModUi
         if self.save_panel.launch == LaunchSaveSet::Default
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && self.selected_profile_save_set().is_none()
-            && !save_set_exists(
+            && !is_save_set_present(
                 &self.game_root(),
                 &default_vault_name(&self.selected_profile),
             )

@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 use eframe::egui;
 
 use super::state::{InfrastructureItem, ModConfigItem, UiState};

@@ -36,9 +36,9 @@ pub(crate) fn collect_profile_conflict_report(
             winner: winner.unwrap_or_default(),
             winner_override: claims.first().cloned(),
             protected: protected_target_kind(adapter, &entry.target),
-            documentation: documentation_target(&entry.target),
+            documentation: is_documentation_target(&entry.target),
             mergeable: adapter
-                .is_some_and(|adapter| adapter.merges_game_resource_file(&entry.target)),
+                .is_some_and(|adapter| adapter.has_game_resource_file_merge(&entry.target)),
         });
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));
@@ -134,7 +134,7 @@ fn shadowed_mods(
 fn is_copyable_target(adapter: Option<GameAdapterId>, target: &str) -> bool
 {
     let protected = protected_target_kind(adapter, target).is_some();
-    return !protected && !documentation_target(target);
+    return !protected && !is_documentation_target(target);
 }
 
 /// Classify a shared target an ordinary run never copies: the game executable
@@ -162,10 +162,10 @@ pub(crate) fn protected_target_kind(
 /// metadata file or a documentation-format document. Generic `.txt` is not
 /// enough on its own — GTA IV/V `commandline.txt` and engine data tables are
 /// functional — so only documentation-looking names qualify.
-pub(crate) fn documentation_target(target: &str) -> bool
+pub(crate) fn is_documentation_target(target: &str) -> bool
 {
     let name = target.rsplit('/').next().unwrap_or(target);
-    if documentation_file_name(name)
+    if is_documentation_file_name(name)
     {
         return true;
     }
@@ -180,7 +180,7 @@ pub(crate) fn documentation_target(target: &str) -> bool
 }
 
 /// Documentation-looking file names: readmes, licences and system metadata.
-fn documentation_file_name(name: &str) -> bool
+fn is_documentation_file_name(name: &str) -> bool
 {
     return is_readme_name(name) || is_legal_document_name(name) || is_system_metadata_name(name);
 }

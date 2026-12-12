@@ -431,7 +431,7 @@ fn redeploy_cow_after_rollback(game_root: &Path, mod_id: &str)
     }
 }
 
-fn print_json_report<T: Serialize>(value: &T) -> Result<(), AppError>
+fn print_json_report<Payload: Serialize>(value: &Payload) -> Result<(), AppError>
 {
     let text = serde_json::to_string_pretty(value)
         .map_err(|err| AppError::Tool(format!("serialize report: {err}")))?;

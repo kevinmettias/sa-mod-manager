@@ -174,7 +174,7 @@ fn forget_pending_run(game_root: &Path, journal: &Path) -> Result<(), AppError>
 
 /// Whether the program a pending run recorded still runs, judged with the
 /// fingerprint its record file keeps beside the id.
-fn pending_run_process_running(game_root: &Path, record: &PendingRunRecord) -> bool
+fn is_running_pending_run_process(game_root: &Path, record: &PendingRunRecord) -> bool
 {
     let record_path = pending_record_path(game_root, &record.journal);
     let start_ticks = read_capped(&record_path, README_ACCEPT_MAX_BYTES)

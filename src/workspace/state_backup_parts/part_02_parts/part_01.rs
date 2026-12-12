@@ -79,8 +79,8 @@ fn is_restorable(target: StateBackupTarget<'_>, file: &StateBackupFile) -> bool
     let state = state_directory(game_root);
     let blocked_folder = destination
         .parent()
-        .is_some_and(|parent| parent != state && blocked_directory(parent, &state));
-    return !blocked_folder && !blocked_file(&destination, &state);
+        .is_some_and(|parent| parent != state && is_blocked_directory(parent, &state));
+    return !blocked_folder && !is_blocked_file(&destination, &state);
 }
 
 /// Put the state back to a snapshot after a failed restore: every file it
@@ -208,7 +208,7 @@ fn collect_state_files(
                 push_unblocked_directory(&mut stack, &path, state);
                 continue;
             }
-            if !metadata.is_file() || blocked_file(&path, state)
+            if !metadata.is_file() || is_blocked_file(&path, state)
             {
                 continue;
             }
@@ -232,7 +232,7 @@ fn collect_state_files(
 /// Queue a directory for the state walk unless a blocked subtree owns it.
 fn push_unblocked_directory(stack: &mut Vec<PathBuf>, path: &Path, state: &Path)
 {
-    if !blocked_directory(path, state)
+    if !is_blocked_directory(path, state)
     {
         stack.push(path.to_path_buf());
     }
@@ -329,7 +329,7 @@ fn ensure_restore_allowed(game_root: &Path) -> Result<(), AppError>
     return Ok(());
 }
 
-fn blocked_directory(path: &Path, state: &Path) -> bool
+fn is_blocked_directory(path: &Path, state: &Path) -> bool
 {
     let Ok(relative) = path.strip_prefix(state) else {
         return true;

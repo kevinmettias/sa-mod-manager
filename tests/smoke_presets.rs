@@ -1,11 +1,11 @@
 //! Preset smoke tests: ReShade/ENB-style config inspection, mixing, recipes and
 //! profile-level remixing, run through the real binary against temp folders.
 
-mod common;
+mod harness;
 
 use std::fs;
 
-use common::*;
+use harness::*;
 
 #[test]
 fn preset_inspect_and_mix_work_on_reshade_style_configs()

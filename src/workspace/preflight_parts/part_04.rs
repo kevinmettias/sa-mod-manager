@@ -2,7 +2,7 @@
 /// Whether a manual payload lives inside an option folder the package has not
 /// selected. Such a step applies only if that option is chosen, so it does not
 /// make an otherwise empty package deployable today.
-fn payload_inside_unselected_option(config: &ModConfigJson, payload: &ManualPayload) -> bool
+fn is_payload_inside_unselected_option(config: &ModConfigJson, payload: &ManualPayload) -> bool
 {
     let path = normalize_path(&payload.path).to_ascii_lowercase();
     let selected: BTreeSet<String> = config
@@ -12,7 +12,7 @@ fn payload_inside_unselected_option(config: &ModConfigJson, payload: &ManualPayl
         .collect();
     return config.available_options.iter().any(|option| {
         let option = normalize_path(option).to_ascii_lowercase();
-        !option.is_empty() && !selected.contains(&option) && path_matches_option(&path, &option)
+        !option.is_empty() && !selected.contains(&option) && is_path_option_match(&path, &option)
     });
 }
 
@@ -43,5 +43,4 @@ mod tests
 }
 
 #[cfg(test)]
-#[path = "../preflight_tests_extra.rs"]
-mod tests_extra;
+mod preflight_tests_extra;

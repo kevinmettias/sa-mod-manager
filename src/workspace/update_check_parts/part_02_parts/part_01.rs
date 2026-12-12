@@ -247,12 +247,12 @@ pub(crate) fn read_update_cache(
     // profile bundle restored) or gone, the result describes nothing
     // installed. Checking here holds for every writer, instead of each one
     // having to remember to drop the cache.
-    items.retain(|_, item| cached_result_is_current(game_root, item));
+    items.retain(|_, item| is_cached_result_current(game_root, item));
     return items;
 }
 
 /// Whether a cached result still describes the mod as installed.
-fn cached_result_is_current(game_root: &Path, item: &UpdateCheckItem) -> bool
+fn is_cached_result_current(game_root: &Path, item: &UpdateCheckItem) -> bool
 {
     let config_path = state_directory(game_root)
         .join("mods")
@@ -294,7 +294,7 @@ pub(crate) fn required_dependency_ids(
     {
         for dependency in &metadata.dependencies
         {
-            if crate::parsing::declares_requirement(&metadata.format, dependency)
+            if crate::parsing::has_requirement_declaration(&metadata.format, dependency)
             {
                 ids.insert(dependency.id.clone());
             }

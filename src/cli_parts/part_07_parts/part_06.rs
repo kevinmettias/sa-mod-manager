@@ -6,7 +6,7 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut archive_values: Vec<String> = Vec::new();
     let mut yes = false;
     let mut redeploy = true;
-    let mut stop_on_error = crate::settings::update_stop_on_error();
+    let mut stop_on_error = crate::settings::is_update_stop_on_error();
     let mut json = false;
     let mut game_root = default_game_root_path();
     let mut iter = arguments.into_iter();

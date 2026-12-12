@@ -46,7 +46,7 @@ fn apply_set_key_patches(
         for insert in inserts.iter_mut()
         {
             if insert.key.eq_ignore_ascii_case(key)
-                && section_matches(patch.section.as_deref(), insert.created_section.as_deref())
+                && is_section_match(patch.section.as_deref(), insert.created_section.as_deref())
             {
                 insert.value = value;
                 matched_insert = true;
@@ -139,7 +139,7 @@ struct SetKeyPatchResult
     unmatched: Vec<String>,
 }
 
-/// Semantics match [`apply_set_key`]: every matching line in scope is replaced,
+/// Semantics match [`try_apply_set_key`]: every matching line in scope is replaced,
 /// and a key with no match is inserted by the normal placement rules.
 /// A key this pass has inserted but not yet written to the text.
 struct PendingInsert<'a>
@@ -150,7 +150,7 @@ struct PendingInsert<'a>
     created_section: Option<String>,
 }
 
-fn apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: &str) -> bool
+fn try_apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: &str) -> bool
 {
     let key = patch.key.as_deref().unwrap_or_default();
     let value = patch.value.as_deref().unwrap_or_default();
@@ -164,7 +164,7 @@ fn apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: 
             current_section = Some(section.to_string());
             continue;
         }
-        if !section_matches(wanted_section, current_section.as_deref())
+        if !is_section_match(wanted_section, current_section.as_deref())
         {
             continue;
         }
@@ -206,7 +206,7 @@ fn remove_key_lines(lines: &mut Vec<String>, patch: &LinePatch) -> usize
             current_section = Some(section.to_string());
             return true;
         }
-        if !section_matches(wanted_section, current_section.as_deref())
+        if !is_section_match(wanted_section, current_section.as_deref())
         {
             return true;
         }

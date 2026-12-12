@@ -1,4 +1,4 @@
-﻿mod archive_password;
+mod archive_password;
 mod cli;
 mod constants;
 mod game;
@@ -73,7 +73,7 @@ mod prelude
         path_from_package_root, parse_loot_rules, merge_loot_rules, document_text, LootRules,
         synthesize_unrecognized_payloads,
         read_mod_config_json,
-        package_reads_are_in_process, read_package_bytes_file, read_package_text_file,
+        is_package_reads_in_process, read_package_bytes_file, read_package_text_file,
         read_profile_json, read_text_any_encoding, read_text_any_encoding_capped,
         read_text_keeping_lines,
         has_conflict_marker, is_conditional_conflict_advice,
@@ -100,10 +100,10 @@ mod prelude
         DeployEvidence,
         print_install_plan, print_recovered_manual_steps, read_modloader_log,
         read_modloader_priorities,
-        GameFileRewrite, rewrite_game_file_journaled, should_skip_file, destination_winner_allows, CopyPolicy,
+        GameFileRewrite, rewrite_game_file_journaled, should_skip_file, has_destination_winner_allowance, CopyPolicy,
         is_runtime_layer_file, is_save_file, destination_is_identical,
         install_root_destination, install_root_relative,
-        winner_claims, winner_pattern_matches,
+        winner_claims, is_winner_pattern_match,
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
@@ -119,12 +119,12 @@ mod prelude
         find_seven_zip, human_bytes, human_datetime, is_documentation_folder_name,
         is_readme_name, is_reference_folder_name, is_superseded_folder_name, is_system_metadata_name,
         is_change_log_name,
-        is_parenthesized_name, is_drive_segment, path_is_under_folder, compact_name,
+        is_parenthesized_name, is_drive_segment, is_path_under_folder, compact_name,
         variant_family_key,
         is_text_document_name, is_translation_folder_name,
         is_legal_document_name, is_uninstall_path,
         json_escape, list_matching, normalize_path, option_family_root, option_tree_lines,
-        package_id, print_report, file_stem, name_words, same_game_path,
+        package_id, print_report, file_stem, name_words, is_same_game_path,
         read_capped, safe_name, safe_profile_name, strip_utf8_bom,
         state_directory, unescape_value, unix_now, write_bytes_atomic, write_text_atomic,
         copy_file_atomic,
@@ -136,7 +136,7 @@ mod prelude
         read_display_meta, refresh_display_metadata,
         write_display_meta,
         VortexDownload, VortexImportOptions, VortexImportReport,
-        import_vortex_downloads, list_vortex_downloads, vortex_game_for_root, vortex_game_matches,
+        import_vortex_downloads, list_vortex_downloads, vortex_game_for_root, is_vortex_game_match,
         vortex_status,
         SaveSession, SaveSessionEnd, SaveSessionRecovery, SaveSetRevision, SaveSetSummary, preflight_save_session, SessionPreflight,
         record_session_game_exit, record_session_game_pid, run_managed_save_session,
@@ -170,6 +170,7 @@ mod prelude
         prune_update_state, read_update_cache, rebuild_environment, required_dependency_ids,
         Redeployment, restore_mod_version, rollback_update_batch, active_session, begin_save_session,
         LiveSaves, end_save_session, list_sessions, recover_save_sessions, list_save_sets,
+        ProfileDiffReport, collect_profile_diff, render_profile_diff,
         create_save_set, capture_save_set, branch_save_set, diff_save_revisions,
         CaptureOptions, CaptureRequest, SaveSetDiff, SaveSetIndex,
         ImportSaveRevision,
@@ -194,7 +195,7 @@ mod prelude
         BranchSaveSet, RevisionLabel, SaveArtifactKey, SaveArtifactLink, SaveRevisionTarget,
         prune_save_objects, profile_save_set,
         set_profile_save_set, NewSaveSetSource, SaveRootSource, BeginSaveSession,
-        read_save_set_index, save_set_exists,
+        read_save_set_index, is_save_set_present,
         set_mod_game_compatibility,
         set_mod_release_version, set_mod_update_policy, set_mod_update_source,
         set_nexus_api_key, verify_environment, collect_vfs_mount_plan,
@@ -248,7 +249,7 @@ mod prelude
 
         ConflictDifferenceReport, ManualStepTarget, ManualStepTargetReport, ProviderDifference,
         BaselineDiff, create_baseline, diff_baseline,
-        pick_effective_winner, profile_winner_map, protected_target_kind, documentation_target,
+        pick_effective_winner, profile_winner_map, protected_target_kind, is_documentation_target,
         is_config_conflict_target,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,
         apply_load_order, export_profile_order, import_loot_order, import_profile_order,
@@ -298,7 +299,7 @@ mod prelude
         SaveProfileRecord, SaveReconstruction, profile_for_save, reconstruct_save,
         scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
         OnlinePolicy, OnlineReadiness, online_launch_gate, profile_online_policy,
-        profile_online_readiness, profile_online_risk_acknowledged, set_profile_online_policy,
+        profile_online_readiness, is_profile_online_risk_acknowledged, set_profile_online_policy,
         set_profile_online_risk_acknowledged,
         set_mod_option, OptionSelectionReport,
         collect_steam_status, no_instances_error,
@@ -354,7 +355,7 @@ pub mod api
     {
         let record = collect_experiment_record(game_root, profile)
             .map_err(|err| err.to_string())?;
-        return json(&record);
+        return to_json_text(&record);
     }
 
     /// Compare a saved experiment record with the environment on disk.
@@ -365,16 +366,16 @@ pub mod api
     {
         let report = verify_experiment(game_root, record_path)
             .map_err(|err| err.to_string())?;
-        return json(&report);
+        return to_json_text(&report);
     }
 
     /// Library provenance: import identity, release/source metadata and
     /// captured version counts for every imported mod.
-    pub fn provenance(game_root: &Path) -> Result<String, String>
+    pub fn provenance_report(game_root: &Path) -> Result<String, String>
     {
         let report = collect_provenance_report(game_root)
             .map_err(|err| err.to_string())?;
-        return json(&report);
+        return to_json_text(&report);
     }
 
     /// Compare two saved experiment records without reading a current
@@ -386,7 +387,7 @@ pub mod api
     {
         let report = compare_experiment_files(a_path, b_path)
             .map_err(|err| err.to_string())?;
-        return json(&report);
+        return to_json_text(&report);
     }
 
     /// A save set's revision index (manifests, providers, labels).
@@ -394,7 +395,7 @@ pub mod api
     {
         let index = read_save_set_index(game_root, set)
             .map_err(|err| err.to_string())?;
-        return json(&index);
+        return to_json_text(&index);
     }
 
     /// The manifest diff between two save revisions.
@@ -407,7 +408,7 @@ pub mod api
     {
         let diff = diff_save_revisions(game_root, set, from, to)
             .map_err(|err| err.to_string())?;
-        return json(&diff);
+        return to_json_text(&diff);
     }
 
     /// The profile's environment status (built/stale/isolation/recipe).
@@ -418,7 +419,7 @@ pub mod api
     {
         let status = environment_status(game_root, profile)
             .map_err(|err| err.to_string())?;
-        return json(&status);
+        return to_json_text(&status);
     }
 
     /// Verify an environment's files against its manifest.
@@ -429,10 +430,10 @@ pub mod api
     {
         let report = verify_environment(game_root, profile)
             .map_err(|err| err.to_string())?;
-        return json(&report);
+        return to_json_text(&report);
     }
 
-    fn json<Payload: serde::Serialize>(value: &Payload) -> Result<String, String>
+    fn to_json_text<Payload: serde::Serialize>(value: &Payload) -> Result<String, String>
     {
         return serde_json::to_string_pretty(value)
             .map_err(|err| format!("serialize API result: {err}"));
@@ -468,3 +469,5 @@ pub fn run()
 {
     cli::main();
 }
+
+// folder-organization: coherent: the flat module files are the facade over the subsystem folders beside them; the two-level layout is deliberate

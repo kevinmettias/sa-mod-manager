@@ -212,7 +212,7 @@ fn steam_status_report(json: bool) -> Result<(), AppError>
 }
 
 /// Whether a selector is a bare numeric Steam app id.
-fn looks_like_app_id(selector: &str) -> bool
+fn is_app_id_shaped(selector: &str) -> bool
 {
     return selector
         .chars()

@@ -15,12 +15,12 @@ mod tests
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
         let entries = vec![
-            entry("radar.img"),
-            entry("hud.wtd"),
-            entry("README.txt"),
-            entry("plugins/NoCursorEscape.asi"),
+            fixture_entry("radar.img"),
+            fixture_entry("hud.wtd"),
+            fixture_entry("README.txt"),
+            fixture_entry("plugins/NoCursorEscape.asi"),
         ];
-        let candidates = vec![candidate("plugins/NoCursorEscape.asi")];
+        let candidates = vec![candidate_shape("plugins/NoCursorEscape.asi")];
 
         let payloads = collect_manual_payloads(&root, &entries, &candidates);
 
@@ -51,7 +51,7 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
-        let payloads = collect_manual_payloads(&root, &[entry("SGTA400")], &[]);
+        let payloads = collect_manual_payloads(&root, &[fixture_entry("SGTA400")], &[]);
         assert_eq!(payloads.len(), 1);
         assert_eq!(payloads[0].tool, "game saves");
         assert!(payloads[0].reason.contains("save folder"));
@@ -62,11 +62,11 @@ mod tests
     fn packages_with_no_candidates_name_their_payload_paths()
     {
         let entries = vec![
-            entry("Shaders/RTGI.fx"),
-            entry("Shaders/qUINT.fxh"),
-            entry("Textures/bluenoise.bmp"),
-            entry("license agreement.txt"),
-            entry("README.md"),
+            fixture_entry("Shaders/RTGI.fx"),
+            fixture_entry("Shaders/qUINT.fxh"),
+            fixture_entry("Textures/bluenoise.bmp"),
+            fixture_entry("license agreement.txt"),
+            fixture_entry("README.md"),
         ];
         let payloads = synthesize_unrecognized_payloads(&entries, &[], &[], &[]);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
@@ -76,7 +76,7 @@ mod tests
         // A candidate for one top-level still leaves the rest named: files
         // inside the planned top-level are named individually.
         let with_candidate =
-            synthesize_unrecognized_payloads(&entries, &[candidate("Shaders")], &[], &[]);
+            synthesize_unrecognized_payloads(&entries, &[candidate_shape("Shaders")], &[], &[]);
         let paths: Vec<&str> = with_candidate
             .iter()
             .map(|payload| payload.path.as_str())
@@ -88,9 +88,9 @@ mod tests
     fn uncovered_files_beside_manual_artifacts_are_named()
     {
         let entries = vec![
-            entry("pedhealth.meta"),
-            entry("Realistic Euphoria Reactions 1.2.oiv"),
-            entry("ReadMe.txt"),
+            fixture_entry("pedhealth.meta"),
+            fixture_entry("Realistic Euphoria Reactions 1.2.oiv"),
+            fixture_entry("ReadMe.txt"),
         ];
         let manual = vec![ManualPayload {
             path: "Realistic Euphoria Reactions 1.2.oiv".to_string(),
@@ -115,10 +115,10 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         let entries = vec![
-            entry("Install.oiv"),
-            entry("Uninstall.oiv"),
-            entry("Traffic/popcycle.dat"),
-            entry("Traffic/Uninstall/popcycle.dat"),
+            fixture_entry("Install.oiv"),
+            fixture_entry("Uninstall.oiv"),
+            fixture_entry("Traffic/popcycle.dat"),
+            fixture_entry("Traffic/Uninstall/popcycle.dat"),
         ];
         let payloads = collect_manual_payloads(&root, &entries, &[]);
         let install = payloads
@@ -151,12 +151,12 @@ mod tests
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(root.join("GTA5.exe"), b"exe").expect("write fixture");
         let entries = vec![
-            entry("enzo02/dlc.rpf"),
-            entry("[Add-On]/update/x64/dlcpacks/bc/dlc.rpf"),
-            entry("1955 Gullwing/Add-on/x64/dlcpacks/300sl/dlc.rpf"),
-            entry("2017 Ford GT/ADD-ON/Files/dlc.rpf"),
-            entry("dlc.rpf"),
-            entry("readme.txt"),
+            fixture_entry("enzo02/dlc.rpf"),
+            fixture_entry("[Add-On]/update/x64/dlcpacks/bc/dlc.rpf"),
+            fixture_entry("1955 Gullwing/Add-on/x64/dlcpacks/300sl/dlc.rpf"),
+            fixture_entry("2017 Ford GT/ADD-ON/Files/dlc.rpf"),
+            fixture_entry("dlc.rpf"),
+            fixture_entry("readme.txt"),
         ];
         let payloads = collect_manual_payloads(&root, &entries, &[]);
         let addon = payloads
@@ -202,7 +202,7 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
-        let payloads = collect_manual_payloads(&root, &[entry("update/fix.xdelta")], &[]);
+        let payloads = collect_manual_payloads(&root, &[fixture_entry("update/fix.xdelta")], &[]);
         assert_eq!(payloads.len(), 1);
         assert!(payloads[0].tool.contains("xdelta"));
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -212,11 +212,11 @@ mod tests
     fn example_template_and_documentation_folders_are_not_payloads()
     {
         let entries = vec![
-            entry("advanced_plugin_management_example/settings.ini"),
-            entry("templates/thing.dat"),
-            entry("docs/notes.txt"),
-            entry("ExampleMod/data/thing.dat"),
-            entry("scripts/global.ini"),
+            fixture_entry("advanced_plugin_management_example/settings.ini"),
+            fixture_entry("templates/thing.dat"),
+            fixture_entry("docs/notes.txt"),
+            fixture_entry("ExampleMod/data/thing.dat"),
+            fixture_entry("scripts/global.ini"),
         ];
         let payloads = synthesize_unrecognized_payloads(&entries, &[], &[], &[]);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
@@ -234,8 +234,8 @@ mod tests
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(root.join("GTA5.exe"), b"exe").expect("write fixture");
         let entries = vec![
-            entry("examples/Realistic Euphoria Reactions.oiv"),
-            entry("Realistic Euphoria Reactions.oiv"),
+            fixture_entry("examples/Realistic Euphoria Reactions.oiv"),
+            fixture_entry("Realistic Euphoria Reactions.oiv"),
         ];
         let payloads = collect_manual_payloads(&root, &entries, &[]);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
@@ -262,8 +262,8 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
-        let entries = vec![entry("GTAIV.exe"), entry("plugins/Probe.asi")];
-        let payloads = collect_manual_payloads(&root, &entries, &[candidate("plugins/Probe.asi")]);
+        let entries = vec![fixture_entry("GTAIV.exe"), fixture_entry("plugins/Probe.asi")];
+        let payloads = collect_manual_payloads(&root, &entries, &[candidate_shape("plugins/Probe.asi")]);
         assert_eq!(payloads.len(), 1);
         assert_eq!(payloads[0].path, "GTAIV.exe");
         assert_eq!(payloads[0].tool, "game executable");
@@ -275,9 +275,9 @@ mod tests
     fn option_contents_collapse_into_one_payload_per_choice()
     {
         let entries = vec![
-            entry("SA DirectX/1 - High/a.fx"),
-            entry("SA DirectX/1 - High/b.png"),
-            entry("SA DirectX/2 - Medium/a.fx"),
+            fixture_entry("SA DirectX/1 - High/a.fx"),
+            fixture_entry("SA DirectX/1 - High/b.png"),
+            fixture_entry("SA DirectX/2 - Medium/a.fx"),
         ];
         let options = vec![
             "SA DirectX/1 - High".to_string(),
@@ -293,12 +293,12 @@ mod tests
     fn preview_images_and_debug_symbols_are_not_payloads()
     {
         let entries = vec![
-            entry("Pack/vlcsnap-2016.png"),
-            entry("Pack/gta_sa.pdb"),
-            entry("Pack/notes.txt"),
-            entry("Pack/enbhelper.cpp"),
-            entry("Pack/enbhelper.sln"),
-            entry("Pack/run.bat"),
+            fixture_entry("Pack/vlcsnap-2016.png"),
+            fixture_entry("Pack/gta_sa.pdb"),
+            fixture_entry("Pack/notes.txt"),
+            fixture_entry("Pack/enbhelper.cpp"),
+            fixture_entry("Pack/enbhelper.sln"),
+            fixture_entry("Pack/run.bat"),
         ];
         let payloads = synthesize_unrecognized_payloads(&entries, &[], &[], &[]);
         assert!(
@@ -312,13 +312,13 @@ mod tests
     fn filesystem_metadata_is_not_payload()
     {
         let entries = vec![
-            entry("90s Pack/Tool.asi"),
-            entry("90s Pack/desktop.ini"),
-            entry("90s Pack/Thumbs.db"),
+            fixture_entry("90s Pack/Tool.asi"),
+            fixture_entry("90s Pack/desktop.ini"),
+            fixture_entry("90s Pack/Thumbs.db"),
         ];
         let payloads = synthesize_unrecognized_payloads(
             &entries,
-            &[candidate("90s Pack/Tool.asi")],
+            &[candidate_shape("90s Pack/Tool.asi")],
             &[],
             &[],
         );
@@ -329,7 +329,7 @@ mod tests
         );
     }
 
-    fn entry(path: &str) -> PackageEntry
+    fn fixture_entry(path: &str) -> PackageEntry
     {
         return PackageEntry {
             path: path.to_string(),
@@ -338,7 +338,7 @@ mod tests
         };
     }
 
-    fn candidate(path: &str) -> InstallCandidate
+    fn candidate_shape(path: &str) -> InstallCandidate
     {
         return InstallCandidate {
             source_root: path.to_string(),

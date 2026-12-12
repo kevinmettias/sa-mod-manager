@@ -18,24 +18,24 @@ fn loose_name_match(
         .collect();
     if !by_folder.is_empty()
     {
-        return single(by_folder.into_iter().cloned().collect());
+        return single_choice(by_folder.into_iter().cloned().collect());
     }
     if let Some(mod_id) = known_ids.get(&normalized)
     {
         return Some(mod_id.clone());
     }
-    return single(
+    return single_choice(
         known_ids
             .iter()
             .filter(|(known_id, _)| {
-                extends_name(known_id, &normalized) || extends_name(&normalized, known_id)
+                has_extended_name(known_id, &normalized) || has_extended_name(&normalized, known_id)
             })
             .map(|(_, mod_id)| mod_id.clone())
             .collect(),
     );
 }
 
-fn single(mut matches: Vec<String>) -> Option<String>
+fn single_choice(mut matches: Vec<String>) -> Option<String>
 {
     if matches.len() != 1
     {
@@ -45,7 +45,7 @@ fn single(mut matches: Vec<String>) -> Option<String>
 }
 
 /// Whether `name` is `prefix` followed by a separator and more.
-fn extends_name(name: &str, prefix: &str) -> bool
+fn has_extended_name(name: &str, prefix: &str) -> bool
 {
     return name
         .strip_prefix(prefix)
@@ -162,7 +162,7 @@ fn adopt_existing_matched(request: AdoptMatchRequest<'_>) -> Result<Option<()>, 
     {
         return Ok(None);
     }
-    if apply_identity_overrides(request.entries, request.id, &overrides)
+    if try_apply_identity_overrides(request.entries, request.id, &overrides)
     {
         return Ok(Some(()));
     }
@@ -217,7 +217,7 @@ fn identity_root_overrides(
 
 /// Apply identity-root overrides to an existing profile entry; returns whether
 /// anything changed (an already-overridden entry is an idempotent skip).
-fn apply_identity_overrides(
+fn try_apply_identity_overrides(
     entries: &mut [ProfileModEntry],
     id: &str,
     overrides: &BTreeMap<String, String>,
@@ -284,7 +284,7 @@ pub(crate) enum ProfileMerge
 
 impl ProfileMerge
 {
-    fn merges(self) -> bool
+    fn is_merging(self) -> bool
     {
         return matches!(self, ProfileMerge::Merge);
     }

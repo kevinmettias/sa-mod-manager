@@ -45,7 +45,7 @@ fn readme_install_option_paths(
 ) -> Vec<String>
 {
     let line = raw.trim().to_ascii_lowercase();
-    if !mentions_install_choices(&line)
+    if !has_install_choices_mention(&line)
     {
         return Vec::new();
     }
@@ -64,14 +64,14 @@ fn readme_install_option_paths(
     return paths;
 }
 
-fn mentions_install_choices(line: &str) -> bool
+fn has_install_choices_mention(line: &str) -> bool
 {
-    return mentions_explicit_choice(line)
+    return has_explicit_choice_mention(line)
         || (line.contains("option") && (line.contains(" or ") || line.contains("choose")));
 }
 
 /// Cues that say "pick one" without relying on the word options alone.
-fn mentions_explicit_choice(line: &str) -> bool
+fn has_explicit_choice_mention(line: &str) -> bool
 {
     return line.contains("install option")
         || line.contains("installation option")
@@ -92,7 +92,7 @@ fn readme_matched_option_folders(
     let mut by_parent: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for path in package_folder_paths(entries)
     {
-        if folder_is_not_a_choice(&path, known)
+        if is_folder_not_a_choice(&path, known)
         {
             continue;
         }
@@ -144,7 +144,7 @@ fn package_folder_paths(entries: &[PackageEntry]) -> BTreeSet<String>
 
 /// Whether a folder is already an option, documentation, or an uninstall
 /// artifact — never a new readme-named choice.
-fn folder_is_not_a_choice(path: &str, known: &BTreeSet<String>) -> bool
+fn is_folder_not_a_choice(path: &str, known: &BTreeSet<String>) -> bool
 {
     return known.contains(path)
         || is_documentation_path(path)
@@ -240,7 +240,7 @@ fn attach_readme_archive_destinations(report: &mut PackageReport)
         {
             let line = context.original.as_str();
             let lower = line.to_ascii_lowercase();
-            if !claims_archive_content(&lower)
+            if !has_archive_content_claim(&lower)
             {
                 continue;
             }
@@ -334,7 +334,7 @@ fn attach_archive_claim(
 /// Whether the line names a folder that contains this file: a sentence that
 /// says "transfer files from the anims folder … anim.img" claims every file
 /// under `anims/`, not only the ones it names one by one.
-fn names_containing_folder(line_lower: &str, path: &str) -> bool
+fn has_folder_containing_name(line_lower: &str, path: &str) -> bool
 {
     let mut parts: Vec<&str> = path.split('/').collect();
     parts.pop();

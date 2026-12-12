@@ -23,7 +23,7 @@
 
         let planned: usize = plan.operations.iter().map(|operation| operation.file_count).sum();
         // literal: allow: the fixture value is the specimen under judgment
-        assert_eq!(planned, 3, "each file is placed once: {:#?}", describe(&plan));
+        assert_eq!(planned, 3, "each file is placed once: {:#?}", describe_plan(&plan));
         let cleo: Vec<&InstallOperation> = plan
             .operations
             .iter()
@@ -32,7 +32,7 @@
                 return source == "." || source == "cleo";
             })
             .collect();
-        assert_eq!(cleo.len(), 1, "one root places the spawner: {:#?}", describe(&plan));
+        assert_eq!(cleo.len(), 1, "one root places the spawner: {:#?}", describe_plan(&plan));
         assert!(
             cleo[0].target_root.ends_with("CLEO"),
             "and it is the CLEO root: {}",
@@ -42,7 +42,7 @@
             .operations
             .iter()
             .find(|operation| operation.source_root.eq_ignore_ascii_case("models"))
-            .unwrap_or_else(|| panic!("models is its own root: {:#?}", describe(&plan)));
+            .unwrap_or_else(|| panic!("models is its own root: {:#?}", describe_plan(&plan)));
         assert!(
             models.target_root.ends_with(Path::new("modloader").join("carpack").join("models"))
                 || models.target_root.to_string_lossy().to_ascii_lowercase().replace('\\', "/").ends_with("carpack/models"),
@@ -80,7 +80,7 @@
                 .operations
                 .iter()
                 .find(|operation| normalize_path(&operation.source_root).ends_with("modloader/MyMod"))
-                .unwrap_or_else(|| panic!("the named mod folder is its own root: {:#?}", describe(&plan)));
+                .unwrap_or_else(|| panic!("the named mod folder is its own root: {:#?}", describe_plan(&plan)));
             assert!(
                 loader.target_root.ends_with(Path::new("modloader").join("100_pack")),
                 "it installs into the package's loader folder, as without an option: {}",
@@ -125,7 +125,7 @@
             .iter()
             .filter(|operation| normalize_path(&operation.source_root).eq_ignore_ascii_case("Wrapper/Extras"))
             .collect();
-        assert_eq!(extras.len(), 1, "the option is planned once: {:#?}", describe(&plan));
+        assert_eq!(extras.len(), 1, "the option is planned once: {:#?}", describe_plan(&plan));
         assert!(
             extras[0].target_root.ends_with(Path::new("modloader").join("100_pack")),
             "by its own candidate: {}",
@@ -160,7 +160,7 @@
                 .iter()
                 .any(|operation| operation.source_root.eq_ignore_ascii_case("CLEO")),
             "its content is planned as usual: {:#?}",
-            describe(&plan)
+            describe_plan(&plan)
         );
         remove_directory_if_exists(&root).fixture("remove fixture");
     }

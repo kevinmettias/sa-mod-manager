@@ -51,7 +51,7 @@ fn is_rstar_save_name(name: &str, prefix: &str) -> bool
     let lower = name.to_ascii_lowercase();
     return lower.starts_with(prefix)
         && lower.len() > prefix.len()
-        && lower[prefix.len()..].chars().all(|c| c.is_ascii_digit());
+        && lower[prefix.len()..].chars().all(|character| character.is_ascii_digit());
 }
 
 fn rstar_save_slot(name: &str, prefix: &str) -> Option<u32>
@@ -302,7 +302,7 @@ fn latest_snapshot_if_unchanged(
         let Ok(snapshot) = serde_json::from_str::<SaveSnapshot>(&text) else {
             continue;
         };
-        if snapshot.profile != profile || !snapshot_directory_exists(&snapshot)
+        if snapshot.profile != profile || !has_snapshot_directory(&snapshot)
         {
             continue;
         }
@@ -316,16 +316,16 @@ fn latest_snapshot_if_unchanged(
             latest = Some(snapshot);
         }
     }
-    return latest.filter(|snapshot| snapshot_covers_candidates(snapshot, candidates));
+    return latest.filter(|snapshot| is_snapshot_covering_candidates(snapshot, candidates));
 }
 
 /// Whether a snapshot's files are still on disk (retention may have pruned it).
-fn snapshot_directory_exists(snapshot: &SaveSnapshot) -> bool
+fn has_snapshot_directory(snapshot: &SaveSnapshot) -> bool
 {
     return Path::new(&snapshot.directory).is_dir();
 }
 
-fn snapshot_covers_candidates(snapshot: &SaveSnapshot, candidates: &[SnapshotCandidate]) -> bool
+fn is_snapshot_covering_candidates(snapshot: &SaveSnapshot, candidates: &[SnapshotCandidate]) -> bool
 {
     if snapshot.files.len() != candidates.len()
     {

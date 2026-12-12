@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use super::transaction::{process_is_alive_with_identity, process_start_ticks};
+use super::transaction::{is_process_alive_with_identity, process_start_ticks};
 
 const BRIDGE_VERSION: u32 = 1;
 /// A heartbeat older than this means the hook is not running or is wedged.
@@ -114,7 +114,7 @@ pub(crate) fn runtime_bridge_status(
             .notes
             .push("bridge manifest records no process creation time".to_string());
     }
-    status.alive = process_is_alive_with_identity(manifest.pid, manifest.pid_start);
+    status.alive = is_process_alive_with_identity(manifest.pid, manifest.pid_start);
     if !status.alive
     {
         status

@@ -12,7 +12,7 @@ mod tests
     fn snapshot_excludes_large_content_and_restores_control_files()
     {
         test_backup_root();
-        let root = fixture("restore");
+        let root = test_fixture("restore");
         let backup = create_state_backup(
             StateBackupTarget::Game(&root),
             "test",
@@ -51,7 +51,7 @@ mod tests
         // record, so gc stopped protecting its journal and backups, the only
         // way to take its files back out.
         test_backup_root();
-        let root = fixture("restore-applied-run");
+        let root = test_fixture("restore-applied-run");
         let backup = create_state_backup(StateBackupTarget::Game(&root), "test", "manual")
             .fixture("create");
         let journals = root.join(".sa-mod-manager").join("journals");
@@ -80,7 +80,7 @@ mod tests
         // nothing to uninstall it by. The record describes the game folder,
         // like a journal, so a restore leaves it alone.
         test_backup_root();
-        let root = fixture("restore-bootstrap-record");
+        let root = test_fixture("restore-bootstrap-record");
         let backup = create_state_backup(StateBackupTarget::Game(&root), "test", "manual")
             .fixture("create");
         let record = root
@@ -103,7 +103,7 @@ mod tests
         // restored, resurrect the lock and block every later install as an
         // unrecovered transaction.
         test_backup_root();
-        let root = fixture("locks");
+        let root = test_fixture("locks");
         let lock = root.join(".sa-mod-manager").join("install.lock");
         fs::write(&lock, b"txid=tx\n").fixture("write lock");
         let backup = create_state_backup(StateBackupTarget::Game(&root), "test", "manual")
@@ -124,7 +124,7 @@ mod tests
     fn verify_reports_a_corrupt_object()
     {
         test_backup_root();
-        let root = fixture("corrupt");
+        let root = test_fixture("corrupt");
         let backup = create_state_backup(
             StateBackupTarget::Game(&root),
             "test",
@@ -154,7 +154,7 @@ mod tests
         // over the files it lists, but files the failed restore had already
         // written and the pre-restore state did not have stayed behind.
         test_backup_root();
-        let root = fixture("failed-restore");
+        let root = test_fixture("failed-restore");
         let target = StateBackupTarget::Game(&root);
         let profiles = root.join(".sa-mod-manager").join("profiles");
         fs::write(profiles.join("a_extra.json"), b"extra").fixture("write extra");
@@ -184,7 +184,7 @@ mod tests
         // object stayed damaged, even when that snapshot was the one taken
         // before a restore to undo it.
         test_backup_root();
-        let root = fixture("reuse-damaged");
+        let root = test_fixture("reuse-damaged");
         let target = StateBackupTarget::Game(&root);
         let first = create_state_backup(target, "test", "manual").fixture("create");
         let snapshot = snapshot_directory(target, &first.id);
@@ -206,7 +206,7 @@ mod tests
         // prune that failed (an old snapshot's folder held open by Explorer
         // or a scanner) refused the write anyway, so every save failed.
         test_backup_root();
-        let root = fixture("prune-blocked");
+        let root = test_fixture("prune-blocked");
         let target = StateBackupTarget::Game(&root);
         create_state_backup_inner(target, "test", "manual", Pruning::Keep).fixture("first");
         fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"two")
@@ -259,7 +259,7 @@ mod tests
     fn a_state_write_in_a_test_process_uses_its_backup_root()
     {
         // Run on its own by the test above; in a full run it is one more write.
-        let root = fixture("process-root");
+        let root = test_fixture("process-root");
         create_state_backup(StateBackupTarget::Game(&root), "test", "manual").fixture("create");
         assert!(state_backup_base().is_dir(), "the write created the process's backup root");
         fs::remove_dir_all(&root).fixture("remove fixture");
@@ -331,7 +331,7 @@ mod tests
         });
     }
 
-    fn fixture(name: &str) -> PathBuf
+    fn test_fixture(name: &str) -> PathBuf
     {
         let root = std::env::temp_dir().join(format!(
             "sa-mod-manager-state-backup-{name}-{}-{}",

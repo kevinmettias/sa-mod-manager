@@ -62,7 +62,7 @@ pub(crate) fn acquire_run_lock(game_root: &Path) -> Result<RunLock, AppError>
         log_warn!("could not read run lock record {}: {err}", path.display());
     }
     let previous = parse_run_lock(&text);
-    if !previous.os_locked && lock_owner_is_running(&previous)
+    if !previous.os_locked && is_lock_owner_running(&previous)
     {
         return Err(AppError::Usage(format!(
             "another run is already in progress (pid {}); wait for it to finish or clean it up first",
@@ -121,7 +121,7 @@ fn parse_run_lock(text: &str) -> RunLockFields
     return fields;
 }
 
-fn lock_owner_is_running(fields: &RunLockFields) -> bool
+fn is_lock_owner_running(fields: &RunLockFields) -> bool
 {
     let Some(pid) = fields.pid else {
         return false;
@@ -215,3 +215,5 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }
+
+// folder-organization: coherent: the flat module files are the facade over the subsystem folders beside them; the two-level layout is deliberate

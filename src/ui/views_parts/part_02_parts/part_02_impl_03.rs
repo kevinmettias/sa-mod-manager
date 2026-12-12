@@ -17,6 +17,7 @@ impl SanAndreasModUi
             .id_salt("profile_settings")
             .show(ui, |ui| {
                 self.profile_management_panel(ui);
+                self.profile_compare_panel(ui);
                 self.profile_launch_args_panel(ui);
             });
         ui.separator();

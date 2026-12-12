@@ -302,7 +302,7 @@ mod tests
 
         assert_eq!(clients.first(), Some(&client), "the recorded client comes first: {clients:?}");
         let libraries = collect_steam_library_roots_with(&[], &clients);
-        assert!(libraries.iter().any(|found| same_path(found, &library)), "{libraries:?}");
+        assert!(libraries.iter().any(|found| is_same_path(found, &library)), "{libraries:?}");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
@@ -315,7 +315,7 @@ mod tests
         let clients = steam_client_roots();
         if let Some(first) = reported.first()
         {
-            assert!(clients.first().is_some_and(|client| same_path(client, first)), "{clients:?}");
+            assert!(clients.first().is_some_and(|client| is_same_path(client, first)), "{clients:?}");
         }
         println!("reported Steam clients: {reported:?}");
     }

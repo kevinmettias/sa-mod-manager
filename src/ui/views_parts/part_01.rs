@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 use crate::ui::actions::{ContentFocus, ModCategoryToggle, ProfileRootTargetEdit, ProfileRootToggle};
 use crate::workspace::ProfileRootEnabledState;
 use eframe::egui;
@@ -60,6 +60,8 @@ const CONFIRM_MODAL_MAX_WIDTH: f32 = 360.0;
 const SUMMARY_TILE_MIN_WIDTH: f32 = 136.0;
 const WORKFLOW_GRID_MIN_COL_WIDTH: f32 = 120.0;
 const LAUNCH_ARGS_FIELD_WIDTH: f32 = 360.0;
+const COMPARE_COMBO_WIDTH: f32 = 180.0;
+const COMPARE_REPORT_HEIGHT: f32 = 360.0;
 const MOD_ROW_NAME_RESERVED_WIDTH: f32 = 205.0;
 const MOD_ROW_NAME_MIN_WIDTH: f32 = 140.0;
 const MOD_THUMBNAIL_W: f32 = 38.0;
@@ -317,3 +319,5 @@ impl SanAndreasModUi
         });
     }
 }
+
+// folder-organization: coherent: the flat module files are the facade over the subsystem folders beside them; the two-level layout is deliberate

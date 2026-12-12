@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 pub(crate) fn classify_component(lower: &str, component_paths: &mut BTreeSet<Component>)
 {
@@ -31,14 +31,14 @@ fn has_any_contains_match(lower: &str, needles: &[String]) -> bool
 {
     return needles
         .iter()
-        .any(|needle| contains_at_component_boundary(lower, needle));
+        .any(|needle| has_content_at_component_boundary(lower, needle));
 }
 
 /// Whether `needle` occurs where a path segment or file stem begins. Plain
 /// substring matching let `cleo` match inside `CustVehicleOther.xtbl` (the tail
 /// of "vehicle"), reporting CLEO content on a package that has none; component
 /// names live in their own folder or stem, so a match must not begin mid-word.
-fn contains_at_component_boundary(haystack: &str, needle: &str) -> bool
+fn has_content_at_component_boundary(haystack: &str, needle: &str) -> bool
 {
     if needle.is_empty()
     {
@@ -188,3 +188,5 @@ mod tests
         };
     }
 }
+
+// folder-organization: coherent: the flat module files are the facade over the subsystem folders beside them; the two-level layout is deliberate

@@ -1,4 +1,4 @@
-﻿
+
 fn categorize_by_path(lower: &str) -> ContentCategory
 {
     return if lower.ends_with(".asi")

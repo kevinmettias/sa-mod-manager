@@ -1,4 +1,4 @@
-﻿use crate::prelude::{
+use crate::prelude::{
     AppError, BTreeMap, Path, PathBuf, RootShape, Serialize, collect_files_recursive, destination_is_identical,
     effective_install_roots, install_root_destination, is_runtime_layer_file, path_from_package_root,
     read_mod_config_json,

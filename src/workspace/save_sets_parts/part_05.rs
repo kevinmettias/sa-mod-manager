@@ -239,7 +239,7 @@ fn collect_set_object_usage(
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if revision_path.is_dir()
             && !indexed.contains(&name)
-            && tree_is_stale(&revision_path, ORPHAN_AGE)
+            && is_tree_stale(&revision_path, ORPHAN_AGE)
         {
             orphan_revisions.push(revision_path);
         }
@@ -284,7 +284,7 @@ fn collect_unused_objects(
         }
         // A capture stores its objects before its revision reaches the index;
         // a fresh object may belong to a live writer.
-        if !tree_is_stale(&path, ORPHAN_AGE)
+        if !is_tree_stale(&path, ORPHAN_AGE)
         {
             continue;
         }
@@ -394,7 +394,7 @@ pub(crate) fn ensure_environment_vault(
         return Ok((set, false));
     }
     let name = default_vault_name(profile_name);
-    if save_set_exists(game_root, &name)
+    if is_save_set_present(game_root, &name)
     {
         set_profile_save_set(game_root, profile_name, Some(&name))?;
         return Ok((name, false));

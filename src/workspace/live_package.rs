@@ -8,7 +8,7 @@ use crate::prelude::{
 /// preview says something changed.
 pub(crate) fn print_root_drift(plan: &InstallPlan, option_groups: &[String], game_root: &Path)
 {
-    if package_is_live_inside_game(game_root, &plan.package)
+    if is_package_live_inside_game(game_root, &plan.package)
     {
         print_live_package_roots(plan, game_root);
         return;
@@ -190,7 +190,7 @@ pub(crate) fn suggested_includes(
 
 /// Whether the package being previewed is a live folder inside the game (an
 /// adopted mod) rather than an archive or library source.
-pub(crate) fn package_is_live_inside_game(game_root: &Path, package: &Path) -> bool
+pub(crate) fn is_package_live_inside_game(game_root: &Path, package: &Path) -> bool
 {
     let root = path_key(game_root);
     let package = path_key(package);
@@ -289,7 +289,7 @@ pub(crate) fn refuse_live_reimport(
     analyzed_id: &str,
 ) -> Result<(), AppError>
 {
-    if !package_is_live_inside_game(game_root, package)
+    if !is_package_live_inside_game(game_root, package)
     {
         return Ok(());
     }
@@ -335,7 +335,7 @@ fn stored_mods_for_package(game_root: &Path, package: &Path) -> Vec<ModConfigJso
         {
             continue;
         };
-        if same_package_path(&config.package, package)
+        if is_same_package_path(&config.package, package)
         {
             matches.push(config);
         }
@@ -343,7 +343,7 @@ fn stored_mods_for_package(game_root: &Path, package: &Path) -> Vec<ModConfigJso
     return matches;
 }
 
-fn same_package_path(left: &Path, right: &Path) -> bool
+fn is_same_package_path(left: &Path, right: &Path) -> bool
 {
     return path_key(left) == path_key(right);
 }

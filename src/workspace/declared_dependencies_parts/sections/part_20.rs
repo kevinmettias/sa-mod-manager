@@ -30,12 +30,12 @@
         config(
             "app",
             "forge",
-            serde_json::json!([declared("after", "absentmod"), declared("before", "library")]),
+            serde_json::json!([declared_entry("after", "absentmod"), declared_entry("before", "library")]),
         );
         config("library", "forge", serde_json::json!([]));
         // A plugin's masters order it too, but the game's own masters are no
         // mod the manager could provide: they stay ordering only.
-        config("plugin", "bethesda", serde_json::json!([declared("after", "Skyrim.esm")]));
+        config("plugin", "bethesda", serde_json::json!([declared_entry("after", "Skyrim.esm")]));
         write_profile_row(&root, "app", ProfileRowState::Enabled);
         write_profile_row(&root, "library", ProfileRowState::Disabled);
         write_profile_row(&root, "plugin", ProfileRowState::Enabled);

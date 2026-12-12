@@ -60,12 +60,12 @@
         let plan = plan_without_includes(&report, &root);
 
         let planned: usize = plan.operations.iter().map(|operation| operation.file_count).sum();
-        assert_eq!(planned, SAMPLE_TWO_02, "{:#?}", describe(&plan));
+        assert_eq!(planned, SAMPLE_TWO_02, "{:#?}", describe_plan(&plan));
         let data = plan
             .operations
             .iter()
             .find(|operation| operation.source_root.eq_ignore_ascii_case("data"))
-            .unwrap_or_else(|| panic!("data is its own root: {:#?}", describe(&plan)));
+            .unwrap_or_else(|| panic!("data is its own root: {:#?}", describe_plan(&plan)));
         assert!(
             data.target_root.ends_with("data"),
             "data keeps its folder: {}",
@@ -110,8 +110,8 @@
 
         let plan = plan_without_includes(&report, &root);
 
-        assert!(installs(&plan, "MyMod/MyMod.cs"), "{:#?}", describe(&plan));
-        assert!(!installs_option(&plan), "{:#?}", describe(&plan));
+        assert!(installs(&plan, "MyMod/MyMod.cs"), "{:#?}", describe_plan(&plan));
+        assert!(!installs_option(&plan), "{:#?}", describe_plan(&plan));
         let options = CommandOptions {
             game_root: root.clone(),
             profile: "default".to_string(),
@@ -120,8 +120,8 @@
             write_manifest: false,
         };
         let selected = build_install_plan(&report, &options);
-        assert!(installs_option(&selected), "{:#?}", describe(&selected));
-        assert!(installs(&selected, "MyMod/MyMod.cs"), "{:#?}", describe(&selected));
+        assert!(installs_option(&selected), "{:#?}", describe_plan(&selected));
+        assert!(installs(&selected, "MyMod/MyMod.cs"), "{:#?}", describe_plan(&selected));
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
@@ -166,7 +166,7 @@
             .map(|operation| operation.source_root.to_ascii_lowercase())
             .collect();
         let planned: usize = plan.operations.iter().map(|operation| operation.file_count).sum();
-        assert_eq!(planned, SAMPLE_THREE_02, "{:#?}", describe(&plan));
+        assert_eq!(planned, SAMPLE_THREE_02, "{:#?}", describe_plan(&plan));
         assert!(sources.iter().any(|source| source == "mycar/textures/hd"), "{sources:?}");
         assert!(!sources.iter().any(|source| source.contains("/sd")), "{sources:?}");
         remove_directory_if_exists(&root).fixture("remove fixture");
@@ -197,12 +197,12 @@
             .operations
             .iter()
             .find(|operation| operation.source_root.eq_ignore_ascii_case("MyScript/MyScript"))
-            .unwrap_or_else(|| panic!("the child folder is a root: {:#?} {:?}", describe(&plan), report.option_groups));
+            .unwrap_or_else(|| panic!("the child folder is a root: {:#?} {:?}", describe_plan(&plan), report.option_groups));
         let script = plan
             .operations
             .iter()
             .find(|operation| operation.source_root.eq_ignore_ascii_case("MyScript/MyScript.cs"))
-            .unwrap_or_else(|| panic!("the script is a root: {:#?}", describe(&plan)));
+            .unwrap_or_else(|| panic!("the script is a root: {:#?}", describe_plan(&plan)));
         assert_eq!(child.target_root, script.target_root.join("MyScript"));
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
@@ -399,7 +399,7 @@
     }
 
         /// Each operation as source -> target (files), for assertion messages.
-    fn describe(plan: &InstallPlan) -> Vec<String>
+    fn describe_plan(plan: &InstallPlan) -> Vec<String>
     {
         return plan
             .operations

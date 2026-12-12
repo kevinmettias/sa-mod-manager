@@ -17,14 +17,14 @@ pub(crate) fn final_manual_payloads(
 {
     let mut payloads: Vec<ManualPayload> = manual_payloads_not_planned(report, plan)
         .into_iter()
-        .filter(|payload| !payload_in_unselected_option(report, plan, payload))
+        .filter(|payload| !is_payload_in_unselected_option(report, plan, payload))
         .cloned()
         .collect();
     // A refined readme root can leave part of a coarse package root out of the
     // plan; record those files as manual steps rather than dropping them.
     let recovered_manual_payloads_value = recovered_manual_payloads(report, &payloads, plan);
     payloads.extend(recovered_manual_payloads_value);
-    payloads.retain(|payload| !payload_in_unselected_option(report, plan, payload));
+    payloads.retain(|payload| !is_payload_in_unselected_option(report, plan, payload));
     return payloads;
 }
 
@@ -34,7 +34,7 @@ pub(crate) fn final_manual_payloads(
 /// a parent of it) is kept, unless it sits in a sibling choice group below the
 /// parent that was not itself chosen — the parent selects the payload, not the
 /// choice between alternatives inside it.
-fn payload_in_unselected_option(
+fn is_payload_in_unselected_option(
     report: &PackageReport,
     plan: &InstallPlan,
     payload: &ManualPayload,
@@ -81,7 +81,7 @@ fn payload_in_unselected_option(
             {
                 continue;
             }
-            if path_inside(&path, group)
+            if is_path_inside(&path, group)
             {
                 return true;
             }
@@ -89,12 +89,12 @@ fn payload_in_unselected_option(
     }
     let covered = selected
         .iter()
-        .any(|option| path_inside(&path, option));
+        .any(|option| is_path_inside(&path, option));
     if covered
     {
         return false;
     }
-    return groups.iter().any(|group| path_inside(&path, group));
+    return groups.iter().any(|group| is_path_inside(&path, group));
 }
 
 /// The parent folder of an option path, empty at the top level.
@@ -107,7 +107,7 @@ fn parent_path(path: &str) -> &str
 }
 
 /// Whether `path` is `group` or lives below it.
-fn path_inside(path: &str, group: &str) -> bool
+fn is_path_inside(path: &str, group: &str) -> bool
 {
     return path == group || path.starts_with(&format!("{group}/"));
 }

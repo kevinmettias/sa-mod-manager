@@ -60,7 +60,7 @@ pub(crate) fn restore_steam_intercept_backup(
 ) -> Result<PathBuf, AppError>
 {
     let paths = resolve_steam_paths(request)?;
-    if request.localconfig.is_none() && steam_process_running()
+    if request.localconfig.is_none() && is_steam_process_running()
     {
         return Err(AppError::Usage(
             "Steam is running; close it completely before restoring localconfig.vdf".to_string(),
@@ -240,7 +240,7 @@ fn account_steam_paths(steam_root: PathBuf, account: String, localconfig: PathBu
     let legacy_record = base.join("steam-launch-options.json");
     let legacy = read_steam_intercept_record(&legacy_record)
         .ok()
-        .filter(|record| same_localconfig(&record.localconfig, &localconfig))
+        .filter(|record| is_same_localconfig(&record.localconfig, &localconfig))
         .map(|_| LegacySteamState {
             record_path: legacy_record,
             backup_dir: base.join("steam-backups"),
@@ -257,13 +257,13 @@ fn account_steam_paths(steam_root: PathBuf, account: String, localconfig: PathBu
     };
 }
 
-fn same_localconfig(recorded: &str, localconfig: &Path) -> bool
+fn is_same_localconfig(recorded: &str, localconfig: &Path) -> bool
 {
     let normalize = |text: &str| text.replace('\\', "/").to_ascii_lowercase();
     return !recorded.trim().is_empty() && normalize(recorded) == normalize(&localconfig.display().to_string());
 }
 
-fn steam_process_running() -> bool
+fn is_steam_process_running() -> bool
 {
     #[cfg(windows)]
     {

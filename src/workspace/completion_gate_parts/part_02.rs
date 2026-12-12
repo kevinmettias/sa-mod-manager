@@ -306,7 +306,7 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
     // its status.
     let retained = recorded_journal
         .as_deref()
-        .is_some_and(|journal| journal_is_retained(game_root, journal));
+        .is_some_and(|journal| is_journal_retained(game_root, journal));
     let (detail, evidence_list) = if recorded_journal.is_some() && !retained
     {
         (

@@ -142,21 +142,21 @@ pub(crate) fn propose_deploy_operation(
             package_path,
             package_identity: preview.package_identity.clone(),
             as_id: None,
-            include_all_options: include_all_options.includes_all(),
+            include_all_options: include_all_options.has_all_inclusions(),
             game_root: game_root_path,
         }),
         patch: None,
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    let phase_value_8 = phase(
+    let phase_value_8 = phase_name(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!("analyzed package `{}` for permanent deployment", preview.package_id),
         vec![format!("package identity {}", preview.package_identity)],
     );
     operation.phases.push(phase_value_8);
-    let phase_value_7 = phase(
+    let phase_value_7 = phase_name(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed deploying {} operation(s)", preview.operations.len()),
@@ -172,7 +172,7 @@ pub(crate) fn propose_deploy_operation(
             .collect(),
     );
     operation.phases.push(phase_value_7);
-    let phase_value_6 = phase(
+    let phase_value_6 = phase_name(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "permanent deployment plan; applying writes game files",
@@ -183,14 +183,14 @@ pub(crate) fn propose_deploy_operation(
             .collect(),
     );
     operation.phases.push(phase_value_6);
-    let phase_value_5 = phase(
+    let phase_value_5 = phase_name(
         OperationPhaseKind::Validation,
         OperationOutcome::Ok,
         "package identity and plan digest verified",
         Vec::new(),
     );
     operation.phases.push(phase_value_5);
-    let phase_value_4 = phase(
+    let phase_value_4 = phase_name(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization}"),
@@ -223,7 +223,7 @@ pub(crate) fn require_authorized_deploy(
         .to_string();
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if import.package_path != package_path
-        || import.include_all_options != include_all_options.includes_all()
+        || import.include_all_options != include_all_options.has_all_inclusions()
         // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         || import.game_root
             != fs::canonicalize(game_root)
@@ -281,7 +281,7 @@ pub(crate) fn authorize_operation(
     {
         operation.state = OperationState::Failed;
         operation.updated_unix = unix_now();
-        let phase_value_3 = phase(
+        let phase_value_3 = phase_name(
             OperationPhaseKind::Authorization,
             OperationOutcome::Refused,
             "target changed after the proposal; authorization refused",
@@ -299,7 +299,7 @@ pub(crate) fn authorize_operation(
     }
     operation.state = OperationState::Authorized;
     operation.updated_unix = unix_now();
-    let authorized_phase = phase(
+    let authorized_phase = phase_name(
         OperationPhaseKind::Authorization,
         OperationOutcome::Ok,
         format!("authorized digest {}", proposal.authorization_digest),

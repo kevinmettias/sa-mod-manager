@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 use super::copy_journal::{apply_copy_tree_with_journal, sync_journal, write_journal_preamble};
 use super::install_lock::{acquire_install_lock, release_install_lock};

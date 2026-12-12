@@ -332,7 +332,7 @@ pub(crate) fn materialize_revision(
         let legacy = directory.join("roots").join(index.to_string());
         let store = save_content_store(game_root);
         restored += replace_root_from_sources(root.path, manifest, |file| {
-            if store.contains(&file.sha256)
+            if store.has_object(&file.sha256)
             {
                 return store.object_path(&file.sha256);
             }

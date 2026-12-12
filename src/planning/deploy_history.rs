@@ -81,7 +81,7 @@ pub(crate) fn record_deploy_event(
         unix: unix_now(),
     })
     .map_err(|err| AppError::Tool(format!("serialize deploy event: {err}")))?);
-    let lines = compacted(lines, DEPLOY_HISTORY_VERSION);
+    let lines = compacted_lines(lines, DEPLOY_HISTORY_VERSION);
     let mut text = lines.join("\n");
     text.push('\n');
     return write_text_atomic(&path, &text);
@@ -91,7 +91,7 @@ pub(crate) fn record_deploy_event(
 /// event of a run not rolled back yet is kept however old: it is how gc (and a
 /// baseline) know that run's files are still in the game folder, and without
 /// it gc prunes the journal and backups its cleanup needs.
-fn compacted(lines: Vec<String>, cap: usize) -> Vec<String>
+fn compacted_lines(lines: Vec<String>, cap: usize) -> Vec<String>
 {
     let excess = lines.len().saturating_sub(cap);
     if excess == 0
@@ -179,7 +179,7 @@ pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
 
 /// Whether the history's last word on `journal`'s run is that it was prepared:
 /// it holds the run as still applied, whatever the journal itself says.
-pub(crate) fn recorded_as_applied(game_root: &Path, journal: &Path) -> bool
+pub(crate) fn is_recorded_as_applied(game_root: &Path, journal: &Path) -> bool
 {
     let identity = journal_identity(journal);
     let txid = transaction_id(&identity);
@@ -397,7 +397,7 @@ mod tests
                 );
             }
         }
-        let kept = compacted(lines, COMPACTED_CAP);
+        let kept = compacted_lines(lines, COMPACTED_CAP);
         assert!(!kept.contains(&prepared), "a run cleaned up is compacted away: {kept:?}");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
@@ -432,7 +432,7 @@ mod tests
         }
 
         // literal: allow: the fixture value is the specimen under judgment
-        let kept = compacted(lines, 4);
+        let kept = compacted_lines(lines, 4);
 
         assert!(kept.contains(&event("prepared", "kept")), "the run still applied keeps its record: {kept:?}");
         assert!(!kept.contains(&event("prepared", "done")), "a finished run's events still go");

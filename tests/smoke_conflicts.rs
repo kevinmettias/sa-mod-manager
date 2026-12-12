@@ -1,11 +1,11 @@
 //! Conflict-diff smoke tests: the profile-wide line evidence for text
 //! conflicts, including identical copies and undecided winner claims.
 
-mod common;
+mod harness;
 
 use std::fs;
 
-use common::*;
+use harness::*;
 
 #[test]
 fn conflicts_diff_reports_lines_for_every_text_conflict()

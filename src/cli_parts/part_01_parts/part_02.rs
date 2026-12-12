@@ -58,13 +58,13 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
         analyzed,
         |unpacked| analyze_package(unpacked, &options.game_root),
     )?;
-    if include_all_options.includes_all()
+    if include_all_options.has_all_inclusions()
     {
         options.includes.extend(detected_option_sources(&report));
     }
     let mut preflight_overrides = Vec::new();
     if let Some(shape) = report.shape
-        && shape.needs_review()
+        && shape.is_review_required()
     {
         if !force
         {
@@ -319,7 +319,7 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
         return import_package_with_options_as(ImportRequest {
             package: &package_path,
             options: &options,
-            include_all_options: include_all_options.includes_all(),
+            include_all_options: include_all_options.has_all_inclusions(),
             refresh_roots,
             as_id: as_id.as_deref(),
         });
@@ -335,13 +335,13 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
         operation_id: &operation_id,
         package: &package_path,
         as_id: as_id.as_deref(),
-        include_all_options: include_all_options.includes_all(),
+        include_all_options: include_all_options.has_all_inclusions(),
     })?;
     begin_operation_execution(&options.game_root, &operation_id)?;
     let result = import_package_with_options_as(ImportRequest {
         package: &package_path,
         options: &options,
-        include_all_options: include_all_options.includes_all(),
+        include_all_options: include_all_options.has_all_inclusions(),
         refresh_roots: false,
         as_id: as_id.as_deref(),
     });

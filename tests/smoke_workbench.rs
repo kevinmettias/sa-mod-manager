@@ -1,11 +1,11 @@
 //! Workbench smoke tests: load order, config files, declared dependencies, profile
 //! patches, refusals, readme order, presets, compose, foreign state and dev links.
 
-mod common;
+mod harness;
 
 use std::fs;
 
-use common::*;
+use harness::*;
 
 #[test]
 fn order_export_writes_tool_lists_and_round_trips_through_mo2()

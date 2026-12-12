@@ -1,4 +1,4 @@
-﻿
+
 // --- CLEO viewer ----------------------------------------------------------
 
 /// A CLEO script (.cs/.cs4/.cleo …) paired with the companion files that ship

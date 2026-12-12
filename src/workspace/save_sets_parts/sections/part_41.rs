@@ -16,6 +16,6 @@
             ensure_environment_vault(&root, "p", &roots).fixture("bound");
         assert_eq!(name, "main");
         assert!(!created);
-        assert!(!save_set_exists(&root, &default_vault_name("p")));
+        assert!(!is_save_set_present(&root, &default_vault_name("p")));
         fs::remove_dir_all(&root).fixture("remove fixture");
     }

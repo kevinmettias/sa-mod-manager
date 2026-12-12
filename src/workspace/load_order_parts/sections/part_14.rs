@@ -9,7 +9,7 @@
             ],
             groups: Vec::new(),
         };
-        let mods = matchable(&["present.esp", "target.esp"]);
+        let mods = matchable_mod(&["present.esp", "target.esp"]);
         let batch = build_loot_constraints(&rules, &mods, "masterlist.yaml");
         assert_eq!(batch.unmatched, vec!["absent.esp".to_string()]);
         assert!(batch.constraints.is_empty());

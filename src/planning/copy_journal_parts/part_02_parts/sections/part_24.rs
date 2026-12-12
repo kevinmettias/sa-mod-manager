@@ -9,8 +9,8 @@
         // already drop that prefix.
         for pattern in ["./data/handling.cfg", "/data/handling.cfg", ".\\data\\handling.cfg", "data/handling.cfg"]
         {
-            assert!(winner_pattern_matches(pattern, "data/handling.cfg"), "{pattern}");
-            assert!(!winner_pattern_matches(pattern, "data/other.cfg"), "{pattern}");
+            assert!(is_winner_pattern_match(pattern, "data/handling.cfg"), "{pattern}");
+            assert!(!is_winner_pattern_match(pattern, "data/other.cfg"), "{pattern}");
         }
-        assert!(winner_pattern_matches("./*.cfg", "handling.cfg"));
+        assert!(is_winner_pattern_match("./*.cfg", "handling.cfg"));
     }

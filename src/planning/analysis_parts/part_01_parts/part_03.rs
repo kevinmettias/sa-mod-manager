@@ -18,7 +18,7 @@ fn mark_manual_payload_choice_groups(report: &mut PackageReport)
         {
             continue;
         }
-        if !mentions_choice_marker(name, "")
+        if !has_choice_marker_mention(name, "")
         {
             continue;
         }

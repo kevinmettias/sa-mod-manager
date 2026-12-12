@@ -640,6 +640,146 @@
       "reason": "The entries are being swept from a test fixture directory; a failed removal changes nothing the test asserts.",
       "owner": "kmett",
       "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/workspace/profile_diff_parts/part_01.rs",
+      "anchor": "the id came from the left map",
+      "reason": "The sort key is an id already taken from the left map; absence is impossible and the message states why.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/workspace/profile_diff_parts/part_01.rs",
+      "anchor": "the id came from the right map",
+      "reason": "The sort key is an id already taken from the right map; absence is impossible and the message states why.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-values",
+      "path": "src/workspace/profile_diff_parts/part_01.rs",
+      "anchor": "rank input comes from the same profile",
+      "reason": "The rank input is the same profile's id list; absence is impossible and the message states why.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-field-grouping",
+      "path": "src/workspace/profile_diff_parts/part_01.rs",
+      "anchor": "ProfileDiffReport",
+      "reason": "ProfileDiffReport is the JSON DTO the CLI emits; its flat left/right field names are the wire contract and must not be nested.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/cow_parts/part_02_parts/part_01.rs",
+      "anchor": "fs::remove_file",
+      "reason": "Cleanup removes a temp or staging path already abandoned by the caller; a leftover path is harmless.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/cow_parts/part_02_parts/part_01.rs",
+      "anchor": "fs::remove_dir_all",
+      "reason": "Cleanup removes a staging directory already abandoned by the caller; a leftover path is harmless.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-file-name",
+      "path": "**/part_*.rs",
+      "reason": "This repository splits module bodies into include fragments (include! chains) to satisfy file-size and function-size limits; the ordinal name is the include order, not a responsibility, and renaming fragments would obscure that order without changing what the code is.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-orphan-modules",
+      "path": "**/part_*.rs",
+      "reason": "Include fragments are expanded textually by include! from a declared module; they are not modules and cannot carry a mod declaration, so the module tree does not (and must not) name them.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-file-name",
+      "path": "crates/sa-mod-manager-subprocess-execution/src/lib.rs",
+      "anchor": "Tool",
+      "reason": "A Cargo crate root must be lib.rs (or a configured path); the file cannot be named after its public type without changing the crate target.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-orphan-modules",
+      "path": "**/mod_flags_cell.rs",
+      "reason": "Include fragment expanded by include! from the module that owns the impl; it is not a module and cannot be declared.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-orphan-modules",
+      "path": "**/separator_outcome_sinks.rs",
+      "reason": "Include fragment expanded by include! from the module that owns the impl; it is not a module and cannot be declared.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-orphan-modules",
+      "path": "**/tests_part_*.rs",
+      "reason": "Include fragment expanded by include! inside a mod tests block; the physical file cannot carry its own mod declaration.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-orphan-modules",
+      "path": "**/detect_conditional_tests.rs",
+      "reason": "Declared as a module inside an include! fragment; the checker does not follow include chains, so the declaration is invisible to it.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-orphan-modules",
+      "path": "**/preflight_tests_extra.rs",
+      "reason": "Declared as a module inside an include! fragment; the checker does not follow include chains, so the declaration is invisible to it.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-folder-organization",
+      "path": ".sa-mod-manager",
+      "reason": "This is the manager's gitignored runtime state directory (profiles, cache, trash), not a source layer; its folder count is data layout the manager owns.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-dependency-placement",
+      "path": "crates/sa-mod-manager-record-log/src/journal.rs",
+      "reason": "The journal is this crate's purpose and its atomic write is integral to it; moving the journal into the file-system crate would invert the layering, and moving write_text_atomic beneath both is a separate workspace refactor.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-dependency-placement",
+      "path": "src/reporting/atomic.rs",
+      "reason": "This file is reporting's filesystem-backed atomic helper; the edge is exactly what the file is for, and the helper is used throughout reporting through that facade.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-dependency-placement",
+      "path": "src/workspace/content_identity.rs",
+      "reason": "This file is the workspace's adapter to the content-identity crate; the single edge is the intended boundary, and the crate must not be absorbed into the workspace.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-dependency-placement",
+      "path": "src/workspace/transaction_parts/part_01.rs",
+      "reason": "This file is the workspace's transaction-journal adapter to the record-log crate; the single edge is the intended boundary, not a misplaced file.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
     }
   ]
 }

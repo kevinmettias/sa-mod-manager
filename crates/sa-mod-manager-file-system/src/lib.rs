@@ -191,7 +191,7 @@ pub fn remove_file_retrying(path: &Path) -> io::Result<()>
         match fs::remove_file(&path)
         {
             Ok(()) => break Ok(()),
-            Err(err) if attempt + 1 < REPLACE_ATTEMPTS && rename_is_transient(&err) =>
+            Err(err) if attempt + 1 < REPLACE_ATTEMPTS && is_transient_rename(&err) =>
             {
                 attempt += 1;
                 std::thread::sleep(REPLACE_RETRY_DELAY);
@@ -287,7 +287,7 @@ fn replace_file(staging: &Path, destination: &Path) -> io::Result<()>
         match rename_replace(staging, destination)
         {
             Ok(()) => break,
-            Err(err) if attempt + 1 < REPLACE_ATTEMPTS && rename_is_transient(&err) =>
+            Err(err) if attempt + 1 < REPLACE_ATTEMPTS && is_transient_rename(&err) =>
             {
                 attempt += 1;
                 std::thread::sleep(REPLACE_RETRY_DELAY);
@@ -340,7 +340,7 @@ fn rename_replace(staging: &Path, destination: &Path) -> io::Result<()>
 }
 
 #[cfg(windows)]
-fn rename_is_transient(error: &io::Error) -> bool
+fn is_transient_rename(error: &io::Error) -> bool
 {
     // ERROR_ACCESS_DENIED and ERROR_SHARING_VIOLATION are the two refusals a
     // sharing handle produces; both can clear when the other handle closes.
@@ -348,7 +348,7 @@ fn rename_is_transient(error: &io::Error) -> bool
 }
 
 #[cfg(not(windows))]
-fn rename_is_transient(_error: &io::Error) -> bool
+fn is_transient_rename(_error: &io::Error) -> bool
 {
     return false;
 }

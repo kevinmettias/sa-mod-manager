@@ -12,7 +12,7 @@ pub(crate) enum OptionSelection
 
 impl OptionSelection
 {
-    pub(crate) fn includes_all(self) -> bool
+    pub(crate) fn has_all_inclusions(self) -> bool
     {
         return matches!(self, OptionSelection::IncludeAll);
     }
@@ -28,7 +28,7 @@ pub(crate) enum RootRefresh
 
 impl RootRefresh
 {
-    pub(crate) fn refreshes(self) -> bool
+    pub(crate) fn is_refreshing(self) -> bool
     {
         return matches!(self, RootRefresh::Refresh);
     }
@@ -67,7 +67,7 @@ pub(crate) fn preview_import(
     // The plan the import would write: under `--as-id`, that id's ModLoader
     // folder and its stored option choices.
     let prepared = prepare_import_with_id(package, options, include_all_options, as_id)?;
-    let live = super::live_package::package_is_live_inside_game(
+    let live = super::live_package::is_package_live_inside_game(
         &options.game_root,
         &prepared.plan.package,
     );
@@ -241,8 +241,8 @@ pub(crate) fn import_package_with_options(
     return import_package_with_options_as(ImportRequest {
         package,
         options,
-        include_all_options: include_all_options.includes_all(),
-        refresh_roots: refresh_roots.refreshes(),
+        include_all_options: include_all_options.has_all_inclusions(),
+        refresh_roots: refresh_roots.is_refreshing(),
         as_id: None,
     });
 }
@@ -316,14 +316,14 @@ fn prepare_import_with_id(
         analyzed,
         |unpacked| analyze_package(unpacked, &options.game_root),
     )?;
-    if installer_payload(&report.entries)
+    if is_installer_payload(&report.entries)
     {
         return Err(AppError::Usage(format!(
             "{} is an executable installer payload, not a mod archive; run its installer manually and import the extracted mod folder instead",
             package.display()
         )));
     }
-    if openiv_package(&report.entries)
+    if is_openiv_package(&report.entries)
     {
         return Err(AppError::Usage(format!(
             "{} is an OpenIV (.oiv) package with an assembly.xml; apply it in OpenIV instead of importing its content loose",
@@ -366,7 +366,7 @@ fn prepare_import_with_id(
         )));
     }
     let mut effective_options = options.clone();
-    if include_all_options.includes_all()
+    if include_all_options.has_all_inclusions()
     {
         let options_detected = detected_option_sources(&report);
         let count = options_detected.len();

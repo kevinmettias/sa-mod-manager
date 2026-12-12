@@ -15,7 +15,7 @@ pub(crate) fn recover_save_sessions(
         // Never rewrite saves underneath a game that is still running: the
         // journal records the launched process for exactly this check.
         if let Some(pid) = session.game.pid
-            && process_is_alive_with_identity(pid, session.game.pid_start)
+            && is_process_alive_with_identity(pid, session.game.pid_start)
         {
             reports.push(SaveSessionRecovery {
                 session_id: session.session_id.clone(),
@@ -104,7 +104,7 @@ pub(crate) fn recover_save_sessions(
             ));
             write_session(game_root, &session)?;
         }
-        else if session.session_state() == Some(SessionState::Materialized) && !manifests_equal(&pre_manifests, &actual)
+        else if session.session_state() == Some(SessionState::Materialized) && !is_manifests_equal(&pre_manifests, &actual)
         {
             let capture_id = session
                 .pending_capture_id

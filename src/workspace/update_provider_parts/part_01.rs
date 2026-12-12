@@ -188,7 +188,7 @@ pub(crate) fn select_github_release<'a>(
         .filter(|pattern| !pattern.is_empty())
         .map(str::to_ascii_lowercase);
     return releases.iter().find(|release| {
-        if release.prerelease && !prerelease.allows()
+        if release.prerelease && !prerelease.is_allowed()
         {
             return false;
         }
@@ -210,7 +210,7 @@ pub(crate) enum PrereleaseAllowance
 
 impl PrereleaseAllowance
 {
-    fn allows(self) -> bool
+    fn is_allowed(self) -> bool
     {
         return matches!(self, PrereleaseAllowance::Allow);
     }
@@ -228,7 +228,7 @@ pub(crate) fn fetch_github_release_matching(
         .map(str::trim)
         .filter(|pattern| !pattern.is_empty())
         .is_none()
-        && !prerelease.allows()
+        && !prerelease.is_allowed()
     {
         return fetch_github_release(owner, repo);
     }

@@ -59,7 +59,7 @@
             suppressed: false,
             suggested_fix: None,
         }];
-        collect_runtime_layer_findings(&root, &mut seeded);
+        collect_runtime_layer_findings(&root, &root, &mut seeded);
         assert!(
             !seeded
                 .iter()

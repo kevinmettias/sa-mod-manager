@@ -1,4 +1,4 @@
-﻿impl SanAndreasModUi
+impl SanAndreasModUi
 {
     /// Per-profile install-root overrides (disable or retarget a single root),
     /// previously reachable only via `profile-root`/`profile-root-target`.

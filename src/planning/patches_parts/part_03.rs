@@ -29,7 +29,7 @@ mod tests
             text,
             &[
                 key_patch(PatchOperation::SetKey, "quality", Some("7"), Some("episodes")),
-                patch(PatchOperation::AppendLine, None, Some("END")),
+                patch_document(PatchOperation::AppendLine, None, Some("END")),
             ],
         );
         assert_eq!(outcome.text, "[GENERAL]\nQuality=1\n[Episodes]\nQuality=7\nEND\n");
@@ -58,10 +58,10 @@ mod tests
         let outcome = apply_line_patches(
             text,
             &[
-                patch(PatchOperation::ReplaceLine, Some("APC"), Some("APC 9")),
-                patch(PatchOperation::RemoveLine, Some("BUFFALO"), None),
-                patch(PatchOperation::InsertAfter, Some("POLICE"), Some("TAXI 4")),
-                patch(PatchOperation::AppendLine, None, Some("END")),
+                patch_document(PatchOperation::ReplaceLine, Some("APC"), Some("APC 9")),
+                patch_document(PatchOperation::RemoveLine, Some("BUFFALO"), None),
+                patch_document(PatchOperation::InsertAfter, Some("POLICE"), Some("TAXI 4")),
+                patch_document(PatchOperation::AppendLine, None, Some("END")),
             ],
         );
         assert_eq!(outcome.applied, SAMPLE_APPLIED_WIDE);
@@ -74,7 +74,7 @@ mod tests
     {
         let outcome = apply_line_patches(
             "one\ntwo\n",
-            &[patch(PatchOperation::ReplaceLine, Some("absent"), Some("x"))],
+            &[patch_document(PatchOperation::ReplaceLine, Some("absent"), Some("x"))],
         );
         assert_eq!(outcome.applied, 0);
         assert_eq!(outcome.unmatched, vec!["absent".to_string()]);
@@ -317,7 +317,7 @@ mod tests
         let outcome = apply_line_patches(
             mixed,
             &[
-                patch(
+                patch_document(
                     PatchOperation::ReplaceLine,
                     Some("Other=1"),
                     Some("Other=2"),
@@ -365,7 +365,7 @@ mod tests
         );
     }
 
-    fn patch(
+    fn patch_document(
         operation: PatchOperation,
         match_text: Option<&str>,
         line: Option<&str>,

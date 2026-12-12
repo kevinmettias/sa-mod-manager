@@ -314,7 +314,7 @@ pub(crate) fn selected_mix_patches(
         {
             selectors
                 .iter()
-                .any(|selector| selector_matches(selector, entry))
+                .any(|selector| is_selector_match(selector, entry))
         };
         if !selected
         {
@@ -322,7 +322,7 @@ pub(crate) fn selected_mix_patches(
         }
         for selector in selectors
         {
-            if selector_matches(selector, entry)
+            if is_selector_match(selector, entry)
             {
                 used_selectors.insert(selector.clone());
             }
@@ -381,7 +381,7 @@ pub(crate) struct MixPatches
 /// `Section/Key`, a bare `Key` that matches in any section, `Section/*` for
 /// every setting in one section (adding keys the base lacks), or `*` for
 /// every setting in the overlay.
-fn selector_matches(selector: &str, entry: &PresetEntry) -> bool
+fn is_selector_match(selector: &str, entry: &PresetEntry) -> bool
 {
     if selector == "*"
     {

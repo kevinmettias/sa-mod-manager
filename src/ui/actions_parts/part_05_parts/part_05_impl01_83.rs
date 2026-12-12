@@ -4,7 +4,7 @@ impl SanAndreasModUi
 
     /// Run preflight for a resolved set and start the managed launch, or queue
     /// the external-change confirmation first.
-    fn queue_managed_launch(
+    fn try_queue_managed_launch(
         &mut self,
         ctx: &egui::Context,
         plan: ManagedLaunchPlan,

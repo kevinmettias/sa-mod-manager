@@ -459,3 +459,5 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
 const MOD_INFO_NOTE_LIMIT: usize = 20;
 /// How many declared game files the text mod-info prints per OpenIV step.
 const MOD_INFO_TARGET_LIMIT: usize = 8;
+
+// folder-organization: coherent: these ordinal files are include! fragments of one module; the flat level is the include order itself, and subfolders would hide that order

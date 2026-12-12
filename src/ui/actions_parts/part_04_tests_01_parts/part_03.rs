@@ -103,7 +103,7 @@
         let ctx = egui::Context::default();
         let output = ctx.run(egui::RawInput::default(), |ctx| ui.run_selected_target(ctx));
 
-        assert!(handoff.play_requested(), "{}", ui.status);
+        assert!(handoff.is_play_requested(), "{}", ui.status);
         assert_eq!(read_active_profile(&game_root), "racing");
         assert!(ui.task.is_none() && ui.game_child.is_none(), "nothing starts from the window");
         let closes = output

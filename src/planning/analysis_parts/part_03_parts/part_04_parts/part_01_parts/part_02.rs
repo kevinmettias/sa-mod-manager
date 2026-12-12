@@ -3,7 +3,7 @@
 /// describes choices ("options (Waxed or Pubic Hair)") can also resolve to one
 /// source at high confidence; only an explicit, quoted folder instruction is
 /// strong enough to override the alternative grouping.
-fn instruction_names_a_quoted_source(instruction: &ReadmeInstruction) -> bool
+fn has_quoted_source_name(instruction: &ReadmeInstruction) -> bool
 {
     let Some(source) = instruction.source.as_deref() else {
         return false;

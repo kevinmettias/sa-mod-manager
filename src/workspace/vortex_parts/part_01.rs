@@ -131,7 +131,7 @@ enum ExtensionFilter
 
 impl ExtensionFilter
 {
-    fn includes(self) -> bool
+    fn is_inclusive(self) -> bool
     {
         return matches!(self, ExtensionFilter::Include);
     }
@@ -166,7 +166,7 @@ fn list_vortex_downloads_from(
     extensions: ExtensionFilter,
 ) -> Result<Vec<VortexDownload>, AppError>
 {
-    let include_extensions = extensions.includes();
+    let include_extensions = extensions.is_inclusive();
     if !root.is_dir()
     {
         return Ok(Vec::new());
@@ -315,7 +315,7 @@ fn parse_vortex_file_name(file_name: &str) -> ParsedVortexName
     if let Some(space) = name_text.rfind(' ')
     {
         let word = &name_text[space + 1..];
-        if starts_with_version(word)
+        if has_version_prefix(word)
         {
             trailing_version = Some(word.trim_start_matches(['v', 'V']).to_string());
             name_text.truncate(space);
@@ -351,7 +351,7 @@ fn strip_archive_extension(file_name: &str) -> String
         .to_string();
 }
 
-fn starts_with_version(token: &str) -> bool
+fn has_version_prefix(token: &str) -> bool
 {
     let mut characters = token.chars();
     let Some(first) = characters.next()
@@ -408,7 +408,7 @@ pub(crate) fn vortex_game_for_root(game_root: &Path) -> Option<&'static str>
     });
 }
 
-pub(crate) fn vortex_game_matches(download_game: &str, wanted: &str) -> bool
+pub(crate) fn is_vortex_game_match(download_game: &str, wanted: &str) -> bool
 {
     return download_game.eq_ignore_ascii_case(wanted)
         || (wanted.eq_ignore_ascii_case("gtasa")

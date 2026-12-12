@@ -19,11 +19,11 @@
         };
         let without_rosa = rule(&["proper_fixes_for_rosa_evolved"], &["rosa_evolved"]);
         assert!(
-            rule_matches(&without_rosa, &ids(&["proper_fixes_for_rosa_evolved"])),
+            is_rule_match(&without_rosa, &ids(&["proper_fixes_for_rosa_evolved"])),
             "the variant alone fires: its own id does not count as RoSA"
         );
         assert!(
-            !rule_matches(
+            !is_rule_match(
                 &without_rosa,
                 &ids(&["proper_fixes_for_rosa_evolved", "rosa_evolved_june"])
             ),
@@ -31,10 +31,10 @@
         );
         let pair = rule(&["proper_fixes_for_rosa_evolved", "rosa_evolved"], &[]);
         assert!(
-            !rule_matches(&pair, &ids(&["proper_fixes_for_rosa_evolved"])),
+            !is_rule_match(&pair, &ids(&["proper_fixes_for_rosa_evolved"])),
             "one mod is not the pair the rule is about"
         );
-        assert!(rule_matches(
+        assert!(is_rule_match(
             &pair,
             &ids(&["proper_fixes_for_rosa_evolved", "rosa_evolved_june"])
         ));

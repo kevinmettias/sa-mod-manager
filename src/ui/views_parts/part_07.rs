@@ -1,4 +1,4 @@
-﻿
+
 /// The ModLoader viewer: one section per sandboxed folder, ordered and labeled by
 /// ModLoader's own priority (from modloader.ini) — the order ModLoader itself
 /// applies them in, which is independent of this manager's profile load order.

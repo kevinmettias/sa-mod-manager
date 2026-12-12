@@ -187,7 +187,7 @@
     }
 
         /// Make a file or folder look two days old.
-    fn backdate(path: &Path)
+    fn backdate_file_time(path: &Path)
     {
         let mut options = fs::File::options();
         #[cfg(windows)]

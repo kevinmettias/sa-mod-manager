@@ -1,4 +1,4 @@
-﻿//! GTA SA executable version detection, replicating CLEO's own check.
+//! GTA SA executable version detection, replicating CLEO's own check.
 //!
 //! CLEO's `CGameVersionManager` identifies the game by reading a 4-byte value at
 //! a fixed virtual address and comparing it to a known signature. Those values

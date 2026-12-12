@@ -76,7 +76,7 @@ fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<Ins
 fn has_known_game_directory(parts: &[&str], adapter: Option<GameAdapterId>) -> bool
 {
     let gta_iv_or_v = adapter
-        .map(|adapter| adapter.game_directories_only_below_root())
+        .map(|adapter| adapter.is_game_directories_below_root_only())
         .unwrap_or(false);
     return parts.iter().enumerate().any(|(index, part)| {
         if gta_iv_or_v && index == 0
@@ -93,7 +93,7 @@ fn has_known_game_directory(parts: &[&str], adapter: Option<GameAdapterId>) -> b
 fn root_before_known_game_directory(path: &str, adapter: Option<GameAdapterId>) -> String
 {
     let gta_iv_or_v = adapter
-        .map(|adapter| adapter.game_directories_only_below_root())
+        .map(|adapter| adapter.is_game_directories_below_root_only())
         .unwrap_or(false);
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     for (idx, part) in parts.iter().enumerate()
@@ -256,7 +256,7 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
             || lower.contains("recommended")
             || lower.contains("bonus")
             || lower.contains("compatibility")
-            || names_extras(&lower)
+            || has_extra_names(&lower)
             || lower == "en"
             || lower == "pt";
 
@@ -286,7 +286,7 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
 /// Whether a lowercased folder name speaks of extras (`Extras`, `ExtraFiles`,
 /// `[Extra]`). "Extract to GTA SA folder" is the payload's wrapper, not an
 /// extra, though it contains the word.
-fn names_extras(lower: &str) -> bool
+fn has_extra_names(lower: &str) -> bool
 {
     return lower
         .match_indices("extra")
@@ -338,7 +338,6 @@ fn top_install_root(path: &str) -> &str
 }
 
 #[cfg(test)]
-include!("../detect_tests_01.rs");
+include!("part_03_tests.rs");
 #[cfg(test)]
-#[path = "../detect_conditional_tests.rs"]
 mod detect_conditional_tests;

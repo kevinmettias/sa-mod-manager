@@ -339,7 +339,7 @@ pub(crate) fn recovered_manual_payloads(
     {
         let path = normalize_path(&entry.path);
         let lower = path.to_ascii_lowercase();
-        if path_is_accounted(&covered, &lower) || is_documentation_path(&path)
+        if is_path_accounted(&covered, &lower) || is_documentation_path(&path)
         {
             continue;
         }
@@ -363,14 +363,14 @@ pub(crate) fn recovered_manual_payloads(
     return recovered;
 }
 
-fn path_is_accounted(sources: &[String], path: &str) -> bool
+fn is_path_accounted(sources: &[String], path: &str) -> bool
 {
     return sources
         .iter()
-        .any(|source| source_accounts_path(source, path));
+        .any(|source| is_source_path_accounted(source, path));
 }
 
-fn source_accounts_path(source: &str, path: &str) -> bool
+fn is_source_path_accounted(source: &str, path: &str) -> bool
 {
     if source == "."
     {

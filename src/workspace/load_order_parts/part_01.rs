@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use crate::parsing::loot::LootGroupRule;
+use crate::parsing::LootGroupRule;
 use crate::planning::{LoadOrderConstraint, solve_load_order};
 
 const LOAD_ORDER_CONSTRAINT_CATALOG: &str = "catalog";

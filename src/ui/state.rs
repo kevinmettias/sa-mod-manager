@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 mod infrastructure_item;
 mod mod_config_item;

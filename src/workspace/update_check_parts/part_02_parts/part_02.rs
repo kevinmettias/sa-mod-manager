@@ -6,7 +6,7 @@ mod tests
     #[test]
     fn a_confirmed_manual_source_reports_an_update()
     {
-        let root = fixture(
+        let root = test_fixture(
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
         );
         let report = check_updates(&root).fixture("check");
@@ -36,7 +36,7 @@ mod tests
         // bundle did not: the badge and `update status` kept offering an
         // update from a version the mod no longer had, or called a rolled-back
         // mod up to date.
-        let root = fixture(
+        let root = test_fixture(
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
         );
         check_updates(&root).fixture("check");
@@ -65,7 +65,7 @@ mod tests
         // A pinned or ignored mod is skipped by every check, which left its
         // last result cached: the badge and panel kept saying an update was
         // available forever after the owner pinned it.
-        let root = fixture(
+        let root = test_fixture(
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
         );
         check_updates(&root).fixture("first check");
@@ -89,7 +89,7 @@ mod tests
     #[test]
     fn versionless_mods_are_needs_version_not_an_update()
     {
-        let root = fixture(
+        let root = test_fixture(
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
         );
         let report = check_updates(&root).fixture("check");
@@ -101,7 +101,7 @@ mod tests
     #[test]
     fn a_mod_filter_checks_only_that_mod()
     {
-        let root = fixture(
+        let root = test_fixture(
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
         );
         let other = state_directory(&root).join("mods").join("n");
@@ -128,7 +128,7 @@ mod tests
     #[test]
     fn unconfirmed_and_missing_sources_are_skipped()
     {
-        let root = fixture(
+        let root = test_fixture(
             r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"update_source":{"kind":"manual","manual_latest_version":"1.3"}}"#,
         );
         let report = check_updates(&root).fixture("check");
@@ -187,7 +187,7 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    fn fixture(config: &str) -> PathBuf
+    fn test_fixture(config: &str) -> PathBuf
     {
         static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
             std::sync::atomic::AtomicU64::new(0);

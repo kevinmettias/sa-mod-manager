@@ -98,7 +98,7 @@ pub(crate) fn solve_load_order(
         {
             continue;
         }
-        if reaches_itself(index, &edges, &emitted)
+        if is_reaching_itself(index, &edges, &emitted)
         {
             cyclic[index] = true;
             cycle.push(ordered_ids[index].clone());
@@ -155,7 +155,7 @@ pub(crate) fn solve_load_order(
 /// Whether a node can reach itself through edges among nodes Kahn did not
 /// emit. The graphs are small (one node per enabled mod), so a depth-first
 /// probe per unresolved node is cheaper to read than a full SCC pass.
-fn reaches_itself(start: usize, edges: &BTreeSet<(usize, usize)>, emitted: &[bool]) -> bool
+fn is_reaching_itself(start: usize, edges: &BTreeSet<(usize, usize)>, emitted: &[bool]) -> bool
 {
     let mut stack: Vec<usize> = edges
         .iter()
@@ -204,7 +204,7 @@ mod tests
     #[test]
     fn no_constraints_keep_the_current_order()
     {
-        let ordered = ids(&["a", "b", "c"]);
+        let ordered = id_list(&["a", "b", "c"]);
         let solution = solve_load_order(&ordered, &[]);
         assert_eq!(solution.order, ordered);
         assert!(solution.cycle.is_empty());
@@ -213,23 +213,23 @@ mod tests
     #[test]
     fn constraints_reorder_with_a_stable_tiebreak()
     {
-        let ordered = ids(&["rosa", "unrelated", "proper-fixes"]);
+        let ordered = id_list(&["rosa", "unrelated", "proper-fixes"]);
         let solution = solve_load_order(
             &ordered,
-            &[constraint("rosa-above", "proper-fixes", "rosa")],
+            &[load_constraint("rosa-above", "proper-fixes", "rosa")],
         );
         // rosa must follow proper-fixes; "unrelated" keeps its own slot.
-        assert_eq!(solution.order, ids(&["unrelated", "proper-fixes", "rosa"]));
+        assert_eq!(solution.order, id_list(&["unrelated", "proper-fixes", "rosa"]));
         assert_eq!(solution.applied, vec!["rosa-above".to_string()]);
     }
 
     #[test]
     fn cycles_are_reported_and_do_not_loop_forever()
     {
-        let ordered = ids(&["a", "b"]);
+        let ordered = id_list(&["a", "b"]);
         let solution = solve_load_order(
             &ordered,
-            &[constraint("one", "a", "b"), constraint("two", "b", "a")],
+            &[load_constraint("one", "a", "b"), load_constraint("two", "b", "a")],
         );
         assert_eq!(solution.cycle, ordered);
         assert_eq!(solution.order.len(), SAMPLE_ORDER_TWO);
@@ -238,17 +238,17 @@ mod tests
     #[test]
     fn a_blocked_node_behind_a_cycle_is_not_a_cycle_member()
     {
-        let ordered = ids(&["a", "b", "c"]);
+        let ordered = id_list(&["a", "b", "c"]);
         let solution = solve_load_order(
             &ordered,
             &[
-                constraint("a-b", "a", "b"),
-                constraint("b-a", "b", "a"),
-                constraint("b-c", "b", "c"),
+                load_constraint("a-b", "a", "b"),
+                load_constraint("b-a", "b", "a"),
+                load_constraint("b-c", "b", "c"),
             ],
         );
-        assert_eq!(solution.cycle, ids(&["a", "b"]));
-        assert_eq!(solution.blocked, ids(&["c"]));
+        assert_eq!(solution.cycle, id_list(&["a", "b"]));
+        assert_eq!(solution.blocked, id_list(&["c"]));
         assert!(
             !solution.cycle.contains(&"c".to_string()),
             "c is only blocked by the cycle, not in it"
@@ -264,16 +264,16 @@ mod tests
     #[test]
     fn an_unrelated_edge_is_applied_next_to_a_cycle()
     {
-        let ordered = ids(&["a", "b", "c", "x", "y"]);
+        let ordered = id_list(&["a", "b", "c", "x", "y"]);
         let solution = solve_load_order(
             &ordered,
             &[
-                constraint("a-b", "a", "b"),
-                constraint("b-a", "b", "a"),
-                constraint("x-y", "x", "y"),
+                load_constraint("a-b", "a", "b"),
+                load_constraint("b-a", "b", "a"),
+                load_constraint("x-y", "x", "y"),
             ],
         );
-        assert_eq!(solution.cycle, ids(&["a", "b"]));
+        assert_eq!(solution.cycle, id_list(&["a", "b"]));
         assert_eq!(solution.applied, vec!["x-y".to_string()]);
     }
 
@@ -322,7 +322,7 @@ mod tests
                 {
                     continue;
                 }
-                let constraint_value_3 = constraint(
+                let constraint_value_3 = load_constraint(
                     &format!("e{before}-{after}"),
                     &ordered[before],
                     &ordered[after],
@@ -342,7 +342,7 @@ mod tests
         let mut constraints = Vec::new();
         for index in 0..NODE_COUNT - 1
         {
-            let constraint_value_2 = constraint(
+            let constraint_value_2 = load_constraint(
                 &format!("chain{index}"),
                 &ordered[index],
                 &ordered[index + 1],
@@ -350,7 +350,7 @@ mod tests
             constraints.push(constraint_value_2);
             if index + THIRD_OFFSET < NODE_COUNT
             {
-                let constraint_value = constraint(
+                let constraint_value = load_constraint(
                     &format!("skip{index}"),
                     &ordered[index],
                     &ordered[index + THIRD_OFFSET],
@@ -373,18 +373,18 @@ mod tests
 #[test]
     fn constraints_with_missing_mods_are_not_applied()
     {
-        let ordered = ids(&["a"]);
-        let solution = solve_load_order(&ordered, &[constraint("gone", "a", "missing")]);
+        let ordered = id_list(&["a"]);
+        let solution = solve_load_order(&ordered, &[load_constraint("gone", "a", "missing")]);
         assert!(solution.applied.is_empty());
         assert_eq!(solution.order, ordered);
     }
 
-    fn ids(values: &[&str]) -> Vec<String>
+    fn id_list(values: &[&str]) -> Vec<String>
     {
         return values.iter().map(|value| value.to_string()).collect();
     }
 
-    fn constraint(id: &str, before: &str, after: &str) -> LoadOrderConstraint
+    fn load_constraint(id: &str, before: &str, after: &str) -> LoadOrderConstraint
     {
         return LoadOrderConstraint {
             id: id.to_string(),

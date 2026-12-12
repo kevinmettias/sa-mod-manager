@@ -47,7 +47,7 @@ impl GameAdapterId
     }
 
     /// OpenIV `.oiv` scaffolding applies where RPF/IMG edits stay manual.
-    pub(crate) fn uses_openiv_scaffold(self) -> bool
+    pub(crate) fn has_openiv_scaffold_use(self) -> bool
     {
         return matches!(self, GameAdapterId::GtaIv | GameAdapterId::GtaV);
     }
@@ -66,7 +66,7 @@ impl GameAdapterId
     }
 
     /// Saints Row loads each `Mods/<folder>` as one mod (SR2 through Juiced).
-    pub(crate) fn mods_folder_is_mod_root(self) -> bool
+    pub(crate) fn is_mods_folder_mod_root(self) -> bool
     {
         return matches!(
             self,
@@ -78,7 +78,7 @@ impl GameAdapterId
 
     /// GTA V vehicles can ship as add-on DLC packs; replacement-only packages
     /// get the conversion hint.
-    pub(crate) fn supports_add_on_delivery(self) -> bool
+    pub(crate) fn has_add_on_delivery_support(self) -> bool
     {
         return matches!(self, GameAdapterId::GtaV);
     }
@@ -339,7 +339,7 @@ fn absolute_path_target(
             // is the root itself, not an unresolved destination. Require a
             // path-like prefix so a prose mention of the game name is not
             // turned into a destination.
-            if is_alias && path_context_before_alias(&slashed[..index])
+            if is_alias && is_path_context_before_alias(&slashed[..index])
             {
                 return Some(game_root.join("."));
             }
@@ -409,7 +409,7 @@ impl GameAdapterId
 /// Whether the text before a game-name alias looks like the start of a path
 /// rather than prose: an absolute drive path or a folder separator. A sentence
 /// such as "This mod is for Grand Theft Auto V" has neither.
-fn path_context_before_alias(prefix: &str) -> bool
+fn is_path_context_before_alias(prefix: &str) -> bool
 {
     return prefix.is_empty() || prefix.contains(':') || prefix.contains('/');
 }

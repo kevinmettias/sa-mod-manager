@@ -146,7 +146,7 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
     let deployments = deployment_directory(game_root, profile_name);
     // Only a built environment goes to trash; a failed build's leftover
     // folder is reused by the build below.
-    if holds_environment(game_root, profile_name)
+    if has_environment_hold(game_root, profile_name)
     {
         super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
     }
@@ -188,7 +188,7 @@ pub(crate) fn delete_environment(
     let deployments = deployment_directory(game_root, profile_name);
     // A folder without a built environment is a failed build's debris, not an
     // environment batch to keep; trashing it would evict a real one.
-    if !holds_environment(game_root, profile_name)
+    if !has_environment_hold(game_root, profile_name)
     {
         return Ok(false);
     }
@@ -339,7 +339,7 @@ fn verify_environment_with(
                 continue;
             }
         }
-        else if !fast_entry_matches(&path, entry, &metadata)
+        else if !is_fast_entry_match(&path, entry, &metadata)
         {
             report.changed.push(entry.path.clone());
             continue;
@@ -382,7 +382,7 @@ fn verify_environment_with(
         {
             match fs::metadata(&path)
             {
-                Ok(metadata) if fast_entry_matches(&path, entry, &metadata) => {}
+                Ok(metadata) if is_fast_entry_match(&path, entry, &metadata) => {}
                 _ => report.changed.push(entry.path.clone()),
             }
         }

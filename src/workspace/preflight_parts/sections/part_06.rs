@@ -2,9 +2,9 @@
     #[test]
     fn review_gating_names_only_unapproved_risky_shapes()
     {
-        assert!(shape_requires_review("direct-game-tree"));
-        assert!(shape_requires_review("img-pack"));
-        assert!(shape_requires_review("installer-payload"));
-        assert!(!shape_requires_review("root-asi"));
-        assert!(!shape_requires_review("cleo-package"));
+        assert!(has_review_requirement("direct-game-tree"));
+        assert!(has_review_requirement("img-pack"));
+        assert!(has_review_requirement("installer-payload"));
+        assert!(!has_review_requirement("root-asi"));
+        assert!(!has_review_requirement("cleo-package"));
     }

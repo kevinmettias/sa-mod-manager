@@ -93,7 +93,7 @@ fn too_many_entries_error(package: &Path) -> AppError
 
 /// Whether reading an entry from this package is an in-process zip read
 /// (cheap) rather than an external 7-Zip extraction (one process per entry).
-pub(crate) fn package_reads_are_in_process(package: &Path) -> bool
+pub(crate) fn is_package_reads_in_process(package: &Path) -> bool
 {
     return archive_backend(package) == ArchiveBackend::NativeZip;
 }
@@ -136,7 +136,7 @@ fn is_native_zip_supported(package: &Path) -> bool
     // whole zip ecosystem (Deflate64, zstd, ...). When it refuses the archive
     // as unsupported, route every zip operation through 7-Zip so listing,
     // readme previews and extraction stay consistent.
-    return !native_zip_rejects(package);
+    return !is_native_zip_rejecting(package);
 }
 
 fn package_extension(package: &Path) -> Option<String>
@@ -153,7 +153,7 @@ fn package_extension(package: &Path) -> Option<String>
 /// created, so the probe builds readers for the first few entries; a zip using
 /// an unusual compression method uses it for its compressed entries, which
 /// appear in any real package long before this window ends.
-fn native_zip_rejects(package: &Path) -> bool
+fn is_native_zip_rejecting(package: &Path) -> bool
 {
     const PROBE_ENTRY_LIMIT: usize = 32;
     let Ok(file) = fs::File::open(package) else {
@@ -378,8 +378,8 @@ fn read_zip_bytes_file(
 /// normalize separators to `/`, but some writers (Windows PowerShell 5.1
 /// `Compress-Archive`) store `\`, and `ZipArchive::by_name` matches the raw
 /// stored name exactly; without this a listed file could not be read.
-fn zip_entry_index<R: std::io::Read + std::io::Seek>(
-    archive: &zip::ZipArchive<R>,
+fn zip_entry_index<Reader: std::io::Read + std::io::Seek>(
+    archive: &zip::ZipArchive<Reader>,
     listed_path: &str,
 ) -> Option<usize>
 {

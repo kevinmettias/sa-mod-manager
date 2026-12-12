@@ -7,7 +7,7 @@ pub(crate) fn inspect_artifact(
 ) -> Result<ArtifactInspection, AppError>
 {
     let provider = provider.trim().to_ascii_lowercase();
-    let declared = normalized(declared_format);
+    let declared = normalized_value(declared_format);
     let mut notes = Vec::new();
     let mut format = declared.clone();
     let mut kind = "opaque".to_string();
@@ -53,7 +53,7 @@ pub(crate) fn inspect_artifact(
                 extension.eq_ignore_ascii_case("toml")
                     || extension.eq_ignore_ascii_case("json")
             });
-        let must_be_trace = trace_format(declared.as_deref());
+        let must_be_trace = is_trace_format(declared.as_deref());
         let inspect_as_trace = must_be_trace || (declared.is_none() && extension_trace);
         let metadata = fs::metadata(path)?;
         if metadata.len() > MAX_TRACE_BYTES
@@ -249,7 +249,7 @@ mod tests
     #[test]
     fn validates_a_canonical_trace_and_rejects_a_broken_one()
     {
-        let root = fixture("trace");
+        let root = test_fixture("trace");
         let path = root.join("run.toml");
         fs::write(&path, TRACE_TOML).fixture("trace");
         let report = inspect_artifact("input-lab", None, &path).fixture("inspect");
@@ -311,7 +311,7 @@ at = "500000000"
     fn validates_emulator_state_identity_without_interpreting_it()
     {
         use std::io::Write;
-        let root = fixture("state");
+        let root = test_fixture("state");
         let path = root.join("game.p2s");
         let file = fs::File::create(&path).fixture("state file");
         let mut writer = zip::ZipWriter::new(file);
@@ -407,7 +407,7 @@ at = "500000000"
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    fn fixture(name: &str) -> PathBuf
+    fn test_fixture(name: &str) -> PathBuf
     {
         let root = std::env::temp_dir().join(format!(
             "sa-mod-manager-artifact-inspect-{}-{}-{name}",

@@ -16,16 +16,16 @@
             winner_provides: None,
             mod_id: "loser",
         };
-        assert!(!destination_winner_allows(&losing, &dest, &root));
+        assert!(!has_destination_winner_allowance(&losing, &dest, &root));
         let winning = CopyPolicy {
             skip: &[],
             winners: Some(&winners),
             winner_provides: None,
             mod_id: "winner",
         };
-        assert!(destination_winner_allows(&winning, &dest, &root));
+        assert!(has_destination_winner_allowance(&winning, &dest, &root));
         let unrelated = root.join("CLEO").join("other.cs");
-        assert!(destination_winner_allows(&losing, &unrelated, &root));
+        assert!(has_destination_winner_allowance(&losing, &unrelated, &root));
         // When the winner's files are known, its claim decides only the files
         // it provides: one it lacks stays with the mod that has it.
         let provides = BTreeMap::from([(
@@ -37,7 +37,7 @@
             ..losing
         };
         assert!(
-            destination_winner_allows(&known, &dest, &root),
+            has_destination_winner_allowance(&known, &dest, &root),
             "a winner that does not provide the file suppresses nothing"
         );
         let provides = BTreeMap::from([(
@@ -48,7 +48,7 @@
             winner_provides: Some(&provides),
             ..losing
         };
-        assert!(!destination_winner_allows(&known, &dest, &root));
+        assert!(!has_destination_winner_allowance(&known, &dest, &root));
         // A winner whose files are only known once extracted keeps its claim;
         // one the run does not deploy (absent) decides nothing.
         let provides = BTreeMap::from([("winner".to_string(), WinnerFiles::Unlisted)]);
@@ -56,13 +56,13 @@
             winner_provides: Some(&provides),
             ..losing
         };
-        assert!(!destination_winner_allows(&unlisted, &dest, &root));
+        assert!(!has_destination_winner_allowance(&unlisted, &dest, &root));
         let provides = WinnerProvides::new();
         let left_out = CopyPolicy {
             winner_provides: Some(&provides),
             ..losing
         };
-        assert!(destination_winner_allows(&left_out, &dest, &root));
+        assert!(has_destination_winner_allowance(&left_out, &dest, &root));
         // Claims name every matching override; reporters and preflight use them
         // to decide the effective winner without re-implementing matching.
         assert_eq!(

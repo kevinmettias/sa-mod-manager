@@ -1,5 +1,5 @@
 
-    fn entry(path: &str) -> PackageEntry
+    fn fixture_entry(path: &str) -> PackageEntry
     {
         return PackageEntry {
             path: path.to_string(),

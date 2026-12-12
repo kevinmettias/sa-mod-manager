@@ -291,7 +291,7 @@ mod usage_coverage_tests
             "--game".to_string(),
             r"D:\not-a-game".to_string(),
         ];
-        super::normalize_game_flag_values(&mut arguments);
+        super::normalize_game_flag_arguments(&mut arguments);
         assert_eq!(arguments[super::SECOND_ARGUMENT_INDEX], inner.display().to_string());
         assert_eq!(arguments[super::FOURTH_ARGUMENT_INDEX], r"D:\not-a-game", "a non-install is left as given");
         fs::remove_dir_all(&wrapper).fixture("remove fixture");

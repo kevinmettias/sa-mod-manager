@@ -243,7 +243,7 @@ pub(crate) fn unregister_instance(id: &str) -> Result<bool, AppError>
         return Ok(false);
     };
     let mut file = read_registry_for_update(&path)?;
-    if !remove_instance_from_registry(&mut file, id)
+    if !try_remove_instance_from_registry(&mut file, id)
     {
         return Ok(false);
     }
@@ -253,7 +253,7 @@ pub(crate) fn unregister_instance(id: &str) -> Result<bool, AppError>
 
 /// Drop one recorded instance by id. Clears `last_used` when it pointed at the
 /// removed record, and reports whether anything was removed.
-fn remove_instance_from_registry(file: &mut RegistryFile, id: &str) -> bool
+fn try_remove_instance_from_registry(file: &mut RegistryFile, id: &str) -> bool
 {
     let before = file.instances.len();
     file.instances.retain(|item| item.id != id);
@@ -430,8 +430,8 @@ mod tests
             });
         }
         file.last_used = Some("b".to_string());
-        assert!(!remove_instance_from_registry(&mut file, "missing"));
-        assert!(remove_instance_from_registry(&mut file, "b"));
+        assert!(!try_remove_instance_from_registry(&mut file, "missing"));
+        assert!(try_remove_instance_from_registry(&mut file, "b"));
         assert_eq!(file.instances.len(), 1);
         assert_eq!(file.last_used.as_deref(), Some("a"));
     }

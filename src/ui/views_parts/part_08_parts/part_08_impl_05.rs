@@ -34,7 +34,7 @@ impl SanAndreasModUi
                 protected += 1;
                 continue;
             }
-            if documentation_target(&entry.target)
+            if is_documentation_target(&entry.target)
             {
                 documentation += 1;
                 continue;
@@ -97,7 +97,7 @@ impl SanAndreasModUi
                             ui.monospace(&entry.target);
                             let wins = winner.as_deref() == Some(id);
                             let protected = protected_target_kind(adapter, &entry.target).is_some();
-                            let documentation = documentation_target(&entry.target);
+                            let documentation = is_documentation_target(&entry.target);
                             if wins
                             {
                                 ui.colored_label(win_color, "wins");

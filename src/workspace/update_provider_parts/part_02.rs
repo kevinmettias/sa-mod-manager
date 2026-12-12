@@ -188,9 +188,9 @@ fn nexus_get_json(
 
 /// Run an HTTP call, retrying a 429 up to `NEXUS_MAX_ATTEMPTS` with the
 /// rate-limit backoff. Other errors are returned unchanged.
-fn retry_rate_limited<T>(
-    mut call: impl FnMut() -> Result<T, Box<ureq::Error>>,
-) -> Result<T, Box<ureq::Error>>
+fn retry_rate_limited<Response>(
+    mut call: impl FnMut() -> Result<Response, Box<ureq::Error>>,
+) -> Result<Response, Box<ureq::Error>>
 {
     let mut attempt = 0;
     return loop

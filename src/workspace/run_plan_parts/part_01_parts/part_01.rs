@@ -178,7 +178,7 @@ pub(crate) fn run_file_decision(check: &RunFileCheck<'_>, file: &Path) -> RunFil
     {
         RunFileDecision::Save
     }
-    else if paths_equal_ignore_case(file, &destination)
+    else if is_paths_equal_ignore_case(file, &destination)
     {
         RunFileDecision::InPlace
     }
@@ -187,7 +187,7 @@ pub(crate) fn run_file_decision(check: &RunFileCheck<'_>, file: &Path) -> RunFil
     {
         RunFileDecision::Skipped
     }
-    else if !destination_winner_allows(check.policy, &destination, check.game_root)
+    else if !has_destination_winner_allowance(check.policy, &destination, check.game_root)
     {
         RunFileDecision::Suppressed
     }

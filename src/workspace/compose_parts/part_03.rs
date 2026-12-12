@@ -360,7 +360,7 @@ pub(crate) fn list_profile_assets(
             continue;
         }
         if let Some(pattern) = pattern
-            && !winner_pattern_matches(pattern, &entry.target)
+            && !is_winner_pattern_match(pattern, &entry.target)
         {
             continue;
         }

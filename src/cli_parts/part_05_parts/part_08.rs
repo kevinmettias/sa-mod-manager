@@ -419,7 +419,7 @@ fn save_set_bind(options: SaveSetCommandOptions) -> Result<(), AppError>
             {
                 return Err(usage_error("saves set bind needs <profile> <set>"));
             }
-            if !save_set_exists(&game_root, &positional[1])
+            if !is_save_set_present(&game_root, &positional[1])
             {
                 return Err(usage_error(&format!(
                     "save set `{}` does not exist",

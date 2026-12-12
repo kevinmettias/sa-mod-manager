@@ -244,7 +244,7 @@ enum SingleProviderFilter
 
 impl SingleProviderFilter
 {
-    fn includes_single(self) -> bool
+    fn has_single_inclusion(self) -> bool
     {
         return matches!(self, SingleProviderFilter::Include);
     }
@@ -376,8 +376,8 @@ fn collect_step_targets(
             let excluded_step = payload.tool == "uninstall"
                 || payload.tool == "game saves"
                 || is_uninstall_path(&payload.path);
-            let openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
-            if excluded_step || !openiv_package
+            let is_openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
+            if excluded_step || !is_openiv_package
             {
                 continue;
             }
@@ -408,7 +408,7 @@ fn manual_step_targets_from(
     single_providers: SingleProviderFilter,
 ) -> Vec<ManualStepTarget>
 {
-    let include_single_provider = single_providers.includes_single();
+    let include_single_provider = single_providers.has_single_inclusion();
     let mut owners: BTreeMap<String, (String, BTreeSet<String>)> = BTreeMap::new();
     for (id, targets) in per_mod
     {

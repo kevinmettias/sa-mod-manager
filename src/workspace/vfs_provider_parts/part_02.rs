@@ -115,7 +115,7 @@ pub(crate) mod api
         {
             return Err(AppError::Usage(reason));
         }
-        let wide_path = wide(path.as_os_str());
+        let wide_path = wide_string(path.as_os_str());
         // SAFETY: wide_path is NUL-terminated and lives for the call; the returned handle is checked for null before any use.
         let module = unsafe {
             LoadLibraryExW(
@@ -132,7 +132,7 @@ pub(crate) mod api
             )));
         }
         let result = (|| -> Result<VfsProviderApi, AppError> {
-            let abi_pointer = resolve(module, EXPORT_ABI).map_err(AppError::Usage)?;
+            let abi_pointer = resolve_export(module, EXPORT_ABI).map_err(AppError::Usage)?;
             // SAFETY: resolve proved GetProcAddress returned samm_vfs_abi_version; include/samm_vfs_usvfs.h pins that export to an extern "system" fn() -> u32.
             let abi: AbiFn = unsafe { std::mem::transmute(abi_pointer) };
             // SAFETY: abi is the resolved export whose signature the provider header pins, and the module stays loaded for the call.
@@ -144,20 +144,20 @@ pub(crate) mod api
                 )));
             }
             let capabilities_pointer =
-                resolve(module, EXPORT_CAPABILITIES).map_err(AppError::Usage)?;
+                resolve_export(module, EXPORT_CAPABILITIES).map_err(AppError::Usage)?;
             let capabilities_fn: CapabilitiesFn =
                 // SAFETY: resolve proved GetProcAddress returned samm_vfs_capabilities; the provider header pins the export to an extern "system" fn() -> u32.
                 unsafe { std::mem::transmute(capabilities_pointer) };
             // SAFETY: capabilities_fn is the resolved export whose signature the provider header pins, and the module stays loaded for the call.
             let capabilities = unsafe { capabilities_fn() };
             let create_pointer =
-                resolve(module, EXPORT_CREATE).map_err(AppError::Usage)?;
+                resolve_export(module, EXPORT_CREATE).map_err(AppError::Usage)?;
             let mount_pointer =
-                resolve(module, EXPORT_MOUNT).map_err(AppError::Usage)?;
+                resolve_export(module, EXPORT_MOUNT).map_err(AppError::Usage)?;
             let launch_pointer =
-                resolve(module, EXPORT_LAUNCH).map_err(AppError::Usage)?;
+                resolve_export(module, EXPORT_LAUNCH).map_err(AppError::Usage)?;
             let destroy_pointer =
-                resolve(module, EXPORT_DESTROY).map_err(AppError::Usage)?;
+                resolve_export(module, EXPORT_DESTROY).map_err(AppError::Usage)?;
             // SAFETY: resolve proved GetProcAddress returned samm_vfs_create; the provider header pins its signature, so the address is a CreateFn.
             let create_fn: CreateFn = unsafe { std::mem::transmute(create_pointer) };
             // SAFETY: resolve proved GetProcAddress returned samm_vfs_mount; the provider header pins its signature, so the address is a MountFn.
@@ -189,7 +189,7 @@ pub(crate) mod api
         return result;
     }
 
-    fn wide(value: &OsStr) -> Vec<u16>
+    fn wide_string(value: &OsStr) -> Vec<u16>
     {
         return value
             .encode_wide()
@@ -197,7 +197,7 @@ pub(crate) mod api
             .collect();
     }
 
-    fn resolve(module: *mut c_void, name: &[u8]) -> Result<*const c_void, String>
+    fn resolve_export(module: *mut c_void, name: &[u8]) -> Result<*const c_void, String>
     {
         // SAFETY: module is a live module handle owned by VfsProviderApi; name is a NUL-terminated export string from a static constant.
         let procedure = unsafe { GetProcAddress(module, name.as_ptr()) };
@@ -221,8 +221,8 @@ pub(crate) mod api
             log_path: Option<&Path>,
         ) -> Result<*mut c_void, AppError>
         {
-            let root = wide(game_root.as_os_str());
-            let log = log_path.map(|path| wide(path.as_os_str()));
+            let root = wide_string(game_root.as_os_str());
+            let log = log_path.map(|path| wide_string(path.as_os_str()));
             let mut error = [0u16; ERROR_BUFFER_CHARS];
             // SAFETY: the function pointer was resolved and ABI-checked at load; root and log are NUL-terminated wide buffers outliving the call, and the error buffer's length is passed.
             let handle = unsafe {
@@ -253,8 +253,8 @@ pub(crate) mod api
             flags: u32,
         ) -> Result<(), AppError>
         {
-            let source = wide(source.as_os_str());
-            let target = wide(OsStr::new(target));
+            let source = wide_string(source.as_os_str());
+            let target = wide_string(OsStr::new(target));
             // SAFETY: handle is a non-null session handle returned by create and owned by the caller; source and target are NUL-terminated wide buffers outliving the call.
             let result = unsafe {
                 (self.api.mount)(
@@ -273,7 +273,7 @@ pub(crate) mod api
             return Ok(());
         }
 
-        pub(crate) fn launch(
+        pub(crate) fn launch_from_arguments(
             &self,
             handle: *mut c_void,
             exe: &Path,
@@ -281,9 +281,9 @@ pub(crate) mod api
             working_dir: &Path,
         ) -> Result<u32, AppError>
         {
-            let exe_wide = wide(exe.as_os_str());
-            let arguments_wide = arguments.map(|value| wide(OsStr::new(value)));
-            let working_wide = wide(working_dir.as_os_str());
+            let exe_wide = wide_string(exe.as_os_str());
+            let arguments_wide = arguments.map(|value| wide_string(OsStr::new(value)));
+            let working_wide = wide_string(working_dir.as_os_str());
             let mut error = [0u16; ERROR_BUFFER_CHARS];
             // SAFETY: handle is a non-null session handle returned by create; the wide buffers and the error buffer outlive the call and their lengths are passed.
             let result = unsafe {

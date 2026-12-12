@@ -134,7 +134,7 @@ pub(crate) fn selected_option_collisions(
 {
     let sources: Vec<OptionSource> = operations
         .iter()
-        .filter(|operation| option_source(report, &operation.source_root))
+        .filter(|operation| is_option_source(report, &operation.source_root))
         .map(|operation| OptionSource {
             source: normalize_path(&operation.source_root),
             target: operation_target_key(operation),
@@ -174,7 +174,7 @@ pub(crate) fn selected_option_collisions(
     return collisions;
 }
 
-fn option_source(report: &PackageReport, source: &str) -> bool
+fn is_option_source(report: &PackageReport, source: &str) -> bool
 {
     let source = normalize_path(source);
     return report.option_groups.iter().any(|option| {

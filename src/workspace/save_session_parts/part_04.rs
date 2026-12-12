@@ -41,10 +41,10 @@ pub(crate) fn record_session_game_exit(
     }
 }
 
-pub(crate) fn run_managed_save_session<T>(
+pub(crate) fn run_managed_save_session<RunOutput>(
     request: BeginSaveSession<'_>,
-    run: impl FnOnce(&str) -> Result<T, AppError>,
-) -> Result<ManagedRunOutcome<T>, AppError>
+    run: impl FnOnce(&str) -> Result<RunOutput, AppError>,
+) -> Result<ManagedRunOutcome<RunOutput>, AppError>
 {
     let game_root = request.game_root;
     let session = begin_save_session(request)?;
@@ -71,7 +71,7 @@ pub(crate) fn end_save_session(
     live: LiveSaves,
 ) -> Result<SaveSessionEnd, AppError>
 {
-    let keep_live = live.keeps();
+    let keep_live = live.is_keeping();
     let session_id = match session_id
     {
         Some(id) => id.to_string(),
@@ -244,7 +244,7 @@ pub(crate) enum LiveSaves
 
 impl LiveSaves
 {
-    fn keeps(self) -> bool
+    fn is_keeping(self) -> bool
     {
         return matches!(self, LiveSaves::Keep);
     }
@@ -255,7 +255,7 @@ impl LiveSaves
 fn ensure_game_process_stopped(session: &SaveSession) -> Result<(), AppError>
 {
     if let Some(pid) = session.game.pid
-        && process_is_alive_with_identity(pid, session.game.pid_start)
+        && is_process_alive_with_identity(pid, session.game.pid_start)
     {
         return Err(AppError::Usage(format!(
             "the game launched by save session `{}` (pid {pid}) is still running; wait for it \

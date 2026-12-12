@@ -9,7 +9,7 @@
                 after: vec!["base".to_string()],
             }],
         };
-        let mods = matchable(&["base.esp", "extra.esp"]);
+        let mods = matchable_mod(&["base.esp", "extra.esp"]);
         let batch = build_loot_constraints(&rules, &mods, "userlist.yaml");
         let edges = edge_set(&batch);
         assert!(

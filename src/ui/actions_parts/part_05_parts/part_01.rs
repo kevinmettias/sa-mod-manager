@@ -19,7 +19,7 @@ pub(crate) enum VaultStart
 
 impl VaultStart
 {
-    fn inherits_live(self) -> bool
+    fn is_inheriting_live(self) -> bool
     {
         return matches!(self, VaultStart::InheritLive);
     }
@@ -221,3 +221,5 @@ include!("part_05_impl01_112.rs");
 include!("part_05_impl01_113.rs");
 include!("part_05_impl01_114.rs");
 include!("part_05_impl01_115.rs");
+
+// folder-organization: coherent: these ordinal files are include! fragments of one module; the flat level is the include order itself, and subfolders would hide that order

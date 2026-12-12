@@ -1,12 +1,12 @@
 //! Package-shape smoke tests: imports, adoption and external-tool steps across
 //! the supported adapters, run through the real binary against temp folders.
 
-mod common;
+mod harness;
 
 use std::fs;
 use std::path::PathBuf;
 
-use common::*;
+use harness::*;
 
 /// An AES-encrypted package exercises the password path end to end: without a
 /// password the error names the flags (F57), and with `--password-file` the

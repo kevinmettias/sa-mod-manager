@@ -127,7 +127,7 @@ pub(crate) fn browse_packages(
     {
         if query
             .as_deref()
-            .is_none_or(|query| entry_matches(&entry, config, query))
+            .is_none_or(|query| is_entry_match(&entry, config, query))
         {
             matched.push(entry);
         }
@@ -182,7 +182,7 @@ fn compatibility_summary(
     });
 }
 
-fn entry_matches(
+fn is_entry_match(
     entry: &PackageBrowseEntry,
     config: &Option<ModConfigJson>,
     query: &str,

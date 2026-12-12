@@ -31,7 +31,7 @@ impl SanAndreasModUi
                 plan_id: &plan_id,
                 archives: &BTreeMap::new(),
                 redeploy: true,
-                stop_on_error: crate::settings::update_stop_on_error(),
+                stop_on_error: crate::settings::is_update_stop_on_error(),
                 progress: Some(&callback),
             }))
         });

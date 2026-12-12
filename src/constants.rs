@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 fn string_list(items: &[&str]) -> Vec<String>
 {

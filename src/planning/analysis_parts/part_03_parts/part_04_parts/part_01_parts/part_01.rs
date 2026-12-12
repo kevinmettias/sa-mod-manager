@@ -111,7 +111,7 @@ fn has_cleo_mention(line: &str) -> bool
 /// `modloader` target means. Other games have no ModLoader: in a GTA V readme
 /// the words name Lenny's Mod Loader, and that game maps the target to its
 /// root. An install the manager cannot identify is treated as San Andreas.
-fn names_sa_modloader(line: &str, adapter: Option<GameAdapterId>) -> bool
+fn has_sa_modloader_name(line: &str, adapter: Option<GameAdapterId>) -> bool
 {
     return has_modloader_mention(line)
         && adapter.is_none_or(GameAdapterId::has_sa_runtime_mechanics);
@@ -194,7 +194,7 @@ fn apply_readme_placement_instructions(report: &mut PackageReport)
             .filter(|entry| !entry.is_dir)
             .map(|entry| normalize_path(&entry.path))
             .filter(|path| {
-                path_is_under_source(path, &source_path) && !is_runtime_payload_path(path)
+                is_path_under_source(path, &source_path) && !is_runtime_payload_path(path)
             })
             .collect();
         candidate.file_count = candidate.file_paths.len();
@@ -203,7 +203,7 @@ fn apply_readme_placement_instructions(report: &mut PackageReport)
             .iter()
             .filter(|entry| !entry.is_dir)
             .filter(|entry| !is_runtime_payload_path(&normalize_path(&entry.path)))
-            .filter(|entry| path_is_under_source(&normalize_path(&entry.path), &source_path))
+            .filter(|entry| is_path_under_source(&normalize_path(&entry.path), &source_path))
             .map(|entry| entry.size)
             .sum();
         placed.push(candidate.source_root.clone());
@@ -282,7 +282,7 @@ fn split_translation_container_candidates(
             let files = candidate
                 .file_paths
                 .iter()
-                .filter(|path| path_is_under_source(&normalize_path(path), &child))
+                .filter(|path| is_path_under_source(&normalize_path(path), &child))
                 .cloned()
                 .collect::<Vec<_>>();
             if files.is_empty()
@@ -292,7 +292,7 @@ fn split_translation_container_candidates(
             let (file_count, total_bytes) = entries
                 .iter()
                 .filter(|entry| !entry.is_dir)
-                .filter(|entry| path_is_under_source(&normalize_path(&entry.path), &child))
+                .filter(|entry| is_path_under_source(&normalize_path(&entry.path), &child))
                 .fold((0usize, 0u64), |(count, bytes), entry| {
                     (count + 1, bytes + entry.size)
                 });
@@ -354,9 +354,9 @@ fn apply_readme_author_sources(report: &mut PackageReport)
         .iter()
         .filter(|instruction| matches!(instruction.action, ReadmeAction::Copy))
         .filter(|instruction| instruction.confidence >= auto_confidence)
-        .filter(|instruction| instruction_names_a_quoted_source(instruction))
-        .filter(|instruction| !instruction_lists_alternatives(&instruction.text))
-        .filter(|instruction| !instruction_mentions_optional_content(&instruction.text))
+        .filter(|instruction| has_quoted_source_name(instruction))
+        .filter(|instruction| !has_alternative_list_instruction(&instruction.text))
+        .filter(|instruction| !has_optional_content_mention(&instruction.text))
         .filter_map(|instruction| instruction.source.as_deref())
         .map(|source| normalize_path(source).to_ascii_lowercase())
         .collect();
@@ -378,7 +378,7 @@ fn apply_readme_author_sources(report: &mut PackageReport)
 /// A sentence choosing between quoted alternatives ("Extract the "2K" or "4K"
 /// folder") must keep the alternative grouping; an "and" list is cumulative
 /// ("Extract the "CLEO" and "modloader" folders to your GTA SA folder").
-fn instruction_lists_alternatives(text: &str) -> bool
+fn has_alternative_list_instruction(text: &str) -> bool
 {
     let lowered = format!(" {} ", text.to_ascii_lowercase());
     return lowered.contains(" or ") || lowered.contains(" ou ");
@@ -387,7 +387,7 @@ fn instruction_lists_alternatives(text: &str) -> bool
 /// A sentence offering optional content ("optional urbanizations", Portuguese
 /// "opcionais", an "extras" folder) is a choice, not the package install; its
 /// quoted source must not be taken out of the option list.
-fn instruction_mentions_optional_content(text: &str) -> bool
+fn has_optional_content_mention(text: &str) -> bool
 {
     let lowered = format!(" {} ", text.to_ascii_lowercase());
     return [" optional", " opcional", " opcionais", " extras", " extra ", " bonus", " bônus", " choose", " escolha", " elige", " select one"]
@@ -440,7 +440,7 @@ fn order_target_from_line(line: &str, markers: &[&str]) -> Option<String>
     return None;
 }
 
-fn path_is_under_source(path: &str, source: &str) -> bool
+fn is_path_under_source(path: &str, source: &str) -> bool
 {
     let path = path.to_ascii_lowercase();
     let source = source.to_ascii_lowercase();

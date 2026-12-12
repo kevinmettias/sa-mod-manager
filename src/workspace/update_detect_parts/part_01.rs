@@ -153,7 +153,7 @@ fn detect_candidate(
     let tokens = mod_tokens(config);
     for (url, evidence, line) in &urls
     {
-        if credit_or_dependency_line(line)
+        if is_credit_or_dependency_line(line)
         {
             continue;
         }
@@ -162,7 +162,7 @@ fn detect_candidate(
         };
         if source
             .nexus_mod_id
-            .map(|id| nexus_id_conflicts(config, id))
+            .map(|id| has_nexus_id_conflict(config, id))
             .unwrap_or(false)
         {
             continue;
@@ -171,7 +171,7 @@ fn detect_candidate(
     }
     for (url, evidence, line) in &urls
     {
-        if credit_or_dependency_line(line)
+        if is_credit_or_dependency_line(line)
         {
             continue;
         }
@@ -182,7 +182,7 @@ fn detect_candidate(
             source
                 .github_repo
                 .as_deref()
-                .map(|repo| github_matches_mod(&tokens, owner, repo))
+                .map(|repo| is_github_mod_match(&tokens, owner, repo))
                 .unwrap_or(false)
         });
         if !matches.unwrap_or(false)
@@ -273,7 +273,7 @@ fn insert_token(tokens: &mut BTreeSet<String>, token: &str)
 
 /// A line that credits or declares a bundled/library dependency rather than
 /// pointing at the mod's own downloads.
-fn credit_or_dependency_line(line: &str) -> bool
+fn is_credit_or_dependency_line(line: &str) -> bool
 {
     const MARKERS: [&str; 18] = [
         "credit", "thanks", "thank ", "based on", "powered by", "uses ", "using ",
@@ -318,7 +318,7 @@ fn nexus_source(url: &str) -> Option<ModUpdateSource>
 /// Nexus ids embedded in an archive id (e.g. `...-2888-2-1`) identify the
 /// mod's own page. A readme link to a different id is usually a dependency or a
 /// bundled companion mod, not this mod's page.
-fn nexus_id_conflicts(config: &ModConfigJson, nexus_id: u64) -> bool
+fn has_nexus_id_conflict(config: &ModConfigJson, nexus_id: u64) -> bool
 {
     let ids: Vec<u64> = config
         .id
@@ -390,7 +390,7 @@ fn github_source(url: &str) -> Option<ModUpdateSource>
     });
 }
 
-fn github_matches_mod(tokens: &BTreeSet<String>, owner: &str, repo: &str) -> bool
+fn is_github_mod_match(tokens: &BTreeSet<String>, owner: &str, repo: &str) -> bool
 {
     let candidate = format!("{owner}{repo}").to_ascii_lowercase();
     return tokens.iter().any(|token| {

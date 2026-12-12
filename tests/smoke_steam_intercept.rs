@@ -2,11 +2,11 @@
 //! is touched, the previous localconfig is backed up, and remove restores the
 //! original bytes.
 
-mod common;
+mod harness;
 
 use std::fs;
 
-use common::{run, temp_root};
+use harness::{run, temp_root};
 
 fn fixture_localconfig() -> String
 {
@@ -127,7 +127,7 @@ fn shim_dry_run_plans_the_steam_command()
             "--game",
             game.to_str().expect("game path"),
             "--manager",
-            common::binary(),
+            harness::binary(),
             "--name",
             "GTA San Andreas",
             "--choice",

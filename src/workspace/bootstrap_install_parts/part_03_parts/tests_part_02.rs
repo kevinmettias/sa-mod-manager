@@ -1,7 +1,7 @@
     #[test]
     fn a_failed_install_restores_earlier_files_and_leaves_no_manifest()
     {
-        let BootstrapFixture { root, source } = fixture("failure");
+        let BootstrapFixture { root, source } = test_fixture("failure");
         fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
         fs::write(source.join("b.asi"), b"new-b").fixture("write fixture");
         fs::write(root.join("a.asi"), b"old-a").fixture("write fixture");
@@ -48,7 +48,7 @@
     #[test]
     fn a_second_provider_must_wait_for_the_recorded_owner_to_be_uninstalled()
     {
-        let BootstrapFixture { root, source } = fixture("ownership");
+        let BootstrapFixture { root, source } = test_fixture("ownership");
         fs::write(source.join("loader.asi"), b"first").fixture("write fixture");
         install_bootstrap(&root, "m", DryRun::Apply).fixture("install first provider");
 
@@ -95,7 +95,7 @@
         // A bootstrap root at the game root installs every file under it. A
         // package zipped from a whole game folder carries `.sa-mod-manager`,
         // and the install wrote it over the manager's own records.
-        let BootstrapFixture { root, source } = fixture("manager-state");
+        let BootstrapFixture { root, source } = test_fixture("manager-state");
         fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
         fs::create_dir_all(source.join(".sa-mod-manager")).fixture("create fixture");
         fs::write(source.join(".sa-mod-manager").join("active-profile"), b"evil\n").fixture("a stray state file");
@@ -109,7 +109,7 @@
         remove_fixture_tree(&root);
     }
 
-    fn fixture(name: &str) -> BootstrapFixture
+    fn test_fixture(name: &str) -> BootstrapFixture
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-bootstrap-install-{name}-{}-{}",

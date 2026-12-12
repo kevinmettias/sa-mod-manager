@@ -294,9 +294,13 @@ fn collect_dependency_findings(game_root: &Path, findings: &mut Vec<Finding>)
 /// Report a profile whose launch target cannot resolve (unknown variant or a
 /// launcher that is not under the install). `prepare-run` refuses these before
 /// copying anything; doctor surfaces them before the user tries to play.
-fn collect_launch_target_findings(game_root: &Path, findings: &mut Vec<Finding>)
+fn collect_launch_target_findings(
+    game_root: &Path,
+    runtime_root: &Path,
+    findings: &mut Vec<Finding>,
+)
 {
-    if discover_install_at(game_root).is_none()
+    if discover_install_at(runtime_root).is_none()
     {
         return;
     }
@@ -313,7 +317,7 @@ fn collect_launch_target_findings(game_root: &Path, findings: &mut Vec<Finding>)
     let launcher = crate::settings::selected_launcher()
         .map(str::to_string)
         .or(profile_launcher);
-    match game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())
+    match game_executable_path_for_launch(runtime_root, variant.as_deref(), launcher.as_deref())
     {
         Ok(Some(_)) => {}
         Ok(None) => {
@@ -345,9 +349,13 @@ fn collect_launch_target_findings(game_root: &Path, findings: &mut Vec<Finding>)
     }
 }
 
-fn collect_infrastructure_findings(game_root: &Path, findings: &mut Vec<Finding>)
+fn collect_infrastructure_findings(
+    game_root: &Path,
+    runtime_root: &Path,
+    findings: &mut Vec<Finding>,
+)
 {
-    let items = inspect_infrastructure(game_root);
+    let items = inspect_infrastructure(runtime_root);
     let has_exe = items.iter().any(|item| {
         item.present && (item.relative == "gta-sa.exe" || item.relative == "gta_sa.exe")
     });
@@ -359,7 +367,7 @@ fn collect_infrastructure_findings(game_root: &Path, findings: &mut Vec<Finding>
             Severity::Error,
             "No GTA SA executable found",
         )
-        .detail("Expected gta_sa.exe or gta-sa.exe in the game root.")
+        .detail("Expected gta_sa.exe or gta-sa.exe in the tree the profile launches.")
         .fix("Restore the clean 1.0 US executable (or Steam-verify/re-downgrade).")
         .push(findings);
     }
@@ -386,7 +394,7 @@ fn collect_infrastructure_findings(game_root: &Path, findings: &mut Vec<Finding>
         };
         FindingDraft::new("bootstrap", &format!("bootstrap.{relative}.missing"), severity, title)
             .detail(detail)
-            .evidence(vec![game_root.join(relative).display().to_string()])
+            .evidence(vec![runtime_root.join(relative).display().to_string()])
             .push(findings);
     }
     for item in items.iter().skip(BUILTIN_INFRASTRUCTURE_CHECKS).filter(|item| !item.present)

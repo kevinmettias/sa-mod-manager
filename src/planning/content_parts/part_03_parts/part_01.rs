@@ -1,4 +1,4 @@
-﻿
+
 /// Find the assets that two or more distinct ModLoader folders both provide,
 /// with the runtime winner decided by ModLoader priority. `entries` should be
 /// the `ContentCategory::ModLoader` slice; `priorities` is the parsed

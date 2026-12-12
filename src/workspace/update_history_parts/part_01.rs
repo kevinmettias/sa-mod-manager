@@ -3,7 +3,7 @@ use crate::prelude::*;
 /// A cached name embeds this many hash characters.
 const SHORT_HASH_CHARS: usize = 8;
 use super::content_identity::{TreeFile, tree_digest};
-use super::snapshot_age::{tree_bytes, tree_is_stale};
+use super::snapshot_age::{tree_bytes, is_tree_stale};
 use std::time::Duration;
 use super::import::PendingSourceSwap;
 

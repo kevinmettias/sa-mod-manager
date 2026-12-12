@@ -1,4 +1,4 @@
-﻿// Per-script CLEO plugin dependency analysis.
+// Per-script CLEO plugin dependency analysis.
 //
 // A compiled CLEO script (`.cs`/`.cs4`/`.cs3`) is SCM bytecode. It references
 // plugin functionality by *opcode_bytes number*, not by plugin name, so the only way

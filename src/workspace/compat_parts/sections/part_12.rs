@@ -47,7 +47,7 @@
         assert_eq!(loser.comparison, "identical");
         assert!(loser.winner_lines.is_empty());
         assert!(loser.loser_lines.is_empty());
-        assert!(all_copies_are_identical(&differences));
+        assert!(is_all_copies_identical(&differences));
 
         // One differing copy makes the target a real line-level conflict.
         fs::write(new_root.join("alsoft.ini"), "# changed\nformat=float32\n").fixture("write");
@@ -58,6 +58,6 @@
             "new",
         );
         assert_eq!(changed[1].comparison, "text");
-        assert!(!all_copies_are_identical(&changed));
+        assert!(!is_all_copies_identical(&changed));
         fs::remove_dir_all(&root).fixture("remove fixture");
     }

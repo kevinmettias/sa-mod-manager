@@ -17,7 +17,7 @@ pub(crate) fn create_save_set(
             "`objects` is reserved for the shared save object store".to_string(),
         ));
     }
-    if save_set_exists(game_root, &name)
+    if is_save_set_present(game_root, &name)
     {
         return Err(AppError::Usage(format!(
             "save set `{name}` already exists"

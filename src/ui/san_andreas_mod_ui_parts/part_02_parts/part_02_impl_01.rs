@@ -103,11 +103,11 @@ impl SanAndreasModUi
                 plan_title: String::new(),
                 keep_versions: DEFAULT_KEEP_VERSIONS,
                 scope: crate::settings::update_check_scope().to_string(),
-                on_start: crate::settings::update_check_on_start(),
+                on_start: crate::settings::is_update_check_on_start(),
                 interval_minutes: crate::settings::update_check_interval()
                     .map(|interval| interval.as_secs() / SECS_PER_MINUTE)
                     .unwrap_or(0),
-                stop_on_error: crate::settings::update_stop_on_error(),
+                stop_on_error: crate::settings::is_update_stop_on_error(),
                 progress: None,
                 status: None,
                 last_batch: None,
@@ -153,6 +153,9 @@ impl SanAndreasModUi
                 title_edit: String::new(),
                 description_edit: String::new(),
                 display_loaded_for: String::new(),
+                compare_left: String::new(),
+                compare_right: String::new(),
+                compare_report: None,
             },
             content: UiContentView {
                 index: None,
@@ -228,7 +231,7 @@ impl SanAndreasModUi
             };
             ui.persist_badge_cache();
         }
-        if crate::settings::save_auto_recover()
+        if crate::settings::is_save_auto_recover()
         {
             match recover_save_sessions(&ui.game_root())
             {

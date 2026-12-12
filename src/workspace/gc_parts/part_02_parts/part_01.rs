@@ -65,7 +65,7 @@ fn collect_stale_scratch(directory: &Path, age: Duration, report: &mut GcReport)
         let owner = name
             .split(['-', '.'])
             .find_map(|token| token.parse::<u32>().ok());
-        if owner.is_some_and(super::transaction::process_is_alive) || !is_older_than(&path, age)
+        if owner.is_some_and(super::transaction::is_process_alive) || !is_older_than(&path, age)
         {
             continue;
         }

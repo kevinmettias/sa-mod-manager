@@ -25,7 +25,7 @@ pub(crate) fn validate_trace_value(
             return None;
         }
         if !arrival.get("at").is_some_and(|stamp| {
-            check_trace_stamp(
+            is_trace_stamp_valid(
                 stamp,
                 &format!("arrival {index}"),
                 &mut arrival_latest,
@@ -72,7 +72,7 @@ pub(crate) fn validate_trace_value(
         if !sample
             .get("at")
             .is_some_and(|stamp| {
-                check_trace_stamp(
+                is_trace_stamp_valid(
                     stamp,
                     &format!("stick sample {index}"),
                     &mut stick_latest,
@@ -110,7 +110,7 @@ pub(crate) fn validate_trace_value(
         if !sample
             .get("at")
             .is_some_and(|stamp| {
-                check_trace_stamp(
+                is_trace_stamp_valid(
                     stamp,
                     &format!("trigger sample {index}"),
                     &mut trigger_latest,
@@ -142,7 +142,7 @@ pub(crate) fn validate_trace_value(
         if !sample
             .get("at")
             .is_some_and(|stamp| {
-                check_trace_stamp(
+                is_trace_stamp_valid(
                     stamp,
                     &format!("pointer sample {index}"),
                     &mut pointer_latest,
@@ -168,7 +168,7 @@ pub(crate) fn validate_trace_value(
         if !payload
             .get("at")
             .is_some_and(|stamp| {
-                check_trace_stamp(
+                is_trace_stamp_valid(
                     stamp,
                     &format!("click {index}"),
                     &mut click_latest,

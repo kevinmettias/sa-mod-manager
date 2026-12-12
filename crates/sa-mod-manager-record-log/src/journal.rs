@@ -19,10 +19,10 @@ impl Journal
     }
 
     /// Read the record, or `None` when the journal does not exist yet.
-    pub fn read<T: DeserializeOwned>(
+    pub fn read<RecordType: DeserializeOwned>(
         &self,
         max_bytes: u64,
-    ) -> Result<Option<T>, JournalError>
+    ) -> Result<Option<RecordType>, JournalError>
     {
         if !self.path.is_file()
         {
@@ -45,7 +45,7 @@ impl Journal
     }
 
     /// Write the whole record atomically, with a trailing newline.
-    pub fn write<T: Serialize>(&self, value: &T) -> Result<(), JournalError>
+    pub fn write<RecordType: Serialize>(&self, value: &RecordType) -> Result<(), JournalError>
     {
         if let Some(parent) = self.path.parent()
         {

@@ -133,7 +133,7 @@ pub(crate) fn browse_package_source(
     }
     if let Some(query) = &query
     {
-        entries.retain(|entry| entry_matches(entry, query));
+        entries.retain(|entry| is_entry_match(entry, query));
     }
     let installable = entries
         .iter()
@@ -152,7 +152,7 @@ pub(crate) fn browse_package_source(
     });
 }
 
-fn entry_matches(entry: &StorefrontEntry, query: &str) -> bool
+fn is_entry_match(entry: &StorefrontEntry, query: &str) -> bool
 {
     let mut haystack = vec![entry.path.to_ascii_lowercase()];
     for value in [

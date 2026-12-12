@@ -146,7 +146,7 @@ fn build_environment_with_options_and_progress_locked(
         let Ok(relative) = source.strip_prefix(game_root) else {
             return false;
         };
-        return !skip_base_modloader(relative) || in_place.contains(&base_relative_key(relative));
+        return !is_skipping_base_modloader(relative) || in_place.contains(&base_relative_key(relative));
     });
     if !hardlink
     {
@@ -155,7 +155,7 @@ fn build_environment_with_options_and_progress_locked(
             .filter_map(|file| fs::metadata(file).ok())
             .map(|metadata| metadata.len())
             .sum();
-        let clone_available = clone && clone_supported(&staging);
+        let clone_available = clone && is_clone_supported(&staging);
         let required = if clone_available { 0 } else { base_bytes };
         if let Some(available) = free_space_bytes(&deployments)
             && let Some((needed, available)) = disk_space_shortfall(required, available)

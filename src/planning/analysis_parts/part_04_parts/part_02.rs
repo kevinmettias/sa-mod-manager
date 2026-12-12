@@ -75,7 +75,7 @@ fn classify_entries(report: &mut PackageReport)
     // Mods/ trees for Saints Row.
     let adapter = discover_install_at(&report.game_root).map(|install| install.adapter);
 
-    let mut probes_left = if package_reads_are_in_process(&report.package)
+    let mut probes_left = if is_package_reads_in_process(&report.package)
     {
         README_PROBE_LIMIT
     }
@@ -87,7 +87,7 @@ fn classify_entries(report: &mut PackageReport)
     for entry in &report.entries
     {
         if should_probe_document(entry, &mut probes_left)
-            && document_declares_installation(&report.package, &entry.path)
+            && is_document_declaring_installation(&report.package, &entry.path)
         {
             promoted_readmes.push(entry.path.clone());
         }
@@ -148,7 +148,7 @@ fn should_probe_document(entry: &PackageEntry, probes_left: &mut usize) -> bool
     return true;
 }
 
-fn document_declares_installation(package: &Path, path: &str) -> bool
+fn is_document_declaring_installation(package: &Path, path: &str) -> bool
 {
     let Ok(Some(head)) = read_package_text_file(package, path, README_PROBE_MAX_BYTES) else {
         return false;
@@ -264,7 +264,7 @@ fn mark_replace_only_delivery_hint(
 )
 {
     let addon_dlc = adapter
-        .map(|adapter| adapter.supports_add_on_delivery())
+        .map(|adapter| adapter.has_add_on_delivery_support())
         .unwrap_or(false);
     if !addon_dlc
     {

@@ -76,7 +76,7 @@ pub(crate) fn propose_update_operation(
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    let phase_value_27 = phase(
+    let phase_value_27 = phase_name(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!(
@@ -89,7 +89,7 @@ pub(crate) fn propose_update_operation(
         ],
     );
     operation.phases.push(phase_value_27);
-    let phase_value_26 = phase(
+    let phase_value_26 = phase_name(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed {} package update(s)", items.len()),
@@ -111,7 +111,7 @@ pub(crate) fn propose_update_operation(
             .collect(),
     );
     operation.phases.push(phase_value_26);
-    let phase_value_25 = phase(
+    let phase_value_25 = phase_name(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "the plan is the reviewed preview; applying uses its exact artifacts",
@@ -123,7 +123,7 @@ pub(crate) fn propose_update_operation(
     operation.phases.push(phase_value_25);
     let validation = if items_requiring_archive.is_empty()
     {
-        phase(
+        phase_name(
             OperationPhaseKind::Validation,
             OperationOutcome::Ok,
             "every included item names an immutable SHA-256",
@@ -132,7 +132,7 @@ pub(crate) fn propose_update_operation(
     }
     else
     {
-        phase(
+        phase_name(
             OperationPhaseKind::Validation,
             OperationOutcome::Ok,
             format!(
@@ -146,7 +146,7 @@ pub(crate) fn propose_update_operation(
         )
     };
     operation.phases.push(validation);
-    let phase_value_24 = phase(
+    let phase_value_24 = phase_name(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization_digest}"),
@@ -257,7 +257,7 @@ pub(crate) fn propose_rollback_operation(
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    let phase_value_23 = phase(
+    let phase_value_23 = phase_name(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!("read update batch `{batch_id}` for profile `{}`", batch.profile),
@@ -268,7 +268,7 @@ pub(crate) fn propose_rollback_operation(
         ],
     );
     operation.phases.push(phase_value_23);
-    let phase_value_22 = phase(
+    let phase_value_22 = phase_name(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed rolling back {} item(s)", items.len()),
@@ -285,7 +285,7 @@ pub(crate) fn propose_rollback_operation(
             .collect(),
     );
     operation.phases.push(phase_value_22);
-    let phase_value_21 = phase(
+    let phase_value_21 = phase_name(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "rollback restores each recorded version, then the profile snapshot",
@@ -298,7 +298,7 @@ pub(crate) fn propose_rollback_operation(
         ],
     );
     operation.phases.push(phase_value_21);
-    let phase_value_20 = phase(
+    let phase_value_20 = phase_name(
         OperationPhaseKind::Validation,
         OperationOutcome::Ok,
         if unavailable.is_empty()
@@ -318,7 +318,7 @@ pub(crate) fn propose_rollback_operation(
             .collect(),
     );
     operation.phases.push(phase_value_20);
-    let phase_value_19 = phase(
+    let phase_value_19 = phase_name(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization}"),

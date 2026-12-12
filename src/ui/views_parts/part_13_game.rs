@@ -188,7 +188,7 @@ impl SanAndreasModUi
             ui.label(format!("• {line}"));
         }
 
-        if install.adapter.uses_openiv_scaffold()
+        if install.adapter.has_openiv_scaffold_use()
         {
             ui.separator();
             ui.strong("OpenIV package (.oiv)");

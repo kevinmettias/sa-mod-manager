@@ -3,7 +3,7 @@
 /// is worse than the archive's own name. Keep it only when it shares a
 /// meaningful word with the generated id, which is derived from the package
 /// the owner actually downloaded.
-fn title_matches_mod_id(title: &str, mod_id: &str) -> bool
+fn is_title_mod_id_match(title: &str, mod_id: &str) -> bool
 {
     let id = humanize_mod_name(mod_id).to_lowercase();
     let title = title.to_lowercase();
@@ -17,7 +17,7 @@ fn title_matches_mod_id(title: &str, mod_id: &str) -> bool
             .any(|word| title.contains(word));
 }
 
-fn looks_like_readme_title(line: &str) -> bool
+fn is_readme_title_shaped(line: &str) -> bool
 {
     let count = line.chars().count();
     if !(MIN_PROSE_LINE_CHARS..=MAX_PROSE_LINE_CHARS).contains(&count)
@@ -89,8 +89,8 @@ fn looks_like_readme_title(line: &str) -> bool
         || lower.starts_with("your ")
         || lower.starts_with("der ")
         || lower.starts_with("auf der ")
-        || looks_like_instruction(&lower)
-        || looks_like_mojibake(line)
+        || is_instruction_shaped(&lower)
+        || is_mojibake_shaped(line)
     {
         return false;
     }
@@ -106,7 +106,7 @@ fn looks_like_readme_title(line: &str) -> bool
     return true;
 }
 
-fn looks_like_instruction(lower: &str) -> bool
+fn is_instruction_shaped(lower: &str) -> bool
 {
     let trimmed = lower.trim_start();
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
@@ -142,7 +142,7 @@ fn looks_like_instruction(lower: &str) -> bool
 
 /// cp1251/UTF-8 mix-ups show up as runs of Latin-1 supplement characters
 /// (`Ã`, `Ã‘`, `Ãƒ`) rather than real Cyrillic or accented words.
-fn looks_like_mojibake(line: &str) -> bool
+fn is_mojibake_shaped(line: &str) -> bool
 {
     let count = line.chars().count();
     if count == 0
@@ -159,7 +159,7 @@ fn looks_like_mojibake(line: &str) -> bool
 /// Readmes are full of ASCII banners, separator rules, file lists and install
 /// recipes. A line earns a place in the description only when it is mostly
 /// words, has several of them, and does not read like a command or a URL.
-fn looks_like_prose(line: &str, minimum_chars: usize) -> bool
+fn is_prose_shaped(line: &str, minimum_chars: usize) -> bool
 {
     let count = line.chars().count();
     if count < minimum_chars || count > MAX_DESCRIPTION_CHARS

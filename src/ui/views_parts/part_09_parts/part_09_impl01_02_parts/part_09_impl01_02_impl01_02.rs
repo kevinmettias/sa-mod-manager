@@ -80,7 +80,7 @@ impl SanAndreasModUi
                     );
                 if self.steam_play_only(launch).clicked()
                 {
-                    if !self.request_managed_environment_launch(ui.ctx()) && built
+                    if !self.try_request_managed_environment_launch(ui.ctx()) && built
                     {
                         self.launch_environment_now();
                     }

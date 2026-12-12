@@ -119,7 +119,7 @@ mod tests
     fn a_version_mismatch_blocks_and_names_both_versions()
     {
         let mut outcome = PreflightOutcome::default();
-        record_declared_finding(&mut outcome, &requirement(DECLARED_STATUS_VERSION_MISMATCH));
+        record_declared_finding(&mut outcome, &requirement_entry(DECLARED_STATUS_VERSION_MISMATCH));
         assert_eq!(outcome.blockers.len(), 1);
         let blocker = &outcome.blockers[0];
         assert!(blocker.contains(">=2.0"), "{blocker}");
@@ -131,7 +131,7 @@ mod tests
     #[test]
     fn a_disabled_mismatched_provider_warns_instead_of_blocking()
     {
-        let mut idle = requirement(DECLARED_STATUS_VERSION_MISMATCH);
+        let mut idle = requirement_entry(DECLARED_STATUS_VERSION_MISMATCH);
         idle.provider_enabled = false;
         let mut outcome = PreflightOutcome::default();
         record_declared_finding(&mut outcome, &idle);
@@ -144,7 +144,7 @@ mod tests
         );
     }
 
-    fn requirement(status: &str) -> DeclaredRequirement
+    fn requirement_entry(status: &str) -> DeclaredRequirement
     {
         return DeclaredRequirement {
             dependent: "app".to_string(),

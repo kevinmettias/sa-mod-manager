@@ -79,8 +79,8 @@ fn push_plan_operation(
     };
     let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
     let option_groups = &context.report.option_groups;
-    let inside_option = source_is_inside_option(option_groups, &source);
-    if inside_option && !option_selected(&context.options.includes, &source, option_groups)
+    let inside_option = is_source_inside_option(option_groups, &source);
+    if inside_option && !is_option_selected(&context.options.includes, &source, option_groups)
     {
         context
             .warnings
@@ -93,7 +93,7 @@ fn push_plan_operation(
         // A payload holding choices installs its non-option subtrees; a payload
         // whose versions *are* the choice (HD/SD) installs nothing until one is
         // chosen, and then the chosen one with whatever every version shares.
-        let roots = if options_are_payload_variants(option_groups, &source)
+        let roots = if is_options_payload_variants(option_groups, &source)
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && selected_option_sources(&source, context).is_empty()
         {
@@ -244,7 +244,7 @@ fn collapse_modloader_source(report: &PackageReport, game_root: &Path, source: &
 }
 
 
-fn source_is_inside_option(option_groups: &[String], source: &str) -> bool
+fn is_source_inside_option(option_groups: &[String], source: &str) -> bool
 {
     let source = normalize_path(source).to_ascii_lowercase();
     return option_groups.iter().any(|option| {
@@ -253,7 +253,7 @@ fn source_is_inside_option(option_groups: &[String], source: &str) -> bool
     });
 }
 
-fn options_are_payload_variants(option_groups: &[String], source: &str) -> bool
+fn is_options_payload_variants(option_groups: &[String], source: &str) -> bool
 {
     return option_paths_under(option_groups, source).iter().any(|option| {
         matches!(
@@ -446,8 +446,8 @@ fn decomposed_option_sources(
             let own_candidate = report
                 .install_candidates
                 .iter()
-                .any(|candidate| same_source_root(&candidate.source_root, &child));
-            if option_selected(includes, &child, option_groups) && !own_candidate
+                .any(|candidate| is_same_source_root(&candidate.source_root, &child));
+            if is_option_selected(includes, &child, option_groups) && !own_candidate
             {
                 roots.push(child);
             }
@@ -479,7 +479,7 @@ fn decomposed_option_sources(
         let separate_candidate = report
             .install_candidates
             .iter()
-            .any(|candidate| same_source_root(&candidate.source_root, &child));
+            .any(|candidate| is_same_source_root(&candidate.source_root, &child));
         let named_by_readme = report.readme_instructions.iter().any(|instruction| {
             matches!(
                 instruction.action,

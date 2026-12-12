@@ -51,7 +51,7 @@ fn add_readme_choice_insights(report: &PackageReport, insights: &mut Vec<ReadmeI
         }
         let mentions_choice = members
             .iter()
-            .any(|row| mentions_choice_marker(&row.name, &row.description));
+            .any(|row| has_choice_marker_mention(&row.name, &row.description));
         if !mentions_choice
         {
             continue;
@@ -141,7 +141,7 @@ fn match_entry_by_name(report: &PackageReport, name: &str) -> Option<String>
         });
 }
 
-fn mentions_choice_marker(name: &str, description: &str) -> bool
+fn has_choice_marker_mention(name: &str, description: &str) -> bool
 {
     let text = format!("{} {}", name, description).to_ascii_lowercase();
     return [

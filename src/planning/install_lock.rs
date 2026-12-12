@@ -332,4 +332,4 @@ fn is_lock_owner_running(lock: &InstallLock) -> bool
 }
 
 #[cfg(test)]
-include!("install_lock_tests_01.rs");
+include!("install_lock_parts/part_01_tests.rs");

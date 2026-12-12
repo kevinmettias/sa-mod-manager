@@ -68,7 +68,7 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             report
                 .targets
-                .retain(|target| winner_pattern_matches(pattern, &target.target));
+                .retain(|target| is_winner_pattern_match(pattern, &target.target));
         }
         if let Some(from_mod) = from_mod.as_deref()
         {

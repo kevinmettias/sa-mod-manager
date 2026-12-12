@@ -13,7 +13,7 @@
     #[test]
     fn installs_and_uninstalls_a_new_runtime_file()
     {
-        let BootstrapFixture { root, source } = fixture("new");
+        let BootstrapFixture { root, source } = test_fixture("new");
         fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
         let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
         assert_eq!(install.actions.len(), 1);
@@ -37,7 +37,7 @@
     #[test]
     fn restores_an_overwritten_destination()
     {
-        let BootstrapFixture { root, source } = fixture("restore");
+        let BootstrapFixture { root, source } = test_fixture("restore");
         fs::write(source.join("d3d9.dll"), b"new").fixture("write fixture");
         fs::write(root.join("d3d9.dll"), b"original").fixture("write fixture");
         let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
@@ -60,7 +60,7 @@
         // Archives (7z, rar) and copied folders can carry the read-only
         // attribute. Deploying such a file must not leave a destination the
         // manager can no longer remove or restore its original over.
-        let BootstrapFixture { root, source } = fixture("read-only-source");
+        let BootstrapFixture { root, source } = test_fixture("read-only-source");
         fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
         fs::write(source.join("d3d9.dll"), b"new").fixture("write fixture");
         fs::write(root.join("d3d9.dll"), b"original").fixture("write fixture");
@@ -90,7 +90,7 @@
     #[test]
     fn refuses_to_remove_a_file_changed_after_install()
     {
-        let BootstrapFixture { root, source } = fixture("changed");
+        let BootstrapFixture { root, source } = test_fixture("changed");
         fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
         install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
         fs::write(root.join("loader.asi"), b"tampered").fixture("write fixture");
@@ -110,7 +110,7 @@
         // `x86/dinput8.dll` both land on `dinput8.dll`. The second overwrote
         // the first, the record described the first, and uninstall then
         // refused forever, with the user's own dinput8.dll left in a backup.
-        let BootstrapFixture { root, source } = fixture("one-destination");
+        let BootstrapFixture { root, source } = test_fixture("one-destination");
         for arch in ["x64", "x86"]
         {
             fs::create_dir_all(source.join(arch)).fixture("create fixture");
@@ -134,7 +134,7 @@
         // Remastered or DX11 Saints Row executables or the GTA IV/V
         // launchers the manager itself launches, so a package carrying one
         // installed it over the game's own.
-        let BootstrapFixture { root, source } = fixture("executables");
+        let BootstrapFixture { root, source } = test_fixture("executables");
         for name in ["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"]
         {
             fs::write(root.join(name), b"game").fixture("write game file");
@@ -160,7 +160,7 @@
         // own state, so a copied game folder carries a record naming the
         // original. Uninstalling in the copy restored or removed the
         // original's files and dropped the copy's record.
-        let BootstrapFixture { root, source } = fixture("other-folder");
+        let BootstrapFixture { root, source } = test_fixture("other-folder");
         fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
         install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
         let copy = root.with_file_name(format!(
@@ -192,7 +192,7 @@
         // so it always took the lenient interrupted-install path: a file
         // deleted since the install passed as "unchanged", and the manifest
         // and backups were dropped, while the dry run refused.
-        let BootstrapFixture { root, source } = fixture("dry-run-agrees");
+        let BootstrapFixture { root, source } = test_fixture("dry-run-agrees");
         fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
         install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
         fs::remove_file(root.join("loader.asi")).fixture("delete the installed file");
@@ -212,7 +212,7 @@
     #[test]
     fn skips_the_game_executable_and_keeps_identical_files()
     {
-        let BootstrapFixture { root, source } = fixture("identical");
+        let BootstrapFixture { root, source } = test_fixture("identical");
         fs::write(source.join("gta_sa.exe"), b"bundled exe").fixture("write fixture");
         fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
         fs::write(root.join("loader.asi"), b"loader").fixture("write fixture");
@@ -233,7 +233,7 @@
     #[test]
     fn an_interrupted_install_is_recoverable_and_leaves_unapplied_files_alone()
     {
-        let BootstrapFixture { root, source } = fixture("interrupted");
+        let BootstrapFixture { root, source } = test_fixture("interrupted");
         fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
         fs::write(source.join("d3d9.dll"), b"new-d3d").fixture("write fixture");
         fs::write(root.join("d3d9.dll"), b"original").fixture("write fixture");
@@ -289,7 +289,7 @@
     #[test]
     fn an_interrupted_install_refuses_a_file_changed_since_it_was_written()
     {
-        let BootstrapFixture { root, source } = fixture("interrupted-changed");
+        let BootstrapFixture { root, source } = test_fixture("interrupted-changed");
         fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
         fs::write(root.join("a.asi"), b"tampered").fixture("write fixture");
         let state = state_directory(&root);
@@ -320,7 +320,7 @@
     #[test]
     fn an_interrupted_uninstall_is_finished_by_a_rerun()
     {
-        let BootstrapFixture { root, source } = fixture("uninstall-resume");
+        let BootstrapFixture { root, source } = test_fixture("uninstall-resume");
         fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
         fs::write(source.join("b.asi"), b"new-b").fixture("write fixture");
         fs::write(root.join("a.asi"), b"old-a").fixture("write fixture");
@@ -358,7 +358,7 @@
     #[test]
     fn status_reports_unchanged_changed_and_missing_files()
     {
-        let BootstrapFixture { root, source } = fixture("status");
+        let BootstrapFixture { root, source } = test_fixture("status");
         fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
         install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
         let statuses = collect_bootstrap_installs(&root);

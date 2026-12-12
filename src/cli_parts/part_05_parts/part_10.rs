@@ -220,6 +220,8 @@ fn handle_last_run_command(arguments: Vec<String>) -> Result<(), AppError>
         let value = serde_json::json!({
             "journal": report.latest_journal,
             "outcome": report.last_run,
+            "environment_root": report.environment_root,
+            "environment_session": report.latest_session,
         });
         let text = serde_json::to_string_pretty(&value)
             .map_err(|err| AppError::Tool(format!("serialize last run: {err}")))?;

@@ -1,4 +1,4 @@
-﻿
+
 impl SanAndreasModUi
 {
     pub(super) fn telemetry_panel(&mut self, ui: &mut egui::Ui)

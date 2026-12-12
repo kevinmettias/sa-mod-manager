@@ -4,7 +4,7 @@ use crate::model::{
     AppError, DeclaredDependency, ModConfigJson, PackageMetadata, ProfileJson, ProfileModEntry,
 };
 use crate::parsing::{
-    declares_requirement, ecosystem_platform_dependencies, read_mod_config_json, version_satisfies,
+    has_requirement_declaration, ecosystem_platform_dependencies, read_mod_config_json, version_satisfies,
 };
 use crate::reporting::state_directory;
 use crate::workspace::{
@@ -54,7 +54,7 @@ pub(crate) struct DeclaredRequirement
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) version: Option<String>,
     /// The declared kind: `requires`, `conflicts`, or a mandatory Forge
-    /// `after`/`before` (see `declares_requirement`).
+    /// `after`/`before` (see `has_requirement_declaration`).
     pub(crate) kind: String,
     pub(crate) mandatory: bool,
     /// Package-relative metadata file the declaration came from.
@@ -277,7 +277,7 @@ fn requirements_with_enabled(
         .filter(|entry| entry.enabled)
         .filter(|entry| {
             read_mod_config_json(&entry.config)
-                .map(|config| crate::planning::mod_config_deploys(&config))
+                .map(|config| crate::planning::is_mod_config_deployable(&config))
                 .unwrap_or(true)
         })
         .map(|entry| entry.id.clone())

@@ -4,7 +4,7 @@ fn merge_mod_config(
     refresh_roots: RootRefresh,
 ) -> MergedModConfig
 {
-    let refresh_roots = refresh_roots.refreshes();
+    let refresh_roots = refresh_roots.is_refreshing();
     let mut notes = Vec::new();
     let mut splits: Vec<(String, String)> = Vec::new();
     let (Some(old), Some(new)) = (existing.as_object(), generated.as_object()) else {
@@ -240,7 +240,7 @@ fn planner_root_per_source(
             continue;
         };
         let key = root_source_key(source);
-        if snapshot.get(&key).is_some_and(|generated| same_install_root(generated, root))
+        if snapshot.get(&key).is_some_and(|generated| is_same_install_root(generated, root))
         {
             chosen.entry(key).or_insert(index);
         }
@@ -296,7 +296,7 @@ fn is_planner_root(
     planner_roots: &BTreeMap<String, usize>,
 ) -> bool
 {
-    if snapshot.iter().any(|generated| same_install_root(generated, root))
+    if snapshot.iter().any(|generated| is_same_install_root(generated, root))
     {
         return true;
     }
@@ -305,20 +305,20 @@ fn is_planner_root(
         .iter()
         .any(|generated| {
             let generated_source = root_text(generated, "source");
-            same_game_path(generated_source, source)
+            is_same_game_path(generated_source, source)
         });
     return generated_source && planner_roots.get(&root_source_key(source)) == Some(&index);
 }
 
 /// A root source's identity: the folder it names on the game's file system,
-/// whatever its case or slashes (as [`same_game_path`] compares).
+/// whatever its case or slashes (as [`is_same_game_path`] compares).
 fn root_source_key(source: &str) -> String
 {
     return normalize_path(source).to_ascii_lowercase();
 }
 
 /// Two roots deploy the same thing: one source to one target as one kind.
-fn same_install_root(left: &serde_json::Value, right: &serde_json::Value) -> bool
+fn is_same_install_root(left: &serde_json::Value, right: &serde_json::Value) -> bool
 {
     return ["source", "target", "kind"]
         .iter()

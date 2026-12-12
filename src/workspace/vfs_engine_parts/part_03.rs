@@ -43,7 +43,7 @@ pub(crate) fn launch_profile_via_vfs(
     // root after directory mounts; later mounts win.
     for file in &plan.files
     {
-        if !safe_relative(&file.target)
+        if !is_safe_relative(&file.target)
         {
             let _ = fs::remove_dir_all(&staging);
             return Err(AppError::Usage(format!(
@@ -122,7 +122,7 @@ pub(crate) fn launch_profile_via_vfs(
             bound,
         );
     if let Some(name) = save_set.as_deref()
-        && !save_set_exists(game_root, name)
+        && !is_save_set_present(game_root, name)
     {
         return Err(AppError::Usage(format!(
             "save set `{name}` does not exist"
@@ -212,7 +212,7 @@ pub(crate) fn launch_profile_via_vfs(
         )?;
 
         let launch = |handle: *mut std::ffi::c_void| -> Result<(u32, u32), AppError> {
-            let pid = api.launch(
+            let pid = api.launch_from_arguments(
                 handle,
                 &executable,
                 arguments.as_deref(),
@@ -253,7 +253,7 @@ pub(crate) fn launch_profile_via_vfs(
                     allow_cloud: options.allow_cloud,
                 },
                 |session_id| {
-                    let pid = api.launch(
+                    let pid = api.launch_from_arguments(
                         handle,
                         &executable,
                         arguments.as_deref(),
@@ -264,7 +264,7 @@ pub(crate) fn launch_profile_via_vfs(
                         // No durable ownership evidence: stop the game rather
                         // than leave an untracked process writing saves.
                         let start = super::transaction::process_start_ticks(pid);
-                        super::transaction::terminate_process(pid, start);
+                        super::transaction::try_terminate_process(pid, start);
                         return Err(err);
                     }
                     let exit_code = wait_for_process(pid, u32::MAX)?;

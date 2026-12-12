@@ -1,4 +1,4 @@
-﻿
+
 impl SanAndreasModUi
 {
     /// Validate then persist an edited install root. Returns whether it was saved
@@ -240,7 +240,7 @@ impl SanAndreasModUi
         }
         if self.deployment_mode() == DeploymentMode::Environment
         {
-            if self.request_managed_environment_launch(ctx)
+            if self.try_request_managed_environment_launch(ctx)
             {
                 return;
             }
@@ -287,7 +287,7 @@ impl SanAndreasModUi
         // picker opts this launch into a managed session.
         if let LaunchSaveSet::Named(save_set) = self.save_panel.launch.clone()
         {
-            self.request_native_managed_launch(ctx, save_set);
+            self.try_request_native_managed_launch(ctx, save_set);
             return;
         }
         let activate = self.profile_panel.activate;

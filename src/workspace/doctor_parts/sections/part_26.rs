@@ -25,7 +25,7 @@
         .expect("write fixture");
 
         let mut findings = Vec::new();
-        super::collect_unmanaged_modloader_findings(&root, &mut findings);
+        super::collect_unmanaged_modloader_findings(&root, &root, &mut findings);
         let matched = findings
             .iter()
             .find(|finding| finding.id == "modloader.unmanaged_matched_folder")

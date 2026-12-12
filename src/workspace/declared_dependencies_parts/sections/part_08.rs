@@ -6,7 +6,7 @@
             fixture
                 .depends
                 .iter()
-                .map(|dependency| declared("requires", dependency)),
+                .map(|dependency| declared_entry("requires", dependency)),
         );
         dependencies.extend(
             fixture
@@ -25,7 +25,7 @@
             fixture
                 .breaks
                 .iter()
-                .map(|dependency| declared("conflicts", dependency)),
+                .map(|dependency| declared_entry("conflicts", dependency)),
         );
         write_json(
             &state_directory(root).join("mods").join(id).join("mod.json"),

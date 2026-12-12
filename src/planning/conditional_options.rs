@@ -9,7 +9,7 @@ pub(crate) fn register_conditional_options(report: &mut PackageReport)
         .conditional_sources
         .iter()
         .map(|source| normalize_path(source))
-        .filter(|source| !source.is_empty() && package_contains_source(report, source))
+        .filter(|source| !source.is_empty() && has_package_source(report, source))
         .collect();
     for source in conditional
     {
@@ -25,7 +25,7 @@ pub(crate) fn register_conditional_options(report: &mut PackageReport)
 }
 
 /// Whether the package has an entry at `source` or below it.
-fn package_contains_source(report: &PackageReport, source: &str) -> bool
+fn has_package_source(report: &PackageReport, source: &str) -> bool
 {
     return report.entries.iter().any(|entry| {
         let path = normalize_path(&entry.path);

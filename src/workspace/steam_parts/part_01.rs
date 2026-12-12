@@ -193,7 +193,7 @@ fn collect_steam_library_roots_with(registered_roots: &[PathBuf], clients: &[Pat
             {
                 continue;
             }
-            if libraries.iter().any(|known| same_path(known, &path))
+            if libraries.iter().any(|known| is_same_path(known, &path))
             {
                 continue;
             }
@@ -249,7 +249,7 @@ fn steam_client_roots_from(reported: Vec<PathBuf>) -> Vec<PathBuf>
         .map(|base| PathBuf::from(base).join("Steam"));
     for root in reported.into_iter().chain(defaults)
     {
-        if !roots.iter().any(|known| same_path(known, &root))
+        if !roots.iter().any(|known| is_same_path(known, &root))
         {
             roots.push(root);
         }
@@ -390,7 +390,7 @@ pub(crate) fn collect_workshop_inventory(
     });
 }
 
-fn same_path(left: &Path, right: &Path) -> bool
+fn is_same_path(left: &Path, right: &Path) -> bool
 {
     return left
         .to_string_lossy()
@@ -455,7 +455,7 @@ fn common_folder_of(common: &Path, root: &Path) -> Option<String>
         let path = entry.path();
         // Windows folders match whatever their case, and the root arrives
         // spelled however it was typed (Steam's registry spells it lowercase).
-        if path.is_dir() && starts_with_ignoring_case(root, &path)
+        if path.is_dir() && has_ignoring_case_prefix(root, &path)
         {
             return path.file_name()?.to_str().map(str::to_string);
         }
@@ -465,7 +465,7 @@ fn common_folder_of(common: &Path, root: &Path) -> Option<String>
 
 /// Whether `path` is `folder` or lies inside it, comparing each folder name
 /// without regard to case.
-fn starts_with_ignoring_case(path: &Path, folder: &Path) -> bool
+fn has_ignoring_case_prefix(path: &Path, folder: &Path) -> bool
 {
     let fold = |path: &Path| -> Vec<String> {
         return path

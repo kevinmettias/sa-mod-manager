@@ -134,7 +134,7 @@ fn write_profile_mod_start(
 /// [`apply_profile_mod_for_run`]). Preflight, the conflict index and the
 /// dependency checks reason about the same set, so a mod the run skips never
 /// satisfies another's requirement or wins a file it does not copy.
-pub(crate) fn mod_config_deploys(config: &ModConfigJson) -> bool
+pub(crate) fn is_mod_config_deployable(config: &ModConfigJson) -> bool
 {
     return config.enabled && config.review.as_deref() != Some("needs-review");
 }

@@ -12,7 +12,7 @@ enum Toggle
 
 impl Toggle
 {
-    fn enabled(self) -> bool
+    fn is_enabled(self) -> bool
     {
         return matches!(self, Toggle::Enable);
     }
@@ -46,7 +46,7 @@ impl OutputMode
 
 fn handle_profile_ignore_command(arguments: Vec<String>, toggle: Toggle) -> Result<(), AppError>
 {
-    let ignore = toggle.enabled();
+    let ignore = toggle.is_enabled();
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
     let file = cursor.required("file pattern")?;
@@ -68,7 +68,7 @@ fn handle_profile_ignore_command(arguments: Vec<String>, toggle: Toggle) -> Resu
 
 fn handle_profile_skip_command(arguments: Vec<String>, toggle: Toggle) -> Result<(), AppError>
 {
-    let skip = toggle.enabled();
+    let skip = toggle.is_enabled();
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
     let file = cursor.required("file pattern")?;
@@ -158,7 +158,7 @@ fn persist_profile_save_policy(
     clear: Toggle,
 ) -> Result<(), AppError>
 {
-    let clear = clear.enabled();
+    let clear = clear.is_enabled();
     let policy = if clear {
         SavePolicyOverrides::default()
     } else {
@@ -174,7 +174,7 @@ fn persist_profile_save_policy(
 
 fn handle_profile_winner_command(arguments: Vec<String>, toggle: Toggle) -> Result<(), AppError>
 {
-    let set = toggle.enabled();
+    let set = toggle.is_enabled();
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
     let pattern = cursor.required("destination pattern")?;
@@ -194,7 +194,7 @@ fn handle_profile_winner_command(arguments: Vec<String>, toggle: Toggle) -> Resu
 
 fn handle_step_choice_command(arguments: Vec<String>, toggle: Toggle) -> Result<(), AppError>
 {
-    let set = toggle.enabled();
+    let set = toggle.is_enabled();
     let mut cursor = CliArguments::new(arguments);
     let profile = safe_name(&cursor.required("profile name")?);
     let target = cursor.required("archive::destination target")?;

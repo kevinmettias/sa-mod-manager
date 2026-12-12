@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// Launch with an explicit launcher preference (profile > CLI > config is
 /// resolved by the caller). The launcher may be an absolute path or a name under
@@ -356,7 +356,7 @@ pub(crate) fn handoff_grace() -> Duration
 
 /// Whether a launched process that ran this long may have handed the game off
 /// rather than been the game session itself.
-pub(crate) fn ended_quickly(launched_for: Duration) -> bool
+pub(crate) fn is_ended_quickly(launched_for: Duration) -> bool
 {
     return launched_for < QUICK_EXIT;
 }

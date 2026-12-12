@@ -60,9 +60,9 @@ mod wincred
         fn CredFree(buffer: *mut c_void);
     }
 
-    pub(super) fn read(target: &str) -> Option<String>
+    pub(super) fn read_stored(target: &str) -> Option<String>
     {
-        let target = wide(target);
+        let target = wide_string(target);
         let mut pointer: *mut Credential = ptr::null_mut();
         // SAFETY: target is a NUL-terminated wide string living for the call; `pointer` is a live out-parameter that the API fills before it is read.
         let ok = unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut pointer) };
@@ -85,10 +85,10 @@ mod wincred
         return Some(secret);
     }
 
-    pub(super) fn write(target: &str, secret: &str) -> Result<(), String>
+    pub(super) fn write_stored(target: &str, secret: &str) -> Result<(), String>
     {
-        let mut target = wide(target);
-        let mut user_name = wide("sa-mod-manager");
+        let mut target = wide_string(target);
+        let mut user_name = wide_string("sa-mod-manager");
         let mut blob = secret.as_bytes().to_vec();
         let credential = Credential {
             flags: 0,
@@ -117,9 +117,9 @@ mod wincred
         return Ok(());
     }
 
-    pub(super) fn delete(target: &str) -> Result<(), String>
+    pub(super) fn delete_stored(target: &str) -> Result<(), String>
     {
-        let target = wide(target);
+        let target = wide_string(target);
         // SAFETY: target is a NUL-terminated wide string living for the call; CredDeleteW takes no other pointer.
         let ok = unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) };
         if ok == 0
@@ -130,7 +130,7 @@ mod wincred
         return Ok(());
     }
 
-    fn wide(value: &str) -> Vec<u16>
+    fn wide_string(value: &str) -> Vec<u16>
     {
         return std::ffi::OsStr::new(value)
             .encode_wide()
@@ -142,7 +142,7 @@ mod wincred
 #[cfg(windows)]
 fn read_credential(target: &str) -> Option<String>
 {
-    return wincred::read(target);
+    return wincred::read_stored(target);
 }
 
 #[cfg(not(windows))]
@@ -154,7 +154,7 @@ fn read_credential(_target: &str) -> Option<String>
 #[cfg(windows)]
 fn write_credential(target: &str, secret: &str) -> Result<(), AppError>
 {
-    return wincred::write(target, secret)
+    return wincred::write_stored(target, secret)
         .map_err(|err| AppError::Tool(format!("Windows Credential Manager: {err}")));
 }
 
@@ -170,7 +170,7 @@ fn write_credential(_target: &str, _secret: &str) -> Result<(), AppError>
 #[cfg(windows)]
 fn delete_credential(target: &str) -> Result<(), AppError>
 {
-    return wincred::delete(target)
+    return wincred::delete_stored(target)
         .map_err(|err| AppError::Tool(format!("Windows Credential Manager: {err}")));
 }
 

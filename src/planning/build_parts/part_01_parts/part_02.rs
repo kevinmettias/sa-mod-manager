@@ -23,7 +23,7 @@ fn should_push_readme_operation(
         None => return false,
     };
     let source = collapse_modloader_source(context.report, &context.options.game_root, &source);
-    if conditional && !include_names_source(&context.options.includes, &source)
+    if conditional && !is_include_naming_source(&context.options.includes, &source)
     {
         collections.warnings.push(format!(
             "conditional source offered, not applied: {source} (include it explicitly): {}",
@@ -48,7 +48,7 @@ fn should_push_readme_operation(
     // A readme sentence can name one variant ("use the 1080p folder"); that is
     // still a choice, not an instruction to install every alternative.
     if is_optional_source(&source, &context.report.option_groups)
-        && !option_selected(&context.options.includes, &source, &context.report.option_groups)
+        && !is_option_selected(&context.options.includes, &source, &context.report.option_groups)
     {
         collections.warnings.push(format!(
             "readme instruction skipped: {source} is an unselected variant/option: {}",
@@ -62,7 +62,7 @@ fn should_push_readme_operation(
     // game root); otherwise the note adds a side copy and stands.
     if let Some(folder) = folder_roots
         .iter()
-        .find(|folder| source_strictly_contains(&folder.source, &source))
+        .find(|folder| is_strictly_contained_by_source(&folder.source, &source))
     {
         if folder.kind != target_kind
         {
@@ -90,7 +90,7 @@ fn should_push_readme_operation(
     // the sentence confirms the bootstrap root instead of re-homing it.
     let (target_kind, target_root) = match collections.operations.iter().find(|operation| {
         operation.target_kind == TargetKind::Bootstrap
-            && same_source_root(&operation.source_root, &source)
+            && is_same_source_root(&operation.source_root, &source)
     }) {
         Some(runtime) => (runtime.target_kind, runtime.target_root.clone()),
         None => (target_kind, target_root),
@@ -123,7 +123,7 @@ fn should_push_readme_operation(
         .operations
         .iter()
         .enumerate()
-        .filter(|(_, operation)| sources_overlap(&operation.source_root, &source))
+        .filter(|(_, operation)| has_source_overlap(&operation.source_root, &source))
         .map(|(index, _)| index)
         .collect();
     // A whole-package sentence ("place both DLL files into the game folder")
@@ -147,8 +147,8 @@ fn should_push_readme_operation(
         // (ASI and direct-managed both install at the game root), and then the
         // sentence confirms the plan rather than competing with it.
         let confirmed = collections.operations.iter().position(|operation| {
-            same_source_root(&operation.source_root, &source)
-                && same_target_root(&operation.target_root, &target_root)
+            is_same_source_root(&operation.source_root, &source)
+                && is_same_target_root(&operation.target_root, &target_root)
         });
         if let Some(index) = confirmed
         {
@@ -166,7 +166,7 @@ fn should_push_readme_operation(
             // The author named the whole folder, so a finer split inside it
             // that sends part of the folder elsewhere is an alternative
             // placement too (a CLEO subfolder beside a ModLoader root).
-            if !source_is_a_file(&source, &context.report.entries)
+            if !is_source_file(&source, &context.report.entries)
             {
                 absorb_refined_operations(
                     collections.operations,
@@ -198,8 +198,8 @@ fn should_push_readme_operation(
                 // folder root; otherwise an equal-source candidate makes the
                 // overlap look mixed and the sentence is skipped as "less
                 // specific" even though it names the whole folder.
-                return same_source_root(&source, operation_source)
-                    || source_strictly_contains(&source, operation_source);
+                return is_same_source_root(&source, operation_source)
+                    || is_strictly_contained_by_source(&source, operation_source);
             })
             .collect();
         // A split that routes part of the folder *deeper* than the named
@@ -209,20 +209,20 @@ fn should_push_readme_operation(
         let deeper_route = overlapping.iter().any(|index| {
             let operation_target = &collections.operations[*index].target_root;
             return operation_target.starts_with(&target_root)
-                && !same_target_root(operation_target, &target_root);
+                && !is_same_target_root(operation_target, &target_root);
         });
         // A coarse detector root (a language wrapper) may own only files that
         // actually sit inside the author's folder. Then the named folder
         // covers that operation's payload too, and it is not a competing root.
         let payload_covered = overlapping.iter().all(|index| {
-            operation_payload_within_folder(
+            is_operation_payload_within_folder(
                 &collections.operations[*index].source_root,
                 &source,
                 &context.report.install_candidates,
             )
         });
         let names_one_folder = !overlapping.is_empty()
-            && !source_is_a_file(&source, &context.report.entries)
+            && !is_source_file(&source, &context.report.entries)
             && !deeper_route
             && (contained.len() == overlapping.len() || payload_covered);
         if names_one_folder
@@ -287,7 +287,7 @@ fn should_push_readme_operation(
             .iter()
             .copied()
             .filter(|index| {
-                source_strictly_contains(&collections.operations[*index].source_root, &source)
+                is_strictly_contained_by_source(&collections.operations[*index].source_root, &source)
             })
             .collect();
         if !refined.is_empty()
@@ -346,7 +346,7 @@ fn should_push_readme_operation(
 
 /// True when two package-relative sources cover any of the same files: equal
 /// paths, a parent/child pair, or either source naming the whole package.
-fn sources_overlap(left: &str, right: &str) -> bool
+fn has_source_overlap(left: &str, right: &str) -> bool
 {
     let left = normalize_path(left).trim_end_matches('/').to_ascii_lowercase();
     let right = normalize_path(right).trim_end_matches('/').to_ascii_lowercase();
@@ -371,8 +371,8 @@ fn drop_alternative_source_operations(
 )
 {
     operations.retain(|operation| {
-        if !same_source_root(&operation.source_root, source)
-            || same_target_root(&operation.target_root, keep_root)
+        if !is_same_source_root(&operation.source_root, source)
+            || is_same_target_root(&operation.target_root, keep_root)
         {
             return true;
         }
@@ -397,8 +397,8 @@ fn absorb_refined_operations(
         .iter()
         .enumerate()
         .filter(|(_, operation)| {
-            source_strictly_contains(source, &operation.source_root)
-                && !same_target_root(&operation.target_root, target_root)
+            is_strictly_contained_by_source(source, &operation.source_root)
+                && !is_same_target_root(&operation.target_root, target_root)
         })
         .map(|(candidate_index, _)| candidate_index)
         .collect();
@@ -419,24 +419,24 @@ fn absorb_refined_operations(
 /// Whether an operation's payload lies inside the author's named folder: it is
 /// the folder, a child of it, or a parent whose candidate files all sit under
 /// the folder (a language wrapper around the folder's own files).
-fn operation_payload_within_folder(
+fn is_operation_payload_within_folder(
     operation_source: &str,
     folder: &str,
     candidates: &[InstallCandidate],
 ) -> bool
 {
-    if same_source_root(operation_source, folder)
-        || source_strictly_contains(folder, operation_source)
+    if is_same_source_root(operation_source, folder)
+        || is_strictly_contained_by_source(folder, operation_source)
     {
         return true;
     }
-    if !source_strictly_contains(operation_source, folder)
+    if !is_strictly_contained_by_source(operation_source, folder)
     {
         return false;
     }
     let Some(candidate) = candidates
         .iter()
-        .find(|candidate| same_source_root(&candidate.source_root, operation_source))
+        .find(|candidate| is_same_source_root(&candidate.source_root, operation_source))
     else
     {
         return false;
@@ -444,5 +444,5 @@ fn operation_payload_within_folder(
     return candidate
         .file_paths
         .iter()
-        .all(|path| path_is_under_folder(&normalize_path(path), folder));
+        .all(|path| is_path_under_folder(&normalize_path(path), folder));
 }

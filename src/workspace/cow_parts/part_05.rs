@@ -1,7 +1,7 @@
 
 impl LaunchWait
 {
-    fn waits(self) -> bool
+    fn is_waiting(self) -> bool
     {
         return matches!(self, LaunchWait::Wait);
     }
@@ -30,7 +30,7 @@ pub(crate) fn launch_environment_with_pid_hook(
     on_spawn: impl FnOnce(u32) -> Result<(), AppError>,
 ) -> Result<CowLaunchReport, AppError>
 {
-    let wait = wait.waits();
+    let wait = wait.is_waiting();
     let status = environment_status(game_root, profile_name)?;
     if status.stale
     {
@@ -46,6 +46,10 @@ pub(crate) fn launch_environment_with_pid_hook(
             "environment for `{profile_name}` is stale: {reason} since it was built; rebuild it before launching"
         )));
     }
+    // A compatibility wrapper (Special K's local d3d9 install) is manager-owned
+    // overlay state. Reinstall it before verification so a rebuild that
+    // produced a fresh manifest is accepted, not rejected as an unexpected file.
+    super::special_k_local::ensure_for_launch(game_root, profile_name)?;
     let verify = verify_environment_fast(game_root, profile_name)?;
     if !verify.ok
     {
@@ -248,7 +252,7 @@ pub(crate) fn environment_status(
         profile: profile_name.to_string(),
         // A manifest without its root is an interrupted build: not built, so
         // Play builds it (the build discards the leftover manifest).
-        built: manifest.is_some() && holds_environment(game_root, profile_name),
+        built: manifest.is_some() && has_environment_hold(game_root, profile_name),
         stale,
         game_version_changed,
         environment_root: environment_root(game_root, profile_name)

@@ -72,7 +72,7 @@ pub(crate) fn profile_online_policy(
 }
 
 /// Whether the owner explicitly accepted running this profile's mods online.
-pub(crate) fn profile_online_risk_acknowledged(
+pub(crate) fn is_profile_online_risk_acknowledged(
     game_root: &Path,
     profile_name: &str,
 ) -> bool
@@ -213,7 +213,7 @@ pub(crate) fn profile_online_readiness(
     {
         return OnlineReadiness::VerifiedClean;
     }
-    if profile_online_risk_acknowledged(game_root, profile_name)
+    if is_profile_online_risk_acknowledged(game_root, profile_name)
     {
         return OnlineReadiness::RiskAcknowledged;
     }
@@ -297,7 +297,7 @@ pub(crate) enum OnlineServices
 
 impl OnlineServices
 {
-    fn are_present(self) -> bool
+    fn is_present(self) -> bool
     {
         return matches!(self, OnlineServices::Present);
     }
@@ -312,7 +312,7 @@ pub(crate) fn resolve_offline_arguments(
     verified_arguments: &[&str],
 ) -> Result<Vec<String>, AppError>
 {
-    let has_online_services = services.are_present();
+    let has_online_services = services.is_present();
     if !has_online_services
     {
         return Ok(Vec::new());

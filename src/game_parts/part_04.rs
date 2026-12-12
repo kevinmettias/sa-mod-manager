@@ -208,10 +208,10 @@ mod tests
         assert!(GameAdapterId::GtaIv.has_scripts_folder());
         assert!(GameAdapterId::GtaV.has_scripts_folder());
         assert!(!GameAdapterId::GtaSa.has_scripts_folder());
-        assert!(GameAdapterId::SaintsRow3.mods_folder_is_mod_root());
-        assert!(!GameAdapterId::GtaV.mods_folder_is_mod_root());
-        assert!(GameAdapterId::GtaV.supports_add_on_delivery());
-        assert!(!GameAdapterId::GtaIv.supports_add_on_delivery());
+        assert!(GameAdapterId::SaintsRow3.is_mods_folder_mod_root());
+        assert!(!GameAdapterId::GtaV.is_mods_folder_mod_root());
+        assert!(GameAdapterId::GtaV.has_add_on_delivery_support());
+        assert!(!GameAdapterId::GtaIv.has_add_on_delivery_support());
         assert!(GameAdapterId::GtaSa.has_sa_runtime_mechanics());
         assert!(!GameAdapterId::SaintsRow2.has_sa_runtime_mechanics());
     }
@@ -324,12 +324,12 @@ mod tests
             ("GTAIV.exe", "GTAIV.exe")
         );
         assert!(GameAdapterId::GtaSa.adopt_bootstrap_items().is_empty());
-        assert!(GameAdapterId::GtaV.adopt_uses_identity_roots());
-        assert!(GameAdapterId::SaintsRow2.adopt_uses_identity_roots());
+        assert!(GameAdapterId::GtaV.has_adopt_identity_roots());
+        assert!(GameAdapterId::SaintsRow2.has_adopt_identity_roots());
         // SR3 adopts the same `Mods/<name>` folders as SR2; it has no ModLoader.
-        assert!(GameAdapterId::SaintsRow3.adopt_uses_identity_roots());
-        assert!(GameAdapterId::SaintsRow3Remastered.adopt_uses_identity_roots());
-        assert!(!GameAdapterId::GtaSa.adopt_uses_identity_roots());
+        assert!(GameAdapterId::SaintsRow3.has_adopt_identity_roots());
+        assert!(GameAdapterId::SaintsRow3Remastered.has_adopt_identity_roots());
+        assert!(!GameAdapterId::GtaSa.has_adopt_identity_roots());
         assert!(GameAdapterId::SaintsRow2.is_runtime_patch_folder("JUICED - Patch 1.9"));
         assert!(!GameAdapterId::SaintsRow2.is_runtime_patch_folder("MyMod"));
         assert!(!GameAdapterId::SaintsRow3.is_runtime_patch_folder("JUICED - Patch 1.9"));
@@ -338,12 +338,12 @@ mod tests
     #[test]
     fn catalog_and_patcher_rules_are_adapter_strategies()
     {
-        assert!(GameAdapterId::GtaSa.uses_sa_compatibility_catalog());
-        assert!(!GameAdapterId::GtaIv.uses_sa_compatibility_catalog());
-        assert!(!GameAdapterId::SaintsRow2.uses_sa_compatibility_catalog());
-        assert!(GameAdapterId::SaintsRow2.mod_folder_requires_patcher());
-        assert!(!GameAdapterId::SaintsRow3.mod_folder_requires_patcher());
-        assert!(!GameAdapterId::GtaSa.mod_folder_requires_patcher());
+        assert!(GameAdapterId::GtaSa.has_sa_compatibility_catalog_use());
+        assert!(!GameAdapterId::GtaIv.has_sa_compatibility_catalog_use());
+        assert!(!GameAdapterId::SaintsRow2.has_sa_compatibility_catalog_use());
+        assert!(GameAdapterId::SaintsRow2.has_patcher_requirement());
+        assert!(!GameAdapterId::SaintsRow3.has_patcher_requirement());
+        assert!(!GameAdapterId::GtaSa.has_patcher_requirement());
     }
 
     #[test]
@@ -381,8 +381,8 @@ mod tests
             iv.documents_folders[1],
             ["Rockstar Games", "EFLC"].as_slice()
         );
-        assert!(GameAdapterId::GtaIv.save_folder_prefers_eflc(Some("eflc")));
-        assert!(!GameAdapterId::GtaV.save_folder_prefers_eflc(Some("eflc")));
+        assert!(GameAdapterId::GtaIv.is_save_folder_preferring_eflc(Some("eflc")));
+        assert!(!GameAdapterId::GtaV.is_save_folder_preferring_eflc(Some("eflc")));
         let sr2 = GameAdapterId::SaintsRow2.save_locations();
         assert_eq!(
             sr2.local_app_data_folder.map(|folder| folder.join("/")),
@@ -426,10 +426,10 @@ mod tests
     #[test]
     fn sa_vocabulary_rule_is_an_adapter_strategy()
     {
-        assert!(!GameAdapterId::GtaSa.game_directories_only_below_root());
-        assert!(!GameAdapterId::SaintsRow2.game_directories_only_below_root());
-        assert!(GameAdapterId::GtaIv.game_directories_only_below_root());
-        assert!(GameAdapterId::GtaV.game_directories_only_below_root());
+        assert!(!GameAdapterId::GtaSa.is_game_directories_below_root_only());
+        assert!(!GameAdapterId::SaintsRow2.is_game_directories_below_root_only());
+        assert!(GameAdapterId::GtaIv.is_game_directories_below_root_only());
+        assert!(GameAdapterId::GtaV.is_game_directories_below_root_only());
     }
 
     fn temp_root(name: &str) -> PathBuf

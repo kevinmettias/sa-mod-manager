@@ -170,14 +170,14 @@ pub(crate) struct ArtifactInspection
     pub(crate) notes: Vec<String>,
 }
 
-fn normalized(value: Option<&str>) -> Option<String>
+fn normalized_value(value: Option<&str>) -> Option<String>
 {
     return value
         .map(|value| value.trim().to_ascii_lowercase())
         .filter(|value| !value.is_empty());
 }
 
-fn trace_format(format: Option<&str>) -> bool
+fn is_trace_format(format: Option<&str>) -> bool
 {
     return matches!(
         format,
@@ -228,7 +228,7 @@ fn profile_label(value: &serde_json::Value) -> Option<String>
     return Some(key.clone());
 }
 
-fn check_trace_stamp(
+fn is_trace_stamp_valid(
     value: &serde_json::Value,
     label: &str,
     latest: &mut Option<u128>,

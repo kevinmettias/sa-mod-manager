@@ -19,13 +19,45 @@
   },
   "words": {
     "approved_abbreviations": [
-      "fmt"
+      "d3d9",
+      "dir",
+      "dll",
+      "env",
+      "exe",
+      "fmt",
+      "fns",
+      "gc",
+      "hd",
+      "ns",
+      "pcsx2",
+      "reg",
+      "rpf",
+      "sd",
+      "sk",
+      "str",
+      "temp",
+      "vdf",
+      "vfs"
+    ],
+    "vague_exempt": [
+      "data",
+      "do",
+      "manager",
+      "managers",
+      "object",
+      "objects",
+      "process",
+      "processes",
+      "service",
+      "services",
+      "wrapper",
+      "wrappers"
     ]
   },
   "published_api": [
     "src#experiment_record",
     "src#verify_experiment_record",
-    "src#provenance",
+    "src#provenance_report",
     "src#compare_experiment_records",
     "src#save_set_index",
     "src#save_set_diff",

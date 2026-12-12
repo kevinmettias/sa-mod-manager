@@ -1,4 +1,4 @@
-﻿
+
 impl SanAndreasModUi
 {
     /// The SA-native "Data tab": what the selected profile actually materializes,

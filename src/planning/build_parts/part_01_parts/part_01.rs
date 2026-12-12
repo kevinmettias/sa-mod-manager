@@ -167,7 +167,7 @@ fn push_manifest_operation(
     {
         return;
     }
-    if root.optional && !option_selected(&options.includes, &source, &[])
+    if root.optional && !is_option_selected(&options.includes, &source, &[])
     {
         collections
             .warnings
@@ -254,7 +254,7 @@ fn readme_folder_roots(context: &PlanReadmeContext<'_>) -> Vec<ReadmeFolderRoot>
         let source = normalize_path(source);
         // A whole-package sentence ("extract everything") is generic guidance,
         // and one file is not a folder.
-        if source == "." || source_is_a_file(&source, &context.report.entries)
+        if source == "." || is_source_file(&source, &context.report.entries)
         {
             continue;
         }

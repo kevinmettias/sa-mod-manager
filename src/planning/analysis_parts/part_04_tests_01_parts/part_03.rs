@@ -274,15 +274,15 @@
     {
         let aliases = super::game_name_aliases("GTA IV / EFLC");
         assert_eq!(aliases, vec!["gta iv".to_string(), "eflc".to_string()]);
-        assert!(super::names_install_folder(
+        assert!(super::has_install_folder_name(
             "copy the contents of data in your gta iv",
             &aliases
         ));
         assert!(
-            !super::names_install_folder(r"copy the contents of data to gta iv\modloader", &aliases),
+            !super::has_install_folder_name(r"copy the contents of data to gta iv\modloader", &aliases),
             "a path after the game name names a subfolder, not the root"
         );
-        assert!(!super::names_install_folder("copy the contents to the mods folder", &aliases));
+        assert!(!super::has_install_folder_name("copy the contents to the mods folder", &aliases));
     }
 
     #[test]

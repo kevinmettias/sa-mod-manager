@@ -112,7 +112,7 @@
         let loader = root
             .join("modloader")
             .join(crate::settings::modloader_folder_name("vehicle"));
-        assert_eq!(plan.operations.len(), 1, "{:#?}", describe(&plan));
+        assert_eq!(plan.operations.len(), 1, "{:#?}", describe_plan(&plan));
         assert_eq!(plan.operations[0].target_root, loader.join("gta3.img"));
         remove_directory_if_exists(&root).fixture("remove fixture");
     }

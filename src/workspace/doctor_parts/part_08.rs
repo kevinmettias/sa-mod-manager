@@ -200,13 +200,16 @@ fn classify_log_line(line: &str, role: LogLineRole) -> LogClassification
 
 fn collect_modloader_ini_findings(
     game_root: &Path,
+    runtime_root: &Path,
     findings: &mut Vec<Finding>,
 ) -> Option<String>
 {
-    let ini_path = game_root.join("modloader").join("modloader.ini");
-    let text = read_capped(&ini_path, MAX_CONTROL_FILE_BYTES).ok();
+    let ini_path = runtime_root.join("modloader").join("modloader.ini");
+    let text = read_text_any_encoding_capped(&ini_path, MAX_CONTROL_FILE_BYTES)
+        .ok()
+        .map(|(text, _encoding)| text);
     let Some(text) = text else {
-        if game_root.join("modloader.asi").exists()
+        if runtime_root.join("modloader.asi").exists()
         {
             FindingDraft::new(
                 "modloader",
@@ -260,30 +263,51 @@ fn collect_modloader_ini_findings(
         .fix("Launch with `-modprof SAMM_<profile>` or run `prepare-run --activate`.")
         .push(findings);
     }
-    // The game runs the manager profile's ModLoader profile (`-modprof`).
-    if let Some(priorities) =
-        crate::planning::read_modloader_priorities_for_profile(game_root, &manager_profile)
-    {
-        let proper = priorities.by_folder.get("proper fixes");
-        let rosa = priorities.by_folder.get("rosa project evolved");
-        if let (Some(proper), Some(rosa)) = (proper, rosa)
-            && proper <= rosa
+    // The game runs the manager profile's ModLoader profile (`-modprof`). Read
+    // the ini the profile actually launches (the environment's copy when one is
+    // active), not the untouched install's.
+    let priorities = crate::planning::parse_modloader_priorities_for(
+        &text,
+        if has_managed_section
         {
-            FindingDraft::new(
-                "compatibility",
-                "compatibility.proper_fixes_priority",
-                Severity::Error,
-                "Proper Fixes priority is not above RoSA",
-            )
-            .detail(format!(
-                "Proper Fixes = {proper}, RoSA Project Evolved = {rosa}; the RoSA-adapted Proper Fixes must load after RoSA."
-            ))
-            .evidence(vec![ini_path.display().to_string()])
-            .fix("Raise the Proper Fixes folder priority above RoSA Project Evolved.")
-            .push(findings);
+            &managed
         }
+        else
+        {
+            &active
+        },
+    );
+    let proper = priorities.by_folder.get("proper fixes");
+    let rosa = priorities.by_folder.get("rosa project evolved");
+    if let (Some(proper), Some(rosa)) = (proper, rosa)
+        && proper <= rosa
+    {
+        FindingDraft::new(
+            "compatibility",
+            "compatibility.proper_fixes_priority",
+            Severity::Error,
+            "Proper Fixes priority is not above RoSA",
+        )
+        .detail(format!(
+            "Proper Fixes = {proper}, RoSA Project Evolved = {rosa}; the RoSA-adapted Proper Fixes must load after RoSA."
+        ))
+        .evidence(vec![ini_path.display().to_string()])
+        .fix("Raise the Proper Fixes folder priority above RoSA Project Evolved.")
+        .push(findings);
     }
-    if text.contains("100_storyline_improvement")
+    // A priority entry can outlive a disabled mod's folder; only a deployed
+    // folder means ModLoader may actually load Storyline Improvement.
+    let storyline_present = fs::read_dir(runtime_root.join("modloader"))
+        .ok()
+        .is_some_and(|entries| {
+            entries.flatten().any(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("100_storyline_improvement")
+            })
+        });
+    if storyline_present
     {
         FindingDraft::new(
             "modloader",
@@ -426,7 +450,9 @@ const MAX_LOG_TAIL_BYTES: u64 = 8 * 1024 * 1024;
 
 fn print_tail(path: &Path, label: &str, count: usize)
 {
-    let Ok(text) = read_capped(path, MAX_LOG_TAIL_BYTES) else {
+    // ModLoader writes folder names in the system code page, so a log that is
+    // valid on disk can still fail a strict UTF-8 read.
+    let Ok((text, _encoding)) = read_text_any_encoding_capped(path, MAX_LOG_TAIL_BYTES) else {
         println!("{label}: (missing or unreadable)");
         return;
     };

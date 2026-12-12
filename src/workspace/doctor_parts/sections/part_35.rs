@@ -18,7 +18,7 @@
         .expect("write fixture");
 
         let mut findings = Vec::new();
-        super::collect_modloader_ini_findings(&root, &mut findings);
+        super::collect_modloader_ini_findings(&root, &root, &mut findings);
         let finding = findings
             .iter()
             .find(|finding| finding.id == "activation.managed_profile_inactive")

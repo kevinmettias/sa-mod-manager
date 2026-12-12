@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// Numeric severities, used for both the enum and the reversed mapping.
 const INFO_LEVEL: u8 = 2;
@@ -166,7 +166,7 @@ fn log_backup_path(path: &Path) -> PathBuf
 
 /// Emit a diagnostic. Console output goes to stderr (keeping stdout clean for
 /// command results); the log file additionally captures it with a timestamp.
-pub(crate) fn record_log_message(level: Level, args: fmt::Arguments)
+pub(crate) fn record_log_message_arguments(level: Level, args: fmt::Arguments)
 {
     if level <= console_level()
     {
@@ -186,10 +186,10 @@ fn console_level() -> Level
 
 fn write_log_message_arguments_to_file(level: Level, args: fmt::Arguments)
 {
-    write_log_message_to(&LOG_FILE, level, args);
+    write_log_message_arguments_to_slot(&LOG_FILE, level, args);
 }
 
-fn write_log_message_to(slot: &Mutex<Option<OpenLog>>, level: Level, args: fmt::Arguments)
+fn write_log_message_arguments_to_slot(slot: &Mutex<Option<OpenLog>>, level: Level, args: fmt::Arguments)
 {
     let Ok(mut guard) = slot.lock() else {
         return;
@@ -208,16 +208,16 @@ fn write_log_message_to(slot: &Mutex<Option<OpenLog>>, level: Level, args: fmt::
 }
 
 macro_rules! log_error {
-    ($($arg:tt)*) => { $crate::logging::record_log_message($crate::logging::Level::Error, format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::logging::record_log_message_arguments($crate::logging::Level::Error, format_args!($($arg)*)) };
 }
 macro_rules! log_warn {
-    ($($arg:tt)*) => { $crate::logging::record_log_message($crate::logging::Level::Warn, format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::logging::record_log_message_arguments($crate::logging::Level::Warn, format_args!($($arg)*)) };
 }
 macro_rules! log_info {
-    ($($arg:tt)*) => { $crate::logging::record_log_message($crate::logging::Level::Info, format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::logging::record_log_message_arguments($crate::logging::Level::Info, format_args!($($arg)*)) };
 }
 macro_rules! log_debug {
-    ($($arg:tt)*) => { $crate::logging::record_log_message($crate::logging::Level::Debug, format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::logging::record_log_message_arguments($crate::logging::Level::Debug, format_args!($($arg)*)) };
 }
 
 pub(crate) use {log_debug, log_error, log_info, log_warn};
@@ -294,9 +294,9 @@ mod tests
         let slot = Mutex::new(None);
 
         open_log_file_in(&slot, &first);
-        write_log_message_to(&slot, Level::Info, format_args!("about the first game"));
+        write_log_message_arguments_to_slot(&slot, Level::Info, format_args!("about the first game"));
         open_log_file_in(&slot, &second);
-        write_log_message_to(&slot, Level::Info, format_args!("about the second game"));
+        write_log_message_arguments_to_slot(&slot, Level::Info, format_args!("about the second game"));
         drop(slot);
 
         let first_text = fs::read_to_string(&first).fixture("read the first log");

@@ -239,7 +239,7 @@ fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> Pat
     // A preset mix is a run of `set-key` patches, often thousands of them. The
     // per-patch scan below is O(patches × lines); index the key lines once for
     // that case so a large config does not take minutes.
-    if all_set_key_patches(patches)
+    if has_all_set_key_patches(patches)
     {
         let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
         let default_separator = inferred_separator(text);
@@ -297,7 +297,7 @@ fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> Pat
                 applied += 1;
             }
             PatchOperation::SetKey => {
-                apply_set_key(&mut lines, patch, default_separator);
+                try_apply_set_key(&mut lines, patch, default_separator);
                 applied += 1;
             }
             PatchOperation::RemoveKey => {
@@ -326,7 +326,7 @@ fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> Pat
 /// applies to every matching line; an unmatched match is reported instead of
 /// failing the run, so a patch survives a mod update that moved a line.
 /// Whether every patch is a `set-key`, the shape a preset mix always produces.
-fn all_set_key_patches(patches: &[LinePatch]) -> bool
+fn has_all_set_key_patches(patches: &[LinePatch]) -> bool
 {
     if patches.is_empty()
     {
@@ -431,7 +431,7 @@ pub(crate) fn key_value_of_line(line: &str) -> Option<(String, String)>
     return Some((parts.key.to_string(), parts.value.to_string()));
 }
 
-fn section_matches(wanted: Option<&str>, current: Option<&str>) -> bool
+fn is_section_match(wanted: Option<&str>, current: Option<&str>) -> bool
 {
     return match wanted
     {

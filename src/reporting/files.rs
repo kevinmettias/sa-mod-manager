@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 pub(crate) fn list_matching<Predicate>(dir: &Path, predicate: Predicate) -> io::Result<Vec<PathBuf>>
 where

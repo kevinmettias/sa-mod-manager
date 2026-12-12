@@ -100,7 +100,7 @@ pub(crate) fn probe_vfs_provider(
         let comspec = env::var_os("COMSPEC")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("C:\\Windows\\System32\\cmd.exe"));
-        let pid = api.launch(
+        let pid = api.launch_from_arguments(
             handle,
             &comspec,
             Some(
@@ -220,7 +220,7 @@ fn probe_32bit_mount(probe: X86Probe<'_>) -> ProbeOutcome
             detail: Some("C:\\Windows\\SysWOW64\\cmd.exe was not found".to_string()),
         };
     }
-    let pid = match api.launch(
+    let pid = match api.launch_from_arguments(
         handle,
         wow,
         Some("/c type mods\\virtual32.txt > probe-result-32.txt"),
@@ -269,7 +269,7 @@ fn probe_32bit_mount(probe: X86Probe<'_>) -> ProbeOutcome
 }
 
 #[cfg(windows)]
-fn safe_relative(target: &str) -> bool
+fn is_safe_relative(target: &str) -> bool
 {
     return crate::reporting::is_contained_relative_path(target);
 }

@@ -41,7 +41,7 @@ pub(crate) enum DifferenceDetail
 
 impl DifferenceDetail
 {
-    fn includes(self) -> bool
+    fn is_inclusive(self) -> bool
     {
         return matches!(self, DifferenceDetail::Include);
     }
@@ -60,7 +60,7 @@ pub(crate) fn explain_target_with_diff(
     differences: DifferenceDetail,
 ) -> Result<Explanation, AppError>
 {
-    let include_differences = differences.includes();
+    let include_differences = differences.is_inclusive();
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
     let priorities = crate::planning::read_modloader_priorities_for_profile(game_root, profile_name);
@@ -70,7 +70,7 @@ pub(crate) fn explain_target_with_diff(
     let mut matches = Vec::new();
     for entry in &index.entries
     {
-        if !target_matches_query(&entry.target, &normalized)
+        if !is_target_query_match(&entry.target, &normalized)
         {
             continue;
         }
@@ -86,7 +86,7 @@ pub(crate) fn explain_target_with_diff(
                 let folder = modloader_folder_for_target(&entry.target);
                 let priority = folder
                     .as_deref()
-                    .and_then(|folder| priorities.as_ref().map(|p| p.for_folder(folder)));
+                    .and_then(|folder| priorities.as_ref().map(|section| section.for_folder(folder)));
                 return ProviderInfo {
                     mod_id: provider.clone(),
                     load_order,
@@ -114,9 +114,9 @@ pub(crate) fn explain_target_with_diff(
             winner: winner_id,
             winner_override: claims.first().cloned(),
             protected: protected_target_kind(adapter, &entry.target),
-            documentation: documentation_target(&entry.target),
+            documentation: is_documentation_target(&entry.target),
             mergeable: adapter
-                .is_some_and(|adapter| adapter.merges_game_resource_file(&entry.target)),
+                .is_some_and(|adapter| adapter.has_game_resource_file_merge(&entry.target)),
             differences,
         });
     }
@@ -126,12 +126,12 @@ pub(crate) fn explain_target_with_diff(
     let external_matches = external_step_matches(game_root, profile_name, &normalized)?;
     let cross_kind: Vec<CrossKindCollision> = collect_cross_kind_collisions(game_root, profile_name)?
         .into_iter()
-        .filter(|collision| target_matches_query(&collision.target, &normalized))
+        .filter(|collision| is_target_query_match(&collision.target, &normalized))
         .collect();
     let bootstrap_matches: Vec<BootstrapCollision> =
         collect_bootstrap_collisions(game_root, profile_name)?
             .into_iter()
-            .filter(|collision| target_matches_query(&collision.target, &normalized))
+            .filter(|collision| is_target_query_match(&collision.target, &normalized))
             .collect();
     return Ok(Explanation {
         query: query.to_string(),
@@ -144,7 +144,7 @@ pub(crate) fn explain_target_with_diff(
 }
 
 /// Whether an explain query names this target by full path, suffix or basename.
-fn target_matches_query(target: &str, normalized: &str) -> bool
+fn is_target_query_match(target: &str, normalized: &str) -> bool
 {
     let target = target.to_ascii_lowercase();
     let basename = target.rsplit('/').next().unwrap_or(&target);

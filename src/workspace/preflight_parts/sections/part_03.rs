@@ -13,24 +13,24 @@
             conflicts: Vec::new(),
         };
         // "ENB" alone is generic vocabulary; it must not accuse every ENB mod.
-        assert!(!mod_named_in_readme_conflict("any other enb preset", &enb, &owner));
+        assert!(!has_readme_conflict_name("any other enb preset", &enb, &owner));
 
         let fusion = EnabledModFacts {
             id: "gtaiv.eflc.fusionfix-v5.1.2".to_string(),
             name: Some("FusionFix".to_string()),
             conflicts: Vec::new(),
         };
-        assert!(mod_named_in_readme_conflict(
+        assert!(has_readme_conflict_name(
             "-latest fusionfix version with color filters and new graphic settings",
             &fusion,
             &owner
         ));
-        assert!(!mod_named_in_readme_conflict("-dxvk, dxwrapper, wined3d", &fusion, &owner));
+        assert!(!has_readme_conflict_name("-dxvk, dxwrapper, wined3d", &fusion, &owner));
 
         let dxvk = EnabledModFacts {
             id: "stutter_and_low_fps_fix_dxvk_2.3_stable".to_string(),
             name: None,
             conflicts: Vec::new(),
         };
-        assert!(mod_named_in_readme_conflict("-dxvk, dxwrapper", &dxvk, &owner));
+        assert!(has_readme_conflict_name("-dxvk, dxwrapper", &dxvk, &owner));
     }

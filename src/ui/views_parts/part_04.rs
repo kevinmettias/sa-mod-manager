@@ -1,4 +1,4 @@
-﻿
+
 impl SanAndreasModUi
 {
     /// A Mod-Organizer-style ordered mod list: a drag handle for seamless

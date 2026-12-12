@@ -7,7 +7,7 @@ fn readme_multi_folder_instructions(
 ) -> Vec<ReadmeInstruction>
 {
     let lower = context.normalized.as_str();
-    if !has_install_verb(lower) || instruction_lists_alternatives(context.original.trim())
+    if !has_install_verb(lower) || has_alternative_list_instruction(context.original.trim())
     {
         return Vec::new();
     }
@@ -170,7 +170,7 @@ fn package_sources_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<Mu
         {
             Some((folder, _rest)) =>
             {
-                if !mentions_name(line, folder) || folder_holds_named_file(folder, &files)
+                if !has_name_mention(line, folder) || has_named_file_in_folder(folder, &files)
                 {
                     continue;
                 }
@@ -178,7 +178,7 @@ fn package_sources_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<Mu
             }
             None =>
             {
-                if !entry.is_dir && mentions_name(line, &path)
+                if !entry.is_dir && has_name_mention(line, &path)
                 {
                     push_named_file(&mut named, path);
                 }
@@ -196,7 +196,7 @@ fn package_files_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<Stri
         .filter(|entry| !entry.is_dir)
         .map(|entry| normalize_path(&entry.path))
         .filter(|path| !is_documentation_path(path))
-        .filter(|path| mentions_name(line, file_name(path)))
+        .filter(|path| has_name_mention(line, file_name(path)))
         .collect();
 }
 
@@ -205,11 +205,11 @@ fn multi_folder_target(line: &str, aliases: &[String], adapter: Option<GameAdapt
     // "Extract the CLEO and modloader folders to your GTA SA folder": both
     // loader words are sources, and the sentence states the game folder. The
     // explicit destination wins over a loader word that merely names a source.
-    if names_install_folder(line, aliases)
+    if has_install_folder_name(line, aliases)
     {
         return MultiFolderTarget::KeepFolderName;
     }
-    if names_sa_modloader(line, adapter)
+    if has_sa_modloader_name(line, adapter)
     {
         return MultiFolderTarget::Named("modloader".to_string());
     }

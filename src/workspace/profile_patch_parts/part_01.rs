@@ -38,7 +38,7 @@ pub(crate) fn profile_patch_key(
     let target = crate::reporting::normalize_game_file_path(target);
     return patches
         .keys()
-        .find(|key| same_game_path(key, &target))
+        .find(|key| is_same_game_path(key, &target))
         .cloned()
         .unwrap_or(target);
 }
@@ -52,7 +52,7 @@ pub(crate) fn profile_patch_operations(
 {
     return Ok(parse_profile_patches(profile_extra)?
         .into_iter()
-        .filter(|(key, _)| same_game_path(key, target))
+        .filter(|(key, _)| is_same_game_path(key, target))
         .flat_map(|(_, operations)| operations)
         .collect());
 }
@@ -259,7 +259,7 @@ pub(crate) enum PatchMerge
 
 impl PatchMerge
 {
-    fn replaces(self) -> bool
+    fn is_replacing(self) -> bool
     {
         return matches!(self, PatchMerge::Replace);
     }
@@ -302,7 +302,7 @@ pub(crate) fn merge_patch_document(
     replace: PatchMerge,
 ) -> Result<usize, AppError>
 {
-    let replace = replace.replaces();
+    let replace = replace.is_replacing();
     let Some(raw) = document.get("patches").and_then(serde_json::Value::as_object) else {
         return Err(AppError::Usage(
             "patch document has no `patches` object".to_string(),
@@ -426,7 +426,7 @@ fn remove_patch_target(
     };
     let spellings: Vec<String> = object
         .keys()
-        .filter(|key| same_game_path(key, target))
+        .filter(|key| is_same_game_path(key, target))
         .cloned()
         .collect();
     let mut removed = 0;

@@ -48,7 +48,7 @@ pub(crate) fn compose_package(
             None => index
                 .entries
                 .iter()
-                .filter(|entry| winner_pattern_matches(&pick.pattern, &entry.target))
+                .filter(|entry| is_winner_pattern_match(&pick.pattern, &entry.target))
                 .collect(),
         };
         let skip_patterns: Vec<&String> = pick.skip.iter().chain(options.skips.iter()).collect();
@@ -57,7 +57,7 @@ pub(crate) fn compose_package(
             .filter(|entry| {
                 !skip_patterns
                     .iter()
-                    .any(|pattern| winner_pattern_matches(pattern, &entry.target))
+                    .any(|pattern| is_winner_pattern_match(pattern, &entry.target))
             })
             .collect();
         if matched.is_empty()
@@ -314,7 +314,7 @@ pub(crate) fn profile_mods(game_root: &Path, profile_name: &str) -> Result<Vec<I
     {
         let config = read_mod_config_json(&entry.config)?;
         // A mod the run skips copies nothing: it provides no config.
-        if !crate::planning::mod_config_deploys(&config)
+        if !crate::planning::is_mod_config_deployable(&config)
         {
             continue;
         }

@@ -20,7 +20,7 @@
     })
             .fixture("import");
         assert!(
-            !crate::workspace::profile_online_risk_acknowledged(&root, "shared"),
+            !crate::workspace::is_profile_online_risk_acknowledged(&root, "shared"),
             "the importer has not accepted the risk"
         );
 
@@ -36,6 +36,6 @@
             &BTreeSet::new(),
         )
         .fixture("restore snapshot");
-        assert!(crate::workspace::profile_online_risk_acknowledged(&root, "portable"));
+        assert!(crate::workspace::is_profile_online_risk_acknowledged(&root, "portable"));
         fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -47,7 +47,7 @@ fn readme_instruction_from_line(
         normalized_text: &evidence_context,
     };
     let document_folder = readme_folder(&document.path);
-    if has_generic_install_guidance(lower) || names_runnable_installer(trimmed, lower)
+    if has_generic_install_guidance(lower) || has_runnable_installer_name(trimmed, lower)
     {
         return None;
     }
@@ -81,7 +81,7 @@ fn readme_instruction_from_line(
     }
     let list_item = trimmed.starts_with(['-', '*', '•', '–', '—']);
     let inherited_incompatibility =
-        list_item && paragraph_declares_incompatibility(&context.paragraph);
+        list_item && has_incompatibility_declaration(&context.paragraph);
     if has_conflict_marker(lower)
     {
         return Some(readme_instruction(
@@ -249,7 +249,7 @@ fn readme_instruction_from_line(
         let folder_is_destination = source.as_deref().is_some_and(|folder| {
             absolute_target
                 .as_deref()
-                .is_some_and(|target| target_names_folder(target, folder))
+                .is_some_and(|target| is_target_naming_folder(target, folder))
         });
         if folder_is_destination
         {
@@ -342,7 +342,7 @@ fn readme_instruction_from_line(
     // inferred into a sibling choice folder belongs to the other variant, so
     // the instruction must not claim it.
     if source.as_deref().is_some_and(|source| {
-        source_belongs_to_another_option(source, &document.path, &report.option_groups)
+        is_source_of_another_option(source, &document.path, &report.option_groups)
     })
     {
         source = None;
@@ -413,7 +413,7 @@ const MAX_INSTRUCTION_PARAGRAPH_CHARS: usize = 400;
 /// Whether a readme under one install option inferred a source inside a
 /// different option of the same package: the readme describes its own variant,
 /// so the sibling's files are not its payload.
-fn source_belongs_to_another_option(
+fn is_source_of_another_option(
     source: &str,
     document_path: &str,
     option_groups: &[String],
@@ -427,16 +427,16 @@ fn source_belongs_to_another_option(
         .collect();
     let Some(owner) = options
         .iter()
-        .find(|option| path_is_under_folder(&document, option))
+        .find(|option| is_path_under_folder(&document, option))
     else
     {
         return false;
     };
-    if path_is_under_folder(&source, owner)
+    if is_path_under_folder(&source, owner)
     {
         return false;
     }
     return options
         .iter()
-        .any(|option| option != owner && path_is_under_folder(&source, option));
+        .any(|option| option != owner && is_path_under_folder(&source, option));
 }

@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 use sha2::{Digest, Sha256};
 
 /// One file in a copy-on-write environment.
@@ -184,7 +184,7 @@ fn manifest_path(game_root: &Path, profile: &str) -> PathBuf
 /// A failed build leaves the folder behind without one; trashing that debris
 /// as an "environment" batch made pruning (which keeps the newest batches)
 /// delete the real previous environment instead.
-fn holds_environment(game_root: &Path, profile: &str) -> bool
+fn has_environment_hold(game_root: &Path, profile: &str) -> bool
 {
     return environment_root(game_root, profile).exists();
 }
@@ -216,7 +216,7 @@ fn modified_unix(metadata: &fs::Metadata) -> u64
 /// launch. An entry without a hash (a hardlink to the base install) stays
 /// strict, because hashing the base on every launch is the cost this path
 /// exists to avoid.
-fn fast_entry_matches(path: &Path, entry: &CowEntry, metadata: &fs::Metadata) -> bool
+fn is_fast_entry_match(path: &Path, entry: &CowEntry, metadata: &fs::Metadata) -> bool
 {
     if metadata.len() != entry.bytes
     {
@@ -296,7 +296,7 @@ pub(crate) fn link_count(_path: &Path) -> Option<u64>
 /// the data blocks are shared until modified. Best-effort: false means the
 /// caller copies instead.
 #[cfg(windows)]
-fn clone_file_block(source: &Path, destination: &Path) -> bool
+fn is_cloneable_file_block(source: &Path, destination: &Path) -> bool
 {
     use std::ffi::c_void;
     use std::os::windows::io::AsRawHandle;
@@ -380,7 +380,7 @@ fn clone_file_block(source: &Path, destination: &Path) -> bool
 }
 
 #[cfg(not(windows))]
-fn clone_file_block(_source: &Path, _destination: &Path) -> bool
+fn is_cloneable_file_block(_source: &Path, _destination: &Path) -> bool
 {
     return false;
 }

@@ -5,7 +5,7 @@
 /// conditional advice is excluded: it is not a declaration about a named mod.
 pub(crate) fn has_conflict_marker(line: &str) -> bool
 {
-    return mentions_conflict(line) && !is_conditional_conflict_advice(line);
+    return has_conflict_mention(line) && !is_conditional_conflict_advice(line);
 }
 
 /// Conditional advice about mods in general — "If any mod causes conflict with
@@ -30,11 +30,11 @@ pub(crate) fn is_conditional_conflict_advice(line: &str) -> bool
     ]
     .iter()
     .any(|phrase| line.contains(phrase));
-    let mentions_conflict = mentions_conflict(line) || line.contains("bug");
-    return unspecific_actor && mentions_conflict;
+    let has_conflict_mention = has_conflict_mention(line) || line.contains("bug");
+    return unspecific_actor && has_conflict_mention;
 }
 
-fn mentions_conflict(line: &str) -> bool
+fn has_conflict_mention(line: &str) -> bool
 {
     return line.contains("conflict")
         || line.contains("incompatible")

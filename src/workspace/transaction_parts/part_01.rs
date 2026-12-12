@@ -24,12 +24,12 @@ impl Journal
         };
     }
 
-    pub(crate) fn read<T: DeserializeOwned>(
+    pub(crate) fn read<RecordType: DeserializeOwned>(
         &self,
         label: &str,
-    ) -> Result<Option<T>, AppError>
+    ) -> Result<Option<RecordType>, AppError>
     {
-        return match self.inner.read::<T>(MAX_CONTROL_FILE_BYTES)
+        return match self.inner.read::<RecordType>(MAX_CONTROL_FILE_BYTES)
         {
             Ok(value) => Ok(value),
             Err(sa_mod_manager_record_log::JournalError::Io(err)) => Err(AppError::from(err)
@@ -38,10 +38,10 @@ impl Journal
         };
     }
 
-    pub(crate) fn write<T: Serialize>(
+    pub(crate) fn write<RecordType: Serialize>(
         &self,
         label: &str,
-        value: &T,
+        value: &RecordType,
     ) -> Result<(), AppError>
     {
         return match self.inner.write(value)
@@ -193,7 +193,7 @@ fn write_new_lock_record(mut file: fs::File, text: &str) -> std::io::Result<bool
 
 /// Staleness using the lock file itself: an empty/corrupt record has no owner
 /// to evaluate, so it is trusted only until the grace period expires.
-pub(crate) fn lock_file_is_stale(
+pub(crate) fn is_lock_file_stale(
     lock_path: &Path,
     record: &LockRecord,
     session_game_root: &Path,
@@ -210,11 +210,11 @@ pub(crate) fn lock_file_is_stale(
             .map(|age| age.as_secs() > LOCK_GRACE_SECS)
             .unwrap_or(true);
     }
-    return lock_is_stale(session_game_root, record, session_state);
+    return is_lock_stale(session_game_root, record, session_state);
 }
 
 #[cfg(windows)]
-pub(crate) fn process_is_alive(pid: u32) -> bool
+pub(crate) fn is_process_alive(pid: u32) -> bool
 {
     use std::ffi::c_void;
 
@@ -246,7 +246,7 @@ pub(crate) fn process_is_alive(pid: u32) -> bool
 }
 
 #[cfg(not(windows))]
-pub(crate) fn process_is_alive(_pid: u32) -> bool
+pub(crate) fn is_process_alive(_pid: u32) -> bool
 {
     return false;
 }
@@ -313,9 +313,9 @@ pub(crate) fn process_start_ticks(_pid: u32) -> Option<u64>
 }
 
 /// Alive *and* still the same process when a creation timestamp was recorded.
-pub(crate) fn process_is_alive_with_identity(pid: u32, start_ticks: Option<u64>) -> bool
+pub(crate) fn is_process_alive_with_identity(pid: u32, start_ticks: Option<u64>) -> bool
 {
-    if !process_is_alive(pid)
+    if !is_process_alive(pid)
     {
         return false;
     }
@@ -330,7 +330,7 @@ pub(crate) fn process_is_alive_with_identity(pid: u32, start_ticks: Option<u64>)
 /// session cannot record process ownership and continuing would leave an
 /// untracked game writing save files.
 #[cfg(windows)]
-pub(crate) fn terminate_process(pid: u32, start_ticks: Option<u64>) -> bool
+pub(crate) fn try_terminate_process(pid: u32, start_ticks: Option<u64>) -> bool
 {
     use std::ffi::c_void;
 
@@ -344,7 +344,7 @@ pub(crate) fn terminate_process(pid: u32, start_ticks: Option<u64>) -> bool
 
     const PROCESS_TERMINATE: u32 = 0x0001;
     const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
-    if !process_is_alive_with_identity(pid, start_ticks)
+    if !is_process_alive_with_identity(pid, start_ticks)
     {
         return false;
     }
@@ -371,7 +371,7 @@ pub(crate) fn terminate_process(pid: u32, start_ticks: Option<u64>) -> bool
 }
 
 #[cfg(not(windows))]
-pub(crate) fn terminate_process(_pid: u32, _start_ticks: Option<u64>) -> bool
+pub(crate) fn try_terminate_process(_pid: u32, _start_ticks: Option<u64>) -> bool
 {
     return false;
 }
@@ -380,7 +380,7 @@ pub(crate) fn terminate_process(_pid: u32, _start_ticks: Option<u64>) -> bool
 /// journal does not exist yet and its owning process is gone past the grace
 /// period. `session_state` resolves a session id under a game root to its
 /// journal state without making this module depend on the save-session module.
-pub(crate) fn lock_is_stale(
+pub(crate) fn is_lock_stale(
     session_game_root: &Path,
     record: &LockRecord,
     session_state: impl Fn(&Path, &str) -> Option<String>,
@@ -396,7 +396,7 @@ pub(crate) fn lock_is_stale(
         return state == "finalized";
     }
     if let Some(pid) = record.pid
-        && process_is_alive(pid)
+        && is_process_alive(pid)
     {
         return false;
     }
@@ -422,7 +422,7 @@ pub(crate) fn normalized_resource(path: &Path) -> String
 /// True when one resource contains the other (or they are equal). Equality
 /// alone is insufficient: a lock on a parent directory and one on a child
 /// directory write the same files.
-pub(crate) fn resources_overlap(left: &str, right: &str) -> bool
+pub(crate) fn has_resource_overlap(left: &str, right: &str) -> bool
 {
     return left == right
         || left.starts_with(&format!("{right}/"))
@@ -455,11 +455,11 @@ pub(crate) fn overlapping_lock(
         let Some(other_game_root) = record.game_root.as_deref() else {
             continue;
         };
-        if !resources_overlap(&current, &normalized_resource(other_resource))
+        if !has_resource_overlap(&current, &normalized_resource(other_resource))
         {
             continue;
         }
-        if lock_file_is_stale(&path, &record, other_game_root, session_state)
+        if is_lock_file_stale(&path, &record, other_game_root, session_state)
         {
             continue;
         }

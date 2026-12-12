@@ -222,7 +222,7 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_step_choice_findings(game_root, &mut findings);
-    collect_launch_target_findings(game_root, &mut findings);
+    collect_launch_target_findings(game_root, game_root, &mut findings);
     let run = collect_run_findings(game_root, &mut findings);
     let latest_journal = run.latest_journal;
     let last_run = run.last_run;
@@ -417,7 +417,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
     collect_gta_iv_log_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_step_choice_findings(game_root, &mut findings);
-    collect_launch_target_findings(game_root, &mut findings);
+    collect_launch_target_findings(game_root, game_root, &mut findings);
     let run = collect_run_findings(game_root, &mut findings);
     let latest_journal = run.latest_journal;
     let last_run = run.last_run;

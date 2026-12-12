@@ -31,7 +31,7 @@ fn classify_plan_destinations(
     return remaining;
 }
 
-fn paths_equal_ignore_case(left: &Path, right: &Path) -> bool
+fn is_paths_equal_ignore_case(left: &Path, right: &Path) -> bool
 {
     let left = left.to_string_lossy().replace('\\', "/");
     let right = right.to_string_lossy().replace('\\', "/");

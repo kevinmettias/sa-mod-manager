@@ -283,7 +283,7 @@ fn print_emulator_status(game_root: &Path, json: OutputMode) -> Result<(), AppEr
                 profile.id,
                 profile.core_id,
                 profile.executable,
-                if profile.passes_state() { " (passes {state})" } else { "" }
+                if profile.is_passing_state() { " (passes {state})" } else { "" }
             );
         }
         if detected.is_empty()
@@ -352,7 +352,7 @@ enum ExtensionScope
 
 impl ExtensionScope
 {
-    fn includes(self) -> bool
+    fn is_inclusive(self) -> bool
     {
         return matches!(self, ExtensionScope::Include);
     }
@@ -366,7 +366,7 @@ fn print_vortex_downloads(
     vortex_game: Option<String>,
 ) -> Result<(), AppError>
 {
-    let include_extensions = extensions.includes();
+    let include_extensions = extensions.is_inclusive();
     let downloads = list_vortex_downloads(include_extensions)?;
     let wanted = vortex_game
         .clone()
@@ -376,7 +376,7 @@ fn print_vortex_downloads(
         .filter(|download| {
             wanted
                 .as_deref()
-                .is_none_or(|wanted| vortex_game_matches(&download.game_id, wanted))
+                .is_none_or(|wanted| is_vortex_game_match(&download.game_id, wanted))
         })
         .collect();
     if json.is_json()

@@ -320,7 +320,7 @@ fn resolve_launch_save_set(
     }
     else if let Some(name) = options.save.explicit.as_deref()
     {
-        if !save_set_exists(options.game_root, name)
+        if !is_save_set_present(options.game_root, name)
         {
             return Err(usage_error(&format!(
                 "save set `{name}` does not exist; create it with `saves set create` or pass --new-save-set"

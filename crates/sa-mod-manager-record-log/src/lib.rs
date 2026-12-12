@@ -50,7 +50,7 @@ mod tests
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
-    fn fixture(name: &str) -> PathBuf
+    fn test_fixture(name: &str) -> PathBuf
     {
         return std::env::temp_dir().join(format!(
             "sa-mod-manager-record-log-{name}-{}-{}",

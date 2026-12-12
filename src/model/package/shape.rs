@@ -56,7 +56,7 @@ impl PackageShape
 
     /// Direct game-tree, IMG and installer packages need a human to confirm the
     /// roots before they are allowed into a run.
-    pub(crate) fn needs_review(self) -> bool
+    pub(crate) fn is_review_required(self) -> bool
     {
         return matches!(
             self,
@@ -137,7 +137,7 @@ mod tests
 {
     use super::*;
 
-    fn entry(path: &str) -> PackageEntry
+    fn fixture_entry(path: &str) -> PackageEntry
     {
         return PackageEntry {
             path: path.to_string(),
@@ -150,42 +150,42 @@ mod tests
     fn classifies_observed_package_shapes()
     {
         assert_eq!(
-            classify_package_shape(&[entry("modloader/Mod/a.dff")]),
+            classify_package_shape(&[fixture_entry("modloader/Mod/a.dff")]),
             PackageShape::ModLoaderArchiveRoot
         );
         assert_eq!(
-            classify_package_shape(&[entry("CLEO/script.cs")]),
+            classify_package_shape(&[fixture_entry("CLEO/script.cs")]),
             PackageShape::CleoPackage
         );
         assert_eq!(
-            classify_package_shape(&[entry("plugin.asi"), entry("plugin.ini")]),
+            classify_package_shape(&[fixture_entry("plugin.asi"), fixture_entry("plugin.ini")]),
             PackageShape::RootAsi
         );
         assert_eq!(
-            classify_package_shape(&[entry("models/player.img")]),
+            classify_package_shape(&[fixture_entry("models/player.img")]),
             PackageShape::ImgPack
         );
         assert_eq!(
-            classify_package_shape(&[entry("update/update.rpf")]),
+            classify_package_shape(&[fixture_entry("update/update.rpf")]),
             PackageShape::ImgPack
         );
         assert_eq!(
-            classify_package_shape(&[entry("packfiles/pc/customize.vpp_pc")]),
+            classify_package_shape(&[fixture_entry("packfiles/pc/customize.vpp_pc")]),
             PackageShape::ImgPack
         );
         assert_eq!(
-            classify_package_shape(&[entry("data/handling.cfg")]),
+            classify_package_shape(&[fixture_entry("data/handling.cfg")]),
             PackageShape::DirectGameTree
         );
         assert_eq!(
-            classify_package_shape(&[entry("Wrapper/readme.txt")]),
+            classify_package_shape(&[fixture_entry("Wrapper/readme.txt")]),
             PackageShape::WrapperFolder
         );
         assert_eq!(
-            classify_package_shape(&[entry("setup.exe"), entry("setup.mmrc")]),
+            classify_package_shape(&[fixture_entry("setup.exe"), fixture_entry("setup.mmrc")]),
             PackageShape::InstallerPayload
         );
-        assert!(PackageShape::InstallerPayload.needs_review());
-        assert!(!PackageShape::ModLoaderArchiveRoot.needs_review());
+        assert!(PackageShape::InstallerPayload.is_review_required());
+        assert!(!PackageShape::ModLoaderArchiveRoot.is_review_required());
     }
 }

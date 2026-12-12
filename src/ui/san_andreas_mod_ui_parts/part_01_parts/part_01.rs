@@ -41,7 +41,7 @@ pub(crate) enum UiClosed
 #[derive(Clone, Default)]
 pub(super) struct SteamHandoff
 {
-    play_requested: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    is_play_requested: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl SteamHandoff
@@ -49,13 +49,13 @@ impl SteamHandoff
     pub(super) fn request_play(&self)
     {
         // atomic-ordering: allow one flag, set once and read once after the window has closed
-        self.play_requested.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.is_play_requested.store(true, std::sync::atomic::Ordering::SeqCst);
     }
 
-    pub(super) fn play_requested(&self) -> bool
+    pub(super) fn is_play_requested(&self) -> bool
     {
         // atomic-ordering: allow one flag, set once and read once after the window has closed
-        return self.play_requested.load(std::sync::atomic::Ordering::SeqCst);
+        return self.is_play_requested.load(std::sync::atomic::Ordering::SeqCst);
     }
 }
 
@@ -86,7 +86,7 @@ pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener) -> Result
     });
     eframe::run_native("SA Mod Manager", options, application_factory)
         .map_err(|err| AppError::Tool(format!("failed to open UI: {err}")))?;
-    if handoff.is_some_and(|handoff| handoff.play_requested())
+    if handoff.is_some_and(|handoff| handoff.is_play_requested())
     {
         return Ok(UiClosed::PlayActiveProfile);
     }

@@ -58,7 +58,7 @@ pub(crate) fn compat_from_readme_text(
     let mut evidence = Vec::new();
     'lines: for (index, line) in text.lines().enumerate()
     {
-        for clause in clauses(line)
+        for clause in clause_list(line)
         {
             let lower = clause.to_ascii_lowercase();
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
@@ -119,7 +119,7 @@ pub(crate) fn compat_from_readme_text(
 /// Split one readme line into clauses so "requires 1.0 US. Not for Steam."
 /// yields a supported 1.0-US statement and a separate Steam statement. A period
 /// only ends a clause when whitespace or the end follows, so `1.0.7` survives.
-fn clauses(line: &str) -> Vec<&str>
+fn clause_list(line: &str) -> Vec<&str>
 {
     let mut clauses = Vec::new();
     let mut start = 0usize;

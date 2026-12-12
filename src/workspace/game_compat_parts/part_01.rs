@@ -249,7 +249,7 @@ pub(crate) fn refresh_game_version(
     // A field this manager only recently started recording (or that a game
     // dropped) is not evidence of an update: compare only when both sides are
     // present, so an upgraded record does not trigger a false "game updated".
-    fn option_changed<T: PartialEq>(old: Option<T>, current: Option<T>) -> bool
+    fn has_option_changed<Compared: PartialEq>(old: Option<Compared>, current: Option<Compared>) -> bool
     {
         return matches!((old, current), (Some(old), Some(current)) if old != current);
     }
@@ -258,9 +258,9 @@ pub(crate) fn refresh_game_version(
         .map(|old| {
             old.adapter != info.adapter
                 || old.variant != info.variant
-                || option_changed(old.build_id, info.build_id)
-                || option_changed(old.steam_last_updated, info.steam_last_updated)
-                || option_changed(old.exe_fingerprint.clone(), info.exe_fingerprint.clone())
+                || has_option_changed(old.build_id, info.build_id)
+                || has_option_changed(old.steam_last_updated, info.steam_last_updated)
+                || has_option_changed(old.exe_fingerprint.clone(), info.exe_fingerprint.clone())
         })
         .unwrap_or(false);
     if let Some(old) = &previous
@@ -395,7 +395,7 @@ fn range_matches(range: &GameVersionRange, info: &GameVersionInfo) -> RangeMatch
             .variants
             .iter()
             .any(|variant| variant.eq_ignore_ascii_case(&info.variant));
-        result = combine(
+        result = combine_summaries(
             result,
             if matched
             {
@@ -415,7 +415,7 @@ fn range_matches(range: &GameVersionRange, info: &GameVersionInfo) -> RangeMatch
             let below = range.max_build.map(|max| build <= max).unwrap_or(true);
             above && below
         });
-        result = combine(
+        result = combine_summaries(
             result,
             match matched
             {
@@ -425,13 +425,13 @@ fn range_matches(range: &GameVersionRange, info: &GameVersionInfo) -> RangeMatch
             },
         );
     }
-    if let Some(predicate) = range.predicate.as_deref().map(str::trim).filter(|p| !p.is_empty())
+    if let Some(predicate) = range.predicate.as_deref().map(str::trim).filter(|part| !part.is_empty())
     {
         let matched = info
             .numeric_version
             .as_deref()
             .and_then(|version| version_satisfies(predicate, version));
-        result = combine(
+        result = combine_summaries(
             result,
             match matched
             {
@@ -444,7 +444,7 @@ fn range_matches(range: &GameVersionRange, info: &GameVersionInfo) -> RangeMatch
     return result;
 }
 
-fn combine(current: RangeMatch, next: RangeMatch) -> RangeMatch
+fn combine_summaries(current: RangeMatch, next: RangeMatch) -> RangeMatch
 {
     return match (current, next)
     {

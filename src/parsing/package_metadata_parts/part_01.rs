@@ -39,7 +39,7 @@ pub(crate) fn ecosystem_platform_dependencies(format: &str) -> &'static [&'stati
 /// still require the other mod. A Bethesda master is required as well, but the
 /// game's own masters are no mod the manager could provide, so masters stay
 /// ordering declarations.
-pub(crate) fn declares_requirement(format: &str, dependency: &DeclaredDependency) -> bool
+pub(crate) fn has_requirement_declaration(format: &str, dependency: &DeclaredDependency) -> bool
 {
     if dependency.kind.eq_ignore_ascii_case("requires")
     {

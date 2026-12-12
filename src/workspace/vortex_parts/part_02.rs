@@ -30,7 +30,7 @@ fn import_vortex_downloads_from(
             },
         )?
         .into_iter()
-        .filter(|download| vortex_game_matches(&download.game_id, &wanted_game))
+        .filter(|download| is_vortex_game_match(&download.game_id, &wanted_game))
         .filter(|download| {
             options.match_text.as_deref().is_none_or(|needle| {
                 download
@@ -254,7 +254,7 @@ fn reconcile_hosted_record(
     download_name: &str,
 ) -> ModDisplayRecord
 {
-    if names_match(hosted.title.as_deref(), download_name)
+    if is_name_match(hosted.title.as_deref(), download_name)
     {
         return hosted;
     }
@@ -267,7 +267,7 @@ fn reconcile_hosted_record(
     return record;
 }
 
-fn names_match(hosted: Option<&str>, local: &str) -> bool
+fn is_name_match(hosted: Option<&str>, local: &str) -> bool
 {
     let Some(hosted) = hosted
     else
@@ -365,17 +365,17 @@ mod tests
     #[test]
     fn hosted_names_are_only_accepted_when_they_resemble_the_download()
     {
-        assert!(names_match(Some("RE Framework"), "RE Framework"));
-        assert!(names_match(Some("REFramework"), "RE Framework"));
-        assert!(names_match(Some("Prop Vehicles Project"), "Prop Vehicles Project"));
-        assert!(!names_match(Some("Some Unrelated Mod"), "Prop Vehicles Project"));
-        assert!(!names_match(None, "Prop Vehicles Project"));
+        assert!(is_name_match(Some("RE Framework"), "RE Framework"));
+        assert!(is_name_match(Some("REFramework"), "RE Framework"));
+        assert!(is_name_match(Some("Prop Vehicles Project"), "Prop Vehicles Project"));
+        assert!(!is_name_match(Some("Some Unrelated Mod"), "Prop Vehicles Project"));
+        assert!(!is_name_match(None, "Prop Vehicles Project"));
     }
 
     #[test]
     fn lists_only_game_buckets_not_extensions_by_default()
     {
-        let root = fixture("list");
+        let root = test_fixture("list");
         fs::create_dir_all(root.join("downloads").join("gta4")).fixture("create bucket");
         fs::create_dir_all(root.join("downloads").join("site")).fixture("create site");
         fs::write(root.join("downloads").join("gta4").join("Fix-10-1-1700000000.zip"), b"zip")
@@ -396,7 +396,7 @@ mod tests
     #[test]
     fn dry_run_selects_the_game_bucket_and_reports_the_filename_identity()
     {
-        let root = fixture("dry_run");
+        let root = test_fixture("dry_run");
         let downloads = root.join("downloads");
         fs::create_dir_all(downloads.join("gta4")).fixture("create bucket");
         fs::write(
@@ -434,7 +434,7 @@ mod tests
     fn imports_a_vortex_archive_and_seeds_its_display_name()
     {
         use std::io::Write;
-        let root = fixture("import");
+        let root = test_fixture("import");
         let downloads = root.join("downloads");
         fs::create_dir_all(downloads.join("gta4")).fixture("create bucket");
         let archive = downloads
@@ -480,7 +480,7 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    fn fixture(name: &str) -> PathBuf
+    fn test_fixture(name: &str) -> PathBuf
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-vortex-{name}-{}-{}",

@@ -1,4 +1,4 @@
-﻿struct SeparatorActions
+struct SeparatorActions
 {
     edit: Option<(String, String)>,
     start_edit: Option<String>,

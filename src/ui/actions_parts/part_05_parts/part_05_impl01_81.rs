@@ -11,7 +11,7 @@ impl SanAndreasModUi
         start: VaultStart,
     )
     {
-        let inherit_live = start.inherits_live();
+        let inherit_live = start.is_inheriting_live();
         let Some(choice) = self.pending_vault_choice.take() else {
             return;
         };
@@ -60,7 +60,7 @@ impl SanAndreasModUi
         {
             VaultBackend::Environment =>
             {
-                self.continue_managed_launch(
+                self.try_continue_managed_launch(
                     ctx,
                     ManagedLaunchPlan {
                         profile: choice.profile,

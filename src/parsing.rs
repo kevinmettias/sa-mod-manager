@@ -1,9 +1,9 @@
-﻿mod archive;
+mod archive;
 mod classify;
 mod config;
 mod detect;
 mod documents;
-pub(crate) mod loot;
+mod loot;
 mod manifest;
 mod manual_payloads;
 mod package_metadata;
@@ -18,7 +18,7 @@ pub(crate) use archive::{
     extract_archive_entry_to_file,
     extract_archive_to_directory, extract_archive_to_named_staging, is_nested_archive_entry,
     list_archive_entries_native, list_archive_failed_error_detail, missing_7zip_error_for_package,
-    package_reads_are_in_process, read_package_bytes_file, read_package_text_file,
+    is_package_reads_in_process, read_package_bytes_file, read_package_text_file,
     strip_os_metadata,
 };
 pub(crate) use classify::{classify_component, classify_context, classify_risk};
@@ -27,10 +27,14 @@ pub(crate) use detect::{
     detect_install_candidate, detect_option_group, is_conditional_folder_name,
 };
 pub(crate) use documents::document_text;
-pub(crate) use loot::{LootRules, merge_loot_rules, parse_loot_rules};
+pub(crate) use loot::{
+    LootGroupRule, LootRules, merge_loot_rules, parse_loot_rules,
+};
+#[cfg(test)]
+pub(crate) use loot::LootPluginRule; // facade-alias: allow: the child module names the general type; the alias is the package-qualified public name this facade publishes
 pub(crate) use manifest::write_package_manifest;
 pub(crate) use package_metadata::{
-    collect_package_metadata, declares_requirement, ecosystem_platform_dependencies,
+    collect_package_metadata, has_requirement_declaration, ecosystem_platform_dependencies,
 };
 pub(crate) use readme_markers::{has_conflict_marker, is_conditional_conflict_advice};
 pub(crate) use manual_payloads::{
@@ -50,6 +54,6 @@ pub(crate) use text_encoding::{
     read_text_any_encoding, read_text_any_encoding_capped, read_text_keeping_lines,
 };
 pub(crate) use version::{
-    VersionRelation, VersionScheme, infer_version_scheme, relation as version_relation,
+    VersionRelation, VersionScheme, infer_version_scheme, version_relation,
     version_satisfies, version_scheme_from_label,
 };

@@ -121,7 +121,7 @@ fn orphan_version_dirs(versions: &Path, indexed: &BTreeSet<String>) -> Vec<PathB
             continue;
         }
         let key = entry.file_name().to_string_lossy().to_string();
-        if indexed.contains(&key) || !tree_is_stale(&path, ORPHAN_AGE)
+        if indexed.contains(&key) || !is_tree_stale(&path, ORPHAN_AGE)
         {
             continue;
         }

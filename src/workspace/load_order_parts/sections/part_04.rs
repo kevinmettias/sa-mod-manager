@@ -1,1 +1,1 @@
-    use crate::parsing::loot::{LootGroupRule, LootPluginRule};
+    use crate::parsing::{LootGroupRule, LootPluginRule};

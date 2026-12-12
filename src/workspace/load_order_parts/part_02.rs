@@ -398,7 +398,7 @@ fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrderEdges
     let mut reports = Vec::new();
     for order in context.orders
     {
-        let Some(entry_loads_after) = readme_order_direction(&order.kind) else {
+        let Some(is_entry_load_after) = readme_order_direction(&order.kind) else {
             continue;
         };
         let matched = match_mods(context.matchable, &order.target);
@@ -409,7 +409,7 @@ fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrderEdges
         );
         if matched.is_empty()
         {
-            let oriented = readme_order_pair(context.entry_id, &order.target, entry_loads_after);
+            let oriented = readme_order_pair(context.entry_id, &order.target, is_entry_load_after);
             reports.push(ConstraintReport {
                 id: report_id,
                 before: oriented.before,
@@ -423,7 +423,7 @@ fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrderEdges
         }
         for other in &matched
         {
-            let oriented = readme_order_pair(context.entry_id, other, entry_loads_after);
+            let oriented = readme_order_pair(context.entry_id, other, is_entry_load_after);
             let constraint = LoadOrderConstraint {
                 id: format!("{report_id}:{other}"),
                 before: oriented.before,

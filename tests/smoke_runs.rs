@@ -2,12 +2,12 @@
 //! against temporary game folders, so activation/journal/cleanup regressions are
 //! caught without touching a real install.
 
-mod common;
+mod harness;
 
 use std::fs;
 use std::path::PathBuf;
 
-use common::*;
+use harness::*;
 
 #[test]
 fn sa_activation_incremental_and_cleanup_are_reversible()

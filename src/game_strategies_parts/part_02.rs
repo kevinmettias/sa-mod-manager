@@ -183,7 +183,7 @@ impl GameAdapterId
 
     /// A standalone Episodes install prefers `Rockstar Games\EFLC` when both
     /// save folders exist.
-    pub(crate) fn save_folder_prefers_eflc(self, variant: Option<&str>) -> bool
+    pub(crate) fn is_save_folder_preferring_eflc(self, variant: Option<&str>) -> bool
     {
         let Some(variant) = variant else {
             return false;
@@ -291,7 +291,7 @@ mod readme_path_tests
     fn a_path_followed_by_an_em_dash_and_prose_still_resolves()
     {
         assert_eq!(
-            relative(
+            adapter_relative(
                 GameAdapterId::GtaV,
                 "2. Using OpenIV, go to: \\Grand Theft Auto V\\update\\update.rpf\\common\\data – and extract the \"dlclist.xml\" in some folder of your choice."
             )
@@ -300,7 +300,7 @@ mod readme_path_tests
             "the dash and trailing prose are not part of the path"
         );
         assert_eq!(
-            relative(
+            adapter_relative(
                 GameAdapterId::GtaV,
                 "2. Using OpenIV, go to: \\Grand Theft Auto V\\update\\update.rpf\\common\\data — and extract the \"dlclist.xml\" in some folder of your choice.\r"
             )
@@ -314,48 +314,48 @@ mod readme_path_tests
     fn absolute_readme_paths_map_to_game_relative_targets()
     {
         assert_eq!(
-            relative(GameAdapterId::GtaV, r"copy to x:\Grand Theft Auto V\update\x64\dlcpacks").as_deref(),
+            adapter_relative(GameAdapterId::GtaV, r"copy to x:\Grand Theft Auto V\update\x64\dlcpacks").as_deref(),
             Some("update/x64/dlcpacks")
         );
         assert_eq!(
-            relative(GameAdapterId::GtaV, r"x:\Grand Theft Auto V\update\x64\dlcpacks).").as_deref(),
+            adapter_relative(GameAdapterId::GtaV, r"x:\Grand Theft Auto V\update\x64\dlcpacks).").as_deref(),
             Some("update/x64/dlcpacks"),
             "closing punctuation is not part of the path"
         );
         assert_eq!(
-            relative(GameAdapterId::GtaV, r"x:\Grand Theft Auto V\update\x64\dlcpacks and copy the files").as_deref(),
+            adapter_relative(GameAdapterId::GtaV, r"x:\Grand Theft Auto V\update\x64\dlcpacks and copy the files").as_deref(),
             Some("update/x64/dlcpacks"),
             "prose after the path is not part of it"
         );
         assert_eq!(
-            relative(GameAdapterId::GtaV, "mods/update/x64/dlcpacks/mycar").as_deref(),
+            adapter_relative(GameAdapterId::GtaV, "mods/update/x64/dlcpacks/mycar").as_deref(),
             Some("mods/update/x64/dlcpacks/mycar")
         );
         assert_eq!(
-            relative(GameAdapterId::GtaV, r"X:\Grand Theft Auto V\").as_deref(),
+            adapter_relative(GameAdapterId::GtaV, r"X:\Grand Theft Auto V\").as_deref(),
             Some("."),
             "a path naming only the game root is the root, not unknown"
         );
         assert_eq!(
-            relative(GameAdapterId::GtaV, r"1:Copy update folder to X:\Grand Theft Auto V\").as_deref(),
+            adapter_relative(GameAdapterId::GtaV, r"1:Copy update folder to X:\Grand Theft Auto V\").as_deref(),
             Some("."),
             "an overlay word before the game root names the source, not the destination"
         );
         assert_eq!(
-            relative(GameAdapterId::GtaV, "This mod is for Grand Theft Auto V.").as_deref(),
+            adapter_relative(GameAdapterId::GtaV, "This mod is for Grand Theft Auto V.").as_deref(),
             None,
             "a prose mention of the game name is not a destination"
         );
         assert_eq!(
-            relative(GameAdapterId::GtaIv, "GTAIV/pc/data").as_deref(),
+            adapter_relative(GameAdapterId::GtaIv, "GTAIV/pc/data").as_deref(),
             Some("pc/data")
         );
         assert_eq!(
-            relative(GameAdapterId::GtaSa, r"x:\Games\GTA San Andreas\data\maps").as_deref(),
+            adapter_relative(GameAdapterId::GtaSa, r"x:\Games\GTA San Andreas\data\maps").as_deref(),
             Some("data/maps")
         );
         assert_eq!(
-            relative(GameAdapterId::SaintsRow3, "mods/MyMod/file.vpp_pc").as_deref(),
+            adapter_relative(GameAdapterId::SaintsRow3, "mods/MyMod/file.vpp_pc").as_deref(),
             Some("mods/MyMod/file.vpp_pc")
         );
     }
@@ -363,14 +363,14 @@ mod readme_path_tests
     #[test]
     fn ordinary_prose_does_not_invent_a_path_target()
     {
-        assert_eq!(relative(GameAdapterId::GtaSa, "copy the data folder"), None);
+        assert_eq!(adapter_relative(GameAdapterId::GtaSa, "copy the data folder"), None);
         assert_eq!(
-            relative(GameAdapterId::GtaV, "install the scripts folder manually"),
+            adapter_relative(GameAdapterId::GtaV, "install the scripts folder manually"),
             None
         );
     }
 
-    fn relative(adapter: GameAdapterId, line: &str) -> Option<String>
+    fn adapter_relative(adapter: GameAdapterId, line: &str) -> Option<String>
     {
         let root = Path::new("C:/GameRoot");
         return adapter
@@ -404,7 +404,7 @@ impl GameAdapterId
     /// `modloader/<folder>/` sandbox; a loose-placement adapter copies one
     /// winner per target, so a shared `.ide` or `handling.cfg` there is an
     /// override, not a merge.
-    pub(crate) fn merges_game_resource_file(self, target: &str) -> bool
+    pub(crate) fn has_game_resource_file_merge(self, target: &str) -> bool
     {
         if !matches!(self, GameAdapterId::GtaSa)
         {
@@ -437,26 +437,26 @@ mod merge_semantics_tests
     fn only_the_modloader_adapter_merges_resource_files_in_its_sandbox()
     {
         assert!(
-            GameAdapterId::GtaSa.merges_game_resource_file("modloader/ModA/data/handling.cfg")
+            GameAdapterId::GtaSa.has_game_resource_file_merge("modloader/ModA/data/handling.cfg")
         );
-        assert!(GameAdapterId::GtaSa.merges_game_resource_file("modloader/ModA/data/maps/x.ide"));
+        assert!(GameAdapterId::GtaSa.has_game_resource_file_merge("modloader/ModA/data/maps/x.ide"));
         assert!(
-            !GameAdapterId::GtaSa.merges_game_resource_file("data/handling.cfg"),
+            !GameAdapterId::GtaSa.has_game_resource_file_merge("data/handling.cfg"),
             "a copy outside the ModLoader sandbox is winner-take-all"
         );
         assert!(
-            !GameAdapterId::GtaSa.merges_game_resource_file("modloader/ModA/data/timecyc.dat"),
+            !GameAdapterId::GtaSa.has_game_resource_file_merge("modloader/ModA/data/timecyc.dat"),
             "override-only data is never merged"
         );
         assert!(
-            !GameAdapterId::GtaIv.merges_game_resource_file("modloader/ModA/data/handling.cfg"),
+            !GameAdapterId::GtaIv.has_game_resource_file_merge("modloader/ModA/data/handling.cfg"),
             "a folder named modloader does not give another game merge semantics"
         );
-        assert!(!GameAdapterId::GtaIv.merges_game_resource_file("common/data/vehicles.ide"));
+        assert!(!GameAdapterId::GtaIv.has_game_resource_file_merge("common/data/vehicles.ide"));
         assert!(
             !GameAdapterId::GtaV
-                .merges_game_resource_file("update/update.rpf/common/data/vehicles.ide")
+                .has_game_resource_file_merge("update/update.rpf/common/data/vehicles.ide")
         );
-        assert!(!GameAdapterId::SaintsRow2.merges_game_resource_file("data/handling.cfg"));
+        assert!(!GameAdapterId::SaintsRow2.has_game_resource_file_merge("data/handling.cfg"));
     }
 }

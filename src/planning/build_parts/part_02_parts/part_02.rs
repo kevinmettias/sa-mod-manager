@@ -28,7 +28,7 @@ fn retarget_option_overlays(operations: &mut [InstallOperation], report: &Packag
         .collect();
     let option_sources: Vec<bool> = operations
         .iter()
-        .map(|operation| source_is_option_group(report, &operation.source_root))
+        .map(|operation| is_source_option_group(report, &operation.source_root))
         .collect();
     let mut changes: Vec<(usize, usize)> = Vec::new();
     for small in 0..operations.len()
@@ -63,7 +63,7 @@ fn retarget_option_overlays(operations: &mut [InstallOperation], report: &Packag
 /// Whether an operation's source is one of the package's option groups (or
 /// lives inside one). The selected option is the variant, whatever its root's
 /// own optional flag says.
-fn source_is_option_group(report: &PackageReport, source: &str) -> bool
+fn is_source_option_group(report: &PackageReport, source: &str) -> bool
 {
     let source = normalize_path(source);
     return report.option_groups.iter().any(|option| {
@@ -119,7 +119,7 @@ fn residual_readme_operations(
     for entry in context.report.entries.iter().filter(|entry| !entry.is_dir)
     {
         let path = normalize_path(&entry.path);
-        if !path_is_under_folder(&path, request.source)
+        if !is_path_under_folder(&path, request.source)
             || is_documentation_file_name(file_name(&path))
         {
             continue;
@@ -174,7 +174,7 @@ fn remainder_game_directory_operations(
         {
             let path = normalize_path(&entry.path);
             let under_coarse = coarse_source == "."
-                || path_is_under_folder(&path, &coarse_source);
+                || is_path_under_folder(&path, &coarse_source);
             if !under_coarse
             {
                 continue;
@@ -195,7 +195,7 @@ fn remainder_game_directory_operations(
             };
             let is_root_file = relative == top;
             let is_game_directory = is_game_directory_name(top);
-            let named_by_readme = path_is_under_folder(&path, readme_source);
+            let named_by_readme = is_path_under_folder(&path, readme_source);
             let keep_top = is_game_directory && !named_by_readme && !is_root_file;
             if !keep_top
             {

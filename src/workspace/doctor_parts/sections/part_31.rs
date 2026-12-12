@@ -42,6 +42,26 @@
             "{findings:?}"
         );
 
+        // The case the old check missed: a game SK does not blacklist is
+        // injected, and a crash log is the evidence it hurt.
+        fs::write(special_k.join("Global").join("blacklist.ini"), "")
+            .expect("clear blacklist");
+        let logs = special_k
+            .join("Profiles")
+            .join("Probe Game")
+            .join("logs");
+        fs::create_dir_all(&logs).expect("create profile logs");
+        fs::write(logs.join("crash.log"), "Exception caught\nGame crashed\n")
+            .expect("write crash log");
+        let mut findings = Vec::new();
+        collect_environment_integration_findings(&game_root, Some(&special_k), &mut findings);
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.id == "special-k-injection-crash"),
+            "{findings:?}"
+        );
+
         fs::write(
             steamapps.join("appmanifest_42.acf"),
             "\"AppState\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"name\"\t\t\"Probe Game\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"installdir\"\t\t\"Probe Game\"\n}\n",

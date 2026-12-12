@@ -90,7 +90,7 @@ mod tests
     #[test]
     fn orders_interleaved_streams_and_produces_a_stable_digest()
     {
-        let root = fixture("order");
+        let root = test_fixture("order");
         let trace = root.join("trace.json");
         fs::write(
             &trace,
@@ -123,7 +123,7 @@ mod tests
     #[test]
     fn a_non_chronological_stream_is_refused()
     {
-        let root = fixture("backwards");
+        let root = test_fixture("backwards");
         let trace = root.join("trace.json");
         fs::write(
             &trace,
@@ -138,7 +138,7 @@ mod tests
     #[test]
     fn simulation_applies_presses_releases_and_axes()
     {
-        let root = fixture("simulate");
+        let root = test_fixture("simulate");
         let trace = root.join("trace.json");
         fs::write(
             &trace,
@@ -193,7 +193,7 @@ mod tests
                 return Ok(());
             }
         }
-        let root = fixture("sink");
+        let root = test_fixture("sink");
         let trace = root.join("trace.json");
         fs::write(
             &trace,
@@ -207,7 +207,7 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    fn fixture(name: &str) -> PathBuf
+    fn test_fixture(name: &str) -> PathBuf
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-replay-{name}-{}-{}",

@@ -1,4 +1,4 @@
-﻿mod adopt;
+mod adopt;
 mod asset_inspect;
 mod artifact_inspect;
 mod baseline;
@@ -92,7 +92,9 @@ mod saves;
 mod saves_reconstruction;
 mod scan;
 mod separators;
+mod profile_diff;
 mod special_k;
+mod special_k_local;
 mod state;
 mod state_report;
 mod steam;
@@ -172,7 +174,7 @@ pub(crate) use compat::{
     set_step_choice, ConflictDifferenceReport, ManualStepTarget,
     DifferenceDetail, ManualStepTargetReport, ProviderDifference, explain_target_with_diff,
     patch_template_for_target, pick_effective_winner, profile_winner_map,
-    protected_target_kind, documentation_target, is_config_conflict_target,
+    protected_target_kind, is_documentation_target, is_config_conflict_target,
 };
 pub(crate) use content_identity::{hash_tree, sha256_file};
 pub(crate) use declared_dependencies::{
@@ -242,7 +244,7 @@ pub(crate) use display_fetch::{
 pub(crate) use thumbnail::decode_image_file;
 pub(crate) use vortex::{
     VortexDownload, VortexImportOptions, VortexImportReport,
-    import_vortex_downloads, list_vortex_downloads, vortex_game_for_root, vortex_game_matches,
+    import_vortex_downloads, list_vortex_downloads, vortex_game_for_root, is_vortex_game_match,
     vortex_status,
 };
 pub(crate) use mod_remove::{LibraryRetention, ModRemoval, plan_mod_removal, remove_mod};
@@ -312,7 +314,7 @@ pub(crate) use preflight::{PreflightOutcome, preflight_profile, preflight_profil
 pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle, BundleImportRequest, ProfileBundleImport};
 pub(crate) use online_policy::{
     OnlinePolicy, OnlineReadiness, online_launch_gate, profile_online_policy,
-    profile_online_readiness, profile_online_risk_acknowledged, set_profile_online_policy,
+    profile_online_readiness, is_profile_online_risk_acknowledged, set_profile_online_policy,
     set_profile_online_risk_acknowledged,
 };
 pub(crate) use option_select::{OptionSelectionReport, set_mod_option};
@@ -334,6 +336,10 @@ pub(crate) use special_k::{
     default_special_k_roots, render_special_k_logs, render_special_k_status,
     steam_instance_names,
 };
+pub(crate) use special_k_local::{
+    install_special_k_local, remove_special_k_local, special_k_local_status,
+};
+pub(crate) use profile_diff::{ProfileDiffReport, collect_profile_diff, render_profile_diff};
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
     add_mod_to_profile_json, copy_profile, create_profile, delete_profile, list_profiles,
@@ -369,7 +375,7 @@ pub(crate) use save_sets::{
     unlink_save_artifact, BranchSaveSet, RevisionLabel, SaveArtifactKey, SaveArtifactLink,
     SaveRevisionTarget,
     list_save_sets,
-    profile_save_set, prune_save_objects, read_save_set_index, save_set_exists,
+    profile_save_set, prune_save_objects, read_save_set_index, is_save_set_present,
     set_profile_save_set,
 };
 pub(crate) use saves::{

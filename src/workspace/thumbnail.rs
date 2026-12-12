@@ -299,7 +299,7 @@ mod tests
     #[test]
     fn finds_a_conventional_preview_image()
     {
-        let root = fixture("find_preview");
+        let root = test_fixture("find_preview");
         fs::create_dir_all(root.join("screenshots")).fixture("create screenshots");
         let image = root.join("screenshots").join("preview.png");
         write_tiny_png(&image);
@@ -311,7 +311,7 @@ mod tests
     #[test]
     fn caches_a_resized_png_and_decodes_it()
     {
-        let root = fixture("cache");
+        let root = test_fixture("cache");
         let source = root.join("preview.png");
         write_tiny_png(&source);
         let thumbnail = cache_thumbnail_from_file(&root, "mod one", &source, "package")
@@ -327,7 +327,7 @@ mod tests
     #[test]
     fn rejects_corrupt_images()
     {
-        let root = fixture("corrupt");
+        let root = test_fixture("corrupt");
         let error = cache_thumbnail(ThumbnailRequest {
             state_root: &root,
             mod_id: "bad",
@@ -342,13 +342,13 @@ mod tests
 
     fn write_tiny_png(path: &Path)
     {
-        let image = image::RgbaImage::from_fn(SAMPLE_IMAGE_EDGE, SAMPLE_IMAGE_EDGE, |x, y| {
-            image::Rgba([x as u8, y as u8, SAMPLE_ALPHA, SAMPLE_OPAQUE])
+        let image = image::RgbaImage::from_fn(SAMPLE_IMAGE_EDGE, SAMPLE_IMAGE_EDGE, |x_coordinate, y_coordinate| {
+            image::Rgba([x_coordinate as u8, y_coordinate as u8, SAMPLE_ALPHA, SAMPLE_OPAQUE])
         });
         image.save_with_format(path, ImageFormat::Png).fixture("write png");
     }
 
-    fn fixture(name: &str) -> PathBuf
+    fn test_fixture(name: &str) -> PathBuf
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-thumbnail-{name}-{}-{}",

@@ -105,7 +105,7 @@ pub(crate) struct ExplainedTarget
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) protected: Option<String>,
     /// Documentation-only target (readme, licence, changelog).
-    #[serde(skip_serializing_if = "flag_is_false")]
+    #[serde(skip_serializing_if = "is_false_flag")]
     pub(crate) documentation: bool,
     pub(crate) mergeable: bool,
     /// Populated by `explain --diff` for conflicting targets.
@@ -154,8 +154,8 @@ fn check_profile_compat_with(
     let mut findings = Vec::new();
     for rule in rules
     {
-        if !crate::game::compat_rule_applies(install.as_ref(), rule.adapter.as_deref())
-            || !rule_matches(&rule, &ids)
+        if !crate::game::is_compat_rule_applicable(install.as_ref(), rule.adapter.as_deref())
+            || !is_rule_match(&rule, &ids)
         {
             continue;
         }
@@ -211,13 +211,13 @@ fn ignore_file_finding(
     let file = rule.file.as_deref()?;
     let targets: Vec<String> = ids
         .iter()
-        .filter(|id| rule.target.iter().any(|token| id_matches(id, token)))
+        .filter(|id| rule.target.iter().any(|token| is_id_match(id, token)))
         .cloned()
         .collect();
     let present = targets
         .iter()
-        .any(|id| library_contains_file(game_root, id, file));
-    if !present || profile_ignores_file(game_root, profile_name, file)
+        .any(|id| has_library_file(game_root, id, file));
+    if !present || has_profile_file_ignore(game_root, profile_name, file)
     {
         return None;
     }
@@ -235,7 +235,7 @@ fn requires_finding(
 ) -> Option<CompatFinding>
 {
     let required = rule.requires.as_deref()?;
-    let satisfied_by_mod = ids.iter().any(|id| id_matches(id, required));
+    let satisfied_by_mod = ids.iter().any(|id| is_id_match(id, required));
     // `=` marks the id as exact; the catalog's ids carry no marker, so it is
     // stripped before the lookup, as preflight does.
     let dependency_id = required.trim().trim_start_matches('=').trim();
@@ -362,12 +362,12 @@ pub(crate) struct ProfileConflict
     pub(crate) protected: Option<String>,
     /// Documentation-only target (readme, licence, changelog): a run copies one
     /// copy, but nothing functional is overridden and load order cannot matter.
-    #[serde(skip_serializing_if = "flag_is_false")]
+    #[serde(skip_serializing_if = "is_false_flag")]
     pub(crate) documentation: bool,
     pub(crate) mergeable: bool,
 }
 
-fn flag_is_false(value: &bool) -> bool
+fn is_false_flag(value: &bool) -> bool
 {
     return !*value;
 }

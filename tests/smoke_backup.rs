@@ -1,11 +1,11 @@
 //! Control-state snapshots: create, verify and restore exact bytes while
 //! removing files that only existed after the snapshot.
 
-mod common;
+mod harness;
 
 use std::fs;
 
-use common::{remove_at_exit, run, run_failing, temp_root};
+use harness::{remove_at_exit, run, run_failing, temp_root};
 
 fn backup_base() -> std::path::PathBuf
 {

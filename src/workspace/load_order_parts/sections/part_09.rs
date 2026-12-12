@@ -2,7 +2,7 @@
     #[test]
     fn exact_id_match_wins_over_substring()
     {
-        let mods = matchable(&["rosa", "rosa-project-evolved", "proper-fixes"]);
+        let mods = matchable_mod(&["rosa", "rosa-project-evolved", "proper-fixes"]);
         assert_eq!(match_mods(&mods, "rosa"), vec!["rosa".to_string()]);
         assert_eq!(
             match_mods(&mods, "proper_fixes"),

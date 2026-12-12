@@ -645,10 +645,28 @@ mod shim
             Ok((0, _)) => 0,
             Ok((code, error_text)) =>
             {
-                show_error(
-                    "The active profile could not be launched",
-                    &truncate(&error_text, 4000),
-                );
+                if error_text.trim().is_empty()
+                {
+                    // The manager launched the game and returned its exit code;
+                    // no stderr means the launch itself worked and the game
+                    // died. Saying "could not be launched" sends the user to
+                    // the wrong place.
+                    show_error(
+                        "The game exited unexpectedly",
+                        &format!(
+                            "The active profile was launched, but the game exited with code {code}.\n\nRun `{} last-run --game \"{}\"` for the latest session and log tails.",
+                            configuration.manager.display(),
+                            configuration.game_root.display()
+                        ),
+                    );
+                }
+                else
+                {
+                    show_error(
+                        "The active profile could not be launched",
+                        &truncate(&error_text, 4000),
+                    );
+                }
                 code
             }
             Err(message) => fail(&message),

@@ -231,18 +231,18 @@ pub(crate) fn update_check_scope() -> &'static str
     return settings().update.scope.as_str();
 }
 
-pub(crate) fn update_check_on_start() -> bool
+pub(crate) fn is_update_check_on_start() -> bool
 {
     return settings().update.on_start;
 }
 
-pub(crate) fn update_stop_on_error() -> bool
+pub(crate) fn is_update_stop_on_error() -> bool
 {
     return settings().update.stop_on_error;
 }
 
 /// Whether the UI recovers an interrupted managed save session on startup.
-pub(crate) fn save_auto_recover() -> bool
+pub(crate) fn is_save_auto_recover() -> bool
 {
     return settings().save.auto_recover;
 }
@@ -257,7 +257,7 @@ pub(crate) fn state_backup_keep() -> usize
     return settings().state_backup_keep;
 }
 
-pub(crate) fn allow_cloud_saves() -> bool
+pub(crate) fn is_cloud_saves_allowed() -> bool
 {
     return settings().allow_cloud_saves;
 }
@@ -265,7 +265,7 @@ pub(crate) fn allow_cloud_saves() -> bool
 /// Whether an import should enrich a confirmed hosted source with its name,
 /// description and picture. `SA_MOD_MANAGER_NO_METADATA_FETCH=1` disables it
 /// for tests and offline use.
-pub(crate) fn hosted_metadata_on_import() -> bool
+pub(crate) fn is_hosted_metadata_on_import() -> bool
 {
     return settings().hosted_metadata_on_import
         && std::env::var_os("SA_MOD_MANAGER_NO_METADATA_FETCH").is_none();

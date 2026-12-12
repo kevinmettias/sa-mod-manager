@@ -54,14 +54,14 @@ pub(crate) fn cached_content_hash(game_root: &Path, path: &Path) -> Result<Strin
             && let Some(entry) = state.entries.get(&key)
             && entry.size == size
             && entry.mtime_ns == mtime_ns
-            && settled(entry.mtime_ns, entry.recorded_ns)
+            && is_settled(entry.mtime_ns, entry.recorded_ns)
         {
             return Ok(entry.hash.clone());
         }
     }
 
     let hash = sha256_file(path)?;
-    if !settled(mtime_ns, recorded_ns)
+    if !is_settled(mtime_ns, recorded_ns)
     {
         // Too recent to vouch for: hash it every time until it settles.
         return Ok(hash);
@@ -112,7 +112,7 @@ struct CacheState
 
 static CACHE: OnceLock<Mutex<Option<CacheState>>> = OnceLock::new();
 
-fn settled(mtime_ns: u64, recorded_ns: u64) -> bool
+fn is_settled(mtime_ns: u64, recorded_ns: u64) -> bool
 {
     return mtime_ns != 0 && recorded_ns >= mtime_ns.saturating_add(RACY_WINDOW_NS);
 }
@@ -203,7 +203,7 @@ mod tests
         ));
         fs::create_dir_all(&root).fixture("create fixture");
         let file = root.join("payload.bin");
-        // Only a file whose mtime has settled is cached, so age the fixture.
+        // Only a file whose mtime has is_settled is cached, so age the fixture.
         let age = |path: &Path| {
             fs::File::options()
                 .write(true)

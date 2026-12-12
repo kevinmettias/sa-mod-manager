@@ -6,7 +6,7 @@ const BASE_LOAD_ORDER: i32 = 100;
 const SAMPLE_COUNT: usize = 2;
 use crate::planning::{
     ContentIndex, IndexedMod, build_content_index, effective_install_roots,
-    locate_source_for_target, parse_preset, winner_pattern_matches,
+    locate_source_for_target, parse_preset, is_winner_pattern_match,
 };
 use crate::prelude::{
     AppError, GameAdapterId, MAX_CONTROL_FILE_BYTES, discover_install_at, is_system_metadata_name,
@@ -248,7 +248,7 @@ pub(crate) fn list_profile_configs(
             continue;
         }
         if let Some(pattern) = filter.pattern
-            && !winner_pattern_matches(pattern, &entry.target)
+            && !is_winner_pattern_match(pattern, &entry.target)
         {
             continue;
         }

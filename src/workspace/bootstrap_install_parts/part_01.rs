@@ -51,7 +51,7 @@ impl BootstrapState
         };
     }
 
-    fn in_progress(self) -> bool
+    fn is_in_progress(self) -> bool
     {
         return self == Self::Installing;
     }
@@ -428,7 +428,7 @@ pub(crate) fn uninstall_bootstrap(
         // An uninstall is a mutation like the install: mark the record as a
         // bootstrap operation in progress first, so a crash leaves the same
         // recoverable state and a rerun finishes the remaining files.
-        manifest.in_progress = BootstrapState::Installing.in_progress();
+        manifest.in_progress = BootstrapState::Installing.is_in_progress();
         write_manifest(&manifest_path, manifest.clone())?;
     }
     for file in &manifest.files

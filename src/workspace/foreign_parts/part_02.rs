@@ -57,7 +57,7 @@ pub(crate) fn read_installed_ini(path: &Path) -> Result<Vec<ForeignInstalledMod>
 {
     let text = crate::prelude::read_capped(path, crate::prelude::MAX_CONTROL_FILE_BYTES)?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    if looks_like_mod_organizer_list(text)
+    if is_mod_organizer_list_shaped(text)
     {
         return Err(AppError::Usage(format!(
             "`{}` is a Mod Organizer 2 modlist, not Fluffy Manager's installed.ini; import it with `load-order <profile> --import-list \"{}\" --mo2 --apply-activation`",
@@ -71,7 +71,7 @@ pub(crate) fn read_installed_ini(path: &Path) -> Result<Vec<ForeignInstalledMod>
 /// A Mod Organizer 2 `modlist.txt` is recognizable by its first content line:
 /// a `#` header comment is followed by `+`, `-` or `*` entries. Fluffy's
 /// `installed.ini` always begins with a `[Section]` header instead.
-fn looks_like_mod_organizer_list(text: &str) -> bool
+fn is_mod_organizer_list_shaped(text: &str) -> bool
 {
     for line in text.lines()
     {

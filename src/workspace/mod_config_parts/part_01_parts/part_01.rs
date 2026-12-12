@@ -148,7 +148,7 @@ fn write_mod_config_header(
         writeln!(
             file,
             "  \"review\": \"{}\",",
-            if shape.needs_review() {
+            if shape.is_review_required() {
                 "needs-review"
             } else {
                 "auto"
@@ -245,10 +245,10 @@ fn carry_split_root_settings(
             .iter_mut()
             .filter(|member| member.id.eq_ignore_ascii_case(mod_id))
         {
-            changed |= carry_split_into_member(member, splits);
+            changed |= try_carry_split_into_member(member, splits);
             let before = member.root_overrides.len();
             member.root_overrides.retain(|key, setting| {
-                return setting.target.is_some() || !wholes.iter().any(|whole| same_game_path(key, whole));
+                return setting.target.is_some() || !wholes.iter().any(|whole| is_same_game_path(key, whole));
             });
             changed |= member.root_overrides.len() != before;
         }
@@ -268,7 +268,7 @@ fn carry_split_root_settings(
 /// Copy a whole root's recorded on/off choice onto each part that replaced it.
 /// Returns whether a part received one: the profile must then be written,
 /// even when the whole root's setting stays (it also retargeted the root).
-fn carry_split_into_member(member: &mut ProfileModEntry, splits: &[(String, String)]) -> bool
+fn try_carry_split_into_member(member: &mut ProfileModEntry, splits: &[(String, String)]) -> bool
 {
     let mut carried = false;
     for (part, whole) in splits
@@ -321,7 +321,7 @@ fn carry_user_added_roots(
         if context.consumed.contains(&index)
             || is_planner_root(old_root, index, context.snapshot, context.planner_roots)
             // condition-operand: allow: the operand is one yes-or-no question about the roots list, not a pipeline in need of a name
-            || roots.iter().any(|root| same_install_root(root, old_root))
+            || roots.iter().any(|root| is_same_install_root(root, old_root))
         {
             continue;
         }

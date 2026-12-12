@@ -33,6 +33,6 @@
             conflicts: Vec::new(),
         };
         let line = conflict_match_text(warning_entry).to_ascii_lowercase();
-        assert!(!mod_named_in_readme_conflict(&line, &stand_alone, &owner));
-        assert!(mod_named_in_readme_conflict(&line, &german, &owner));
+        assert!(!has_readme_conflict_name(&line, &stand_alone, &owner));
+        assert!(has_readme_conflict_name(&line, &german, &owner));
     }

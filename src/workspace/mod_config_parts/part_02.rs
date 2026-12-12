@@ -142,11 +142,11 @@ pub(crate) fn manual_payloads_not_planned<'a>(
     return report
         .manual_payloads
         .iter()
-        .filter(|payload| !payload_is_planned(payload, plan))
+        .filter(|payload| !is_payload_planned(payload, plan))
         .collect();
 }
 
-fn payload_is_planned(payload: &ManualPayload, plan: &InstallPlan) -> bool
+fn is_payload_planned(payload: &ManualPayload, plan: &InstallPlan) -> bool
 {
     // Save data is never materialized by an operation (copy-time guard), so it
     // stays a manual step even when a readme root names the folder.

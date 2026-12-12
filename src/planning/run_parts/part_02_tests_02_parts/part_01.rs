@@ -241,6 +241,10 @@ const PAIR_WINDOW: usize = 2;
             ini.contains("off_mod"),
             "disabled folder should be ignored; ini was:\n{ini}"
         );
+        assert!(
+            !ini.lines().any(|line| line.trim_start().starts_with("off_mod =")),
+            "a disabled profile entry must not contribute a priority; ini was:\n{ini}"
+        );
         // The disabled folder was pre-existing (a persistent install); the run
         // ignores it rather than treating it as materialized output.
         assert!(game_root.join("modloader").join("off_mod").exists());

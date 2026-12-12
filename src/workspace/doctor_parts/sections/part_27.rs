@@ -35,7 +35,7 @@
         set_active_profile(&root, "stress").expect("set active profile");
 
         let mut findings = Vec::new();
-        super::collect_unmanaged_modloader_findings(&root, &mut findings);
+        super::collect_unmanaged_modloader_findings(&root, &root, &mut findings);
         assert!(
             !findings
                 .iter()

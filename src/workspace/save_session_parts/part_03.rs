@@ -80,7 +80,7 @@ pub(crate) fn begin_save_session(
         let direct = game_executable_path_for_variant(game_root, variant.as_deref())
             .ok()
             .flatten();
-        if !launcher_is_direct_game(&launcher, direct.as_deref())
+        if !is_direct_game_launcher(&launcher, direct.as_deref())
         {
             return Err(AppError::Usage(format!(
                 "profile `{}` launches through `{launcher}`, which can exit before the game; a \
@@ -277,7 +277,7 @@ pub(crate) fn begin_save_session(
 /// Whether a configured launcher is the same executable the game variant would
 /// launch directly. A managed session waits on the process it starts, so a
 /// launcher that spawns the game and exits would end the session too early.
-fn launcher_is_direct_game(launcher: &str, direct: Option<&Path>) -> bool
+fn is_direct_game_launcher(launcher: &str, direct: Option<&Path>) -> bool
 {
     let launcher_name = Path::new(launcher)
         .file_name()
@@ -450,8 +450,8 @@ fn record_recovery_capture_failure(
 /// The two results of a managed run, reported separately so a failed launch is
 /// never confused with a failed save capture/restore.
 #[derive(Debug)]
-pub(crate) struct ManagedRunOutcome<T>
+pub(crate) struct ManagedRunOutcome<RunOutput>
 {
-    pub(crate) run: Result<T, AppError>,
+    pub(crate) run: Result<RunOutput, AppError>,
     pub(crate) ended: Result<SaveSessionEnd, AppError>,
 }

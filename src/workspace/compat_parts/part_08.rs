@@ -13,7 +13,7 @@ fn profile_ids(game_root: &Path, profile_name: &str) -> Result<BTreeSet<String>,
         .filter(|entry| entry.enabled)
         .filter(|entry| {
             read_mod_config_json(&entry.config)
-                .map(|config| crate::planning::mod_config_deploys(&config))
+                .map(|config| crate::planning::is_mod_config_deployable(&config))
                 .unwrap_or(true)
         })
         .map(|entry| entry.id.clone())
@@ -38,7 +38,7 @@ fn indexed_mods(game_root: &Path, profile_name: &str) -> Result<Vec<IndexedMod>,
     {
         let config = read_mod_config_json(&entry.config)?;
         // A mod the run skips copies nothing: it is no provider and no winner.
-        if !crate::planning::mod_config_deploys(&config)
+        if !crate::planning::is_mod_config_deployable(&config)
         {
             continue;
         }
@@ -152,7 +152,7 @@ mod losing_difference_tests
 {
     use super::*;
 
-    fn difference(mod_id: &str, role: &str) -> ProviderDifference
+    fn difference_text(mod_id: &str, role: &str) -> ProviderDifference
     {
         return ProviderDifference {
             mod_id: mod_id.to_string(),
@@ -183,9 +183,9 @@ mod losing_difference_tests
                 documentation: false,
                 mergeable: false,
                 differences: vec![
-                    difference("b", "winner"),
-                    difference("a", "loser"),
-                    difference("c", "loser"),
+                    difference_text("b", "winner"),
+                    difference_text("a", "loser"),
+                    difference_text("c", "loser"),
                 ],
             }],
         };
@@ -243,7 +243,7 @@ mod manual_step_collision_tests
 {
     use super::*;
 
-    fn payload(path: &str, tool: &str) -> ManualPayload
+    fn payload_shape(path: &str, tool: &str) -> ManualPayload
     {
         return ManualPayload {
             path: path.to_string(),
@@ -257,8 +257,8 @@ mod manual_step_collision_tests
     #[test]
     fn shared_external_tool_paths_collide_after_normalization()
     {
-        let first = vec![payload("Update\\Update.rpf/common/data/x.ymt", "OpenIV")];
-        let second = vec![payload("update/update.rpf/common/data/x.ymt", "OpenIV")];
+        let first = vec![payload_shape("Update\\Update.rpf/common/data/x.ymt", "OpenIV")];
+        let second = vec![payload_shape("update/update.rpf/common/data/x.ymt", "OpenIV")];
         let mods = vec![
             ("beta".to_string(), second.as_slice()),
             ("alpha".to_string(), first.as_slice()),
@@ -279,13 +279,13 @@ mod manual_step_collision_tests
     fn uninstall_and_save_steps_never_collide()
     {
         let first = vec![
-            payload("Uninstaller.oiv", "uninstall"),
-            payload("save.ini", "game saves"),
-            payload("same.dll", "manual placement"),
+            payload_shape("Uninstaller.oiv", "uninstall"),
+            payload_shape("save.ini", "game saves"),
+            payload_shape("same.dll", "manual placement"),
         ];
         let second = vec![
-            payload("Uninstaller.oiv", "uninstall"),
-            payload("save.ini", "game saves"),
+            payload_shape("Uninstaller.oiv", "uninstall"),
+            payload_shape("save.ini", "game saves"),
         ];
         let mods = vec![
             ("alpha".to_string(), first.as_slice()),

@@ -10,7 +10,7 @@ impl SanAndreasModUi
         {
             self.update.auto_check_started = true;
             self.update.last_check = Some(Instant::now());
-            if crate::settings::update_check_on_start()
+            if crate::settings::is_update_check_on_start()
             {
                 self.check_updates_now(ctx);
             }

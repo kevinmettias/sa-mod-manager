@@ -7,14 +7,14 @@
             size: 0,
             is_dir: false,
         };
-        assert!(installer_payload(&[
+        assert!(is_installer_payload(&[
             entry("10034-dyrki-ot-pul.exe"),
             entry("10034-dyrki-ot-pul.mmrc"),
         ]));
-        assert!(!installer_payload(&[
+        assert!(!is_installer_payload(&[
             entry("setup.exe"),
             entry("Readme (or die).txt"),
             entry("mod/CLEO/script.cs"),
         ]));
-        assert!(!installer_payload(&[entry("modloader/Example/a.dff")]));
+        assert!(!is_installer_payload(&[entry("modloader/Example/a.dff")]));
     }

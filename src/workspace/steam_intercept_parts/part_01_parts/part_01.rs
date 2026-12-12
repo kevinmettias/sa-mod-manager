@@ -223,7 +223,7 @@ pub(crate) fn status_steam_intercept(
         steam_root: paths.steam_root.display().to_string(),
         shim: request.shim.display().to_string(),
         manager: request.manager.display().to_string(),
-        steam_running: steam_process_running(),
+        steam_running: is_steam_process_running(),
         dry_run: request.dry_run,
         backup: None,
         changed: 0,

@@ -136,7 +136,7 @@ fn collect_online_item(
         let profile = load_profile_for_edit(game_root, profile_name)?;
         let enabled = profile.mods.iter().filter(|entry| entry.enabled).count();
         let acknowledged =
-            crate::prelude::profile_online_risk_acknowledged(game_root, profile_name);
+            crate::prelude::is_profile_online_risk_acknowledged(game_root, profile_name);
         evidence.push(format!(
             "{enabled} enabled mod(s); online mod risk acknowledged: {acknowledged}"
         ));
@@ -260,7 +260,7 @@ fn online_status(status: GateStatus, detail: impl Into<String>) -> OnlinePolicyS
     return OnlinePolicyStatus { status, detail: detail.into() };
 }
 
-fn journal_is_retained(game_root: &Path, journal: &str) -> bool
+fn is_journal_retained(game_root: &Path, journal: &str) -> bool
 {
     let path = Path::new(journal);
     if path.is_absolute()
@@ -400,7 +400,7 @@ fn push_manual_items(items: &mut Vec<GateItem>)
     }
 }
 
-fn summarize(items: &[GateItem]) -> GateSummary
+fn summarize_report(items: &[GateItem]) -> GateSummary
 {
     let mut summary = GateSummary::default();
     for item in items

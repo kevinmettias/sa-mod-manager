@@ -44,7 +44,7 @@ pub(crate) fn mark_graphics_overlay_root_files(
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let name = crate::prelude::file_name(&entry.path).to_ascii_lowercase();
-        if !is_graphics_overlay_file(&name) || !appears_once(&counts, &name)
+        if !is_graphics_overlay_file(&name) || !is_single_occurrence(&counts, &name)
         {
             continue;
         }
@@ -77,7 +77,7 @@ pub(crate) fn mark_graphics_overlay_root_files(
     }
 }
 
-fn appears_once(counts: &BTreeMap<String, usize>, name: &str) -> bool
+fn is_single_occurrence(counts: &BTreeMap<String, usize>, name: &str) -> bool
 {
     return counts.get(name).copied().unwrap_or(0) == 1;
 }

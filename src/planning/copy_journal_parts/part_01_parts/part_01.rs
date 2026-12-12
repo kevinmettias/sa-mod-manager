@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 use std::io::Read;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -212,7 +212,7 @@ fn apply_single_file_with_journal(
         return Ok(());
     }
     if let Some(policy) = policy
-        && !destination_winner_allows(policy, &dest, context.game_root)
+        && !has_destination_winner_allowance(policy, &dest, context.game_root)
     {
         return Ok(());
     }
@@ -365,14 +365,14 @@ pub(crate) fn should_skip_file(patterns: &[String], path: &Path) -> bool
         }
         if !pattern.contains('/')
         {
-            return wildcard_match(pattern, file_name);
+            return is_wildcard_match(pattern, file_name);
         }
         // Every tail of the path that starts at a folder boundary.
         let mut start = 0;
         // unbounded-loop: allow: each pass moves past one more `/` of a finite path and stops at the last
         loop
         {
-            if wildcard_match(pattern, &path[start..])
+            if is_wildcard_match(pattern, &path[start..])
             {
                 return true;
             }
@@ -387,7 +387,7 @@ pub(crate) fn should_skip_file(patterns: &[String], path: &Path) -> bool
 /// Whether a `winners` pattern matches a game-root-relative destination. A
 /// pattern with a slash matches the full relative path; a bare name matches the
 /// file name. `*` and `?` wildcards are supported, case-insensitively.
-pub(crate) fn winner_pattern_matches(pattern: &str, relative: &str) -> bool
+pub(crate) fn is_winner_pattern_match(pattern: &str, relative: &str) -> bool
 {
     // A pattern typed from the game folder (`./data/x.cfg`, `/data/x.cfg`)
     // names the same path; `skip_files` patterns drop that prefix too.
@@ -401,11 +401,11 @@ pub(crate) fn winner_pattern_matches(pattern: &str, relative: &str) -> bool
     let file_name = relative.rsplit('/').next().unwrap_or(&relative);
     return if pattern.contains('/')
     {
-        wildcard_match(pattern, &relative)
+        is_wildcard_match(pattern, &relative)
     }
     else
     {
-        wildcard_match(pattern, file_name)
+        is_wildcard_match(pattern, file_name)
     };
 }
 
@@ -416,7 +416,7 @@ pub(crate) fn winner_claims(winners: &BTreeMap<String, String>, relative: &str) 
 {
     return winners
         .iter()
-        .filter(|&(pattern, _winner)| winner_pattern_matches(pattern, relative)).map(|(_pattern, winner)| winner.clone())
+        .filter(|&(pattern, _winner)| is_winner_pattern_match(pattern, relative)).map(|(_pattern, winner)| winner.clone())
         .collect();
 }
 
@@ -440,7 +440,7 @@ pub(crate) type WinnerProvides = BTreeMap<String, WinnerFiles>;
 /// `winners` pattern naming another mod that provides `dest` suppresses this
 /// copy. A claim by a mod that does not provide `dest` decides nothing, so the
 /// file is not left without any provider.
-pub(crate) fn destination_winner_allows(
+pub(crate) fn has_destination_winner_allowance(
     policy: &CopyPolicy<'_>,
     dest: &Path,
     game_root: &Path,

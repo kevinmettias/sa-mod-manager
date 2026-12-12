@@ -29,7 +29,7 @@ fn print_report_header(report: &PackageReport)
         println!(
             "shape   : {} ({})",
             shape.as_str(),
-            if shape.needs_review() {
+            if shape.is_review_required() {
                 "review required"
             } else {
                 "auto"

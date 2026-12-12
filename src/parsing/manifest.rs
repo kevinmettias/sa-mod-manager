@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 pub(crate) fn write_package_manifest(
     report: &PackageReport,

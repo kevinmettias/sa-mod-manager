@@ -165,6 +165,10 @@ pub(super) struct ProfilePanelState
     pub(super) title_edit: String,
     pub(super) description_edit: String,
     pub(super) display_loaded_for: String,
+    /// Compare-profiles inputs and the last computed diff.
+    pub(super) compare_left: String,
+    pub(super) compare_right: String,
+    pub(super) compare_report: Option<ProfileDiffReport>,
 }
 
 /// The one-line outcome each panel shows: analysis, the Steam launch prompt,

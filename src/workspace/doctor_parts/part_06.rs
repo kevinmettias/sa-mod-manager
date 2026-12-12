@@ -3,9 +3,44 @@
 pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
 {
     let report = collect_doctor_report(game_root)?;
+    if let Some(root) = &report.environment_root
+    {
+        println!("environment: {root}");
+    }
+    if let Some(session) = &report.latest_session
+    {
+        println!(
+            "latest environment session: {} state={} exit={:?} started={} updated={}",
+            session.session_id,
+            session.state,
+            session.game.exit_code,
+            human_datetime(session.started_unix),
+            human_datetime(session.updated_unix)
+        );
+        println!(
+            "session profile: {} save set: {} backend: {}",
+            session.profile, session.save_set, session.backend
+        );
+        for note in &session.notes
+        {
+            println!("  note: {note}");
+        }
+    }
+    else
+    {
+        println!("latest environment session: none");
+    }
+    let session_is_current = is_environment_session_newer(&report);
     if let Some(journal) = &report.latest_journal
     {
-        println!("latest journal: {journal}");
+        if session_is_current
+        {
+            println!("latest journal (older than the environment session): {journal}");
+        }
+        else
+        {
+            println!("latest journal: {journal}");
+        }
     }
     else
     {
@@ -14,12 +49,13 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
     match &report.last_run
     {
         Some(outcome) => println!(
-            "outcome: {} exit={:?} duration={:?}ms",
+            "last journaled run: {} exit={:?} duration={:?}ms",
             outcome.result, outcome.exit_code, outcome.duration_ms
         ),
-        None => println!("outcome: none (materialized run or no run recorded)"),
+        None => println!("last journaled run: none"),
     }
-    if let Some(outcome) = &report.last_run
+    if !session_is_current
+        && let Some(outcome) = &report.last_run
         && outcome.result != RUN_RESULT_SUCCESS
     {
         println!("failed run profile: {}", outcome.profile);
@@ -28,20 +64,26 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
             print_journal_mods(journal);
         }
     }
-    // Log tails differ by runtime; the adapter lists them.
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    // Log tails differ by runtime; an environment profile writes them in its
+    // own tree, not the untouched install.
+    let runtime_root = report
+        .environment_root
+        .as_ref()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| game_root.to_path_buf());
+    let adapter = discover_install_at(&runtime_root).map(|install| install.adapter);
     let log_files = adapter
         .map(|adapter| adapter.runtime_log_files())
         .unwrap_or(GameAdapterId::GtaSa.runtime_log_files());
     for log in log_files
     {
-        let path = game_root.join(log.path);
+        let path = runtime_root.join(log.path);
         let name = path.file_name().and_then(OsStr::to_str).unwrap_or(log.path);
         print_tail(&path, name, log.lines);
     }
     for name in ["CrashInfo.log", "crashinfo.log"]
     {
-        let path = game_root.join(name);
+        let path = runtime_root.join(name);
         if path.is_file()
         {
             print_tail(&path, name, LOG_TAIL_LINES);
@@ -73,9 +115,13 @@ fn print_journal_mods(journal: &str)
 }
 
 /// ModLoader folders present in the game but not referenced by any manager mod.
-fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Finding>)
+fn collect_unmanaged_modloader_findings(
+    game_root: &Path,
+    runtime_root: &Path,
+    findings: &mut Vec<Finding>,
+)
 {
-    let modloader = game_root.join("modloader");
+    let modloader = runtime_root.join("modloader");
     let Ok(entries) = fs::read_dir(&modloader) else {
         return;
     };

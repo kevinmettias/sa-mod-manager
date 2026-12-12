@@ -60,7 +60,7 @@ mod tests
         let small: BTreeSet<String> = ["MixSets.ini".to_string()].into();
         let large: BTreeSet<String> =
             ["MixSets.asi".to_string(), "MixSets.ini".to_string()].into();
-        let tree = operation(TargetKind::ModLoader, "/game/modloader/100_pkg", SAMPLE_COUNT);
+        let tree = operation_error(TargetKind::ModLoader, "/game/modloader/100_pkg", SAMPLE_COUNT);
         assert!(
             is_option_overlay(&small, &tree, &large),
             "a one-file settings variant overlays the tree that ships the same file name"
@@ -69,14 +69,14 @@ mod tests
             !is_option_overlay(&large, &tree, &large),
             "equal file sets are alternatives, not an overlay of one another"
         );
-        let direct = operation(TargetKind::DirectManaged, "/game", SAMPLE_COUNT);
+        let direct = operation_error(TargetKind::DirectManaged, "/game", SAMPLE_COUNT);
         assert!(
             !is_option_overlay(&small, &direct, &large),
             "only a ModLoader tree owns the overlay destination"
         );
     }
 
-    fn operation(kind: TargetKind, target: &str, files: usize) -> InstallOperation
+    fn operation_error(kind: TargetKind, target: &str, files: usize) -> InstallOperation
     {
         return InstallOperation {
             source_root: "Pack".to_string(),
@@ -222,12 +222,12 @@ mod tests
     #[test]
     fn source_overlap_is_segment_aware_and_root_covers_everything()
     {
-        assert!(sources_overlap("modloader", "modloader/.data"));
-        assert!(sources_overlap("modloader/.data", "modloader"));
-        assert!(sources_overlap(".", "CLEO"));
-        assert!(sources_overlap("CLEO", "CLEO"));
-        assert!(!sources_overlap("CLEO", "CLEOPlus"));
-        assert!(!sources_overlap("modloader", "modloader2"));
+        assert!(has_source_overlap("modloader", "modloader/.data"));
+        assert!(has_source_overlap("modloader/.data", "modloader"));
+        assert!(has_source_overlap(".", "CLEO"));
+        assert!(has_source_overlap("CLEO", "CLEO"));
+        assert!(!has_source_overlap("CLEO", "CLEOPlus"));
+        assert!(!has_source_overlap("modloader", "modloader2"));
     }
 
     #[test]
@@ -316,11 +316,11 @@ mod tests
     fn same_target_root_ignores_case_and_separator_spelling()
     {
         let game = Path::new("/game");
-        assert!(same_target_root(
+        assert!(is_same_target_root(
             &game.join("modloader").join("SomeMod"),
             &game.join("modloader\\someMod")
         ));
-        assert!(!same_target_root(&game.join("modloader"), &game.join("CLEO")));
+        assert!(!is_same_target_root(&game.join("modloader"), &game.join("CLEO")));
     }
 
     fn candidate_with(component: Component) -> InstallCandidate

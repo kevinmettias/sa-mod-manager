@@ -1,4 +1,4 @@
-﻿use crate::planning::{readme_copy_install_root, ReadmeCopyInstallRoot};
+use crate::planning::{readme_copy_install_root, ReadmeCopyInstallRoot};
 use crate::prelude::*;
 use crate::ui::san_andreas_mod_ui::UiUpdateBadge;
 const MILLISECONDS_PER_SECOND: u64 = 1000;
@@ -228,3 +228,5 @@ fn manual_step_peer_map(ui: &SanAndreasModUi) -> BTreeMap<String, Vec<String>>
         .map(|collision| (collision.path.to_ascii_lowercase(), collision.providers))
         .collect();
 }
+
+// folder-organization: coherent: these ordinal files are include! fragments of one module; the flat level is the include order itself, and subfolders would hide that order

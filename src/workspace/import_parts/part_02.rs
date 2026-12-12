@@ -264,7 +264,7 @@ fn record_import_display(game_root: &Path, mod_id: &str) -> Result<(), AppError>
     let record = super::display_meta::local_record(&state_root, &config, records.get(mod_id));
     records.insert(mod_id.to_string(), record);
     write_display_meta(&state_root, &records)?;
-    if crate::settings::hosted_metadata_on_import()
+    if crate::settings::is_hosted_metadata_on_import()
     {
         let ids = vec![mod_id.to_string()];
         let _ = refresh_display_metadata(
@@ -283,7 +283,7 @@ fn record_import_display(game_root: &Path, mod_id: &str) -> Result<(), AppError>
 /// An OpenIV package: its `assembly.xml` describes archive edits OpenIV must
 /// apply. Copying the content loose would install the wrong thing, so import
 /// refuses and points at the right tool.
-fn openiv_package(entries: &[PackageEntry]) -> bool
+fn is_openiv_package(entries: &[PackageEntry]) -> bool
 {
     return entries
         .iter()
@@ -323,7 +323,7 @@ fn standalone_tool(report: &PackageReport, game_root: &Path) -> Option<String>
     });
 }
 
-fn installer_payload(entries: &[PackageEntry]) -> bool
+fn is_installer_payload(entries: &[PackageEntry]) -> bool
 {
     const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
     const CONTENT: [&str; 38] = [

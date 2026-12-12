@@ -1,4 +1,4 @@
-﻿fn write_modloader_priorities_for_run(
+fn write_modloader_priorities_for_run(
     context: ModLoaderPriorityRunContext<'_>,
     journal: &mut fs::File,
 ) -> Result<(), AppError>
@@ -257,6 +257,12 @@ fn modloader_folder_priorities(
     let mut mods_folders: Vec<BTreeSet<String>> = Vec::new();
     for entry in entries
     {
+        // The profile entry decides whether the mod runs; mod.json's own flag
+        // can still be true for a mod the user disabled only in this profile.
+        if !entry.enabled
+        {
+            continue;
+        }
         let config = read_mod_config_json(&entry.config)?;
         if !config.enabled
         {

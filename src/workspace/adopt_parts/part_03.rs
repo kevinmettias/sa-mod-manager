@@ -13,7 +13,7 @@ pub(crate) fn apply_adopt(
     // A run's files in the game folder are not the user's installed mods.
     super::baseline::ensure_no_mods_in_place(game_root, "adopting the game folder's mods")?;
     let activate = activate.is_active();
-    let merge = merge.merges();
+    let merge = merge.is_merging();
     let report = collect_adopt_report(game_root)?;
     if report.candidates.is_empty()
     {
@@ -42,7 +42,7 @@ pub(crate) fn apply_adopt(
     let priorities = read_modloader_priorities(game_root);
     let state = state_directory(game_root);
     let local_configs = local_package_configs(game_root);
-    let identity = adapter_uses_identity_roots(game_root);
+    let identity = has_adapter_identity_roots(game_root);
     let roots = if identity
     {
         AdoptRoots::Identity
@@ -242,7 +242,7 @@ fn create_local_package(
 
     let config_dir = state.join("mods").join(&id);
     fs::create_dir_all(&config_dir)?;
-    let identity = adapter_uses_identity_roots(game_root);
+    let identity = has_adapter_identity_roots(game_root);
     let roots = if identity
     {
         AdoptRoots::Identity
@@ -328,9 +328,9 @@ fn live_folder(candidate: &AdoptCandidate, roots: AdoptRoots) -> String
 /// Adopted roots keep pointing at the live folder. On the identity adapters
 /// that is the folder itself (`plugins/`, `scripts/`, `mods/`, `lml/`,
 /// `Mods/<name>`), not a ModLoader sandbox that does not exist there.
-fn adapter_uses_identity_roots(game_root: &Path) -> bool
+fn has_adapter_identity_roots(game_root: &Path) -> bool
 {
     return discover_install_at(game_root)
-        .map(|install| install.adapter.adopt_uses_identity_roots())
+        .map(|install| install.adapter.has_adopt_identity_roots())
         .unwrap_or(false);
 }

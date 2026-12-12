@@ -280,7 +280,7 @@ pub(crate) fn strip_display_markup(text: &str) -> String
     while cursor < text.len()
     {
         let rest = &text[cursor..];
-        if starts_with_ignore_ascii_case(rest, "[img")
+        if has_ignore_ascii_case_prefix(rest, "[img")
             && let Some(end) = find_ignore_ascii_case(rest, "[/img]")
         {
             cursor += end + "[/img]".len();
@@ -336,7 +336,7 @@ pub(crate) fn strip_display_markup(text: &str) -> String
     return trim_blank_lines(&result);
 }
 
-fn starts_with_ignore_ascii_case(value: &str, prefix: &str) -> bool
+fn has_ignore_ascii_case_prefix(value: &str, prefix: &str) -> bool
 {
     return value
         .get(..prefix.len())

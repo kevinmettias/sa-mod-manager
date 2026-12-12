@@ -37,7 +37,7 @@ fn evaluate_declared(
         .find(|id| scope.enabled.contains(*id))
         .cloned();
     // A mandatory Forge dependency that also orders itself is still required.
-    let kind = if declares_requirement(&metadata.format, dependency)
+    let kind = if has_requirement_declaration(&metadata.format, dependency)
     {
         "requires"
     }

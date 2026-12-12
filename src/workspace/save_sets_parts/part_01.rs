@@ -1,6 +1,6 @@
 use crate::prelude::*;
 use super::save_inspect::{SaveMetadata, inspect_save_metadata};
-use super::snapshot_age::{tree_bytes, tree_is_stale};
+use super::snapshot_age::{tree_bytes, is_tree_stale};
 use std::time::{Duration, SystemTime};
 
 /// A save set is an independently managed save progression. It is deliberately
@@ -162,7 +162,7 @@ fn ensure_objects_from_manifest(
 {
     for file in &manifest.files
     {
-        if !manifest_path_is_safe(&file.path)
+        if !is_manifest_path_safe(&file.path)
         {
             return Err(AppError::Usage(format!(
                 "unsafe save path in manifest: {}",
@@ -243,7 +243,7 @@ fn write_meta(game_root: &Path, meta: &SaveSetMeta) -> Result<(), AppError>
     return write_text_atomic(&path, &format!("{text}\n"));
 }
 
-pub(crate) fn save_set_exists(game_root: &Path, name: &str) -> bool
+pub(crate) fn is_save_set_present(game_root: &Path, name: &str) -> bool
 {
     return index_path(game_root, name).is_file();
 }
@@ -390,7 +390,7 @@ pub(crate) fn copy_manifest_files(
 {
     for file in &manifest.files
     {
-        if !manifest_path_is_safe(&file.path)
+        if !is_manifest_path_safe(&file.path)
         {
             return Err(AppError::Usage(format!(
                 "unsafe save path in manifest: {}",
@@ -423,7 +423,7 @@ fn meta_path(game_root: &Path, name: &str) -> PathBuf
     return save_set_directory(game_root, name).join("set.json");
 }
 
-fn manifest_path_is_safe(path: &str) -> bool
+fn is_manifest_path_safe(path: &str) -> bool
 {
     return crate::reporting::is_contained_relative_path(path);
 }

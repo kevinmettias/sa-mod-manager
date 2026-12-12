@@ -1,7 +1,7 @@
 
 impl RelativeOrder
 {
-    fn entry_loads_after(self) -> bool
+    fn is_entry_load_after(self) -> bool
     {
         return matches!(self, RelativeOrder::EntryAfter);
     }
@@ -20,7 +20,7 @@ fn readme_order_direction(kind: &str) -> Option<RelativeOrder>
 
 fn readme_order_pair(entry_id: &str, other: &str, order: RelativeOrder) -> Oriented
 {
-    if order.entry_loads_after()
+    if order.is_entry_load_after()
     {
         return Oriented { before: other.to_string(), after: entry_id.to_string() };
     }
@@ -144,7 +144,7 @@ fn add_catalog_constraints(
     };
     for rule in super::priority_constraints()
     {
-        if !rule.applies_to(install.adapter)
+        if !rule.is_applicable_to(install.adapter)
         {
             continue;
         }

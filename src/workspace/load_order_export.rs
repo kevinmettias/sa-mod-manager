@@ -104,10 +104,10 @@ mod loot_export_tests
     fn loot_userlist_renders_after_edges_and_skips_imported_rules()
     {
         let constraints = vec![
-            edge("alpha", "beta", "catalog"),
-            edge("alpha", "gamma", "metadata"),
-            edge("alpha", "beta", "readme"),
-            edge("delta", "epsilon", "loot"),
+            constraint_edge("alpha", "beta", "catalog"),
+            constraint_edge("alpha", "gamma", "metadata"),
+            constraint_edge("alpha", "beta", "readme"),
+            constraint_edge("delta", "epsilon", "loot"),
         ];
         assert_eq!(
             render_loot_userlist(&constraints),
@@ -123,7 +123,7 @@ mod loot_export_tests
         // after Y. The export wrote the plugin that loads first as the name,
         // so every rule came back reversed and a re-import contradicted the
         // rule it came from.
-        let document = render_loot_userlist(&[edge("alpha", "beta", "catalog")]);
+        let document = render_loot_userlist(&[constraint_edge("alpha", "beta", "catalog")]);
 
         let rules = crate::prelude::parse_loot_rules(&document);
 
@@ -132,7 +132,7 @@ mod loot_export_tests
         assert_eq!(rules.plugins[0].after, vec!["alpha".to_string()], "after the earlier one");
     }
 
-    fn edge(before: &str, after: &str, source: &str) -> ConstraintReport
+    fn constraint_edge(before: &str, after: &str, source: &str) -> ConstraintReport
     {
         return ConstraintReport {
             id: format!("{before}->{after}"),
@@ -149,7 +149,7 @@ mod loot_export_tests
     fn loot_userlist_quotes_names_and_handles_no_rules()
     {
         assert_eq!(render_loot_userlist(&[]), "plugins: []\n");
-        let constraints = vec![edge("Bob's Mod: HD", "Other Mod", "creators")];
+        let constraints = vec![constraint_edge("Bob's Mod: HD", "Other Mod", "creators")];
         let document = render_loot_userlist(&constraints);
         assert!(document.contains("  - name: 'Other Mod'"));
         assert!(document.contains("      - 'Bob''s Mod: HD'"));

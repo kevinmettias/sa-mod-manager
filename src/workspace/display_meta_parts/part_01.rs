@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// How much fetched prose is kept for a summary and for a description.
 const SUMMARY_CHARS: usize = 180;
@@ -270,8 +270,8 @@ pub(crate) fn local_record(
         .map(str::trim)
         .find(|description| {
             !description.is_empty()
-                && !looks_like_instruction(&description.to_lowercase())
-                && !looks_like_mojibake(description)
+                && !is_instruction_shaped(&description.to_lowercase())
+                && !is_mojibake_shaped(description)
         })
         .map(str::to_string);
     let metadata_author = config
@@ -313,7 +313,7 @@ pub(crate) fn local_record(
 
     if !hosted || record.title.is_none()
     {
-        let readme_title = readme_title.filter(|title| title_matches_mod_id(title, &config.id));
+        let readme_title = readme_title.filter(|title| is_title_mod_id_match(title, &config.id));
         let title = metadata_name
             .clone()
             .or(readme_title)
@@ -336,8 +336,8 @@ pub(crate) fn local_record(
             .map(|description| summarize_text(&description, DESCRIPTION_CHARS))
             .filter(|description| {
                 !description.is_empty()
-                    && !looks_like_instruction(&description.to_lowercase())
-                    && !looks_like_mojibake(description)
+                    && !is_instruction_shaped(&description.to_lowercase())
+                    && !is_mojibake_shaped(description)
             });
     }
     if record.author.is_none()
@@ -381,7 +381,7 @@ fn first_readme_title(text: &str) -> Option<String>
     for line in text.lines().take(README_LINE_LIMIT)
     {
         let line = line.trim().trim_start_matches('#').trim();
-        if !looks_like_readme_title(line)
+        if !is_readme_title_shaped(line)
         {
             continue;
         }
@@ -404,7 +404,7 @@ fn first_readme_paragraph(text: &str) -> Option<String>
             }
             continue;
         }
-        if !looks_like_prose(trimmed, MIN_PROSE_CHARS)
+        if !is_prose_shaped(trimmed, MIN_PROSE_CHARS)
         {
             if !paragraph.is_empty()
             {
@@ -414,7 +414,7 @@ fn first_readme_paragraph(text: &str) -> Option<String>
         }
         let lower = trimmed.to_lowercase();
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if looks_like_instruction(&lower)
+        if is_instruction_shaped(&lower)
             || lower.starts_with("installation")
             || lower.starts_with("install")
             || lower.starts_with("how to")

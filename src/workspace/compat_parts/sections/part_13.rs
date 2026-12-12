@@ -40,10 +40,10 @@
 
         let same = provider_differences(&mods, "probe.asi", &providers, "new");
         assert_eq!(same[1].comparison, "identical");
-        assert!(all_copies_are_identical(&same));
+        assert!(is_all_copies_identical(&same));
 
         let differing = provider_differences(&mods, "other.asi", &providers, "new");
         assert_eq!(differing[1].comparison, "binary");
-        assert!(!all_copies_are_identical(&differing));
+        assert!(!is_all_copies_identical(&differing));
         fs::remove_dir_all(&root).expect("remove fixture");
     }

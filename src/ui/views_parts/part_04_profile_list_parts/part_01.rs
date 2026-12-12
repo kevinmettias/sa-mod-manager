@@ -1,4 +1,4 @@
-﻿const GRIP_W: f32 = 18.0;
+const GRIP_W: f32 = 18.0;
 const ON_W: f32 = 26.0;
 const PRIO_W: f32 = 52.0;
 const MOVE_W: f32 = 54.0;

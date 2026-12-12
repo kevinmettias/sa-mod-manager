@@ -233,7 +233,7 @@ impl GameAdapterId
     /// trees, every Saints Row's `Mods/<name>`); only SA's ModLoader folders
     /// are modelled as ModLoader-shaped packages. A ModLoader shape on a game
     /// without ModLoader would copy the live folder into `modloader/`.
-    pub(crate) fn adopt_uses_identity_roots(self) -> bool
+    pub(crate) fn has_adopt_identity_roots(self) -> bool
     {
         return !matches!(self.adopt_style(), AdoptStyle::ModLoader);
     }
@@ -259,14 +259,14 @@ impl GameAdapterId
 {
     /// The compatibility catalog encodes GTA SA runtime semantics (ModLoader,
     /// CLEO, IMG); another adapter must not match SA rules by coincidence.
-    pub(crate) fn uses_sa_compatibility_catalog(self) -> bool
+    pub(crate) fn has_sa_compatibility_catalog_use(self) -> bool
     {
         return matches!(self, GameAdapterId::GtaSa);
     }
 
     /// Saints Row 2 only loads `Mods/` content through the Juiced patch; the
     /// other adapters load their mod folders natively.
-    pub(crate) fn mod_folder_requires_patcher(self) -> bool
+    pub(crate) fn has_patcher_requirement(self) -> bool
     {
         return matches!(self, GameAdapterId::SaintsRow2);
     }
@@ -324,7 +324,7 @@ impl GameAdapterId
 /// vocabulary from the root.
 impl GameAdapterId
 {
-    pub(crate) fn game_directories_only_below_root(self) -> bool
+    pub(crate) fn is_game_directories_below_root_only(self) -> bool
     {
         return matches!(self, GameAdapterId::GtaIv | GameAdapterId::GtaV);
     }

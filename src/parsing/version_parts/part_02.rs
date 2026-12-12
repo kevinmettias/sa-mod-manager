@@ -91,7 +91,7 @@ pub(crate) fn version_scheme_from_label(label: &str) -> VersionScheme
 }
 
 /// `latest` relative to `current`. Unknown comparison is never an update.
-pub(crate) fn relation(
+pub(crate) fn version_relation(
     scheme: VersionScheme,
     current: &str,
     latest: &str,
@@ -210,19 +210,19 @@ mod tests
     fn release_relations_never_guess()
     {
         assert_eq!(
-            relation(VersionScheme::Numeric, "1.2", "1.3"),
+            version_relation(VersionScheme::Numeric, "1.2", "1.3"),
             VersionRelation::Newer
         );
         assert_eq!(
-            relation(VersionScheme::Numeric, "1.3", "1.2"),
+            version_relation(VersionScheme::Numeric, "1.3", "1.2"),
             VersionRelation::Older
         );
         assert_eq!(
-            relation(VersionScheme::Numeric, "1.2", "1.2.0"),
+            version_relation(VersionScheme::Numeric, "1.2", "1.2.0"),
             VersionRelation::Same
         );
         assert_eq!(
-            relation(VersionScheme::Unknown, "June", "July"),
+            version_relation(VersionScheme::Unknown, "June", "July"),
             VersionRelation::Unknown
         );
     }
@@ -244,13 +244,13 @@ mod tests
         {
             let scheme = infer_version_scheme(current, latest);
             assert_eq!(
-                relation(scheme, current, latest),
+                version_relation(scheme, current, latest),
                 VersionRelation::Newer,
                 "{current} -> {latest} under {scheme:?}"
             );
         }
         assert_eq!(
-            relation(VersionScheme::Semver, "2.0.0-beta.2", "2.0.0-beta.2"),
+            version_relation(VersionScheme::Semver, "2.0.0-beta.2", "2.0.0-beta.2"),
             VersionRelation::Same
         );
     }
@@ -270,13 +270,13 @@ mod tests
         ]
         {
             assert_eq!(
-                relation(VersionScheme::Semver, current, latest),
+                version_relation(VersionScheme::Semver, current, latest),
                 expected,
                 "{current} -> {latest}"
             );
         }
         let scheme = infer_version_scheme("2.0.0-rc.1+build.5", "2.0.0");
-        assert_eq!(relation(scheme, "2.0.0-rc.1+build.5", "2.0.0"), VersionRelation::Newer);
+        assert_eq!(version_relation(scheme, "2.0.0-rc.1+build.5", "2.0.0"), VersionRelation::Newer);
     }
 
     #[test]
@@ -297,14 +297,14 @@ mod tests
         {
             let scheme = infer_version_scheme(current, latest);
             assert_eq!(
-                relation(scheme, current, latest),
+                version_relation(scheme, current, latest),
                 VersionRelation::Unknown,
                 "{current} -> {latest} under {scheme:?}"
             );
         }
         // A real build number still orders.
         let scheme = infer_version_scheme("Build 120", "Build 121");
-        assert_eq!(relation(scheme, "Build 120", "Build 121"), VersionRelation::Newer);
+        assert_eq!(version_relation(scheme, "Build 120", "Build 121"), VersionRelation::Newer);
     }
 
     #[test]
@@ -325,27 +325,27 @@ mod tests
         {
             let scheme = infer_version_scheme(current, latest);
             assert_eq!(
-                relation(scheme, current, latest),
+                version_relation(scheme, current, latest),
                 VersionRelation::Unknown,
                 "{current} -> {latest} under {scheme:?}"
             );
         }
         // Declared a calendar version, it is still never guessed.
         assert_eq!(
-            relation(VersionScheme::Calver, "05.10.2023", "30.09.2023"),
+            version_relation(VersionScheme::Calver, "05.10.2023", "30.09.2023"),
             VersionRelation::Unknown
         );
         // Year-first dates and ordinary versions still order.
         assert_eq!(
-            relation(infer_version_scheme("2023.09.30", "2023.10.05"), "2023.09.30", "2023.10.05"),
+            version_relation(infer_version_scheme("2023.09.30", "2023.10.05"), "2023.09.30", "2023.10.05"),
             VersionRelation::Newer
         );
         assert_eq!(
-            relation(infer_version_scheme("1.2.3", "1.10"), "1.2.3", "1.10"),
+            version_relation(infer_version_scheme("1.2.3", "1.10"), "1.2.3", "1.10"),
             VersionRelation::Newer
         );
         assert_eq!(
-            relation(infer_version_scheme("1.2.3045", "1.2.3046"), "1.2.3045", "1.2.3046"),
+            version_relation(infer_version_scheme("1.2.3045", "1.2.3046"), "1.2.3045", "1.2.3046"),
             VersionRelation::Newer,
             "a build number past any calendar year is no date"
         );

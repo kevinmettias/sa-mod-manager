@@ -106,7 +106,7 @@ pub(crate) fn collect_completion_gate(
     collect_save_item(game_root, profile_name, &mut items);
     collect_online_item(game_root, profile_name, &mut items)?;
     push_manual_items(&mut items);
-    let summary = summarize(&items);
+    let summary = summarize_report(&items);
     return Ok(CompletionGateReport {
         version: 1,
         game_root: game_root.display().to_string(),

@@ -132,7 +132,7 @@ pub(crate) fn collect_conflict_differences(
             protected += 1;
             continue;
         }
-        if documentation_target(&entry.target)
+        if is_documentation_target(&entry.target)
         {
             documentation += 1;
             continue;
@@ -149,7 +149,7 @@ pub(crate) fn collect_conflict_differences(
             continue;
         }
         let differences = provider_differences(&mods, &entry.target, &entry.providers, &winner_id);
-        if all_copies_are_identical(&differences)
+        if is_all_copies_identical(&differences)
         {
             identical += 1;
             continue;
@@ -192,7 +192,7 @@ pub(crate) fn collect_conflict_differences(
 /// Such a target is still a conflict for materialization (one copy lands), but
 /// there is no content to review or patch, so it is counted separately instead
 /// of being listed as a line-level difference.
-fn all_copies_are_identical(differences: &[ProviderDifference]) -> bool
+fn is_all_copies_identical(differences: &[ProviderDifference]) -> bool
 {
     let mut losers = differences
         .iter()
@@ -435,9 +435,9 @@ fn manual_step_collisions_from(mods: &[(String, &[ManualPayload])]) -> Vec<Manua
             // An OpenIV package is named by its author (often `Install.oiv`);
             // where it writes is in its assembly, and those targets are
             // compared on their own, so a shared package name is no collision.
-            let openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
+            let is_openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
             // condition-shape: allow: the three operands enumerate the payload kinds this check has no target for; the enumeration is the definition
-            if payload.tool == "game saves" || removal_step || openiv_package
+            if payload.tool == "game saves" || removal_step || is_openiv_package
             {
                 continue;
             }

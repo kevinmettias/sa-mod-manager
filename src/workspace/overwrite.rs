@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// ModLoader / CLEO internals and loader stubs that live in these folders but are
 /// not "unmanaged content" — they belong to the loaders themselves.

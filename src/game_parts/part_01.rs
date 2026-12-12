@@ -75,7 +75,7 @@ impl GameAdapterId
     /// `anim/` and friends belong in the virtual `modloader/` tree, never a
     /// copy over the vanilla game files. Loose-placement adapters copy into
     /// the game tree directly, so they return false.
-    pub(crate) fn modloader_overlay_target(self, target: &str) -> bool
+    pub(crate) fn is_modloader_overlay_target(self, target: &str) -> bool
     {
         if !matches!(self, GameAdapterId::GtaSa)
         {
@@ -148,7 +148,7 @@ impl GameAdapterId
             "xdelta3-compatible patcher",
             "binary patch must be applied by the game's patcher, not copied",
         );
-        let openiv_package = (
+        let is_openiv_package = (
             "OpenIV",
             "OpenIV package (.oiv); apply it in OpenIV, not as loose files",
         );
@@ -157,7 +157,7 @@ impl GameAdapterId
             GameAdapterId::GtaSa => match extension
             {
                 "img" | "rpf" => Some(openiv),
-                "oiv" => Some(openiv_package),
+                "oiv" => Some(is_openiv_package),
                 "vcdiff" | "xdelta" => Some(patcher),
                 _ => None,
             },
@@ -165,7 +165,7 @@ impl GameAdapterId
             {
                 "img" | "rpf" | "wtd" | "wad" | "dff" | "txd" | "dat" | "wdr" | "wft" | "wbn"
                 | "ydr" | "yft" | "ydd" | "ymap" => Some(openiv),
-                "oiv" => Some(openiv_package),
+                "oiv" => Some(is_openiv_package),
                 "vcdiff" | "xdelta" => Some(patcher),
                 _ => None,
             },

@@ -50,7 +50,7 @@ pub(crate) fn main()
 fn run() -> Result<(), AppError>
 {
     let mut shell_arguments: Vec<String> = env::args().skip(1).collect();
-    normalize_game_flag_values(&mut shell_arguments);
+    normalize_game_flag_arguments(&mut shell_arguments);
     let cli_level = extract_verbosity_from_arguments(&mut shell_arguments);
     // Resolve `--config`/`--7z`/`--mod-roots` before any command touches settings,
     // so they win over env and config the way explicit overrides should.
@@ -123,7 +123,7 @@ fn run() -> Result<(), AppError>
 /// Rewrite the value of every `--game <path>` to the install's own root, so a
 /// wrapper folder (Steam's GTA IV CE) names the folder the game runs from no
 /// matter which command parses the flag.
-fn normalize_game_flag_values(arguments: &mut [String])
+fn normalize_game_flag_arguments(arguments: &mut [String])
 {
     let mut index = 0;
     while index + 1 < arguments.len()
@@ -238,6 +238,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-import" => handle_profile_import_command(arguments),
         "profile-add" => handle_profile_add_command(arguments),
         "profile-show" => handle_profile_show_command(arguments),
+        "profile-diff" => handle_profile_diff_command(arguments),
         "profile-enable" => handle_profile_enable_command(arguments),
         "profile-disable" => handle_profile_disable_command(arguments),
         "profile-order" => handle_profile_order_command(arguments),

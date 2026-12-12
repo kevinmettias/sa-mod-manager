@@ -1,4 +1,4 @@
-﻿use super::cleo_deps::{analyze_script, load_opcode_db};
+use super::cleo_deps::{analyze_script, load_opcode_db};
 use super::cleo_diagnostics::{
     parse_cleo_config, parse_cleo_log, parse_text_keys, plugin_blacklist,
 };

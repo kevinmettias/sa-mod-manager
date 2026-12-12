@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 #[derive(Clone, Default, Debug)]
 pub(crate) struct ModEntry
@@ -38,7 +38,7 @@ impl RootOverride
         return overrides.get(source).or_else(|| {
             return overrides
                 .iter()
-                .find(|(key, _)| crate::reporting::same_game_path(key, source))
+                .find(|(key, _)| crate::reporting::is_same_game_path(key, source))
                 .map(|(_, over)| over);
         });
     }

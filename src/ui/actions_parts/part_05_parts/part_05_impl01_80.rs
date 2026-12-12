@@ -5,7 +5,7 @@ impl SanAndreasModUi
     /// Launch the profile natively (journaled materialize + run) inside a
     /// managed save session. The Saves picker selects the set; native stays
     /// shared when no set is selected.
-    pub(super) fn request_native_managed_launch(
+    pub(super) fn try_request_native_managed_launch(
         &mut self,
         ctx: &egui::Context,
         save_set: String,
@@ -16,7 +16,7 @@ impl SanAndreasModUi
             self.status = "a managed launch is already running".to_string();
             return true;
         }
-        if !save_set_exists(&self.game_root(), &save_set)
+        if !is_save_set_present(&self.game_root(), &save_set)
         {
             self.record_error(AppError::Usage(format!(
                 "save set `{save_set}` no longer exists"
@@ -47,7 +47,7 @@ impl SanAndreasModUi
             force: self.force_preflight,
             variant,
         };
-        return self.queue_managed_launch(
+        return self.try_queue_managed_launch(
                     ctx,
                     ManagedLaunchPlan {
                         profile,

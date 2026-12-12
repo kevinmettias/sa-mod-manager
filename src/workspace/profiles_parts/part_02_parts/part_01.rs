@@ -1,4 +1,4 @@
-﻿
+
 pub(crate) struct ProfileRenameRequest<'a>
 {
     pub(crate) old_name: &'a str,

@@ -160,7 +160,7 @@ impl SaveRootLocks
             let current = normalized_resource(root.path);
             if let Some(conflict) = accepted
                 .iter()
-                .find(|other| resources_overlap(&current, other))
+                .find(|other| has_resource_overlap(&current, other))
             {
                 return Err(AppError::Usage(format!(
                     "save roots `{}` and `{}` overlap; one session cannot manage nested \
@@ -281,7 +281,7 @@ fn source_roots<'a>(
         .collect();
 }
 
-fn manifests_equal(left: &[SaveRootManifest], right: &[SaveRootManifest]) -> bool
+fn is_manifests_equal(left: &[SaveRootManifest], right: &[SaveRootManifest]) -> bool
 {
     if left.len() != right.len()
     {
@@ -317,7 +317,7 @@ pub(crate) fn preflight_save_session(
             revision.unwrap_or("(active)")
         )));
     };
-    if !revision_exists(game_root, save_set, &revision.id)
+    if !is_revision_present(game_root, save_set, &revision.id)
     {
         return Err(AppError::Usage(format!(
             "save revision `{}` is missing its stored files",
@@ -335,7 +335,7 @@ pub(crate) fn preflight_save_session(
     // the path itself has no cloud-specific name, so inspect the trees too.
     let mut cloud_sync = roots
         .iter()
-        .any(|root| cloud_path(&root.path.to_string_lossy()));
+        .any(|root| is_cloud_path(&root.path.to_string_lossy()));
     if !cloud_sync
     {
         cloud_sync = roots.iter().any(|root| {
@@ -361,7 +361,7 @@ pub(crate) fn preflight_save_session(
     });
 }
 
-fn cloud_path(path: &str) -> bool
+fn is_cloud_path(path: &str) -> bool
 {
     let lower = path.to_ascii_lowercase();
     return lower.contains("onedrive") || lower.contains("dropbox") || lower.contains("google drive");

@@ -107,7 +107,7 @@ pub(crate) fn before_game_state_write(
     kind: StateWriteKind,
 ) -> Result<(), AppError>
 {
-    if !snapshot_due(kind)
+    if !is_snapshot_due(kind)
     {
         return Ok(());
     }
@@ -126,7 +126,7 @@ pub(crate) fn before_global_state_write(
     kind: StateWriteKind,
 ) -> Result<(), AppError>
 {
-    if !snapshot_due(kind)
+    if !is_snapshot_due(kind)
     {
         return Ok(());
     }
@@ -361,7 +361,7 @@ pub(crate) fn prune_state_backups(
     return Ok(moved);
 }
 
-fn snapshot_due(kind: StateWriteKind) -> bool
+fn is_snapshot_due(kind: StateWriteKind) -> bool
 {
     // atomic-ordering: allow: the flag only suppresses an advisory automatic snapshot; a stale read costs one skipped snapshot, never data
     if RESTORING.load(Ordering::Relaxed)

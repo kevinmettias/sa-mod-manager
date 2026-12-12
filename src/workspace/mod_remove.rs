@@ -102,7 +102,7 @@ pub(crate) enum LibraryRetention
 
 impl LibraryRetention
 {
-    fn keeps(self) -> bool
+    fn is_keeping(self) -> bool
     {
         return matches!(self, LibraryRetention::Keep);
     }
@@ -129,7 +129,7 @@ pub(crate) fn remove_mod(
     keep_library: LibraryRetention,
 ) -> Result<ModRemoval, AppError>
 {
-    let keep_library = keep_library.keeps();
+    let keep_library = keep_library.is_keeping();
     let mut removal = plan_mod_removal(game_root, mod_id)?;
     let state = state_directory(game_root);
     let profiles_dir = state.join("profiles");

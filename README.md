@@ -25,6 +25,9 @@ cargo run -- game
 cargo run -- init
 cargo run -- profile-new vanilla-plus
 cargo run -- profiles
+cargo run -- profile-diff save-july-2026 vanilla-feel   # membership, enabled state and load-order differences
+cargo run -- profile-diff stress-fixture save-july-2026 --json
+# The same comparison is in the window under Profile settings → Compare profiles.
 cargo run -- scan
 cargo run -- analyze "E:\Mods\GTa Sa\Improved_Streaming.zip"
 cargo run -- analyze "E:\Mods\GTa Sa\Proper_Fixes.7z"
@@ -165,6 +168,15 @@ cargo run -- report provenance                # import identity, release/source 
 cargo run -- asset inspect "F:\...\models\gta3.img" --filter infernus  # read-only IMG directory listing
 cargo run -- sk status                           # read Special K blacklist/whitelist and profiles (read-only)
 cargo run -- sk logs                             # per-game Special K log inventory and crash tail (read-only)
+cargo run -- sk local install save-july-2026     # local Special K d3d9 proxy + tuned config in the environment
+cargo run -- sk local status save-july-2026      # marker, proxy/config entries and Special K payload (read-only)
+cargo run -- sk local remove save-july-2026      # remove the manager-owned wrapper and marker
+
+`sk local` installs Special K as a game-local `d3d9.dll` proxy with a
+GTA-SA-specific `SpecialK.ini` (D3D9 hooks only; D3D11/DDraw, D3D11 texture
+caching and Steam API hooks disabled) instead of using global injection. The
+environment manifest records both files, so verification and launch accept
+them; a rebuild is repaired automatically before the next launch.
 cargo run -- --install <instance-id> game
 cargo run -- --install <instance-id> --variant eflc prepare-run <profile>
 
@@ -643,3 +655,5 @@ and the desktop UI). What remains is tracked in `docs/plans/expanded-scope.md`:
 - Rollback removes files that were new and restores files that had backups.
 - Destination paths are checked to stay under the selected game root.
 - Bootstrap files are not auto-applied.
+
+<!-- folder-organization: coherent: the root holds the cargo manifest, documentation, scripts, and the source tree; the top-level count is the project layout, not one module layer -->

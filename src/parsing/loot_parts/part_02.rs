@@ -5,7 +5,7 @@ fn plugin_key(plugin: &mut LootPluginRule, scope: usize, line: KeyLine<'_>) -> O
     {
         "name" =>
         {
-            if let Some(name) = line.value.and_then(unquote)
+            if let Some(name) = line.value.and_then(unquote_value)
             {
                 plugin.name = name;
             }
@@ -13,7 +13,7 @@ fn plugin_key(plugin: &mut LootPluginRule, scope: usize, line: KeyLine<'_>) -> O
         }
         "group" =>
         {
-            if let Some(group) = line.value.and_then(unquote)
+            if let Some(group) = line.value.and_then(unquote_value)
             {
                 plugin.group = Some(group);
             }
@@ -48,7 +48,7 @@ fn plugin_key(plugin: &mut LootPluginRule, scope: usize, line: KeyLine<'_>) -> O
 
 fn append_plugin_item(plugin: &mut LootPluginRule, field: ListField, item: &str)
 {
-    let Some(value) = unquote(item) else {
+    let Some(value) = unquote_value(item) else {
         return;
     };
     match field
@@ -67,7 +67,7 @@ fn group_key(group: &mut LootGroupRule, scope: usize, line: KeyLine<'_>) -> Opti
     {
         "name" =>
         {
-            if let Some(name) = line.value.and_then(unquote)
+            if let Some(name) = line.value.and_then(unquote_value)
             {
                 group.name = name;
             }
@@ -100,7 +100,7 @@ fn append_group_item(group: &mut LootGroupRule, field: ListField, item: &str)
     {
         return;
     }
-    if let Some(value) = unquote(item)
+    if let Some(value) = unquote_value(item)
     {
         group.after.push(value);
     }
@@ -215,10 +215,10 @@ fn flow_items(value: &str) -> Vec<String>
         let inner = inner.strip_suffix(']').unwrap_or(inner);
         return split_flow(inner)
             .into_iter()
-            .filter_map(unquote)
+            .filter_map(unquote_value)
             .collect();
     }
-    return unquote(value).into_iter().collect();
+    return unquote_value(value).into_iter().collect();
 }
 
 fn split_flow(inner: &str) -> Vec<&str>
@@ -253,7 +253,7 @@ fn split_flow(inner: &str) -> Vec<&str>
 
 /// Strip one layer of matching single or double quotes; single-quoted YAML
 /// escapes an inner quote by doubling it.
-fn unquote(value: &str) -> Option<String>
+fn unquote_value(value: &str) -> Option<String>
 {
     let value = value.trim();
     if value.is_empty()

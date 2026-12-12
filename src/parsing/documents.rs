@@ -85,7 +85,7 @@ enum ControlText
 
 impl ControlText
 {
-    fn keeps(self) -> bool
+    fn is_keeping(self) -> bool
     {
         return matches!(self, ControlText::Keep);
     }
@@ -205,7 +205,7 @@ fn consume_control(
     };
     if is_escaped_literal(next)
     {
-        if keep_text.keeps()
+        if keep_text.is_keeping()
         {
             output.push(next as char);
         }
@@ -216,7 +216,7 @@ fn consume_control(
         let hex = bytes.get(index + 1..index + 1 + HEX_DIGITS);
         if let Some(hex) = hex.and_then(|hex| std::str::from_utf8(hex).ok())
             && let Ok(value) = u8::from_str_radix(hex, HEX_RADIX)
-            && keep_text.keeps()
+            && keep_text.is_keeping()
         {
             output.push(value as char);
         }
@@ -236,7 +236,7 @@ fn consume_control(
     {
         index += 1;
     }
-    if keep_text.keeps()
+    if keep_text.is_keeping()
     {
         push_control_text(word, output);
     }

@@ -14,7 +14,7 @@ pub(crate) fn replace_root_from_sources(
     // still the previous state, not after some files were already replaced.
     for file in &manifest.files
     {
-        if !manifest_path_is_safe(&file.path)
+        if !is_manifest_path_safe(&file.path)
         {
             return Err(AppError::Usage(format!(
                 "unsafe save path in manifest: {}",
@@ -161,7 +161,7 @@ pub(crate) fn manifest_differences(
     return differences;
 }
 
-pub(crate) fn revision_exists(game_root: &Path, set: &str, revision: &str) -> bool
+pub(crate) fn is_revision_present(game_root: &Path, set: &str, revision: &str) -> bool
 {
     return revision_directory(game_root, set, revision)
         .join("revision.json")

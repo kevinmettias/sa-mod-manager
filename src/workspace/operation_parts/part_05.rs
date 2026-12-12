@@ -29,7 +29,7 @@ pub(crate) fn begin_operation_execution(
     }
     operation.state = OperationState::Executing;
     operation.updated_unix = unix_now();
-    let phase_value_2 = phase(
+    let phase_value_2 = phase_name(
         OperationPhaseKind::Execution,
         OperationOutcome::Pending,
         "execution started",
@@ -69,7 +69,7 @@ pub(crate) fn finish_operation_execution(
         OperationState::Executed
     };
     operation.updated_unix = unix_now();
-    let execution_phase = phase(
+    let execution_phase = phase_name(
         OperationPhaseKind::Execution,
         if failed
         {
@@ -135,7 +135,7 @@ pub(crate) fn record_operation_verification(
         OperationState::Failed
     };
     operation.updated_unix = unix_now();
-    let phase_value = phase(
+    let phase_value = phase_name(
         OperationPhaseKind::Verification,
         if verified
         {

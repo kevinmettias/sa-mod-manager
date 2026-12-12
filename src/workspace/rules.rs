@@ -25,7 +25,7 @@ pub(crate) struct CompatRule
     pub(crate) below: Option<String>,
     /// Adapter id this rule is scoped to (`gta-sa`, `gta-iv`, ...). Absent, a
     /// compatibility check treats the rule as part of the SA catalog (see
-    /// `compat_rule_applies`), while a `priority_above` constraint still orders
+    /// `is_compat_rule_applicable`), while a `priority_above` constraint still orders
     /// folders on any game.
     #[serde(default)]
     pub(crate) adapter: Option<String>,
@@ -106,7 +106,7 @@ impl PriorityConstraint
     /// A rule with no adapter scope applies to any detected game; a scoped
     /// rule applies only to that adapter. This lets the bundled SA catalog
     /// stay SA-only while a user catalog can order GTA IV/V or Saints Row.
-    pub(crate) fn applies_to(&self, adapter: GameAdapterId) -> bool
+    pub(crate) fn is_applicable_to(&self, adapter: GameAdapterId) -> bool
     {
         return self
             .adapter
@@ -223,13 +223,13 @@ mod tests
             below: "b".to_string(),
             adapter: Some("gta-iv".to_string()),
         };
-        assert!(scoped.applies_to(GameAdapterId::GtaIv));
-        assert!(!scoped.applies_to(GameAdapterId::GtaSa));
+        assert!(scoped.is_applicable_to(GameAdapterId::GtaIv));
+        assert!(!scoped.is_applicable_to(GameAdapterId::GtaSa));
         let generic = PriorityConstraint {
             adapter: None,
             ..scoped
         };
-        assert!(generic.applies_to(GameAdapterId::SaintsRow2));
+        assert!(generic.is_applicable_to(GameAdapterId::SaintsRow2));
         std::fs::remove_file(&path).fixture("remove catalog");
     }
 }

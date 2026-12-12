@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// Persistent record of a single profile run's launch outcome.
 ///

@@ -134,7 +134,7 @@ pub(crate) enum RuleClear
 
 impl RuleClear
 {
-    fn clears(self) -> bool
+    fn is_clearing(self) -> bool
     {
         return matches!(self, RuleClear::Clear);
     }
@@ -149,7 +149,7 @@ pub(crate) fn update_profile_order_rules(
     additions: &[(String, String)],
 ) -> Result<Vec<ProfileOrderRule>, AppError>
 {
-    let clear = clear.clears();
+    let clear = clear.is_clearing();
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
     if clear
     {
@@ -193,7 +193,7 @@ mod tests
             after: "low".to_string(),
             ..Default::default()
         }];
-        let mods = matchable(&["low", "middle", "high"]);
+        let mods = matchable_mod(&["low", "middle", "high"]);
         let mut constraints = Vec::new();
         let mut reports = Vec::new();
         add_profile_rule_constraints(&rules, &mods, &mut constraints, &mut reports);
@@ -262,7 +262,7 @@ mod tests
             after: "low".to_string(),
             ..Default::default()
         }];
-        let mods = matchable(&["low"]);
+        let mods = matchable_mod(&["low"]);
         let mut constraints = Vec::new();
         let mut reports = Vec::new();
         add_profile_rule_constraints(&rules, &mods, &mut constraints, &mut reports);
@@ -272,7 +272,7 @@ mod tests
         assert_eq!(reports[0].source, "user");
     }
 
-    fn matchable(ids: &[&str]) -> Vec<MatchableMod>
+    fn matchable_mod(ids: &[&str]) -> Vec<MatchableMod>
     {
         return ids
             .iter()

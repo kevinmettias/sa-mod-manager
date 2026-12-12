@@ -11,7 +11,7 @@ fn apply_rollback_actions(
         {
             RollbackAction::Backup(index) => {
                 let entry = &rollback.backups[*index];
-                if skipped.contains(&entry.dest)
+                if skipped.has_identity(&entry.dest)
                 {
                     continue;
                 }
@@ -19,7 +19,7 @@ fn apply_rollback_actions(
             }
             RollbackAction::NewFile(index) => {
                 let entry = &rollback.new_files[*index];
-                if skipped.contains(&entry.dest)
+                if skipped.has_identity(&entry.dest)
                 {
                     continue;
                 }
@@ -135,7 +135,7 @@ enum EmptyParents
 
 impl EmptyParents
 {
-    fn prunes(self) -> bool
+    fn is_pruning(self) -> bool
     {
         return matches!(self, EmptyParents::Prune);
     }
@@ -174,7 +174,7 @@ fn remove_new_file(
         log_debug!("removed: {}", new_file.dest.display());
         // Only for a journal from an earlier version, which cannot say which
         // directories it created; a current journal removes exactly those.
-        if empty_parents.prunes()
+        if empty_parents.is_pruning()
         {
             remove_empty_parent_dirs(game_root, &new_file.dest)?;
         }

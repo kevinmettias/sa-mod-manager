@@ -65,14 +65,14 @@ pub(crate) fn propose_import_operation(
             package_path: package_path.clone(),
             package_identity: preview.package_identity.clone(),
             as_id: as_id.map(str::to_string),
-            include_all_options: include_all_options.includes_all(),
+            include_all_options: include_all_options.has_all_inclusions(),
             game_root: game_root_path,
         }),
         patch: None,
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    let phase_value_18 = phase(
+    let phase_value_18 = phase_name(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!(
@@ -85,7 +85,7 @@ pub(crate) fn propose_import_operation(
         ],
     );
     operation.phases.push(phase_value_18);
-    let phase_value_17 = phase(
+    let phase_value_17 = phase_name(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed importing {}", preview.package_id),
@@ -106,7 +106,7 @@ pub(crate) fn propose_import_operation(
             .collect(),
     );
     operation.phases.push(phase_value_17);
-    let phase_value_16 = phase(
+    let phase_value_16 = phase_name(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "the analyzed plan is the preview; import does not deploy to the game",
@@ -117,7 +117,7 @@ pub(crate) fn propose_import_operation(
             .collect(),
     );
     operation.phases.push(phase_value_16);
-    let phase_value_15 = phase(
+    let phase_value_15 = phase_name(
         OperationPhaseKind::Validation,
         OperationOutcome::Ok,
         format!(
@@ -138,7 +138,7 @@ pub(crate) fn propose_import_operation(
             .collect(),
     );
     operation.phases.push(phase_value_15);
-    let phase_value_14 = phase(
+    let phase_value_14 = phase_name(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization}"),
@@ -331,35 +331,35 @@ pub(crate) fn propose_patch_operation(
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    let phase_value_13 = phase(
+    let phase_value_13 = phase_name(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!("read profile `{profile_name}` and target `{target}`"),
         Vec::new(),
     );
     operation.phases.push(phase_value_13);
-    let phase_value_12 = phase(
+    let phase_value_12 = phase_name(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed {} patch operation(s) for `{target}`", parsed.len()),
         Vec::new(),
     );
     operation.phases.push(phase_value_12);
-    let phase_value_11 = phase(
+    let phase_value_11 = phase_name(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "application preview against the current file",
         preview_evidence,
     );
     operation.phases.push(phase_value_11);
-    let phase_value_10 = phase(
+    let phase_value_10 = phase_name(
         OperationPhaseKind::Validation,
         OperationOutcome::Ok,
         "operations parse with the same engine a run uses",
         vec![format!("profile digest {profile_digest}")],
     );
     operation.phases.push(phase_value_10);
-    let phase_value_9 = phase(
+    let phase_value_9 = phase_name(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization}"),

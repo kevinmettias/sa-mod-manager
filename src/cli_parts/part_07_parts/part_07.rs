@@ -129,7 +129,7 @@ fn handle_launch_active_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     if matches!(mode, DeploymentMode::Environment | DeploymentMode::Vfs)
-        && crate::settings::allow_cloud_saves()
+        && crate::settings::is_cloud_saves_allowed()
     {
         child_arguments.push("--allow-cloud".to_string());
     }

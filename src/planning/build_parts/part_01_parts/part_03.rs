@@ -39,8 +39,8 @@ fn runtime_files_left_by_refinement(
         for entry in context.report.entries.iter().filter(|entry| !entry.is_dir)
         {
             let path = normalize_path(&entry.path);
-            if !path_is_under_folder(&path, &dropped_source)
-                || path_is_under_folder(&path, kept)
+            if !is_path_under_folder(&path, &dropped_source)
+                || is_path_under_folder(&path, kept)
             {
                 continue;
             }
@@ -63,7 +63,7 @@ fn runtime_files_left_by_refinement(
     return rescued;
 }
 
-fn same_source_root(left: &str, right: &str) -> bool
+fn is_same_source_root(left: &str, right: &str) -> bool
 {
     let left = normalize_path(left).trim_end_matches('/').to_ascii_lowercase();
     let right = normalize_path(right).trim_end_matches('/').to_ascii_lowercase();
@@ -72,7 +72,7 @@ fn same_source_root(left: &str, right: &str) -> bool
 
 /// True when `parent` names a folder that contains `child` and is not equal to
 /// it. The package root (".") contains every other source.
-fn source_strictly_contains(parent: &str, child: &str) -> bool
+fn is_strictly_contained_by_source(parent: &str, child: &str) -> bool
 {
     let parent = normalize_path(parent).trim_end_matches('/').to_ascii_lowercase();
     let child = normalize_path(child).trim_end_matches('/').to_ascii_lowercase();
@@ -87,7 +87,7 @@ fn source_strictly_contains(parent: &str, child: &str) -> bool
     return child.starts_with(&format!("{parent}/"));
 }
 
-fn same_target_root(left: &Path, right: &Path) -> bool
+fn is_same_target_root(left: &Path, right: &Path) -> bool
 {
     let left = normalize_path(&left.display().to_string()).to_ascii_lowercase();
     let right = normalize_path(&right.display().to_string()).to_ascii_lowercase();
@@ -322,7 +322,7 @@ fn push_split_operations(
             continue;
         }
         let optional = is_optional_source(&file, option_groups);
-        if optional && !option_selected(&context.options.includes, &file, option_groups)
+        if optional && !is_option_selected(&context.options.includes, &file, option_groups)
         {
             context
                 .warnings
@@ -385,7 +385,7 @@ fn selected_option_sources(source: &str, context: &PlanBuildContext<'_>) -> Vec<
         .includes
         .iter()
         .map(|include| normalize_path(include))
-        .filter(|include| path_is_under_folder(include, source))
+        .filter(|include| is_path_under_folder(include, source))
         .filter(|include| is_optional_source(include, &context.report.option_groups))
         .collect();
 }
@@ -417,7 +417,7 @@ fn target_kind(candidate: &InstallCandidate) -> TargetKind
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if candidate.component_paths.contains(&Component::ModLoader)
         || candidate.target_strategy == "game root"
-        || candidate_is_bootstrap_payload(candidate)
+        || is_bootstrap_payload_candidate(candidate)
     {
         TargetKind::Bootstrap
     }

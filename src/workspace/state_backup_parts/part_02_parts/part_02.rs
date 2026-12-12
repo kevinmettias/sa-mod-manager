@@ -1,4 +1,4 @@
-fn blocked_file(path: &Path, state: &Path) -> bool
+fn is_blocked_file(path: &Path, state: &Path) -> bool
 {
     let Ok(relative) = path.strip_prefix(state) else {
         return true;
