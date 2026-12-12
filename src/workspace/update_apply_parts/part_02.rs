@@ -278,7 +278,11 @@ fn redeploy_active_environment(
     match verify_environment(game_root, &active)
     {
         Ok(verify) if verify.ok => {}
-        Ok(verify) => note_unverified_environment(notes, &verify),
+        Ok(verify) =>
+        {
+            note_unverified_environment(notes, &verify);
+            return None;
+        }
         Err(err) =>
         {
             notes.push(format!("environment not rebuilt: verification failed: {err}"));
