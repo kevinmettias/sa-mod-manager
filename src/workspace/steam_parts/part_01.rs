@@ -280,13 +280,13 @@ pub(crate) fn render_steam_libraries(inventory: &[SteamLibraryInventory]) -> Str
         for install in &library.installs
         {
             let state = if install.registered
-            {
+                        {
                 "registered"
-            }
+                        }
             else
-            {
+                        {
                 "not registered"
-            };
+                        };
             rows.push(format!(
                 "    {} [{}] {} ({state})",
                 install.display_name, install.adapter, install.root

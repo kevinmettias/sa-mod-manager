@@ -97,7 +97,7 @@ pub(crate) fn run_runtime_hook(config: RuntimeHookConfig) -> Result<(), AppError
         }
     }
     let heartbeat = config.heartbeat_secs.max(1);
-    loop
+    return loop
     {
         write_hook_manifest(&config)?;
         let handled = process_hook_requests(&config)?;
@@ -107,10 +107,10 @@ pub(crate) fn run_runtime_hook(config: RuntimeHookConfig) -> Result<(), AppError
             {
                 log_warn!("runtime hook one-shot poll found no pending request");
             }
-            return Ok(());
+            break Ok(());
         }
         std::thread::sleep(std::time::Duration::from_secs(heartbeat));
-    }
+    };
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

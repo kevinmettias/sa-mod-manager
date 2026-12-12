@@ -5,7 +5,7 @@
         let root = fixture();
         let live = root.join("live");
         fs::create_dir_all(&live).expect("live");
-            let sample_save_bytes_value_9 = 
+            let sample_save_bytes_value_9 =
             super::super::save_inspect::sample_save_bytes(SAMPLE_MONEY, SAMPLE_MISSIONS);
         fs::write(
             live.join("GTASAsf2.b"),sample_save_bytes_value_9,

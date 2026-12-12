@@ -109,7 +109,8 @@ pub(crate) fn ensure_no_reparse_points(root: &Path) -> Result<(), AppError>
     )));
 }
 
-pub(crate) fn ensure_destination_allowed(game_root: &Path, dest: &Path) -> Result<(), AppError>{
+pub(crate) fn ensure_destination_allowed(game_root: &Path, dest: &Path) -> Result<(), AppError>
+{
     let game_root = game_root.canonicalize()?;
     let parent = dest
         .parent()

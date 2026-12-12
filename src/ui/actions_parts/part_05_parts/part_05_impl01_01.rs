@@ -23,7 +23,7 @@ impl SanAndreasModUi
             "{profile}: load order solved ({moved} moved, {applied} constraint(s) applied)"
         );
         self.refresh();
-    
+
     }
 }
 

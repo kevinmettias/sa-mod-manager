@@ -96,7 +96,7 @@ impl SanAndreasModUi
             self.record_error(err);
         }
         self.refresh_environment();
-    
+
     }
 }
 

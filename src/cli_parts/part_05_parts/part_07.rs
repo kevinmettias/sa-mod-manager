@@ -156,7 +156,7 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
     let game_root = game_root.unwrap_or_else(default_game_root_path);
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     let policy = resolve_save_policy(&game_root, &profile, &overrides);
-    match subcommand.as_str()
+    return match subcommand.as_str()
     {
         "discover" => return print_saves_discovery(&policy),
         "snapshot" => {
@@ -194,7 +194,7 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
                 "unknown saves subcommand `{other}`; expected discover, snapshot, history, record, restore, prune, or policy"
             )));
         }
-    }
+    };
 }
 
 /// Resolve the live save roots for a profile or an explicit root. Save sets are
@@ -318,8 +318,8 @@ fn save_set_providers(options: SaveSetCommandOptions) -> Result<(), AppError>
                     provider.notes
                 );
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set list` invocation.
@@ -353,8 +353,8 @@ fn save_set_list(options: SaveSetCommandOptions) -> Result<(), AppError>
                         .unwrap_or_default()
                 );
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set create` invocation.
@@ -413,6 +413,6 @@ fn save_set_create(options: SaveSetCommandOptions) -> Result<(), AppError>
                 "created save set {} ({} revision(s))",
                 created.name, created.revisions
             );
-            Ok(())
-        
+            return Ok(());
+
 }

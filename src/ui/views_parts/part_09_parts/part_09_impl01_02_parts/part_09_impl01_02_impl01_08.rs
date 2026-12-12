@@ -81,7 +81,7 @@ impl SanAndreasModUi
         ui.separator();
         ui.heading("Game Infrastructure");
         infrastructure_grid(ui, &self.state.infrastructure);
-    
+
     }
 }
 

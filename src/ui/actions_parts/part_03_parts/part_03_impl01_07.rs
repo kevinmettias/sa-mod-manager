@@ -10,7 +10,7 @@ impl SanAndreasModUi
             self.active_run = None;
             self.refresh_pending_runs();
             self.status = "game exited; cleaned temporary files".to_string();
-        
+
     }
 }
 

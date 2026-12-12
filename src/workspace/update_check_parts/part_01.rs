@@ -405,7 +405,8 @@ let Some(url) = source
                         url,
                         source.version_pattern.as_deref(),
                         &page,
-                    ) {
+                    )
+                    {
                         log_warn!("could not cache page source for {}: {err}", config.id);
                     }
                     log_debug!(
@@ -414,8 +415,8 @@ let Some(url) = source
                         page.version,
                         page.evidence
                     );
-                    
-                    
+
+
     return SourceLookup::Resolved(ProviderResolution {
         latest: page.version,
         page_url: Some(url.to_string()),

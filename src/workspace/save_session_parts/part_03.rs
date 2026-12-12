@@ -267,9 +267,9 @@ pub(crate) fn begin_save_session(
         &revision_id,
         request.roots,
     );
-    match materialized
+    return match materialized
     {
-                        Ok(files) => return finish_materialization(SessionMaterializedHandoff {
+        Ok(files) => finish_materialization(SessionMaterializedHandoff {
                     game_root,
                     session,
                     lock,
@@ -277,7 +277,7 @@ pub(crate) fn begin_save_session(
                     files,
                 }),
 
-                        Err(err) => return record_materialize_failure(SessionFailureHandoff {
+        Err(err) => record_materialize_failure(SessionFailureHandoff {
                     game_root,
                     session_id: &session_id,
                     session,
@@ -286,7 +286,7 @@ pub(crate) fn begin_save_session(
                     error: err,
                 }),
 
-    }
+    };
 }
 
 /// Keep the locks and leave the session recoverable when pre-session live
@@ -403,7 +403,7 @@ fn record_restore_failure(
                 "saves were captured as revision {} but the pre-session live set could not be restored; session {session_id} was left for recovery: {err}",
                 captured.id
             )));
-        
+
 }
 
 /// Record a recovered revision on the session being finished.
@@ -423,7 +423,7 @@ fn record_recovery_capture(
                 .notes
                 .push(format!("recovery captured revision {}", captured.id));
             write_session(game_root, session)?;
-        
+
     return Ok(());
 }
 
@@ -442,7 +442,7 @@ fn record_recovery_capture_failure(
             report
                 .notes
                 .push(format!("not restored; capture failed: {err}"));
-        
+
     return Ok(());
 }
 

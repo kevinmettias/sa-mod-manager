@@ -46,8 +46,8 @@ fn save_set_link(options: SaveSetCommandOptions) -> Result<(), AppError>
                 artifact.sha256,
                 positional[1]
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set unlink` invocation.
@@ -97,8 +97,8 @@ fn save_set_unlink(options: SaveSetCommandOptions) -> Result<(), AppError>
                 artifact_path.display(),
                 positional[1]
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set diff` invocation.
@@ -191,8 +191,8 @@ fn save_set_diff(options: SaveSetCommandOptions) -> Result<(), AppError>
                     );
                 }
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set import` invocation.
@@ -251,8 +251,8 @@ fn save_set_import(options: SaveSetCommandOptions) -> Result<(), AppError>
                     format!(" [{}]", imported.tags.join(", "))
                 }
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set gc` invocation.
@@ -283,8 +283,8 @@ fn save_set_gc(options: SaveSetCommandOptions) -> Result<(), AppError>
                 report.orphan_revisions,
                 if report.dry_run { " (dry run)" } else { "" }
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set label` invocation.
@@ -334,8 +334,8 @@ fn save_set_label(options: SaveSetCommandOptions) -> Result<(), AppError>
                     format!(" [{}]", updated.tags.join(", "))
                 }
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set capture` invocation.
@@ -372,8 +372,8 @@ fn save_set_capture(options: SaveSetCommandOptions) -> Result<(), AppError>
                 "captured {} ({} file(s))",
                 captured.id, captured.file_count
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set branch` invocation.
@@ -404,8 +404,8 @@ fn save_set_branch(options: SaveSetCommandOptions) -> Result<(), AppError>
                 return Ok(());
             }
             println!("branched into save set {}", branched.name);
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `saves set bind` invocation.
@@ -435,6 +435,6 @@ fn save_set_bind(options: SaveSetCommandOptions) -> Result<(), AppError>
                 "{} now uses save set {}",
                 positional[0], positional[1]
             );
-            Ok(())
-        
+            return Ok(());
+
 }

@@ -13,7 +13,7 @@ impl SanAndreasModUi
         }
         self.rescan_content();
         self.refresh_update_status();
-    
+
     }
 }
 

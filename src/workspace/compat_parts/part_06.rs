@@ -371,7 +371,8 @@ fn library_contains_file(game_root: &Path, mod_id: &str, file: &str) -> bool
         .unwrap_or(false);
 }
 
-fn profile_ignores_file(game_root: &Path, profile_name: &str, file: &str) -> bool {
+fn profile_ignores_file(game_root: &Path, profile_name: &str, file: &str) -> bool
+{
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));

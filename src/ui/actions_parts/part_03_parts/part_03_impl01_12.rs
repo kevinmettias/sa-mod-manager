@@ -11,7 +11,7 @@ impl SanAndreasModUi
         self.inputs.variant = variant_id.to_string();
         self.selected_profile = name;
         self.refresh();
-    
+
     }
 }
 

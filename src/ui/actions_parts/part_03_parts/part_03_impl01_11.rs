@@ -11,7 +11,7 @@ impl SanAndreasModUi
             .unwrap_or_else(|| key.to_string());
         self.status = format!("{profile}: kept `{scope}` in {target}");
         self.refresh();
-    
+
     }
 }
 

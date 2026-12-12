@@ -25,7 +25,7 @@ impl SanAndreasModUi
         }
         self.last_error = None;
         self.summaries.reconstruction = Some(text);
-    
+
     }
 }
 

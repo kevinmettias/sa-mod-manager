@@ -9,7 +9,7 @@ impl SanAndreasModUi
         self.status = format!("recovered interrupted install {txid}");
         self.refresh();
         self.refresh_doctor();
-    
+
     }
 }
 

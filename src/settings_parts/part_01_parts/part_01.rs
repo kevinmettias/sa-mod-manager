@@ -342,7 +342,8 @@ pub(crate) fn extra_infrastructure_checks() -> &'static [(String, String)]
 
 /// The configured default save policy. Profiles and CLI flags override fields;
 /// this is the fallback layer.
-pub(crate) fn configured_save_policy() -> SavePolicy{
+pub(crate) fn configured_save_policy() -> SavePolicy
+{
     let settings = settings();
     return SavePolicy {
         mode: settings.save.backup_mode,

@@ -8,7 +8,7 @@ impl SanAndreasModUi
         self.last_error = None;
         self.status = format!("{profile}: no longer ignore {pattern}");
         self.refresh();
-    
+
     }
 }
 

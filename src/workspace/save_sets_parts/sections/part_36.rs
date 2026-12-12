@@ -5,7 +5,7 @@
         let root = fixture();
         let live = root.join("live");
         fs::create_dir_all(&live).expect("live");
-            let sample_save_bytes_value_8 = 
+            let sample_save_bytes_value_8 =
             super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS);
         fs::write(
             live.join("GTASAsf2.b"),sample_save_bytes_value_8,
@@ -19,7 +19,7 @@
         let first = read_save_set_index(&root, "main").expect("index").revisions[0]
             .id
             .clone();
-            let sample_save_bytes_value_7 = 
+            let sample_save_bytes_value_7 =
             super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS);
         fs::write(
             live.join("GTASAsf2.b"),sample_save_bytes_value_7,

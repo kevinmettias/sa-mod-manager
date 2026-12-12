@@ -169,7 +169,11 @@ fn split_at_key(content: &str, colon: usize) -> Option<(&str, Option<&str>)>
         return None;
     }
     let value = content[colon + 1..].trim();
-    return Some((key, if value.is_empty() { None } else { Some(value) }));
+    if value.is_empty()
+    {
+        return Some((key, None));
+    }
+    return Some((key, Some(value)));
 }
 
 /// Drop a YAML comment: `#` at the start of a value or after whitespace,

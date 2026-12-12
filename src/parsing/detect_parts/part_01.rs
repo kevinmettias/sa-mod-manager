@@ -422,7 +422,8 @@ fn detect_archive_file_candidate(detection: &CandidateDetection) -> Option<Insta
     ));
 }
 
-fn detect_plugin_config_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>{
+fn detect_plugin_config_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
     let path = detection.path;
     let lower = detection.lower;
     let size = detection.size;

@@ -339,7 +339,7 @@ mod tests
 
     fn utf16le_bom(text: &str) -> Vec<u8>
     {
-        encode_text(text, TextEncoding::Utf16LeBom)
+        return encode_text(text, TextEncoding::Utf16LeBom);
     }
 
     #[test]

@@ -128,7 +128,8 @@ pub(crate) fn remove_mod(
         game_root,
         "profiles",
         &profile_paths,
-    )? {
+    )?
+    {
         removal.trash_batches.push(batch);
     }
     for profile_name in removal.profiles.clone()

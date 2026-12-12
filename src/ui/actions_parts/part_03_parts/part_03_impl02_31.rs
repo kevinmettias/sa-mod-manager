@@ -9,7 +9,7 @@ impl SanAndreasModUi
         self.status = format!("collect: {}", report.summary());
         self.refresh();
         self.refresh_trash();
-    
+
     }
 }
 

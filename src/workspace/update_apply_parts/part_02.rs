@@ -248,14 +248,14 @@ fn redeploy_active_environment(
             return None;
         }
     }
-    match rebuild_environment(game_root, &active)
+    return match rebuild_environment(game_root, &active)
     {
-        Ok(report) => return Some(report.environment_root),
+        Ok(report) => Some(report.environment_root),
         Err(err) => {
             notes.push(format!("environment not rebuilt: {err}"));
-            return None;
+            None
         }
-    }
+    };
 }
 
 /// Fetch the exact artifact the plan reviewed. The update cache is deliberately

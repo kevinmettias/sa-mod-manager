@@ -27,7 +27,7 @@ impl SanAndreasModUi
         {
             Some("the environment does not match its manifest; rebuild it".to_string())
         };
-    
+
     }
 }
 

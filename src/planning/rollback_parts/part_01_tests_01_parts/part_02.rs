@@ -274,7 +274,14 @@
                     write_file(&backup, "vanilla");
                     write_file(
                         &existing,
-                        if copy_existing { "modded" } else { "vanilla" },
+                        if copy_existing
+                        {
+                            "modded"
+                        }
+                        else
+                        {
+                            "vanilla"
+                        },
                     );
                     if copy_created
                     {

@@ -25,7 +25,7 @@ impl SanAndreasModUi
         };
         self.refresh_update_status();
         self.refresh_update_badges();
-    
+
     }
 }
 

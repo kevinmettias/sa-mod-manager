@@ -42,8 +42,8 @@ fn save_session_list(options: SaveSessionCommandOptions) -> Result<(), AppError>
                         .unwrap_or_default()
                 );
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -267,8 +267,8 @@ fn backup_create(options: BackupCommandRequest<'_>) -> Result<(), AppError>
                 "backup {}: {} file(s), {} byte(s), {}",
                 entry.id, entry.files, entry.bytes, entry.reason
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `backup list` invocation.
@@ -309,8 +309,8 @@ fn backup_list(options: BackupCommandRequest<'_>) -> Result<(), AppError>
                     println!("  error: {error}");
                 }
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `backup verify` invocation.
@@ -340,8 +340,8 @@ fn backup_verify(options: BackupCommandRequest<'_>) -> Result<(), AppError>
             {
                 println!("  corrupt: {path}");
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `backup restore` invocation.
@@ -372,8 +372,8 @@ fn backup_restore(options: BackupCommandRequest<'_>) -> Result<(), AppError>
                 if report.removed == 1 { " file" } else { " files" },
                 report.pre_restore
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `backup prune` invocation.
@@ -408,6 +408,6 @@ fn backup_prune(options: BackupCommandRequest<'_>) -> Result<(), AppError>
                 return Ok(());
             }
             println!("pruned {moved} state backup(s), keeping {keep}");
-            Ok(())
-        
+            return Ok(());
+
 }

@@ -9,7 +9,7 @@ impl SanAndreasModUi
         self.status = format!("restored {restored} item(s) from trash");
         self.refresh();
         self.refresh_trash();
-    
+
     }
 }
 

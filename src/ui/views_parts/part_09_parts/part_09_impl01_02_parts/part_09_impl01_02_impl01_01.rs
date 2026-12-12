@@ -11,6 +11,6 @@ impl SanAndreasModUi
         self.run_panel_patches(ui);
         self.run_panel_preset_remix(ui);
         self.run_panel_cleanup_controls(ui);
-        }
+    }
 }
 

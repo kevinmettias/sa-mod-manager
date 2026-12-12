@@ -16,7 +16,7 @@ impl SanAndreasModUi
         );
         self.selected_profile = result.profile.clone();
         self.refresh();
-    
+
     }
 }
 

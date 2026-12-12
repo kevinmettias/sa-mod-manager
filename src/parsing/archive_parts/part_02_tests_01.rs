@@ -344,7 +344,7 @@
         let entries: Vec<(String, String)> = (0..PARALLEL_ZIP_TEST_FILE_COUNT)
             .map(|idx| {
                 let name = if idx % PARALLEL_ZIP_TEST_DIRECTORY_MODULUS == 0 {
-                   
+
                     format!("data/file-{idx:02}.txt")
                 } else {
                     format!("cleo/nested/file-{idx:02}.txt")

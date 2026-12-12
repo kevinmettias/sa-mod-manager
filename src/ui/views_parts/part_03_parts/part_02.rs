@@ -143,9 +143,12 @@ impl SanAndreasModUi
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 egui::TextEdit::singleline(&mut self.inputs.launch_args).hint_text(
-                    if saved_args.is_empty() {
+                    if saved_args.is_empty()
+                    {
                         "-nointro -windowed".to_string()
-                    } else {
+                    }
+                    else
+                    {
                         format!("saved: {saved_args}")
                     },
                 ),
@@ -163,9 +166,12 @@ impl SanAndreasModUi
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 egui::TextEdit::singleline(&mut self.inputs.launch_executable).hint_text(
-                    if saved_launcher.is_empty() {
+                    if saved_launcher.is_empty()
+                    {
                         "PlayGTAIV.exe (blank = variant default)".to_string()
-                    } else {
+                    }
+                    else
+                    {
                         format!("saved: {saved_launcher}")
                     },
                 ),
@@ -183,9 +189,12 @@ impl SanAndreasModUi
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 egui::TextEdit::singleline(&mut self.inputs.profiles.variant).hint_text(
-                    if saved_variant.is_empty() {
+                    if saved_variant.is_empty()
+                    {
                         "eflc (blank = install default)".to_string()
-                    } else {
+                    }
+                    else
+                    {
                         format!("saved: {saved_variant}")
                     },
                 ),

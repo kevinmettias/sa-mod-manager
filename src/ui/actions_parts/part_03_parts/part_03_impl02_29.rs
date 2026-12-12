@@ -21,7 +21,7 @@ impl SanAndreasModUi
             text.push_str(&format!("\nmissing {path}"));
         }
         self.summaries.baseline = Some(text);
-    
+
     }
 }
 

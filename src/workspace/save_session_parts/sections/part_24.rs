@@ -3,7 +3,7 @@
     fn session_diff_reports_semantic_progress()
     {
         let SessionFixture { root, live } = fixture();
-            let sample_save_bytes_value_6 = 
+            let sample_save_bytes_value_6 =
             super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS);
         fs::write(
             live.join("GTASAsf1.b"),sample_save_bytes_value_6,
@@ -26,7 +26,7 @@
             allow_cloud: true,
         })
         .expect("begin");
-            let sample_save_bytes_value_5 = 
+            let sample_save_bytes_value_5 =
             super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS);
         fs::write(
             live.join("GTASAsf1.b"),sample_save_bytes_value_5,

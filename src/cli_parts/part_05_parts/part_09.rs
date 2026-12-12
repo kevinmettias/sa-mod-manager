@@ -317,8 +317,8 @@ fn save_session_begin(options: SaveSessionCommandOptions) -> Result<(), AppError
             {
                 println!("note: {note}");
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `save_session end` invocation.
@@ -386,8 +386,8 @@ fn save_session_end(options: SaveSessionCommandOptions) -> Result<(), AppError>
             {
                 println!("left the save set materialized");
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `save_session recover` invocation.
@@ -424,6 +424,6 @@ fn save_session_recover(options: SaveSessionCommandOptions) -> Result<(), AppErr
                     }
                 );
             }
-            Ok(())
-        
+            return Ok(());
+
 }

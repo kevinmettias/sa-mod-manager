@@ -6,7 +6,8 @@ fn loose_name_match(
     folder: &str,
     known_folders: &BTreeMap<String, (String, String)>,
     known_ids: &BTreeMap<String, String>,
-) -> Option<String> {
+) -> Option<String>
+{
     let normalized = safe_name(folder);
     let by_folder: BTreeSet<&String> = known_folders
         .iter()

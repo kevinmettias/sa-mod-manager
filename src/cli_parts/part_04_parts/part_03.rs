@@ -415,7 +415,7 @@ fn handle_baseline_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         }
     }
-    match subcommand.as_str()
+    return match subcommand.as_str()
     {
         "create" => {
             let (path, count) = create_baseline(&game_root)?;
@@ -427,5 +427,5 @@ fn handle_baseline_command(arguments: Vec<String>) -> Result<(), AppError>
         other => Err(usage_error(&format!(
             "unknown baseline subcommand `{other}`; expected create or diff"
         ))),
-    }
+    };
 }

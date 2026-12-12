@@ -13,7 +13,7 @@ impl SanAndreasModUi
         }
         self.state_backups = backups;
         self.state_backups_checked = true;
-    
+
     }
 }
 

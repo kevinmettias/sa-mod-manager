@@ -298,9 +298,9 @@ fn steam_process_running() -> bool
             .contains("\"steam.exe\"");
     }
     #[cfg(not(windows))]
-    {
+    return {
         return false;
-    }
+    };
 }
 
 /// A quoted VDF string with the value span recorded.

@@ -265,8 +265,8 @@ fn vfs_status(options: VfsCommandOptions) -> Result<(), AppError>
             println!(
                 "the provider is optional; native and copy-on-write deployments remain available"
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `vfs launch` invocation.
@@ -336,8 +336,8 @@ fn vfs_launch(options: VfsCommandOptions) -> Result<(), AppError>
             {
                 println!("note: {note}");
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `vfs probe` invocation.
@@ -379,8 +379,8 @@ fn vfs_probe(options: VfsCommandOptions) -> Result<(), AppError>
                         .unwrap_or_else(|| "the virtual file was not visible".to_string()),
                 ));
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `vfs plan` invocation.
@@ -424,6 +424,6 @@ fn vfs_plan(options: VfsCommandOptions) -> Result<(), AppError>
             println!(
                 "this is the overlay plan only; no provider mounted or launched anything"
             );
-            Ok(())
-        
+            return Ok(());
+
 }

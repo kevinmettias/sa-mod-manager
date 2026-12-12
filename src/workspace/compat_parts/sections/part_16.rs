@@ -14,7 +14,8 @@
             ("files", "commandline.txt", b"-novsync".as_slice()),
             ("script", "My.net.dll", b"dll".as_slice()),
             ("upd", "update.rpf", b"rpf".as_slice()),
-        ] {
+        ]
+        {
             fs::create_dir_all(source_root.join(dir)).expect("create fixture");
             fs::write(source_root.join(dir).join(name), bytes).expect("write fixture");
         }

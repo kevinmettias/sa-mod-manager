@@ -10,7 +10,7 @@ impl SanAndreasModUi
         self.last_error = None;
         self.status = format!("{profile}: winner {pattern} = {winner}");
         self.refresh();
-    
+
     }
 }
 

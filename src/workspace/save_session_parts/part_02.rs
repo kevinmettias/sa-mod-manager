@@ -116,22 +116,22 @@ fn acquire_lock_file(acquire: LockAcquire<'_>, attempt: usize) -> Result<bool, A
         path,
         &lock_text_value,
     );
-    match created
+    return match created
     {
-        Ok(true) => return Ok(true),
+        Ok(true) => Ok(true),
         Ok(false) =>
         {
             let _cleared = clear_stale_root_lock(path, game_root, root_path, attempt)?;
-            return Ok(false);
+            Ok(false)
         }
         Err(err) =>
         {
-            return Err(AppError::Tool(format!(
+            Err(AppError::Tool(format!(
                 "could not lock save root `{}`: {err}",
                 root_path.display()
-            )));
+            )))
         }
-    }
+    };
 }
 
 impl SaveRootLocks

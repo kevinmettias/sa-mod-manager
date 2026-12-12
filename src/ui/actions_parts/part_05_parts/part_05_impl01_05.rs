@@ -15,7 +15,7 @@ impl SanAndreasModUi
         {
             self.record_error(err);
         }
-    
+
     }
 }
 

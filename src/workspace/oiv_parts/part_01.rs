@@ -382,10 +382,10 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
 {
     let source_root = mod_source_root(request.game_root, request.mod_id)?;
     let source_dir = match request.source_subdir
-    {
+                     {
         Some(subdir) => source_root.join(path_from_package_root(subdir)?),
         None => source_root,
-    };
+                     };
     if !source_dir.is_dir()
     {
         return Err(AppError::Usage(format!(
@@ -394,12 +394,12 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
         )));
     }
     let output = match request.output
-    {
+                 {
         Some(path) => path.to_path_buf(),
         None => state_directory(request.game_root)
             .join("oiv")
             .join(format!("{}-{}", safe_name(request.mod_id), unix_now())),
-    };
+                 };
     return build_oiv_package(OivBuildRequest {
         source_dir: &source_dir,
         archive: request.archive,

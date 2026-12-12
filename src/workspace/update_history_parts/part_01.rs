@@ -194,15 +194,15 @@ fn next_key(
         .and_then(|hash| hash.strip_prefix("sha256:"))
         .and_then(|hash| hash.get(..SHORT_HASH_CHARS))
         .unwrap_or("nohash");
-    loop
+    return loop
     {
         let sequence = NEXT_VERSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let key = format!("{version}-{hash}-{}-{sequence}", unix_now());
         if !versions.join(&key).exists()
         {
-            return key;
+            break key;
         }
-    }
+    };
 }
 
 /// Snapshot the current library source and its config as a rollback point.

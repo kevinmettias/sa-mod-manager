@@ -48,7 +48,7 @@ impl SanAndreasModUi
         }
         self.last_error = None;
         self.summaries.run_plan = Some(text);
-    
+
     }
 }
 

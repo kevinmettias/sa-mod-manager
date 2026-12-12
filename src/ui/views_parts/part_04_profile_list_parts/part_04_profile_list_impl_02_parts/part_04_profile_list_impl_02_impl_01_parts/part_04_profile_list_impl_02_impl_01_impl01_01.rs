@@ -134,11 +134,26 @@ impl SanAndreasModUi
             entries_len,
         },
     );
-                        if let Some(value) = outcome.collapse { sep_collapse = Some(value); }
-                        if let Some(value) = outcome.start_edit { sep_start_edit = Some(value); }
-                        if let Some(value) = outcome.rename { sep_rename = Some(value); }
-                        if let Some(value) = outcome.remove { sep_remove = Some(value); }
-                        if let Some(value) = outcome.movement { sep_move = Some(value); }
+                        if let Some(value) = outcome.collapse
+                        {
+                            sep_collapse = Some(value);
+                        }
+                        if let Some(value) = outcome.start_edit
+                        {
+                            sep_start_edit = Some(value);
+                        }
+                        if let Some(value) = outcome.rename
+                        {
+                            sep_rename = Some(value);
+                        }
+                        if let Some(value) = outcome.remove
+                        {
+                            sep_remove = Some(value);
+                        }
+                        if let Some(value) = outcome.movement
+                        {
+                            sep_move = Some(value);
+                        }
                     }
                     // Skip rows hidden by the active filter, but keep `idx` tied to
                     // the full list so priority ranks stay truthful.
@@ -454,11 +469,26 @@ impl SanAndreasModUi
             entries_len,
         },
     );
-                    if let Some(value) = outcome.collapse { sep_collapse = Some(value); }
-                        if let Some(value) = outcome.start_edit { sep_start_edit = Some(value); }
-                        if let Some(value) = outcome.rename { sep_rename = Some(value); }
-                        if let Some(value) = outcome.remove { sep_remove = Some(value); }
-                        if let Some(value) = outcome.movement { sep_move = Some(value); }
+                    if let Some(value) = outcome.collapse
+                    {
+                        sep_collapse = Some(value);
+                    }
+                        if let Some(value) = outcome.start_edit
+                        {
+                            sep_start_edit = Some(value);
+                        }
+                        if let Some(value) = outcome.rename
+                        {
+                            sep_rename = Some(value);
+                        }
+                        if let Some(value) = outcome.remove
+                        {
+                            sep_remove = Some(value);
+                        }
+                        if let Some(value) = outcome.movement
+                        {
+                            sep_move = Some(value);
+                        }
                 }
                 if let (Some(from), Some(to)) = (drag_from, drop_to)
                 {

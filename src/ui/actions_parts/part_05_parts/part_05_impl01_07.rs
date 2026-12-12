@@ -15,7 +15,7 @@ impl SanAndreasModUi
         {
             self.save_panel.detail = Some(index);
         }
-    
+
     }
 }
 

@@ -287,22 +287,22 @@ fn run_steam_intercept(
             .value
             .is_some();
         let proposed = if install
-        {
+                       {
             compose_steam_launch_option(
                 request.shim,
                 request.manager,
                 Path::new(&app.game_root),
                 &app.display_name,
             )
-        }
+                       }
         else
-        {
+                       {
             record
                 .apps
                 .get(&app.app_id)
                 .map(|entry| entry.previous.clone())
                 .unwrap_or_default()
-        };
+                       };
         targets.push(SteamInterceptTarget {
             app_id: app.app_id.clone(),
             game_root: app.game_root.clone(),

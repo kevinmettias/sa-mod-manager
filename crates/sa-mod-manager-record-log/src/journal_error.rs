@@ -25,4 +25,6 @@ impl std::fmt::Display for JournalError
     }
 }
 
-impl std::error::Error for JournalError {}
+impl std::error::Error for JournalError
+{
+}

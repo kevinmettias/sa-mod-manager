@@ -238,8 +238,8 @@ fn operation_list(options: OperationCommandOptions) -> Result<(), AppError>
                     );
                 }
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `operation propose-patch` invocation.
@@ -309,8 +309,8 @@ fn operation_propose_patch(options: OperationCommandOptions) -> Result<(), AppEr
                 "authorize with: operation authorize {} --digest <authorization digest>",
                 operation.id
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `operation apply-patch` invocation.
@@ -356,8 +356,8 @@ VerificationRecord {
                 return Ok(());
             }
             println!("applied {applied} patch operation(s) via {operation_id}");
-            Ok(())
-        }
+            return Ok(());
+}
 
 fn operation_apply_patch(options: OperationCommandOptions) -> Result<(), AppError>
 {
@@ -373,7 +373,7 @@ fn operation_apply_patch(options: OperationCommandOptions) -> Result<(), AppErro
             require_authorized_patch(&game_root, operation_id)?;
             begin_operation_execution(&game_root, operation_id)?;
             let result = apply_patch_operation(&game_root, operation_id);
-            match result
+            return match result
             {
                 Ok(applied) => report_patch_applied(
                     &game_root,
@@ -404,8 +404,8 @@ fn operation_apply_patch(options: OperationCommandOptions) -> Result<(), AppErro
         );
                     Err(err)
                 }
-            }
-        
+            };
+
 }
 
 /// One `operation propose-deploy` invocation.
@@ -446,6 +446,6 @@ fn operation_propose_deploy(options: OperationCommandOptions) -> Result<(), AppE
                 "authorize with: operation authorize {} --digest <authorization digest>",
                 operation.id
             );
-            Ok(())
-        
+            return Ok(());
+
 }

@@ -372,7 +372,8 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
             include_all_options: false,
             refresh_roots: false,
             as_id: Some(&item.mod_id),
-        }) {
+        })
+        {
             Ok(()) => record_applied_import(AppliedImport {
                 game_root,
                 batch: &mut batch,

@@ -48,8 +48,8 @@ fn operation_propose_import(options: OperationCommandOptions) -> Result<(), AppE
                 "authorize with: operation authorize {} --digest <authorization digest>",
                 operation.id
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `operation propose-rollback` invocation.
@@ -98,8 +98,8 @@ fn operation_propose_rollback(options: OperationCommandOptions) -> Result<(), Ap
                 "authorize with: operation authorize {} --digest <authorization digest>",
                 operation.id
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `operation propose-update` invocation.
@@ -148,8 +148,8 @@ fn operation_propose_update(options: OperationCommandOptions) -> Result<(), AppE
                 "authorize with: operation authorize {} --digest <authorization digest>",
                 operation.id
             );
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `operation authorize` invocation.
@@ -178,8 +178,8 @@ fn operation_authorize(options: OperationCommandOptions) -> Result<(), AppError>
                 report.operation.id, report.operation.state
             );
             println!("record: {}", report.path);
-            Ok(())
-        
+            return Ok(());
+
 }
 
 /// One `operation show` invocation.
@@ -215,8 +215,8 @@ fn operation_show(options: OperationCommandOptions) -> Result<(), AppError>
                     println!("    {evidence}");
                 }
             }
-            Ok(())
-        
+            return Ok(());
+
 }
 
 fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -273,7 +273,7 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
             other => positional.push(other.to_string()),
         }
     }
-    match subcommand.as_str()
+    return match subcommand.as_str()
     {
         "list" => operation_list(OperationCommandOptions { digest, as_id, patch_file, game_root, json, include_all_options, positional }),
 
@@ -299,7 +299,7 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 "unknown operation subcommand `{other}`; expected propose-update, propose-rollback, propose-import, propose-deploy, propose-patch, apply-patch, list, authorize or show"
             )))
         }
-    }
+    };
 }
 
 fn handle_update_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -402,7 +402,7 @@ fn report_auth_status(json: bool) -> Result<(), AppError>
             "Nexus API key: not configured; run `update auth set` and paste the key on stdin"
         );
     }
-    Ok(())
+    return Ok(());
 
 }
 
@@ -420,6 +420,6 @@ fn store_auth_key(json: bool) -> Result<(), AppError>
     {
         println!("Nexus API key stored in Windows Credential Manager");
     }
-    Ok(())
+    return Ok(());
 
 }

@@ -26,7 +26,7 @@ impl SanAndreasModUi
         }
         self.last_error = None;
         self.status = status;
-    
+
     }
 }
 

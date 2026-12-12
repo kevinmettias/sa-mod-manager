@@ -199,7 +199,7 @@ fn set_mod_display(request: DisplaySetRequest<'_>) -> Result<(), AppError>
     {
         println!("display metadata updated for {id}");
     }
-    Ok(())
+    return Ok(());
 
 }
 
@@ -251,7 +251,7 @@ fn show_mod_display(request: DisplayShowRequest<'_>) -> Result<(), AppError>
             println!("thumbnail: {}", thumbnail.display());
         }
     }
-    Ok(())
+    return Ok(());
 
 }
 
@@ -292,7 +292,7 @@ fn backfill_mod_display(request: DisplayBackfillRequest<'_>) -> Result<(), AppEr
             println!("  error: {error}");
         }
     }
-    Ok(())
+    return Ok(());
 
 }
 
@@ -434,7 +434,14 @@ fn handle_mod_refresh_metadata_command(arguments: Vec<String>) -> Result<(), App
     }
     let report = refresh_display_metadata(
         &game_root,
-        if all { None } else { Some(&ids) },
+        if all
+        {
+            None
+        }
+        else
+        {
+            Some(&ids)
+        },
         DisplayRefreshOptions {
             network: !no_network,
             require_confirmed: false,

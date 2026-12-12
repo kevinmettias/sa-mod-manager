@@ -38,7 +38,7 @@ impl SanAndreasModUi
         );
         self.selected_profile = import.profile;
         self.refresh();
-    
+
     }
 }
 

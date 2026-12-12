@@ -171,7 +171,7 @@ fn print_emulator_status(game_root: &Path, json: OutputMode) -> Result<(), AppEr
             );
         }
     }
-    Ok(())
+    return Ok(());
 
 }
 
@@ -221,7 +221,7 @@ fn launch_emulator_command(options: EmulatorLaunchOptions<'_>) -> Result<(), App
             println!("note: {note}");
         }
     }
-    Ok(())
+    return Ok(());
 
 }
 
@@ -404,5 +404,5 @@ fn print_vortex_downloads(
             println!("  {}", download.file_name);
         }
     }
-    Ok(())
+    return Ok(());
 }

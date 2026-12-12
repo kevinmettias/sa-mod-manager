@@ -166,7 +166,9 @@ fn carry_permissions(source: &Path, staging: &Path)
 /// the caller's file; a read-only file the user marked stays a refusal, because
 /// the replace onto it still fails.
 #[cfg(windows)]
-fn carry_permissions(_source: &Path, _staging: &Path) {}
+fn carry_permissions(_source: &Path, _staging: &Path)
+{
+}
 
 fn replace_staging(staging: &Path, destination: &Path) -> io::Result<()>
 {

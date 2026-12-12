@@ -37,7 +37,7 @@ impl SanAndreasModUi
         self.last_error = None;
         self.preflight_blocked = blocked;
         self.summaries.preflight = Some(text);
-    
+
     }
 }
 

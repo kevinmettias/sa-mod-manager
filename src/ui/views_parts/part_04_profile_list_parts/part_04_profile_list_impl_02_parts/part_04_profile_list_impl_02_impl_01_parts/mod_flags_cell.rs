@@ -154,9 +154,9 @@ if ui
         .button("Remove")
         .on_hover_text("Remove this mod from the profile (asks first)")
         .clicked()
-    {
+{
         actions.remove = Some(entry_id.to_string());
-    }
+}
     ui.menu_button("⋯", |ui| {
         if ui.button("Details…").clicked()
         {

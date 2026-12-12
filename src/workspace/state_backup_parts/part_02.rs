@@ -366,7 +366,7 @@ fn destination_for(
     file: &StateBackupFile,
 ) -> Result<PathBuf, AppError>
 {
-    match target
+    return match target
     {
         StateBackupTarget::Game(game_root) => game_snapshot_destination(game_root, file),
         StateBackupTarget::Global =>
@@ -389,7 +389,7 @@ fn destination_for(
             };
             return Ok(path);
         }
-    }
+    };
 }
 
 /// Resolve a backup entry inside a game snapshot, refusing escapes.

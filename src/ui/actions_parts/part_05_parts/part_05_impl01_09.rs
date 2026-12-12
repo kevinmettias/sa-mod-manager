@@ -13,7 +13,7 @@ impl SanAndreasModUi
         self.last_error = None;
         self.save_panel.sessions_checked = false;
         self.refresh_save_sessions();
-    
+
     }
 }
 

@@ -309,7 +309,7 @@ fn save_runtime_status(game_root: &Path, json: OutputMode, profile: &str, positi
     {
         println!("  {note}");
     }
-    Ok(())
+    return Ok(());
 
 }
 
@@ -356,7 +356,7 @@ fn save_runtime_request(options: SaveRuntimeRequestOptions<'_>) -> Result<(), Ap
     println!(
         "the bridge must write its response to the runtime responses directory"
     );
-    Ok(())
+    return Ok(());
 
 }
 
@@ -385,7 +385,7 @@ fn save_runtime_ingest(game_root: &Path, json: OutputMode, positional: &[String]
         report.sha256,
         report.format.as_deref().unwrap_or("unspecified")
     );
-    Ok(())
+    return Ok(());
 
 }
 
@@ -435,7 +435,7 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    match subcommand.as_str()
+    return match subcommand.as_str()
     {
         "status" => save_runtime_status(&game_root, OutputMode::from_json(json), &profile, &positional),
 
@@ -456,5 +456,5 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
                 "unknown saves runtime subcommand `{other}`; expected status, request or ingest"
             )))
         }
-    }
+    };
 }

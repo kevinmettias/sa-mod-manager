@@ -225,14 +225,14 @@ pub(crate) fn backfill_display_metadata(
             continue;
         }
         let config = match read_mod_config_json(&path)
-        {
+                     {
             Ok(config) => config,
             Err(err) =>
             {
                 report.errors.push(format!("{}: {err}", path.display()));
                 continue;
             }
-        };
+                     };
         live_ids.insert(config.id.clone());
         let record = local_record(&state_root, &config, records.get(&config.id));
         records.insert(config.id.clone(), record);

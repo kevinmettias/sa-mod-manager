@@ -142,13 +142,13 @@ pub(crate) fn import_profile_order(
         .join(format!("{profile_name}.json"));
     let mut profile = read_profile_json(&profile_path)?;
     let (activated, deactivated) = if options.apply_activation
-    {
+                                   {
         apply_import_activation(game_root, &mut profile, &entries)?
-    }
+                                   }
     else
-    {
+                                   {
         (0, 0)
-    };
+                                   };
     if activated + deactivated > 0 && !options.dry_run
     {
         write_profile_json(game_root, &profile)?;
@@ -361,7 +361,14 @@ pub(crate) fn export_profile_order(
         for index in (0..ascending.len()).rev()
         {
             let entry = ascending[index];
-            let marker = if entry.enabled { '+' } else { '-' };
+            let marker = if entry.enabled
+                         {
+                '+'
+                         }
+            else
+                         {
+                '-'
+                         };
             lines.push(format!("{marker}{}", entry.id));
             for separator in separators
                 .iter()
@@ -375,7 +382,14 @@ pub(crate) fn export_profile_order(
     {
         for entry in entries.iter().rev()
         {
-            let marker = if entry.enabled { "*" } else { "" };
+            let marker = if entry.enabled
+                         {
+                "*"
+                         }
+            else
+                         {
+                ""
+                         };
             lines.push(format!("{marker}{}", entry.id));
         }
     }
@@ -384,7 +398,14 @@ pub(crate) fn export_profile_order(
         "exported load order of profile `{profile_name}` to {}",
         path.display()
     );
-    let format_name = if mo2 { "mo2" } else { "plugins" };
+    let format_name = if mo2
+                      {
+        "mo2"
+                      }
+    else
+                      {
+        "plugins"
+                      };
     return Ok(ExportOrderReport {
         profile: profile_name.to_string(),
         format: format_name.to_string(),

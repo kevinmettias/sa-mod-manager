@@ -258,7 +258,8 @@ mod tests
                 "page",
                 "https://example.invalid/beta",
             ),
-        ] {
+        ]
+        {
             fs::create_dir_all(state.join("mods").join(id)).expect("mod dir");
             fs::write(
                 state.join("mods").join(id).join("mod.json"),

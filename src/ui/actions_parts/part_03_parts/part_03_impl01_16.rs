@@ -9,7 +9,7 @@ impl SanAndreasModUi
         self.last_error = None;
         self.status = format!("{profile}: skip {pattern}");
         self.refresh();
-    
+
     }
 }
 

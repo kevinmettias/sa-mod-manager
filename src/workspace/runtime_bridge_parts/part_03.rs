@@ -126,7 +126,7 @@ mod tests
         write_bridge(&root, unix_now(), &["save-capture"]);
         let live = root.join("live");
         fs::create_dir_all(&live).expect("live");
-            let sample_save_bytes_value_4 = 
+            let sample_save_bytes_value_4 =
             super::super::save_inspect::sample_save_bytes(FIRST_MONEY, FIRST_MISSIONS);
         fs::write(
             live.join("GTASAsf2.b"),sample_save_bytes_value_4,
@@ -176,7 +176,7 @@ mod tests
         write_bridge(&root, unix_now(), &["save-capture"]);
         let live = root.join("live");
         fs::create_dir_all(&live).expect("live");
-            let sample_save_bytes_value_3 = 
+            let sample_save_bytes_value_3 =
             super::super::save_inspect::sample_save_bytes(SECOND_MONEY, SECOND_MISSIONS);
         fs::write(
             live.join("GTASAsf2.b"),sample_save_bytes_value_3,
@@ -198,7 +198,7 @@ mod tests
         })
                 .expect("request");
         let staging = PathBuf::from(&report.request.artifact_root);
-            let sample_save_bytes_value_2 = 
+            let sample_save_bytes_value_2 =
             super::super::save_inspect::sample_save_bytes(THIRD_MONEY, THIRD_MISSIONS);
         fs::write(
             staging.join("GTASAsf2.b"),sample_save_bytes_value_2,

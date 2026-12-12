@@ -161,7 +161,8 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
         game_root,
         "cow",
         crate::settings::environment_trash_keep(),
-    ) {
+    )
+    {
         Ok((removed, bytes)) if removed > 0 =>
         {
             log_info!(
@@ -194,7 +195,8 @@ pub(crate) fn delete_environment(
         game_root,
         "cow",
         crate::settings::environment_trash_keep(),
-    ) {
+    )
+    {
         Ok((removed, bytes)) if removed > 0 =>
         {
             log_info!(

@@ -63,7 +63,7 @@ fn hash_gate(expected: Option<&str>, actual: Option<&str>) -> Result<(), String>
     let Some(expected) = expected else {
         return Ok(());
     };
-    match actual
+    return match actual
     {
         Some(actual) if actual == expected => Ok(()),
         Some(actual) => Err(format!(
@@ -73,7 +73,7 @@ fn hash_gate(expected: Option<&str>, actual: Option<&str>) -> Result<(), String>
             "the provider could not be hashed; refusing to load because vfs_provider_sha256 is set"
                 .to_string(),
         ),
-    }
+    };
 }
 
 struct AbiVersion
@@ -112,7 +112,7 @@ fn load_abi_version(path: &Path) -> AbiVersion
         .collect();
     let export = b"samm_vfs_abi_version\0";
     let capabilities_export = b"samm_vfs_capabilities\0";
-    unsafe
+    return unsafe
     {
         let module = LoadLibraryExW(
             wide.as_ptr(),
@@ -155,12 +155,12 @@ fn load_abi_version(path: &Path) -> AbiVersion
             capabilities()
         };
         FreeLibrary(module);
-        return AbiVersion {
+        AbiVersion {
             version: Some(version),
             capabilities: Some(capabilities),
             error: None,
-        };
-    }
+        }
+    };
 }
 
 /// Probe the provider without using it for a launch. Only an explicit path is
@@ -241,7 +241,7 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
         };
     }
     #[cfg(not(windows))]
-    {
+    return {
         return VfsProviderStatus {
             available: false,
             path: display,
@@ -253,7 +253,7 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
             write_isolation_supported: false,
             reason: Some("the VFS provider is Windows-only".to_string()),
         };
-    }
+    };
 }
 
 #[cfg(windows)]

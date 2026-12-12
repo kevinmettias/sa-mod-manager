@@ -94,11 +94,11 @@ fn retry_rate_limited<T>(
 ) -> Result<T, Box<ureq::Error>>
 {
     let mut attempt = 0;
-    loop
+    return loop
     {
         match call()
         {
-            Ok(value) => return Ok(value),
+            Ok(value) => break Ok(value),
             Err(err) =>
             {
                 match *err
@@ -118,7 +118,7 @@ fn retry_rate_limited<T>(
                 }
             }
         }
-    }
+    };
 }
 
 fn nexus_get_json(

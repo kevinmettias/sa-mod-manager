@@ -60,7 +60,8 @@ fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if register
     {
-        match register_installs(&installs)? {
+        match register_installs(&installs)?
+        {
             Some(path) => println!("registered {} installs in {}", installs.len(), path.display()),
             None => println!("could not determine a registry location; set a config path"),
         }
