@@ -265,7 +265,16 @@ pub(crate) fn preflight_profile_verified(
                 bootstrap_roots += 1;
                 continue;
             }
-            let Ok(relative) = path_from_package_root(&root.source) else {
+            // The run refuses a root whose source or target leaves its folder,
+            // but only on reaching it, after copying every root before it.
+            let (Ok(relative), Ok(_)) = (
+                path_from_package_root(&root.source),
+                path_from_package_root(&root.target),
+            ) else {
+                outcome.blockers.push(format!(
+                    "{}: install root `{}` -> `{}` leaves its folder, and the run would refuse it part-way through copying; correct the root or its target override in this profile",
+                    config.id, root.source, root.target
+                ));
                 continue;
             };
             let source = if root.source == "."
