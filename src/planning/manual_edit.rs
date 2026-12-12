@@ -23,6 +23,18 @@ pub(crate) fn rewrite_game_file_journaled(
             path.display()
         )));
     }
+    // A run prepared without a launch stays applied after it releases the
+    // lock; rewriting one of its files would make it the original here and
+    // leave the run's cleanup refusing the change.
+    let applied = super::deploy_history::applied_runs(game_root);
+    if !applied.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before changing {}",
+            applied.join(", "),
+            path.display()
+        )));
+    }
     ensure_state(game_root)?;
     let ClaimedTransaction {
         txid,
@@ -115,6 +127,36 @@ mod tests
             "original\n",
             "the original survives edits made within one second"
         );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_game_file_is_not_rewritten_over_a_prepared_run()
+    {
+        // `prepare-run` without `--launch` leaves its run applied with the run
+        // lock released. A rewrite of modloader.ini (a ModLoader prune, applied
+        // priorities) then backed up the run's ini as the original, and the
+        // run's cleanup refused because its ini had changed.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-manual-edit-prepared-run-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let path = root.join("modloader").join("modloader.ini");
+        fs::create_dir_all(path.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&path, "Profile = SAMM_default\n").fixture("the run's ini");
+        ensure_state(&root).fixture("state");
+        let journal = state_directory(&root).join("journals").join("run-default-1.journal");
+        fs::create_dir_all(journal.parent().fixture("journals")).fixture("create journals");
+        fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
+        crate::planning::record_deploy_event(&root, "prepared", "default", &journal).fixture("record prepare");
+
+        let run_lock = crate::planning::acquire_run_lock(&root).fixture("lock");
+        let refused = rewrite_game_file_journaled(&run_lock, &root, &path, "Profile = Default\n", "prune");
+
+        assert!(refused.is_err(), "the rewrite waits for the prepared run");
+        assert_eq!(fs::read_to_string(&path).fixture("read"), "Profile = SAMM_default\n");
+        drop(run_lock);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }
