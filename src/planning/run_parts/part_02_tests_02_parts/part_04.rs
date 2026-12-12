@@ -122,16 +122,15 @@
         // Steam and the Rockstar launcher restart a game started directly,
         // and a launcher starts the game and exits: the process a launch
         // started is not the game. The run was rolled back as soon as that
-        // process exited, under the game still starting. Here `cmd /C start`
-        // hands off to the game (a copy of ping that runs about three
-        // seconds) and exits at once.
+        // process exited, under the game still starting. Here the game (a
+        // copy of cmd waiting about three seconds on ping) is already running
+        // from the game folder when the launched process exits at once.
         let game_root = test_root("launch_handoff");
         let source = game_root.join("sources").join("m");
         fs::create_dir_all(source.join("payload")).fixture("create fixture");
         fs::write(source.join("payload").join("m.txt"), b"m").fixture("write fixture");
-        let system = env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
-        fs::copy(Path::new(&system).join("System32").join("PING.EXE"), game_root.join("gta_sa.exe"))
-            .fixture("the stand-in game");
+        let shell = env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
+        fs::copy(&shell, game_root.join("gta_sa.exe")).fixture("the stand-in game");
         ensure_state(&game_root).fixture("create state");
         let config = game_root
             .join(".sa-mod-manager")
@@ -151,24 +150,20 @@
             &game_root,
             &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
-        let shell = env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
         crate::workspace::set_profile_launch_executable(&game_root, "default", Some(shell))
             .fixture("set launcher");
         crate::workspace::set_profile_launch_args(
             &game_root,
             "default",
-            vec![
-                "/C".to_string(),
-                "start".to_string(),
-                String::new(),
-                game_root.join("gta_sa.exe").display().to_string(),
-                "-n".to_string(),
-                "4".to_string(),
-                "127.0.0.1".to_string(),
-            ],
+            vec!["/C".to_string(), "exit".to_string(), "0".to_string()],
         )
         .fixture("set launch args");
         let started = Instant::now();
+        let mut game = Command::new(game_root.join("gta_sa.exe"))
+            .args(["/C", "ping", "-n", "4", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .fixture("the game the launcher handed off to");
 
         prepare_run(
             &game_root,
@@ -186,5 +181,6 @@
             started.elapsed()
         );
         assert!(!game_root.join("modloader").join("m").join("m.txt").exists(), "and it was cleaned up");
+        game.wait().fixture("the game has closed");
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }

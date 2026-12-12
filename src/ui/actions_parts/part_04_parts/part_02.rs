@@ -31,6 +31,7 @@ fn read_pending_run_record(path: &Path) -> Result<Option<PendingRunRecord>, AppE
     let text = read_capped(path, README_ACCEPT_MAX_BYTES)?;
     let mut journal = None;
     let mut pid = None;
+    let mut handed_off_unix = None;
     for line in text.lines()
     {
         if let Some(value) = line.strip_prefix("journal=")
@@ -41,11 +42,20 @@ fn read_pending_run_record(path: &Path) -> Result<Option<PendingRunRecord>, AppE
         {
             pid = value.parse::<u32>().ok();
         }
+        else if let Some(value) = line.strip_prefix("handed_off_unix=")
+        {
+            handed_off_unix = value.parse::<u64>().ok();
+        }
     }
     let Some(journal) = journal else {
         return Ok(None);
     };
-    return Ok(Some(classify_pending_run_record(path, journal, pid)));
+    let mut record = classify_pending_run_record(path, journal, pid);
+    if record.status == PendingRunStatus::Stale
+    {
+        handed_off_status(path, handed_off_unix, &mut record);
+    }
+    return Ok(Some(record));
 }
 
 fn classify_pending_run_record(
@@ -91,6 +101,36 @@ fn classify_pending_run_record(
             detail: err.to_string(),
         },
     };
+}
+
+/// A run whose launched process is gone is still in use while one of the
+/// install's game programs runs (a launcher or a Steam or Rockstar restart
+/// handed the game off), or, when its exit was marked as a handoff, for the
+/// grace period the game needs to appear.
+fn handed_off_status(record_path: &Path, handed_off_unix: Option<u64>, record: &mut PendingRunRecord)
+{
+    let game_root = record_path
+        .parent()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .unwrap_or_else(crate::settings::default_game_root);
+    let running = crate::game_launch::running_install_programs(&game_root);
+    if !running.is_empty()
+    {
+        record.status = PendingRunStatus::Running;
+        record.detail = format!(
+            "the game runs on in process {}",
+            running.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
+        );
+        return;
+    }
+    let grace = crate::game_launch::handoff_grace().as_secs();
+    if handed_off_unix.is_some_and(|marked| unix_now().saturating_sub(marked) < grace)
+    {
+        record.status = PendingRunStatus::Running;
+        record.detail = "waiting for the game the launcher handed off to".to_string();
+    }
 }
 
 fn validate_pending_journal(game_root: &Path, journal: &Path) -> Result<(), AppError>

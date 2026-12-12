@@ -396,6 +396,22 @@ fn remember_pending_run(
     return Ok(());
 }
 
+/// Mark a pending run whose launched process exited while the game may run on
+/// in another process (a launcher, a Steam or Rockstar restart): the watcher
+/// keeps it while the game runs, or for the grace period it needs to appear.
+fn mark_pending_run_handed_off(game_root: &Path, journal: &Path) -> Result<(), AppError>
+{
+    let path = pending_record_path(game_root, journal);
+    let mut text = read_capped(&path, README_ACCEPT_MAX_BYTES)?;
+    if !text.ends_with('\n')
+    {
+        text.push('\n');
+    }
+    text.push_str(&format!("handed_off_unix={}\n", unix_now()));
+    write_text_atomic(&path, &text)?;
+    return Ok(());
+}
+
 struct LaunchFailedOutcomeContext<'a>
 {
     game_root: &'a Path,

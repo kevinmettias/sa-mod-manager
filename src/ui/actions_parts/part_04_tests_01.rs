@@ -509,6 +509,38 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn the_play_tab_cleans_up_after_the_game_a_launcher_handed_off_to()
+    {
+        // The Play tab cleaned the run up as soon as the process it started
+        // exited. A launcher, or a game Steam or the Rockstar launcher
+        // restarts, exits at once and the game runs on in another process:
+        // its mods were taken away under it.
+        let game_root = test_root("ui_launch_handoff");
+        let shell = env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
+        fs::copy(&shell, game_root.join("gta_sa.exe")).fixture("the stand-in game");
+        let StaleUiRun { journal, materialized } = stale_ui_run(&game_root, "run-default-901.journal");
+        let mut game = Command::new(game_root.join("gta_sa.exe"))
+            .args(["/C", "ping", "-n", "4", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .fixture("the game the launcher handed off to");
+        let launcher_exit = Command::new(&shell).args(["/C", "exit", "0"]).status().fixture("the launcher exits");
+        let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
+        ui.pending_journal = Some(journal.clone());
+
+        ui.handle_game_exit(launcher_exit);
+        ui.cleanup_finished_pending_runs();
+
+        assert!(materialized.exists(), "the run stays while the game runs: {}", ui.status);
+        game.wait().fixture("the game closes");
+        std::thread::sleep(crate::game_launch::handoff_grace() + Duration::from_millis(500));
+        ui.cleanup_finished_pending_runs();
+        assert!(!materialized.exists(), "and is cleaned up once it has closed: {}", ui.status);
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
     fn test_preferences() -> crate::ui::preferences::UiPreferences
     {
         return crate::ui::preferences::UiPreferences::default();

@@ -316,15 +316,12 @@ pub(crate) fn running_install_programs(game_root: &Path) -> Vec<u32>
 {
     #[cfg(windows)]
     {
-        let Ok(output) = Command::new("tasklist").args(["/FO", "CSV", "/NH"]).output() else {
-            return Vec::new();
-        };
         let names: Vec<String> = crate::constants::game_executable_names()
             .iter()
             .map(|name| name.to_ascii_lowercase())
             .collect();
         let root = comparable_path(&game_root.canonicalize().unwrap_or_else(|_| game_root.to_path_buf()));
-        return listed_programs(&String::from_utf8_lossy(&output.stdout))
+        return winproc::running_programs()
             .into_iter()
             .filter(|(name, _)| names.contains(&name.to_ascii_lowercase()))
             .filter_map(|(_, pid)| {
@@ -340,20 +337,6 @@ pub(crate) fn running_install_programs(game_root: &Path) -> Vec<u32>
     };
 }
 
-/// `(image name, pid)` for each row of `tasklist /FO CSV /NH`.
-fn listed_programs(text: &str) -> Vec<(String, u32)>
-{
-    return text
-        .lines()
-        .filter_map(|line| {
-            let mut fields = line.split("\",\"");
-            let name = fields.next()?.trim().trim_start_matches('"').to_string();
-            let pid = fields.next()?.trim_end_matches('"').parse::<u32>().ok()?;
-            return Some((name, pid));
-        })
-        .collect();
-}
-
 /// A path as text for prefix comparison: no verbatim prefix, backslashes,
 /// lowercase, no trailing separator.
 fn comparable_path(path: &Path) -> String
@@ -361,6 +344,19 @@ fn comparable_path(path: &Path) -> String
     let text = path.to_string_lossy().replace('/', "\\");
     let text = text.strip_prefix("\\\\?\\").unwrap_or(&text);
     return text.trim_end_matches('\\').to_ascii_lowercase();
+}
+
+/// How long a launch that ended quickly is given for the game it handed off to.
+pub(crate) fn handoff_grace() -> Duration
+{
+    return HANDOFF_GRACE;
+}
+
+/// Whether a launched process that ran this long may have handed the game off
+/// rather than been the game session itself.
+pub(crate) fn ended_quickly(launched_for: Duration) -> bool
+{
+    return launched_for < QUICK_EXIT;
 }
 
 /// The first of `names` that exists under `root`.
@@ -440,6 +436,71 @@ mod winproc
     }
 
     type QueryImageNameFn = unsafe extern "system" fn(Handle, Dword, *mut u16, *mut Dword) -> Bool;
+
+    /// kernel32 `PROCESSENTRY32W`.
+    #[repr(C)]
+    struct ProgramEntry
+    {
+        size: u32,
+        usage: u32,
+        program_id: u32,
+        default_heap_id: usize,
+        module_id: u32,
+        threads: u32,
+        parent_program_id: u32,
+        priority_class_base: i32,
+        flags: u32,
+        exe_file: [u16; 260],
+    }
+
+    const SNAPSHOT_PROGRAMS: Dword = Dword(0x2);
+
+    unsafe extern "system" {
+        #[link_name = "CreateToolhelp32Snapshot"]
+        fn create_snapshot(flags: Dword, program_id: Dword) -> Handle;
+        #[link_name = "Process32FirstW"]
+        fn first_program(snapshot: Handle, entry: *mut ProgramEntry) -> Bool;
+        #[link_name = "Process32NextW"]
+        fn next_program(snapshot: Handle, entry: *mut ProgramEntry) -> Bool;
+    }
+
+    /// `(image name, pid)` of every running process, from one Toolhelp
+    /// snapshot (milliseconds, where `tasklist` takes a second or more).
+    pub(super) fn running_programs() -> Vec<(String, u32)>
+    {
+        // SAFETY: plain flags; returns INVALID_HANDLE_VALUE (-1) on failure.
+        let snapshot = unsafe { create_snapshot(SNAPSHOT_PROGRAMS, Dword(0)) };
+        if snapshot.is_null() || snapshot as isize == -1
+        {
+            return Vec::new();
+        }
+        let mut programs = Vec::new();
+        let mut entry = ProgramEntry {
+            size: std::mem::size_of::<ProgramEntry>() as u32,
+            usage: 0,
+            program_id: 0,
+            default_heap_id: 0,
+            module_id: 0,
+            threads: 0,
+            parent_program_id: 0,
+            priority_class_base: 0,
+            flags: 0,
+            exe_file: [0; 260],
+        };
+        // SAFETY: `snapshot` is a valid snapshot handle and `entry` is a
+        // PROCESSENTRY32W with its size set, as the API requires.
+        let mut more = unsafe { first_program(snapshot, &mut entry) } != Bool(0);
+        while more
+        {
+            let length = entry.exe_file.iter().position(|unit| *unit == 0).unwrap_or(entry.exe_file.len());
+            programs.push((String::from_utf16_lossy(&entry.exe_file[..length]), entry.program_id));
+            // SAFETY: as above; the API overwrites `entry` with the next process.
+            more = unsafe { next_program(snapshot, &mut entry) } != Bool(0);
+        }
+        // SAFETY: `snapshot` came from CreateToolhelp32Snapshot and is closed once.
+        unsafe { CloseHandle(snapshot) };
+        return programs;
+    }
 
     /// The full path of a running process's executable.
     pub(super) fn program_image_path(pid: u32) -> Option<std::path::PathBuf>
