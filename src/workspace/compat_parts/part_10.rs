@@ -43,4 +43,52 @@ mod explain_spelling_tests
         }
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_modloader_priority_is_explained_as_the_run_writes_it()
+    {
+        // A run renders the profile's ModLoader section, with each folder's
+        // priority (its override, or its rank in the load order). Explain read
+        // the game's modloader.ini instead, which holds that section only once
+        // a run of this profile wrote it: before the first run, or after a
+        // cleanup, it showed no priority while the run wrote one.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-explain-priority-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).fixture("create game");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
+        ensure_state(&root).fixture("create state");
+        let source = root.join("sources").join("pack");
+        fs::create_dir_all(source.join("payload")).fixture("create payload");
+        fs::write(source.join("payload").join("car.dff"), b"dff").fixture("write payload");
+        let config = state_directory(&root).join("mods").join("pack").join("mod.json");
+        fs::create_dir_all(config.parent().fixture("mod folder")).fixture("create mod folder");
+        let mod_json = serde_json::json!({
+            "version": 1,
+            "id": "pack",
+            "package": "x",
+            "source_root": source.display().to_string(),
+            "enabled": true,
+            "install_roots": [{"source": "payload", "target": "modloader/pack", "kind": "modloader", "enabled": true, "optional": false}]
+        });
+        fs::write(&config, mod_json.to_string()).fixture("write mod.json");
+        add_mod_to_profile_json(&root, "default", &config).fixture("add the mod");
+        let state = state_directory(&root);
+        let mut overrides = super::super::modloader_priority::read_modloader_overrides(&state, "default");
+        super::super::modloader_priority::set_folder_priority(&mut overrides, "pack", Some(PINNED_PRIORITY));
+        super::super::modloader_priority::write_modloader_overrides(&state, "default", &overrides)
+            .fixture("pin the folder's priority");
+
+        let explanation = explain_target_with_diff(&root, "default", "car.dff", DifferenceDetail::Omit)
+            .fixture("explain");
+
+        assert_eq!(explanation.matches.len(), 1);
+        assert_eq!(explanation.matches[0].providers[0].modloader_priority, Some(PINNED_PRIORITY));
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// The priority the test pins for its folder.
+    const PINNED_PRIORITY: i32 = 77;
 }

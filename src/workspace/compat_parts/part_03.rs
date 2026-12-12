@@ -238,8 +238,7 @@ fn priority_order_evidence(
 {
     let above = rule.above.as_deref()?;
     let below = rule.below.as_deref()?;
-    let priorities =
-        crate::planning::read_modloader_priorities_for_profile(game_root, profile_name)?;
+    let priorities = super::modloader_priority::profile_modloader_priorities(game_root, profile_name)?;
     let above_priority = priorities
         .by_folder
         .iter()

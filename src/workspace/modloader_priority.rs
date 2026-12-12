@@ -32,6 +32,37 @@ pub(crate) fn read_modloader_overrides(state_root: &Path, profile: &str) -> BTre
         .unwrap_or_default();
 }
 
+/// The ModLoader priorities a run of `profile_name` writes: its section
+/// rendered as the run renders it, from the profile's mods, load order and
+/// priority overrides. The game's `modloader.ini` holds that section only once
+/// a run of this profile wrote it; before then, or after its cleanup, it holds
+/// ModLoader's own priorities, which say nothing about this profile.
+pub(crate) fn profile_modloader_priorities(
+    game_root: &Path,
+    profile_name: &str,
+) -> Option<crate::planning::ModLoaderPriorities>
+{
+    let modloader = game_root.join("modloader");
+    let existing = read_capped(&modloader.join("modloader.ini"), MAX_CONTROL_FILE_BYTES).unwrap_or_default();
+    let state = state_directory(game_root);
+    let profile_path = state.join("profiles").join(format!("{}.json", safe_name(profile_name)));
+    let rendered = read_profile_json(&profile_path).ok().and_then(|profile| {
+        let overrides = read_modloader_overrides(&state, profile_name);
+        let render = crate::planning::ModloaderRender {
+            entries: &profile.mods,
+            folder_overrides: &overrides,
+            ignore_files: &[],
+            modloader_root: &modloader,
+        };
+        return crate::planning::render_profile_modloader_ini(&existing, profile_name, render).ok().flatten();
+    });
+    let Some(rendered) = rendered else {
+        return crate::planning::read_modloader_priorities_for_profile(game_root, profile_name);
+    };
+    let managed = crate::planning::modloader_managed_profile_name(profile_name);
+    return Some(crate::planning::parse_modloader_priorities_for(&rendered, &managed));
+}
+
 /// Record `folder`'s priority in an override map, replacing the value the
 /// map holds for that folder under any spelling: ModLoader matches folder
 /// names without case, so two spellings would be two rules for one folder,
