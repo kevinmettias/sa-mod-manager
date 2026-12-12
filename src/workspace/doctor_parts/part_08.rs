@@ -389,6 +389,9 @@ fn collect_run_findings(
     return RunFindings { latest_journal: Some(journal_text), last_run: outcome };
 }
 
+/// The newest journal of a run. Manual edits (a ModLoader prune, a priority
+/// apply) and other journaled changes write journals too; none of them is a
+/// run to clean up, and taking one for the last run would hide the real one.
 fn latest_journal(directory: &Path) -> Option<PathBuf>
 {
     let entries = fs::read_dir(directory).ok()?;
@@ -396,7 +399,25 @@ fn latest_journal(directory: &Path) -> Option<PathBuf>
         .filter_map(|entry| entry.ok())
         .map(|entry| entry.path())
         .filter(|path| path.extension().and_then(OsStr::to_str) == Some("journal"))
+        .filter(|path| is_run_journal(path))
         .max_by_key(|path| fs::metadata(path).and_then(|meta| meta.modified()).ok());
+}
+
+/// Whether a journal records a run: its header says `mode=ephemeral-run`.
+/// Only the header is read, since a run's journal can be large.
+fn is_run_journal(path: &Path) -> bool
+{
+    use std::io::BufRead;
+    /// The header lines a journal writes before its first record.
+    const HEADER_LINES: usize = 16;
+    let Ok(file) = fs::File::open(path) else {
+        return false;
+    };
+    return std::io::BufReader::new(file)
+        .lines()
+        .take(HEADER_LINES)
+        .map_while(Result::ok)
+        .any(|line| line.trim() == "mode=ephemeral-run");
 }
 
 /// ModLoader caps its log at 5 MiB; read above that so the tail is never cut
