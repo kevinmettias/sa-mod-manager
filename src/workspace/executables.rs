@@ -16,17 +16,49 @@ pub(crate) struct Executable
     pub(crate) name: String,
     /// Absolute path to the executable, kept as a string for direct UI editing.
     pub(crate) path: String,
-    /// Raw argument string, whitespace-split at launch.
+    /// Raw argument string, split at launch: whitespace separates arguments
+    /// and double quotes keep one with spaces together.
     pub(crate) args: String,
 }
 
 impl Executable
 {
-    /// The arguments as a launch-ready vector (whitespace-split). Quoting is not
-    /// interpreted — adequate for the simple flags SA tools take.
+    /// The arguments as a launch-ready vector: split at whitespace, except
+    /// inside double quotes, which group a path with spaces (games install
+    /// under `Program Files`) into one argument and are themselves dropped.
+    /// Backslashes are literal, as in Windows paths.
     pub(crate) fn arg_list(&self) -> Vec<String>
     {
-        return self.args.split_whitespace().map(str::to_string).collect();
+        let mut arguments = Vec::new();
+        let mut current = String::new();
+        let mut quoted = false;
+        let mut started = false;
+        for character in self.args.chars()
+        {
+            if character == '"'
+            {
+                quoted = !quoted;
+                started = true;
+            }
+            else if character.is_whitespace() && !quoted
+            {
+                if started
+                {
+                    arguments.push(std::mem::take(&mut current));
+                    started = false;
+                }
+            }
+            else
+            {
+                current.push(character);
+                started = true;
+            }
+        }
+        if started
+        {
+            arguments.push(current);
+        }
+        return arguments;
     }
 }
 
@@ -115,6 +147,30 @@ mod tests
         assert!(read[1].arg_list().is_empty());
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_quoted_argument_with_spaces_stays_one_argument()
+    {
+        // Games install under `C:\Program Files (x86)\...`, so a tool given
+        // the game's IMG path needs it quoted. The arguments were split at
+        // every space, quotes and all, and the tool received the path in
+        // pieces.
+        let tool = Executable {
+            name: "IMG tool".to_string(),
+            path: "C:/tools/img.exe".to_string(),
+            args: r#"--open "C:\Program Files (x86)\Rockstar Games\GTA San Andreas\models\gta3.img" -q"#
+                .to_string(),
+        };
+
+        assert_eq!(
+            tool.arg_list(),
+            vec![
+                "--open".to_string(),
+                r"C:\Program Files (x86)\Rockstar Games\GTA San Andreas\models\gta3.img".to_string(),
+                "-q".to_string(),
+            ]
+        );
     }
 
     #[test]
