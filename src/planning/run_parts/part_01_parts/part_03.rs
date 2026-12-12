@@ -111,6 +111,7 @@ struct RunJournalHeader<'a>
 {
     txid: &'a str,
     profile_name: &'a str,
+    game_root: &'a Path,
 }
 
 fn write_profile_mod_start(

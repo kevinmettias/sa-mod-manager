@@ -4,7 +4,7 @@ use crate::prelude::*;
 const HASH_FIELD_INDEX: usize = 2;
 const PREVIEW_CHARS: usize = 120;
 
-use super::copy_journal::{DIRECTORIES_JOURNALED, file_hash, temporary_sibling};
+use super::copy_journal::{DIRECTORIES_JOURNALED, GAME_ROOT_RECORD, file_hash, temporary_sibling};
 
 /// Upper bound on a rollback journal's size. One line per installed file plus a
 /// small header; 64 MiB covers installs with millions of files while refusing a
@@ -59,7 +59,7 @@ pub(crate) fn rollback_journal_with_options(
         }
         return Ok(());
     }
-    let rollback = parse_rollback_journal(&content)?;
+    let rollback = parse_rollback_journal(&content, game_root)?;
     let mut skipped = KeptDestinations::default();
     if options.keep_modloader_ini
     {
@@ -143,157 +143,6 @@ fn journal_already_rolled_back(content: &str) -> bool
     return content.lines().any(|line| line.starts_with(ROLLED_BACK_RECORD));
 }
 
-fn parse_rollback_journal(content: &str) -> Result<RollbackJournal, AppError>
-{
-    let mut journal = RollbackJournal {
-        backups: Vec::new(),
-        new_files: Vec::new(),
-        copy_hashes: BTreeMap::new(),
-        actions: Vec::new(),
-        directories_journaled: false,
-        created_directories: Vec::new(),
-    };
-    let mut recorded: BTreeMap<String, RecordedDestination> = BTreeMap::new();
-    // Every record is written whole and ends in a newline. A last line without
-    // one was being written when the process or machine died. It is never
-    // acted on: a cut-off path can name a different file (`data/gta` from
-    // `data/gta.dat`). Ignoring it is safe because each destructive step runs
-    // only after its backup=/new= record is synced, so a torn backup=/new=
-    // record means that step never ran, and a torn copy= record leaves its
-    // destination without a copy hash, which rollback already undoes as it
-    // does after a crash just before that record.
-    let (complete, torn) = match content.rfind('\n')
-    {
-        Some(end) => (&content[..=end], &content[end + 1..]),
-        None => ("", content),
-    };
-    if !torn.trim().is_empty()
-    {
-        log_warn!("ignoring an interrupted final journal record: {torn}");
-    }
-    for line in complete.lines()
-    {
-        parse_rollback_line(line, &mut journal, &mut recorded)?;
-    }
-    attach_copy_hashes(&mut journal);
-    return Ok(journal);
-}
-
-struct RollbackJournal
-{
-    backups: Vec<BackupEntry>,
-    new_files: Vec<NewFileEntry>,
-    /// Post-write hashes keyed by case-folded destination identity: Windows
-    /// resolves `ReadMe.txt` and `readme.txt` to one file, so both spellings
-    /// must share the last hash the transaction left.
-    copy_hashes: BTreeMap<String, String>,
-    actions: Vec<RollbackAction>,
-    /// The journal records every directory the transaction created
-    /// (`dirs=journaled`): rollback removes exactly those. A journal from an
-    /// earlier version cannot say which directories it created, so removing a
-    /// file there still prunes its empty parents.
-    directories_journaled: bool,
-    /// Directories the transaction created, in creation order (shallowest
-    /// first within each chain).
-    created_directories: Vec<PathBuf>,
-}
-
-fn parse_rollback_line(
-    line: &str,
-    journal: &mut RollbackJournal,
-    recorded: &mut BTreeMap<String, RecordedDestination>,
-) -> Result<(), AppError>
-{
-    // Lines without a recognized entry prefix (version=, mode=, blocked_bootstrap=,
-    // etc.) are metadata the rollback ignores. But a line that *does* begin with a
-    // known prefix yet has too few fields is a truncated/garbled record: fail
-    // loudly rather than silently dropping it, which would produce a partial
-    // rollback that under-restores the game folder.
-    if line == DIRECTORIES_JOURNALED
-    {
-        journal.directories_journaled = true;
-        return Ok(());
-    }
-    if let Some(value) = line.strip_prefix("mkdir=")
-    {
-        let directory = unescape_value(value);
-        if directory.is_empty()
-        {
-            return Err(malformed_journal_line_error(MalformedJournalLine { kind: "mkdir", line }));
-        }
-        journal.created_directories.push(PathBuf::from(directory));
-        return Ok(());
-    }
-    if let Some(value) = line.strip_prefix("backup=")
-    {
-        let fields = split_escaped_fields(value);
-        if fields.len() < BACKUP_JOURNAL_FIELD_COUNT || is_escaped_field_empty(&fields[0])
-        {
-            // literal: allow domain threshold is documented by the surrounding code
-            return Err(malformed_journal_line_error(MalformedJournalLine { kind: "backup", line }));
-        }
-        let dest = PathBuf::from(unescape_value(&fields[0]));
-        // Only the first record for a destination decides rollback. A later
-        // line is an intermediate state: on Windows it may even spell the same
-        // file differently (`ReadMe.txt` for `readme.txt`), and restoring or
-        // deleting that intermediate state would corrupt the folder.
-        let identity = destination_identity(&dest);
-        if recorded.insert(identity, RecordedDestination::Backup).is_some()
-        {
-            return Ok(());
-        }
-        let index = journal.backups.len();
-        journal.backups.push(BackupEntry {
-            dest,
-            backup: PathBuf::from(unescape_value(&fields[1])),
-            backup_hash: fields.get(HASH_FIELD_INDEX).map(|value| unescape_value(value)),
-            copied_hash: None,
-        });
-        journal.actions.push(RollbackAction::Backup(index));
-    }
-    else if let Some(value) = line.strip_prefix("new=")
-    {
-        let fields = split_escaped_fields(value);
-        let dest = fields
-            .first()
-            .map(|decoded| unescape_value(decoded))
-            .unwrap_or_default();
-        if dest.is_empty()
-        {
-            return Err(malformed_journal_line_error(MalformedJournalLine { kind: "new", line }));
-        }
-        let dest = PathBuf::from(dest);
-        if recorded
-            .insert(destination_identity(&dest), RecordedDestination::NewFile)
-            .is_some()
-        {
-            return Ok(());
-        }
-        let index = journal.new_files.len();
-        journal.new_files.push(NewFileEntry {
-            dest,
-            copied_hash: fields.get(1).map(|value| unescape_value(value)),
-        });
-        journal.actions.push(RollbackAction::NewFile(index));
-    }
-    else if let Some(value) = line.strip_prefix("copy=")
-    {
-        let fields = split_escaped_fields(value);
-        if fields.len() < COPY_JOURNAL_FIELD_COUNT || is_escaped_field_empty(&fields[1])
-        {
-            // literal: allow domain threshold is documented by the surrounding code
-            return Err(malformed_journal_line_error(MalformedJournalLine { kind: "copy", line }));
-        }
-        let dest = PathBuf::from(unescape_value(&fields[1]));
-        let hash = unescape_value(&fields[HASH_FIELD_INDEX]);
-        // The last write wins: a transaction may write the same physical file
-        // twice under different spellings, and rollback compares against what
-        // the transaction actually left.
-        journal.copy_hashes.insert(destination_identity(&dest), hash);
-    }
-    return Ok(());
-}
-
 /// Destinations a rollback leaves as they are. A journal names a file by the
 /// spelling its writer used (a mod's own `ModLoader/` folder, the game root as
 /// the run was given it), so a kept file is matched by its identity, not by
@@ -317,24 +166,6 @@ impl KeptDestinations
     }
 }
 
-fn malformed_journal_line_error(entry: MalformedJournalLine<'_>) -> AppError
-{
-    let kind = entry.kind;
-    let line = entry.line;
-    let preview: String = line.chars().take(PREVIEW_CHARS).collect();
-    return AppError::Usage(format!(
-        "rollback journal is corrupt: malformed `{kind}` entry `{preview}`; refusing to roll back a partially recorded transaction"
-    ));
-}
-
-/// Which rollback record owns a destination the first time it is written.
-#[derive(Clone, Copy)]
-enum RecordedDestination
-{
-    Backup,
-    NewFile,
-}
-
 enum RollbackAction
 {
     Backup(usize),
@@ -355,69 +186,6 @@ struct NewFileEntry
     copied_hash: Option<String>,
 }
 
-fn split_escaped_fields(value: &str) -> Vec<String>
-{
-    let mut fields = Vec::new();
-    let mut current = String::new();
-    let mut escaped = false;
-    for ch in value.chars()
-    {
-        if escaped
-        {
-            current.push('\\');
-            current.push(ch);
-            escaped = false;
-            continue;
-        }
-        if ch == '\\'
-        {
-            escaped = true;
-            continue;
-        }
-        if ch == '|'
-        {
-            fields.push(current);
-            current = String::new();
-        }
-        else
-        {
-            current.push(ch);
-        }
-    }
-    if escaped
-    {
-        current.push('\\');
-    }
-    fields.push(current);
-    return fields;
-}
-
-fn is_escaped_field_empty(field: &str) -> bool
-{
-    return unescape_value(field).is_empty();
-}
-
-fn attach_copy_hashes(journal: &mut RollbackJournal)
-{
-    for backup in &mut journal.backups
-    {
-        backup.copied_hash = journal
-            .copy_hashes
-            .get(&destination_identity(&backup.dest))
-            .cloned();
-    }
-    for new_file in &mut journal.new_files
-    {
-        if new_file.copied_hash.is_none()
-        {
-            new_file.copied_hash = journal
-                .copy_hashes
-                .get(&destination_identity(&new_file.dest))
-                .cloned();
-        }
-    }
-}
-
 fn preflight_new_files(
     game_root: &Path,
     new_files: &[NewFileEntry],
@@ -434,12 +202,6 @@ fn preflight_new_files(
         ensure_current_hash_matches(&new_file.dest, new_file.copied_hash.as_deref())?;
     }
     return Ok(());
-}
-
-struct MalformedJournalLine<'a>
-{
-    kind: &'a str,
-    line: &'a str,
 }
 
 fn preflight_backups(

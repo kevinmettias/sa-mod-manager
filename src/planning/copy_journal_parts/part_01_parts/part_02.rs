@@ -91,6 +91,20 @@ fn prepare_destination_dirs(
 /// engine creates (`mkdir=`), so rollback removes exactly those and no other.
 pub(crate) const DIRECTORIES_JOURNALED: &str = "dirs=journaled";
 
+/// Header record naming the game folder a journal's records were written in.
+/// Every record names its file by absolute path; once the folder has moved or
+/// been copied, rollback finds the same files in the folder as it is now.
+pub(crate) const GAME_ROOT_RECORD: &str = "game_root=";
+
+/// The records every transaction journal opens with.
+pub(crate) fn write_journal_preamble(journal: &mut fs::File, game_root: &Path) -> Result<(), AppError>
+{
+    writeln!(journal, "version=1")?;
+    writeln!(journal, "{DIRECTORIES_JOURNALED}")?;
+    writeln!(journal, "{GAME_ROOT_RECORD}{}", escape_value(&game_root.display().to_string()))?;
+    return Ok(());
+}
+
 fn worker_count(file_count: usize) -> usize
 {
     if file_count <= 1

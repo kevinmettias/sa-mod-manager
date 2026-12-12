@@ -48,6 +48,14 @@ pub(crate) fn same_place_in_state(recorded: &Path, state_root: &Path) -> Option<
     return Some(state_root.join(inside));
 }
 
+/// The game folder whose state folder holds `recorded`, a path recorded inside
+/// one; `None` for a path in no state folder.
+pub(crate) fn game_root_of_state_path(recorded: &Path) -> Option<PathBuf>
+{
+    let (recorded_state, _) = split_at_state_folder(recorded)?;
+    return recorded_state.parent().map(Path::to_path_buf);
+}
+
 /// Whether `path` lies in the manager's own state folder under `game_root`,
 /// spelled in any case. Nothing a mod provides is ever written there: it holds
 /// the profiles, journals and backups a run and its cleanup depend on.

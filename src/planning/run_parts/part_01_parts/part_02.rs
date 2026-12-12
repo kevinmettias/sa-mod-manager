@@ -27,7 +27,7 @@ fn materialize_profile_for_run_inner(
     let profile = read_enabled_profile(game_root, profile_name)?;
     let run_state = create_run_state(game_root, profile_name)?;
     let mut journal = create_claimed_journal(&run_state.journal_path)?;
-    write_run_journal_header(&mut journal, RunJournalHeader { txid: &run_state.txid, profile_name })?;
+    write_run_journal_header(&mut journal, RunJournalHeader { txid: &run_state.txid, profile_name, game_root })?;
     for reason in overrides
     {
         writeln!(journal, "preflight_override={}", escape_value(reason))?;
@@ -227,8 +227,7 @@ fn write_run_journal_header(journal: &mut fs::File, header: RunJournalHeader<'_>
 {
     let txid = header.txid;
     let profile_name = header.profile_name;
-    writeln!(journal, "version=1")?;
-    writeln!(journal, "{DIRECTORIES_JOURNALED}")?;
+    write_journal_preamble(journal, header.game_root)?;
     writeln!(journal, "txid={}", escape_value(txid))?;
     writeln!(journal, "profile={}", escape_value(profile_name))?;
     writeln!(journal, "mode=ephemeral-run")?;
