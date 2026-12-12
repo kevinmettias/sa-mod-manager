@@ -1,8 +1,10 @@
 
 fn is_wildcard_match(pattern: &str, text: &str) -> bool
 {
-    let pattern: Vec<char> = pattern.to_ascii_lowercase().chars().collect();
-    let text: Vec<char> = text.to_ascii_lowercase().chars().collect();
+    // Folded as the file system and the run fold destinations (Unicode, as
+    // NTFS does): a pattern in another case names the same file.
+    let pattern: Vec<char> = pattern.to_lowercase().chars().collect();
+    let text: Vec<char> = text.to_lowercase().chars().collect();
     let (mut pattern_index, mut text_index) = (0usize, 0usize);
     let mut star: Option<usize> = None;
     let mut star_text = 0usize;
