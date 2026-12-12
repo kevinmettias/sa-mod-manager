@@ -103,17 +103,7 @@ fn stream_copy_to_temporary_file(source: &Path, temp: &Path) -> Result<u64, AppE
 /// retried as every state write's is, instead of failing the whole run.
 fn replace_destination(staged: &Path, dest: &Path) -> std::io::Result<()>
 {
-    #[cfg(windows)]
-    if let Ok(metadata) = fs::symlink_metadata(dest)
-        && metadata.is_file()
-        && metadata.permissions().readonly()
-    {
-        let mut permissions = metadata.permissions();
-        // On Windows this clears only the read-only attribute.
-        #[allow(clippy::permissions_set_readonly_false)]
-        permissions.set_readonly(false);
-        fs::set_permissions(dest, permissions)?;
-    }
+    sa_mod_manager_file_system::clear_read_only(dest)?;
     return sa_mod_manager_file_system::replace_with_staged(staged, dest);
 }
 

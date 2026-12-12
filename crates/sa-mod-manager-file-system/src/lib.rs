@@ -202,6 +202,36 @@ pub fn remove_file_retrying(path: &Path) -> io::Result<()>
     return outcome;
 }
 
+/// Clear the read-only attribute of an existing file so it can be replaced or
+/// deleted: Windows refuses both on a read-only file, and a player or a tool
+/// marks a config read-only to keep its settings. A missing file, or one that
+/// is writable already, is left as it is.
+#[cfg(windows)]
+pub fn clear_read_only(path: &Path) -> io::Result<()>
+{
+    let path = extended_path(path);
+    let Ok(metadata) = fs::symlink_metadata(&path) else {
+        return Ok(());
+    };
+    let mut permissions = metadata.permissions();
+    if !metadata.is_file() || !permissions.readonly()
+    {
+        return Ok(());
+    }
+    // On Windows this clears only the read-only attribute.
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    return fs::set_permissions(&path, permissions);
+}
+
+/// Elsewhere a rename replaces, and an unlink removes, a read-only file as it
+/// is: nothing to clear.
+#[cfg(not(windows))]
+pub fn clear_read_only(_path: &Path) -> io::Result<()>
+{
+    return Ok(());
+}
+
 fn replace_staging(staging: &Path, destination: &Path) -> io::Result<()>
 {
     return match replace_file(staging, destination)

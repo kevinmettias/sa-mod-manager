@@ -56,6 +56,11 @@ fn restore_backup_file(game_root: &Path, backup: &BackupEntry) -> Result<(), App
             .with_context(|| format!("create directory {}", parent.display()))?;
     }
     ensure_backup_hash_matches(&backup.backup, backup.backup_hash.as_deref())?;
+    // A run replaces a read-only destination; its rollback must too, or a
+    // file marked read-only since (a config kept from being rewritten) holds
+    // the run in place.
+    sa_mod_manager_file_system::clear_read_only(&backup.dest)
+        .with_context(|| format!("make {} writable", backup.dest.display()))?;
     copy_file_atomic(&backup.backup, &backup.dest).with_context(|| {
         format!(
             "restore {} from backup {}",
@@ -161,6 +166,8 @@ fn remove_new_file(
     ensure_destination_allowed(game_root, &new_file.dest)?;
     if new_file.dest.exists()
     {
+        sa_mod_manager_file_system::clear_read_only(&new_file.dest)
+            .with_context(|| format!("make {} writable", new_file.dest.display()))?;
         // A scanner briefly holding the file refuses the delete; that clears.
         sa_mod_manager_file_system::remove_file_retrying(&new_file.dest)
             .with_context(|| format!("remove {}", new_file.dest.display()))?;
