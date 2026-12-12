@@ -385,12 +385,18 @@ fn merge_mod_config(
 
     // Merge install roots by source: the analysis owns which sources exist, but
     // the user owns each root's target/kind/enabled/optional.
-    let old_roots = root_map(old.get("install_roots"));
+    let old_roots: Vec<&serde_json::Value> = old
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
+        .map(|roots| roots.iter().collect())
+        .unwrap_or_default();
     // The previous import recorded what the planner generated. A root that
     // still matches that snapshot is planner-owned, so a corrected planner may
     // refresh it; anything else (an older file without the snapshot, or a
     // hand-edited target/kind) stays exactly as the user left it.
     let old_generated = root_map(old.get("generated_roots"));
+    let planner_roots = planner_root_per_source(&old_roots, &old_generated);
+    let mut consumed: BTreeSet<usize> = BTreeSet::new();
     if let Some(roots) = merged
         .get_mut("install_roots")
         .and_then(serde_json::Value::as_array_mut)
@@ -407,9 +413,11 @@ fn merge_mod_config(
             else {
                 continue;
             };
-            let Some(old_root) = old_roots.get(&source).copied() else {
+            let Some(&old_index) = planner_roots.get(&source) else {
                 continue;
             };
+            consumed.insert(old_index);
+            let old_root = old_roots[old_index];
             let mut context = RootMergeContext {
                 source: &source,
                 planner_snapshot: old_generated.get(&source).copied(),
@@ -426,6 +434,95 @@ fn merge_mod_config(
                 merge_root_field(object, old_root, field, &mut context);
             }
         }
+        // A root the planner never generated was added by the user (an
+        // accepted readme proposal, a hand edit): the fresh plan cannot know
+        // it, so it is carried over. Only a file with the snapshot can tell;
+        // `--refresh-roots` adopts the planner's set, as its preview reports.
+        if let Some(snapshot) = old.get("generated_roots").and_then(serde_json::Value::as_array)
+            && !refresh_roots
+        {
+            for (index, old_root) in old_roots.iter().enumerate()
+            {
+                if consumed.contains(&index)
+                    || is_planner_root(old_root, index, snapshot, &planner_roots)
+                    || roots.iter().any(|root| same_install_root(root, old_root))
+                {
+                    continue;
+                }
+                notes.push(format!(
+                    "kept the install root you added: {} -> {}",
+                    root_text(old_root, "source"),
+                    root_text(old_root, "target")
+                ));
+                roots.push((*old_root).clone());
+            }
+        }
     }
     return MergedModConfig { value: serde_json::Value::Object(merged), notes };
+}
+
+/// The previous root each source's fresh root merges with. One source can
+/// carry several roots (a user-added root deploying a folder the planner also
+/// deploys elsewhere); the planner's is the one matching its snapshot, else
+/// the first, since a config lists the planner's roots before added ones.
+fn planner_root_per_source(
+    old_roots: &[&serde_json::Value],
+    snapshot: &BTreeMap<String, &serde_json::Value>,
+) -> BTreeMap<String, usize>
+{
+    let mut chosen: BTreeMap<String, usize> = BTreeMap::new();
+    // The planner's root exactly as it generated it.
+    for (index, root) in old_roots.iter().enumerate()
+    {
+        let Some(source) = root.get("source").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        if snapshot.get(source).is_some_and(|generated| same_install_root(generated, root))
+        {
+            chosen.entry(source.to_string()).or_insert(index);
+        }
+    }
+    // Otherwise, as hand-edited, the first root of its source.
+    for (index, root) in old_roots.iter().enumerate()
+    {
+        if let Some(source) = root.get("source").and_then(serde_json::Value::as_str)
+        {
+            chosen.entry(source.to_string()).or_insert(index);
+        }
+    }
+    return chosen;
+}
+
+/// Whether a previous root is the planner's: one it generated as written, or
+/// the root its source's fresh root would merge with (a hand-edited planner
+/// root whose source the planner no longer deploys).
+fn is_planner_root(
+    root: &serde_json::Value,
+    index: usize,
+    snapshot: &[serde_json::Value],
+    planner_roots: &BTreeMap<String, usize>,
+) -> bool
+{
+    if snapshot.iter().any(|generated| same_install_root(generated, root))
+    {
+        return true;
+    }
+    let source = root_text(root, "source");
+    let generated_source = snapshot
+        .iter()
+        .any(|generated| generated.get("source").and_then(serde_json::Value::as_str) == Some(source));
+    return generated_source && planner_roots.get(source) == Some(&index);
+}
+
+/// Two roots deploy the same thing: one source to one target as one kind.
+fn same_install_root(left: &serde_json::Value, right: &serde_json::Value) -> bool
+{
+    return ["source", "target", "kind"]
+        .iter()
+        .all(|field| left.get(*field) == right.get(*field));
+}
+
+fn root_text<'a>(root: &'a serde_json::Value, field: &str) -> &'a str
+{
+    return root.get(field).and_then(serde_json::Value::as_str).unwrap_or("");
 }
