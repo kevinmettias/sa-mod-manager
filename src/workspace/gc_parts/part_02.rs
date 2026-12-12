@@ -80,6 +80,28 @@ fn is_older_than(path: &Path, age: Duration) -> bool
     return elapsed >= age;
 }
 
+/// The disk a backup set takes, counting each file's size shared out across
+/// its hard links. Identical originals are hardlinked through the backup
+/// store, so two runs' backups of one file take its size once: counting
+/// every link at full size made the size cap remove backups to free space
+/// they share with others and never free. The shares of all of a file's
+/// links add up to its size, so the backups' total stays the real total.
+fn backup_storage_share(path: &Path) -> u64
+{
+    return collect_files_recursive(path)
+        .map(|files| {
+            files
+                .iter()
+                .filter_map(|file| {
+                    let size = fs::metadata(file).ok()?.len();
+                    let links = super::cow::link_count(file).unwrap_or(1).max(1);
+                    return Some(size / links);
+                })
+                .sum()
+        })
+        .unwrap_or(0);
+}
+
 fn path_size(path: &Path) -> u64
 {
     return if path.is_file() {
@@ -221,6 +243,41 @@ mod tests
         };
         let report = collect_gc_with(&root, &options).fixture("collect");
         assert_eq!(report.backups.len(), 1);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn size_cap_counts_a_hardlinked_backup_once()
+    {
+        // Identical originals are hardlinked, so two runs' backups of one
+        // file take its size once on disk. The cap added each link at full
+        // size, so it trashed an older backup set (still needed to roll its
+        // run back) to free space it never freed.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-size-linked-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("journals")).fixture("create fixture");
+        for txid in ["a", "b"]
+        {
+            fs::write(state.join("journals").join(format!("{txid}.journal")), "version=1\n")
+                .fixture("write fixture");
+            fs::create_dir_all(state.join("backups").join(txid)).fixture("create fixture");
+        }
+        let first = state.join("backups").join("a").join("file.bin");
+        fs::write(&first, vec![0u8; SAMPLE_FILE_BYTES]).fixture("write fixture");
+        fs::hard_link(&first, state.join("backups").join("b").join("file.bin")).fixture("link fixture");
+        let options = GcOptions {
+            keep: SAMPLE_KEEP,
+            max_bytes: Some(SAMPLE_MAX_BYTES),
+            ..Default::default()
+        };
+
+        let report = collect_gc_with(&root, &options).fixture("collect");
+
+        assert!(report.backups.is_empty(), "64 bytes on disk is under the cap: {:?}", report.backups);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 

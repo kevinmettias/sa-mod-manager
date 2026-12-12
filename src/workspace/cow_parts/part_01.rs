@@ -268,7 +268,7 @@ unsafe extern "system"
 /// Link count via `GetFileInformationByHandle`; the stable Rust metadata API
 /// does not expose it. `None` when the handle cannot be opened.
 #[cfg(windows)]
-fn link_count(path: &Path) -> Option<u64>
+pub(crate) fn link_count(path: &Path) -> Option<u64>
 {
     use std::os::windows::io::AsRawHandle;
     let file = fs::File::open(path).ok()?;
@@ -286,7 +286,7 @@ fn link_count(path: &Path) -> Option<u64>
 }
 
 #[cfg(not(windows))]
-fn link_count(_path: &Path) -> Option<u64>
+pub(crate) fn link_count(_path: &Path) -> Option<u64>
 {
     return None;
 }
