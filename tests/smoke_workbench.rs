@@ -1507,3 +1507,22 @@ fn a_load_order_dry_run_without_an_import_list_writes_nothing()
         assert_eq!(fs::read(&profile).expect("read profile"), before, "{edit:?} with --dry-run writes nothing");
     }
 }
+
+#[test]
+fn a_save_set_dry_run_outside_gc_writes_nothing()
+{
+    // Only `saves set gc` previews. Every other subcommand took `--dry-run`
+    // and ignored it: `saves set create x --empty --dry-run` created the set.
+    let root = temp_root("save-set-dry-run");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.to_str().expect("fixture path");
+
+    let output = run_failing(&root, &["saves", "set", "create", "probe", "--empty", "--dry-run", "--game", game]);
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("--dry-run"), "the refusal names the flag: {stderr}");
+    assert!(
+        !root.join(".sa-mod-manager").join("save-sets").join("probe").exists(),
+        "a dry run creates no save set"
+    );
+}

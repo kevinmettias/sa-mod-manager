@@ -112,6 +112,14 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             other => positional.push(other.to_string()),
         }
     }
+    // Only gc previews. Every other subcommand took the flag and ignored it,
+    // so a "dry run" created, imported or captured for real.
+    if dry_run && subcommand != "gc"
+    {
+        return Err(AppError::Usage(format!(
+            "saves set {subcommand} has no --dry-run; only `saves set gc` previews"
+        )));
+    }
     return match subcommand.as_str()
     {
         "providers" => save_set_providers(SaveSetCommandOptions { profile, save_roots, description, label_text, tags, capture_provider, capture_format, artifact_path, from_set, revision, positional, game_root, json, reason, from_live, empty, clear, dry_run }),
