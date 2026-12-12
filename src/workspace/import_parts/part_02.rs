@@ -63,6 +63,10 @@ fn import_package_with_options_as_inner(
         refresh_roots,
         as_id,
     } = request;
+    // The package path is recorded (import.json, mod.json) and later imports
+    // are compared with it; as typed, a relative one named another folder
+    // once read from anywhere else.
+    let package = &crate::reporting::absolute_path(package.to_path_buf());
     ensure_state(&options.game_root)?;
     let option_selection = if include_all_options
     {

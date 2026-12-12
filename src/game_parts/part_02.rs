@@ -222,25 +222,15 @@ fn discover_saints_row(root: &Path) -> Option<GameInstall>
 /// from.
 pub(crate) fn install_root_for(path: &Path) -> PathBuf
 {
-    let path = absolute_folder(without_stray_quote(path));
+    // Journals, run records and printed commands name game files by the game
+    // root: a relative one (`--game .`) read from another working folder named
+    // other files, so a run prepared with it could not be cleaned up elsewhere.
+    let path = crate::reporting::absolute_path(without_stray_quote(path));
     return discover_install_at(&path)
         .map(|install| PathBuf::from(install.root))
         .unwrap_or(path);
 }
 
-/// A relative folder (`--game .`) as the absolute one it names now. Journals,
-/// run records and printed commands name game files by the game root, and a
-/// relative one read from another working folder names other files: a run
-/// prepared with `--game .` could not be cleaned up from anywhere else. An
-/// absolute folder is kept exactly as given.
-fn absolute_folder(path: PathBuf) -> PathBuf
-{
-    if path.is_absolute() || path.as_os_str().is_empty()
-    {
-        return path;
-    }
-    return std::path::absolute(&path).unwrap_or(path);
-}
 
 /// A folder typed on the Windows command line as `"F:\Games\GTA SA\"` arrives as
 /// `F:\Games\GTA SA"`: the backslash before the closing quote escapes it, and

@@ -39,6 +39,20 @@ pub(crate) fn is_contained_relative_path(path: &str) -> bool
             .all(|component| matches!(component, std::path::Component::Normal(_) | std::path::Component::CurDir));
 }
 
+/// A relative path (`--game .`, `modloader\Live Mod`) as the absolute one it
+/// names from the working folder now; an absolute path is kept exactly as
+/// given. A path the manager records (a game root in a journal, a package in
+/// `mod.json`) is read again later, often from another working folder, where a
+/// relative one names other files.
+pub(crate) fn absolute_path(path: std::path::PathBuf) -> std::path::PathBuf
+{
+    if path.is_absolute() || path.as_os_str().is_empty()
+    {
+        return path;
+    }
+    return std::path::absolute(&path).unwrap_or(path);
+}
+
 /// Whether two game-relative paths name one file. The games resolve their
 /// files without regard to case or slash direction, so `Data\Settings.ini`
 /// and `data/settings.ini` are the same file.
