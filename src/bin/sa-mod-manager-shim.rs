@@ -466,11 +466,19 @@ mod shim
             ) else {
                 continue;
             };
-            last_kind.insert(journal.to_string(), kind.to_string());
+            // Paired by transaction id, the journal's file name, as the
+            // manager pairs them: a cleanup records the journal as it was
+            // given (relative to the game folder, another spelling), which
+            // the run's absolute path does not match.
+            let name = journal.rsplit(['/', '\\']).next().unwrap_or(journal);
+            let transaction = name.strip_suffix(".journal").unwrap_or(name);
+            last_kind.insert(transaction.to_ascii_lowercase(), kind.to_string());
         }
-        return last_kind
-            .iter()
-            .any(|(journal, kind)| kind == "prepared" && Path::new(journal).is_file());
+        let journals = root.join(".sa-mod-manager").join("journals");
+        return last_kind.iter().any(|(transaction, kind)| {
+            let journal = journals.join(format!("{transaction}.journal"));
+            return kind == "prepared" && journal.is_file();
+        });
     }
 
     fn read_active_profile(root: &Path) -> Option<String>
@@ -1276,6 +1284,40 @@ mod shim
             )
             .expect("write history");
             assert!(has_pending_journal(&root), "a run still applied warns");
+            std::fs::remove_dir_all(&root).expect("remove fixture");
+        }
+
+        #[test]
+        fn a_run_cleaned_up_through_another_spelling_of_its_journal_does_not_warn()
+        {
+            // A run records its journal by absolute path; a cleanup records
+            // the path it was given, such as one relative to the game folder.
+            // Paired by the whole path, the cleaned-up run still read as
+            // applied, and every launch warned about it.
+            let root = std::env::temp_dir().join(format!(
+                "sa-mod-manager-shim-respelled-{}",
+                std::process::id()
+            ));
+            let journals = root.join(".sa-mod-manager").join("journals");
+            std::fs::create_dir_all(&journals).expect("create fixture");
+            let journal = journals.join("run-p-1.journal");
+            std::fs::write(&journal, "version=1\n").expect("write journal");
+            let absolute = journal.display().to_string().replace('\\', "/").to_ascii_lowercase();
+            let event = |kind: &str, journal: &str| {
+                return serde_json::json!({"kind": kind, "profile": "p", "journal": journal, "unix": 1})
+                    .to_string();
+            };
+            std::fs::write(
+                root.join(".sa-mod-manager").join("deploy-history.jsonl"),
+                format!(
+                    "{}\n{}\n",
+                    event("prepared", &absolute),
+                    event("rolled-back", ".sa-mod-manager/journals/run-p-1.journal")
+                ),
+            )
+            .expect("write history");
+
+            assert!(!has_pending_journal(&root), "the cleaned-up run does not warn");
             std::fs::remove_dir_all(&root).expect("remove fixture");
         }
 
