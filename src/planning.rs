@@ -44,7 +44,7 @@ pub(crate) use deploy_history::{
 pub(crate) use copy_journal::{
     CopyPolicy, destination_is_identical, has_destination_winner_allowance, install_root_destination,
     install_root_relative, is_runtime_layer_file, is_save_file, should_skip_file, winner_claims,
-    is_winner_pattern_match,
+    is_winner_pattern_match, pattern_identity,
 };
 pub(crate) use hash_cache::{cached_content_hash, flush_hash_cache};
 pub(crate) use plan_dedupe::{option_collision_message, selected_option_collisions};

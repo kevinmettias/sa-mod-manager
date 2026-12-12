@@ -404,6 +404,14 @@ pub(crate) fn is_winner_pattern_match(pattern: &str, relative: &str) -> bool
     };
 }
 
+/// What two skip or winner patterns share when a run matches them alike: the
+/// pattern as matched, case folded as matched. Replacing or removing one by
+/// its spelling instead left a twin that still matched.
+pub(crate) fn pattern_identity(pattern: &str) -> Option<String>
+{
+    return normalized_pattern(pattern).map(|pattern| pattern.to_lowercase());
+}
+
 /// Every mod id named by a `winners` pattern that matches this destination.
 /// Empty means no override applies; two different ids mean nothing copies the
 /// file (each pattern suppresses the other's mod).

@@ -48,11 +48,9 @@ pub(crate) fn set_profile_winner(
     // spelled differently is the same claim: a new choice replaces it, or the
     // two claims (naming different mods) would suppress each other and leave
     // the file with no provider.
-    let normalized_pattern = pattern.replace('\\', "/");
+    let identity = crate::planning::pattern_identity(pattern);
     let same_pattern = |existing: &str| {
-        return existing
-            .replace('\\', "/")
-            .eq_ignore_ascii_case(&normalized_pattern);
+        return crate::planning::pattern_identity(existing) == identity;
     };
     object.retain(|existing, _| !same_pattern(existing));
     if let Some(winner) = winner
