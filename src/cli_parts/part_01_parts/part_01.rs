@@ -421,7 +421,7 @@ fn optional_explicit_game_root_from_arguments(arguments: Vec<String>) -> Option<
     return match cursor.next_optional()
     {
         Some(flag) if flag == GAME_FLAG => cursor.next_optional().map(PathBuf::from),
-        Some(path) => Some(PathBuf::from(path)),
+        Some(path) => Some(crate::game::install_root_for(Path::new(&path))),
         None => None,
     };
 }
