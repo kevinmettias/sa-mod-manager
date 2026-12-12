@@ -193,11 +193,14 @@ pub(crate) fn preview_profile_patch(
         )));
     }
     let dest = game_root.join(&relative);
+    // A run applies patches after it copies the mods: when a mod deploys this
+    // file, its copy is what the run patches, not the file there now.
+    let base = run_patch_base(game_root, profile_name, &dest);
     let mut preview = PatchPreview {
         profile: profile_name.to_string(),
         target,
         file: dest.display().to_string(),
-        exists: dest.is_file(),
+        exists: base.is_file(),
         operations: operations.len(),
         applied: 0,
         unmatched: Vec::new(),
@@ -209,7 +212,7 @@ pub(crate) fn preview_profile_patch(
         return Ok(preview);
     }
     let bytes =
-        fs::read(&dest).with_context(|| format!("read patch target {}", dest.display()))?;
+        fs::read(&base).with_context(|| format!("read patch target {}", base.display()))?;
     let text = decode_text_with_encoding(&bytes).text;
     let outcome = apply_line_patches(&text, &operations);
     preview.applied = outcome.applied;
@@ -227,6 +230,24 @@ pub(crate) fn preview_profile_patch(
         preview.removed = lines_unique_to(&text, &outcome.text);
     }
     return Ok(preview);
+}
+
+/// The file a run patches at `dest`: the copy the winning mod deploys there,
+/// or the file the game folder holds when no mod deploys one.
+fn run_patch_base(game_root: &Path, profile_name: &str, dest: &Path) -> PathBuf
+{
+    let key = |path: &Path| path.to_string_lossy().replace('\\', "/").to_lowercase();
+    let wanted = key(dest);
+    return super::collect_run_plan(game_root, profile_name)
+        .ok()
+        .and_then(|plan| {
+            plan.placements
+                .into_iter()
+                .rev()
+                .find(|placement| key(&placement.destination) == wanted)
+        })
+        .map(|placement| placement.source)
+        .unwrap_or_else(|| dest.to_path_buf());
 }
 
 /// Write a profile's patch map as a portable file another profile (or another
