@@ -88,3 +88,47 @@
             remove_directory_if_exists(&root).fixture("remove fixture");
         }
     }
+
+    #[test]
+    fn a_selected_option_with_its_own_candidate_is_planned_once()
+    {
+        // An ASI mod in a wrapper folder with an Extras/ option of models:
+        // the wrapper is the ASI payload (game root) and holds the option, so
+        // the payload is split around it. The selected option went in as a
+        // part of the payload, at the payload's target, while its own
+        // candidate planned it into the mod's ModLoader folder: the models
+        // were deployed twice, once loose in the game's own models/ folder.
+        let root = test_root("option_with_own_candidate");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        let package = root.join("pack.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Wrapper/x.asi", "plugin"),
+                ("Wrapper/Extras/models/e.dff", "model"),
+            ],
+        );
+        let report = analyze_package(&package, &root).fixture("analyze");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::from(["Wrapper/Extras".to_string()]),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+
+        let plan = build_install_plan(&report, &options);
+
+        let extras: Vec<&InstallOperation> = plan
+            .operations
+            .iter()
+            .filter(|operation| normalize_path(&operation.source_root).eq_ignore_ascii_case("Wrapper/Extras"))
+            .collect();
+        assert_eq!(extras.len(), 1, "the option is planned once: {:#?}", describe(&plan));
+        assert!(
+            extras[0].target_root.ends_with(Path::new("modloader").join("100_pack")),
+            "by its own candidate: {}",
+            extras[0].target_root.display()
+        );
+        remove_directory_if_exists(&root).fixture("remove fixture");
+    }

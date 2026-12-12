@@ -439,7 +439,15 @@ fn decomposed_option_sources(
         let lower = child.to_ascii_lowercase();
         if options.contains(&lower)
         {
-            if option_selected(includes, &child, option_groups)
+            // A selected option with a candidate of its own is planned from
+            // that candidate, routed by what it holds; as a part of this
+            // payload as well, it was planned twice, the second time at the
+            // payload's target.
+            let own_candidate = report
+                .install_candidates
+                .iter()
+                .any(|candidate| same_source_root(&candidate.source_root, &child));
+            if option_selected(includes, &child, option_groups) && !own_candidate
             {
                 roots.push(child);
             }
