@@ -213,7 +213,7 @@ fn import_bundle(
         // shell, given the profile's launch arguments as its command).
         dropped_launcher = profile
             .launch_executable
-            .take_if(|launcher| !is_inside_the_game_folder(launcher));
+            .take_if(|launcher| !crate::reporting::is_contained_relative_path(launcher));
     }
     write_profile_json(game_root, &profile)?;
     let separators: Vec<Separator> = bundle
@@ -257,18 +257,6 @@ fn import_bundle(
         content_mismatches,
         dropped_launcher,
     });
-}
-
-/// Whether a launcher names a file inside the game folder: a relative path
-/// that never climbs out of it, as the launch resolves it against the game
-/// root. An absolute path, a drive or a `..` can name any program.
-fn is_inside_the_game_folder(launcher: &str) -> bool
-{
-    let launcher = launcher.trim();
-    return !launcher.is_empty()
-        && Path::new(launcher)
-            .components()
-            .all(|component| matches!(component, std::path::Component::Normal(_) | std::path::Component::CurDir));
 }
 
 fn absolute_config_path(game_root: &Path, path: &Path) -> PathBuf

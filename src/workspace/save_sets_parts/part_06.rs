@@ -45,4 +45,5 @@ mod tests
     include!("sections/part_39.rs");
     include!("sections/part_40.rs");
     include!("sections/part_41.rs");
+    include!("sections/part_42.rs");
 }

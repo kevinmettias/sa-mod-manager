@@ -271,11 +271,7 @@ fn probe_32bit_mount(probe: X86Probe<'_>) -> ProbeOutcome
 #[cfg(windows)]
 fn safe_relative(target: &str) -> bool
 {
-    let path = Path::new(target);
-    return !path.is_absolute()
-        && !path
-            .components()
-            .any(|component| matches!(component, std::path::Component::ParentDir));
+    return crate::reporting::is_contained_relative_path(target);
 }
 
 #[cfg(windows)]

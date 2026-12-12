@@ -420,11 +420,7 @@ fn game_snapshot_destination(
         )));
     }
     let relative = Path::new(&file.path);
-    if relative.is_absolute()
-        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        || relative
-            .components()
-            .any(|component| matches!(component, std::path::Component::ParentDir))
+    if !crate::reporting::is_contained_relative_path(&file.path)
     {
         return Err(AppError::Usage(format!(
             "state backup path escapes the game root: {}",

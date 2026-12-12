@@ -218,4 +218,54 @@ mod tests
         assert!(!after[0].in_progress);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_trash_manifest_cannot_restore_a_file_from_outside_its_batch()
+    {
+        // A trashed path was refused only when absolute or holding `..`, and
+        // restore moves that file into place. On Windows a path from the
+        // drive root is neither, so a damaged or edited manifest moved a file
+        // from anywhere on the drive into the game folder.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-outside-batch-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = root.join("game");
+        let batch = root.join("batch");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::create_dir_all(&batch).fixture("create fixture");
+        let outside = root.join("outside.txt");
+        fs::write(&outside, b"not trash").fixture("write fixture");
+        let manifest = TrashManifest {
+            version: 1,
+            created_unix: 0,
+            in_progress: false,
+            entries: vec![TrashEntry {
+                original: game_root.join("restored.txt").display().to_string(),
+                trashed: escaping_name(&outside, "../"),
+                kind: "file".to_string(),
+                sha256: None,
+                size: None,
+            }],
+        };
+
+        let preflight = preflight_trash_restore(&game_root, &batch, &manifest, ForceMode::Unforced);
+        assert!(preflight.is_err(), "{} is refused", manifest.entries[0].trashed);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// `outside`, named so that joining it onto a folder escapes that folder
+    /// past a check for absolute paths and `..`: on Windows, from the drive
+    /// root without its drive; elsewhere, where that form does not exist, with
+    /// a `..` the old check also refused.
+    fn escaping_name(outside: &Path, parent_hops: &str) -> String
+    {
+        let text = outside.display().to_string();
+        return match text.find(':')
+        {
+            Some(colon) if cfg!(windows) => text[colon + 1..].to_string(),
+            _ => format!("{parent_hops}{}", outside.file_name().fixture("file name").to_string_lossy()),
+        };
+    }
 }

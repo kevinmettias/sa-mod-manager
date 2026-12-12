@@ -425,16 +425,5 @@ fn meta_path(game_root: &Path, name: &str) -> PathBuf
 
 fn manifest_path_is_safe(path: &str) -> bool
 {
-    if path.trim().is_empty()
-    {
-        return false;
-    }
-    let candidate = Path::new(path);
-    if candidate.is_absolute()
-    {
-        return false;
-    }
-    return !candidate
-        .components()
-        .any(|component| matches!(component, std::path::Component::ParentDir));
+    return crate::reporting::is_contained_relative_path(path);
 }

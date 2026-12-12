@@ -291,6 +291,15 @@ pub(crate) fn restore_save_snapshot(
     let mut damaged = Vec::new();
     for file in &snapshot.files
     {
+        // The manifest names each file relative to the save folder; one that
+        // leaves it (`..`, an absolute path, a drive) is not a save slot.
+        if !crate::reporting::is_contained_relative_path(&file.name)
+        {
+            return Err(AppError::Usage(format!(
+                "snapshot {} names a file outside the save folder: {}; refusing to restore",
+                snapshot.id, file.name
+            )));
+        }
         let source = directory.join(&file.name);
         if !source.is_file()
         {

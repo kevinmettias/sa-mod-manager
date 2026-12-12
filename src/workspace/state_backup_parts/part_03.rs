@@ -418,4 +418,38 @@ mod tests
         .fixture("write library blob");
         return root;
     }
+
+    #[test]
+    fn a_state_backup_cannot_restore_a_file_outside_the_game_root()
+    {
+        // A game snapshot path was refused only when absolute or holding
+        // `..`. On Windows a path from the drive root is neither, and joining
+        // it onto the game root replaced the root, so a restore wrote the
+        // file wherever it named.
+        let game_root = env::temp_dir().join("sa-mod-manager-state-escape").join("game");
+        let outside = game_root.with_file_name("outside.txt");
+        let file = StateBackupFile {
+            scope: "game".to_string(),
+            path: escaping_name(&outside, "../"),
+            sha256: String::new(),
+            size: 0,
+        };
+
+        let destination = game_snapshot_destination(&game_root, &file);
+        assert!(destination.is_err(), "{} is refused: {destination:?}", file.path);
+    }
+
+    /// `outside`, named so that joining it onto a folder escapes that folder
+    /// past a check for absolute paths and `..`: on Windows, from the drive
+    /// root without its drive; elsewhere, where that form does not exist, with
+    /// a `..` the old check also refused.
+    fn escaping_name(outside: &Path, parent_hops: &str) -> String
+    {
+        let text = outside.display().to_string();
+        return match text.find(':')
+        {
+            Some(colon) if cfg!(windows) => text[colon + 1..].to_string(),
+            _ => format!("{parent_hops}{}", outside.file_name().fixture("file name").to_string_lossy()),
+        };
+    }
 }

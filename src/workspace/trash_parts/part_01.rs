@@ -318,11 +318,7 @@ fn preflight_trash_restore(
     for entry in &manifest.entries
     {
         let relative = Path::new(&entry.trashed);
-        if relative.is_absolute()
-            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-            || relative
-                .components()
-                .any(|component| matches!(component, std::path::Component::ParentDir))
+        if !crate::reporting::is_contained_relative_path(&entry.trashed)
         {
             return Err(AppError::Usage(format!(
                 "trash manifest path escapes the batch: {}",

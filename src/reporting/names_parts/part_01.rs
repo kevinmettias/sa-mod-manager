@@ -27,6 +27,18 @@ pub(crate) fn normalize_path(path: &str) -> String
     return path.replace('\\', "/").trim_matches('/').to_string();
 }
 
+/// Whether `path`, joined onto a folder, stays inside it: a non-empty
+/// relative path made only of plain names. Refusing just absolute paths and
+/// `..` is not enough on Windows, where `\Windows\x` (from the drive root)
+/// and `D:x` (a drive) are neither, yet joining either replaces the folder.
+pub(crate) fn is_contained_relative_path(path: &str) -> bool
+{
+    return !path.trim().is_empty()
+        && std::path::Path::new(path)
+            .components()
+            .all(|component| matches!(component, std::path::Component::Normal(_) | std::path::Component::CurDir));
+}
+
 /// Whether two game-relative paths name one file. The games resolve their
 /// files without regard to case or slash direction, so `Data\Settings.ini`
 /// and `data/settings.ini` are the same file.
