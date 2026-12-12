@@ -24,6 +24,11 @@ pub(crate) struct DeployEvent
     /// the exact revision that was deployed. Absent on older records.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) manifest_hash: Option<String>,
+    /// `profile_inputs_revision` at prepare time: every profile, mod config
+    /// and ModLoader priority edit a run honours changes it. Absent on older
+    /// records, which are judged by `manifest_hash`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) inputs_revision: Option<String>,
     pub(crate) unix: u64,
 }
 
@@ -53,20 +58,20 @@ pub(crate) fn record_deploy_event(
     {
         fs::create_dir_all(parent)?;
     }
-    let manifest_hash = if kind == "prepared" && !profile.is_empty()
-    {
-        crate::workspace::profile_manifest_hash(game_root, profile).ok()
-    }
-    else
-    {
-        None
-    };
+    let prepared = kind == "prepared" && !profile.is_empty();
+    let manifest_hash = prepared
+        .then(|| crate::workspace::profile_manifest_hash(game_root, profile).ok())
+        .flatten();
+    let inputs_revision = prepared
+        .then(|| crate::workspace::profile_inputs_revision(game_root, profile).ok())
+        .flatten();
     let mut lines = read_lines(&path);
     lines.push(serde_json::to_string(&DeployEvent {
         kind: kind.to_string(),
         profile: profile.to_string(),
         journal: journal_identity(journal),
         manifest_hash,
+        inputs_revision,
         unix: unix_now(),
     })
     .map_err(|err| AppError::Tool(format!("serialize deploy event: {err}")))?);
@@ -104,6 +109,7 @@ pub(crate) fn latest_deploy_evidence(
     return Some(DeployEvidence {
         journal: prepared.journal.clone(),
         manifest_hash: prepared.manifest_hash.clone(),
+        inputs_revision: prepared.inputs_revision.clone(),
         rolled_back,
     });
 }
@@ -122,6 +128,8 @@ pub(crate) struct DeployEvidence
     pub(crate) journal: String,
     /// The profile revision recorded with the prepare, when the record has one.
     pub(crate) manifest_hash: Option<String>,
+    /// The fuller revision of everything the run read, when recorded.
+    pub(crate) inputs_revision: Option<String>,
     pub(crate) rolled_back: bool,
 }
 
@@ -184,6 +192,7 @@ mod tests
                 profile: "a".to_string(),
                 journal: "j/a".to_string(),
                 manifest_hash: Some("sha256:aaa".to_string()),
+                inputs_revision: None,
                 unix: 1,
             },
             DeployEvent {
@@ -191,6 +200,7 @@ mod tests
                 profile: "b".to_string(),
                 journal: "j/b".to_string(),
                 manifest_hash: Some("sha256:bbb".to_string()),
+                inputs_revision: None,
                 unix: FIRST_STAMP,
             },
             DeployEvent {
@@ -198,6 +208,7 @@ mod tests
                 profile: String::new(),
                 journal: "j/b".to_string(),
                 manifest_hash: None,
+                inputs_revision: None,
                 unix: SECOND_STAMP,
             },
         ];

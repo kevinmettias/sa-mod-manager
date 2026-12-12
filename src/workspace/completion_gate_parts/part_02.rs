@@ -254,7 +254,13 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
     let recorded_journal = evidence
         .as_ref()
         .map(|evidence| evidence.journal.clone());
-    let current_hash = profile_manifest_hash(game_root, profile_name).ok();
+    // The revision the deploy is compared with: everything a run reads when
+    // the record has it, else (an older record) the profile manifest hash.
+    let current_hash = match evidence.as_ref().and_then(|evidence| evidence.inputs_revision.as_ref())
+    {
+        Some(_) => crate::workspace::profile_inputs_revision(game_root, profile_name).ok(),
+        None => profile_manifest_hash(game_root, profile_name).ok(),
+    };
     let last_run = evidence
         .as_ref()
         .and_then(|evidence| {
@@ -334,7 +340,10 @@ fn rolled_back_deploy_item(
 ) -> DeployItemStatus
 {
     let name = journal_name(&evidence.journal);
-    let recorded = evidence.manifest_hash.as_deref();
+    let recorded = evidence
+        .inputs_revision
+        .as_deref()
+        .or(evidence.manifest_hash.as_deref());
     let stale = matches!(
         (recorded, current_hash),
         (Some(old), Some(new)) if old != new
