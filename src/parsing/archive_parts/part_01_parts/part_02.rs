@@ -243,8 +243,9 @@ fn validate_native_zip_entries(package: &Path) -> Result<(), AppError>
     return validate_archive_entry_paths(package, names.iter().map(String::as_str));
 }
 
-/// Why an archive entry path is unsafe to materialize on Windows, if it is.
-fn entry_name_hazard(name: &str) -> Option<String>
+/// Why a path is unsafe to materialize on Windows, if it is: an archive
+/// entry, or a target a profile or patch names in the game folder.
+pub(crate) fn entry_name_hazard(name: &str) -> Option<String>
 {
     for component in name.replace('\\', "/").split('/')
     {

@@ -23,6 +23,15 @@ pub(crate) fn path_from_package_root(source_root: &str) -> Result<PathBuf, AppEr
                 "unsafe source root: {source_root}"
             )));
         }
+        // A device name or a trailing dot or space is a name Windows reads
+        // differently from how an extended-length path creates it: the game
+        // cannot open such a folder, nor Explorer remove it.
+        if let Some(hazard) = super::archive::entry_name_hazard(part)
+        {
+            return Err(AppError::Usage(format!(
+                "unsafe path {source_root}: {hazard}"
+            )));
+        }
         out.push(part);
     }
     return Ok(out);
@@ -155,4 +164,29 @@ pub(crate) fn backup_relative_for_destination(
         ))
     })?;
     return Ok(relative_path.to_path_buf());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_game_path_naming_a_device_or_ending_in_a_dot_is_refused()
+    {
+        // A root or patch target is checked with this rule when it is set
+        // and again when a run deploys it. It refused only `..` and drives:
+        // `AUX` or `plugins.` were accepted, and the run created a folder
+        // Windows names a device, or strips the dot from, which the game
+        // cannot open and Explorer cannot delete. An archive entry with such
+        // a name was already refused.
+        for unsafe_path in ["AUX", "modloader/aux.ini", "COM1/x.asi", "plugins.", "my mod /x.asi"]
+        {
+            assert!(path_from_package_root(unsafe_path).is_err(), "{unsafe_path} is refused");
+        }
+        for safe_path in [".", "modloader/aux_data/x.asi", "data/handling.cfg", "./cleo"]
+        {
+            assert!(path_from_package_root(safe_path).is_ok(), "{safe_path} is accepted");
+        }
+    }
 }

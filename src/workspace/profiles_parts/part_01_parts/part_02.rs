@@ -398,7 +398,7 @@ pub(crate) fn set_profile_root_target(
     // would refuse must not be saved to fail every later run of the profile.
     path_from_package_root(&target).map_err(|err| {
         AppError::Usage(format!(
-            "root target `{target}` is outside the game folder; name a folder inside it: {err}"
+            "root target `{target}` cannot be deployed; name a folder inside the game folder that Windows can create: {err}"
         ))
     })?;
     update_profile_root_override(game_root, &selector, |over| {
