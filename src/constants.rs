@@ -53,6 +53,9 @@ pub(crate) fn loader_proxy_file_names() -> &'static [&'static str]
         "winmm.dll",
         "d3d8.dll",
         "d3d9.dll",
+        // The Vulkan runtime a d3d9 proxy loads from the game root (Fusion
+        // Fix and DXVK builds for GTA IV ship it beside their d3d9.dll).
+        "vulkan.dll",
         "d3d11.dll",
         "ddraw.dll",
         "binkw32.dll",

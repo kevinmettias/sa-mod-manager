@@ -138,6 +138,49 @@ const SAMPLE_THREE_02: usize = 3;
     }
 
     #[test]
+    fn a_vulkan_runtime_beside_a_d3d9_proxy_is_a_bootstrap_step()
+    {
+        // Fusion Fix ships vulkan.dll beside its d3d9.dll; the proxy loads it
+        // from the game root. It was reported as an unplaceable manual file.
+        let root = test_root("vulkan_runtime");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .fixture("the test fixture is created before this assertion reads it");
+        let package = root.join("proxy.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("d3d9.dll", "proxy"),
+                ("vulkan.dll", "runtime"),
+                ("plugins/GTAIV.EFLC.FusionFix.asi", "asi"),
+            ],
+        );
+
+        let report = analyze_package(&package, &root)
+            .fixture("the test fixture is created before this assertion reads it");
+        assert!(
+            report.manual_payloads.is_empty(),
+            "the runtime is placed, not left as a manual step"
+        );
+        let options = crate::prelude::CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let vulkan = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root == "vulkan.dll")
+            .fixture("the runtime has an install operation");
+        assert_eq!(vulkan.target_kind, crate::prelude::TargetKind::Bootstrap);
+        assert_eq!(vulkan.target_root, root);
+        remove_directory_if_exists(&root)
+            .fixture("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn folders_shipping_the_same_file_names_are_alternatives()
     {
         let roots = BTreeMap::from([
