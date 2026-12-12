@@ -31,7 +31,7 @@ replace), so a crash leaves the old file or the new one, never a truncated one.
 | `sessions/<id>.json` | Managed save-session journal; `sessions/<id>/pre/` holds pre-session snapshots. |
 | `save.lock` | Exclusive lock for managed save sessions. |
 | `local-packages/<id>/` | Manifests for adopted in-place folders (no copies). |
-| `downloads/` | `.part` files and verified results from explicit `fetch`; update archives go to `downloads/updates/<id>/`. |
+| `downloads/` | `.part` files and verified results from explicit `fetch`, one folder per dependency (`downloads/dependencies/<id>/`); update archives go to `downloads/updates/<id>/`. |
 | `library/<id>/versions/` | Captured rollback versions (`index.json` plus one directory per version, keyed `<release>-<tree-hash8>-<timestamp>-<n>`). |
 | `update/cache/` | The last update check per mod. |
 | `update/index.json` | One-file summary of the last complete check (fast path for badge loads; the per-mod cache files remain authoritative). |

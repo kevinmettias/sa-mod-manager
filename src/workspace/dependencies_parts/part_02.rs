@@ -52,11 +52,11 @@ pub(crate) fn fetch_dependency(
         )));
     }
 
-    let downloads = state_directory(game_root).join("downloads");
+    let final_path = download_destination(game_root, &url, &dependency.id);
+    let downloads = final_path.parent().map(Path::to_path_buf).unwrap_or_default();
     fs::create_dir_all(&downloads)?;
-    let file_name = download_file_name(&url, &dependency.id);
+    let file_name = final_path.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
     let partial = downloads.join(format!(".{file_name}.part"));
-    let final_path = downloads.join(&file_name);
 
     log_info!("downloading {} from {url}", dependency.name);
     let agent = ureq::AgentBuilder::new()
@@ -158,16 +158,29 @@ pub(crate) fn fetch_dependency(
 const MAX_DOWNLOAD_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const DOWNLOAD_BUFFER_BYTES: usize = 64 * 1024;
 
+/// Where a dependency's fetch lands: a folder of its own, like update
+/// archives, so two dependencies released under one file name (`release.zip`)
+/// never replace each other's download.
+fn download_destination(game_root: &Path, url: &str, id: &str) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("downloads")
+        .join("dependencies")
+        .join(safe_name(id))
+        .join(download_file_name(url, id));
+}
+
 fn download_file_name(url: &str, id: &str) -> String
 {
     let base = url.split(['?', '#']).next().unwrap_or(url);
     let candidate = base.rsplit('/').next().unwrap_or("");
-    let safe = safe_name(candidate);
-    return if safe.is_empty() {
-        format!("{id}.download")
-    } else {
-        safe
-    };
+    // `safe_name` never returns an empty name, so a URL naming no file is
+    // recognised before it is normalized.
+    if candidate.trim_matches(['.', ' ']).is_empty()
+    {
+        return format!("{}.download", safe_name(id));
+    }
+    return safe_name(candidate);
 }
 
 fn normalize_hash(value: &str) -> String
@@ -240,6 +253,27 @@ fn hex_lower(bytes: &[u8]) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn two_dependencies_never_download_to_one_file()
+    {
+        // Every fetch landed in one downloads/ folder under the URL's last
+        // segment, so two dependencies released as `release.zip` (or whose
+        // URLs end in `/`) shared one file: fetching the second replaced the
+        // first, and the path printed for the first now held the second.
+        let root = Path::new("C:/game");
+        let cleo = download_destination(root, "https://example.org/cleo/releases/release.zip", "cleo");
+        let loader = download_destination(root, "https://example.org/loader/releases/release.zip?x=1", "modloader");
+        assert_ne!(cleo, loader, "each dependency has its own file");
+        assert!(cleo.ends_with("release.zip"), "the file keeps its released name: {}", cleo.display());
+        let bare = download_destination(root, "https://example.org/get/", "pedfuncs");
+        assert_ne!(bare, download_destination(root, "https://example.org/other/", "silentpatch"));
+        assert!(
+            bare.file_name().is_some_and(|name| name.to_string_lossy().contains("pedfuncs")),
+            "a URL naming no file falls back to the dependency's id: {}",
+            bare.display()
+        );
+    }
 
     #[test]
     fn builtin_catalog_ids_are_unique_and_detection_only()
