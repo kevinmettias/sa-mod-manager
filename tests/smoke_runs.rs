@@ -84,7 +84,9 @@ fn sa_activation_incremental_and_cleanup_are_reversible()
         .filter_map(|entry| entry.ok())
         .map(|entry| entry.path())
         .collect();
-    journals.sort();
+    // By creation time, as the window orders them: two runs in one second
+    // share a stem, and the later one's `-1` sorts before `.journal` by name.
+    journals.sort_by_key(|journal| journal_created(journal));
     for journal in journals.iter().rev()
     {
         run(

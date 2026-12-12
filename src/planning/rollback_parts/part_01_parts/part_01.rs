@@ -59,24 +59,14 @@ pub(crate) fn rollback_journal_with_options(
         }
         return Ok(());
     }
-    let rollback = parse_rollback_journal(&content, game_root)?;
-    let mut skipped = KeptDestinations::default();
-    if options.keep_modloader_ini
+    // Runs are cleaned up newest first. A run stacked on this one replaced
+    // its files, or counts on them without a record: a file this transaction
+    // already deployed identically is skipped, not journaled. Taking them
+    // out from under it would leave it recorded as applied over files it
+    // no longer has.
+    let later = super::deploy_history::applied_runs_after(game_root, journal_path);
+    if !later.is_empty()
     {
-        skipped.keep(&game_root.join("modloader").join("modloader.ini"));
-    }
-
-    let preflight = preflight_new_files(game_root, &rollback.new_files, &skipped)
-        .and_then(|()| preflight_backups(game_root, &rollback.backups, &skipped));
-    if let Err(err) = preflight
-    {
-        // A run stacked on this one replaces its files; cleaning that run up
-        // first is all a refusal then takes, so say which one it is.
-        let later = super::deploy_history::applied_runs_after(game_root, journal_path);
-        if later.is_empty()
-        {
-            return Err(err);
-        }
         let (runs, state) = if later.len() == 1
         {
             ("run", "was prepared after this one and is still applied")
@@ -86,10 +76,20 @@ pub(crate) fn rollback_journal_with_options(
             ("runs", "were prepared after this one and are still applied")
         };
         return Err(AppError::Usage(format!(
-            "{err}; {runs} {} {state} and may have replaced its files: clean up the later runs first, newest first",
+            "cannot roll back {}: {runs} {} {state} and may rely on or have replaced its files: clean up the later runs first, newest first",
+            journal_path.display(),
             later.join(", ")
         )));
     }
+    let rollback = parse_rollback_journal(&content, game_root)?;
+    let mut skipped = KeptDestinations::default();
+    if options.keep_modloader_ini
+    {
+        skipped.keep(&game_root.join("modloader").join("modloader.ini"));
+    }
+
+    preflight_new_files(game_root, &rollback.new_files, &skipped)?;
+    preflight_backups(game_root, &rollback.backups, &skipped)?;
 
     apply_rollback_actions(game_root, &rollback, &skipped)?;
     // Before the created directories go: a staged copy would keep one.

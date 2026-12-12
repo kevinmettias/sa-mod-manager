@@ -163,6 +163,55 @@
     }
 
     #[test]
+    fn the_earlier_of_two_stacked_runs_waits_even_when_the_later_one_wrote_nothing()
+    {
+        // A run prepared over another skips every file the earlier one already
+        // deployed identically, so its journal holds no record of them, and
+        // the earlier run's cleanup found nothing changed: it took those files
+        // out from under the later run, which was still recorded as applied
+        // over a vanilla folder.
+        let game_root = test_root("stacked_identical_cleanup_order");
+        let source = game_root.join("sources").join("m");
+        fs::create_dir_all(source.join("payload")).fixture("create fixture");
+        fs::write(source.join("payload").join("m.txt"), b"one").fixture("write payload");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write exe");
+        ensure_state(&game_root).fixture("create state");
+        let config = game_root.join(".sa-mod-manager").join("mods").join("m").join("mod.json");
+        write_test_mod_config(
+            &config,
+            "m",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/m",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
+        );
+        let earlier = prepare_run(&game_root, "default", PrepareRunOptions::default()).fixture("the earlier run");
+        let later = prepare_run(&game_root, "default", PrepareRunOptions::default()).fixture("the later run");
+        let deployed = game_root.join("modloader").join("m").join("m.txt");
+
+        let refused = rollback_journal(Path::new(&earlier.journal), &game_root)
+            .expect_err("a later run still counts on the earlier run's files")
+            .to_string();
+
+        let later_txid = Path::new(&later.journal)
+            .file_stem()
+            .and_then(OsStr::to_str)
+            .fixture("the later run's id")
+            .to_string();
+        assert!(refused.contains(&later_txid), "the message names the run to clean up first: {refused}");
+        assert!(deployed.is_file(), "the later run keeps its files");
+        rollback_journal(Path::new(&later.journal), &game_root).fixture("clean up the later run");
+        rollback_journal(Path::new(&earlier.journal), &game_root).fixture("then the earlier one");
+        assert!(!deployed.exists(), "both runs are cleaned up");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
+    #[test]
     fn a_profile_patch_never_edits_the_managers_own_state()
     {
         // A profile's patches name a target path and apply on every run, and

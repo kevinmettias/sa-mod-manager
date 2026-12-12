@@ -142,8 +142,17 @@ pub fn latest_journal(root: &Path) -> PathBuf
         .map(|entry| entry.path())
         .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("journal"))
         .collect();
-    paths.sort();
+    paths.sort_by_key(|path| journal_created(path));
     return paths.pop().expect("a journal was written");
+}
+
+/// When a journal was written, which orders runs: two prepared in one second
+/// share a name stem, and the later one's `-1` sorts first by name.
+pub fn journal_created(journal: &Path) -> Option<std::time::SystemTime>
+{
+    return fs::metadata(journal)
+        .and_then(|metadata| metadata.created().or_else(|_| metadata.modified()))
+        .ok();
 }
 
 pub fn write_profile(root: &Path, name: &str, mod_id: &str, config: &Path)
