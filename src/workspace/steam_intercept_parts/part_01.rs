@@ -287,6 +287,15 @@ fn run_steam_intercept(
         let had_value = locate_launch_option(&text, &app.app_id)?
             .value
             .is_some();
+        // Removal takes back only what the manager set: the wrapper it
+        // recorded installing, or, with no record, a wrapper naming its own
+        // shim. Other options are the owner's (set before the manager, or in
+        // place of its wrapper since) and are left exactly as they are.
+        let manager_owned = match record.apps.get(&app.app_id)
+        {
+            Some(entry) => current == entry.installed,
+            None => current.contains("%command%") && current.contains(&forward_path(request.shim)),
+        };
         let proposed = if install
                        {
             compose_steam_launch_option(
@@ -296,13 +305,17 @@ fn run_steam_intercept(
                 &app.display_name,
             )
                        }
-        else
+        else if manager_owned
                        {
             record
                 .apps
                 .get(&app.app_id)
                 .map(|entry| entry.previous.clone())
                 .unwrap_or_default()
+                       }
+        else
+                       {
+            current.clone()
                        };
         targets.push(SteamInterceptTarget {
             app_id: app.app_id.clone(),
@@ -358,6 +371,13 @@ fn run_steam_intercept(
         {
             if let Some(entry) = record.apps.get_mut(&app.app_id)
             {
+                // The owner replaced the wrapper since it was recorded: their
+                // options now are the ones a removal gives back.
+                if !manager_owned
+                {
+                    entry.previous = current;
+                    entry.had_value = had_value;
+                }
                 entry.installed = proposed;
             }
             else

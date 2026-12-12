@@ -290,6 +290,75 @@ mod tests
     }
 
     #[test]
+    fn removing_the_launch_prompt_never_erases_launch_options_it_did_not_set()
+    {
+        // Removal restored each app's recorded previous options, or blanked
+        // them when nothing was recorded, without checking that the current
+        // options were the manager's. Run with no record (never installed,
+        // or the record lost), it erased the owner's own launch options; run
+        // after the owner had replaced the wrapper, it overwrote their newer
+        // choice with the old one.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-steam-remove-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("steamapps").join("common").join("GTA San Andreas");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        std::fs::write(
+            root.join("steamapps").join("appmanifest_12120.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"12120\"\n\t\"installdir\"\t\t\"GTA San Andreas\"\n}\n",
+        )
+        .expect("write manifest");
+        let config = root.join("config");
+        std::fs::create_dir_all(&config).expect("create fixture");
+        let localconfig = config.join("localconfig.vdf");
+        // Steam keeps per-app launch options under Software/Valve/Steam/apps.
+        let with_options = |options: &str| {
+            return format!(
+                "\"UserLocalConfigStore\"\n{{\n\t\"Software\"\n\t{{\n\t\t\"Valve\"\n\t\t{{\n\t\t\t\"Steam\"\n\t\t\t{{\n\t\t\t\t\"apps\"\n\t\t\t\t{{\n\t\t\t\t\t\"12120\"\n\t\t\t\t\t{{\n\t\t\t\t\t\t\"LaunchOptions\"\t\t\"{options}\"\n\t\t\t\t\t}}\n\t\t\t\t}}\n\t\t\t}}\n\t\t}}\n\t}}\n}}\n"
+            );
+        };
+        let shim = root.join("shim.exe");
+        std::fs::write(&shim, b"shim").expect("write fixture");
+        let roots = vec![game.clone()];
+        let request = |replace: bool| SteamInterceptRequest {
+            game_roots: &roots,
+            shim: &shim,
+            manager: Path::new("manager.exe"),
+            account: None,
+            steam_root: None,
+            localconfig: Some(&localconfig),
+            replace,
+            dry_run: false,
+        };
+        let options_now = || {
+            let text = std::fs::read_to_string(&localconfig).expect("read localconfig");
+            return current_launch_option(&text, "12120").unwrap_or_default();
+        };
+
+        // Never installed: the owner's own options stay.
+        std::fs::write(&localconfig, with_options("-novid")).expect("write localconfig");
+        let _ = remove_steam_intercept(&request(false));
+        assert_eq!(options_now(), "-novid", "options the manager never set are kept");
+
+        // Installed, then replaced by the owner: their newer choice stays.
+        install_steam_intercept(&request(true)).expect("install");
+        assert!(options_now().contains("%command%"), "the wrapper is installed");
+        std::fs::write(&localconfig, with_options("-windowed")).expect("owner edits options");
+        let _ = remove_steam_intercept(&request(false));
+        assert_eq!(options_now(), "-windowed", "the owner's newer options are kept");
+
+        // Installed again over options set since: removal gives those back.
+        std::fs::write(&localconfig, with_options("-fresh")).expect("owner sets options");
+        install_steam_intercept(&request(true)).expect("install again");
+        remove_steam_intercept(&request(false)).expect("remove");
+        assert_eq!(options_now(), "-fresh", "removal restores the options the install replaced");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn account_conversion_uses_the_steam_id_base()
     {
         let text = "\"users\"\n{\n\t\"76561198127147130\"\n\t{\n\t\t\"MostRecent\"\t\t\"1\"\n\t}\n}\n";
