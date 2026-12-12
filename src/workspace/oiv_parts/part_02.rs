@@ -123,8 +123,10 @@ fn ensure_replaceable_export_folder(output: &Path, source_dir: &Path) -> Result<
             output.display()
         )));
     }
+    let mut empty = true;
     for entry in fs::read_dir(output)?
     {
+        empty = false;
         let name = entry?.file_name().to_string_lossy().to_string();
         if !EXPORT_ENTRIES.iter().any(|export_entry| export_entry.eq_ignore_ascii_case(&name))
         {
@@ -133,6 +135,16 @@ fn ensure_replaceable_export_folder(output: &Path, source_dir: &Path) -> Result<
                 output.display()
             )));
         }
+    }
+    // Sharing a name with what an export writes is not having been written by
+    // one: the owner's own `files` folder would otherwise be deleted whole.
+    // Every export writes its assembly.xml.
+    if !empty && !output.join("assembly.xml").is_file()
+    {
+        return Err(AppError::Usage(format!(
+            "{} was not written by an export (it has no assembly.xml); choose an empty or new output folder",
+            output.display()
+        )));
     }
     return Ok(());
 }
@@ -352,6 +364,39 @@ mod tests
         let previous = root.join("pkg");
         export(&previous).expect("first export");
         export(&previous).expect("export again over it");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_folder_that_only_shares_an_export_name_is_not_deleted()
+    {
+        // An output folder was taken for an earlier export when every name in
+        // it was one an export writes, so a folder holding nothing but the
+        // owner's own `files` folder (or a README.txt) passed, and the
+        // recursive delete took everything in it. An earlier export always
+        // wrote its assembly.xml.
+        let root = test_root("output-shares-a-name");
+        let source = root.join("source");
+        fs::create_dir_all(source.join("models")).expect("create fixture");
+        fs::write(source.join("models/car.wdr"), b"wdr").expect("write fixture");
+        let output = root.join("out");
+        fs::create_dir_all(output.join("files")).expect("create fixture");
+        fs::write(output.join("files").join("thesis.docx"), b"mine").expect("write fixture");
+
+        let exported = build_oiv_package(OivBuildRequest {
+            source_dir: &source,
+            archive: "update/update.rpf",
+            destination: "common/data",
+            output: &output,
+            includes: &[],
+            all_files: false,
+        });
+
+        assert!(exported.is_err(), "a folder no export wrote is refused");
+        assert_eq!(
+            fs::read(output.join("files").join("thesis.docx")).expect("the owner's file is kept"),
+            b"mine"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
