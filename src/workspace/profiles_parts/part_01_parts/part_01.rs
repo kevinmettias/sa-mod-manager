@@ -218,13 +218,15 @@ pub(crate) fn add_mod_to_profile_json(
         entry.config = config_path.to_path_buf();
         return write_profile_json(game_root, &profile);
     }
+    // Saturating: a load order set near the integer limit must not wrap the
+    // new mod to a negative order, which would load it first.
     let next_order = profile
         .mods
         .iter()
         .map(|entry| entry.load_order)
         .max()
         .unwrap_or(0)
-        + LOAD_ORDER_STEP;
+        .saturating_add(LOAD_ORDER_STEP);
     profile.mods.push(ProfileModEntry {
         id: config.id,
         enabled: true,
