@@ -200,6 +200,14 @@ fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         }
     }
+    // Only launch previews. `register` took the flag and ignored it,
+    // replacing the profile registered under the same id.
+    if dry_run && subcommand != "launch"
+    {
+        return Err(usage_error(&format!(
+            "emulator {subcommand} has no --dry-run; only `emulator launch` previews"
+        )));
+    }
     return match subcommand.as_str()
     {
         "status" => print_emulator_status(&game_root, OutputMode::from_json(json)),

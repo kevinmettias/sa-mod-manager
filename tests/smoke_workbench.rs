@@ -1526,3 +1526,27 @@ fn a_save_set_dry_run_outside_gc_writes_nothing()
         "a dry run creates no save set"
     );
 }
+
+#[test]
+fn an_emulator_register_dry_run_registers_nothing()
+{
+    // Only `emulator launch` previews. `register` took --dry-run and ignored
+    // it, replacing any profile registered under the same id.
+    let root = temp_root("emulator-dry-run");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let emulator = root.join("emulator.exe");
+    fs::write(&emulator, b"exe").expect("write emulator");
+    let game = root.to_str().expect("fixture path");
+    let register = [
+        "emulator", "register", "--id", "probe", "--core", "pcsx2",
+        "--executable", emulator.to_str().expect("emulator path"), "--dry-run", "--game", game,
+    ];
+
+    let output = run_failing(&root, &register);
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("--dry-run"), "the refusal names the flag: {stderr}");
+    let status = run(&root, &["emulator", "status", "--json", "--game", game]);
+    let status: serde_json::Value = serde_json::from_slice(&status.stdout).expect("parse status");
+    assert_eq!(status["profiles"], serde_json::json!([]), "a dry run registers nothing");
+}
