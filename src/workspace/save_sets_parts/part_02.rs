@@ -69,6 +69,10 @@ pub(crate) fn replace_root_from_sources(
         {
             fs::create_dir_all(parent)?;
         }
+        // Players mark saves read-only to keep them; Windows refuses to
+        // replace such a file, and the restore would stop half way.
+        sa_mod_manager_file_system::clear_read_only(&destination)
+            .with_context(|| format!("make {} writable", destination.display()))?;
         copy_file_atomic(&source, &destination)?;
         let actual = sha256_file(&destination)?;
         if actual != file.sha256
