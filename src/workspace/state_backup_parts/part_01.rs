@@ -282,41 +282,38 @@ pub(crate) fn restore_state_backup(
         "pre-restore",
         Pruning::Keep,
     )?;
-    let restored = match apply_manifest(target, &manifest)
+    // Applying the snapshot, removing what it does not hold and checking
+    // every file is one step: whichever part fails, the state goes back to
+    // the pre-restore snapshot as a whole.
+    let outcome = (|| -> Result<(usize, usize), AppError> {
+        let restored = apply_manifest(target, &manifest)?;
+        let removed = remove_extras(target, &manifest, &pre.id)?;
+        for file in &manifest.files
+        {
+            let destination = destination_for(target, file)?;
+            let actual = sha256_file(&destination)?;
+            if actual != file.sha256
+            {
+                return Err(AppError::Tool(format!(
+                    "restored file {} does not match its recorded hash",
+                    destination.display()
+                )));
+            }
+        }
+        return Ok((restored, removed));
+    })();
+    let (restored, removed) = match outcome
     {
-        Ok(count) => count,
+        Ok(counts) => counts,
         Err(err) =>
         {
-            let snapshot_directory_value_4 = snapshot_directory(target, &pre.id);
-            if let Ok(pre_manifest) = read_manifest(&snapshot_directory_value_4)
-            {
-                let _ = apply_manifest(target, &pre_manifest);
-            }
+            return_to_snapshot(target, &pre.id);
             return Err(err.context(format!(
-                "restore state backup {id}; the pre-restore snapshot is {}",
+                "restore state backup {id}; the state was returned to the pre-restore snapshot {}",
                 pre.id
             )));
         }
     };
-    let removed = remove_extras(target, &manifest, &pre.id)?;
-    for file in &manifest.files
-    {
-        let destination = destination_for(target, file)?;
-        let actual = sha256_file(&destination)?;
-        if actual != file.sha256
-        {
-            let snapshot_directory_value_3 = snapshot_directory(target, &pre.id);
-            if let Ok(pre_manifest) = read_manifest(&snapshot_directory_value_3)
-            {
-                let _ = apply_manifest(target, &pre_manifest);
-            }
-            return Err(AppError::Tool(format!(
-                "restored file {} does not match its recorded hash; pre-restore snapshot {}",
-                destination.display(),
-                pre.id
-            )));
-        }
-    }
     return Ok(StateBackupRestoreReport {
         id: id.to_string(),
         restored,

@@ -303,6 +303,35 @@ mod tests
     }
 
     #[test]
+    fn a_failed_restore_returns_the_state_to_the_pre_restore_snapshot()
+    {
+        // A restore that failed part way re-applied the pre-restore snapshot
+        // over the files it lists, but files the failed restore had already
+        // written and the pre-restore state did not have stayed behind.
+        test_backup_root();
+        let root = fixture("failed-restore");
+        let target = StateBackupTarget::Game(&root);
+        let profiles = root.join(".sa-mod-manager").join("profiles");
+        fs::write(profiles.join("a_extra.json"), b"extra").fixture("write extra");
+        fs::write(profiles.join("z.json"), b"zed").fixture("write z");
+        let snapshot = create_state_backup(target, "test", "manual").fixture("snapshot");
+        fs::remove_file(profiles.join("a_extra.json")).fixture("delete extra");
+        // A folder where the snapshot has a file makes restoring it fail,
+        // after `a_extra.json` (earlier in the folder) was restored.
+        fs::remove_file(profiles.join("z.json")).fixture("delete z");
+        fs::create_dir_all(profiles.join("z.json")).fixture("block z");
+
+        let restore = restore_state_backup(target, &snapshot.id);
+
+        assert!(restore.is_err(), "the restore fails on z.json");
+        assert!(
+            !profiles.join("a_extra.json").exists(),
+            "the state is back to what it was before the restore"
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn a_snapshot_of_unchanged_state_repairs_the_snapshot_it_reuses()
     {
         // With state unchanged, a snapshot reuses the latest one. It returned

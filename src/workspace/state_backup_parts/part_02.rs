@@ -60,16 +60,49 @@ fn apply_manifest(
     let mut restored = 0usize;
     for file in &manifest.files
     {
-        let object = object_store(target).object_path(&file.sha256);
-        let destination = destination_for(target, file)?;
-        if let Some(parent) = destination.parent()
-        {
-            fs::create_dir_all(parent)?;
-        }
-        copy_file_atomic(&object, &destination)?;
+        apply_file(target, file)?;
         restored += 1;
     }
     return Ok(restored);
+}
+
+fn apply_file(target: StateBackupTarget<'_>, file: &StateBackupFile) -> Result<(), AppError>
+{
+    let object = object_store(target).object_path(&file.sha256);
+    let destination = destination_for(target, file)?;
+    if let Some(parent) = destination.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    copy_file_atomic(&object, &destination)?;
+    return Ok(());
+}
+
+/// Put the state back to a snapshot after a failed restore: every file it
+/// holds is written back (one that fails does not stop the rest), and the
+/// files it does not hold, which the failed restore wrote, are removed.
+fn return_to_snapshot(target: StateBackupTarget<'_>, id: &str)
+{
+    let manifest = match read_manifest(&snapshot_directory(target, id))
+    {
+        Ok(manifest) => manifest,
+        Err(err) =>
+        {
+            log_warn!("could not read the pre-restore snapshot {id}: {err}");
+            return;
+        }
+    };
+    for file in &manifest.files
+    {
+        if let Err(err) = apply_file(target, file)
+        {
+            log_warn!("could not return {} to the pre-restore snapshot {id}: {err}", file.path);
+        }
+    }
+    if let Err(err) = remove_extras(target, &manifest, id)
+    {
+        log_warn!("could not remove files the failed restore wrote: {err}");
+    }
 }
 
 fn destination_for(
