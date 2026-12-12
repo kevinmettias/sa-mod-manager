@@ -240,7 +240,9 @@ action it describes. Prefixes the readers understand:
 | `blocked_save=<relative>\|<dest>` | Game save/profile data was refused by a copy. |
 | `blocked_review=<id>\|<shape>` | Skipped because the package still needs review. |
 | `preflight_override=<reason>` | A `--force` run recorded its overridden blocker. |
+| `rolled_back=<unix>` | Appended once the rollback has restored the folder; a later rollback of this journal does nothing. |
 
 Rollback restores `backup=` originals, removes `new=` files and leaves skip
-lines alone. `cleanup-run` reverses a materialized run in reverse order;
+lines alone. A journal rolls back once: its records would still match a later
+run that deployed the same files, so cleaning it up again would undo that run. `cleanup-run` reverses a materialized run in reverse order;
 `--keep-ini` leaves `modloader.ini` as-is.

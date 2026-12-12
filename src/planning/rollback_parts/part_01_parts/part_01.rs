@@ -12,6 +12,11 @@ use super::copy_journal::{DIRECTORIES_JOURNALED, file_hash};
 const MAX_JOURNAL_BYTES: u64 = 64 * 1024 * 1024;
 const BACKUP_JOURNAL_FIELD_COUNT: usize = 2;
 const COPY_JOURNAL_FIELD_COUNT: usize = 3;
+/// The record a finished rollback appends to its journal. A journal rolls back
+/// once: its records keep matching any later run that deploys the same files,
+/// so rolling it back again would undo that run and put this run's older
+/// originals over the current ones.
+const ROLLED_BACK_RECORD: &str = "rolled_back=";
 
 /// Optional rollback behavior. `keep_modloader_ini` leaves the current
 /// `modloader/modloader.ini` untouched while restoring everything else; useful
@@ -38,6 +43,13 @@ pub(crate) fn rollback_journal_with_options(
     ensure_journal_allowed(game_root, journal_path)?;
     let content = read_capped(journal_path, MAX_JOURNAL_BYTES)
         .with_context(|| format!("read rollback journal {}", journal_path.display()))?;
+    // Checked before the records are parsed: the marker is written last, so
+    // even a journal whose final record was torn is already restored.
+    if journal_already_rolled_back(&content)
+    {
+        log_info!("already rolled back, nothing to restore: {}", journal_path.display());
+        return Ok(());
+    }
     let rollback = parse_rollback_journal(&content)?;
     let mut skipped = KeptDestinations::default();
     if options.keep_modloader_ini
@@ -53,12 +65,44 @@ pub(crate) fn rollback_journal_with_options(
     {
         remove_created_directories(game_root, &rollback.created_directories);
     }
+    // The folder is restored either way; without the marker a later rollback
+    // of this journal is only as guarded as before, so say so and go on.
+    if let Err(err) = mark_journal_rolled_back(journal_path, &content)
+    {
+        log_warn!(
+            "could not mark {} as rolled back; do not clean it up again after another run: {err}",
+            journal_path.display()
+        );
+    }
 
     log_info!("rollback complete: {}", journal_path.display());
     if let Err(err) = crate::planning::record_deploy_event(game_root, "rolled-back", "", journal_path)
     {
         log_warn!("could not record deploy history: {err}");
     }
+    return Ok(());
+}
+
+fn journal_already_rolled_back(content: &str) -> bool
+{
+    return content.lines().any(|line| line.starts_with(ROLLED_BACK_RECORD));
+}
+
+/// Append the rolled-back record, synced. A torn final record is ended first
+/// so the marker stands on its own line; rollback never parses the records of
+/// a marked journal, so ending the torn line cannot make it act on it.
+fn mark_journal_rolled_back(journal_path: &Path, content: &str) -> Result<(), AppError>
+{
+    let mut journal = fs::OpenOptions::new()
+        .append(true)
+        .open(journal_path)
+        .with_context(|| format!("open rollback journal {}", journal_path.display()))?;
+    let separator = if content.is_empty() || content.ends_with('\n') { "" } else { "\n" };
+    writeln!(journal, "{separator}{ROLLED_BACK_RECORD}{}", unix_now())
+        .with_context(|| format!("write rollback journal {}", journal_path.display()))?;
+    journal
+        .sync_all()
+        .with_context(|| format!("sync rollback journal {}", journal_path.display()))?;
     return Ok(());
 }
 
