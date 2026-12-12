@@ -83,8 +83,9 @@ fn replace_destination(staged: &Path, dest: &Path) -> std::io::Result<()>
 }
 
 /// A staging path alongside `dest` (same directory, hence same filesystem, so
-/// the follow-up rename stays atomic).
-fn temporary_sibling(dest: &Path) -> PathBuf
+/// the follow-up rename stays atomic). Rollback removes one a transaction
+/// killed mid-copy left behind.
+pub(crate) fn temporary_sibling(dest: &Path) -> PathBuf
 {
     let mut name = dest.as_os_str().to_os_string();
     name.push(".sa-tmp");

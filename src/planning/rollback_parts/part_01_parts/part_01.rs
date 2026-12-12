@@ -4,7 +4,7 @@ use crate::prelude::*;
 const HASH_FIELD_INDEX: usize = 2;
 const PREVIEW_CHARS: usize = 120;
 
-use super::copy_journal::{DIRECTORIES_JOURNALED, file_hash};
+use super::copy_journal::{DIRECTORIES_JOURNALED, file_hash, temporary_sibling};
 
 /// Upper bound on a rollback journal's size. One line per installed file plus a
 /// small header; 64 MiB covers installs with millions of files while refusing a
@@ -61,6 +61,8 @@ pub(crate) fn rollback_journal_with_options(
     preflight_backups(game_root, &rollback.backups, &skipped)?;
 
     apply_rollback_actions(game_root, &rollback, &skipped)?;
+    // Before the created directories go: a staged copy would keep one.
+    remove_staged_copies(&rollback);
     if rollback.directories_journaled
     {
         remove_created_directories(game_root, &rollback.created_directories);
@@ -104,6 +106,28 @@ fn mark_journal_rolled_back(journal_path: &Path, content: &str) -> Result<(), Ap
         .sync_all()
         .with_context(|| format!("sync rollback journal {}", journal_path.display()))?;
     return Ok(());
+}
+
+/// Remove the staged copies (`<dest>.sa-tmp`) a transaction killed mid-copy
+/// left beside its destinations: a partial file in the game folder nothing
+/// else ever removes. Every destination is journaled before its copy starts,
+/// so the journal names each place one can be.
+fn remove_staged_copies(rollback: &RollbackJournal)
+{
+    let destinations = rollback
+        .backups
+        .iter()
+        .map(|backup| &backup.dest)
+        .chain(rollback.new_files.iter().map(|new_file| &new_file.dest));
+    for dest in destinations
+    {
+        let staged = temporary_sibling(dest);
+        if staged.is_file()
+            && let Err(err) = fs::remove_file(&staged)
+        {
+            log_warn!("could not remove the staged copy {}: {err}", staged.display());
+        }
+    }
 }
 
 struct RollbackJournal

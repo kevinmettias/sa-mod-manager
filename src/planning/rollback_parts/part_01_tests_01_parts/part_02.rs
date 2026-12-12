@@ -330,6 +330,43 @@
         }
     }
 
+    #[test]
+    fn a_copy_interrupted_mid_file_leaves_no_staged_copy_behind()
+    {
+        // Each file is copied to `<dest>.sa-tmp` and renamed into place. A
+        // process killed mid-copy (a crash, power loss) leaves that partial
+        // copy beside the destination, and the rollback that recovers the run
+        // restored the destination but left the staged copy in the game.
+        let game_root = test_root("rollback_interrupted_copy");
+        let replaced = game_root.join("models").join("gta3.img");
+        let backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("models")
+            .join("gta3.img");
+        let created = game_root.join("modloader").join("car").join("car.dff");
+        write_file(&replaced, "original");
+        write_file(&backup, "original");
+        let journal = game_root.join(".sa-mod-manager").join("journals").join("tx.journal");
+        write_journal(&journal, &[backup_line(&replaced, &backup), new_line(&created)]);
+        let staged = |dest: &Path| {
+            let mut name = dest.as_os_str().to_os_string();
+            name.push(".sa-tmp");
+            return PathBuf::from(name);
+        };
+        write_file(&staged(&replaced), "partial copy of the mod's archive");
+        write_file(&staged(&created), "partial");
+
+        rollback_journal(&journal, &game_root).fixture("recover the interrupted run");
+
+        assert_eq!(fs::read_to_string(&replaced).fixture("read the original"), "original");
+        assert!(!created.exists());
+        assert!(!staged(&replaced).exists(), "the staged copy beside the original is removed");
+        assert!(!staged(&created).exists(), "the staged copy of a new file is removed");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
     fn new_line(dest: &Path) -> String
     {
         return format!("new={}", escape_value(&dest.display().to_string()));
