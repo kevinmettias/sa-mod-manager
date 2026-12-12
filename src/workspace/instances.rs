@@ -187,19 +187,7 @@ pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
         )));
     }
     let instances = load_instances();
-    let matched = instances
-        .iter()
-        .find(|item| item.id == trimmed)
-        .or_else(|| {
-            instances
-                .iter()
-                .find(|item| item.display_name.eq_ignore_ascii_case(trimmed))
-        });
-    let Some(record) = matched else {
-        return Err(AppError::Usage(format!(
-            "unknown game instance `{trimmed}`; run `games --register` to record installs, or pass a path"
-        )));
-    };
+    let record = select_instance(&instances, trimmed)?;
     let root = PathBuf::from(&record.root);
     if crate::game::discover_install_at(&root).is_none()
     {
@@ -211,6 +199,33 @@ pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
     }
     mark_instance_used(&record.id);
     return Ok(root);
+}
+
+/// The registered instance a bare `--install` value names: an id, else a
+/// display name. Installs of one game share a display name, so a name that
+/// fits several is refused rather than resolved to whichever is listed first.
+fn select_instance<'a>(instances: &'a [GameInstance], selector: &str) -> Result<&'a GameInstance, AppError>
+{
+    if let Some(record) = instances.iter().find(|item| item.id == selector)
+    {
+        return Ok(record);
+    }
+    let named: Vec<&GameInstance> = instances
+        .iter()
+        .filter(|item| item.display_name.eq_ignore_ascii_case(selector))
+        .collect();
+    return match named.as_slice()
+    {
+        [record] => Ok(record),
+        [] => Err(AppError::Usage(format!(
+            "unknown game instance `{selector}`; run `games --register` to record installs, or pass a path"
+        ))),
+        several => Err(AppError::Usage(format!(
+            "`{selector}` names {} registered installs ({}); pass one of their ids or a path",
+            several.len(),
+            several.iter().map(|item| item.id.as_str()).collect::<Vec<_>>().join(", ")
+        ))),
+    };
 }
 
 /// Remove an instance from the registry (the files on disk are untouched).
@@ -332,6 +347,30 @@ mod tests
         let text = render_instances(&instances);
         assert!(text.contains("gta-iv-x"));
         assert!(text.contains("iv-ce, eflc"));
+    }
+
+    #[test]
+    fn a_display_name_two_installs_share_names_neither()
+    {
+        // Every San Andreas install is displayed as the same game, so
+        // `--install "GTA San Andreas"` with two of them silently took the
+        // first: a run or an install could act on the wrong game folder.
+        let install = |id: &str| GameInstance {
+            id: id.to_string(),
+            adapter: "gta-sa".to_string(),
+            root: format!("F:/{id}"),
+            display_name: "GTA San Andreas".to_string(),
+            variants: Vec::new(),
+            last_seen_unix: 0,
+        };
+        let instances = vec![install("gta-sa-a"), install("gta-sa-b")];
+
+        let error = select_instance(&instances, "gta san andreas")
+            .expect_err("two installs share the name");
+
+        let message = error.to_string();
+        assert!(message.contains("gta-sa-a") && message.contains("gta-sa-b"), "{message}");
+        assert_eq!(select_instance(&instances, "gta-sa-b").fixture("by id").id, "gta-sa-b");
     }
 
     #[test]
