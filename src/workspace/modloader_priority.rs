@@ -172,11 +172,12 @@ pub(crate) fn write_priority_section(write: PrioritySectionWrite<'_>) -> String
         out.push(format!("[{target}]"));
         flush_pending(&mut out, &mut pending);
     }
-    let mut text = out.join("\n");
-    if !text.ends_with('\n')
-    {
-        text.push('\n');
-    }
+    // `lines` dropped the final terminator and every `\r`: rejoin with the
+    // file's own line ending and end with one, so writing the same priorities
+    // again changes nothing (no trailing blank line lost, CRLF kept).
+    let line_ending = if existing.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut text = out.join(line_ending);
+    text.push_str(line_ending);
     return text;
 }
 
@@ -295,6 +296,35 @@ fn ini_value(query: IniQuery<'_>) -> Option<String>
 #[cfg(test)]
 mod tests
 {
+    #[test]
+    fn writing_the_same_priorities_again_changes_nothing()
+    {
+        // The section was rebuilt from `str::lines`, which drops the final line
+        // terminator: a modloader.ini ending in blank lines lost one on every
+        // write, so applying unchanged priorities rewrote (and journaled) the
+        // file each time, and a CRLF file was turned into LF.
+        let overrides: BTreeMap<String, i32> = [("My Mod".to_string(), 30)].into_iter().collect();
+        let write = |existing: &str| {
+            return write_priority_section(PrioritySectionWrite {
+                existing,
+                profile: "Default",
+                limit: 100,
+                overrides: &overrides,
+            });
+        };
+        for existing in [
+            "[Profiles.Default.Priority]\nMy Mod=30\n\n\n",
+            "[Profiles.Default.Priority]\r\nMy Mod=30\r\n[Folder.Config]\r\nProfile = Default\r\n",
+        ]
+        {
+            assert_eq!(write(existing), existing, "an unchanged file stays byte for byte");
+        }
+        let crlf = "[Folder.Config]\r\nProfile = Default\r\n";
+        let written = write(crlf);
+        assert!(written.contains("My Mod=30\r\n"), "{written:?}");
+        assert!(!written.replace("\r\n", "").contains('\n'), "every line keeps CRLF: {written:?}");
+    }
+
     use super::*;
 
     /// Fixture values: the priority file under judgment is what these name.
