@@ -4,7 +4,7 @@ use crate::prelude::{
     read_separators, safe_name, set_profile_mod_order_list, state_directory, write_profile_json,
     write_text_atomic,
 };
-use super::load_order::{match_mods, matchable_mods};
+use super::load_order::{match_mods, matchable_mods, normalize_match_text};
 use super::separators::replace_separators;
 
 /// One entry from a mature tool's ordered list.
@@ -169,6 +169,18 @@ pub(crate) fn import_profile_order(
     // its profile position is that mod's slot in the final ascending order.
     let mut separator_anchors: Vec<(String, Option<String>)> = Vec::new();
     let mut above: Option<String> = None;
+    // A mod some entry names exactly is that entry's: a looser name that only
+    // contains it (`SkyGfx` against `skygfx_hd`) must not take its slot.
+    let names_exactly = |name: &str, id: &str| normalize_match_text(name) == normalize_match_text(id);
+    let exactly_named: std::collections::BTreeSet<String> = matchable
+        .iter()
+        .filter(|candidate| {
+            return entries
+                .iter()
+                .any(|entry| !entry.separator && names_exactly(&entry.name, &candidate.id));
+        })
+        .map(|candidate| candidate.id.clone())
+        .collect();
     for entry in &entries
     {
         if entry.separator
@@ -176,7 +188,10 @@ pub(crate) fn import_profile_order(
             separator_anchors.push((entry.name.clone(), above.clone()));
             continue;
         }
-        let candidates = match_mods(&matchable, &entry.name);
+        let candidates: Vec<String> = match_mods(&matchable, &entry.name)
+            .into_iter()
+            .filter(|id| names_exactly(&entry.name, id) || !exactly_named.contains(id))
+            .collect();
         // Several candidates means a substring match the name does not settle;
         // giving the position to whichever mod is listed first would reorder
         // the wrong mod, so the entry is reported instead.
