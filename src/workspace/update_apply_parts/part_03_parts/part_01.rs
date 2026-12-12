@@ -162,6 +162,45 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
             );
             continue;
         }
+        // Applying a plan made against another state of the mod would import
+        // a removed mod again, or replace a version installed since with the
+        // planned one.
+        match planned_item_state(game_root, item)
+        {
+            PlannedItemState::AsPlanned => {}
+            PlannedItemState::AlreadyApplied =>
+            {
+                set_batch_item(
+                    &mut batch,
+                    &item.mod_id,
+                    BatchItemState {
+                        status: "already-current".to_string(),
+                        error: None,
+                        captured_key: None,
+                    },
+                );
+                write_batch(game_root, &batch)?;
+                report(format!("{} is already current", item.mod_id), 0, None, index + 1);
+                continue;
+            }
+            PlannedItemState::Stale(detail) =>
+            {
+                stop_after_skipped = record_item_stop(UpdateItemFailure {
+                    game_root,
+                    batch: &mut batch,
+                    unavailable: &mut unavailable,
+                    mod_id: &item.mod_id,
+                    state: BatchItemState {
+                        status: "skipped-stale".to_string(),
+                        error: Some(detail),
+                        captured_key: None,
+                    },
+                    stop_on_error,
+                    index,
+                })?;
+                continue;
+            }
+        }
         report(
             if archives.contains_key(&item.mod_id)
             {
