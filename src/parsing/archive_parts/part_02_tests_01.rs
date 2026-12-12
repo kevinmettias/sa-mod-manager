@@ -30,6 +30,32 @@
     }
 
     #[test]
+    fn a_folder_icon_from_a_mac_does_not_stop_the_extraction()
+    {
+        // A Mac folder with a custom icon holds a file named `Icon` plus a
+        // carriage return, which Windows cannot create, and Finder adds its
+        // resource fork under `__MACOSX/`. Extracting tried to create both and
+        // the whole package failed; neither is mod content.
+        let root = test_root("extract_mac_icon");
+        let package = root.join("pack.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("MyMod/CLEO/a.cs", "script"),
+                ("MyMod/Icon\r", ""),
+                ("__MACOSX/MyMod/._Icon\r", "fork"),
+            ],
+        );
+        let target = root.join("out");
+
+        extract_archive_to_directory(&package, &target).fixture("a Mac folder icon does not stop the extraction");
+
+        assert!(target.join("MyMod").join("CLEO").join("a.cs").is_file());
+        assert!(!target.join("__MACOSX").exists());
+        remove_directory_if_exists(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn rejects_reserved_and_case_colliding_archive_names()
     {
         assert!(entry_name_hazard("CON.txt").is_some());

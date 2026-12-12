@@ -283,7 +283,9 @@ fn validate_archive_entry_paths<'a>(
 ) -> Result<(), AppError>
 {
     let mut seen: BTreeSet<String> = BTreeSet::new();
-    for name in names
+    // What the operating system added is never extracted, so its names
+    // (Finder's `Icon\r`, a fork's duplicate of a real name) are not checked.
+    for name in names.filter(|name| !crate::reporting::is_os_metadata_path(name))
     {
         if let Some(reason) = entry_name_hazard(name)
         {

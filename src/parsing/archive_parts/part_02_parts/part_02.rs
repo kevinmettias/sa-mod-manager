@@ -17,6 +17,12 @@ fn extract_zip_entry(
         .by_index(idx)
         .map_err(|err| zip_entry_error(context.package, &err))?;
     let raw_name = entry.name().to_string();
+    // What the operating system added (resource forks, Finder's folder icon,
+    // whose name Windows cannot create) is no content: it is not extracted.
+    if crate::reporting::is_os_metadata_path(&raw_name)
+    {
+        return Ok(());
+    }
     let Some(enclosed) = entry.enclosed_name() else {
         // A traversal/absolute entry is dropped rather than extracted; surface
         // it so a partially-skipped archive isn't silently reported as complete.

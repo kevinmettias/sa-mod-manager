@@ -227,7 +227,8 @@ pub(crate) fn is_system_metadata_name(name: &str) -> bool
 
 /// Whether a package path is something the operating system added rather than
 /// the mod's author: anything under a macOS `__MACOSX/` resource-fork folder,
-/// an AppleDouble `._name` file, or folder metadata
+/// an AppleDouble `._name` file, a Finder custom folder icon (`Icon` and a
+/// carriage return, a name Windows cannot even create), or folder metadata
 /// ([`is_system_metadata_name`]). None of it is ever content, documentation or
 /// a setting, whatever its extension (`._speed.cs` is not a CLEO script).
 pub(crate) fn is_os_metadata_path(path: &str) -> bool
@@ -240,7 +241,9 @@ pub(crate) fn is_os_metadata_path(path: &str) -> bool
     }
     return segments
         .last()
-        .is_some_and(|name| name.starts_with("._") || is_system_metadata_name(name));
+        .is_some_and(|name| {
+            return name.starts_with("._") || *name == "Icon\r" || is_system_metadata_name(name);
+        });
 }
 
 /// Folder names whose contents are documentation or examples rather than
