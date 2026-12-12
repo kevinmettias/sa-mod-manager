@@ -34,12 +34,11 @@ fn root_winner_destinations(
         {
             continue;
         }
-        let install_root_relative_value = install_root_relative(&file, &source, if single_file { RootShape::SingleFile } else { RootShape::Tree });
-        if should_skip_file(skip_files, &install_root_relative_value)
+        let destination = install_root_destination(&file, &source, &target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
+        if should_skip_file(skip_files, destination.strip_prefix(game_root).unwrap_or(&destination))
         {
             continue;
         }
-        let destination = install_root_destination(&file, &source, &target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
         let winner_destination_key_value = winner_destination_key(&destination, game_root);
         destinations.insert(winner_destination_key_value);
     }

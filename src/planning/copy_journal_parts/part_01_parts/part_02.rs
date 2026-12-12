@@ -166,7 +166,7 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
         return Ok(());
     }
     if let Some(policy) = context.policy
-        && should_skip_file(policy.skip, &relative_path)
+        && should_skip_file(policy.skip, dest.strip_prefix(context.game_root).unwrap_or(&dest))
     {
         let relative = relative_path.to_string_lossy().replace('\\', "/");
         let mut journal = context

@@ -56,3 +56,61 @@
         assert!(!game_root.join("added.txt").exists());
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_skip_pattern_with_a_folder_holds_back_the_file_whatever_the_root()
+    {
+        // `profile-skip <profile> data/handling.cfg` was matched against the
+        // file's path below its root's source. A root whose source is the
+        // folder itself (here `payload` -> `data`) places the file as
+        // `handling.cfg` below it, so the pattern never matched and the run
+        // copied the file the user had asked it to hold back.
+        let game_root = test_root("run_skip_folder_pattern");
+        let source = game_root.join("sources").join("m");
+        fs::create_dir_all(source.join("payload")).fixture("create fixture");
+        fs::write(source.join("payload").join("handling.cfg"), b"modded").fixture("write fixture");
+        fs::write(source.join("payload").join("timecyc.dat"), b"modded").fixture("write fixture");
+        fs::create_dir_all(game_root.join("data")).fixture("create fixture");
+        fs::write(game_root.join("data").join("handling.cfg"), b"original").fixture("write fixture");
+        ensure_state(&game_root).fixture("create state");
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        write_test_mod_config(
+            &config,
+            "m",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "data",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
+        );
+        crate::workspace::set_profile_skip_file(
+            &game_root,
+            "default",
+            "data/handling.cfg",
+            ProfileModActivation::Enabled,
+        )
+        .fixture("skip the file");
+
+        let journal = materialize_profile_for_run(&game_root, "default").fixture("run");
+
+        assert_eq!(
+            fs::read(game_root.join("data").join("handling.cfg")).fixture("read"),
+            b"original",
+            "the skipped file is not copied"
+        );
+        assert_eq!(
+            fs::read(game_root.join("data").join("timecyc.dat")).fixture("read"),
+            b"modded",
+            "the rest of the root still is"
+        );
+        crate::planning::rollback_journal(&journal, &game_root).fixture("clean up");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }

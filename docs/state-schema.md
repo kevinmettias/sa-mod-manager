@@ -73,7 +73,7 @@ manager uses these keys:
 
 | Key | Meaning |
 |---|---|
-| `skip_files` | `["pattern", ...]`; matching files are not materialized (`*`/`?`; a slash matches the source-relative path, a bare name matches the file name). |
+| `skip_files` | `["pattern", ...]`; matching files are not materialized (`*`/`?`; a bare name matches the file name; a pattern with a slash matches the trailing folders and name of where the file lands, so `data/handling.cfg` holds it back from any root that places it in a `data/` folder). |
 | `ignore_files` | `["pattern", ...]`; ModLoader `IgnoreFiles` entries for this profile. |
 | `winners` | `{"<game-relative destination>": "<mod-id>"}`; only that mod copies the destination. A pattern may be a bare file name. Runtime, `conflicts`, `explain`, `plan-run`, preflight and `doctor` all use the same matcher. |
 | `save_policy` | `{ "mode": "off\|snapshot\|prompt", "save_root": ..., "backup_dir": ..., "retention": N }`; falls back to settings, then the built-in default. |

@@ -307,7 +307,8 @@ fn collect_run_plan_with_options(
             };
             let source_exists = source.exists();
             let single_file = source.is_file();
-            let target_root = game_root.join(path_from_package_root(&root.target)?);
+            let target_relative = path_from_package_root(&root.target)?;
+            let target_root = game_root.join(&target_relative);
             let policy = CopyPolicy {
                 skip: &skip_files,
                 winners: if winners.is_empty() {
@@ -357,7 +358,8 @@ fn collect_run_plan_with_options(
                         plan.in_place.push(destination);
                         return false;
                     }
-                    if should_skip_file(&skip_files, &relative)
+                    // Skip patterns name where the run places a file.
+                    if should_skip_file(&skip_files, &target_relative.join(&relative))
                     {
                         plan.files.skipped += 1;
                         return false;

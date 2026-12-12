@@ -201,7 +201,7 @@ fn apply_single_file_with_journal(
         return Ok(());
     }
     if let Some(policy) = policy
-        && should_skip_file(policy.skip, Path::new(name))
+        && should_skip_file(policy.skip, dest.strip_prefix(context.game_root).unwrap_or(&dest))
     {
         writeln!(
             context.journal,
@@ -330,21 +330,43 @@ pub(crate) fn is_save_file(file: &Path, game_root: &Path) -> bool
 /// Whether a profile `skip_files` pattern matches this relative source path.
 /// A pattern with a slash matches the full relative path; a bare name matches
 /// the file name. `*` and `?` wildcards are supported, case-insensitively.
-pub(crate) fn should_skip_file(patterns: &[String], relative: &Path) -> bool
+/// Whether a profile `skip_files` pattern holds back a file. `path` is where a
+/// run places it, relative to the game root. A bare name matches the file
+/// name; a pattern with folders matches the path's trailing folders and name,
+/// so `data/handling.cfg` holds the file back whichever root places it there:
+/// a root whose source is `data` itself, the package root, or a mod sandboxed
+/// in `modloader/<mod>/data/`. (Matched against the path below the root's
+/// source, the pattern missed every root that did not keep `data/` below it.)
+pub(crate) fn should_skip_file(patterns: &[String], path: &Path) -> bool
 {
-    let relative = relative.to_string_lossy().replace('\\', "/");
-    let file_name = relative.rsplit('/').next().unwrap_or(&relative);
+    let path = path.to_string_lossy().replace('\\', "/");
+    let path = path.trim_start_matches("./");
+    let file_name = path.rsplit('/').next().unwrap_or(path);
     return patterns.iter().any(|pattern| {
         let pattern = pattern.trim().replace('\\', "/");
+        let pattern = pattern.trim_start_matches("./").trim_start_matches('/');
         if pattern.is_empty()
         {
             return false;
         }
-        if pattern.contains('/')
+        if !pattern.contains('/')
         {
-            return wildcard_match(&pattern, &relative);
+            return wildcard_match(pattern, file_name);
         }
-        return wildcard_match(&pattern, file_name);
+        // Every tail of the path that starts at a folder boundary.
+        let mut start = 0;
+        // unbounded-loop: allow: each pass moves past one more `/` of a finite path and stops at the last
+        loop
+        {
+            if wildcard_match(pattern, &path[start..])
+            {
+                return true;
+            }
+            let Some(offset) = path[start..].find('/') else {
+                return false;
+            };
+            start += offset + 1;
+        }
     });
 }
 

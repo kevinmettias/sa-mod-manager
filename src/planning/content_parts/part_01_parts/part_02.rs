@@ -52,8 +52,7 @@ fn index_content_file(
         return;
     }
     // A file the profile skips is never copied: it provides and wins nothing.
-    let relative = crate::planning::install_root_relative(file, context.source_abs, if file == context.source_abs { RootShape::SingleFile } else { RootShape::Tree });
-    if crate::planning::should_skip_file(&context.indexed.skip_files, &relative)
+    if crate::planning::should_skip_file(&context.indexed.skip_files, Path::new(&target))
     {
         return;
     }
