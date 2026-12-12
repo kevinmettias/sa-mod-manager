@@ -68,6 +68,33 @@ mod tests
     }
 
     #[test]
+    fn recovery_waits_for_the_run_lock()
+    {
+        // Every command that changes the game folder holds the run lock;
+        // recovering an interrupted install did not, so it could roll its
+        // journal back while another process was rolling the same one back
+        // or working in the game folder.
+        let game_root = test_root("lock_recover_waits");
+        let journal = journal_path(&game_root, "tx-dead");
+        fs::write(&journal, "version=1\n").expect("the interrupted install's journal");
+        write_install_lock(&game_root, "tx-dead", &journal, u32::MAX)
+            .expect("the test fixture is created before this assertion reads it");
+        let held = crate::planning::acquire_run_lock(&game_root).expect("another command holds the run lock");
+
+        let refused = recover_interrupted_install(&game_root);
+
+        assert!(refused.is_err(), "recovery waits for the lock");
+        assert!(read_install_lock(&game_root).expect("read the lock").is_some(), "nothing was recovered");
+        drop(held);
+        assert_eq!(
+            recover_interrupted_install(&game_root).expect("recover once the lock is free").as_deref(),
+            Some("tx-dead")
+        );
+        remove_directory_if_exists(&game_root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn interrupted_install_only_reports_dead_owners()
     {
         let game_root = test_root("lock_detect");

@@ -224,6 +224,9 @@ pub(crate) fn recover_interrupted_install(game_root: &Path) -> Result<Option<Str
             unknown_pid(&lock)
         )));
     }
+    // The rollback below changes the game folder, which every other command
+    // that does so serializes through the run lock.
+    let _run_lock = super::run_lock::acquire_run_lock(game_root)?;
     if lock.journal.exists()
     {
         rollback_journal(&lock.journal, game_root)?;
