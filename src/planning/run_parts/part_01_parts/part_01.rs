@@ -181,6 +181,7 @@ pub(crate) fn prepare_run(
         add_modloader_profile_argument(game_root, profile_name, &mut launch_args);
     }
     let started_unix = unix_now();
+    let launched = Instant::now();
     // The variant and launcher were resolved and validated before materializing.
     let (launch_variant, launch_launcher) = launch_target.unwrap_or_default();
     let status_result = launch_game_and_wait_from_arguments(GameLaunch {
@@ -190,6 +191,12 @@ pub(crate) fn prepare_run(
         args: &launch_args,
         env: &launch_env,
     });
+    // A launcher, or a game Steam or the Rockstar launcher restarts, hands the
+    // game to another process and exits; the run stays until that one closes.
+    if status_result.is_ok()
+    {
+        crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed());
+    }
     // Record how the launch actually went before rolling the run back, so a
     // failed launch is distinguishable from a real play session in telemetry.
     let outcome_context = RunOutcomeContext {

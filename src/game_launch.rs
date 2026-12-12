@@ -265,6 +265,104 @@ pub(crate) fn current_program_start_ticks() -> Option<u64>
     };
 }
 
+/// How long a launch that ended quickly is given for the game it handed off to
+/// to appear: Steam restarts a game started outside it, and the Rockstar
+/// launcher signs in before it starts the game.
+#[cfg(not(test))]
+const HANDOFF_GRACE: Duration = Duration::from_secs(45);
+#[cfg(test)]
+const HANDOFF_GRACE: Duration = Duration::from_secs(3);
+/// A launched process that ends sooner than this may have handed the game off;
+/// one that ran longer was the game session itself.
+const QUICK_EXIT: Duration = Duration::from_secs(90);
+const HANDOFF_POLL: Duration = Duration::from_millis(500);
+
+/// Return once no game program of this install runs. The process a launch
+/// started is not always the game: a launcher (`PlayGTAIV.exe`,
+/// `PlayGTAV.exe`) starts it and exits, and a game started outside Steam or
+/// the Rockstar launcher has them restart it and exits. A run must not be
+/// rolled back until the game it handed off to has closed too.
+pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration)
+{
+    let waiting = Instant::now();
+    let mut seen = false;
+    // unbounded-loop: allow: it waits for a game session the user ends; with no game running it stops after the grace period
+    loop
+    {
+        let running = running_install_programs(game_root);
+        if running.is_empty()
+        {
+            if seen || launched_for >= QUICK_EXIT || waiting.elapsed() >= HANDOFF_GRACE
+            {
+                return;
+            }
+        }
+        else if !seen
+        {
+            seen = true;
+            log_info!(
+                "the launched process exited but the game runs on (process {}); cleaning up once it closes",
+                running.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
+            );
+        }
+        std::thread::sleep(HANDOFF_POLL);
+    }
+}
+
+/// Process ids running one of this install's game executables (by name, then
+/// confirmed by the image's full path, so a copy of the game elsewhere does not
+/// count). Always empty off Windows.
+pub(crate) fn running_install_programs(game_root: &Path) -> Vec<u32>
+{
+    #[cfg(windows)]
+    {
+        let Ok(output) = Command::new("tasklist").args(["/FO", "CSV", "/NH"]).output() else {
+            return Vec::new();
+        };
+        let names: Vec<String> = crate::constants::game_executable_names()
+            .iter()
+            .map(|name| name.to_ascii_lowercase())
+            .collect();
+        let root = comparable_path(&game_root.canonicalize().unwrap_or_else(|_| game_root.to_path_buf()));
+        return listed_programs(&String::from_utf8_lossy(&output.stdout))
+            .into_iter()
+            .filter(|(name, _)| names.contains(&name.to_ascii_lowercase()))
+            .filter_map(|(_, pid)| {
+                let image = comparable_path(&winproc::program_image_path(pid)?);
+                return image.starts_with(&format!("{root}\\")).then_some(pid);
+            })
+            .collect();
+    }
+    #[cfg(not(windows))]
+    return {
+        let _ = game_root;
+        Vec::new()
+    };
+}
+
+/// `(image name, pid)` for each row of `tasklist /FO CSV /NH`.
+fn listed_programs(text: &str) -> Vec<(String, u32)>
+{
+    return text
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split("\",\"");
+            let name = fields.next()?.trim().trim_start_matches('"').to_string();
+            let pid = fields.next()?.trim_end_matches('"').parse::<u32>().ok()?;
+            return Some((name, pid));
+        })
+        .collect();
+}
+
+/// A path as text for prefix comparison: no verbatim prefix, backslashes,
+/// lowercase, no trailing separator.
+fn comparable_path(path: &Path) -> String
+{
+    let text = path.to_string_lossy().replace('/', "\\");
+    let text = text.strip_prefix("\\\\?\\").unwrap_or(&text);
+    return text.trim_end_matches('\\').to_ascii_lowercase();
+}
+
 /// The first of `names` that exists under `root`.
 fn first_executable_named(root: &Path, names: &[String]) -> Option<PathBuf>
 {
@@ -339,6 +437,52 @@ mod winproc
         // SAFETY: `handle` came from the `OpenProcess` above and is closed once.
         unsafe { CloseHandle(handle) };
         return ticks;
+    }
+
+    type QueryImageNameFn = unsafe extern "system" fn(Handle, Dword, *mut u16, *mut Dword) -> Bool;
+
+    /// The full path of a running process's executable.
+    pub(super) fn program_image_path(pid: u32) -> Option<std::path::PathBuf>
+    {
+        use std::os::windows::ffi::OsStringExt;
+        const IMAGE_PATH_UNITS: usize = 32_768;
+        let query = query_image_name_fn()?;
+        // SAFETY: FFI call taking a plain PID; returns a null handle on failure.
+        let handle = unsafe { open_program_handle(PROGRAM_QUERY_LIMITED_INFORMATION, Bool(0), Dword(pid)) };
+        if handle.is_null()
+        {
+            return None;
+        }
+        let mut buffer = vec![0u16; IMAGE_PATH_UNITS];
+        let mut size = Dword(IMAGE_PATH_UNITS as u32);
+        // SAFETY: `handle` is a valid process handle, `buffer` holds `size` UTF-16 units and both out-pointers reference storage we own.
+        let ok = unsafe { query(handle, Dword(0), buffer.as_mut_ptr(), &mut size) };
+        // SAFETY: `handle` came from the `OpenProcess` above and is closed once.
+        unsafe { CloseHandle(handle) };
+        if ok == Bool(0)
+        {
+            return None;
+        }
+        let length = (size.0 as usize).min(buffer.len());
+        return Some(std::path::PathBuf::from(std::ffi::OsString::from_wide(&buffer[..length])));
+    }
+
+    fn query_image_name_fn() -> Option<QueryImageNameFn>
+    {
+        // SAFETY: kernel32 is loaded in every normal Windows process; the symbol name is NUL-terminated.
+        let module = unsafe { GetModuleHandleA(c"kernel32.dll".as_ptr().cast()) };
+        if module.is_null()
+        {
+            return None;
+        }
+        // SAFETY: the lookup reads a static NUL-terminated symbol name and returns an opaque address.
+        let proc = unsafe { GetProcAddress(module, c"QueryFullProcessImageNameW".as_ptr().cast()) };
+        if proc.is_null()
+        {
+            return None;
+        }
+        // SAFETY: kernel32!QueryFullProcessImageNameW has the exact ABI represented by QueryImageNameFn.
+        return Some(unsafe { std::mem::transmute::<*const c_void, QueryImageNameFn>(proc) });
     }
 
     pub(super) fn current_program_start_ticks() -> Option<u64>
