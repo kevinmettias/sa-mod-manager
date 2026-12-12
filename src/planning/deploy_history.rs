@@ -152,6 +152,27 @@ pub(crate) fn latest_deploy_evidence(
     });
 }
 
+/// Runs whose files are still in the game folder: prepared, never rolled back,
+/// with their journal in place. Paired by transaction id, the journal's file
+/// name. The workspace's gc and its baseline, adopt and state-restore guards
+/// apply the same rule (`gc::applied_runs`).
+pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
+{
+    let mut last_event: BTreeMap<String, String> = BTreeMap::new();
+    for event in read_deploy_history(game_root)
+    {
+        let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
+        let txid = name.strip_suffix(".journal").unwrap_or(name).to_string();
+        last_event.insert(txid, event.kind);
+    }
+    let journals = state_directory(game_root).join("journals");
+    return last_event
+        .into_iter()
+        .filter(|(txid, kind)| kind == "prepared" && journals.join(format!("{txid}.journal")).is_file())
+        .map(|(txid, _)| txid)
+        .collect();
+}
+
 fn history_path(game_root: &Path) -> PathBuf
 {
     return state_directory(game_root)

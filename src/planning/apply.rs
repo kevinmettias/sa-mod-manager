@@ -22,6 +22,16 @@ pub(crate) fn apply_install_plan_with_overrides(
     // an install now would back them up as originals. Holding the lock for the
     // whole install also keeps a run from starting over a half-applied one.
     let _run_lock = super::run_lock::acquire_run_lock(&plan.game_root)?;
+    // A run prepared without a launch stays applied after it releases the
+    // lock, until `cleanup-run`; the same holds for its files.
+    let applied = super::deploy_history::applied_runs(&plan.game_root);
+    if !applied.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "a run is still applied to the game folder ({}); clean it up with `cleanup-run` before a permanent install",
+            applied.join(", ")
+        )));
+    }
 
     let install_state = create_install_state(package, plan)?;
     // Claim the game folder before the destructive copy loop: blocks a second
@@ -240,6 +250,49 @@ mod tests
             installed.iter().any(|file| file.file_name().is_some_and(|name| name == "a.dff")),
             "the install proceeds once the run has ended: {installed:?}"
         );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_permanent_install_waits_for_a_prepared_run_to_be_cleaned_up()
+    {
+        // `prepare-run` without `--launch` leaves its run applied and releases
+        // the run lock: the player starts the game and runs `cleanup-run`
+        // later. An install then backed the run's mod files up as originals,
+        // so its uninstall would put mod files back, and the run's cleanup
+        // refused because its files had changed.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-install-over-prepared-run-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        let package = root.join("Pack");
+        fs::create_dir_all(package.join("modloader").join("pack")).fixture("create fixture");
+        fs::write(package.join("modloader").join("pack").join("a.dff"), b"a").fixture("write fixture");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let report = crate::planning::analyze_package(&package, &game_root).fixture("analyze");
+        let plan = crate::planning::build_install_plan(&report, &options);
+        ensure_state(&game_root).fixture("state");
+        let journal = state_directory(&game_root).join("journals").join("run-default-1.journal");
+        fs::create_dir_all(journal.parent().fixture("journals")).fixture("create journals");
+        fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
+        crate::planning::record_deploy_event(&game_root, "prepared", "default", &journal).fixture("record prepare");
+
+        let refused = apply_install_plan_with_overrides(&package, &plan, &[]);
+
+        assert!(refused.is_err(), "the install waits for the prepared run");
+        assert!(!game_root.join("modloader").exists(), "nothing was installed");
+        crate::planning::record_deploy_event(&game_root, "rolled-back", "", &journal).fixture("record cleanup");
+        apply_install_plan_with_overrides(&package, &plan, &[]).fixture("install once the run is cleaned up");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }
