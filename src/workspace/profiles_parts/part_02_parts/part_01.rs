@@ -21,6 +21,7 @@ pub(crate) fn rename_profile(game_root: &Path, request: ProfileRenameRequest<'_>
     fs::remove_file(old_profile_path)?;
     // The copy carries the companion files; the old name keeps none.
     retire_profile_companions(game_root, &old_safe)?;
+    retire_profile_environment(game_root, &old_safe);
     if read_active_profile(game_root) == old_safe
     {
         set_active_profile(game_root, &safe_name(new_name))?;
@@ -58,12 +59,35 @@ pub(crate) fn delete_profile(game_root: &Path, name: &str) -> Result<(), AppErro
     )?;
     fs::remove_file(&path)?;
     retire_profile_companions(game_root, &safe)?;
+    retire_profile_environment(game_root, &safe);
     if read_active_profile(game_root) == safe
     {
         set_active_profile(game_root, "default")?;
     }
     println!("deleted profile: {safe}");
     return Ok(());
+}
+
+/// Move the built environment of a profile that no longer exists under this
+/// name to the trash. An environment is a full copy of the game; left behind,
+/// nothing reaches it again: gc does not, and the environment views list only
+/// profiles that exist. The profile change has already happened, so a failure
+/// (the run lock is held while a game runs) is reported, not returned, and the
+/// environment stays where it was.
+fn retire_profile_environment(game_root: &Path, profile: &str)
+{
+    let built = super::environment_status(game_root, profile)
+        .map(|status| status.built)
+        .unwrap_or(false);
+    if !built
+    {
+        return;
+    }
+    match super::delete_environment(game_root, profile)
+    {
+        Ok(_) => log_info!("moved the environment of profile `{profile}` to the trash"),
+        Err(err) => log_warn!("left the environment of profile `{profile}` in place: {err}"),
+    }
 }
 
 #[cfg(test)]
@@ -96,4 +120,5 @@ mod tests
     include!("sections/part_23.rs");
     include!("sections/part_24.rs");
     include!("sections/part_25.rs");
+    include!("sections/part_26.rs");
 }

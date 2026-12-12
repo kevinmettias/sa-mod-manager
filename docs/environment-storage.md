@@ -34,6 +34,9 @@ covers them.
   environment batch restorable.
 - The prune runs **after** a rebuild or delete has completed successfully. A
   failed build leaves the previous environment in trash untouched.
+- Deleting or renaming a profile moves its environment to the trash the same
+  way, since nothing would reach it under the old name again. While a game
+  holds the run lock the environment is left in place and a warning is logged.
 - Older `cow` batches beyond the keep count are permanently removed. Other
   trash kinds (mods, saves, updates) are not touched by this rule.
 - An immediate cleanup is `sa-mod-manager trash empty --yes`; age-based cleanup
