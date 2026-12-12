@@ -578,6 +578,75 @@ mod tests
         }
     }
 
+    #[test]
+    fn a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back()
+    {
+        // `install --permanent` leaves its files in the game folder; its
+        // journal and backups are how `rollback <journal>` takes them out
+        // again. gc ranked them with every run and edit, and each cleanup-run
+        // prunes, so twenty later transactions took the originals the install
+        // had overwritten. A package can be named like a run (`run-fast`), so
+        // a journal's header, not its name, says it records an install.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-permanent-install-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("journals")).fixture("create fixture");
+        for txid in ["run-fast-1", "gravity-2"]
+        {
+            fs::create_dir_all(state.join("backups").join(txid)).fixture("create fixture");
+            fs::write(state.join("backups").join(txid).join("original.dat"), b"original")
+                .fixture("write backup");
+            let package = txid.rsplit_once('-').fixture("package id").0;
+            fs::write(
+                state.join("journals").join(format!("{txid}.journal")),
+                format!(
+                    "version=1\ndirs=journaled\ntxid={txid}\npackage_id={package}\npackage=C:/mods/{package}.zip\nprofile=default\ncreated_unix=1\n"
+                ),
+            )
+            .fixture("write journal");
+        }
+        fs::write(
+            state.join("journals").join("manual-modloader-prune-3.journal"),
+            "version=1\ndirs=journaled\ntxid=manual-modloader-prune-3\nmode=manual-edit\n",
+        )
+        .fixture("write journal");
+        // gravity was uninstalled: its rollback is in the deploy history.
+        crate::planning::record_deploy_event(
+            &root,
+            "rolled-back",
+            "",
+            &state.join("journals").join("gravity-2.journal"),
+        )
+        .fixture("record rollback");
+
+        let report = collect_gc(&root, 0).fixture("collect");
+
+        assert!(
+            !report.journals.iter().any(|path| path.ends_with("run-fast-1.journal")),
+            "the install still in the game folder keeps its journal: {:?}",
+            report.journals
+        );
+        assert!(
+            !report.backups.iter().any(|path| path.ends_with("run-fast-1")),
+            "and the originals it overwrote: {:?}",
+            report.backups
+        );
+        assert!(
+            report.journals.iter().any(|path| path.ends_with("gravity-2.journal")),
+            "a rolled-back install is pruned like any transaction: {:?}",
+            report.journals
+        );
+        assert!(
+            report.journals.iter().any(|path| path.ends_with("manual-modloader-prune-3.journal")),
+            "an edit's journal is history, pruned as before: {:?}",
+            report.journals
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
         /// Make a file or folder look two days old.
     fn backdate(path: &Path)
     {

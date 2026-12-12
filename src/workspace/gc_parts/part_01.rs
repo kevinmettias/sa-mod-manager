@@ -102,6 +102,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
     let mut report = GcReport::default();
     let mut protected = protected_txids(&state)?;
     protected.extend(runs_still_applied(game_root));
+    protected.extend(permanent_installs_still_applied(game_root, &state));
     // Transaction ids name files, which the game's file system compares
     // without case; the deploy history also folds them.
     let protected: BTreeSet<String> = protected
@@ -303,6 +304,66 @@ fn runs_still_applied(game_root: &Path) -> BTreeSet<String>
         .filter(|(_, kind)| kind == "prepared")
         .map(|(txid, _)| txid)
         .collect();
+}
+
+/// Permanent installs still in the game folder. `install --permanent` leaves
+/// its files in place, and its journal and backups are how `rollback` takes
+/// them back out, so they are kept until the deploy history records that
+/// rollback (as it does for runs). The header says what a journal records,
+/// since a package can be named like a run: an install's names its
+/// `package_id` and has no `mode`.
+fn permanent_installs_still_applied(game_root: &Path, state: &Path) -> BTreeSet<String>
+{
+    let rolled_back: BTreeSet<String> = crate::planning::read_deploy_history(game_root)
+        .into_iter()
+        .filter(|event| event.kind == "rolled-back")
+        .map(|event| {
+            let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
+            return name.strip_suffix(".journal").unwrap_or(name).to_string();
+        })
+        .collect();
+    let Ok(entries) = fs::read_dir(state.join("journals")) else {
+        return BTreeSet::new();
+    };
+    let mut applied = BTreeSet::new();
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let Some(txid) = name.strip_suffix(".journal") else {
+            continue;
+        };
+        if rolled_back.contains(&txid.to_ascii_lowercase()) || !records_permanent_install(&entry.path())
+        {
+            continue;
+        }
+        applied.insert(txid.to_string());
+    }
+    return applied;
+}
+
+/// Whether a journal's header is a permanent install's. Only the header is
+/// read: an install journal holds a line per copied file.
+fn records_permanent_install(journal: &Path) -> bool
+{
+    use std::io::BufRead;
+    /// The header lines a journal writes before its first record.
+    const HEADER_LINES: usize = 16;
+    let Ok(file) = fs::File::open(journal) else {
+        return false;
+    };
+    let mut package = false;
+    for line in std::io::BufReader::new(file)
+        .lines()
+        .take(HEADER_LINES)
+        .map_while(Result::ok)
+    {
+        if line.starts_with("mode=")
+        {
+            return false;
+        }
+        package |= line.starts_with("package_id=");
+    }
+    return package;
 }
 
 fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
