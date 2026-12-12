@@ -146,11 +146,8 @@ report.skipped.push(format!(
         let download_sha256 = resolution.download.sha256;
         let download_size = resolution.download.size;
         let latest = latest.as_str();
-        let current = config
-            .release_version
-            .as_deref()
-            .map(str::trim)
-            .filter(|current| !current.is_empty());
+        let installed = installed_release_version(&config);
+        let current = installed.as_deref();
         let scheme = current
             .map(|current| scheme_label(&config, current, latest))
             .unwrap_or_else(|| "unknown".to_string());
@@ -238,13 +235,49 @@ pub(crate) fn read_update_cache(
 {
     // The index written at the end of the last check is the fast path; the
     // per-mod files are the fallback (and what incremental checks update).
-    if let Ok(text) = read_capped(&cache_index_path(game_root), MAX_CONTROL_FILE_BYTES)
-        && let Ok(index) = serde_json::from_str::<UpdateIndexFile>(&text)
-        && index.version == 1
+    let mut items = match read_capped(&cache_index_path(game_root), MAX_CONTROL_FILE_BYTES)
+        .ok()
+        .and_then(|text| serde_json::from_str::<UpdateIndexFile>(&text).ok())
+        .filter(|index| index.version == 1)
     {
-        return index.items;
-    }
-    return read_update_cache_from_files(game_root);
+        Some(index) => index.items,
+        None => read_update_cache_from_files(game_root),
+    };
+    // A result names the installed version it compared. Once the mod is at
+    // another version (an earlier one restored, a newer one imported, a
+    // profile bundle restored) or gone, the result describes nothing
+    // installed. Checking here holds for every writer, instead of each one
+    // having to remember to drop the cache.
+    items.retain(|_, item| cached_result_is_current(game_root, item));
+    return items;
+}
+
+/// Whether a cached result still describes the mod as installed.
+fn cached_result_is_current(game_root: &Path, item: &UpdateCheckItem) -> bool
+{
+    let config_path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(&item.mod_id))
+        .join("mod.json");
+    let Ok(config) = read_mod_config_json(&config_path) else {
+        return false;
+    };
+    return installed_release_version(&config) == recorded_version(item.current_version.as_deref());
+}
+
+/// A recorded version as update checks compare it: trimmed, absent when blank.
+pub(crate) fn recorded_version(version: Option<&str>) -> Option<String>
+{
+    return version
+        .map(str::trim)
+        .filter(|version| !version.is_empty())
+        .map(str::to_string);
+}
+
+/// The version a mod's update checks start from: its recorded release.
+pub(crate) fn installed_release_version(config: &ModConfigJson) -> Option<String>
+{
+    return recorded_version(config.release_version.as_deref());
 }
 
 /// Installed providers this mod declares it requires, from its own `requires`
@@ -332,6 +365,38 @@ mod tests
         assert_eq!(
             cache.get("m").map(|item| item.status.as_str()),
             Some("update-available")
+        );
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_cached_result_is_not_shown_once_the_mod_is_at_another_version()
+    {
+        // A cached result names the version it compared. Every writer that
+        // changes a mod's version had to remember to drop it, and restoring
+        // an earlier version, re-importing a newer one or restoring a profile
+        // bundle did not: the badge and `update status` kept offering an
+        // update from a version the mod no longer had, or called a rolled-back
+        // mod up to date.
+        let root = fixture(
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
+        );
+        check_updates(&root).fixture("check");
+        assert_eq!(
+            read_update_cache(&root).get("m").map(|item| item.status.clone()).as_deref(),
+            Some("update-available")
+        );
+        std::fs::write(
+            state_directory(&root).join("mods").join("m").join("mod.json"),
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.3","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
+        )
+        .fixture("the mod is now at 1.3");
+
+        let cached = read_update_cache(&root);
+        assert!(
+            !cached.contains_key("m"),
+            "no result for a version the mod no longer has: {:?}",
+            cached.get("m").map(|item| (&item.current_version, &item.status))
         );
         std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
@@ -425,6 +490,11 @@ mod tests
         ));
         let path = cache_index_path(&root);
         fs::create_dir_all(path.parent().fixture("index parent")).fixture("index dir");
+        // The cached result describes the mod as installed, at 1.0.
+        let config = state_directory(&root).join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config.parent().fixture("config dir")).fixture("create fixture");
+        fs::write(&config, r#"{"version":1,"id":"m","package":"x","install_roots":[],"release_version":"1.0"}"#)
+            .fixture("write config");
         let body = serde_json::json!({
             "version": 1,
             "generated_unix": 1,

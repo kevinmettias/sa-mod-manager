@@ -53,16 +53,13 @@ fn planned_item_state(game_root: &Path, item: &UpdatePlanItem) -> PlannedItemSta
         ));
     };
     // The installed version as the update check that made the plan read it.
-    let recorded = |version: Option<&str>| {
-        return version.map(str::trim).filter(|version| !version.is_empty()).map(str::to_string);
-    };
-    let installed = recorded(config.release_version.as_deref());
-    let planned_from = recorded(item.from_version.as_deref());
+    let installed = super::update_check::installed_release_version(&config);
+    let planned_from = super::update_check::recorded_version(item.from_version.as_deref());
     if installed == planned_from
     {
         return PlannedItemState::AsPlanned;
     }
-    if installed == recorded(Some(&item.to_version))
+    if installed == super::update_check::recorded_version(Some(&item.to_version))
     {
         return PlannedItemState::AlreadyApplied;
     }

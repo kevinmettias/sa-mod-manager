@@ -429,6 +429,10 @@ mod tests
         fs::create_dir_all(config.parent().fixture("config dir")).fixture("create fixture");
         fs::write(&config, r#"{"version":1,"id":"probe","package":"x","install_roots":[]}"#)
             .fixture("write fixture");
+        let other = state.join("mods").join("other").join("mod.json");
+        fs::create_dir_all(other.parent().fixture("config dir")).fixture("create fixture");
+        fs::write(&other, r#"{"version":1,"id":"other","package":"y","install_roots":[]}"#)
+            .fixture("write fixture");
         let cache = state.join("update").join("cache");
         fs::create_dir_all(&cache).fixture("create fixture");
         for id in ["probe", "other"]
