@@ -233,21 +233,7 @@ fn apply_vortex_display(
         {
             Ok(Some(hosted)) =>
             {
-                // The Nexus id came from a filename heuristic. Only accept the
-                // hosted record when its title still resembles the download's
-                // title, so a numeric version misread as a mod id cannot replace
-                // the mod with an unrelated page.
-                if names_match(hosted.title.as_deref(), &download.display_name)
-                {
-                    record = hosted;
-                }
-                else
-                {
-                    log_warn!(
-                        "Vortex metadata for {mod_id} did not match `{}`; keeping the local name",
-                        download.display_name
-                    );
-                }
+                record = reconcile_hosted_record(record, hosted, &download.display_name);
             }
             Ok(None) => {}
             Err(err) => log_warn!("Vortex metadata not fetched for {mod_id}: {err}"),
@@ -255,6 +241,30 @@ fn apply_vortex_display(
     }
     records.insert(mod_id.to_string(), record);
     return write_display_meta(&state_root, &records);
+}
+
+/// The record a Vortex import keeps once the hosted record for the Nexus id
+/// it guessed has been fetched. The id came from a filename heuristic, so
+/// the hosted record is accepted only when its title still resembles the
+/// download's title: a numeric version misread as a mod id must not replace
+/// the mod with an unrelated page.
+fn reconcile_hosted_record(
+    record: ModDisplayRecord,
+    hosted: ModDisplayRecord,
+    download_name: &str,
+) -> ModDisplayRecord
+{
+    if names_match(hosted.title.as_deref(), download_name)
+    {
+        return hosted;
+    }
+    log_warn!("Vortex metadata did not match `{download_name}`; keeping the local name");
+    // The guessed id named another mod's page: keeping it would let a later
+    // metadata refresh, which does not repeat this check, pull that page in.
+    let mut record = record;
+    record.nexus_mod_id = None;
+    record.page_url = None;
+    return record;
 }
 
 fn names_match(hosted: Option<&str>, local: &str) -> bool
@@ -301,6 +311,32 @@ mod tests
     const SAMPLE_DOWNLOAD_ID: u64 = 10;
     const SAMPLE_RECORD_ID: u64 = 123;
     const SAMPLE_DOWNLOAD_COUNT: usize = 2;
+
+    #[test]
+    fn a_nexus_id_whose_page_names_another_mod_is_not_kept()
+    {
+        // The Nexus id is guessed from the file name. When its page named a
+        // different mod, the import kept the local name but still saved the
+        // guessed id and page URL, so the next metadata refresh pulled in
+        // that unrelated mod's title, picture and description.
+        let local = ModDisplayRecord {
+            title: Some("My Car Pack".to_string()),
+            nexus_domain: Some("gta5".to_string()),
+            nexus_mod_id: Some(SAMPLE_RECORD_ID),
+            page_url: Some(format!("https://www.nexusmods.com/gta5/mods/{SAMPLE_RECORD_ID}")),
+            ..Default::default()
+        };
+        let hosted = ModDisplayRecord {
+            title: Some("Completely Different Mod".to_string()),
+            ..Default::default()
+        };
+
+        let kept = reconcile_hosted_record(local, hosted, "My Car Pack");
+
+        assert_eq!(kept.title.as_deref(), Some("My Car Pack"));
+        assert_eq!(kept.nexus_mod_id, None, "the rejected id is not kept");
+        assert_eq!(kept.page_url, None, "nor its page");
+    }
 
     #[test]
     fn parses_common_vortex_download_names()
