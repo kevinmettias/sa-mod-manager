@@ -114,7 +114,9 @@ struct OivAssemblyState
     author: Option<String>,
     major: Option<String>,
     minor: Option<String>,
-    archive: Option<String>,
+    /// The `<archive>` elements open at this point, outermost first: an
+    /// inner archive lives inside the outer one, so its path continues it.
+    archives: Vec<String>,
     add_source: Option<String>,
     inside: OivInside,
     targets: Vec<OivInstallTarget>,
@@ -127,7 +129,7 @@ fn parse_oiv_assembly(text: &str) -> OivAssembly
         author: None,
         major: None,
         minor: None,
-        archive: None,
+        archives: Vec::new(),
         add_source: None,
         inside: OivInside::default(),
         targets: Vec::new(),
@@ -249,13 +251,18 @@ fn apply_oiv_tag(state: &mut OivAssemblyState, tag: &OivTag)
     {
         ("archive", false) =>
         {
-            state.archive =
-                oiv_attribute(&tag.attributes, "path").map(|path| normalize_oiv_path(&path));
+            let path = oiv_attribute(&tag.attributes, "path")
+                .map(|path| normalize_oiv_path(&path))
+                .unwrap_or_default();
+            if !tag.self_closing
+            {
+                state.archives.push(path);
+            }
             state.add_source = None;
         }
         ("archive", true) =>
         {
-            state.archive = None;
+            state.archives.pop();
             state.add_source = None;
         }
         ("add", false) =>
@@ -322,7 +329,13 @@ fn apply_oiv_text(state: &mut OivAssemblyState, value: &str)
     if let Some(source) = state.add_source.take()
     {
         state.targets.push(OivInstallTarget {
-            archive: state.archive.clone().unwrap_or_default(),
+            archive: state
+                .archives
+                .iter()
+                .filter(|path| !path.is_empty())
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("/"),
             destination: normalize_oiv_path(value),
             source,
         });

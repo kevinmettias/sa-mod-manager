@@ -65,6 +65,27 @@ mod oiv_inspect_tests
     }
 
     #[test]
+    fn a_nested_archive_keeps_the_archive_it_sits_in()
+    {
+        // Base-game replacements nest one archive inside another. Opening
+        // the inner one replaced the outer path and closing it forgot the
+        // outer archive, so the inner target lost its `update/update.rpf`
+        // prefix and the next add read as a loose game file.
+        let assembly = parse_oiv_assembly(
+            r#"<archive path="update\update.rpf"><archive path="x64\data\lang\americanrel.rpf"><add source="g">global.gxt2</add></archive><add source="h">common\data\handling.meta</add></archive>"#,
+        );
+        assert_eq!(assembly.targets.len(), 2);
+        assert_eq!(
+            oiv_target_label(&assembly.targets[0].archive, &assembly.targets[0].destination),
+            "update/update.rpf/x64/data/lang/americanrel.rpf::global.gxt2"
+        );
+        assert_eq!(
+            oiv_target_label(&assembly.targets[1].archive, &assembly.targets[1].destination),
+            "update/update.rpf::common/data/handling.meta"
+        );
+    }
+
+    #[test]
     fn a_self_closing_add_needs_no_destination()
     {
         let assembly = parse_oiv_assembly(
