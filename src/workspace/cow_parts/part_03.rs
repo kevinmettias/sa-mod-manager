@@ -61,6 +61,9 @@ fn build_environment_with_options_and_progress_locked(
     progress: Option<&dyn Fn(CowBuildProgress)>,
 ) -> Result<CowBuildReport, AppError>
 {
+    // The game folder is copied as the environment's vanilla base; a run's
+    // files still in it would become part of every launch from it.
+    super::baseline::ensure_no_mods_in_place(game_root, "building an environment")?;
     // Cloning isolates large assets without copying them; it rules out
     // hardlinks for those files.
     let clone = options.clone;

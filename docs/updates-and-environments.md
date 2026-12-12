@@ -309,6 +309,10 @@ sa-mod-manager environment delete vanilla-fixes --yes
 - An environment lives under `.sa-mod-manager/deployments/<profile>/root` with a
   manifest recording every base file (linked or copied, size, mtime, link count)
   and every overlay file (SHA-256, owning mod).
+- The game folder is the environment's vanilla base, so a build or rebuild is
+  refused while a run is still applied or a permanent install was interrupted:
+  their files would become part of every launch from the environment. A
+  refused rebuild leaves the current environment in place.
 - Builds are isolated by default: no base file is hardlinked. Large assets are
   isolated with an NTFS block clone (independent extents, near-zero initial
   space) where the volume supports it and copied where it does not; small and
