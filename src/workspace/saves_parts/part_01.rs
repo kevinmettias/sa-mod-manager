@@ -107,10 +107,14 @@ pub(crate) fn resolve_save_policy(
     let variant = crate::settings::selected_variant()
         .map(str::to_string)
         .or_else(|| profile_variant(game_root, profile_name).ok().flatten());
-    let backup_dir = policy
-        .backup_dir
-        .clone()
-        .unwrap_or_else(|| state_directory(game_root).join("save-backups"));
+    // A typed relative folder is the one it names now: a snapshot records the
+    // save folder it read, and a restore read it again from anywhere.
+    let backup_dir = crate::reporting::absolute_path(
+        policy
+            .backup_dir
+            .clone()
+            .unwrap_or_else(|| state_directory(game_root).join("save-backups")),
+    );
     let retention = policy
         .retention
         .unwrap_or(DEFAULT_SNAPSHOT_RETENTION)
@@ -118,9 +122,11 @@ pub(crate) fn resolve_save_policy(
     return ResolvedSavePolicy {
         adapter,
         mode: policy.mode,
-        save_root: policy.save_root.clone().or_else(|| {
-            discover_save_root_for_variant(adapter, variant.as_deref(), None).ok()
-        }),
+        save_root: policy
+            .save_root
+            .clone()
+            .map(crate::reporting::absolute_path)
+            .or_else(|| discover_save_root_for_variant(adapter, variant.as_deref(), None).ok()),
         backup_dir,
         retention,
     };
@@ -182,18 +188,20 @@ pub(crate) fn set_profile_save_policy(
             serde_json::Value::String(mode.label().to_string()),
         );
     }
+    // Stored as the folders they name now: runs read them from any working
+    // folder, where a relative one names another.
     if let Some(root) = &policy.save_root
     {
         object.insert(
             "save_root".to_string(),
-            serde_json::Value::String(root.display().to_string()),
+            serde_json::Value::String(crate::reporting::absolute_path(root.clone()).display().to_string()),
         );
     }
     if let Some(dir) = &policy.backup_dir
     {
         object.insert(
             "backup_dir".to_string(),
-            serde_json::Value::String(dir.display().to_string()),
+            serde_json::Value::String(crate::reporting::absolute_path(dir.clone()).display().to_string()),
         );
     }
     if let Some(retention) = policy.retention
