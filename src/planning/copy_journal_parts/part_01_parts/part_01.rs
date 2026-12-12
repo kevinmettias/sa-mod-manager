@@ -389,7 +389,10 @@ pub(crate) fn should_skip_file(patterns: &[String], path: &Path) -> bool
 /// file name. `*` and `?` wildcards are supported, case-insensitively.
 pub(crate) fn winner_pattern_matches(pattern: &str, relative: &str) -> bool
 {
+    // A pattern typed from the game folder (`./data/x.cfg`, `/data/x.cfg`)
+    // names the same path; `skip_files` patterns drop that prefix too.
     let pattern = pattern.trim().replace('\\', "/");
+    let pattern = pattern.trim_start_matches("./").trim_start_matches('/');
     if pattern.is_empty()
     {
         return false;
@@ -398,11 +401,11 @@ pub(crate) fn winner_pattern_matches(pattern: &str, relative: &str) -> bool
     let file_name = relative.rsplit('/').next().unwrap_or(&relative);
     return if pattern.contains('/')
     {
-        wildcard_match(&pattern, &relative)
+        wildcard_match(pattern, &relative)
     }
     else
     {
-        wildcard_match(&pattern, file_name)
+        wildcard_match(pattern, file_name)
     };
 }
 
