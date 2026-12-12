@@ -45,6 +45,17 @@ pub(crate) fn journal_identity(journal: &Path) -> String
         .to_ascii_lowercase();
 }
 
+/// The transaction a recorded journal identity names: the journal's file name
+/// without `.journal`. Events are paired by it, never by the whole path: a
+/// rollback names its journal as the cleanup was given it (relative to the
+/// game folder, through another spelling of it), which the prepare's absolute
+/// path does not match.
+fn transaction_id(journal: &str) -> &str
+{
+    let name = journal.rsplit('/').next().unwrap_or(journal);
+    return name.strip_suffix(".journal").unwrap_or(name);
+}
+
 /// Append one event, compacting the file when it grows past the retention cap.
 pub(crate) fn record_deploy_event(
     game_root: &Path,
@@ -99,11 +110,11 @@ fn compacted(lines: Vec<String>, cap: usize) -> Vec<String>
     let mut last_kind: BTreeMap<&str, &str> = BTreeMap::new();
     for event in events.iter().flatten()
     {
-        last_kind.insert(event.journal.as_str(), event.kind.as_str());
+        last_kind.insert(transaction_id(&event.journal), event.kind.as_str());
     }
     let still_applied = |event: &Option<DeployEvent>| {
         return event.as_ref().is_some_and(|event| {
-            event.kind == "prepared" && last_kind.get(event.journal.as_str()) == Some(&"prepared")
+            event.kind == "prepared" && last_kind.get(transaction_id(&event.journal)) == Some(&"prepared")
         });
     };
     let mut dropped = 0usize;
@@ -141,7 +152,7 @@ pub(crate) fn latest_deploy_evidence(
         .find(|event| event.kind == "prepared" && event.profile == profile)?;
     let rolled_back = history.iter().any(|event| {
         event.kind == "rolled-back"
-            && event.journal == prepared.journal
+            && transaction_id(&event.journal) == transaction_id(&prepared.journal)
             && event.unix >= prepared.unix
     });
     return Some(DeployEvidence {
@@ -161,9 +172,7 @@ pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
     let mut last_event: BTreeMap<String, String> = BTreeMap::new();
     for event in read_deploy_history(game_root)
     {
-        let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
-        let txid = name.strip_suffix(".journal").unwrap_or(name).to_string();
-        last_event.insert(txid, event.kind);
+        last_event.insert(transaction_id(&event.journal).to_string(), event.kind);
     }
     let journals = state_directory(game_root).join("journals");
     return last_event
@@ -178,10 +187,11 @@ pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
 pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String>
 {
     let identity = journal_identity(journal);
+    let txid = transaction_id(&identity);
     let history = read_deploy_history(game_root);
     let Some(prepared_at) = history
         .iter()
-        .rposition(|event| event.kind == "prepared" && event.journal == identity)
+        .rposition(|event| event.kind == "prepared" && transaction_id(&event.journal) == txid)
     else {
         return Vec::new();
     };
@@ -189,8 +199,7 @@ pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String
     let mut later = Vec::new();
     for event in &history[prepared_at + 1..]
     {
-        let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
-        let txid = name.strip_suffix(".journal").unwrap_or(name).to_string();
+        let txid = transaction_id(&event.journal).to_string();
         if event.kind == "prepared" && still_applied.contains(&txid) && !later.contains(&txid)
         {
             later.push(txid);
@@ -265,6 +274,54 @@ mod tests
             evidence.rolled_back,
             "a slash-variant journal path pairs with the prepared event"
         );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare()
+    {
+        // `cleanup-run` takes the journal as typed, so from the game folder a
+        // rollback is recorded as `.sa-mod-manager/journals/run-p-1.journal`.
+        // Paired by the whole path, it never matched its prepare: the
+        // completion gate went on reporting the deployment as materialized and
+        // compaction kept the prepare forever. `applied_runs` pairs runs by
+        // transaction id, the journal's file name; so does everything here.
+        const COMPACTED_CAP: usize = 2;
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-deploy-history-paths-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).fixture("create fixture");
+        let journal = state_directory(&root).join("journals").join("run-p-1.journal");
+        record_deploy_event(&root, "prepared", "p", &journal).fixture("record prepared");
+        record_deploy_event(&root, "rolled-back", "", Path::new(".sa-mod-manager\\journals\\run-p-1.journal"))
+            .fixture("record rollback");
+
+        let evidence = latest_deploy_evidence(&read_deploy_history(&root), "p").fixture("evidence");
+        assert!(evidence.rolled_back, "the rollback pairs with its prepare");
+
+        let mut lines = read_lines(&history_path(&root));
+        let prepared = lines[0].clone();
+        for later in ["run-p-2", "run-p-3"]
+        {
+            for kind in ["prepared", "rolled-back"]
+            {
+                lines.push(
+                    serde_json::to_string(&DeployEvent {
+                        kind: kind.to_string(),
+                        profile: "p".to_string(),
+                        journal: format!("{later}.journal"),
+                        manifest_hash: None,
+                        inputs_revision: None,
+                        unix: 1,
+                    })
+                    .fixture("serialize event"),
+                );
+            }
+        }
+        let kept = compacted(lines, COMPACTED_CAP);
+        assert!(!kept.contains(&prepared), "a run cleaned up is compacted away: {kept:?}");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
