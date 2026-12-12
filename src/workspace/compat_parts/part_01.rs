@@ -236,10 +236,13 @@ fn requires_finding(
 {
     let required = rule.requires.as_deref()?;
     let satisfied_by_mod = ids.iter().any(|id| id_matches(id, required));
+    // `=` marks the id as exact; the catalog's ids carry no marker, so it is
+    // stripped before the lookup, as preflight does.
+    let dependency_id = required.trim().trim_start_matches('=').trim();
     let satisfied_by_dependency =
         super::dependencies::collect_dependency_status(game_root)
             .into_iter()
-            .any(|status| status.id.eq_ignore_ascii_case(required.trim()) && status.found);
+            .any(|status| status.id.eq_ignore_ascii_case(dependency_id) && status.found);
     if satisfied_by_mod || satisfied_by_dependency
     {
         return None;

@@ -52,3 +52,32 @@
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_rule_requiring_an_exact_dependency_id_finds_it_installed()
+    {
+        // `=` marks a required id as exact. Preflight strips it before
+        // looking the id up in the dependency catalog; a compatibility rule
+        // did not, so `requires: "=pedfuncs"` reported PedFuncs missing with
+        // PedFuncs.asi installed.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-requires-exact-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).fixture("create fixture");
+        fs::write(root.join("PedFuncs.asi"), b"asi").fixture("install PedFuncs");
+        let rule: super::super::rules::CompatRule = serde_json::from_value(serde_json::json!({
+            "id": "needs-pedfuncs",
+            "kind": "requires",
+            "requires": "=pedfuncs",
+            "severity": "error",
+            "message": "needs PedFuncs",
+        }))
+        .fixture("rule");
+
+        let finding = requires_finding(&root, &rule, &BTreeSet::new());
+
+        assert!(finding.is_none(), "PedFuncs is installed: {finding:?}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
