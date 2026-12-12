@@ -291,10 +291,18 @@ fn requirements_with_enabled(
         enabled: &enabled,
         versions: &versions,
     };
+    // A mod turned off in its own mod.json is skipped by every run, so it
+    // needs nothing. One awaiting review still has its dependencies shown:
+    // the review decides whether it runs, and preflight holds it until then.
     let mut dependents: Vec<&str> = profile
         .mods
         .iter()
         .filter(|entry| entry.enabled)
+        .filter(|entry| {
+            read_mod_config_json(&entry.config)
+                .map(|config| config.enabled)
+                .unwrap_or(true)
+        })
         .map(|entry| entry.id.as_str())
         .collect();
     for id in extra
