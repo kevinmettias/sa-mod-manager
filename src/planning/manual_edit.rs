@@ -5,7 +5,11 @@ use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_cla
 
 /// Rewrite one game file (for example `modloader/modloader.ini`) through the
 /// same journal/backup path as a run, so `cleanup-run <journal>` restores it.
+/// The caller must hold the run lock: a managed launch holds it while the game
+/// runs, and a file rewritten under a live run makes that run's rollback
+/// refuse to restore anything, leaving the game folder modded.
 pub(crate) fn rewrite_game_file_journaled(
+    _run_lock: &RunLock,
     game_root: &Path,
     path: &Path,
     content: &str,
@@ -61,8 +65,9 @@ mod tests
         fs::create_dir_all(path.parent().fixture("parent")).fixture("create fixture");
         fs::write(&path, "Profile = Default\n").fixture("write fixture");
 
+        let run_lock = crate::planning::acquire_run_lock(&root).fixture("lock");
         let journal =
-            rewrite_game_file_journaled(&root, &path, "Profile = SAMM_x\n", "test-edit")
+            rewrite_game_file_journaled(&run_lock, &root, &path, "Profile = SAMM_x\n", "test-edit")
                 .fixture("rewrite");
         assert_eq!(
             fs::read_to_string(&path).fixture("read"),
@@ -93,9 +98,10 @@ mod tests
         fs::create_dir_all(path.parent().fixture("parent")).fixture("create fixture");
         fs::write(&path, "original\n").fixture("write fixture");
 
-        let first = rewrite_game_file_journaled(&root, &path, "a\n", "edit").fixture("first edit");
-        let second = rewrite_game_file_journaled(&root, &path, "a\n", "edit").fixture("repeat edit");
-        let third = rewrite_game_file_journaled(&root, &path, "b\n", "edit").fixture("third edit");
+        let run_lock = crate::planning::acquire_run_lock(&root).fixture("lock");
+        let first = rewrite_game_file_journaled(&run_lock, &root, &path, "a\n", "edit").fixture("first edit");
+        let second = rewrite_game_file_journaled(&run_lock, &root, &path, "a\n", "edit").fixture("repeat edit");
+        let third = rewrite_game_file_journaled(&run_lock, &root, &path, "b\n", "edit").fixture("third edit");
         assert_ne!(first, second, "each edit has its own journal");
         assert_ne!(second, third, "each edit has its own journal");
         assert_ne!(first, third, "each edit has its own journal");

@@ -20,13 +20,14 @@ impl SanAndreasModUi
         }
         let profile = read_active_profile(&game_root);
         let result = (|| -> Result<Vec<String>, AppError> {
-            let _run_lock = acquire_run_lock(&game_root)?;
+            let run_lock = acquire_run_lock(&game_root)?;
             let mut notes = Vec::new();
             let prune = prune_stale_managed_profiles(&game_root)?;
             if let Some(content) = prune.rendered
             {
                 let ini = game_root.join("modloader").join("modloader.ini");
                 let journal = rewrite_game_file_journaled(
+                    &run_lock,
                     &game_root,
                     &ini,
                     &content,

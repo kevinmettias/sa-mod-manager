@@ -213,6 +213,7 @@ fn has_replaced_pending_priority_line(
 /// Apply a profile's priority overrides to `modloader/modloader.ini`, writing
 /// them into the active ModLoader profile's Priority section.
 pub(crate) fn apply_modloader_priorities(
+    run_lock: &crate::planning::RunLock,
     game_root: &Path,
     overrides: &BTreeMap<String, i32>,
 ) -> Result<(), AppError>
@@ -234,6 +235,7 @@ pub(crate) fn apply_modloader_priorities(
         overrides,
     });
     crate::planning::rewrite_game_file_journaled(
+        run_lock,
         game_root,
         &path,
         &updated,

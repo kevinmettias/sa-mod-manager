@@ -7,7 +7,7 @@ impl SanAndreasModUi
     pub(super) fn apply_modloader_priorities(&mut self)
     {
         let game_root = self.game_root();
-        let _lock = match acquire_run_lock(&game_root)
+        let run_lock = match acquire_run_lock(&game_root)
         {
             Ok(lock) => lock,
             Err(err) =>
@@ -16,7 +16,7 @@ impl SanAndreasModUi
                 return;
             }
         };
-        match apply_modloader_priorities(&game_root, &self.modloader_overrides)
+        match apply_modloader_priorities(&run_lock, &game_root, &self.modloader_overrides)
         {
             Ok(()) => {
                 self.last_error = None;

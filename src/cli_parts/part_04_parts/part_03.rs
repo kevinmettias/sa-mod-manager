@@ -327,6 +327,16 @@ fn handle_modloader_command(arguments: Vec<String>) -> Result<(), AppError>
             "unknown modloader subcommand `{subcommand}`; expected prune"
         )));
     }
+    // Held before modloader.ini is read, so a run cannot deploy its own copy
+    // between this read and the rewrite; a dry run writes nothing.
+    let run_lock = if dry_run
+    {
+        None
+    }
+    else
+    {
+        Some(acquire_run_lock(&game_root)?)
+    };
     let prune = prune_stale_managed_profiles(&game_root)?;
     if prune.removed_profiles.is_empty() && !prune.reset_active_profile
     {
@@ -341,16 +351,17 @@ fn handle_modloader_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         println!("reset [Folder.Config] Profile to Default (managed profile no longer exists)");
     }
-    if dry_run
+    let Some(run_lock) = run_lock
+    else
     {
         println!("dry run: modloader.ini not changed");
         return Ok(());
-    }
+    };
     let content = prune
         .rendered
         .ok_or_else(|| AppError::Tool("prune produced no content".to_string()))?;
     let ini = game_root.join("modloader").join("modloader.ini");
-    let journal = rewrite_game_file_journaled(&game_root, &ini, &content, "modloader-prune")?;
+    let journal = rewrite_game_file_journaled(&run_lock, &game_root, &ini, &content, "modloader-prune")?;
     println!("rewrote: {}", ini.display());
     println!("journal: {}", journal.display());
     println!("restore with: cleanup-run {}", journal.display());
@@ -428,4 +439,46 @@ fn print_baseline_diff(game_root: &Path, json: OutputMode) -> Result<(), AppErro
     }
     return Ok(());
 
+}
+
+#[cfg(test)]
+mod modloader_prune_tests
+{
+    use super::*;
+    use crate::prelude::FixtureValue;
+
+    #[test]
+    fn modloader_prune_waits_for_a_live_run()
+    {
+        // A managed launch holds the run lock while the game runs, so nothing
+        // else rewrites the files the run deployed. `modloader prune` rewrote
+        // modloader.ini without taking it; when the game closed, the run's
+        // rollback found modloader.ini changed under it, refused to restore
+        // anything, and left the game folder modded.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-modloader-prune-locked-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let ini = root.join("modloader").join("modloader.ini");
+        fs::create_dir_all(ini.parent().fixture("parent")).fixture("create fixture");
+        fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
+        let original = "[Folder.Config]\nProfile = Default\n[Profiles.SAMM_gone.Priority]\nA = 1\n";
+        fs::write(&ini, original).fixture("write fixture");
+        let arguments = vec![
+            "prune".to_string(),
+            GAME_FLAG.to_string(),
+            root.display().to_string(),
+        ];
+
+        let live_run = acquire_run_lock(&root).fixture("a run is live");
+        let refused = handle_modloader_command(arguments.clone());
+        assert!(refused.is_err(), "prune waits for the live run");
+        assert_eq!(fs::read_to_string(&ini).fixture("read ini"), original, "modloader.ini is untouched");
+        drop(live_run);
+
+        handle_modloader_command(arguments).fixture("prune once the run ends");
+        assert!(!fs::read_to_string(&ini).fixture("read ini").contains("SAMM_gone"));
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }

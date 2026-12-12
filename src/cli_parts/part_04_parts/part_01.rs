@@ -43,12 +43,13 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
         }
         else
         {
-            let _run_lock = acquire_run_lock(&game_root)?;
+            let run_lock = acquire_run_lock(&game_root)?;
             let prune = prune_stale_managed_profiles(&game_root)?;
             if let Some(content) = prune.rendered
             {
                 let ini = game_root.join("modloader").join("modloader.ini");
                 let journal = rewrite_game_file_journaled(
+                    &run_lock,
                     &game_root,
                     &ini,
                     &content,
