@@ -346,7 +346,8 @@ pub(crate) fn is_save_file(file: &Path, game_root: &Path) -> bool
 /// the file name. `*` and `?` wildcards are supported, case-insensitively.
 /// Whether a profile `skip_files` pattern holds back a file. `path` is where a
 /// run places it, relative to the game root. A bare name matches the file
-/// name; a pattern with folders matches the path's trailing folders and name,
+/// name; one ending in `/` matches every file in that folder; a pattern with
+/// folders matches the path's trailing folders and name,
 /// so `data/handling.cfg` holds the file back whichever root places it there:
 /// a root whose source is `data` itself, the package root, or a mod sandboxed
 /// in `modloader/<mod>/data/`. (Matched against the path below the root's
@@ -357,12 +358,10 @@ pub(crate) fn should_skip_file(patterns: &[String], path: &Path) -> bool
     let path = path.trim_start_matches("./");
     let file_name = path.rsplit('/').next().unwrap_or(path);
     return patterns.iter().any(|pattern| {
-        let pattern = pattern.trim().replace('\\', "/");
-        let pattern = pattern.trim_start_matches("./").trim_start_matches('/');
-        if pattern.is_empty()
-        {
+        let Some(pattern) = normalized_pattern(pattern) else {
             return false;
-        }
+        };
+        let pattern = pattern.as_str();
         if !pattern.contains('/')
         {
             return is_wildcard_match(pattern, file_name);
@@ -389,14 +388,10 @@ pub(crate) fn should_skip_file(patterns: &[String], path: &Path) -> bool
 /// file name. `*` and `?` wildcards are supported, case-insensitively.
 pub(crate) fn is_winner_pattern_match(pattern: &str, relative: &str) -> bool
 {
-    // A pattern typed from the game folder (`./data/x.cfg`, `/data/x.cfg`)
-    // names the same path; `skip_files` patterns drop that prefix too.
-    let pattern = pattern.trim().replace('\\', "/");
-    let pattern = pattern.trim_start_matches("./").trim_start_matches('/');
-    if pattern.is_empty()
-    {
+    let Some(pattern) = normalized_pattern(pattern) else {
         return false;
-    }
+    };
+    let pattern = pattern.as_str();
     let relative = relative.replace('\\', "/");
     let file_name = relative.rsplit('/').next().unwrap_or(&relative);
     return if pattern.contains('/')

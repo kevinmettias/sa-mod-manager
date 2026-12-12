@@ -96,4 +96,5 @@ mod tests
     include!("sections/part_23.rs");
     include!("sections/part_24.rs");
     include!("sections/part_25.rs");
+    include!("sections/part_26.rs");
 }

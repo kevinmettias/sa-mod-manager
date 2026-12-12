@@ -1,4 +1,23 @@
 
+/// A skip or winner pattern as both are matched: `/` separators and no
+/// leading `./` or `/` (a pattern typed from the game folder names the same
+/// path). One ending in a separator names every file in that folder; it
+/// matched no file at all, so a skipped folder was still copied.
+fn normalized_pattern(pattern: &str) -> Option<String>
+{
+    let pattern = pattern.trim().replace('\\', "/");
+    let pattern = pattern.trim_start_matches("./").trim_start_matches('/');
+    if pattern.is_empty()
+    {
+        return None;
+    }
+    if pattern.ends_with('/')
+    {
+        return Some(format!("{pattern}*"));
+    }
+    return Some(pattern.to_string());
+}
+
 fn is_wildcard_match(pattern: &str, text: &str) -> bool
 {
     // Folded as the file system and the run fold destinations (Unicode, as
