@@ -411,6 +411,8 @@ fn a_cleo_mod_on_a_game_without_cleo_is_warned()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+
+
 #[test]
 fn a_runtime_the_profile_deploys_itself_is_not_reported_missing()
 {
@@ -426,10 +428,7 @@ fn a_runtime_the_profile_deploys_itself_is_not_reported_missing()
     fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     let state = state_directory(&root);
     let mut mods = Vec::new();
-    for (id, folder, file, target, kind) in [
-        ("trainer", "CLEO", "trainer.cs", "CLEO", "cleo"),
-        ("cleolib", "lib", "CLEO.asi", ".", "asi"),
-    ]
+    for (id, folder, file, target, kind) in a_runtime_the_profile_deploys_itself_is_not_reported_missing_cases()
     {
         let source = state.join("library").join(id).join("source");
         fs::create_dir_all(source.join(folder)).fixture("create fixture");
@@ -465,4 +464,11 @@ fn a_runtime_the_profile_deploys_itself_is_not_reported_missing()
         report.warnings
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+
+/// Cases for `a_runtime_the_profile_deploys_itself_is_not_reported_missing`, declared apart from the logic that reads them.
+fn a_runtime_the_profile_deploys_itself_is_not_reported_missing_cases() -> Vec<(&'static str, &'static str, &'static str, &'static str, &'static str)>
+{
+    return vec![ ("trainer", "CLEO", "trainer.cs", "CLEO", "cleo"), ("cleolib", "lib", "CLEO.asi", ".", "asi"),];
 }

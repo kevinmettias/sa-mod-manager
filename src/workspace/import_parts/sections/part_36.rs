@@ -1,5 +1,7 @@
 
 
+
+
     #[test]
     fn a_selected_overlay_applies_after_the_pack_it_overlays()
     {
@@ -14,7 +16,7 @@
         {
             fs::write(source.join("Base").join(file), b"base").expect("write fixture");
         }
-        for file in ["a.txd", "d.txd"]
+        for file in a_selected_overlay_applies_after_the_pack_it_overlays_cases_2()
         {
             fs::write(source.join("Alt").join(file), b"alt").expect("write fixture");
         }
@@ -70,8 +72,15 @@
     }
 
 
+
     /// Cases for `a_selected_overlay_applies_after_the_pack_it_overlays`, declared apart from the logic that reads them.
     fn a_selected_overlay_applies_after_the_pack_it_overlays_cases() -> Vec<&'static str>
     {
         return vec!["a.txd", "b.txd", "c.txd"];
+    }
+
+    /// Cases for `a_selected_overlay_applies_after_the_pack_it_overlays`, declared apart from the logic that reads them.
+    fn a_selected_overlay_applies_after_the_pack_it_overlays_cases_2() -> Vec<&'static str>
+    {
+        return vec!["a.txd", "d.txd"];
     }

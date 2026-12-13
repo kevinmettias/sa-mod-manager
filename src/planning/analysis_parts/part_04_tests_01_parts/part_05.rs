@@ -1,3 +1,6 @@
+
+
+
     #[test]
     fn an_excluded_folder_is_left_out_whichever_operation_would_install_it()
     {
@@ -9,7 +12,7 @@
         let root = test_root("exclude_whole_folder");
         fs::write(root.join("gta_sa.exe"), b"exe")
             .expect("the test fixture is created before this assertion reads it");
-        let files = [("modloader/CarA/a.dff", "a"), ("modloader/CarB/b.dff", "b")];
+        let files = an_excluded_folder_is_left_out_whichever_operation_would_install_it_cases_2();
         let readme = ("readme.txt", "Copy the modloader folder into your GTA San Andreas folder.");
         let options = CommandOptions {
             game_root: root.clone(),
@@ -18,7 +21,7 @@
             excludes: BTreeSet::from(["modloader".to_string()]),
             write_manifest: false,
         };
-        for (name, with_readme) in [("with-readme.zip", true), ("without-readme.zip", false)]
+        for (name, with_readme) in an_excluded_folder_is_left_out_whichever_operation_would_install_it_cases()
         {
             let package = root.join(name);
             let mut entries = files.to_vec();
@@ -34,6 +37,20 @@
             assert!(sources.is_empty(), "{name}: nothing under modloader installs: {sources:?}");
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+
+
+    /// Cases for `an_excluded_folder_is_left_out_whichever_operation_would_install_it`, declared apart from the logic that reads them.
+    fn an_excluded_folder_is_left_out_whichever_operation_would_install_it_cases_2() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("modloader/CarA/a.dff", "a"), ("modloader/CarB/b.dff", "b")];
+    }
+
+    /// Cases for `an_excluded_folder_is_left_out_whichever_operation_would_install_it`, declared apart from the logic that reads them.
+    fn an_excluded_folder_is_left_out_whichever_operation_would_install_it_cases() -> Vec<(&'static str, bool)>
+    {
+        return vec![("with-readme.zip", true), ("without-readme.zip", false)];
     }
 
     #[test]

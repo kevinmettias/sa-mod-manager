@@ -28,6 +28,8 @@ const MODLOADER_PROFILE_HEADER_PARTS: usize = 3;
     }
 
 
+
+
     #[test]
     fn mergeable_game_resource_files_are_recognized()
     {
@@ -36,22 +38,24 @@ const MODLOADER_PROFILE_HEADER_PARTS: usize = 3;
             assert!(is_mergeable_game_resource_file(f), "{f} should be mergeable");
         }
         // Override-only data, models, and map files are winner-take-all.
-        for f in [
-            "modloader/x/data/timecyc.dat",
-            "modloader/x/data/maps/la.ipl",
-            "modloader/x/infernus.dff",
-            "readme.txt",
-        ]
+        for f in mergeable_game_resource_files_are_recognized_cases_2()
         {
             assert!(!is_mergeable_game_resource_file(f), "{f} should not be mergeable");
         }
     }
 
 
+
     /// Cases for `mergeable_game_resource_files_are_recognized`, declared apart from the logic that reads them.
     fn mergeable_game_resource_files_are_recognized_cases() -> Vec<&'static str>
     {
         return vec!["modloader/x/data/handling.cfg", "modloader/x/vehicles.ide", "carcols.dat", "weapon.dat",];
+    }
+
+    /// Cases for `mergeable_game_resource_files_are_recognized`, declared apart from the logic that reads them.
+    fn mergeable_game_resource_files_are_recognized_cases_2() -> Vec<&'static str>
+    {
+        return vec!["modloader/x/data/timecyc.dat", "modloader/x/data/maps/la.ipl", "modloader/x/infernus.dff", "readme.txt",];
     }
     #[test]
     fn conflict_marks_merge_against_override()

@@ -66,6 +66,8 @@
         return vec!["run-a", "run-b", "Run-C"];
     }
 
+
+
     #[test]
     fn the_backups_of_a_transaction_awaiting_recovery_are_kept()
     {
@@ -92,24 +94,7 @@
             fs::create_dir_all(marker_path.parent().fixture("parent")).fixture("create fixture");
             fs::write(&marker_path, contents).fixture("write marker");
 
-            for options in [
-                GcOptions {
-                    keep: SAMPLE_KEEP_TWENTY,
-                    max_bytes: Some(0),
-                    max_age_days: None,
-                    trash_retention_days: SAMPLE_TRASH_RETENTION_DAYS,
-                    trash: true,
-                    dry_run: true,
-                },
-                GcOptions {
-                    keep: SAMPLE_KEEP_TWENTY,
-                    max_bytes: None,
-                    max_age_days: Some(0),
-                    trash_retention_days: SAMPLE_TRASH_RETENTION_DAYS,
-                    trash: true,
-                    dry_run: true,
-                },
-            ]
+            for options in the_backups_of_a_transaction_awaiting_recovery_are_kept_cases_2()
             {
                 let report = collect_gc_with(&root, &options).fixture("collect");
                 assert!(
@@ -124,10 +109,17 @@
 
 
 
+
     /// Cases for `the_backups_of_a_transaction_awaiting_recovery_are_kept`, declared apart from the logic that reads them.
     fn the_backups_of_a_transaction_awaiting_recovery_are_kept_cases() -> Vec<(&'static str, &'static str)>
     {
         return vec![ ("pending-runs/active.pending", "journal=/g/.sa-mod-manager/journals/active.journal\n"), ("install.lock", "version=1\ntxid=active\n"),];
+    }
+
+    /// Cases for `the_backups_of_a_transaction_awaiting_recovery_are_kept`, declared apart from the logic that reads them.
+    fn the_backups_of_a_transaction_awaiting_recovery_are_kept_cases_2() -> Vec<GcOptions>
+    {
+        return vec![ GcOptions { keep: SAMPLE_KEEP_TWENTY, max_bytes: Some(0), max_age_days: None, trash_retention_days: SAMPLE_TRASH_RETENTION_DAYS, trash: true, dry_run: true,}, GcOptions { keep: SAMPLE_KEEP_TWENTY, max_bytes: None, max_age_days: Some(0), trash_retention_days: SAMPLE_TRASH_RETENTION_DAYS, trash: true, dry_run: true,},];
     }
     #[test]
     fn a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back()

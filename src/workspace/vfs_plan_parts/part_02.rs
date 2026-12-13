@@ -228,6 +228,8 @@ mod tests
     }
 
 
+
+
     #[test]
     fn a_vfs_launch_mounts_only_what_a_run_copies()
     {
@@ -291,7 +293,7 @@ mod tests
             .map(|mount| mount.source.clone())
             .chain(plan.files.iter().map(|file| file.source.clone()))
             .collect();
-        for held_back in ["d3d9.dll", "skip.me", "dinput8.dll", "loader"]
+        for held_back in a_vfs_launch_mounts_only_what_a_run_copies_cases_2()
         {
             assert!(
                 !plan.mounts.iter().any(|mount| Path::new(&mount.source).join(held_back).exists() || mount.source.ends_with(held_back)),
@@ -308,10 +310,17 @@ mod tests
     }
 
 
+
     /// Cases for `a_vfs_launch_mounts_only_what_a_run_copies`, declared apart from the logic that reads them.
     fn a_vfs_launch_mounts_only_what_a_run_copies_cases() -> Vec<(&'static str, &'static str)>
     {
         return vec![("a.dat", "payload"), ("d3d9.dll", "payload"), ("skip.me", "payload"), ("dinput8.dll", "loader")];
+    }
+
+    /// Cases for `a_vfs_launch_mounts_only_what_a_run_copies`, declared apart from the logic that reads them.
+    fn a_vfs_launch_mounts_only_what_a_run_copies_cases_2() -> Vec<&'static str>
+    {
+        return vec!["d3d9.dll", "skip.me", "dinput8.dll", "loader"];
     }
     #[test]
     fn a_file_root_is_mounted_where_a_run_places_it()

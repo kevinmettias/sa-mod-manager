@@ -142,6 +142,8 @@
     }
     const EXPECTED_SKIPPED_GAME_FILES: usize = 4;
 
+
+
     #[test]
     fn every_supported_game_executable_and_launcher_is_left_alone()
     {
@@ -161,7 +163,7 @@
         let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
 
         assert_eq!(install.skipped.len(), EXPECTED_SKIPPED_GAME_FILES, "{:?}", install.skipped);
-        for name in ["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"]
+        for name in every_supported_game_executable_and_launcher_is_left_alone_cases_2()
         {
             assert_eq!(fs::read(root.join(name)).fixture("read"), b"game", "{name} is untouched");
         }
@@ -169,8 +171,15 @@
     }
 
 
+
     /// Cases for `every_supported_game_executable_and_launcher_is_left_alone`, declared apart from the logic that reads them.
     fn every_supported_game_executable_and_launcher_is_left_alone_cases() -> Vec<&'static str>
+    {
+        return vec!["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"];
+    }
+
+    /// Cases for `every_supported_game_executable_and_launcher_is_left_alone`, declared apart from the logic that reads them.
+    fn every_supported_game_executable_and_launcher_is_left_alone_cases_2() -> Vec<&'static str>
     {
         return vec!["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"];
     }

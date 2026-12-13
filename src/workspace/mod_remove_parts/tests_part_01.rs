@@ -103,6 +103,8 @@
     }
 
 
+
+
     #[test]
     fn a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id()
     {
@@ -136,7 +138,7 @@
         }
         crate::workspace::write_display_meta(&state, &records).fixture("write display records");
         let mut meta = BTreeMap::new();
-        for id in ["probe", "other"]
+        for id in a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id_cases_2()
         {
             meta.insert(
                 id.to_string(),
@@ -168,8 +170,15 @@
     }
 
 
+
     /// Cases for `a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id`, declared apart from the logic that reads them.
     fn a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id_cases() -> Vec<&'static str>
+    {
+        return vec!["probe", "other"];
+    }
+
+    /// Cases for `a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id`, declared apart from the logic that reads them.
+    fn a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id_cases_2() -> Vec<&'static str>
     {
         return vec!["probe", "other"];
     }

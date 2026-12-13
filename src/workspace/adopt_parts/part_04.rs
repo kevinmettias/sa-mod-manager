@@ -236,6 +236,8 @@ mod tests
     {
         return vec!["KnownMod", "UnknownMod"];
     }
+
+
     #[test]
     fn a_folder_name_never_claims_another_mods_identity()
     {
@@ -255,7 +257,7 @@ mod tests
             fs::write(game_root.join("modloader").join(folder).join("file.dff"), b"x")
                 .fixture("write fixture");
         }
-        for (id, target) in [("skygfx", "modloader/SkyGfx"), ("cartoon_shader", ".")]
+        for (id, target) in a_folder_name_never_claims_another_mods_identity_cases_2()
         {
             let config_dir = state_directory(&game_root).join("mods").join(id);
             fs::create_dir_all(&config_dir).fixture("create fixture");
@@ -295,10 +297,17 @@ mod tests
     }
 
 
+
     /// Cases for `a_folder_name_never_claims_another_mods_identity`, declared apart from the logic that reads them.
     fn a_folder_name_never_claims_another_mods_identity_cases() -> Vec<&'static str>
     {
         return vec!["SkyGfx", "SkyGfx_Extra", "Car"];
+    }
+
+    /// Cases for `a_folder_name_never_claims_another_mods_identity`, declared apart from the logic that reads them.
+    fn a_folder_name_never_claims_another_mods_identity_cases_2() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("skygfx", "modloader/SkyGfx"), ("cartoon_shader", ".")];
     }
 
     #[test]

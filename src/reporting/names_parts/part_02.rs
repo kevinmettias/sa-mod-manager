@@ -215,6 +215,8 @@ mod tests
     }
 
 
+
+
     #[test]
     fn readme_names_are_text_documents_only()
     {
@@ -222,19 +224,12 @@ mod tests
         {
             assert!(is_readme_name(name), "{name} is a readme");
         }
-        for name in [
-            "Install.oiv",
-            "Uninstaller.oiv",
-            "installer.exe",
-            "Install.dll",
-            "install_package.7z",
-            "spread_sheet.txt",
-            "reader_notes.txt",
-        ]
+        for name in readme_names_are_text_documents_only_cases_2()
         {
             assert!(!is_readme_name(name), "{name} is payload, not a readme");
         }
     }
+
 
 
 
@@ -243,6 +238,14 @@ mod tests
     {
         return vec!["readme.txt", "Installation Read Me.rtf", "Read Me.txt", "install_notes.md", "README", "changelog.nfo", "readme.html", "Incompatible Mods.txt", "Incompatibilities.txt", "ENB Files (READ or nothing will work!).txt",];
     }
+
+    /// Cases for `readme_names_are_text_documents_only`, declared apart from the logic that reads them.
+    fn readme_names_are_text_documents_only_cases_2() -> Vec<&'static str>
+    {
+        return vec!["Install.oiv", "Uninstaller.oiv", "installer.exe", "Install.dll", "install_package.7z", "spread_sheet.txt", "reader_notes.txt",];
+    }
+
+
     #[test]
     fn legal_documents_are_not_readmes()
     {
@@ -251,17 +254,24 @@ mod tests
             assert!(is_legal_document_name(name), "{name} is legal text");
             assert!(!is_readme_name(name), "{name} must not be read as a readme");
         }
-        for name in ["README.txt", "informations.txt", "Install notes.txt"]
+        for name in legal_documents_are_not_readmes_cases_2()
         {
             assert!(!is_legal_document_name(name), "{name} is not legal text");
         }
     }
 
 
+
     /// Cases for `legal_documents_are_not_readmes`, declared apart from the logic that reads them.
     fn legal_documents_are_not_readmes_cases() -> Vec<&'static str>
     {
         return vec!["license.txt", "LICENCE.rtf", "COPYING.txt", "GPLv3.txt", "lgpl-2.1.md", "EULA.txt", "Copyright Notice.txt",];
+    }
+
+    /// Cases for `legal_documents_are_not_readmes`, declared apart from the logic that reads them.
+    fn legal_documents_are_not_readmes_cases_2() -> Vec<&'static str>
+    {
+        return vec!["README.txt", "informations.txt", "Install notes.txt"];
     }
     #[test]
     fn uninstall_paths_are_recognized_by_whole_tokens()

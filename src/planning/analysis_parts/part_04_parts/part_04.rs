@@ -71,6 +71,8 @@ mod tests
     include!("../part_04_tests_01.rs");
     include!("../part_04_tests_02.rs");
 
+
+
     #[test]
     fn the_7zip_listing_header_never_becomes_a_package_entry()
     {
@@ -78,22 +80,7 @@ mod tests
         // it was given>`), then prints `----------` before the entries. For
         // a package path given relative (run from the package's folder) that
         // header path is relative too and must not become a phantom file.
-        let transcript = [
-            "7-Zip 23.01 (x64)",
-            "",
-            "Listing archive: docs.7z",
-            "",
-            "--",
-            "Path = docs.7z",
-            "Type = 7z",
-            "Physical Size = 9",
-            "",
-            "----------",
-            "Path = readme.txt",
-            "Size = 5",
-            "Folder = -",
-            "",
-        ];
+        let transcript = the_7zip_listing_header_never_becomes_a_package_entry_cases();
         let mut fields = crate::model::ArchiveEntryFields::default();
         let mut entries = Vec::new();
         for line in transcript
@@ -105,6 +92,12 @@ mod tests
         assert_eq!(paths, vec!["readme.txt"]);
     }
 
+
+    /// Cases for `the_7zip_listing_header_never_becomes_a_package_entry`, declared apart from the logic that reads them.
+    fn the_7zip_listing_header_never_becomes_a_package_entry_cases() -> Vec<&'static str>
+    {
+        return vec!["7-Zip 23.01 (x64)", "", "Listing archive: docs.7z", "", "--", "Path = docs.7z", "Type = 7z", "Physical Size = 9", "", "----------", "Path = readme.txt", "Size = 5", "Folder = -", "",];
+    }
     #[test]
     fn a_stale_readme_naming_an_absent_folder_is_not_applied()
     {

@@ -357,6 +357,8 @@ mod tests
 
     const COMPACTED_CAP: usize = 2;
 
+
+
     #[test]
     fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare()
     {
@@ -384,7 +386,7 @@ mod tests
         let prepared = lines[0].clone();
         for later in a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases()
         {
-            for kind in ["prepared", "rolled-back"]
+            for kind in a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases_2()
             {
                 lines.push(
                     serde_json::to_string(&DeployEvent {
@@ -405,10 +407,17 @@ mod tests
     }
 
 
+
     /// Cases for `a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare`, declared apart from the logic that reads them.
     fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases() -> Vec<&'static str>
     {
         return vec!["run-p-2", "run-p-3"];
+    }
+
+    /// Cases for `a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare`, declared apart from the logic that reads them.
+    fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases_2() -> Vec<&'static str>
+    {
+        return vec!["prepared", "rolled-back"];
     }
     #[test]
     fn a_run_still_applied_keeps_its_record_through_compaction()

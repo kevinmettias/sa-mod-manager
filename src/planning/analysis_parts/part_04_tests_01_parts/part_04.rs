@@ -130,6 +130,8 @@
     }
 
 
+
+
     #[test]
     fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder()
     {
@@ -189,7 +191,7 @@
         let loader = root
             .join("modloader")
             .join(crate::settings::modloader_folder_name(&plan.package_id));
-        for folder in ["models", "anim", "data"]
+        for folder in a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder_cases_2()
         {
             assert!(
                 plan.operations
@@ -214,8 +216,15 @@
     }
 
 
+
     /// Cases for `a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder`, declared apart from the logic that reads them.
     fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder_cases() -> Vec<&'static str>
+    {
+        return vec!["models", "anim", "data"];
+    }
+
+    /// Cases for `a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder`, declared apart from the logic that reads them.
+    fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder_cases_2() -> Vec<&'static str>
     {
         return vec!["models", "anim", "data"];
     }

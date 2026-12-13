@@ -154,6 +154,8 @@
     }
 
 
+
+
     #[test]
     fn a_whole_package_sentence_never_replaces_specific_roots()
     {
@@ -197,7 +199,7 @@
             !sources.contains(&"."),
             "the whole package is not an install root here: {sources:?}"
         );
-        for name in ["vorbisFile.dll", "vorbisHooked.dll"]
+        for name in a_whole_package_sentence_never_replaces_specific_roots_cases_2()
         {
             assert!(
                 plan.operations
@@ -212,8 +214,15 @@
 
 
 
+
     /// Cases for `a_whole_package_sentence_never_replaces_specific_roots`, declared apart from the logic that reads them.
     fn a_whole_package_sentence_never_replaces_specific_roots_cases() -> Vec<&'static str>
+    {
+        return vec!["vorbisFile.dll", "vorbisHooked.dll"];
+    }
+
+    /// Cases for `a_whole_package_sentence_never_replaces_specific_roots`, declared apart from the logic that reads them.
+    fn a_whole_package_sentence_never_replaces_specific_roots_cases_2() -> Vec<&'static str>
     {
         return vec!["vorbisFile.dll", "vorbisHooked.dll"];
     }

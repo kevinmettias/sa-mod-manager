@@ -82,6 +82,8 @@ Drag & drop contents of the Weapon Specs folder into the folder
     }
 
 
+
+
     #[test]
     fn an_opened_archive_is_the_destination_of_the_next_drag_line()
     {
@@ -112,7 +114,7 @@ Drag & drop contents of the Sounds folder into the archive
         )
         .expect("write fixture");
         let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
-        for name in ["WEAPONS", "EXPLOSIONS"]
+        for name in an_opened_archive_is_the_destination_of_the_next_drag_line_cases_2()
         {
             let payload = report
                 .manual_payloads
@@ -140,11 +142,20 @@ Drag & drop contents of the Sounds folder into the archive
 
 
 
+
     /// Cases for `an_opened_archive_is_the_destination_of_the_next_drag_line`, declared apart from the logic that reads them.
     fn an_opened_archive_is_the_destination_of_the_next_drag_line_cases() -> Vec<&'static str>
     {
         return vec!["WEAPONS", "EXPLOSIONS"];
     }
+
+    /// Cases for `an_opened_archive_is_the_destination_of_the_next_drag_line`, declared apart from the logic that reads them.
+    fn an_opened_archive_is_the_destination_of_the_next_drag_line_cases_2() -> Vec<&'static str>
+    {
+        return vec!["WEAPONS", "EXPLOSIONS"];
+    }
+
+
     #[test]
     fn a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy()
     {
@@ -188,7 +199,7 @@ Drag & drop contents of the Sounds folder into the archive
             "the review names the archive it belongs in: {:?}",
             copy.confidence_reasons
         );
-        for wad in ["melee_player_ground.wad", "move_injured_lower.wad"]
+        for wad in a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy_cases_2()
         {
             let payload = report
                 .manual_payloads
@@ -210,8 +221,15 @@ Drag & drop contents of the Sounds folder into the archive
     }
 
 
+
     /// Cases for `a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy`, declared apart from the logic that reads them.
     fn a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy_cases() -> Vec<&'static str>
+    {
+        return vec!["melee_player_ground.wad", "move_injured_lower.wad"];
+    }
+
+    /// Cases for `a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy`, declared apart from the logic that reads them.
+    fn a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy_cases_2() -> Vec<&'static str>
     {
         return vec!["melee_player_ground.wad", "move_injured_lower.wad"];
     }

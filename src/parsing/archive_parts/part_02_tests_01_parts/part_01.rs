@@ -180,6 +180,8 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
+
+
     #[test]
     fn a_seven_zip_listing_marks_its_folders()
     {
@@ -189,20 +191,7 @@
         // from a file there too. A file's attribute value can carry a hex mode
         // with a `D` digit after the letters, which is not a folder mark.
         let mut names = Vec::new();
-        for line in [
-            "Path = Mod",
-            "Attributes = D",
-            "Path = Mod\\CLEO",
-            "Folder = +",
-            "Attributes = DvPUM 41A40000",
-            "Path = Mod\\cleo",
-            "Folder = +",
-            "Path = Mod\\CLEO\\first.cs",
-            "Folder = -",
-            "Attributes =  81ED0000",
-            "Path = Mod\\cleo\\second.cs",
-            "Attributes = AvPM 81A40000",
-        ]
+        for line in a_seven_zip_listing_marks_its_folders_cases()
         {
             collect_listing_name(line, &mut names);
         }
@@ -215,6 +204,12 @@
         assert!(validate_archive_entry_paths(package, names.iter().map(String::as_str)).is_ok());
     }
 
+
+    /// Cases for `a_seven_zip_listing_marks_its_folders`, declared apart from the logic that reads them.
+    fn a_seven_zip_listing_marks_its_folders_cases() -> Vec<&'static str>
+    {
+        return vec!["Path = Mod", "Attributes = D", "Path = Mod\\CLEO", "Folder = +", "Attributes = DvPUM 41A40000", "Path = Mod\\cleo", "Folder = +", "Path = Mod\\CLEO\\first.cs", "Folder = -", "Attributes =  81ED0000", "Path = Mod\\cleo\\second.cs", "Attributes = AvPM 81A40000",];
+    }
     #[test]
     fn zip_archives_are_listed_read_and_extracted_without_external_tools()
     {
@@ -340,6 +335,8 @@
     }
 
 
+
+
     #[test]
     fn seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths()
     {
@@ -350,13 +347,7 @@
             assert!(ensure_contained_entry(safe, package).is_ok(), "{safe}");
         }
         // Traversal, absolute, and drive-qualified paths are refused.
-        for unsafe_path in [
-            "../escape.txt",
-            "modloader/../../escape.txt",
-            "/etc/passwd",
-            r"C:\Windows\system32\evil.dll",
-            r"..\..\outside.txt",
-        ]
+        for unsafe_path in seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths_cases_2()
         {
             let err = ensure_contained_entry(unsafe_path, package)
                 .unwrap_err()
@@ -366,10 +357,17 @@
     }
 
 
+
     /// Cases for `seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths`, declared apart from the logic that reads them.
     fn seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths_cases() -> Vec<&'static str>
     {
         return vec!["modloader/Test/file.txt", "CLEO/script.cs", "readme.txt", "a/b/c.dat",];
+    }
+
+    /// Cases for `seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths`, declared apart from the logic that reads them.
+    fn seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths_cases_2() -> Vec<&'static str>
+    {
+        return vec!["../escape.txt", "modloader/../../escape.txt", "/etc/passwd", r"C:\Windows\system32\evil.dll", r"..\..\outside.txt",];
     }
     #[test]
     fn nested_archives_are_recursively_extracted_and_removed()

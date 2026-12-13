@@ -226,6 +226,8 @@ mod tests
     use super::*;
 
 
+
+
     #[test]
     fn engine_file_names_are_recognized_but_ordinary_content_is_not()
     {
@@ -233,21 +235,22 @@ mod tests
         {
             assert!(is_graphics_overlay_file(name), "{name} is engine payload");
         }
-        for name in [
-            "readme.txt",
-            "enbseries.dll",
-            "enbconfig.json",
-            "sky.fx",
-            "handling.cfg",
-        ]
+        for name in engine_file_names_are_recognized_but_ordinary_content_is_not_cases_2()
         {
             assert!(!is_graphics_overlay_file(name), "{name} is not engine payload");
         }
     }
 
+
     /// Cases for `engine_file_names_are_recognized_but_ordinary_content_is_not`, declared apart from the logic that reads them.
     fn engine_file_names_are_recognized_but_ordinary_content_is_not_cases() -> Vec<&'static str>
     {
         return vec!["enbseries.ini", "enblocal.ini", "enbbloom.fx", "enbclouds.bmp", "enbsunsprite.tga", "ReShade.ini",];
+    }
+
+    /// Cases for `engine_file_names_are_recognized_but_ordinary_content_is_not`, declared apart from the logic that reads them.
+    fn engine_file_names_are_recognized_but_ordinary_content_is_not_cases_2() -> Vec<&'static str>
+    {
+        return vec!["readme.txt", "enbseries.dll", "enbconfig.json", "sky.fx", "handling.cfg",];
     }
 }
