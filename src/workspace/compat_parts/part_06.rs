@@ -354,11 +354,7 @@ fn profile_ignore_entries(game_root: &Path, profile_name: &str) -> Vec<String>
         .filter_map(serde_json::Value::as_str)
         .map(str::to_string)
         .collect();
-    let ini = read_capped(
-        &game_root.join("modloader").join("modloader.ini"),
-        MAX_CONTROL_FILE_BYTES,
-    )
-    .unwrap_or_default();
+    let ini = crate::planning::read_modloader_ini(game_root).unwrap_or_default();
     let ini_entries = modloader_ini_ignore_entries(&ini, profile_name);
     entries.extend(ini_entries);
     return entries;

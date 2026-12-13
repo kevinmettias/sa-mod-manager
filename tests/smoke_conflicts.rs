@@ -752,6 +752,36 @@ fn explain_names_the_folder_modloader_loads_an_asset_from()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// ModLoader writes modloader.ini in the system code page. A Russian install's
+/// Cyrillic folder names made the file invalid UTF-8, and every report read it
+/// as empty: the files the player's own ModLoader profile ignores were still
+/// named as conflicts with a winner.
+#[test]
+fn conflicts_reads_a_code_page_modloader_ini()
+{
+    let root = temp_root("modloader-code-page-ini");
+    write_car_profile(&root, &["infernus.dff", "infernus.txd"], &[]);
+    let modloader = root.join("modloader");
+    fs::create_dir_all(&modloader).expect("create modloader");
+    let mut ini: Vec<u8> = b"[Folder.Config]\r\nProfile = Mine\r\n\r\n[Profiles.Mine.IgnoreFiles]\r\ninfernus.dff\r\n\r\n[Profiles.Mine.Priority]\r\n".to_vec();
+    // A Cyrillic folder name as CP1251 writes it.
+    ini.extend([0xCC, 0xEE, 0xE9, b' ', 0xEC, 0xEE, 0xE4]);
+    ini.extend(b" = 80\r\n");
+    fs::write(modloader.join("modloader.ini"), &ini).expect("write ini");
+    let game = root.display().to_string();
+
+    let json = run(&root, &["conflicts", "cars", "--json", "--game", &game]);
+    let document: serde_json::Value = serde_json::from_slice(&json.stdout).expect("parse conflicts json");
+    let assets: Vec<&str> = document["modloader_conflicts"]
+        .as_array()
+        .expect("modloader conflicts")
+        .iter()
+        .filter_map(|conflict| conflict["asset"].as_str())
+        .collect();
+    assert_eq!(assets, vec!["infernus.txd"], "the player's profile ignores infernus.dff: {document}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// A profile `cars` of two ModLoader mods, `cara` then `carb`, that each ship
 /// `files`, with the profile's own `IgnoreFiles` entries.
 fn write_car_profile(root: &std::path::Path, files: &[&str], ignore_files: &[&str])

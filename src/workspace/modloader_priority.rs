@@ -44,7 +44,7 @@ pub(crate) fn profile_modloader_priorities(
 ) -> Option<crate::planning::ModLoaderPriorities>
 {
     let modloader = game_root.join("modloader");
-    let existing = read_capped(&modloader.join("modloader.ini"), MAX_CONTROL_FILE_BYTES).unwrap_or_default();
+    let existing = crate::planning::read_modloader_ini(game_root).unwrap_or_default();
     let state = state_directory(game_root);
     let profile_path = state.join("profiles").join(format!("{}.json", safe_name(profile_name)));
     let rendered = read_profile_json(&profile_path).ok().and_then(|profile| {

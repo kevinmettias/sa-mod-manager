@@ -136,9 +136,19 @@ impl ModLoaderPriorities
 /// game applies it when launched normally: for the active ModLoader profile.
 pub(crate) fn read_modloader_priorities(game_root: &Path) -> Option<ModLoaderPriorities>
 {
-    let path = game_root.join("modloader").join("modloader.ini");
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES).ok()?;
+    let text = read_modloader_ini(game_root)?;
     return Some(parse_modloader_priorities(&text));
+}
+
+/// The game's `modloader.ini`, decoded whatever its encoding. ModLoader writes
+/// it in the system code page, where a Cyrillic folder name is not UTF-8; read
+/// only as UTF-8, such a file read as empty.
+pub(crate) fn read_modloader_ini(game_root: &Path) -> Option<String>
+{
+    let path = game_root.join("modloader").join("modloader.ini");
+    return read_text_any_encoding_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .ok()
+        .map(|(text, _encoding)| text);
 }
 
 /// The priorities a manager profile's runs see: those of its managed ModLoader
@@ -149,8 +159,7 @@ pub(crate) fn read_modloader_priorities_for_profile(
     profile_name: &str,
 ) -> Option<ModLoaderPriorities>
 {
-    let path = game_root.join("modloader").join("modloader.ini");
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES).ok()?;
+    let text = read_modloader_ini(game_root)?;
     let managed = modloader_managed_profile_name(profile_name);
     let prefix = format!("profiles.{}.", managed.to_ascii_lowercase());
     let written = ini_sections(&text)

@@ -37,7 +37,7 @@ pub(crate) use content::{
     modloader_active_profile, modloader_conflicts, modloader_managed_profile_name, modloader_virtual_asset,
     per_mod_flags,
     parse_modloader_priorities_for, read_modloader_log, read_modloader_priorities,
-    read_modloader_priorities_for_profile,
+    read_modloader_ini, read_modloader_priorities_for_profile,
 };
 pub(crate) use deploy_history::{
     DeployEvidence, latest_deploy_evidence, read_deploy_history, record_deploy_event,
