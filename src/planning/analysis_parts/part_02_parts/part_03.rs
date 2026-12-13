@@ -212,9 +212,7 @@ fn readme_instruction_from_line(
     let mut resolved_quotes = Vec::new();
     for name in &quoted_sources
     {
-        let words = name_words(&name.to_ascii_lowercase());
-        let Some(source) =
-            listed_folder_source(&words, inputs.source_candidates, &document_folder)
+        let Some(source) = quoted_folder_source(name, inputs.source_candidates, &document_folder)
         else
         {
             return Some(review_only_instruction(
@@ -396,6 +394,38 @@ fn readme_local_context(context: &ReadmeLineContext, line: &str) -> String
         Some(continuation) => format!("{line} {}", normalize_readme_line(continuation)),
         None => line.to_string(),
     };
+}
+
+/// The package folder a quoted name refers to. A quoted path
+/// ("Speedo/Extras") names the folder its last component names, inside
+/// folders its other components name, wherever the package wraps it.
+fn quoted_folder_source(name: &str, candidates: &[String], document_folder: &str) -> Option<String>
+{
+    let components = path_component_words(name);
+    let (folder, parents) = components.split_last()?;
+    let inside_parents = candidates
+        .iter()
+        .filter(|candidate| {
+            let candidate_components = path_component_words(candidate);
+            return candidate_components
+                .split_last()
+                .is_some_and(|(_, candidate_parents)| candidate_parents.ends_with(parents));
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    return listed_folder_source(folder, &inside_parents, document_folder);
+}
+
+/// Each component of a path, reduced to its words; empty components dropped.
+fn path_component_words(path: &str) -> Vec<String>
+{
+    return path
+        .to_ascii_lowercase()
+        .replace('\\', "/")
+        .split('/')
+        .map(name_words)
+        .filter(|words| !words.is_empty())
+        .collect();
 }
 
 struct ReadmeContextParts<'a>

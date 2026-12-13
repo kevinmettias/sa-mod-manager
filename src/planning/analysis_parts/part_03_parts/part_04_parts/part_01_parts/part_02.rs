@@ -8,11 +8,13 @@ fn has_quoted_source_name(instruction: &ReadmeInstruction) -> bool
     let Some(source) = instruction.source.as_deref() else {
         return false;
     };
-    let name = file_name(&source.to_ascii_lowercase()).to_string();
-    let wanted = name_words(&name);
-    return quoted_spans_in_text(&instruction.text)
-        .iter()
-        .any(|quoted| name_words(&quoted.to_ascii_lowercase()) == wanted);
+    // A quoted name is the source's last component; a quoted path
+    // ("Speedo/Extras") its last components.
+    let wanted = path_component_words(source);
+    return quoted_spans_in_text(&instruction.text).iter().any(|quoted| {
+        let named = path_component_words(quoted);
+        return !named.is_empty() && wanted.ends_with(&named);
+    });
 }
 
 /// Within one install target, a candidate whose files overlap another's but

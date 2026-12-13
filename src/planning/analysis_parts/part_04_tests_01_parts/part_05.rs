@@ -228,3 +228,46 @@
         assert_eq!(sources, vec!["MyAsi/scripts"], "only the plugin folder installs");
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_quoting_a_folder_by_its_path_installs_that_folder()
+    {
+        // "Copy the files from the \"Speedo/Extras\" folder" names a folder
+        // the package holds, by its path. Only a quoted single name was
+        // matched, against a folder's last component, so the path was
+        // reported as a folder this package does not contain and the optional
+        // folder the readme asked for was never installed.
+        let root = test_root("readme_quoted_path");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("Speedo.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Speedo/CLEO/speedo.cs", "script"),
+                ("Speedo/Extras/alt.cs", "alt"),
+                (
+                    "Speedo/readme.txt",
+                    "Installation:\nCopy the files from the \"Speedo/Extras\" folder into the CLEO folder of your game.",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+        assert!(sources.contains(&"Speedo/Extras"), "the quoted folder installs: {sources:?}");
+        assert!(
+            !plan.warnings.iter().any(|warning| warning.contains("does not contain")),
+            "the folder is found: {:?}",
+            plan.warnings
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
