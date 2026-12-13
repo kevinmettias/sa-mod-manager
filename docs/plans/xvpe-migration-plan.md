@@ -6,9 +6,9 @@ pass 2026-12-10 (this revision); Gate 0 still open.
 Where the authority lies:
 
 - This file is the authority for phases, gates and order.
-- The XVPE program README is the authority for the contract, the host and the
-  composition root: design decisions MM-D1 to MM-D11, MM-D14 to MM-D17, MM-D19
-  and MM-D20, and corrections C1 to C4. It is
+- The XVPE program README is the authority for the contract, the host, how the
+  host loads adapters, and the package layer: design decisions MM-D1 to MM-D11,
+  MM-D14 to MM-D17, and MM-D19 to MM-D22, and corrections C1 to C4. It is
   `f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`.
 - MM-D12, MM-D13 and MM-D18 are this file's.
 - The decision record is `docs/plans/xvpe-migration.md`; the module
@@ -45,6 +45,11 @@ README §1 records them with their quotes.
   the mod manager updates unless its a major api change, and even then we
   should allow for backwards compatibility" (2026-12-12). See MM-D19 and MM-D20
   in the XVPE program README.
+- Efficient, but not at the cost of what matters more in a mod manager, because
+  it "isnt hard runtime hot path". It is also the "jump of point for a more
+  general package and asset management system for xvpe", so it follows all of
+  XVPE's requirements, design philosophy and compositional flexibility
+  (2026-12-12). See MM-D21 and MM-D22 in the XVPE program README.
 
 ## Target boundary
 
@@ -210,6 +215,18 @@ Gate, per primitive:
 Each domain lands behind a generic XVPE contract with a manager adapter seam
 until callers move. No persisted-format change until Phase 4.
 
+Since MM-D22 (2026-12-12) these domains become XVPE's general package and asset
+layer, not mod-manager code, and they name no game. The XVPE program's S6 holds
+the first of them:
+
+- item 1 builds on XVPE's content identity and content store;
+- item 2's install-plan composition becomes the resolver and the install
+  transaction;
+- item 8's deployment engines become the deployment surface.
+
+Each meets MM-D21's floor: no slower than this repository at the same
+operations on the pilot install.
+
 1. **Content store, provenance and `save_sets`.** No family needed (no game
    calls).
 2. **Package/archive interpretation and install-plan composition.**
@@ -329,6 +346,10 @@ afterwards, one game or nothing, is the owner's choice.
   kept outside both repositories, is scored by the heuristic and by XVPE's
   reader, against `.wrap` install roots (Phase 2, item 9).
 - **Repository boundaries:** MM-D18's dependency guard runs in CI from M3 on.
+- **Performance floor (MM-D21):** before S6, this repository's times on the
+  pilot install are measured for a scan with no change, installing one mod,
+  deploying a profile and verifying an install. XVPE's host is held to them, and
+  each generic mechanism carries benchmarks under XVPE's benchmarking standard.
 - **Identity migration:** legacy golden records (M0), dry-run/apply/idempotence,
   interruption at every record, backup/rollback, downgrade (MM-D13),
   provider-hash preservation.
@@ -402,3 +423,11 @@ afterwards, one game or nothing, is the owner's choice.
   - the composition root is withdrawn, and Phase 3 loads packages;
   - Phase 6 moves package directories;
   - the test strategy gains the backward-compatibility suite.
+- 2026-12-12, the owner's performance and generality direction (MM-D21, MM-D22):
+  - efficient by construction and held to measured budgets, never at the cost
+    of correctness, diagnostics or compatibility;
+  - the generic domains become XVPE's general package and asset layer, built on
+    its existing package, identity, storage and archive crates;
+  - Phase 2 names what moves into S6, and the test strategy gains the
+    performance floor;
+  - the authority line no longer names the withdrawn composition root.
