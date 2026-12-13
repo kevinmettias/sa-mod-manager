@@ -223,8 +223,10 @@ fn mark_plugin_config_siblings(
         if covered.contains(&lower)
         {
             // A coarse folder candidate can own a config that belongs beside a
-            // CLEO script elsewhere; move it out of the coarse root.
-            if !has_cleo_sibling || !try_detach_config_from_coarse(roots, &lower, entry.size)
+            // CLEO script or its own plugin elsewhere; move it out of the
+            // coarse root, which would otherwise install around it.
+            let belongs_elsewhere = has_cleo_sibling || has_plugin_beside(entries, &lower, stem);
+            if !belongs_elsewhere || !try_detach_config_from_coarse(roots, &lower, entry.size)
             {
                 continue;
             }
@@ -317,23 +319,21 @@ fn mark_plugin_config_siblings(
 /// any CLEO script when `stem` is None).
 fn has_cleo_script_beside(entries: &[PackageEntry], file_lower: &str, stem: Option<&str>) -> bool
 {
-    let Some((folder, _)) = file_lower.rsplit_once('/') else
-    {
-        return false;
-    };
-    return entries.iter().filter(|entry| !entry.is_dir).any(|entry| {
-        let path = normalize_path(&entry.path).to_ascii_lowercase();
-        return path.rsplit_once('/').is_some_and(|(other, name)| {
-            other == folder
-                && has_cleo_script_extension(name)
-                && stem.is_none_or(|stem| plugin_stem(name) == Some(stem))
-        });
+    return has_file_beside(entries, file_lower, |name| {
+        has_cleo_script_extension(name) && stem.is_none_or(|stem| plugin_stem(name) == Some(stem))
     });
 }
 
+/// Whether the config's own plugin (an ASI, DLL or CLEO script sharing its
+/// file stem) sits in the same folder.
+fn has_plugin_beside(entries: &[PackageEntry], file_lower: &str, stem: &str) -> bool
+{
+    return has_file_beside(entries, file_lower, |name| plugin_stem(name) == Some(stem));
+}
+
 /// Remove a config file from a coarse folder candidate so it can be placed
-/// beside its CLEO script. Returns false when no coarse root owns it or it
-/// already sits under its own parent.
+/// beside its CLEO script or plugin. Returns false when no coarse root owns
+/// it or it already sits under its own parent.
 fn try_detach_config_from_coarse(
     roots: &mut BTreeMap<String, InstallCandidate>,
     file_lower: &str,
@@ -344,7 +344,9 @@ fn try_detach_config_from_coarse(
     {
         return false;
     };
-    for candidate in roots.values_mut()
+    let mut emptied: Option<String> = None;
+    let mut detached = false;
+    for (key, candidate) in roots.iter_mut()
     {
         let owns = candidate
             .file_paths
@@ -359,9 +361,21 @@ fn try_detach_config_from_coarse(
             .retain(|file| normalize_path(file).to_ascii_lowercase() != file_lower);
         candidate.file_count = candidate.file_count.saturating_sub(1);
         candidate.total_bytes = candidate.total_bytes.saturating_sub(size);
-        return true;
+        if candidate.file_paths.is_empty()
+        {
+            emptied = Some(key.clone());
+        }
+        detached = true;
+        break;
     }
-    return false;
+    // A candidate the config was the only file of has nothing left to
+    // install; kept, the planner split it around the plugin's root into the
+    // loose files beside it, and a readme installed as a ModLoader mod.
+    if let Some(key) = emptied
+    {
+        roots.remove(&key);
+    }
+    return detached;
 }
 
 /// The destination strategy an existing candidate already uses for a source
@@ -470,4 +484,17 @@ fn merge_install_candidate(
             existing.file_paths.extend(candidate.file_paths.iter().cloned());
         })
         .or_insert(candidate);
+}
+
+/// Whether a file in the same folder as `file_lower` has a matching name.
+fn has_file_beside(entries: &[PackageEntry], file_lower: &str, matches: impl Fn(&str) -> bool) -> bool
+{
+    let Some((folder, _)) = file_lower.rsplit_once('/') else
+    {
+        return false;
+    };
+    return entries.iter().filter(|entry| !entry.is_dir).any(|entry| {
+        let path = normalize_path(&entry.path).to_ascii_lowercase();
+        return path.rsplit_once('/').is_some_and(|(other, name)| other == folder && matches(name));
+    });
 }

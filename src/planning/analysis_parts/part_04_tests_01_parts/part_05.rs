@@ -194,3 +194,37 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_plugin_config_does_not_leave_a_documentation_root_behind()
+    {
+        // The plugin's .ini sat in `MyAsi/scripts/` beside its .asi, but was
+        // also classified into a coarse `MyAsi` ModLoader candidate. Splitting
+        // that root around `MyAsi/scripts` left only the readme, which then
+        // installed into `modloader/100_<pkg>/` as if it were a mod.
+        let root = test_root("plugin_config_doc_root");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("MyAsi.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("MyAsi/scripts/MyAsi.asi", "asi"),
+                ("MyAsi/scripts/MyAsi.ini", "[MyAsi]"),
+                ("MyAsi/notes.txt", "release notes"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+        assert_eq!(sources, vec!["MyAsi/scripts"], "only the plugin folder installs");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
