@@ -466,15 +466,16 @@ mod tests
         assert_eq!(decode_text_keeping_lines(b"a\r\nb\nc\n"), "a\nb\nc\n");
     }
 
+    /// Cases for `encoding_round_trips`, declared apart from the logic that reads them.
+    fn encoding_round_trips_cases() -> Vec<TextEncoding>
+    {
+        return vec![ TextEncoding::Utf8, TextEncoding::Utf16LeBom, TextEncoding::Utf16BeBom, TextEncoding::Utf16Le,];
+    }
+
     #[test]
     fn encoding_round_trips()
     {
-        for encoding in [
-            TextEncoding::Utf8,
-            TextEncoding::Utf16LeBom,
-            TextEncoding::Utf16BeBom,
-            TextEncoding::Utf16Le,
-        ]
+        for encoding in encoding_round_trips_cases()
         {
             let bytes = encode_text("line one\nline two\n", encoding);
             let decoded_text = decode_text_with_encoding(&bytes);

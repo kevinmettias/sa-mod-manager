@@ -255,6 +255,12 @@ mod tests
     {
         return vec![ ("2.0.0-beta.1", "2.0.0-beta.2"), ("1.0-rc1", "1.0-rc2"), ("1.2.3-1", "1.2.3-2"), ("2.0.0-beta", "2.0.0-beta.1"), ("2.0.0-rc.3", "2.0.0"), ("2.0.0-preview", "2.0.0"),];
     }
+    /// Cases for `semver_build_metadata_never_affects_the_order`, declared apart from the logic that reads them.
+    fn semver_build_metadata_never_affects_the_order_cases() -> Vec<(&'static str, &'static str, VersionRelation)>
+    {
+        return vec![ ("1.2.0-beta.1+exp.sha.5114f85", "1.2.0-beta.2", VersionRelation::Newer), ("1.2.0-rc.1+build.5", "1.2.0+build.9", VersionRelation::Newer), ("1.0.0+build-1", "1.0.0", VersionRelation::Same), ("1.0.0-alpha+001", "1.0.0-alpha+002", VersionRelation::Same),];
+    }
+
     #[test]
     fn semver_build_metadata_never_affects_the_order()
     {
@@ -262,12 +268,7 @@ mod tests
         // `+build` part is ignored. A pre-release carrying build metadata, or
         // build metadata holding a hyphen, read as unknown, so a beta.1 ->
         // beta.2 update built by CI (`+exp.sha.5114f85`) was never reported.
-        for (current, latest, expected) in [
-            ("1.2.0-beta.1+exp.sha.5114f85", "1.2.0-beta.2", VersionRelation::Newer),
-            ("1.2.0-rc.1+build.5", "1.2.0+build.9", VersionRelation::Newer),
-            ("1.0.0+build-1", "1.0.0", VersionRelation::Same),
-            ("1.0.0-alpha+001", "1.0.0-alpha+002", VersionRelation::Same),
-        ]
+        for (current, latest, expected) in semver_build_metadata_never_affects_the_order_cases()
         {
             assert_eq!(
                 version_relation(VersionScheme::Semver, current, latest),

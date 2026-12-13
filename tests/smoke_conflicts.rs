@@ -7,6 +7,16 @@ use std::fs;
 
 use harness::*;
 
+/// The two library sources every conflict fixture builds, by folder name.
+const SAMPLE_SOURCE_NAMES: [&str; 2] = ["a", "b"];
+/// The two copies of one text file whose lines the diff compares.
+const SAMPLE_CONFLICT_CONTENTS: [(&str, &str); 2] = [("a", "from-a"), ("b", "from-b")];
+/// The three protected targets (exe, save, readme) each source ships.
+const SAMPLE_PROTECTED_TARGETS: [(&str, &str, &str, &str); 2] = [
+    ("a", "exe-a", "save-a", "readme-a"),
+    ("b", "exe-b", "save-b", "readme-b"),
+];
+
 #[test]
 fn conflicts_diff_reports_lines_for_every_text_conflict()
 {
@@ -15,9 +25,9 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     run(&root, &["init", "--game", &root.display().to_string()]);
     let source_a = root.join("sources").join("a");
     let source_b = root.join("sources").join("b");
-    for source in [&source_a, &source_b]
+    for name in SAMPLE_SOURCE_NAMES
     {
-        fs::create_dir_all(source.join("payload")).expect("create source");
+        fs::create_dir_all(root.join("sources").join(name).join("payload")).expect("create source");
     }
     fs::write(
         source_a.join("payload").join("settings.ini"),
@@ -246,8 +256,9 @@ fn conflicts_diff_names_a_target_whose_winner_claims_disagree()
     run(&root, &["init", "--game", &root.display().to_string()]);
     let source_a = root.join("sources").join("a");
     let source_b = root.join("sources").join("b");
-    for (source, content) in [(&source_a, "from-a"), (&source_b, "from-b")]
+    for (name, content) in SAMPLE_CONFLICT_CONTENTS
     {
+        let source = root.join("sources").join(name);
         fs::create_dir_all(source.join("payload")).expect("create source");
         fs::write(source.join("payload").join("settings.ini"), content).expect("write payload");
     }
@@ -353,8 +364,9 @@ fn conflicts_diff_separates_identical_copies()
     run(&root, &["init", "--game", &root.display().to_string()]);
     let source_a = root.join("sources").join("a");
     let source_b = root.join("sources").join("b");
-    for source in [&source_a, &source_b]
+    for name in SAMPLE_SOURCE_NAMES
     {
+        let source = root.join("sources").join(name);
         fs::create_dir_all(source.join("payload")).expect("create source");
         fs::write(
             source.join("payload").join("settings.ini"),
@@ -423,11 +435,9 @@ fn conflicts_label_protected_targets_a_run_never_copies()
     run(&root, &["init", "--game", &root.display().to_string()]);
     let source_a = root.join("sources").join("a");
     let source_b = root.join("sources").join("b");
-    for (source, exe, save, readme) in [
-        (&source_a, "exe-a", "save-a", "readme-a"),
-        (&source_b, "exe-b", "save-b", "readme-b"),
-    ]
+    for (name, exe, save, readme) in SAMPLE_PROTECTED_TARGETS
     {
+        let source = root.join("sources").join(name);
         fs::create_dir_all(source.join("payload")).expect("create source");
         fs::write(source.join("payload").join("gta_sa.exe"), exe).expect("write payload");
         fs::write(source.join("payload").join("GTASAsf1.b"), save).expect("write payload");
