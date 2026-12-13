@@ -268,3 +268,52 @@ Drag & drop contents of the Sounds folder into the archive
         );
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
+
+    #[test]
+    fn a_readme_naming_the_scripts_folder_installs_there()
+    {
+        // A GTA V .NET script ships as a bare MyScript.dll whose readme says
+        // "put MyScript.dll and MyScript.ini in your scripts folder". The
+        // scripts folder was no destination the parser knew, so the step had
+        // no target and the script installed nothing.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-scripts-folder-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTA5.exe"), b"exe").expect("write fixture");
+        let source = root.join("MyScript");
+        std::fs::create_dir_all(&source).expect("create fixture");
+        std::fs::write(source.join("MyScript.dll"), b"dll").expect("write fixture");
+        std::fs::write(source.join("MyScript.ini"), b"[a]").expect("write fixture");
+        std::fs::write(
+            source.join("readme.txt"),
+            "Installation: put MyScript.dll and MyScript.ini in your scripts folder.\n",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let files: usize = plan
+            .operations
+            .iter()
+            .filter(|operation| operation.target_root == game.join("scripts"))
+            .map(|operation| operation.file_count)
+            .sum();
+        let targets: Vec<_> = plan
+            .operations
+            .iter()
+            .map(|operation| (&operation.source_root, &operation.target_root))
+            .collect();
+        let shipped = ["MyScript.dll", "MyScript.ini"];
+        assert_eq!(files, shipped.len(), "both files go to scripts/: {targets:?}");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }

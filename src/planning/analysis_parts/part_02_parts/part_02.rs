@@ -238,6 +238,10 @@ fn multi_folder_target(line: &str, aliases: &[String], adapter: Option<GameAdapt
     {
         return MultiFolderTarget::Named("CLEO".to_string());
     }
+    if has_scripts_folder_mention(line)
+    {
+        return MultiFolderTarget::Named("scripts".to_string());
+    }
     return MultiFolderTarget::Unknown;
 }
 

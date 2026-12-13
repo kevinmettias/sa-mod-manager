@@ -107,6 +107,17 @@ fn has_cleo_mention(line: &str) -> bool
         || line.contains("cleo dir")
 }
 
+/// The folder a script hook (and San Andreas' ASI loader) loads from, named
+/// as a folder: "your scripts folder", "folder scripts", "…/scripts". The bare
+/// word is not enough: "copy the .cs scripts into the game folder" names
+/// files, not this folder.
+fn has_scripts_folder_mention(line: &str) -> bool
+{
+    return ["scripts folder", "scripts directory", "folder scripts", "directory scripts", "/scripts"]
+        .iter()
+        .any(|phrase| line.contains(phrase));
+}
+
 /// Whether a line's "mod loader" can be San Andreas's ModLoader, the folder a
 /// `modloader` target means. Other games have no ModLoader: in a GTA V readme
 /// the words name Lenny's Mod Loader, and that game maps the target to its
