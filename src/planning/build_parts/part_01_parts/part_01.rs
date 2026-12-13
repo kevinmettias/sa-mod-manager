@@ -74,6 +74,59 @@ pub(crate) fn is_excluded_path(path: &str, excludes: &BTreeSet<String>) -> bool
     return excludes.iter().any(|exclude| is_path_within(path, exclude));
 }
 
+/// Where a refined plugin file goes, which its own configs follow.
+struct PlannedTarget<'a>
+{
+    kind: TargetKind,
+    root: &'a Path,
+}
+
+/// The plugin's own configs a readme refinement to that one plugin file
+/// leaves behind. "Copy X.asi to your game directory" narrowed the planned
+/// root to the .asi, and `X.ini` beside it (its settings, which the analyzer
+/// otherwise keeps with the plugin) was never installed. Each config in the
+/// plugin's folder sharing its file stem follows it.
+fn plugin_configs_left_by_refinement(
+    context: &PlanReadmeContext<'_>,
+    source: &str,
+    target: PlannedTarget<'_>,
+) -> Vec<InstallOperation>
+{
+    if !is_source_file(source, &context.report.entries)
+    {
+        return Vec::new();
+    }
+    let source = normalize_path(source).to_ascii_lowercase();
+    let (folder, name) = source.rsplit_once('/').unwrap_or(("", source.as_str()));
+    let Some(stem) = super::analysis::plugin_stem(name) else {
+        return Vec::new();
+    };
+    let mut configs = Vec::new();
+    for entry in context.report.entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        let lower = path.to_ascii_lowercase();
+        let (entry_folder, entry_name) = lower.rsplit_once('/').unwrap_or(("", lower.as_str()));
+        let is_own_config = entry_folder == folder
+            && super::analysis::plugin_config_stem(entry_name).is_some_and(|config| config == stem);
+        if !is_own_config
+        {
+            continue;
+        }
+        let stats = context.index.stats(&path);
+        configs.push(InstallOperation {
+            source_root: path,
+            target_kind: target.kind,
+            target_root: target.root.to_path_buf(),
+            file_count: stats.file_count,
+            total_bytes: stats.total_bytes,
+            notes: vec!["config file stays beside its plugin".to_string()],
+            optional: false,
+        });
+    }
+    return configs;
+}
+
 fn build_install_plan_with_thresholds(
     report: &PackageReport,
     options: &CommandOptions,

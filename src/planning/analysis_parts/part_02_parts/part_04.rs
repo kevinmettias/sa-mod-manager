@@ -94,7 +94,7 @@ fn matching_plugin_stem(plugin_stems: &BTreeSet<String>, stem: &str) -> Option<S
 /// format counts.
 const PLUGIN_CONFIG_EXTENSIONS: [&str; 7] = ["ini", "cfg", "toml", "json", "yaml", "yml", "xml"];
 
-fn plugin_config_stem(name: &str) -> Option<&str>
+pub(crate) fn plugin_config_stem(name: &str) -> Option<&str>
 {
     let (stem, extension) = name.rsplit_once('.')?;
     if !PLUGIN_CONFIG_EXTENSIONS.contains(&extension)
@@ -104,7 +104,7 @@ fn plugin_config_stem(name: &str) -> Option<&str>
     return Some(stem);
 }
 
-fn plugin_stem(name: &str) -> Option<&str>
+pub(crate) fn plugin_stem(name: &str) -> Option<&str>
 {
     let (stem, extension) = name.rsplit_once('.')?;
     return if matches!(extension, "asi" | "dll" | "cs" | "cleo")

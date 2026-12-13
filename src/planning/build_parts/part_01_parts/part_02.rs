@@ -316,8 +316,17 @@ fn should_push_readme_operation(
                 &refined,
                 &format!("{source} -> {target}"),
             );
+            let configs = plugin_configs_left_by_refinement(
+                context,
+                &source,
+                PlannedTarget {
+                    kind: target_kind,
+                    root: &target_root,
+                },
+            );
             collections.operations.extend(rescued);
             collections.operations.extend(remainders);
+            collections.operations.extend(configs);
         }
         else
         {
