@@ -329,7 +329,7 @@ pub(crate) enum NewSaveSetSource<'a>
 {
     Live(&'a [SaveRootSource<'a>]),
     Empty(&'a [SaveRootSource<'a>]),
-    FromSet { set: &'a str, revision: Option<&'a str> },
+    FromSet { set: &'a str, revision: Option<String> },
 }
 
 /// Store manifests and copied files as a revision directory.

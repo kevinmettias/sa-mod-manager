@@ -427,7 +427,7 @@ pub(crate) fn branch_save_set(request: BranchSaveSet<'_>) -> Result<SaveSetSumma
         request.description,
         NewSaveSetSource::FromSet {
             set: request.from,
-            revision: Some(request.revision),
+            revision: Some(request.revision.to_string()),
         },
     );
 }

@@ -308,7 +308,6 @@ fn save_set_create(options: SaveSetCommandOptions) -> Result<(), AppError>
     let save_roots = options.save_roots;
     let description = options.description;
     let from_set = options.from_set;
-    let revision = options.revision;
     let positional = options.positional;
     let game_root = options.game_root;
     let json = options.json;
@@ -336,7 +335,7 @@ fn save_set_create(options: SaveSetCommandOptions) -> Result<(), AppError>
             {
                 NewSaveSetSource::FromSet {
                     set,
-                    revision: revision.as_deref(),
+                    revision: options.revision.clone(),
                 }
             }
             else if empty

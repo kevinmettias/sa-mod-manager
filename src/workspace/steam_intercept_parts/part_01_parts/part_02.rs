@@ -42,9 +42,6 @@ fn run_steam_intercept(
     for app in apps
     {
         let current = current_launch_option(&text, &app.app_id).unwrap_or_default();
-        let had_value = locate_launch_option(&text, &app.app_id)?
-            .value
-            .is_some();
         // Removal takes back only what the manager set: the wrapper it
         // recorded installing, or, with no record, a wrapper naming its own
         // shim. Other options are the owner's (set before the manager, or in
@@ -123,6 +120,9 @@ fn run_steam_intercept(
         edits.push(edit);
         if install
         {
+            let had_value = locate_launch_option(&text, &app.app_id)?
+                .value
+                .is_some();
             if let Some(entry) = record.apps.get_mut(&app.app_id)
             {
                 record_installed_wrapper(

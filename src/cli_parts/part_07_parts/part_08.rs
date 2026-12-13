@@ -370,7 +370,7 @@ fn create_launch_save_vault(
             None,
             NewSaveSetSource::FromSet {
                 set,
-                revision: options.save.revision.as_deref(),
+                revision: options.save.revision.clone(),
             },
         )?;
         return Ok(());

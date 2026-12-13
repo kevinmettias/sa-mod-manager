@@ -47,7 +47,7 @@ pub(crate) fn create_save_set(
         NewSaveSetSource::FromSet { set, revision } =>
         {
             origin = "branch";
-            create_branched_revision(game_root, &name, (set, revision), &mut index)?;
+            create_branched_revision(game_root, &name, (set, revision.as_deref()), &mut index)?;
         }
     }
     index.version = 1;

@@ -15,8 +15,8 @@
         fs::write(destination.join("b.txt"), b"old-b").fixture("the test fixture is created before this assertion reads it");
         // A file another process holds open without sharing (a running game
         // or tool) cannot be replaced, so the copy fails after `a.txt`.
-        let locked = destination.join("b.txt");
         let lock = {
+            let locked = destination.join("b.txt");
             fs::OpenOptions::new()
                 .read(true)
                 .share_mode(0)

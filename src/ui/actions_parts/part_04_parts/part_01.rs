@@ -266,6 +266,50 @@ fn materialize_and_launch_profile(
     // Hold the run lock across materialization *and* the game session, matching
     // `prepare-run --launch`. The lock moves into ActiveRun on success.
     let run_lock = acquire_run_lock(game_root)?;
+    return launch_prepared_profile(PreparedLaunch {
+        game_root,
+        profile,
+        activate,
+        force,
+        launch_args,
+        launch_env,
+        variant,
+        launcher,
+        run_lock,
+    });
+}
+
+/// Everything a locked UI launch needs after the executable checks passed.
+struct PreparedLaunch<'a>
+{
+    game_root: &'a Path,
+    profile: &'a str,
+    activate: bool,
+    force: bool,
+    launch_args: Vec<String>,
+    launch_env: BTreeMap<String, String>,
+    variant: Option<String>,
+    launcher: Option<String>,
+    run_lock: RunLock,
+}
+
+/// Materialize, record and launch under the run lock, moving the lock into the
+/// active run on success.
+fn launch_prepared_profile(
+    prepared: PreparedLaunch<'_>,
+) -> Result<(ActiveRun, std::process::Child), AppError>
+{
+    let PreparedLaunch {
+        game_root,
+        profile,
+        activate,
+        force,
+        launch_args,
+        launch_env,
+        variant,
+        launcher,
+        run_lock,
+    } = prepared;
     let journal = materialize_profile_for_run_preflighted_with_force(
         game_root,
         profile,

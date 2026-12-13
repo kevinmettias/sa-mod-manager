@@ -14,7 +14,6 @@ impl SanAndreasModUi
                     index.active.clone(),
                 )
             });
-            let diff_report = self.save_panel.diff_report.clone();
             let bound_set = self.selected_profile_save_set();
             let selected_profile = self.selected_profile.clone();
             let mut refresh = false;
@@ -234,6 +233,7 @@ impl SanAndreasModUi
                 {
                     run_diff = true;
                 }
+                let diff_report = self.save_panel.diff_report.clone();
                 if let Some(diff) = &diff_report
                 {
                     render_save_set_diff(ui, diff);
