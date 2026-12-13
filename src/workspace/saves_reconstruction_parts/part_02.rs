@@ -46,11 +46,33 @@ fn annotate_snapshot_availability(value: &mut serde_json::Value)
     let Some(directory) = value.get("directory").and_then(serde_json::Value::as_str) else {
         return;
     };
-    if value.is_object()
+    let availability = if Path::new(directory).is_dir()
     {
-        let available = Path::new(directory).is_dir();
-        let object = value.as_object_mut().expect("the value is an object, checked above");
-        object.insert("available".to_string(), serde_json::Value::Bool(available));
+        Availability::Present
+    }
+    else
+    {
+        Availability::Missing
+    };
+    insert_availability(value, availability);
+}
+
+/// Whether a save directory exists on disk.
+enum Availability
+{
+    Present,
+    Missing,
+}
+
+/// Record the availability flag on the entry object.
+fn insert_availability(value: &mut serde_json::Value, availability: Availability)
+{
+    if let Some(object) = value.as_object_mut()
+    {
+        object.insert(
+            "available".to_string(),
+            serde_json::Value::Bool(matches!(availability, Availability::Present)),
+        );
     }
 }
 

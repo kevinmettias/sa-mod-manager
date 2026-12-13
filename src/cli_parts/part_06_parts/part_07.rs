@@ -287,17 +287,6 @@ fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-/// The `changed: N -> M` suffix for a linked package, or nothing when the
-/// file counts agree.
-fn describe_changed_files(recorded_files: usize, current_files: usize) -> String
-{
-    if current_files == recorded_files
-    {
-        return String::new();
-    }
-    return format!(", changed: {recorded_files} -> {current_files} file(s)");
-}
-
 /// Print at most a readable number of drifted paths per category.
 fn print_drift_paths(label: &str, paths: &[String])
 {
@@ -309,6 +298,17 @@ fn print_drift_paths(label: &str, paths: &[String])
     {
         println!("      {label}: … and {} more", paths.len() - PATH_LIST_LIMIT);
     }
+}
+
+/// The `changed: N -> M` suffix for a linked package, or nothing when the
+/// file counts agree.
+fn describe_changed_files(recorded_files: usize, current_files: usize) -> String
+{
+    if current_files == recorded_files
+    {
+        return String::new();
+    }
+    return format!(", changed: {recorded_files} -> {current_files} file(s)");
 }
 
 /// Read the game domain and numeric mod id that follow `--nexus`.

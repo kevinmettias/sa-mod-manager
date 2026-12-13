@@ -120,11 +120,7 @@ fn collect_run_plan_with_options(
             {
                 let policy = CopyPolicy {
                     skip: &skip_files,
-                    winners: if winners.is_empty() {
-                        None
-                    } else {
-                        Some(&winners)
-                    },
+                    winners: optional_winners(&winners),
                     winner_provides: Some(&winner_provides),
                     mod_id: &entry.id,
                 };
@@ -203,6 +199,18 @@ fn collect_run_plan_with_options(
     }
     plan.overwrites.sort();
     return Ok(plan);
+}
+
+/// The winners map when it has any entries.
+fn optional_winners(
+    winners: &BTreeMap<String, String>,
+) -> Option<&BTreeMap<String, String>>
+{
+    if winners.is_empty()
+    {
+        return None;
+    }
+    return Some(winners);
 }
 
 /// Where one root's files land, plus whether the preview should hash them.

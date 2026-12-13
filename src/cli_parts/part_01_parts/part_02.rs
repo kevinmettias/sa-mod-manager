@@ -63,7 +63,12 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
         options.includes.extend(detected_option_sources(&report));
     }
     let mut preflight_overrides = Vec::new();
-    check_review_required(report.shape, force, &package_path, &mut preflight_overrides)?;
+    check_review_required(
+        report.shape,
+        ForceMode::from_force(force),
+        &package_path,
+        &mut preflight_overrides,
+    )?;
     let (report, mut plan, authorized_digest) = if let Some(operation_id) = &operation_id
     {
         let operation = require_authorized_deploy(
@@ -147,7 +152,7 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
 /// Refuse a package shape the policy holds for review, recording the --force override.
 fn check_review_required(
     shape: Option<PackageShape>,
-    force: bool,
+    force: ForceMode,
     package_path: &Path,
     preflight_overrides: &mut Vec<String>,
 ) -> Result<(), AppError>
@@ -159,7 +164,7 @@ fn check_review_required(
     {
         return Ok(());
     }
-    if !force
+    if !force.is_forced()
     {
         return Err(AppError::Usage(format!(
             "{} is a {} package and needs review; inspect it, then pass --force to install",

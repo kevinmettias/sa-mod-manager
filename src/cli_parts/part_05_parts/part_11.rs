@@ -65,7 +65,15 @@ fn handle_backup_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let root = game_root.unwrap_or_else(default_game_root_path);
-    let target = backup_target(global, &root);
+    let scope = if global
+    {
+        BackupScope::Global
+    }
+    else
+    {
+        BackupScope::Game
+    };
+    let target = backup_target(scope, &root);
     return match action.as_str()
     {
         "create" => backup_create(BackupCommandRequest { target, json, id, reason, yes, keep, orphans }),
@@ -84,12 +92,19 @@ fn handle_backup_command(arguments: Vec<String>) -> Result<(), AppError>
     };
 }
 
-/// Build the backup target for this invocation.
-fn backup_target(global: bool, root: &Path) -> StateBackupTarget<'_>
+/// Which backup root this invocation targets.
+enum BackupScope
 {
-    if global
+    Global,
+    Game,
+}
+
+/// Build the backup target for this invocation.
+fn backup_target(scope: BackupScope, root: &Path) -> StateBackupTarget<'_>
+{
+    return match scope
     {
-        return StateBackupTarget::Global;
-    }
-    return StateBackupTarget::Game(root);
+        BackupScope::Global => StateBackupTarget::Global,
+        BackupScope::Game => StateBackupTarget::Game(root),
+    };
 }

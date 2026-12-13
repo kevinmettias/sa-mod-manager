@@ -219,22 +219,15 @@ pub(crate) fn collect_vfs_mount_plan(
                 .collect();
             if copied.len() == tree.len()
             {
-                let resolved_target = relative_target.to_string_lossy().replace('\\', "/");
-                let root_target = if resolved_target.is_empty()
-                {
-                    normalize_path(&root.target)
-                }
-                else
-                {
-                    resolved_target
-                };
-                mounts.push(VfsMount {
-                    mod_id: entry.id.clone(),
-                    load_order: entry.load_order,
-                    source: source.display().to_string(),
-                    target: root_target,
-                    kind: root.kind,
-                });
+                let mount = whole_folder_mount(
+                    &entry.id,
+                    entry.load_order,
+                    &source,
+                    &root.kind,
+                    &root.target,
+                    &relative_target,
+                );
+                mounts.push(mount);
                 continue;
             }
             notes.push(format!(
@@ -280,6 +273,34 @@ fn game_relative_target(destination: &Path, game_root: &Path) -> String
         .strip_prefix(game_root)
         .map(|relative| relative.to_string_lossy().replace('\\', "/"))
         .unwrap_or_default();
+}
+
+/// One whole-folder mount: the folder is overlaid where the run places it.
+fn whole_folder_mount(
+    mod_id: &str,
+    load_order: i32,
+    source: &Path,
+    kind: &str,
+    declared_target: &str,
+    relative_target: &Path,
+) -> VfsMount
+{
+    let resolved_target = relative_target.to_string_lossy().replace('\\', "/");
+    let target = if resolved_target.is_empty()
+    {
+        normalize_path(declared_target)
+    }
+    else
+    {
+        resolved_target
+    };
+    return VfsMount {
+        mod_id: mod_id.to_string(),
+        load_order,
+        source: source.display().to_string(),
+        target,
+        kind: kind.to_string(),
+    };
 }
 
 /// What a run applies on top of the files it copies that a mount leaves out:
