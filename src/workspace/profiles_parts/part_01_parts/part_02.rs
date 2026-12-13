@@ -380,11 +380,19 @@ pub(crate) fn set_profile_root_target(
     let target = normalize_path(target);
     // Checked with the run's own rule, as a patch target is: a target the run
     // would refuse must not be saved to fail every later run of the profile.
-    path_from_package_root(&target).map_err(|err| {
+    let relative = path_from_package_root(&target).map_err(|err| {
         AppError::Usage(format!(
             "root target `{target}` cannot be deployed; name a folder inside the game folder that Windows can create: {err}"
         ))
     })?;
+    // The manager's own state folder is inside the game folder, but every run
+    // blocks a copy there, so such a root would deploy nothing.
+    if crate::reporting::is_in_state_directory(&game_root.join(&relative), game_root)
+    {
+        return Err(AppError::Usage(format!(
+            "root target `{target}` is inside the manager's own state folder, which a run never writes; name a folder of the game"
+        )));
+    }
     update_profile_root_override(game_root, &selector, |over| {
         over.target = Some(target.clone());
     })?;

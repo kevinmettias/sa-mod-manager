@@ -83,7 +83,14 @@ pub(crate) fn add_profile_patch(request: AddProfilePatch<'_>) -> Result<(), AppE
     {
         return Err(AppError::Usage("patch target must not be empty".to_string()));
     }
-    path_from_package_root(&target)?;
+    let relative = path_from_package_root(&target)?;
+    // A run skips a patch on the manager's own records, so it never applies.
+    if crate::reporting::is_in_state_directory(&request.game_root.join(&relative), request.game_root)
+    {
+        return Err(AppError::Usage(format!(
+            "patch target `{target}` is the manager's own state, which a run never patches"
+        )));
+    }
     let mut operation = serde_json::Map::new();
     operation.insert(
         "op".to_string(),

@@ -74,6 +74,29 @@ mod tests
     }
 
     #[test]
+    fn a_patch_aimed_at_the_managers_own_state_is_refused_when_set()
+    {
+        // A run skips a patch on the manager's own records, so one saved for
+        // `.sa-mod-manager/...` (a profile, a mod's source) never applied.
+        let root = test_fixture("state_target");
+        let refused = add_profile_patch(AddProfilePatch {
+            game_root: &root,
+            profile_name: "stress",
+            target: ".sa-mod-manager/profiles/stress.json",
+            operation: "append-line",
+            match_text: None,
+            line: Some("x"),
+            key: None,
+            value: None,
+            section: None,
+        });
+        assert!(refused.is_err(), "the manager's own state is no patch target");
+        let listed = list_profile_patches(&root, "stress").fixture("list");
+        assert!(listed.is_empty(), "nothing was stored: {listed:?}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn patch_preview_applies_in_memory_without_writing()
     {
         let root = test_fixture("preview");
