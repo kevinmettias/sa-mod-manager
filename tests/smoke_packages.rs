@@ -1550,3 +1550,47 @@ fn a_live_folder_imported_by_a_relative_path_is_still_recognized_from_another_fo
     assert_eq!(fs::read(&copied).expect("read copied"), b"script", "the library copy is not re-staged");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// `dry-install` previews what `install` copies. A package carrying its
+/// content in an inner archive (`Nested Car v1.zip` holding `Nested Car.zip`)
+/// was previewed from the carrier's own listing, one opaque archive, so the
+/// preview showed no operations while the install unpacks the inner archive
+/// and installs its content.
+#[test]
+fn an_install_preview_shows_the_content_of_an_inner_archive()
+{
+    let root = temp_root("preview-inner-archive");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let inner = root.join("Nested Car.zip");
+    write_zip(
+        &inner,
+        &[
+            ("modloader/Nested Car/infernus.dff", b"dff"),
+            ("modloader/Nested Car/infernus.txd", b"txd"),
+        ],
+    );
+    let inner_bytes = fs::read(&inner).expect("read inner archive");
+    let package = root.join("Nested Car v1.zip");
+    write_zip(&package, &[("Nested Car.zip", &inner_bytes)]);
+
+    let preview = run(&root, &["dry-install", &package.display().to_string(), "--game", &game]);
+
+    let preview = String::from_utf8_lossy(&preview.stdout);
+    assert!(
+        preview.lines().any(|line| line.contains("kind: modloader, files: 2")),
+        "the preview plans the inner archive's ModLoader folder: {preview}"
+    );
+    let scratch = root.join(".sa-mod-manager").join("tmp");
+    let leftovers: Vec<String> = fs::read_dir(&scratch)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.file_name().to_string_lossy().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(leftovers.is_empty(), "a preview leaves no unpacked scratch: {leftovers:?}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
