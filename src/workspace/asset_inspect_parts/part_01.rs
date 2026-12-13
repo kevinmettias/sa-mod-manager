@@ -301,6 +301,9 @@ fn copy_range(
 
 fn new_output_path(source: &Path, output: &Path) -> Result<PathBuf, AppError>
 {
+    // A bare file name (`out.img`) names the working folder; its own parent is
+    // the empty path, which is no directory.
+    let output = &crate::reporting::absolute_path(output.to_path_buf());
     if output.exists()
     {
         return Err(AppError::Usage(format!(

@@ -82,6 +82,9 @@ impl SaSaveDocument
         output: &Path,
     ) -> Result<SaSaveEditReport, AppError>
     {
+        // A bare file name names the working folder; its own parent is the
+        // empty path, which is no directory.
+        let output = &crate::reporting::absolute_path(output.to_path_buf());
         let source_canonical = fs::canonicalize(&self.source)
             .unwrap_or_else(|_| self.source.clone());
         let output_canonical = if output.exists()
