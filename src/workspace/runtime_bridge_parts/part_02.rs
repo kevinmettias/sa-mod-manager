@@ -25,9 +25,9 @@ pub(crate) fn run_runtime_hook(config: RuntimeHookConfig) -> Result<(), AppError
     return loop
     {
         write_hook_manifest(&config)?;
-        let handled = process_hook_requests(&config)?;
         if config.once
         {
+            let handled = process_hook_requests(&config)?;
             if handled == 0
             {
                 log_warn!("runtime hook one-shot poll found no pending request");

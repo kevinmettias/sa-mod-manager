@@ -228,7 +228,9 @@ fn consume_control(
     {
         index += 1;
     }
-    let word = std::str::from_utf8(&bytes[start..index]).unwrap_or("");
+    let word = keep_text
+        .is_keeping()
+        .then(|| std::str::from_utf8(&bytes[start..index]).unwrap_or(""));
     while bytes.get(index).is_some_and(|byte| byte.is_ascii_digit() || *byte == b'-')
     {
         index += 1;
@@ -237,7 +239,7 @@ fn consume_control(
     {
         index += 1;
     }
-    if keep_text.is_keeping()
+    if let Some(word) = word
     {
         push_control_text(word, output);
     }

@@ -47,13 +47,13 @@ fn loose_content_source_root(parts: &[&str]) -> String
 
 fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    let path = detection.path;
     let parts = detection.parts;
-    let size = detection.size;
-    let mut component_paths = BTreeSet::new();
     let notes = BTreeSet::new();
     if has_known_game_directory(parts, detection.adapter)
     {
+        let path = detection.path;
+        let size = detection.size;
+        let mut component_paths = BTreeSet::new();
         component_paths.insert(Component::ModLoaderContent);
         let source_root = root_before_known_game_directory(path, detection.adapter);
         let metadata = CandidateMetadata { component_paths, notes };
@@ -176,14 +176,14 @@ fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> Option<Inst
 
 fn detect_img_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    let path = detection.path;
     let lower = detection.lower;
-    let size = detection.size;
-    let mut component_paths = BTreeSet::new();
-    let mut notes = BTreeSet::new();
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if lower.contains("gta3.img/") || lower.ends_with(".dff") || lower.ends_with(".txd")
     {
+        let path = detection.path;
+        let size = detection.size;
+        let mut component_paths = BTreeSet::new();
+        let mut notes = BTreeSet::new();
         component_paths.insert(Component::ImgReplacement);
         // Mod Loader's std.stream injects loose DFF/TXD from the mod folder into
         // the correct archive automatically, so the default is the sandbox root;
@@ -206,13 +206,13 @@ fn detect_img_candidate(detection: &CandidateDetection) -> Option<InstallCandida
 
 fn detect_script_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    let path = detection.path;
     let lower = detection.lower;
-    let size = detection.size;
-    let mut component_paths = BTreeSet::new();
-    let mut notes = BTreeSet::new();
     if lower.ends_with(".scm") || lower.ends_with("script.img")
     {
+        let path = detection.path;
+        let size = detection.size;
+        let mut component_paths = BTreeSet::new();
+        let mut notes = BTreeSet::new();
         component_paths.insert(Component::ScriptData);
         let note = "Main script replacements conflict heavily with mission/story mods".to_string();
         notes.insert(note);

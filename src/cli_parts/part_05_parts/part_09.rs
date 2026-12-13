@@ -153,11 +153,11 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
         "bind" => save_set_bind(SaveSetCommandOptions { profile, save_roots, description, label_text, tags, capture_provider, capture_format, artifact_path, from_set, revision, positional, game_root, json, reason, from_live, empty, clear, dry_run }),
 
         "unbind" => {
-            let name = positional
-                .first()
-                .ok_or_else(|| usage_error("saves set unbind needs a profile"))?;
             if clear || positional.len() == 1
             {
+                let name = positional
+                    .first()
+                    .ok_or_else(|| usage_error("saves set unbind needs a profile"))?;
                 set_profile_save_set(&game_root, &safe_name(name), None)?;
                 println!("{name} no longer binds a save set");
                 return Ok(());

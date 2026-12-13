@@ -145,11 +145,11 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
     let _lock = acquire_run_lock(game_root)?;
     // Refused before the current environment goes to the trash, so it stays.
     super::baseline::ensure_no_mods_in_place(game_root, "rebuilding an environment")?;
-    let deployments = deployment_directory(game_root, profile_name);
     // Only a built environment goes to trash; a failed build's leftover
     // folder is reused by the build below.
     if has_environment_hold(game_root, profile_name)
     {
+        let deployments = deployment_directory(game_root, profile_name);
         super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
     }
     let report = build_environment_with_options_and_progress_locked(

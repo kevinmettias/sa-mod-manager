@@ -74,10 +74,10 @@ mod wincred
         {
             return None;
         }
-        // SAFETY: CredReadW returned success and a non-null pointer; the CREDENTIAL lives until CredFree below, after the borrow ends.
-        let credential = unsafe { &*pointer };
         // SAFETY: the blob pointer and size are the CREDENTIAL's own buffer, valid until CredFree below, and the slice is only read.
         let blob = unsafe {
+            // SAFETY: CredReadW returned success and a non-null pointer; the CREDENTIAL lives until CredFree below, after the borrow ends.
+            let credential = &*pointer;
             std::slice::from_raw_parts(
                 credential.credential_blob,
                 credential.credential_blob_size as usize,

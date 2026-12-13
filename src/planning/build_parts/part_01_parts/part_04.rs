@@ -266,7 +266,6 @@ pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> Mo
 fn resolve_readme_target(game_root: &Path, package_id: &str, target: &str) -> Result<ReadmeTarget, AppError>
 {
     let target_kind = readme_target_kind(target);
-    let path = path_from_package_root(target)?;
     let target_root = if is_canonical_readme_target(target)
     {
         let root = target_root_for(&target_kind, game_root, package_id);
@@ -281,6 +280,7 @@ fn resolve_readme_target(game_root: &Path, package_id: &str, target: &str) -> Re
     }
     else
     {
+        let path = path_from_package_root(target)?;
         game_root.join(path)
     };
     return Ok(overlay_readme_target(OverlayReadmeTarget {

@@ -272,11 +272,11 @@ unsafe extern "system"
 pub(crate) fn link_count(path: &Path) -> Option<u64>
 {
     use std::os::windows::io::AsRawHandle;
-    let file = fs::File::open(path).ok()?;
     // SAFETY: ByHandleFileInformation is a plain Win32 struct of integers; an all-zero value is valid, and the kernel fills it before it is read.
     let mut information: ByHandleFileInformation = unsafe { std::mem::zeroed() };
     // SAFETY: file.as_raw_handle() is a valid open handle owned by `file` for the whole call; `information` is a live, correctly sized, exclusively borrowed out-parameter.
     let ok = unsafe {
+        let file = fs::File::open(path).ok()?;
         GetFileInformationByHandle(file.as_raw_handle(), &mut information)
     };
     if ok == 0
@@ -352,15 +352,15 @@ fn is_cloneable_file_block(source: &Path, destination: &Path) -> bool
         let _ = fs::remove_file(destination);
         return false;
     }
-    let mut data = DuplicateExtentsData {
-        file_handle: source_file.as_raw_handle(),
-        source_offset: 0,
-        target_offset: 0,
-        byte_count: bytes as i64,
-    };
-    let mut returned = 0u32;
     // SAFETY: both raw handles belong to open files owned by locals; `data` is an initialised DuplicateExtentsData whose pointer and size match; a null output buffer with zero size is allowed, and `returned` is a live u32.
     let ok = unsafe {
+        let mut data = DuplicateExtentsData {
+            file_handle: source_file.as_raw_handle(),
+            source_offset: 0,
+            target_offset: 0,
+            byte_count: bytes as i64,
+        };
+        let mut returned = 0u32;
         DeviceIoControl(
             destination_file.as_raw_handle(),
             FSCTL_DUPLICATE_EXTENTS_TO_FILE,
@@ -418,11 +418,11 @@ fn free_space_bytes(path: &Path) -> Option<u64>
     let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
     wide.push(0);
     let mut available = 0u64;
-    let mut total = 0u64;
-    let mut total_free = 0u64;
     // SAFETY: the path is NUL-terminated and the three output pointers reference
     // live u64 values for the duration of the call.
     let ok = unsafe {
+        let mut total = 0u64;
+        let mut total_free = 0u64;
         GetDiskFreeSpaceExW(wide.as_ptr(), &mut available, &mut total, &mut total_free)
     };
     if ok == 0

@@ -205,14 +205,14 @@ mod winproc
     const FILETIME_LOW_WORD_BITS: u32 = 32;
     fn creation_ticks(handle: Handle) -> Option<u64>
     {
-        let get_program_times = get_program_times_fn()?;
         let mut creation = Filetime::default();
-        let mut exit = Filetime::default();
-        let mut kernel = Filetime::default();
-        let mut user = Filetime::default();
         // SAFETY: `handle` is a valid process handle for the call's duration and
         // every out-pointer references distinct stack storage we own.
         let ok = unsafe {
+            let get_program_times = get_program_times_fn()?;
+            let mut exit = Filetime::default();
+            let mut kernel = Filetime::default();
+            let mut user = Filetime::default();
             // unsafe: allow FFI call uses a valid process handle and distinct out-pointers
             get_program_times(handle, &mut creation, &mut exit, &mut kernel, &mut user)
         };

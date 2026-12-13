@@ -20,11 +20,13 @@ fn list_folder_entries_inner(
     for entry in fs::read_dir(dir)?
     {
         let entry = entry?;
-        let path = push_folder_entry(root, &entry, entries)?;
+        // Recording every entry is the loop's job; only a directory needs to be
+        // descended into, and `entry.path()` gives that path without a binding.
+        push_folder_entry(root, &entry, entries)?;
         let metadata = entry.metadata()?;
         if metadata.is_dir()
         {
-            list_folder_entries_inner(root, &path, entries)?;
+            list_folder_entries_inner(root, &entry.path(), entries)?;
         }
     }
     return Ok(());
@@ -34,13 +36,13 @@ fn push_folder_entry(
     root: &Path,
     entry: &fs::DirEntry,
     entries: &mut Vec<PackageEntry>,
-) -> Result<PathBuf, AppError>
+) -> Result<(), AppError>
 {
     let path = entry.path();
     let metadata = entry.metadata()?;
     let package_entry = package_entry_from_folder(root, &path, &metadata);
     entries.push(package_entry);
-    return Ok(path);
+    return Ok(());
 }
 
 fn package_entry_from_folder(root: &Path, path: &Path, metadata: &fs::Metadata) -> PackageEntry

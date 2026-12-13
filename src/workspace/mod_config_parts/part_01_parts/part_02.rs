@@ -121,7 +121,6 @@ fn merge_mod_config(
     // refresh it; anything else (an older file without the snapshot, or a
     // hand-edited target/kind) stays exactly as the user left it.
     let old_generated = root_map(old.get("generated_roots"));
-    let planner_roots = planner_root_per_source(&old_roots, &old_generated);
     let fresh_sources: BTreeSet<String> = merged
         .get("install_roots")
         .and_then(serde_json::Value::as_array)
@@ -139,6 +138,7 @@ fn merge_mod_config(
         .get_mut("install_roots")
         .and_then(serde_json::Value::as_array_mut)
     {
+        let planner_roots = planner_root_per_source(&old_roots, &old_generated);
         let mut consumed: BTreeSet<usize> = BTreeSet::new();
         for root in roots.iter_mut()
         {
