@@ -104,15 +104,14 @@ fn classify_install_candidate(
         return;
     }
 
-    let lower = path.to_ascii_lowercase();
     let gta_scripts = adapter
         .map(|adapter| adapter.has_scripts_folder())
         .unwrap_or(false);
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if gta_scripts && (lower == "scripts" || lower.starts_with("scripts/"))
+    // One scripts root, regardless of file type, so the whole folder lands in
+    // scripts/ instead of being classified as ModLoader content; under a
+    // release wrapper folder too.
+    if gta_scripts && let Some(source_root) = scripts_source_root(path)
     {
-        // One scripts root, regardless of file type, so the whole folder lands in
-        // scripts/ instead of being classified as ModLoader content.
         let mut component_paths = BTreeSet::new();
         component_paths.insert(Component::Scripts);
         let mut notes = BTreeSet::new();
@@ -120,7 +119,7 @@ fn classify_install_candidate(
         merge_install_candidate(
             roots,
             InstallCandidate {
-                source_root: "scripts".to_string(),
+                source_root,
                 target_strategy: "scripts folder".to_string(),
                 file_count: 1,
                 total_bytes: entry.size,
@@ -159,6 +158,19 @@ fn classify_install_candidate(
     {
         merge_install_candidate(roots, candidate);
     }
+}
+
+/// `[<wrapper>/]scripts` for a path inside a GTA IV/V `scripts/` folder, in
+/// the package's own spelling, or `None` outside one. Only a top-level
+/// `scripts/` was recognised, so a release wrapping the folder fell to the
+/// wrapper fallback and installed as `<game>/<wrapper>/`, where no script hook
+/// loads it. The root was also always spelled `scripts`, which names no files
+/// of a package whose folder is `Scripts/`.
+fn scripts_source_root(path: &str) -> Option<String>
+{
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let scripts = parts.iter().position(|part| part.eq_ignore_ascii_case("scripts"))?;
+    return Some(parts[..=scripts].join("/"));
 }
 
 /// `[<wrapper>/]Mods/<mod>` for a path inside a Saints Row `Mods/` tree,

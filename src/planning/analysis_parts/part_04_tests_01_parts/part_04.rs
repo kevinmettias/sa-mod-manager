@@ -398,3 +398,63 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_wrapped_gta_v_scripts_folder_still_lands_in_scripts()
+    {
+        // Only a top-level `scripts/` was recognised. Wrapped in a folder
+        // named after the release, the tree fell to the wrapper fallback, was
+        // called ModLoader content (which GTA V does not have) and installed
+        // as `<game>/Cool Script v2/`, where no script hook loads it.
+        let root = test_root("gtav_wrapped_scripts");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("script.zip");
+        let files = [
+            ("Cool Script v2/scripts/CoolScript.dll", "dll"),
+            ("Cool Script v2/scripts/CoolScript/data.xml", "<x/>"),
+        ];
+        write_zip_package(&package, &files);
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let targets: Vec<(&str, &Path, usize)> = plan
+            .operations
+            .iter()
+            .map(|operation| {
+                return (
+                    operation.source_root.as_str(),
+                    operation.target_root.as_path(),
+                    operation.file_count,
+                );
+            })
+            .collect();
+        let expected = root.join("scripts");
+        assert_eq!(
+            targets,
+            vec![("Cool Script v2/scripts", expected.as_path(), files.len())],
+            "the scripts land where the script hook loads them"
+        );
+        // A root always spelled `scripts` named none of a `Scripts/` folder's
+        // files: the preview counted nothing, and a case-sensitive file system
+        // would copy nothing.
+        let capitalised = root.join("capitalised.zip");
+        write_zip_package(&capitalised, &[("Scripts/CoolScript.dll", "dll")]);
+        let report = analyze_package(&capitalised, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let plan = build_install_plan(&report, &options);
+        let counts: Vec<(&str, usize)> = plan
+            .operations
+            .iter()
+            .map(|operation| (operation.source_root.as_str(), operation.file_count))
+            .collect();
+        assert_eq!(counts, vec![("Scripts", 1)], "the root names the package's own folder");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
