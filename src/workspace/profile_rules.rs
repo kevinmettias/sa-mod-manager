@@ -360,6 +360,7 @@ mod tests
             .map(|id| MatchableMod {
                 id: id.to_string(),
                 haystack: normalize_match_text(id),
+                active: true,
             })
             .collect();
     }

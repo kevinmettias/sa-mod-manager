@@ -71,7 +71,11 @@ pub(crate) fn plan_load_order_with(
     let enabled = enabled_entries(game_root, profile_name)?;
     let ordered_ids: Vec<String> = enabled.iter().map(|entry| entry.id.clone()).collect();
     let references: Vec<&ProfileModEntry> = enabled.iter().collect();
-    let matchable = matchable_mods(game_root, &references);
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile_rules = read_profile_json(&profile_path)?;
+    let matchable = solve_matchable_mods(game_root, &profile_rules, &references);
     let mut constraints: Vec<LoadOrderConstraint> = Vec::new();
     let mut reports: Vec<ConstraintReport> = Vec::new();
 
@@ -87,10 +91,6 @@ pub(crate) fn plan_load_order_with(
         },
     );
     add_catalog_constraints(game_root, &matchable, &mut constraints, &mut reports);
-    let profile_path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let profile_rules = read_profile_json(&profile_path)?;
     super::profile_rules::add_profile_rule_constraints(
         &profile_rules.load_order_rules,
         &matchable,

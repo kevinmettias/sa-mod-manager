@@ -204,6 +204,10 @@ pub(crate) struct MatchableMod
 {
     pub(crate) id: String,
     pub(crate) haystack: String,
+    /// Whether the mod takes part in the solve. A disabled mod is listed too,
+    /// so a token naming its id resolves to it alone (and, inactive, to
+    /// nothing) instead of falling back to every mod whose name contains it.
+    pub(crate) active: bool,
 }
 
 /// The text a rule token may match for one mod: its id, display name, install
@@ -239,6 +243,7 @@ pub(crate) fn matchable_for(id: &str, config: Option<&ModConfigJson>) -> Matchab
     return MatchableMod {
         id: id.to_string(),
         haystack: normalize_match_text(&parts.join(" ")),
+        active: true,
     };
 }
 
@@ -255,6 +260,26 @@ pub(crate) fn matchable_mods(game_root: &Path, enabled: &[&ProfileModEntry]) -> 
             return matchable_for(&entry.id, config.as_ref());
         })
         .collect();
+}
+
+/// The enabled mods a solve's rule tokens match, plus the profile's disabled
+/// mods as inactive entries. A rule naming a disabled mod by id then waits for
+/// it; matching only enabled mods let the token fall back to substrings and
+/// move a namesake (`fix_hd` for a rule about `fix`) no rule names.
+pub(crate) fn solve_matchable_mods(
+    game_root: &Path,
+    profile: &ProfileJson,
+    enabled: &[&ProfileModEntry],
+) -> Vec<MatchableMod>
+{
+    let mut matchable = matchable_mods(game_root, enabled);
+    for entry in profile.mods.iter().filter(|entry| !entry.enabled)
+    {
+        let mut inactive = matchable_for(&entry.id, None);
+        inactive.active = false;
+        matchable.push(inactive);
+    }
+    return matchable;
 }
 
 /// Lowercase and treat `_`, `-` and `.` as spaces so `proper_fixes` matches
@@ -288,18 +313,22 @@ pub(crate) fn match_mods(matchable: &[MatchableMod], token: &str) -> Vec<String>
     {
         return Vec::new();
     }
-    let exact: Vec<String> = matchable
+    let exact: Vec<&MatchableMod> = matchable
         .iter()
         .filter(|entry| normalize_match_text(&entry.id) == token)
-        .map(|entry| entry.id.clone())
         .collect();
     if !exact.is_empty()
     {
-        return exact;
+        // A token that is a mod's id means that mod alone, active or not.
+        return exact
+            .into_iter()
+            .filter(|entry| entry.active)
+            .map(|entry| entry.id.clone())
+            .collect();
     }
     return matchable
         .iter()
-        .filter(|entry| entry.haystack.contains(&token))
+        .filter(|entry| entry.active && entry.haystack.contains(&token))
         .map(|entry| entry.id.clone())
         .collect();
 }

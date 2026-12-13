@@ -44,3 +44,43 @@
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_rule_naming_a_disabled_mod_does_not_move_a_namesake()
+    {
+        // `fix` loads after `base` by the user's rule. Disabling `fix` made the
+        // rule's exact id match nothing, so the token fell back to matching
+        // any enabled mod whose name contains it, and the solve moved
+        // `fix_hd` after `base` though no rule names it.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-order-disabled-namesake-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).fixture("create fixture state");
+        let profile = ProfileJson {
+            name: "namesake".to_string(),
+            mods: vec![
+                export_entry("fix_hd", ProfileModActivation::Enabled, 0),
+                export_entry("base", ProfileModActivation::Enabled, 1),
+                export_entry("fix", ProfileModActivation::Disabled, SAMPLE_TWO),
+            ],
+            load_order_rules: vec![ProfileOrderRule {
+                before: "base".to_string(),
+                after: "fix".to_string(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).fixture("write fixture profile");
+        let report = plan_load_order(&root, "namesake").fixture("plan order");
+        let order: Vec<&str> = report.order.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(order, vec!["fix_hd", "base"], "no rule names fix_hd");
+        let rule = report
+            .constraints
+            .iter()
+            .find(|constraint| constraint.source == "user")
+            .fixture("the user rule is reported");
+        assert_eq!(rule.status, LOAD_ORDER_STATUS_MISSING, "the rule waits for its mod");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }

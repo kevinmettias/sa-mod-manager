@@ -8,10 +8,12 @@
                 haystack: normalize_match_text(
                     "rosa_evolved_june modloader/RoSA Project Evolved",
                 ),
+                active: true,
             },
             MatchableMod {
                 id: "proper_fixes_for_rosa_evolved".to_string(),
                 haystack: normalize_match_text("proper_fixes_for_rosa_evolved modloader/Proper Fixes"),
+                active: true,
             },
         ];
         assert_eq!(

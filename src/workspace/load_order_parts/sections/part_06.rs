@@ -6,6 +6,7 @@
             .map(|value| MatchableMod {
                 id: value.to_string(),
                 haystack: normalize_match_text(value),
+                active: true,
             })
             .collect();
     }
