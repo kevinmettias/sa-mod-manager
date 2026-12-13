@@ -666,3 +666,41 @@ fn a_utf8_bom_does_not_reach_the_conflict_diff()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// Two ModLoader mods that both replace a model sit in their own sandbox
+/// folders, so their copies never share a path: `conflicts` said "no file
+/// conflicts" though ModLoader loads only one of them. The ModLoader asset
+/// conflict is listed with the winner the run's own priorities pick.
+#[test]
+fn conflicts_lists_a_model_two_modloader_folders_both_replace()
+{
+    let root = temp_root("modloader-asset-conflict");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let mut mods = Vec::new();
+    for (load_order, id) in ["cara", "carb"].into_iter().enumerate()
+    {
+        let source = root.join("sources").join(id);
+        make_payload(&source, "infernus.dff");
+        write_mod_config(&root, id, &source, &format!("modloader/{id}"), "modloader");
+        let config = root.join(".sa-mod-manager").join("mods").join(id).join("mod.json");
+        mods.push(serde_json::json!({
+            "id": id, "enabled": true, "load_order": load_order, "config": config.display().to_string(),
+        }));
+    }
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let profile = serde_json::json!({"version": 1, "name": "cars", "mods": mods});
+    fs::write(profiles.join("cars.json"), profile.to_string()).expect("write profile");
+    let game = root.display().to_string();
+
+    let text = run(&root, &["conflicts", "cars", "--game", &game]);
+    let text = String::from_utf8_lossy(&text.stdout);
+    assert!(
+        text.lines().any(|line| line.trim_start().starts_with("infernus.dff -> winner carb")),
+        "the later mod's folder wins the model: {text}"
+    );
+    let json = run(&root, &["conflicts", "cars", "--json", "--game", &game]);
+    let document: serde_json::Value = serde_json::from_slice(&json.stdout).expect("parse conflicts json");
+    assert_eq!(document["modloader_conflicts"][0]["asset"], "infernus.dff", "{document}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

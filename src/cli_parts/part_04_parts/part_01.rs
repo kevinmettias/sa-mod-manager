@@ -297,6 +297,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     let step_targets = collect_manual_step_targets(&game_root, &profile)?;
     let cross_kind = collect_cross_kind_collisions(&game_root, &profile)?;
     let bootstrap = collect_bootstrap_collisions(&game_root, &profile)?;
+    let modloader = collect_profile_modloader_conflicts(&game_root, &profile)?;
     if json
     {
         // One document for the whole conflict picture: copied-file conflicts,
@@ -311,15 +312,20 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
             "unreadable_manual_steps": step_targets.unreadable,
             "cross_kind_collisions": cross_kind,
             "bootstrap_collisions": bootstrap,
+            "modloader_conflicts": modloader,
         });
         let text = serde_json::to_string_pretty(&document)
             .map_err(|err| AppError::Tool(format!("serialize conflicts: {err}")))?;
         println!("{text}");
         return Ok(());
     }
-    if conflicts.is_empty()
+    if conflicts.is_empty() && modloader.is_empty()
     {
         println!("no file conflicts in profile {profile}");
+    }
+    else if conflicts.is_empty()
+    {
+        println!("profile: {profile}");
     }
     else
     {
@@ -385,6 +391,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
             );
         }
     }
+    print_modloader_asset_conflicts(&modloader);
     print_shared_non_file_conflicts(&cross_kind, &bootstrap);
     if !step_targets.unreadable.is_empty()
     {

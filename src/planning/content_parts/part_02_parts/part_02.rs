@@ -7,7 +7,7 @@
 /// yet at runtime ModLoader makes them fight over the same underlying resource,
 /// resolved by folder *priority*, not by profile load order or copy sequence.
 /// This is the conflict class the plain target-keyed index cannot see.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub(crate) struct ModLoaderConflict
 {
     /// The shared virtual asset (e.g. `infernus.dff`, `data/handling.cfg`).
@@ -97,7 +97,7 @@ fn is_reserved_modloader_folder(folder: &str) -> bool
 
 /// One folder contending for a shared ModLoader asset, with the priority
 /// ModLoader will apply it at.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub(crate) struct ModLoaderContender
 {
     pub(crate) folder: String,

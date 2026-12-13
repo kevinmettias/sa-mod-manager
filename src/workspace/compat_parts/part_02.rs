@@ -12,6 +12,27 @@ pub(crate) fn collect_profile_conflicts(
     return Ok(collect_profile_conflict_report(game_root, profile_name)?.conflicts);
 }
 
+/// Assets two or more of the profile's ModLoader folders provide, each with
+/// the winner the profile's own run priorities pick. Every folder is its own
+/// sandbox, so these never share a destination and the file conflicts miss
+/// them, though ModLoader loads only one copy (or merges a data file).
+pub(crate) fn collect_profile_modloader_conflicts(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<crate::planning::ModLoaderConflict>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    let rows: Vec<&ContentEntry> = index
+        .entries
+        .iter()
+        .filter(|entry| entry.category == ContentCategory::ModLoader)
+        .collect();
+    let priorities =
+        super::modloader_priority::profile_modloader_priorities(game_root, profile_name).unwrap_or_default();
+    return Ok(crate::planning::modloader_conflicts(&rows, &priorities));
+}
+
 pub(crate) fn collect_profile_conflict_report(
     game_root: &Path,
     profile_name: &str,
