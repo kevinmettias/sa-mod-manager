@@ -1,4 +1,4 @@
-    use super::{ArchiveBackend, ExtractBudget, PARALLEL_ZIP_TEST_DIRECTORY_MODULUS, PARALLEL_ZIP_TEST_FILE_COUNT, archive_backend, ensure_contained_entry, entry_name_hazard, extract_archive_to_directory, extract_zip_to_directory, is_symlink_mode, list_archive_entries_native, missing_7zip_error_for_package, read_package_text_file, seven_zip_extract_error};
+    use super::{ArchiveBackend, ExtractBudget, PARALLEL_ZIP_TEST_DIRECTORY_MODULUS, PARALLEL_ZIP_TEST_FILE_COUNT, archive_backend, collect_listing_name, ensure_contained_entry, entry_name_hazard, extract_archive_to_directory, extract_zip_to_directory, is_symlink_mode, list_archive_entries_native, missing_7zip_error_for_package, read_package_text_file, seven_zip_extract_error, validate_archive_entry_paths};
     use crate::prelude::*;
     use zip::write::SimpleFileOptions;
 
@@ -140,6 +140,79 @@
             assert!(err.contains("case-colliding"), "{pair:?}: {err}");
         }
         remove_directory_if_exists(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn two_spellings_of_one_folder_extract_as_that_folder()
+    {
+        // A zip packed on Linux can hold `CLEO/` and `cleo/` as two folder
+        // entries. Windows merges them into one folder, and the same files
+        // without the folder entries extracted fine, but the folder entries
+        // alone made the archive refused as ambiguous.
+        let root = test_root("folder_spellings");
+        let package = root.join("folders.zip");
+        {
+            let file = fs::File::create(&package).fixture("create the zip");
+            let mut zip = zip::ZipWriter::new(file);
+            let options = SimpleFileOptions::default();
+            zip.add_directory("Mod/CLEO/", options).fixture("add CLEO/");
+            zip.add_directory("Mod/cleo/", options).fixture("add cleo/");
+            zip.start_file("Mod/CLEO/first.cs", options).fixture("start first.cs");
+            zip.write_all(b"first").fixture("write first.cs");
+            zip.start_file("Mod/cleo/second.cs", options).fixture("start second.cs");
+            zip.write_all(b"second").fixture("write second.cs");
+            zip.finish().fixture("finish the zip");
+        }
+        let target = root.join("out");
+
+        extract_archive_to_directory(&package, &target).fixture("two spellings of a folder extract");
+
+        let extracted = |name: &str| {
+            return ["CLEO", "cleo"].iter().any(|folder| target.join("Mod").join(folder).join(name).is_file());
+        };
+        assert!(extracted("first.cs") && extracted("second.cs"), "both scripts are extracted");
+        let clash = root.join("clash.zip");
+        write_zip_package(&clash, &[("Mod/CLEO/", ""), ("Mod/cleo", "a file")]);
+        let err = extract_archive_to_directory(&clash, &root.join("out-clash"))
+            .expect_err("a file spelled like a folder is still refused")
+            .to_string();
+        assert!(err.contains("case-colliding"), "{err}");
+        remove_directory_if_exists(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_seven_zip_listing_marks_its_folders()
+    {
+        // 7-Zip states a folder with `Folder = +` (zip, rar) or a `D` in the
+        // attribute letters (7z). The listing's names are checked for two
+        // spellings of one entry before extraction, so a folder must be told
+        // from a file there too. A file's attribute value can carry a hex mode
+        // with a `D` digit after the letters, which is not a folder mark.
+        let mut names = Vec::new();
+        for line in [
+            "Path = Mod",
+            "Attributes = D",
+            "Path = Mod\\CLEO",
+            "Folder = +",
+            "Attributes = DvPUM 41A40000",
+            "Path = Mod\\cleo",
+            "Folder = +",
+            "Path = Mod\\CLEO\\first.cs",
+            "Folder = -",
+            "Attributes =  81ED0000",
+            "Path = Mod\\cleo\\second.cs",
+            "Attributes = AvPM 81A40000",
+        ]
+        {
+            collect_listing_name(line, &mut names);
+        }
+
+        assert_eq!(
+            names,
+            ["Mod/", "Mod\\CLEO/", "Mod\\cleo/", "Mod\\CLEO\\first.cs", "Mod\\cleo\\second.cs"],
+        );
+        let package = Path::new("folders.7z");
+        assert!(validate_archive_entry_paths(package, names.iter().map(String::as_str)).is_ok());
     }
 
     #[test]

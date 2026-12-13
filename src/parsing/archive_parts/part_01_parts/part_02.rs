@@ -87,10 +87,7 @@ fn seven_zip_preflight(
             {
                 continue;
             }
-            if let Some(value) = strip_listing_key(line, "Path = ")
-            {
-                listing_names.push(value.trim().to_string());
-            }
+            collect_listing_name(line, &mut listing_names);
             parse_seven_zip_listing_line(line, package, budget, &mut declared)?;
         }
     }
@@ -113,6 +110,43 @@ fn seven_zip_preflight(
     // mirroring the native path's per-entry accounting.
     budget.charge(declared.bytes, declared.entries);
     return Ok(());
+}
+
+/// Collect an entry's name from a `7z l -slt` line. A folder gets a trailing
+/// `/`, as a zip names its folders, once its block states it is one, so two
+/// spellings of a folder are told from two spellings of a file.
+fn collect_listing_name(line: &str, names: &mut Vec<String>)
+{
+    if let Some(value) = strip_listing_key(line, "Path = ")
+    {
+        names.push(value.trim().to_string());
+        return;
+    }
+    if !is_listing_folder_mark(line)
+    {
+        return;
+    }
+    if let Some(name) = names.last_mut()
+        && !name.ends_with('/')
+    {
+        name.push('/');
+    }
+}
+
+/// `Folder = +` (zip, rar), or a `D` among the attribute letters (7z). The
+/// letters end at the first space; a hex mode after it can hold a `D` digit.
+fn is_listing_folder_mark(line: &str) -> bool
+{
+    if let Some(value) = strip_listing_key(line, "Folder = ")
+    {
+        return value.trim() == "+";
+    }
+    let Some(value) = strip_listing_key(line, "Attributes = ") else
+    {
+        return false;
+    };
+    let letters = value.split(' ').next().unwrap_or_default();
+    return letters.contains('D');
 }
 
 /// Names Windows treats as devices, never files.
@@ -283,7 +317,8 @@ fn validate_archive_entry_paths<'a>(
     names: impl Iterator<Item = &'a str>,
 ) -> Result<(), AppError>
 {
-    let mut seen: BTreeSet<String> = BTreeSet::new();
+    // Each name already seen, case folded, and whether it named a folder.
+    let mut seen: BTreeMap<String, bool> = BTreeMap::new();
     // What the operating system added is never extracted, so its names
     // (Finder's `Icon\r`, a fork's duplicate of a real name) are not checked.
     for name in names.filter(|name| !crate::reporting::is_os_metadata_path(name))
@@ -298,8 +333,9 @@ fn validate_archive_entry_paths<'a>(
         // The file the entry lands on: `.` and empty components are dropped
         // (`./b.txt` and `a//b.txt` are `b.txt` and `a/b.txt`), and case is
         // folded beyond ASCII, as NTFS folds `Ä`/`ä` and Cyrillic letters.
-        let key = name
-            .replace('\\', "/")
+        let normalized = name.replace('\\', "/");
+        let is_folder = normalized.ends_with('/');
+        let key = normalized
             .split('/')
             .filter(|component| !component.is_empty() && *component != ".")
             .collect::<Vec<_>>()
@@ -309,7 +345,12 @@ fn validate_archive_entry_paths<'a>(
         {
             continue;
         }
-        if !seen.insert(key)
+        // Two spellings of one folder are one folder on Windows, and the
+        // files inside are checked on their own; any other repeat would
+        // overwrite a file.
+        let earlier = seen.insert(key, is_folder);
+        let both_folders = is_folder && earlier == Some(true);
+        if earlier.is_some() && !both_folders
         {
             return Err(AppError::Tool(format!(
                 "{} has case-colliding entries matching `{name}`; refusing to extract an ambiguous archive",
