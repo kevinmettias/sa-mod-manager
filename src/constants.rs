@@ -58,12 +58,18 @@ pub(crate) fn loader_proxy_file_names() -> &'static [&'static str]
         // Fix and DXVK builds for GTA IV ship it beside their d3d9.dll).
         "vulkan.dll",
         "d3d11.dll",
+        // ReShade's proxy for DirectX 10-12 games (GTA V and its Enhanced
+        // edition, Saints Row: The Third Remastered).
+        "dxgi.dll",
         "ddraw.dll",
         "binkw32.dll",
         "bink2w64.dll",
         "msacm32.dll",
         "mss32.dll",
         "xliveless.dll",
+        // The Games for Windows Live library classic GTA IV loads, which
+        // XLiveLess (and some ASI loaders) replace under the same name.
+        "xlive.dll",
     ];
 }
 

@@ -181,6 +181,40 @@ const SAMPLE_THREE_02: usize = 3;
     }
 
     #[test]
+    fn xlive_and_dxgi_proxies_are_bootstrap_steps()
+    {
+        // A proxy the executable loads is the runtime layer, installed only as
+        // a bootstrap step. XLiveLess replaces GTA IV's `xlive.dll`, and
+        // ReShade for DirectX 10-12 games is `dxgi.dll`; neither was listed
+        // (only `xliveless.dll` and ENB's `d3d11.dll` were), so a run copied
+        // them as ordinary mod files and its cleanup took them away again.
+        for (exe, proxy) in [("GTAIV.exe", "xlive.dll"), ("GTA5.exe", "dxgi.dll")]
+        {
+            let root = test_root(&format!("proxy_{proxy}"));
+            fs::write(root.join(exe), b"exe").fixture("write the game");
+            let package = root.join("proxy.zip");
+            write_zip_package(&package, &[(proxy, "proxy"), ("readme.txt", "notes")]);
+
+            let report = analyze_package(&package, &root).fixture("analyze");
+            let options = crate::prelude::CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = crate::prelude::build_install_plan(&report, &options);
+            let operation = plan
+                .operations
+                .iter()
+                .find(|operation| operation.source_root.eq_ignore_ascii_case(proxy))
+                .fixture("the proxy has an install operation");
+            assert_eq!(operation.target_kind, crate::prelude::TargetKind::Bootstrap, "{proxy}");
+            remove_directory_if_exists(&root).fixture("remove fixture");
+        }
+    }
+
+    #[test]
     fn folders_shipping_the_same_file_names_are_alternatives()
     {
         let roots = BTreeMap::from([
