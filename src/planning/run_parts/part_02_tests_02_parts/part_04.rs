@@ -389,3 +389,53 @@ const OVERFLOW_FOLDER_COUNT: usize = 120;
         );
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_held_modloader_folder_already_in_place_is_ignored_not_ranked()
+    {
+        // A run skips a mod held for review ("requires review before it can
+        // run"), but its ModLoader settings still ranked the mod's folder and
+        // never ignored it. A folder already in modloader/ (an adopted mod's)
+        // then loaded, at the top priority, the moment the game started.
+        let game_root = test_root("held_folder_in_place");
+        let held_source = game_root.join("sources").join("held");
+        fs::create_dir_all(held_source.join("payload")).fixture("create fixture");
+        fs::write(held_source.join("payload").join("roads.txd"), "held").fixture("write fixture");
+        ensure_state(&game_root).fixture("create state");
+        let held_config = game_root.join(".sa-mod-manager").join("mods").join("held").join("mod.json");
+        write_test_mod_config(
+            &held_config,
+            "held",
+            &held_source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/held_mod",
+            },
+        );
+        let mut config: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&held_config).fixture("read config")).fixture("parse config");
+        config["review"] = serde_json::Value::String("needs-review".to_string());
+        fs::write(&held_config, config.to_string()).fixture("hold the mod for review");
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("held", TestModState::Enabled, FIRST_LOAD_ORDER, &held_config)],
+        );
+        fs::create_dir_all(game_root.join("modloader").join("held_mod")).fixture("the folder is in place");
+
+        // `--force` is how a run goes ahead past the review hold.
+        materialize_profile_for_run_preflighted_with_force(
+            &game_root,
+            "default",
+            Activation::LeaveInactive,
+            ForceMode::Forced,
+        )
+        .fixture("run");
+
+        let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini"))
+            .fixture("the run writes the managed section");
+        let priorities = crate::planning::parse_modloader_priorities_for(&ini, "SAMM_default");
+        assert!(!priorities.by_folder.contains_key("held_mod"), "a held mod is not ranked:\n{ini}");
+        assert!(ini.contains("[Profiles.SAMM_default.IgnoreMods]"), "ini was:\n{ini}");
+        assert!(ini.contains("held_mod"), "ModLoader skips the held folder:\n{ini}");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }

@@ -40,7 +40,7 @@ fn write_modloader_priorities_for_run(
     // are expressed as IgnoreMods so ModLoader skips them; never ignore a folder an
     // enabled mod is actively using.
     let mut ignore_folders =
-        disabled_modloader_folders(context.game_root, context.profile_name, &folder_priorities)?;
+        undeployed_modloader_folders(context.game_root, context.profile_name, &folder_priorities)?;
     let deployed_folders = deployed_modloader_folders(&context.game_root.join("modloader"));
     // Layer the profile's ModLoader priority-panel overrides on top of the
     // load-order-derived defaults: a positive value overrides that folder's
@@ -265,7 +265,9 @@ fn modloader_folder_priorities(
             continue;
         }
         let config = read_mod_config_json(&entry.config)?;
-        if !config.enabled
+        // A mod the run skips (disabled in its mod.json, or held for review)
+        // gets no priority: ranked, its folder loaded wherever it already sat.
+        if !is_mod_config_deployable(&config)
         {
             continue;
         }

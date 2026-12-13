@@ -1,10 +1,11 @@
 
-/// Folders of modloader mods the profile has **disabled**, so ModLoader can be
-/// told to ignore them even when they persist on disk. Excludes any folder an
-/// enabled mod uses, so a shared folder is never ignored out from under an active
-/// mod. Reads the full (unfiltered) profile; a disabled entry whose config is
+/// Folders of modloader mods the run does **not** deploy (disabled in the
+/// profile or in their own mod.json, or held for review), so ModLoader can be
+/// told to ignore them even when they persist on disk. Excludes any folder a
+/// deployed mod uses, so a shared folder is never ignored out from under an
+/// active mod. Reads the full (unfiltered) profile; an entry whose config is
 /// missing or unreadable is skipped rather than failing the run.
-fn disabled_modloader_folders(
+fn undeployed_modloader_folders(
     game_root: &Path,
     profile_name: &str,
     enabled_priorities: &BTreeMap<String, i32>,
@@ -18,13 +19,16 @@ fn disabled_modloader_folders(
     let mut ignore: BTreeSet<String> = BTreeSet::new();
     for entry in &profile.mods
     {
-        if entry.enabled
-        {
-            continue;
-        }
         let Ok(config) = read_mod_config_json(&entry.config) else {
             continue;
         };
+        // Every mod the run does not deploy: disabled in the profile or in its
+        // own mod.json, or held for review. Only profile-disabled mods were
+        // ignored, so a held mod's folder already in place still loaded.
+        if entry.enabled && is_mod_config_deployable(&config)
+        {
+            continue;
+        }
         for folder in modloader_folders_of(&config, &entry.root_overrides)
         {
             if !enabled.contains(&folder)
