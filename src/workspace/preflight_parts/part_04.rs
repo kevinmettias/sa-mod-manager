@@ -19,11 +19,16 @@ fn push_missing_runtime_warnings(
         .filter_map(|entry| read_mod_config_json(&entry.config).ok().map(|config| (entry, config)))
         .filter(|(_, config)| crate::planning::is_mod_config_deployable(config))
         .collect();
+    // A runtime the profile deploys itself (the CLEO library imported as a
+    // mod) is there while the game runs, though cleanup removes it after. A
+    // profile whose content cannot be indexed is reported by its own blocker.
+    let targets = super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();
     for runtime in &SA_RUNTIMES
     {
         let installed = ASI_LOADER_FOLDERS
             .iter()
-            .any(|folder| game_root.join(folder).join(runtime.asi).is_file());
+            .any(|folder| game_root.join(folder).join(runtime.asi).is_file())
+            || super::compat::is_deployed_by_run(&targets, &ASI_LOADER_FOLDERS, runtime.asi);
         if installed
         {
             continue;
@@ -66,7 +71,7 @@ const SA_RUNTIMES: [SaRuntime; 2] = [
 ];
 
 /// Where an ASI loader loads a runtime ASI from, relative to the game root.
-const ASI_LOADER_FOLDERS: [&str; 3] = [".", "scripts", "plugins"];
+const ASI_LOADER_FOLDERS: [&str; 3] = ["", "scripts", "plugins"];
 
 fn is_modloader_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootOverride>) -> bool
 {

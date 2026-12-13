@@ -410,3 +410,59 @@ fn a_cleo_mod_on_a_game_without_cleo_is_warned()
     assert!(!warns(&root), "an installed CLEO library is not reported");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn a_runtime_the_profile_deploys_itself_is_not_reported_missing()
+{
+    // CLEO.asi is an ordinary ASI a run copies: a profile carrying the CLEO
+    // library deploys it beside the scripts, so it is there while the game
+    // runs, as GTA IV's loader check already counts a deployed loader.
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-preflight-cleo-deployed-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).fixture("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+    let state = state_directory(&root);
+    let mut mods = Vec::new();
+    for (id, folder, file, target, kind) in [
+        ("trainer", "CLEO", "trainer.cs", "CLEO", "cleo"),
+        ("cleolib", "lib", "CLEO.asi", ".", "asi"),
+    ]
+    {
+        let source = state.join("library").join(id).join("source");
+        fs::create_dir_all(source.join(folder)).fixture("create fixture");
+        fs::write(source.join(folder).join(file), id).fixture("write fixture");
+        let config = state.join("mods").join(id).join("mod.json");
+        fs::create_dir_all(config.parent().fixture("config parent")).fixture("create fixture");
+        let mod_json = serde_json::json!({
+            "version": 1, "id": id, "package": "x", "source_root": source.display().to_string(),
+            "enabled": true,
+            "install_roots": [{"source": folder, "target": target, "kind": kind, "enabled": true, "optional": false}]
+        });
+        fs::write(&config, mod_json.to_string()).fixture("write fixture");
+        mods.push(ProfileModEntry {
+            id: id.to_string(),
+            enabled: true,
+            load_order: FIRST_LOAD_ORDER,
+            config,
+            root_overrides: std::collections::BTreeMap::new(),
+        });
+    }
+    let profile = ProfileJson {
+        name: "p".to_string(),
+        mods,
+        ..Default::default()
+    };
+    write_profile_json(&root, &profile).fixture("write profile");
+
+    let report = preflight_profile(&root, "p", ForceMode::Unforced).fixture("preflight");
+
+    assert!(
+        !report.warnings.iter().any(|line| line.contains("CLEO is not installed")),
+        "the profile deploys CLEO.asi itself: {:?}",
+        report.warnings
+    );
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

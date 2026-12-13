@@ -398,7 +398,7 @@ fn has_modloader_ini_ignore(ini: &str, profile_name: &str, file: &str) -> bool
 /// the game root, `""` for the root itself). A loader imported as a mod is
 /// there while the game runs, though cleanup removes it between runs. A
 /// loader proxy is never copied by a run, so it counts only on disk.
-fn is_deployed_by_run(targets: &BTreeSet<String>, folders: &[&str], name: &str) -> bool
+pub(crate) fn is_deployed_by_run(targets: &BTreeSet<String>, folders: &[&str], name: &str) -> bool
 {
     if is_runtime_layer_file(Path::new(name))
     {

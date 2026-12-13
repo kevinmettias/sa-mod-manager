@@ -20,6 +20,15 @@ fn profile_ids(game_root: &Path, profile_name: &str) -> Result<BTreeSet<String>,
         .collect());
 }
 
+/// Every game-relative path a run of the profile deploys, lowercased, for a
+/// check that asks whether the run itself puts a file in place.
+pub(crate) fn profile_run_targets(game_root: &Path, profile_name: &str) -> Result<BTreeSet<String>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    return Ok(index.entries.iter().map(|entry| entry.target.to_ascii_lowercase()).collect());
+}
+
 fn indexed_mods(game_root: &Path, profile_name: &str) -> Result<Vec<IndexedMod>, AppError>
 {
     let path = state_directory(game_root)
