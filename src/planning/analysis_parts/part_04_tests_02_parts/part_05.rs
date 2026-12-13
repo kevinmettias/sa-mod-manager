@@ -53,11 +53,6 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
-    /// Cases for `a_loader_folder_beside_an_option_is_planned_like_without_one`, declared apart from the logic that reads them.
-    fn a_loader_folder_beside_an_option_is_planned_like_without_one_cases() -> Vec<&'static str>
-    {
-        return vec!["", "Wrapper/"];
-    }
 
     #[test]
     fn a_loader_folder_beside_an_option_is_planned_like_without_one()
@@ -98,6 +93,12 @@
         }
     }
 
+
+    /// Cases for `a_loader_folder_beside_an_option_is_planned_like_without_one`, declared apart from the logic that reads them.
+    fn a_loader_folder_beside_an_option_is_planned_like_without_one_cases() -> Vec<&'static str>
+    {
+        return vec!["", "Wrapper/"];
+    }
     #[test]
     fn a_selected_option_with_its_own_candidate_is_planned_once()
     {

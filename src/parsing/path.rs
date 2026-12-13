@@ -172,11 +172,6 @@ mod tests
 {
     use super::*;
 
-    /// Cases for `a_game_path_naming_a_device_or_ending_in_a_dot_is_refused`, declared apart from the logic that reads them.
-    fn a_game_path_naming_a_device_or_ending_in_a_dot_is_refused_cases() -> Vec<&'static str>
-    {
-        return vec!["AUX", "modloader/aux.ini", "COM1/x.asi", "plugins.", "my mod /x.asi"];
-    }
 
     #[test]
     fn a_game_path_naming_a_device_or_ending_in_a_dot_is_refused()
@@ -195,5 +190,11 @@ mod tests
         {
             assert!(path_from_package_root(safe_path).is_ok(), "{safe_path} is accepted");
         }
+    }
+
+    /// Cases for `a_game_path_naming_a_device_or_ending_in_a_dot_is_refused`, declared apart from the logic that reads them.
+    fn a_game_path_naming_a_device_or_ending_in_a_dot_is_refused_cases() -> Vec<&'static str>
+    {
+        return vec!["AUX", "modloader/aux.ini", "COM1/x.asi", "plugins.", "my mod /x.asi"];
     }
 }

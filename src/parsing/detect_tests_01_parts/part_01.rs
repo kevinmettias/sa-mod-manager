@@ -5,11 +5,6 @@ mod tests
 {
     use super::*;
 
-    /// Cases for `cleo5_script_and_compat_scripts_route_to_cleo`, declared apart from the logic that reads them.
-    fn cleo5_script_and_compat_scripts_route_to_cleo_cases() -> Vec<&'static str>
-    {
-        return vec!["cleo/speedo.cs", "cleo/legacy.cs4", "cleo/older.cs3"];
-    }
 
     #[test]
     fn cleo5_script_and_compat_scripts_route_to_cleo()
@@ -24,6 +19,12 @@ mod tests
         }
     }
 
+
+    /// Cases for `cleo5_script_and_compat_scripts_route_to_cleo`, declared apart from the logic that reads them.
+    fn cleo5_script_and_compat_scripts_route_to_cleo_cases() -> Vec<&'static str>
+    {
+        return vec!["cleo/speedo.cs", "cleo/legacy.cs4", "cleo/older.cs3"];
+    }
     #[test]
     fn a_cleo_config_beside_its_script_joins_the_cleo_root()
     {
@@ -177,11 +178,6 @@ mod tests
         assert!(!saves.contains(&Component::Cleo));
     }
 
-    /// Cases for `cleo_plugin_routes_to_plugin_component_not_script`, declared apart from the logic that reads them.
-    fn cleo_plugin_routes_to_plugin_component_not_script_cases() -> Vec<&'static str>
-    {
-        return vec!["cleo/SA.IniFiles.cleo", "cleo/cleo_plugins/SA.Audio.cleo"];
-    }
 
     #[test]
     fn cleo_plugin_routes_to_plugin_component_not_script()
@@ -201,10 +197,11 @@ mod tests
         }
     }
 
-    /// Cases for `text_key_and_cleo_text_folder_route_to_cleo_text`, declared apart from the logic that reads them.
-    fn text_key_and_cleo_text_folder_route_to_cleo_text_cases() -> Vec<&'static str>
+
+    /// Cases for `cleo_plugin_routes_to_plugin_component_not_script`, declared apart from the logic that reads them.
+    fn cleo_plugin_routes_to_plugin_component_not_script_cases() -> Vec<&'static str>
     {
-        return vec!["cleo/cleo_text/string_list.fxt", "cleo_text/lang.fxt", "loose.fxt",];
+        return vec!["cleo/SA.IniFiles.cleo", "cleo/cleo_plugins/SA.Audio.cleo"];
     }
 
     #[test]
@@ -220,6 +217,12 @@ mod tests
         }
     }
 
+
+    /// Cases for `text_key_and_cleo_text_folder_route_to_cleo_text`, declared apart from the logic that reads them.
+    fn text_key_and_cleo_text_folder_route_to_cleo_text_cases() -> Vec<&'static str>
+    {
+        return vec!["cleo/cleo_text/string_list.fxt", "cleo_text/lang.fxt", "loose.fxt",];
+    }
     #[test]
     fn modloader_tree_is_found_below_wrapper_folders()
     {

@@ -11,11 +11,6 @@ mod tests
     // scope: allow: the counter only makes generated names unique within this process and carries no other state
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-    /// Cases for `plans_mounts_in_load_order_and_applies_root_overrides`, declared apart from the logic that reads them.
-    fn plans_mounts_in_load_order_and_applies_root_overrides_cases() -> Vec<(&'static str, usize, &'static str)>
-    {
-        return vec![ ("first", FIRST_WEIGHT, "data"), ("second", SECOND_WEIGHT, "models"),];
-    }
 
     #[test]
     fn plans_mounts_in_load_order_and_applies_root_overrides()
@@ -96,6 +91,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `plans_mounts_in_load_order_and_applies_root_overrides`, declared apart from the logic that reads them.
+    fn plans_mounts_in_load_order_and_applies_root_overrides_cases() -> Vec<(&'static str, usize, &'static str)>
+    {
+        return vec![ ("first", FIRST_WEIGHT, "data"), ("second", SECOND_WEIGHT, "models"),];
+    }
     #[test]
     fn a_mod_a_run_would_skip_is_not_mounted()
     {
@@ -226,11 +227,6 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `a_vfs_launch_mounts_only_what_a_run_copies`, declared apart from the logic that reads them.
-    fn a_vfs_launch_mounts_only_what_a_run_copies_cases() -> Vec<(&'static str, &'static str)>
-    {
-        return vec![("a.dat", "payload"), ("d3d9.dll", "payload"), ("skip.me", "payload"), ("dinput8.dll", "loader")];
-    }
 
     #[test]
     fn a_vfs_launch_mounts_only_what_a_run_copies()
@@ -311,6 +307,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `a_vfs_launch_mounts_only_what_a_run_copies`, declared apart from the logic that reads them.
+    fn a_vfs_launch_mounts_only_what_a_run_copies_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("a.dat", "payload"), ("d3d9.dll", "payload"), ("skip.me", "payload"), ("dinput8.dll", "loader")];
+    }
     #[test]
     fn a_file_root_is_mounted_where_a_run_places_it()
     {

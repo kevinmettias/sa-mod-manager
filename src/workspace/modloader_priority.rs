@@ -330,11 +330,6 @@ fn ini_value(query: IniQuery<'_>) -> Option<String>
 #[cfg(test)]
 mod tests
 {
-    /// Cases for `writing_the_same_priorities_again_changes_nothing`, declared apart from the logic that reads them.
-    fn writing_the_same_priorities_again_changes_nothing_cases() -> Vec<&'static str>
-    {
-        return vec!["[Profiles.Default.Priority]\nMy Mod=30\n\n\n", "[Profiles.Default.Priority]\r\nMy Mod=30\r\n[Folder.Config]\r\nProfile = Default\r\n",];
-    }
 
     #[test]
     fn writing_the_same_priorities_again_changes_nothing()
@@ -364,6 +359,12 @@ mod tests
         assert!(!written.replace("\r\n", "").contains('\n'), "every line keeps CRLF: {written:?}");
     }
 
+
+    /// Cases for `writing_the_same_priorities_again_changes_nothing`, declared apart from the logic that reads them.
+    fn writing_the_same_priorities_again_changes_nothing_cases() -> Vec<&'static str>
+    {
+        return vec!["[Profiles.Default.Priority]\nMy Mod=30\n\n\n", "[Profiles.Default.Priority]\r\nMy Mod=30\r\n[Folder.Config]\r\nProfile = Default\r\n",];
+    }
     use super::*;
 
     /// Fixture values: the priority file under judgment is what these name.

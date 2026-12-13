@@ -7,11 +7,6 @@ mod non_ascii_case_tests
     const EARLIER: i32 = 100;
     const LATER: i32 = 200;
 
-    /// Cases for `a_preview_reports_an_overwrite_between_names_differing_in_non_ascii_case`, declared apart from the logic that reads them.
-    fn a_preview_reports_an_overwrite_between_names_differing_in_non_ascii_case_cases() -> Vec<(&'static str, &'static str, i32)>
-    {
-        return vec![("a", "\u{c4}pfel.cs", EARLIER), ("b", "\u{e4}pfel.cs", LATER)];
-    }
 
     #[test]
     fn a_preview_reports_an_overwrite_between_names_differing_in_non_ascii_case()
@@ -55,5 +50,11 @@ mod non_ascii_case_tests
 
         assert_eq!(plan.overwrites.len(), 1, "{:?}", plan.overwrites);
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// Cases for `a_preview_reports_an_overwrite_between_names_differing_in_non_ascii_case`, declared apart from the logic that reads them.
+    fn a_preview_reports_an_overwrite_between_names_differing_in_non_ascii_case_cases() -> Vec<(&'static str, &'static str, i32)>
+    {
+        return vec![("a", "\u{c4}pfel.cs", EARLIER), ("b", "\u{e4}pfel.cs", LATER)];
     }
 }

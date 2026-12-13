@@ -2,11 +2,6 @@
 mod usage_coverage_tests
 {
     use crate::prelude::FixtureValue;
-    /// Cases for `an_authorized_deployment_installs_the_plan_it_authorized`, declared apart from the logic that reads them.
-    fn an_authorized_deployment_installs_the_plan_it_authorized_cases() -> Vec<(&'static str, &'static str)>
-    {
-        return vec![("modloader/demo", "demo.txd"), ("Optional HD/modloader/demo", "demo_hd.txd")];
-    }
 
     #[test]
     fn an_authorized_deployment_installs_the_plan_it_authorized()
@@ -73,6 +68,12 @@ mod usage_coverage_tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `an_authorized_deployment_installs_the_plan_it_authorized`, declared apart from the logic that reads them.
+    fn an_authorized_deployment_installs_the_plan_it_authorized_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("modloader/demo", "demo.txd"), ("Optional HD/modloader/demo", "demo_hd.txd")];
+    }
     #[test]
     fn a_permanent_install_installs_the_archive_a_package_carries()
     {

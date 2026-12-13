@@ -44,11 +44,6 @@ fn assert_no_token(directory: &str, token: &str)
     }
 }
 
-/// Cases for `engine_modules_do_not_depend_on_the_ui`, declared apart from the logic that reads them.
-fn engine_modules_do_not_depend_on_the_ui_cases() -> Vec<&'static str>
-{
-    return vec!["src/workspace", "src/planning", "src/parsing", "src/model"];
-}
 
 #[test]
 fn engine_modules_do_not_depend_on_the_ui()
@@ -63,12 +58,13 @@ fn engine_modules_do_not_depend_on_the_ui()
     }
 }
 
-/// Cases for `engine_modules_do_not_depend_on_the_cli`, declared apart from the logic that reads them.
-fn engine_modules_do_not_depend_on_the_cli_cases() -> Vec<&'static str>
+
+
+/// Cases for `engine_modules_do_not_depend_on_the_ui`, declared apart from the logic that reads them.
+fn engine_modules_do_not_depend_on_the_ui_cases() -> Vec<&'static str>
 {
     return vec!["src/workspace", "src/planning", "src/parsing", "src/model"];
 }
-
 #[test]
 fn engine_modules_do_not_depend_on_the_cli()
 {
@@ -78,10 +74,11 @@ fn engine_modules_do_not_depend_on_the_cli()
     }
 }
 
-/// Cases for `project_local_crates_do_not_depend_on_the_application`, declared apart from the logic that reads them.
-fn project_local_crates_do_not_depend_on_the_application_cases() -> Vec<&'static str>
+
+/// Cases for `engine_modules_do_not_depend_on_the_cli`, declared apart from the logic that reads them.
+fn engine_modules_do_not_depend_on_the_cli_cases() -> Vec<&'static str>
 {
-    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log",];
+    return vec!["src/workspace", "src/planning", "src/parsing", "src/model"];
 }
 
 #[test]
@@ -114,6 +111,12 @@ fn project_local_crates_do_not_depend_on_the_application()
     );
 }
 
+
+/// Cases for `project_local_crates_do_not_depend_on_the_application`, declared apart from the logic that reads them.
+fn project_local_crates_do_not_depend_on_the_application_cases() -> Vec<&'static str>
+{
+    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log",];
+}
 #[test]
 fn no_two_tests_share_a_fixture_folder_name()
 {

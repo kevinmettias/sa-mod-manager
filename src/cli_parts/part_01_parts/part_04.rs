@@ -1,4 +1,12 @@
 
+/// How a command presents its result: a JSON document, or the human default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReportFormat
+{
+    Json,
+    Human,
+}
+
 /// One line of the `profile-patches` listing: key operations show their key,
 /// value and section; text operations show their match and replacement.
 fn print_patch_operation(operation: &serde_json::Value)
@@ -351,14 +359,22 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             offline_launch_args,
         },
     )?;
-    print_prepare_run_report(&report, json)?;
+    let format = if json
+    {
+        ReportFormat::Json
+    }
+    else
+    {
+        ReportFormat::Human
+    };
+    print_prepare_run_report(&report, format)?;
     return Ok(());
 }
 
 /// Print the prepare-run report when the caller asked for JSON.
-fn print_prepare_run_report(report: &PrepareRunReport, json: bool) -> Result<(), AppError>
+fn print_prepare_run_report(report: &PrepareRunReport, format: ReportFormat) -> Result<(), AppError>
 {
-    if !json
+    if format == ReportFormat::Human
     {
         return Ok(());
     }

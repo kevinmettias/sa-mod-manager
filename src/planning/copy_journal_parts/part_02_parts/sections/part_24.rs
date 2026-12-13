@@ -1,8 +1,3 @@
-    /// Cases for `a_winner_pattern_written_from_the_game_folder_still_matches`, declared apart from the logic that reads them.
-    fn a_winner_pattern_written_from_the_game_folder_still_matches_cases() -> Vec<&'static str>
-    {
-        return vec!["./data/handling.cfg", "/data/handling.cfg", ".\\data\\handling.cfg", "data/handling.cfg"];
-    }
 
     #[test]
     fn a_winner_pattern_written_from_the_game_folder_still_matches()
@@ -19,4 +14,11 @@
             assert!(!is_winner_pattern_match(pattern, "data/other.cfg"), "{pattern}");
         }
         assert!(is_winner_pattern_match("./*.cfg", "handling.cfg"));
+    }
+
+
+    /// Cases for `a_winner_pattern_written_from_the_game_folder_still_matches`, declared apart from the logic that reads them.
+    fn a_winner_pattern_written_from_the_game_folder_still_matches_cases() -> Vec<&'static str>
+    {
+        return vec!["./data/handling.cfg", "/data/handling.cfg", ".\\data\\handling.cfg", "data/handling.cfg"];
     }

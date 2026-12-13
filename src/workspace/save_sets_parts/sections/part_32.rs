@@ -1,9 +1,4 @@
 
-    /// Cases for `profiles_share_a_set_and_can_bind_another`, declared apart from the logic that reads them.
-    fn profiles_share_a_set_and_can_bind_another_cases() -> Vec<&'static str>
-    {
-        return vec!["p1", "p2"];
-    }
 
     #[test]
     fn profiles_share_a_set_and_can_bind_another()
@@ -40,4 +35,11 @@
         assert_eq!(profile_save_set(&p1).as_deref(), Some("alt"));
         assert_eq!(profile_save_set(&p2).as_deref(), Some("main"));
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+
+    /// Cases for `profiles_share_a_set_and_can_bind_another`, declared apart from the logic that reads them.
+    fn profiles_share_a_set_and_can_bind_another_cases() -> Vec<&'static str>
+    {
+        return vec!["p1", "p2"];
     }

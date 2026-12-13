@@ -129,11 +129,6 @@
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
 
-    /// Cases for `a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder`, declared apart from the logic that reads them.
-    fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder_cases() -> Vec<&'static str>
-    {
-        return vec!["models", "anim", "data"];
-    }
 
     #[test]
     fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder()
@@ -218,6 +213,12 @@
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
 
+
+    /// Cases for `a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder`, declared apart from the logic that reads them.
+    fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder_cases() -> Vec<&'static str>
+    {
+        return vec!["models", "anim", "data"];
+    }
     #[test]
     fn a_multi_folder_line_with_a_missing_folder_stays_for_review()
     {

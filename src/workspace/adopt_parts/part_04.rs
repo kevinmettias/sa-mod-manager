@@ -146,11 +146,6 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove the test fixture");
     }
 
-    /// Cases for `apply_creates_a_profile_without_copying_files`, declared apart from the logic that reads them.
-    fn apply_creates_a_profile_without_copying_files_cases() -> Vec<&'static str>
-    {
-        return vec!["KnownMod", "UnknownMod"];
-    }
 
     #[test]
     fn apply_creates_a_profile_without_copying_files()
@@ -234,12 +229,13 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
-    /// Cases for `a_folder_name_never_claims_another_mods_identity`, declared apart from the logic that reads them.
-    fn a_folder_name_never_claims_another_mods_identity_cases() -> Vec<&'static str>
-    {
-        return vec!["SkyGfx", "SkyGfx_Extra", "Car"];
-    }
 
+
+    /// Cases for `apply_creates_a_profile_without_copying_files`, declared apart from the logic that reads them.
+    fn apply_creates_a_profile_without_copying_files_cases() -> Vec<&'static str>
+    {
+        return vec!["KnownMod", "UnknownMod"];
+    }
     #[test]
     fn a_folder_name_never_claims_another_mods_identity()
     {
@@ -298,10 +294,11 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
-    /// Cases for `a_mod_owning_two_live_folders_is_adopted_once`, declared apart from the logic that reads them.
-    fn a_mod_owning_two_live_folders_is_adopted_once_cases() -> Vec<&'static str>
+
+    /// Cases for `a_folder_name_never_claims_another_mods_identity`, declared apart from the logic that reads them.
+    fn a_folder_name_never_claims_another_mods_identity_cases() -> Vec<&'static str>
     {
-        return vec!["PackCars", "PackSkins"];
+        return vec!["SkyGfx", "SkyGfx_Extra", "Car"];
     }
 
     #[test]
@@ -340,6 +337,12 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
+
+    /// Cases for `a_mod_owning_two_live_folders_is_adopted_once`, declared apart from the logic that reads them.
+    fn a_mod_owning_two_live_folders_is_adopted_once_cases() -> Vec<&'static str>
+    {
+        return vec!["PackCars", "PackSkins"];
+    }
     #[test]
     fn a_matched_saints_row_mod_is_pointed_at_its_live_mods_folder()
     {
@@ -378,11 +381,6 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
-    /// Cases for `an_adopted_saints_row_the_third_folder_stays_where_it_lies`, declared apart from the logic that reads them.
-    fn an_adopted_saints_row_the_third_folder_stays_where_it_lies_cases() -> Vec<(&'static str, &'static str)>
-    {
-        return vec![("sr3", "SaintsRowTheThird.exe"), ("sr3r", "SRTTR.exe")];
-    }
 
     #[test]
     fn an_adopted_saints_row_the_third_folder_stays_where_it_lies()
@@ -410,6 +408,12 @@ mod tests
         }
     }
 
+
+    /// Cases for `an_adopted_saints_row_the_third_folder_stays_where_it_lies`, declared apart from the logic that reads them.
+    fn an_adopted_saints_row_the_third_folder_stays_where_it_lies_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("sr3", "SaintsRowTheThird.exe"), ("sr3r", "SRTTR.exe")];
+    }
     #[test]
     fn a_matched_live_folder_becomes_a_profile_identity_root()
     {

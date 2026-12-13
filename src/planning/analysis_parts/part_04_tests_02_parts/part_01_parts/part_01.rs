@@ -180,11 +180,6 @@ const SAMPLE_THREE_02: usize = 3;
             .fixture("the test fixture is created before this assertion reads it");
     }
 
-    /// Cases for `xlive_and_dxgi_proxies_are_bootstrap_steps`, declared apart from the logic that reads them.
-    fn xlive_and_dxgi_proxies_are_bootstrap_steps_cases() -> Vec<(&'static str, &'static str)>
-    {
-        return vec![("GTAIV.exe", "xlive.dll"), ("GTA5.exe", "dxgi.dll")];
-    }
 
     #[test]
     fn xlive_and_dxgi_proxies_are_bootstrap_steps()
@@ -220,6 +215,12 @@ const SAMPLE_THREE_02: usize = 3;
         }
     }
 
+
+    /// Cases for `xlive_and_dxgi_proxies_are_bootstrap_steps`, declared apart from the logic that reads them.
+    fn xlive_and_dxgi_proxies_are_bootstrap_steps_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("GTAIV.exe", "xlive.dll"), ("GTA5.exe", "dxgi.dll")];
+    }
     #[test]
     fn folders_shipping_the_same_file_names_are_alternatives()
     {

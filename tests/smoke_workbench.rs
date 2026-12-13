@@ -607,11 +607,6 @@ fn readme_order_instructions_are_recorded_at_import()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
-/// Cases for `readme_order_edges_apply_in_both_directions`, declared apart from the logic that reads them.
-fn readme_order_edges_apply_in_both_directions_cases() -> Vec<(&'static str, &'static str)>
-{
-    return vec![("before", "before"), ("after", "after")];
-}
 
 #[test]
 fn readme_order_edges_apply_in_both_directions()
@@ -681,6 +676,12 @@ fn readme_order_edges_apply_in_both_directions()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+
+/// Cases for `readme_order_edges_apply_in_both_directions`, declared apart from the logic that reads them.
+fn readme_order_edges_apply_in_both_directions_cases() -> Vec<(&'static str, &'static str)>
+{
+    return vec![("before", "before"), ("after", "after")];
+}
 // Real-world shape: `INTER 'QuantV' 2023 ReShade Presets` (D:/GTA 5/Graphics)
 // ships Presets/QuantV_basic.ini and QuantV_cinematic.ini differing mainly in
 // the top-level Techniques line and per-effect [*.fx] settings.

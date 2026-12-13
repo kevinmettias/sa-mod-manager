@@ -1,8 +1,3 @@
-    /// Cases for `deleting_or_renaming_a_profile_retires_its_environment`, declared apart from the logic that reads them.
-    fn deleting_or_renaming_a_profile_retires_its_environment_cases() -> Vec<&'static str>
-    {
-        return vec!["racing", "touring"];
-    }
 
     #[test]
     fn deleting_or_renaming_a_profile_retires_its_environment()
@@ -38,4 +33,11 @@
         let trash = state_directory(&game_root).join("trash");
         assert!(trash.is_dir(), "both stay recoverable in the trash");
         remove_test_profile(&game_root);
+    }
+
+
+    /// Cases for `deleting_or_renaming_a_profile_retires_its_environment`, declared apart from the logic that reads them.
+    fn deleting_or_renaming_a_profile_retires_its_environment_cases() -> Vec<&'static str>
+    {
+        return vec!["racing", "touring"];
     }

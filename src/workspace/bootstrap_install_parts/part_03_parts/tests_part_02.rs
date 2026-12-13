@@ -1,9 +1,11 @@
     #[cfg(windows)]
+    const FILE_SHARE_READ: u32 = 0x1;
+
+    #[cfg(windows)]
     #[test]
     fn a_failed_install_restores_earlier_files_and_leaves_no_manifest()
     {
         use std::os::windows::fs::OpenOptionsExt;
-        const FILE_SHARE_READ: u32 = 0x1;
         let BootstrapFixture { root, source } = test_fixture("failure");
         fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
         fs::write(source.join("b.asi"), b"new-b").fixture("write fixture");

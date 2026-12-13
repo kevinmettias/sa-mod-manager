@@ -1,9 +1,4 @@
 
-    /// Cases for `a_selected_overlay_applies_after_the_pack_it_overlays`, declared apart from the logic that reads them.
-    fn a_selected_overlay_applies_after_the_pack_it_overlays_cases() -> Vec<&'static str>
-    {
-        return vec!["a.txd", "b.txd", "c.txd"];
-    }
 
     #[test]
     fn a_selected_overlay_applies_after_the_pack_it_overlays()
@@ -72,4 +67,11 @@
         );
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
+    }
+
+
+    /// Cases for `a_selected_overlay_applies_after_the_pack_it_overlays`, declared apart from the logic that reads them.
+    fn a_selected_overlay_applies_after_the_pack_it_overlays_cases() -> Vec<&'static str>
+    {
+        return vec!["a.txd", "b.txd", "c.txd"];
     }

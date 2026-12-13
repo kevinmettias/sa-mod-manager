@@ -248,11 +248,6 @@ fn data_mod(root: &std::path::Path, id: &str, files: &[&str], load_order: i32) -
     };
 }
 
-/// Cases for `an_enabled_mod_that_is_only_manual_steps_warns_that_it_installs_nothing`, declared apart from the logic that reads them.
-fn an_enabled_mod_that_is_only_manual_steps_warns_that_it_installs_nothing_cases() -> Vec<(&'static str, &'static str, i32)>
-{
-    return vec![ ("approved_mod", "approved", FIRST_LOAD_ORDER), ("auto_mod", "auto", SECOND_LOAD_ORDER),];
-}
 
 #[test]
 fn an_enabled_mod_that_is_only_manual_steps_warns_that_it_installs_nothing()
@@ -314,4 +309,11 @@ fn an_enabled_mod_that_is_only_manual_steps_warns_that_it_installs_nothing()
     let auto = warning_for("auto_mod").fixture("an unapproved mod is called out too");
     assert!(!auto.contains("approval"), "{auto}");
     fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+
+/// Cases for `an_enabled_mod_that_is_only_manual_steps_warns_that_it_installs_nothing`, declared apart from the logic that reads them.
+fn an_enabled_mod_that_is_only_manual_steps_warns_that_it_installs_nothing_cases() -> Vec<(&'static str, &'static str, i32)>
+{
+    return vec![ ("approved_mod", "approved", FIRST_LOAD_ORDER), ("auto_mod", "auto", SECOND_LOAD_ORDER),];
 }

@@ -81,11 +81,6 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
-    /// Cases for `a_staging_id_naming_a_folder_above_staging_is_refused`, declared apart from the logic that reads them.
-    fn a_staging_id_naming_a_folder_above_staging_is_refused_cases() -> Vec<&'static str>
-    {
-        return vec!["..", "../..", "a/../..", "a/b", ""];
-    }
 
     #[test]
     fn a_staging_id_naming_a_folder_above_staging_is_refused()
@@ -115,6 +110,12 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `a_staging_id_naming_a_folder_above_staging_is_refused`, declared apart from the logic that reads them.
+    fn a_staging_id_naming_a_folder_above_staging_is_refused_cases() -> Vec<&'static str>
+    {
+        return vec!["..", "../..", "a/../..", "a/b", ""];
+    }
     #[test]
     fn entries_that_reach_the_same_file_by_another_spelling_are_refused()
     {
@@ -265,11 +266,6 @@
         assert!(!is_symlink_mode(None)); // no unix mode recorded
     }
 
-    /// Cases for `seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths`, declared apart from the logic that reads them.
-    fn seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths_cases() -> Vec<&'static str>
-    {
-        return vec!["modloader/Test/file.txt", "CLEO/script.cs", "readme.txt", "a/b/c.dat",];
-    }
 
     #[test]
     fn seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths()
@@ -296,6 +292,12 @@
         }
     }
 
+
+    /// Cases for `seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths`, declared apart from the logic that reads them.
+    fn seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths_cases() -> Vec<&'static str>
+    {
+        return vec!["modloader/Test/file.txt", "CLEO/script.cs", "readme.txt", "a/b/c.dat",];
+    }
     #[test]
     fn nested_archives_are_recursively_extracted_and_removed()
     {

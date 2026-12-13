@@ -81,11 +81,6 @@ Drag & drop contents of the Weapon Specs folder into the folder
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
-    /// Cases for `an_opened_archive_is_the_destination_of_the_next_drag_line`, declared apart from the logic that reads them.
-    fn an_opened_archive_is_the_destination_of_the_next_drag_line_cases() -> Vec<&'static str>
-    {
-        return vec!["WEAPONS", "EXPLOSIONS"];
-    }
 
     #[test]
     fn an_opened_archive_is_the_destination_of_the_next_drag_line()
@@ -143,12 +138,13 @@ Drag & drop contents of the Sounds folder into the archive
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
-    /// Cases for `a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy`, declared apart from the logic that reads them.
-    fn a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy_cases() -> Vec<&'static str>
-    {
-        return vec!["melee_player_ground.wad", "move_injured_lower.wad"];
-    }
 
+
+    /// Cases for `an_opened_archive_is_the_destination_of_the_next_drag_line`, declared apart from the logic that reads them.
+    fn an_opened_archive_is_the_destination_of_the_next_drag_line_cases() -> Vec<&'static str>
+    {
+        return vec!["WEAPONS", "EXPLOSIONS"];
+    }
     #[test]
     fn a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy()
     {
@@ -211,4 +207,11 @@ Drag & drop contents of the Sounds folder into the archive
             );
         }
         std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+
+    /// Cases for `a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy`, declared apart from the logic that reads them.
+    fn a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy_cases() -> Vec<&'static str>
+    {
+        return vec!["melee_player_ground.wad", "move_injured_lower.wad"];
     }

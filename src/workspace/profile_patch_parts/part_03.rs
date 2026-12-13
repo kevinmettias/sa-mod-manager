@@ -67,11 +67,6 @@ mod run_base_tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `edits_to_one_file_in_two_unicode_cases_share_one_list`, declared apart from the logic that reads them.
-    fn edits_to_one_file_in_two_unicode_cases_share_one_list_cases() -> Vec<(&'static str, &'static str, &'static str)>
-    {
-        return vec![("данные/x.ini", "max=100", "max=200"), ("ДАННЫЕ/x.ini", "max=200", "max=300")];
-    }
 
     #[test]
     fn edits_to_one_file_in_two_unicode_cases_share_one_list()
@@ -111,5 +106,11 @@ mod run_base_tests
 
         assert_eq!(listed.keys().collect::<Vec<_>>(), vec!["данные/x.ini"], "one target for one file");
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// Cases for `edits_to_one_file_in_two_unicode_cases_share_one_list`, declared apart from the logic that reads them.
+    fn edits_to_one_file_in_two_unicode_cases_share_one_list_cases() -> Vec<(&'static str, &'static str, &'static str)>
+    {
+        return vec![("данные/x.ini", "max=100", "max=200"), ("ДАННЫЕ/x.ini", "max=200", "max=300")];
     }
 }

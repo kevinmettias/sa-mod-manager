@@ -413,11 +413,6 @@ mod tests
         assert_eq!(select_instance(&instances, "gta-sa-b").fixture("by id").id, "gta-sa-b");
     }
 
-    /// Cases for `removing_an_instance_clears_last_used`, declared apart from the logic that reads them.
-    fn removing_an_instance_clears_last_used_cases() -> Vec<&'static str>
-    {
-        return vec!["a", "b"];
-    }
 
     #[test]
     fn removing_an_instance_clears_last_used()
@@ -441,6 +436,12 @@ mod tests
         assert_eq!(file.last_used.as_deref(), Some("a"));
     }
 
+
+    /// Cases for `removing_an_instance_clears_last_used`, declared apart from the logic that reads them.
+    fn removing_an_instance_clears_last_used_cases() -> Vec<&'static str>
+    {
+        return vec!["a", "b"];
+    }
     #[test]
     fn registry_round_trips()
     {

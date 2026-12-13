@@ -235,11 +235,6 @@ mod tests
 {
     use super::*;
 
-    /// Cases for `browses_imported_packages_and_filters_by_source`, declared apart from the logic that reads them.
-    fn browses_imported_packages_and_filters_by_source_cases() -> Vec<(&'static str, &'static str, &'static str, &'static str, &'static str)>
-    {
-        return vec![ ("alpha", "Alpha Pack", "1.2.0", "github", "https://github.com/example/alpha",), ("beta", "Beta Tweak", "3", "page", "https://example.invalid/beta",),];
-    }
 
     #[test]
     fn browses_imported_packages_and_filters_by_source()
@@ -298,5 +293,11 @@ mod tests
         assert_eq!(beta.entries[0].id, "beta");
         assert_eq!(browse_packages(&root, Some("nothing")).fixture("query").matched, 0);
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// Cases for `browses_imported_packages_and_filters_by_source`, declared apart from the logic that reads them.
+    fn browses_imported_packages_and_filters_by_source_cases() -> Vec<(&'static str, &'static str, &'static str, &'static str, &'static str)>
+    {
+        return vec![ ("alpha", "Alpha Pack", "1.2.0", "github", "https://github.com/example/alpha",), ("beta", "Beta Tweak", "3", "page", "https://example.invalid/beta",),];
     }
 }

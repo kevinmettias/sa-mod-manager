@@ -102,11 +102,6 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id`, declared apart from the logic that reads them.
-    fn a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id_cases() -> Vec<&'static str>
-    {
-        return vec!["probe", "other"];
-    }
 
     #[test]
     fn a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id()
@@ -172,8 +167,9 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `a_removed_mods_update_result_does_not_pass_to_the_next_mod_with_its_id`, declared apart from the logic that reads them.
-    fn a_removed_mods_update_result_does_not_pass_to_the_next_mod_with_its_id_cases() -> Vec<&'static str>
+
+    /// Cases for `a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id`, declared apart from the logic that reads them.
+    fn a_removed_mods_title_and_notes_do_not_pass_to_the_next_mod_with_its_id_cases() -> Vec<&'static str>
     {
         return vec!["probe", "other"];
     }
@@ -230,4 +226,11 @@
         assert!(!cached.contains_key("probe"), "the removed mod's update result is gone");
         assert!(cached.contains_key("other"), "other mods keep theirs");
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+
+    /// Cases for `a_removed_mods_update_result_does_not_pass_to_the_next_mod_with_its_id`, declared apart from the logic that reads them.
+    fn a_removed_mods_update_result_does_not_pass_to_the_next_mod_with_its_id_cases() -> Vec<&'static str>
+    {
+        return vec!["probe", "other"];
     }

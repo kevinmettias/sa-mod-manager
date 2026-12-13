@@ -2,36 +2,6 @@
 const DEFAULT_COMMAND_LIMIT: usize = 100;
 const TARGET_LIST_LIMIT: usize = 10;
 
-/// Apply the SA-specific safe fixes while the run lock is held.
-fn apply_sa_safe_fixes(game_root: &Path, run_lock: &RunLock) -> Result<(), AppError>
-{
-    let prune = prune_stale_managed_profiles(game_root)?;
-    if let Some(content) = prune.rendered
-    {
-        let ini = game_root.join("modloader").join("modloader.ini");
-        let journal = rewrite_game_file_journaled(
-            run_lock,
-            GameFileRewrite {
-                game_root,
-                path: &ini,
-                content: &content,
-                description: "modloader-prune",
-            },
-        )?;
-        println!("fixed: pruned stale ModLoader profiles (journal {})", journal.display());
-    }
-    let profile = read_active_profile(game_root);
-    let fixed = apply_compat_fixes(game_root, &profile)?;
-    if fixed.is_empty() && prune.removed_profiles.is_empty()
-    {
-        println!("no safe doctor fixes were needed");
-    }
-    for line in fixed
-    {
-        println!("fixed: {line}");
-    }
-    return Ok(());
-}
 
 fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -92,6 +62,37 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
     std::process::exit(report.exit_code(strict));
 }
 
+
+/// Apply the SA-specific safe fixes while the run lock is held.
+fn apply_sa_safe_fixes(game_root: &Path, run_lock: &RunLock) -> Result<(), AppError>
+{
+    let prune = prune_stale_managed_profiles(game_root)?;
+    if let Some(content) = prune.rendered
+    {
+        let ini = game_root.join("modloader").join("modloader.ini");
+        let journal = rewrite_game_file_journaled(
+            run_lock,
+            GameFileRewrite {
+                game_root,
+                path: &ini,
+                content: &content,
+                description: "modloader-prune",
+            },
+        )?;
+        println!("fixed: pruned stale ModLoader profiles (journal {})", journal.display());
+    }
+    let profile = read_active_profile(game_root);
+    let fixed = apply_compat_fixes(game_root, &profile)?;
+    if fixed.is_empty() && prune.removed_profiles.is_empty()
+    {
+        println!("no safe doctor fixes were needed");
+    }
+    for line in fixed
+    {
+        println!("fixed: {line}");
+    }
+    return Ok(());
+}
 fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;

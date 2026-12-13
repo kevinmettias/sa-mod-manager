@@ -1,8 +1,3 @@
-    /// Cases for `a_run_that_was_never_rolled_back_keeps_its_journal_and_backups`, declared apart from the logic that reads them.
-    fn a_run_that_was_never_rolled_back_keeps_its_journal_and_backups_cases() -> Vec<&'static str>
-    {
-        return vec!["run-a", "run-b", "Run-C"];
-    }
 
     #[test]
     fn a_run_that_was_never_rolled_back_keeps_its_journal_and_backups()
@@ -64,10 +59,11 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `the_backups_of_a_transaction_awaiting_recovery_are_kept`, declared apart from the logic that reads them.
-    fn the_backups_of_a_transaction_awaiting_recovery_are_kept_cases() -> Vec<(&'static str, &'static str)>
+
+    /// Cases for `a_run_that_was_never_rolled_back_keeps_its_journal_and_backups`, declared apart from the logic that reads them.
+    fn a_run_that_was_never_rolled_back_keeps_its_journal_and_backups_cases() -> Vec<&'static str>
     {
-        return vec![ ("pending-runs/active.pending", "journal=/g/.sa-mod-manager/journals/active.journal\n"), ("install.lock", "version=1\ntxid=active\n"),];
+        return vec!["run-a", "run-b", "Run-C"];
     }
 
     #[test]
@@ -126,12 +122,13 @@
         }
     }
 
-    /// Cases for `a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back`, declared apart from the logic that reads them.
-    fn a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back_cases() -> Vec<&'static str>
-    {
-        return vec!["run-fast-1", "gravity-2"];
-    }
 
+
+    /// Cases for `the_backups_of_a_transaction_awaiting_recovery_are_kept`, declared apart from the logic that reads them.
+    fn the_backups_of_a_transaction_awaiting_recovery_are_kept_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![ ("pending-runs/active.pending", "journal=/g/.sa-mod-manager/journals/active.journal\n"), ("install.lock", "version=1\ntxid=active\n"),];
+    }
     #[test]
     fn a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back()
     {
@@ -201,6 +198,12 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back`, declared apart from the logic that reads them.
+    fn a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back_cases() -> Vec<&'static str>
+    {
+        return vec!["run-fast-1", "gravity-2"];
+    }
         /// Make a file or folder look two days old.
     fn backdate_file_time(path: &Path)
     {

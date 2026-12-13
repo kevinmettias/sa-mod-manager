@@ -214,11 +214,6 @@ mod tests
         );
     }
 
-    /// Cases for `readme_names_are_text_documents_only`, declared apart from the logic that reads them.
-    fn readme_names_are_text_documents_only_cases() -> Vec<&'static str>
-    {
-        return vec!["readme.txt", "Installation Read Me.rtf", "Read Me.txt", "install_notes.md", "README", "changelog.nfo", "readme.html", "Incompatible Mods.txt", "Incompatibilities.txt", "ENB Files (READ or nothing will work!).txt",];
-    }
 
     #[test]
     fn readme_names_are_text_documents_only()
@@ -241,12 +236,13 @@ mod tests
         }
     }
 
-    /// Cases for `legal_documents_are_not_readmes`, declared apart from the logic that reads them.
-    fn legal_documents_are_not_readmes_cases() -> Vec<&'static str>
-    {
-        return vec!["license.txt", "LICENCE.rtf", "COPYING.txt", "GPLv3.txt", "lgpl-2.1.md", "EULA.txt", "Copyright Notice.txt",];
-    }
 
+
+    /// Cases for `readme_names_are_text_documents_only`, declared apart from the logic that reads them.
+    fn readme_names_are_text_documents_only_cases() -> Vec<&'static str>
+    {
+        return vec!["readme.txt", "Installation Read Me.rtf", "Read Me.txt", "install_notes.md", "README", "changelog.nfo", "readme.html", "Incompatible Mods.txt", "Incompatibilities.txt", "ENB Files (READ or nothing will work!).txt",];
+    }
     #[test]
     fn legal_documents_are_not_readmes()
     {
@@ -261,6 +257,12 @@ mod tests
         }
     }
 
+
+    /// Cases for `legal_documents_are_not_readmes`, declared apart from the logic that reads them.
+    fn legal_documents_are_not_readmes_cases() -> Vec<&'static str>
+    {
+        return vec!["license.txt", "LICENCE.rtf", "COPYING.txt", "GPLv3.txt", "lgpl-2.1.md", "EULA.txt", "Copyright Notice.txt",];
+    }
     #[test]
     fn uninstall_paths_are_recognized_by_whole_tokens()
     {

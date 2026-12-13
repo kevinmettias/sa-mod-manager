@@ -42,11 +42,6 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `retention_keeps_the_later_of_two_snapshots_from_one_second`, declared apart from the logic that reads them.
-    fn retention_keeps_the_later_of_two_snapshots_from_one_second_cases() -> Vec<&'static str>
-    {
-        return vec!["9", "10"];
-    }
 
     #[test]
     fn retention_keeps_the_later_of_two_snapshots_from_one_second()
@@ -86,4 +81,11 @@
         assert!(backups.join("save-p-1700000000-42-10").is_dir(), "the later snapshot is kept");
         assert!(!backups.join("save-p-1700000000-42-9").exists(), "the earlier one is removed");
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+
+    /// Cases for `retention_keeps_the_later_of_two_snapshots_from_one_second`, declared apart from the logic that reads them.
+    fn retention_keeps_the_later_of_two_snapshots_from_one_second_cases() -> Vec<&'static str>
+    {
+        return vec!["9", "10"];
     }

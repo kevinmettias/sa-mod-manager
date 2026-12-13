@@ -262,11 +262,6 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
     }
 
-    /// Cases for `an_unwritten_lock_record_does_not_refuse_every_later_install`, declared apart from the logic that reads them.
-    fn an_unwritten_lock_record_does_not_refuse_every_later_install_cases() -> Vec<&'static str>
-    {
-        return vec!["", "version=1\n", "version=1\ntxid=tx-torn\n"];
-    }
 
     #[test]
     fn an_unwritten_lock_record_does_not_refuse_every_later_install()
@@ -300,6 +295,12 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
     }
 
+
+    /// Cases for `an_unwritten_lock_record_does_not_refuse_every_later_install`, declared apart from the logic that reads them.
+    fn an_unwritten_lock_record_does_not_refuse_every_later_install_cases() -> Vec<&'static str>
+    {
+        return vec!["", "version=1\n", "version=1\ntxid=tx-torn\n"];
+    }
     fn journal_path(game_root: &Path, txid: &str) -> PathBuf
     {
         return state_directory(game_root)

@@ -119,11 +119,6 @@ mod tests
         assert_eq!(main.size, Some(SAMPLE_MAIN_SIZE_KB * BYTES_PER_KIB));
     }
 
-    /// Cases for `provider_descriptors_cover_every_kind`, declared apart from the logic that reads them.
-    fn provider_descriptors_cover_every_kind_cases() -> Vec<&'static str>
-    {
-        return vec!["manual", "github", "nexus", "page"];
-    }
 
     #[test]
     fn provider_descriptors_cover_every_kind()
@@ -140,6 +135,12 @@ mod tests
         assert!(provider_descriptor("page").fixture("page").conditional_get);
     }
 
+
+    /// Cases for `provider_descriptors_cover_every_kind`, declared apart from the logic that reads them.
+    fn provider_descriptors_cover_every_kind_cases() -> Vec<&'static str>
+    {
+        return vec!["manual", "github", "nexus", "page"];
+    }
     #[test]
     fn throttle_backoff_prefers_headers_and_caps()
     {

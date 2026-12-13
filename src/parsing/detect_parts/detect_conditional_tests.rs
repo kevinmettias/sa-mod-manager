@@ -2,11 +2,6 @@ use crate::prelude::{CommandOptions, analyze_package, build_install_plan, unix_n
 use std::collections::BTreeSet;
 use std::fs;
 
-/// Cases for `a_conditional_file_is_a_selectable_option`, declared apart from the logic that reads them.
-fn a_conditional_file_is_a_selectable_option_cases() -> Vec<&'static str>
-{
-    return vec!["ScriptHookV.dll", "dinput8.dll", "NativeTrainer.asi"];
-}
 
 /// "If you need a trainer then copy NativeTrainer.asi as well" offers a
 /// component: it is an option, not an obligation, and selecting it installs it.
@@ -68,4 +63,11 @@ fn a_conditional_file_is_a_selectable_option()
     assert!(trainer.optional, "a conditional root stays optional");
     assert_eq!(trainer.target_root, game);
     fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+
+/// Cases for `a_conditional_file_is_a_selectable_option`, declared apart from the logic that reads them.
+fn a_conditional_file_is_a_selectable_option_cases() -> Vec<&'static str>
+{
+    return vec!["ScriptHookV.dll", "dinput8.dll", "NativeTrainer.asi"];
 }

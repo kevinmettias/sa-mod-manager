@@ -75,11 +75,6 @@ mod tests
 {
     use super::*;
 
-    /// Cases for `json_escape_produces_a_string_json_reads_back`, declared apart from the logic that reads them.
-    fn json_escape_produces_a_string_json_reads_back_cases() -> Vec<&'static str>
-    {
-        return vec!["copy the CLEO folder.\u{1a}", "nul\u{0}here", "bell\u{7}", "tab\tquote\"slash\\"];
-    }
 
     #[test]
     fn json_escape_produces_a_string_json_reads_back()
@@ -95,5 +90,11 @@ mod tests
                 .unwrap_or_else(|err| panic!("{text:?} escaped to invalid JSON: {err}"));
             assert_eq!(parsed, text);
         }
+    }
+
+    /// Cases for `json_escape_produces_a_string_json_reads_back`, declared apart from the logic that reads them.
+    fn json_escape_produces_a_string_json_reads_back_cases() -> Vec<&'static str>
+    {
+        return vec!["copy the CLEO folder.\u{1a}", "nul\u{0}here", "bell\u{7}", "tab\tquote\"slash\\"];
     }
 }

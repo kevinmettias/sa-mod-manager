@@ -25,11 +25,6 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
-    /// Cases for `after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state`, declared apart from the logic that reads them.
-    fn after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state_cases() -> Vec<&'static str>
-    {
-        return vec!["classic", "zz"];
-    }
 
     #[test]
     fn after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state()
@@ -79,6 +74,12 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
+
+    /// Cases for `after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state`, declared apart from the logic that reads them.
+    fn after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state_cases() -> Vec<&'static str>
+    {
+        return vec!["classic", "zz"];
+    }
     #[cfg(windows)]
     #[test]
     fn a_pending_run_whose_process_id_was_reused_can_be_cleaned_up()
@@ -268,11 +269,6 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
-    /// Cases for `stacked_finished_runs_are_cleaned_up_newest_first`, declared apart from the logic that reads them.
-    fn stacked_finished_runs_are_cleaned_up_newest_first_cases() -> Vec<bool>
-    {
-        return vec![false, true];
-    }
 
     #[test]
     fn stacked_finished_runs_are_cleaned_up_newest_first()
@@ -303,6 +299,12 @@
         }
     }
 
+
+    /// Cases for `stacked_finished_runs_are_cleaned_up_newest_first`, declared apart from the logic that reads them.
+    fn stacked_finished_runs_are_cleaned_up_newest_first_cases() -> Vec<bool>
+    {
+        return vec![false, true];
+    }
     /// Two finished runs stacked in the game folder: the later one replaced the
     /// earlier one's script, and both wait in the pending-run list.
     struct StackedRuns

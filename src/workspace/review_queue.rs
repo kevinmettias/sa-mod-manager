@@ -110,11 +110,6 @@ mod tests
     use std::collections::BTreeMap;
     use std::env;
 
-    /// Cases for `the_queue_names_review_work_roots_and_the_approval_command`, declared apart from the logic that reads them.
-    fn the_queue_names_review_work_roots_and_the_approval_command_cases() -> Vec<&'static str>
-    {
-        return vec!["a", "b"];
-    }
 
     #[test]
     fn the_queue_names_review_work_roots_and_the_approval_command()
@@ -182,6 +177,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `the_queue_names_review_work_roots_and_the_approval_command`, declared apart from the logic that reads them.
+    fn the_queue_names_review_work_roots_and_the_approval_command_cases() -> Vec<&'static str>
+    {
+        return vec!["a", "b"];
+    }
     #[test]
     fn a_fully_shadowed_package_names_the_winner_that_hides_it()
     {

@@ -27,11 +27,6 @@ const MODLOADER_PROFILE_HEADER_PARTS: usize = 3;
         assert!(modloader_conflicts(&[&solo], &priorities).is_empty());
     }
 
-    /// Cases for `mergeable_game_resource_files_are_recognized`, declared apart from the logic that reads them.
-    fn mergeable_game_resource_files_are_recognized_cases() -> Vec<&'static str>
-    {
-        return vec!["modloader/x/data/handling.cfg", "modloader/x/vehicles.ide", "carcols.dat", "weapon.dat",];
-    }
 
     #[test]
     fn mergeable_game_resource_files_are_recognized()
@@ -52,6 +47,12 @@ const MODLOADER_PROFILE_HEADER_PARTS: usize = 3;
         }
     }
 
+
+    /// Cases for `mergeable_game_resource_files_are_recognized`, declared apart from the logic that reads them.
+    fn mergeable_game_resource_files_are_recognized_cases() -> Vec<&'static str>
+    {
+        return vec!["modloader/x/data/handling.cfg", "modloader/x/vehicles.ide", "carcols.dat", "weapon.dat",];
+    }
     #[test]
     fn conflict_marks_merge_against_override()
     {

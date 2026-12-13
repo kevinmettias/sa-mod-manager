@@ -1,9 +1,4 @@
 
-    /// Cases for `a_translation_container_splits_into_per_language_roots`, declared apart from the logic that reads them.
-    fn a_translation_container_splits_into_per_language_roots_cases() -> Vec<&'static str>
-    {
-        return vec!["(translation)/(en - default)", "(translation)/(pt-br)", "Main"];
-    }
 
     #[test]
     fn a_translation_container_splits_into_per_language_roots()
@@ -67,4 +62,11 @@
         assert_eq!(chosen.file_count, 1);
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
+    }
+
+
+    /// Cases for `a_translation_container_splits_into_per_language_roots`, declared apart from the logic that reads them.
+    fn a_translation_container_splits_into_per_language_roots_cases() -> Vec<&'static str>
+    {
+        return vec!["(translation)/(en - default)", "(translation)/(pt-br)", "Main"];
     }

@@ -356,11 +356,6 @@ mod tests
     }
 
     const COMPACTED_CAP: usize = 2;
-    /// Cases for `a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare`, declared apart from the logic that reads them.
-    fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases() -> Vec<&'static str>
-    {
-        return vec!["run-p-2", "run-p-3"];
-    }
 
     #[test]
     fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare()
@@ -409,6 +404,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare`, declared apart from the logic that reads them.
+    fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases() -> Vec<&'static str>
+    {
+        return vec!["run-p-2", "run-p-3"];
+    }
     #[test]
     fn a_run_still_applied_keeps_its_record_through_compaction()
     {

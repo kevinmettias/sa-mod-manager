@@ -374,11 +374,6 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
-    /// Cases for `a_payload_with_inner_choices_installs_its_other_content`, declared apart from the logic that reads them.
-    fn a_payload_with_inner_choices_installs_its_other_content_cases() -> Vec<(&'static str, &'static str, &'static str)>
-    {
-        return vec![ ("Base", "a.dat", "base"), ("Choices/Option 1", "a.txt", "one"), ("Choices/Option 2", "a.txt", "two"),];
-    }
 
     #[test]
     fn a_payload_with_inner_choices_installs_its_other_content()
@@ -448,4 +443,11 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
                 .collect::<Vec<_>>()
         );
         std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+
+    /// Cases for `a_payload_with_inner_choices_installs_its_other_content`, declared apart from the logic that reads them.
+    fn a_payload_with_inner_choices_installs_its_other_content_cases() -> Vec<(&'static str, &'static str, &'static str)>
+    {
+        return vec![ ("Base", "a.dat", "base"), ("Choices/Option 1", "a.txt", "one"), ("Choices/Option 2", "a.txt", "two"),];
     }

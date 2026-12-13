@@ -54,11 +54,6 @@
         remove_fixture_tree(&root);
     }
 
-    /// Cases for `a_read_only_source_file_can_still_be_uninstalled`, declared apart from the logic that reads them.
-    fn a_read_only_source_file_can_still_be_uninstalled_cases() -> Vec<&'static str>
-    {
-        return vec!["loader.asi", "d3d9.dll"];
-    }
 
     #[test]
     fn a_read_only_source_file_can_still_be_uninstalled()
@@ -93,6 +88,12 @@
         remove_fixture_tree(&root);
     }
 
+
+    /// Cases for `a_read_only_source_file_can_still_be_uninstalled`, declared apart from the logic that reads them.
+    fn a_read_only_source_file_can_still_be_uninstalled_cases() -> Vec<&'static str>
+    {
+        return vec!["loader.asi", "d3d9.dll"];
+    }
     #[test]
     fn refuses_to_remove_a_file_changed_after_install()
     {
@@ -109,11 +110,6 @@
         remove_fixture_tree(&root);
     }
 
-    /// Cases for `two_files_bound_for_one_game_file_are_refused_before_anything_is_written`, declared apart from the logic that reads them.
-    fn two_files_bound_for_one_game_file_are_refused_before_anything_is_written_cases() -> Vec<&'static str>
-    {
-        return vec!["x64", "x86"];
-    }
 
     #[test]
     fn two_files_bound_for_one_game_file_are_refused_before_anything_is_written()
@@ -138,12 +134,13 @@
         remove_fixture_tree(&root);
     }
 
-    const EXPECTED_SKIPPED_GAME_FILES: usize = 4;
-    /// Cases for `every_supported_game_executable_and_launcher_is_left_alone`, declared apart from the logic that reads them.
-    fn every_supported_game_executable_and_launcher_is_left_alone_cases() -> Vec<&'static str>
+
+    /// Cases for `two_files_bound_for_one_game_file_are_refused_before_anything_is_written`, declared apart from the logic that reads them.
+    fn two_files_bound_for_one_game_file_are_refused_before_anything_is_written_cases() -> Vec<&'static str>
     {
-        return vec!["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"];
+        return vec!["x64", "x86"];
     }
+    const EXPECTED_SKIPPED_GAME_FILES: usize = 4;
 
     #[test]
     fn every_supported_game_executable_and_launcher_is_left_alone()
@@ -171,6 +168,12 @@
         remove_fixture_tree(&root);
     }
 
+
+    /// Cases for `every_supported_game_executable_and_launcher_is_left_alone`, declared apart from the logic that reads them.
+    fn every_supported_game_executable_and_launcher_is_left_alone_cases() -> Vec<&'static str>
+    {
+        return vec!["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"];
+    }
     #[test]
     fn an_uninstall_never_acts_on_another_game_folder()
     {

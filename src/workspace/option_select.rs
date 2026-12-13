@@ -158,11 +158,6 @@ mod tests
     use crate::prelude::unix_now;
     use std::fs;
 
-    /// Cases for `selecting_an_option_updates_the_mod_imported_under_another_id`, declared apart from the logic that reads them.
-    fn selecting_an_option_updates_the_mod_imported_under_another_id_cases() -> Vec<(&'static str, &'static str)>
-    {
-        return vec![("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")];
-    }
 
     #[test]
     fn selecting_an_option_updates_the_mod_imported_under_another_id()
@@ -223,12 +218,13 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `an_option_chosen_in_another_case_can_be_turned_off`, declared apart from the logic that reads them.
-    fn an_option_chosen_in_another_case_can_be_turned_off_cases() -> Vec<(&'static str, &'static str)>
+
+
+    /// Cases for `selecting_an_option_updates_the_mod_imported_under_another_id`, declared apart from the logic that reads them.
+    fn selecting_an_option_updates_the_mod_imported_under_another_id_cases() -> Vec<(&'static str, &'static str)>
     {
         return vec![("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")];
     }
-
     #[test]
     fn an_option_chosen_in_another_case_can_be_turned_off()
     {
@@ -288,8 +284,9 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `an_option_included_in_another_case_is_not_reported_skipped`, declared apart from the logic that reads them.
-    fn an_option_included_in_another_case_is_not_reported_skipped_cases() -> Vec<(&'static str, &'static str)>
+
+    /// Cases for `an_option_chosen_in_another_case_can_be_turned_off`, declared apart from the logic that reads them.
+    fn an_option_chosen_in_another_case_can_be_turned_off_cases() -> Vec<(&'static str, &'static str)>
     {
         return vec![("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")];
     }
@@ -341,5 +338,11 @@ mod tests
             plan.skipped_options
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// Cases for `an_option_included_in_another_case_is_not_reported_skipped`, declared apart from the logic that reads them.
+    fn an_option_included_in_another_case_is_not_reported_skipped_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")];
     }
 }

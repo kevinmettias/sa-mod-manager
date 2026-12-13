@@ -184,11 +184,6 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `pruning_a_stale_section_keeps_every_section_after_it`, declared apart from the logic that reads them.
-    fn pruning_a_stale_section_keeps_every_section_after_it_cases() -> Vec<&'static str>
-    {
-        return vec!["[Profiles.SAMM_keep.Config]", "[Profiles.SAMM_keep.Priority]", "A = 1", "[Profiles.Mine.Priority]", "C = 3"];
-    }
 
     #[test]
     fn pruning_a_stale_section_keeps_every_section_after_it()
@@ -214,6 +209,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `pruning_a_stale_section_keeps_every_section_after_it`, declared apart from the logic that reads them.
+    fn pruning_a_stale_section_keeps_every_section_after_it_cases() -> Vec<&'static str>
+    {
+        return vec!["[Profiles.SAMM_keep.Config]", "[Profiles.SAMM_keep.Priority]", "A = 1", "[Profiles.Mine.Priority]", "C = 3"];
+    }
     #[test]
     fn a_live_profile_with_a_dot_in_its_name_is_not_stale()
     {

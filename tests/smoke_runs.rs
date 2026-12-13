@@ -680,11 +680,6 @@ fn gta_v_scripts_archive_installs_into_scripts_folder()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
-/// Cases for `conflicts_json_reports_shared_external_tool_steps`, declared apart from the logic that reads them.
-fn conflicts_json_reports_shared_external_tool_steps_cases() -> Vec<&'static str>
-{
-    return vec!["first", "second"];
-}
 
 /// Two mods that would both apply the same external-tool step are reported by
 /// `conflicts --json` as one shared path with both providers (F61).
@@ -758,6 +753,12 @@ fn conflicts_json_reports_shared_external_tool_steps()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+
+/// Cases for `conflicts_json_reports_shared_external_tool_steps`, declared apart from the logic that reads them.
+fn conflicts_json_reports_shared_external_tool_steps_cases() -> Vec<&'static str>
+{
+    return vec!["first", "second"];
+}
 /// A real OpenIV package shape: `assembly.xml` plus `content/` files. The
 /// inspector reports the archives and destinations it would write, without
 /// OpenIV; a zip without the manifest is refused.
@@ -834,11 +835,6 @@ fn oiv_inspect_lists_a_packages_install_targets()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
-/// Cases for `conflicts_json_reports_shared_external_tool_targets`, declared apart from the logic that reads them.
-fn conflicts_json_reports_shared_external_tool_targets_cases() -> Vec<(&'static str, &'static str, &'static str)>
-{
-    return vec![ ("alpha", "alpha.oiv", "weapons"), ("beta", "beta.oiv", "weapons"), ("gamma", "Uninstaller.oiv", "weapons"), ("delta", "delta.oiv", "pedmaterials"),];
-}
 
 /// Two different OpenIV packages that write the same in-archive file are
 /// reported as one shared external-tool target, even though their package
@@ -1227,6 +1223,12 @@ fn conflicts_json_reports_shared_external_tool_targets()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+
+/// Cases for `conflicts_json_reports_shared_external_tool_targets`, declared apart from the logic that reads them.
+fn conflicts_json_reports_shared_external_tool_targets_cases() -> Vec<(&'static str, &'static str, &'static str)>
+{
+    return vec![ ("alpha", "alpha.oiv", "weapons"), ("beta", "beta.oiv", "weapons"), ("gamma", "Uninstaller.oiv", "weapons"), ("delta", "delta.oiv", "pedmaterials"),];
+}
 #[test]
 fn a_refused_prepare_run_takes_no_save_snapshot()
 {
@@ -1293,11 +1295,6 @@ fn a_refused_prepare_run_takes_no_save_snapshot()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
-/// Cases for `profile_patch_preview_counts_each_section_separately`, declared apart from the logic that reads them.
-fn profile_patch_preview_counts_each_section_separately_cases() -> Vec<&'static str>
-{
-    return vec!["A", "B"];
-}
 
 #[test]
 fn profile_patch_preview_counts_each_section_separately()
@@ -1352,6 +1349,12 @@ fn profile_patch_preview_counts_each_section_separately()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+
+/// Cases for `profile_patch_preview_counts_each_section_separately`, declared apart from the logic that reads them.
+fn profile_patch_preview_counts_each_section_separately_cases() -> Vec<&'static str>
+{
+    return vec!["A", "B"];
+}
 #[cfg(windows)]
 #[test]
 fn a_launched_run_that_was_cleaned_up_is_not_recorded_as_still_deployed()

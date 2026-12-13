@@ -1,9 +1,4 @@
 
-    /// Cases for `a_root_target_outside_the_game_folder_is_refused_when_set`, declared apart from the logic that reads them.
-    fn a_root_target_outside_the_game_folder_is_refused_when_set_cases() -> Vec<&'static str>
-    {
-        return vec!["../outside", "C:/outside"];
-    }
 
     #[test]
     fn a_root_target_outside_the_game_folder_is_refused_when_set()
@@ -57,4 +52,11 @@
         let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods[0].clone();
         assert_eq!(entry.root_overrides["CLEO"].target.as_deref(), Some("modloader/cleo"));
         remove_test_profile(&root);
+    }
+
+
+    /// Cases for `a_root_target_outside_the_game_folder_is_refused_when_set`, declared apart from the logic that reads them.
+    fn a_root_target_outside_the_game_folder_is_refused_when_set_cases() -> Vec<&'static str>
+    {
+        return vec!["../outside", "C:/outside"];
     }

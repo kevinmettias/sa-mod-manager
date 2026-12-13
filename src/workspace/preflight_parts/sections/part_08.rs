@@ -1,9 +1,4 @@
 
-    /// Cases for `conflicting_mods_are_reported_before_a_run`, declared apart from the logic that reads them.
-    fn conflicting_mods_are_reported_before_a_run_cases() -> Vec<&'static str>
-    {
-        return vec!["a", "b"];
-    }
 
     #[test]
     fn conflicting_mods_are_reported_before_a_run()
@@ -52,4 +47,11 @@
             .iter()
             .any(|line| line.contains("shared by more than one mod") && line.contains("same.cs")));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+
+    /// Cases for `conflicting_mods_are_reported_before_a_run`, declared apart from the logic that reads them.
+    fn conflicting_mods_are_reported_before_a_run_cases() -> Vec<&'static str>
+    {
+        return vec!["a", "b"];
     }

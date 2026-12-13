@@ -340,11 +340,6 @@ mod tests
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
-    /// Cases for `a_user_entry_that_adds_a_source_keeps_the_builtin_detection`, declared apart from the logic that reads them.
-    fn a_user_entry_that_adds_a_source_keeps_the_builtin_detection_cases() -> Vec<&'static str>
-    {
-        return vec!["pedfuncs", "earshot"];
-    }
 
     #[test]
     fn a_user_entry_that_adds_a_source_keeps_the_builtin_detection()
@@ -386,6 +381,12 @@ mod tests
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+
+    /// Cases for `a_user_entry_that_adds_a_source_keeps_the_builtin_detection`, declared apart from the logic that reads them.
+    fn a_user_entry_that_adds_a_source_keeps_the_builtin_detection_cases() -> Vec<&'static str>
+    {
+        return vec!["pedfuncs", "earshot"];
+    }
     #[test]
     fn catalog_template_lists_detection_entries_with_empty_sources()
     {

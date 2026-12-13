@@ -1,9 +1,4 @@
 
-    /// Cases for `a_bundle_is_named_by_the_profile_it_was_exported_from`, declared apart from the logic that reads them.
-    fn a_bundle_is_named_by_the_profile_it_was_exported_from_cases() -> Vec<&'static str>
-    {
-        return vec!["original.json", "copy.json"];
-    }
 
     #[test]
     fn a_bundle_is_named_by_the_profile_it_was_exported_from()
@@ -39,4 +34,11 @@
             "the original is untouched"
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+
+    /// Cases for `a_bundle_is_named_by_the_profile_it_was_exported_from`, declared apart from the logic that reads them.
+    fn a_bundle_is_named_by_the_profile_it_was_exported_from_cases() -> Vec<&'static str>
+    {
+        return vec!["original.json", "copy.json"];
     }

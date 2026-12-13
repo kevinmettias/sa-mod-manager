@@ -104,8 +104,8 @@ pub(crate) fn persist_loot_rules(
             continue;
         }
         let exists = profile.load_order_rules.iter().any(|existing| {
-            return rule_orders_pair(existing, &constraint.before, &constraint.after)
-                || rule_orders_pair(existing, &constraint.after, &constraint.before);
+            return is_rule_ordering_pair(existing, &constraint.before, &constraint.after)
+                || is_rule_ordering_pair(existing, &constraint.after, &constraint.before);
         });
         if exists
         {
@@ -168,11 +168,11 @@ pub(crate) fn update_profile_order_rules(
         };
         profile
             .load_order_rules
-            .retain(|existing| !rule_orders_pair(existing, &rule.after, &rule.before));
+            .retain(|existing| !is_rule_ordering_pair(existing, &rule.after, &rule.before));
         let duplicate = profile
             .load_order_rules
             .iter()
-            .any(|existing| rule_orders_pair(existing, &rule.before, &rule.after));
+            .any(|existing| is_rule_ordering_pair(existing, &rule.before, &rule.after));
         if !duplicate
         {
             profile.load_order_rules.push(rule);
@@ -184,7 +184,7 @@ pub(crate) fn update_profile_order_rules(
 }
 
 /// Whether a stored rule puts `before` ahead of `after`, case-insensitively.
-fn rule_orders_pair(rule: &ProfileOrderRule, before: &str, after: &str) -> bool
+fn is_rule_ordering_pair(rule: &ProfileOrderRule, before: &str, after: &str) -> bool
 {
     return rule.before.eq_ignore_ascii_case(before) && rule.after.eq_ignore_ascii_case(after);
 }

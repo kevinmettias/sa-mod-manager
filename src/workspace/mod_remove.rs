@@ -163,7 +163,7 @@ pub(crate) fn remove_mod(
         };
         let removed_slots = super::separators::shown_slots(&profile.mods, is_removed);
         profile.mods.retain(|member| !is_removed(member));
-        let forgot = super::membership::forget_profile_mod_references(&mut profile, &removal.id);
+        let forgot = super::membership::try_forget_profile_mod_references(&mut profile, &removal.id);
         if !removed_slots.is_empty() || forgot
         {
             write_profile_json_file(&path, game_root, &profile)?;

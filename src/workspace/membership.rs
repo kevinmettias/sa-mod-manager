@@ -150,7 +150,7 @@ pub(crate) fn remove_mod_from_profile_json(
             "mod `{mod_id}` is not in profile `{profile_name}`"
         )));
     }
-    forget_profile_mod_references(&mut profile, mod_id);
+    try_forget_profile_mod_references(&mut profile, mod_id);
     normalize_profile_mod_entries(&mut profile.mods);
     write_profile_json(game_root, &profile)?;
     super::separators::shift_separators_after_removal(
@@ -168,7 +168,7 @@ pub(crate) fn remove_mod_from_profile_json(
 /// the mod is gone, a rule naming its id fell back to matching any mod whose
 /// name contains the id, and a mod added later under the id inherited choices
 /// made about this one. Returns whether anything was dropped.
-pub(crate) fn forget_profile_mod_references(profile: &mut ProfileJson, mod_id: &str) -> bool
+pub(crate) fn try_forget_profile_mod_references(profile: &mut ProfileJson, mod_id: &str) -> bool
 {
     let token = crate::workspace::load_order::normalize_match_text(mod_id);
     let names_mod = |side: &str| crate::workspace::load_order::normalize_match_text(side) == token;
@@ -179,7 +179,7 @@ pub(crate) fn forget_profile_mod_references(profile: &mut ProfileJson, mod_id: &
     let mut forgot = profile.load_order_rules.len() != rule_count;
     for field in [PROFILE_WINNERS_FIELD, PROFILE_STEP_CHOICES_FIELD]
     {
-        forgot |= forget_choices_of_mod(&mut profile.extra, field, mod_id);
+        forgot |= try_forget_choices_of_mod(&mut profile.extra, field, mod_id);
     }
     return forgot;
 }
@@ -190,7 +190,7 @@ const PROFILE_STEP_CHOICES_FIELD: &str = "step_choices";
 
 /// Remove the entries of a `target -> mod id` profile field that choose
 /// `mod_id`; a field left empty is removed, as clearing its last choice does.
-fn forget_choices_of_mod(
+fn try_forget_choices_of_mod(
     extra: &mut BTreeMap<String, serde_json::Value>,
     field: &str,
     mod_id: &str,

@@ -1,9 +1,4 @@
 
-    /// Cases for `a_payload_folder_that_asks_for_a_version_installs_only_the_choice`, declared apart from the logic that reads them.
-    fn a_payload_folder_that_asks_for_a_version_installs_only_the_choice_cases() -> Vec<&'static str>
-    {
-        return vec!["HD Version", "SD Version"];
-    }
 
     #[test]
     fn a_payload_folder_that_asks_for_a_version_installs_only_the_choice()
@@ -81,6 +76,12 @@
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+
+    /// Cases for `a_payload_folder_that_asks_for_a_version_installs_only_the_choice`, declared apart from the logic that reads them.
+    fn a_payload_folder_that_asks_for_a_version_installs_only_the_choice_cases() -> Vec<&'static str>
+    {
+        return vec!["HD Version", "SD Version"];
+    }
     #[test]
     fn a_copy_of_a_loader_container_installs_its_named_folder()
     {
@@ -152,11 +153,6 @@
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
-    /// Cases for `a_whole_package_sentence_never_replaces_specific_roots`, declared apart from the logic that reads them.
-    fn a_whole_package_sentence_never_replaces_specific_roots_cases() -> Vec<&'static str>
-    {
-        return vec!["vorbisFile.dll", "vorbisHooked.dll"];
-    }
 
     #[test]
     fn a_whole_package_sentence_never_replaces_specific_roots()
@@ -214,12 +210,13 @@
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
-    /// Cases for `a_target_fallback_uses_the_payload_root_not_the_envelope`, declared apart from the logic that reads them.
-    fn a_target_fallback_uses_the_payload_root_not_the_envelope_cases() -> Vec<&'static str>
-    {
-        return vec!["d3d9.dll", "DFEngine.dll"];
-    }
 
+
+    /// Cases for `a_whole_package_sentence_never_replaces_specific_roots`, declared apart from the logic that reads them.
+    fn a_whole_package_sentence_never_replaces_specific_roots_cases() -> Vec<&'static str>
+    {
+        return vec!["vorbisFile.dll", "vorbisHooked.dll"];
+    }
     #[test]
     fn a_target_fallback_uses_the_payload_root_not_the_envelope()
     {
@@ -279,12 +276,13 @@ create the install folder, settings, and save folders.
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
-    /// Cases for `a_conditional_copy_line_offers_optional_content`, declared apart from the logic that reads them.
-    fn a_conditional_copy_line_offers_optional_content_cases() -> Vec<&'static str>
-    {
-        return vec!["ScriptHookV.dll", "dinput8.dll", "NativeTrainer.asi", "PatchFile.dat"];
-    }
 
+
+    /// Cases for `a_target_fallback_uses_the_payload_root_not_the_envelope`, declared apart from the logic that reads them.
+    fn a_target_fallback_uses_the_payload_root_not_the_envelope_cases() -> Vec<&'static str>
+    {
+        return vec!["d3d9.dll", "DFEngine.dll"];
+    }
     #[test]
     fn a_conditional_copy_line_offers_optional_content()
     {
@@ -394,6 +392,12 @@ create the install folder, settings, and save folders.
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+
+    /// Cases for `a_conditional_copy_line_offers_optional_content`, declared apart from the logic that reads them.
+    fn a_conditional_copy_line_offers_optional_content_cases() -> Vec<&'static str>
+    {
+        return vec!["ScriptHookV.dll", "dinput8.dll", "NativeTrainer.asi", "PatchFile.dat"];
+    }
     #[test]
     fn a_refined_root_keeps_its_runtime_file_visible_for_bootstrap()
     {

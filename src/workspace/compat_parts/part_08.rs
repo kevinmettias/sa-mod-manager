@@ -337,11 +337,6 @@ mod manual_step_target_tests
             .starts_with("update/update.rpf::"));
     }
 
-    /// Cases for `step_suggestions_pick_the_load_order_latest_provider`, declared apart from the logic that reads them.
-    fn step_suggestions_pick_the_load_order_latest_provider_cases() -> Vec<(&'static str, &'static str)>
-    {
-        return vec![("alpha", "alpha.meta"), ("beta", "beta.meta")];
-    }
 
     #[test]
     fn step_suggestions_pick_the_load_order_latest_provider()
@@ -418,6 +413,12 @@ mod manual_step_target_tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `step_suggestions_pick_the_load_order_latest_provider`, declared apart from the logic that reads them.
+    fn step_suggestions_pick_the_load_order_latest_provider_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("alpha", "alpha.meta"), ("beta", "beta.meta")];
+    }
     #[test]
     fn stale_step_choices_are_reported()
     {

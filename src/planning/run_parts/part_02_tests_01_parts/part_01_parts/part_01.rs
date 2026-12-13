@@ -148,11 +148,6 @@ const SAMPLE_IGNORED_NUMBER: u32 = 42;
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
-    /// Cases for `user_modloader_flags_suppress_our_modprof`, declared apart from the logic that reads them.
-    fn user_modloader_flags_suppress_our_modprof_cases() -> Vec<&'static str>
-    {
-        return vec!["-nomods", "-NoMods", "-mod", "-modprof"];
-    }
 
     #[test]
     fn user_modloader_flags_suppress_our_modprof()
@@ -173,6 +168,12 @@ const SAMPLE_IGNORED_NUMBER: u32 = 42;
         assert!(!should_launch_args_select_modloader_mode(&[]));
     }
 
+
+    /// Cases for `user_modloader_flags_suppress_our_modprof`, declared apart from the logic that reads them.
+    fn user_modloader_flags_suppress_our_modprof_cases() -> Vec<&'static str>
+    {
+        return vec!["-nomods", "-NoMods", "-mod", "-modprof"];
+    }
     #[test]
     fn ignore_files_are_pulled_from_profile_extra()
     {

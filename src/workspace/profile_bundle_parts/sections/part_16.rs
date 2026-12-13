@@ -1,9 +1,4 @@
 
-    /// Cases for `a_bundle_keeps_every_entry_the_profile_deploys`, declared apart from the logic that reads them.
-    fn a_bundle_keeps_every_entry_the_profile_deploys_cases() -> Vec<&'static str>
-    {
-        return vec!["probe", "skygfx"];
-    }
 
     #[test]
     fn a_bundle_keeps_every_entry_the_profile_deploys()
@@ -59,4 +54,11 @@
         ids.sort();
         assert_eq!(ids, vec!["probe".to_string(), "skygfx".to_string()]);
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+
+    /// Cases for `a_bundle_keeps_every_entry_the_profile_deploys`, declared apart from the logic that reads them.
+    fn a_bundle_keeps_every_entry_the_profile_deploys_cases() -> Vec<&'static str>
+    {
+        return vec!["probe", "skygfx"];
     }

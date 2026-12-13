@@ -10,11 +10,6 @@ mod priority_fix_tests
     const PINNED_LOW: i32 = 10;
     const PINNED_HIGH: i32 = 90;
 
-    /// Cases for `a_priority_fix_moves_the_folders_the_rule_found`, declared apart from the logic that reads them.
-    fn a_priority_fix_moves_the_folders_the_rule_found_cases() -> Vec<(&'static str, &'static str)>
-    {
-        return vec![("proper_fixes_for_rosa_evolved", "1 Proper Fixes"), ("rosa_evolved", "RoSA Project Evolved v2")];
-    }
 
     #[test]
     fn a_priority_fix_moves_the_folders_the_rule_found()
@@ -68,5 +63,11 @@ mod priority_fix_tests
 
         assert!(!is_violated(), "the fix puts Proper Fixes above RoSA");
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// Cases for `a_priority_fix_moves_the_folders_the_rule_found`, declared apart from the logic that reads them.
+    fn a_priority_fix_moves_the_folders_the_rule_found_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("proper_fixes_for_rosa_evolved", "1 Proper Fixes"), ("rosa_evolved", "RoSA Project Evolved v2")];
     }
 }

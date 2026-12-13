@@ -242,11 +242,6 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
     }
 
-    /// Cases for `ensure_gta_install_accepts_either_executable_name`, declared apart from the logic that reads them.
-    fn ensure_gta_install_accepts_either_executable_name_cases() -> Vec<&'static str>
-    {
-        return vec!["gta_sa.exe", "gta-sa.exe"];
-    }
 
     #[test]
     fn ensure_gta_install_accepts_either_executable_name()
@@ -262,6 +257,12 @@ mod tests
         }
     }
 
+
+    /// Cases for `ensure_gta_install_accepts_either_executable_name`, declared apart from the logic that reads them.
+    fn ensure_gta_install_accepts_either_executable_name_cases() -> Vec<&'static str>
+    {
+        return vec!["gta_sa.exe", "gta-sa.exe"];
+    }
     #[test]
     fn resolves_variant_executable_and_rejects_unknown_variant()
     {

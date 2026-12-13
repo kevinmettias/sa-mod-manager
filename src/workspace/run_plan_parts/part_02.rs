@@ -241,11 +241,6 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
-    /// Cases for `single_file_roots_preview_their_real_destination`, declared apart from the logic that reads them.
-    fn single_file_roots_preview_their_real_destination_cases() -> Vec<(&'static str, &'static str)>
-    {
-        return vec![("a", "Shared.asi"), ("b", "Shared.asi")];
-    }
 
     #[test]
     fn single_file_roots_preview_their_real_destination()
@@ -319,6 +314,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `single_file_roots_preview_their_real_destination`, declared apart from the logic that reads them.
+    fn single_file_roots_preview_their_real_destination_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("a", "Shared.asi"), ("b", "Shared.asi")];
+    }
     #[test]
     fn run_plan_excludes_what_a_run_never_copies()
     {

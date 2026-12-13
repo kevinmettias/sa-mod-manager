@@ -1,9 +1,4 @@
 
-    /// Cases for `a_root_override_typed_in_another_case_or_separator_still_applies`, declared apart from the logic that reads them.
-    fn a_root_override_typed_in_another_case_or_separator_still_applies_cases() -> Vec<&'static str>
-    {
-        return vec!["cleo", r"Data\Maps"];
-    }
 
     #[test]
     fn a_root_override_typed_in_another_case_or_separator_still_applies()
@@ -67,4 +62,11 @@
             "a root the mod does not have is refused"
         );
         remove_test_profile(&root);
+    }
+
+
+    /// Cases for `a_root_override_typed_in_another_case_or_separator_still_applies`, declared apart from the logic that reads them.
+    fn a_root_override_typed_in_another_case_or_separator_still_applies_cases() -> Vec<&'static str>
+    {
+        return vec!["cleo", r"Data\Maps"];
     }

@@ -225,11 +225,6 @@
             .fixture("the test fixture is created before this assertion reads it");
     }
 
-    /// Cases for `a_config_beside_its_plugin_follows_it`, declared apart from the logic that reads them.
-    fn a_config_beside_its_plugin_follows_it_cases() -> Vec<&'static str>
-    {
-        return vec!["ZolikaPatch.ini", "ZolikaPatch.toml"];
-    }
 
     #[test]
     fn a_config_beside_its_plugin_follows_it()
@@ -273,6 +268,12 @@
             .fixture("the test fixture is created before this assertion reads it");
     }
 
+
+    /// Cases for `a_config_beside_its_plugin_follows_it`, declared apart from the logic that reads them.
+    fn a_config_beside_its_plugin_follows_it_cases() -> Vec<&'static str>
+    {
+        return vec!["ZolikaPatch.ini", "ZolikaPatch.toml"];
+    }
     #[test]
     fn replace_only_vehicle_delivery_is_explained()
     {

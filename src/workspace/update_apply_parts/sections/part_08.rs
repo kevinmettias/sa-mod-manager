@@ -1,9 +1,4 @@
 
-    /// Cases for `a_failed_dependency_skips_its_dependent`, declared apart from the logic that reads them.
-    fn a_failed_dependency_skips_its_dependent_cases() -> Vec<&'static str>
-    {
-        return vec!["dep", "m"];
-    }
 
     #[test]
     fn a_failed_dependency_skips_its_dependent()
@@ -102,4 +97,11 @@
             "one"
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+
+    /// Cases for `a_failed_dependency_skips_its_dependent`, declared apart from the logic that reads them.
+    fn a_failed_dependency_skips_its_dependent_cases() -> Vec<&'static str>
+    {
+        return vec!["dep", "m"];
     }

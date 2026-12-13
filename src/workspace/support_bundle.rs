@@ -198,11 +198,6 @@ mod tests
     use crate::prelude::{ProfileJson, write_profile_json};
     use std::env;
 
-    /// Cases for `a_support_bundle_contains_state_doctor_environment_and_logs`, declared apart from the logic that reads them.
-    fn a_support_bundle_contains_state_doctor_environment_and_logs_cases() -> Vec<&'static str>
-    {
-        return vec!["state.json", "doctor.json", "gate.json", "provenance.json", "experiment.json", "environment.json", "logs.txt", "README.txt",];
-    }
 
     #[test]
     fn a_support_bundle_contains_state_doctor_environment_and_logs()
@@ -244,5 +239,11 @@ mod tests
         .fixture("parse doctor");
         assert!(doctor["findings"].is_array());
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// Cases for `a_support_bundle_contains_state_doctor_environment_and_logs`, declared apart from the logic that reads them.
+    fn a_support_bundle_contains_state_doctor_environment_and_logs_cases() -> Vec<&'static str>
+    {
+        return vec!["state.json", "doctor.json", "gate.json", "provenance.json", "experiment.json", "environment.json", "logs.txt", "README.txt",];
     }
 }

@@ -4,11 +4,6 @@ mod explain_spelling_tests
     use super::*;
     use crate::prelude::FixtureValue;
 
-    /// Cases for `a_target_typed_from_the_game_folder_is_explained`, declared apart from the logic that reads them.
-    fn a_target_typed_from_the_game_folder_is_explained_cases() -> Vec<&'static str>
-    {
-        return vec!["shared.asi", "./shared.asi", ".\\shared.asi", "./SHARED.ASI"];
-    }
 
     #[test]
     fn a_target_typed_from_the_game_folder_is_explained()
@@ -50,6 +45,12 @@ mod explain_spelling_tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+
+    /// Cases for `a_target_typed_from_the_game_folder_is_explained`, declared apart from the logic that reads them.
+    fn a_target_typed_from_the_game_folder_is_explained_cases() -> Vec<&'static str>
+    {
+        return vec!["shared.asi", "./shared.asi", ".\\shared.asi", "./SHARED.ASI"];
+    }
     #[test]
     fn a_modloader_priority_is_explained_as_the_run_writes_it()
     {
