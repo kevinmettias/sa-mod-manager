@@ -138,10 +138,13 @@ fn readme_instruction_from_line(
     let phrases = ["if you need ", "if you want ", "if you'd like", "if needed",
         "if you are having this problem", "if you have this problem", "if you are experiencing"];
     let conditional = has_install_verb(lower) && phrases.iter().any(|phrase| lower.contains(phrase));
-    // "Optionally, copy the Night folder" offers what follows the word; "copy
-    // the Main folder; optionally edit the ini" still installs the Main folder.
-    let optional_clause = lower
-        .find("optionally ")
+    // "Optionally, copy the Night folder" and "(Optional) Copy the Night
+    // folder" offer what follows the word; "copy the Main folder; optionally
+    // edit the ini" still installs the Main folder.
+    let optional_clause = ["optionally ", "optional "]
+        .iter()
+        .filter_map(|word| lower.find(word))
+        .min()
         .filter(|_| has_install_verb(lower))
         .map(|start| &lower[start..]);
     let conditional_source = conditional

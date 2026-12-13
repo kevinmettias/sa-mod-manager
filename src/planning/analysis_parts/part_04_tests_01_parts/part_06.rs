@@ -6,13 +6,15 @@
         // read as an optional-content note about the main folder, so the night
         // folder dropped out of the plan without being offered; the second
         // was not read as optional at all, and the night texture was installed
-        // over the main one by default.
+        // over the main one by default. A "(Optional)" step was taken for a
+        // section heading and never read as a step.
         let root = test_root("readme_offered_choice");
         fs::write(root.join("gta_sa.exe"), b"exe")
             .expect("the test fixture is created before this assertion reads it");
         let lines = [
             "If you want the night version, copy the \"Night\" folder to your modloader folder too.",
             "Optionally, copy the \"Night\" folder to your modloader folder.",
+            "2. (Optional) Copy the \"Night\" folder to your modloader folder.",
         ];
         for (index, line) in lines.iter().enumerate()
         {

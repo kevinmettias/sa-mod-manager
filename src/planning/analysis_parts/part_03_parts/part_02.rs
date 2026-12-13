@@ -357,6 +357,18 @@ fn add_readme_instruction_hint(instruction: &ReadmeInstruction, hints: &mut BTre
     ));
 }
 
+fn is_readme_section_heading(line: &str) -> bool
+{
+    // "Optional files:" heads a section; "2. (Optional) Copy the HD folder"
+    // is a step, and a heading is never read as one.
+    let optional_heading = has_line_token(LineNeedle { line, needle: "optional" }) && !has_install_verb(line);
+    return is_install_section_heading(line)
+        || optional_heading
+        || has_line_token(LineNeedle { line, needle: "requirements" })
+        || has_line_token(LineNeedle { line, needle: "requirement" })
+        || has_line_token(LineNeedle { line, needle: "compatibility" })
+}
+
 fn has_install_verb(line: &str) -> bool
 {
     return [
@@ -389,15 +401,6 @@ fn has_install_verb(line: &str) -> bool
     ]
     .iter()
     .any(|word| has_line_token(LineNeedle { line, needle: word }))
-}
-
-fn is_readme_section_heading(line: &str) -> bool
-{
-    return is_install_section_heading(line)
-        || has_line_token(LineNeedle { line, needle: "optional" })
-        || has_line_token(LineNeedle { line, needle: "requirements" })
-        || has_line_token(LineNeedle { line, needle: "requirement" })
-        || has_line_token(LineNeedle { line, needle: "compatibility" })
 }
 
 fn is_install_section_heading(line: &str) -> bool
