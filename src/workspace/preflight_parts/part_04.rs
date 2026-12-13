@@ -1,51 +1,87 @@
 
-/// Warn when the profile deploys into `modloader/` and the game has no
-/// ModLoader to read it: the run copied the files, preflight passed without a
-/// word, and the mods never loaded. The ASI is looked for where an ASI loader
-/// loads it from.
-fn push_missing_modloader_warning(
+/// Warn for each SA runtime the profile's deployed mods need that the game
+/// lacks: a ModLoader mod's `modloader/<folder>` is read only by the ModLoader
+/// ASI and a CLEO script runs only under the CLEO library. Without them the
+/// run copied the files, preflight passed without a word, and the mods never
+/// loaded (only `doctor` said the library was missing).
+fn push_missing_runtime_warnings(
     outcome: &mut PreflightOutcome,
     game_root: &Path,
     profile_name: &str,
 ) -> Result<(), AppError>
 {
-    let installed = MODLOADER_ASI_FOLDERS
-        .iter()
-        .any(|folder| game_root.join(folder).join("modloader.asi").is_file());
-    if installed
-    {
-        return Ok(());
-    }
     let path = state_directory(game_root).join("profiles").join(format!("{profile_name}.json"));
     let profile = read_profile_json(&path)?;
-    let mut modloader_mods: Vec<String> = Vec::new();
-    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    let deployed: Vec<(&ProfileModEntry, ModConfigJson)> = profile
+        .mods
+        .iter()
+        .filter(|entry| entry.enabled)
+        .filter_map(|entry| read_mod_config_json(&entry.config).ok().map(|config| (entry, config)))
+        .filter(|(_, config)| crate::planning::is_mod_config_deployable(config))
+        .collect();
+    for runtime in &SA_RUNTIMES
     {
-        let Ok(config) = read_mod_config_json(&entry.config) else {
-            continue;
-        };
-        let deploys_to_modloader = crate::planning::is_mod_config_deployable(&config)
-            && !crate::planning::modloader_folders_of(&config, &entry.root_overrides).is_empty();
-        if deploys_to_modloader
+        let installed = ASI_LOADER_FOLDERS
+            .iter()
+            .any(|folder| game_root.join(folder).join(runtime.asi).is_file());
+        if installed
         {
-            modloader_mods.push(entry.id.clone());
+            continue;
         }
+        let needing: Vec<&str> = deployed
+            .iter()
+            .filter(|(entry, config)| (runtime.needed_by)(config, &entry.root_overrides))
+            .map(|(entry, _)| entry.id.as_str())
+            .collect();
+        if needing.is_empty()
+        {
+            continue;
+        }
+        let sample: Vec<&str> = needing.iter().take(EVIDENCE_LIMIT).copied().collect();
+        outcome.warnings.push(format!(
+            "{} mod(s) install into {}/ (e.g. {}), but {} is not installed in this game (no {}): they will not load until it is",
+            needing.len(),
+            runtime.folder,
+            sample.join(", "),
+            runtime.name,
+            runtime.asi
+        ));
     }
-    if modloader_mods.is_empty()
-    {
-        return Ok(());
-    }
-    let sample: Vec<&str> = modloader_mods.iter().take(EVIDENCE_LIMIT).map(String::as_str).collect();
-    outcome.warnings.push(format!(
-        "{} mod(s) install into modloader/ (e.g. {}), but ModLoader is not installed in this game (no modloader.asi): they will not load until it is",
-        modloader_mods.len(),
-        sample.join(", ")
-    ));
     return Ok(());
 }
 
-/// Where an ASI loader loads `modloader.asi` from, relative to the game root.
-const MODLOADER_ASI_FOLDERS: [&str; 3] = [".", "scripts", "plugins"];
+/// A San Andreas runtime library some mods need, and which of a mod's roots
+/// need it.
+struct SaRuntime
+{
+    name: &'static str,
+    asi: &'static str,
+    folder: &'static str,
+    needed_by: fn(&ModConfigJson, &BTreeMap<String, ProfileRootOverride>) -> bool,
+}
+
+const SA_RUNTIMES: [SaRuntime; 2] = [
+    SaRuntime { name: "ModLoader", asi: "modloader.asi", folder: "modloader", needed_by: is_modloader_mod },
+    SaRuntime { name: "CLEO", asi: "CLEO.asi", folder: "CLEO", needed_by: is_cleo_mod },
+];
+
+/// Where an ASI loader loads a runtime ASI from, relative to the game root.
+const ASI_LOADER_FOLDERS: [&str; 3] = [".", "scripts", "plugins"];
+
+fn is_modloader_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootOverride>) -> bool
+{
+    return !crate::planning::modloader_folders_of(config, overrides).is_empty();
+}
+
+fn is_cleo_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootOverride>) -> bool
+{
+    return crate::planning::effective_install_roots(&config.install_roots, overrides)
+        .iter()
+        .any(|root| {
+            let target = normalize_path(&root.target);
+            return target.split('/').next().is_some_and(|first| first.eq_ignore_ascii_case("cleo"));
+        });
+}
 
 /// Whether a manual payload lives inside an option folder the package has not
 /// selected. Such a step applies only if that option is chosen, so it does not

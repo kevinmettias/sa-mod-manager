@@ -364,3 +364,49 @@ fn a_modloader_mod_on_a_game_without_modloader_is_warned()
     assert!(!warns(&root), "an installed loader is not reported");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn a_cleo_mod_on_a_game_without_cleo_is_warned()
+{
+    // A CLEO script runs only under the CLEO library. On a game without
+    // CLEO.asi the run copied the scripts into CLEO/ and preflight passed.
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-preflight-no-cleo-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let state = state_directory(&root);
+    let source = state.join("library").join("trainer").join("source");
+    fs::create_dir_all(source.join("CLEO")).fixture("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+    fs::write(source.join("CLEO").join("trainer.cs"), b"cs").fixture("write fixture");
+    let config = state.join("mods").join("trainer").join("mod.json");
+    fs::create_dir_all(config.parent().fixture("config parent")).fixture("create fixture");
+    let mod_json = serde_json::json!({
+        "version": 1, "id": "trainer", "package": "x", "source_root": source.display().to_string(),
+        "enabled": true,
+        "install_roots": [{"source": "CLEO", "target": "CLEO", "kind": "cleo", "enabled": true, "optional": false}]
+    });
+    fs::write(&config, mod_json.to_string()).fixture("write fixture");
+    let profile = ProfileJson {
+        name: "p".to_string(),
+        mods: vec![ProfileModEntry {
+            id: "trainer".to_string(),
+            enabled: true,
+            load_order: FIRST_LOAD_ORDER,
+            config,
+            root_overrides: std::collections::BTreeMap::new(),
+        }],
+        ..Default::default()
+    };
+    write_profile_json(&root, &profile).fixture("write profile");
+    let warns = |root: &std::path::Path| {
+        let report = preflight_profile(root, "p", ForceMode::Unforced).fixture("preflight");
+        return report.warnings.iter().any(|line| line.contains("CLEO is not installed"));
+    };
+
+    assert!(warns(&root), "the missing CLEO library is reported");
+    fs::write(root.join("CLEO.asi"), b"cleo").fixture("install CLEO");
+    assert!(!warns(&root), "an installed CLEO library is not reported");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
