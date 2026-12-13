@@ -704,3 +704,46 @@ fn conflicts_lists_a_model_two_modloader_folders_both_replace()
     assert_eq!(document["modloader_conflicts"][0]["asset"], "infernus.dff", "{document}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A file the profile hides from ModLoader (`profile-ignore`, written to the
+/// profile's `IgnoreFiles` by a run) loads from no mod folder: the game keeps
+/// its own copy. `conflicts` still named a mod as its winner. The profile's
+/// entries are globs, as ModLoader reads them.
+#[test]
+fn conflicts_leaves_out_a_model_the_profile_hides_from_modloader()
+{
+    let root = temp_root("modloader-ignored-conflict");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let mut mods = Vec::new();
+    for (load_order, id) in ["cara", "carb"].into_iter().enumerate()
+    {
+        let source = root.join("sources").join(id);
+        for name in ["infernus.dff", "infernus.txd", "cheetah.dff"]
+        {
+            make_payload(&source, name);
+        }
+        write_mod_config(&root, id, &source, &format!("modloader/{id}"), "modloader");
+        let config = root.join(".sa-mod-manager").join("mods").join(id).join("mod.json");
+        mods.push(serde_json::json!({
+            "id": id, "enabled": true, "load_order": load_order, "config": config.display().to_string(),
+        }));
+    }
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let profile = serde_json::json!({
+        "version": 1, "name": "cars", "mods": mods, "ignore_files": ["infernus.dff", "*.txd"],
+    });
+    fs::write(profiles.join("cars.json"), profile.to_string()).expect("write profile");
+    let game = root.display().to_string();
+
+    let json = run(&root, &["conflicts", "cars", "--json", "--game", &game]);
+    let document: serde_json::Value = serde_json::from_slice(&json.stdout).expect("parse conflicts json");
+    let assets: Vec<&str> = document["modloader_conflicts"]
+        .as_array()
+        .expect("modloader conflicts")
+        .iter()
+        .filter_map(|conflict| conflict["asset"].as_str())
+        .collect();
+    assert_eq!(assets, vec!["cheetah.dff"], "only the model ModLoader still loads from a mod: {document}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

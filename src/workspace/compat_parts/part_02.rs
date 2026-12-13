@@ -30,7 +30,12 @@ pub(crate) fn collect_profile_modloader_conflicts(
         .collect();
     let priorities =
         super::modloader_priority::profile_modloader_priorities(game_root, profile_name).unwrap_or_default();
-    return Ok(crate::planning::modloader_conflicts(&rows, &priorities));
+    let mut conflicts = crate::planning::modloader_conflicts(&rows, &priorities);
+    // A file the profile hides from ModLoader loads from no mod folder: the
+    // game keeps its own copy, so no folder wins it.
+    let ignored = profile_ignore_entries(game_root, profile_name);
+    conflicts.retain(|conflict| !crate::planning::should_skip_file(&ignored, Path::new(&conflict.asset)));
+    return Ok(conflicts);
 }
 
 pub(crate) fn collect_profile_conflict_report(

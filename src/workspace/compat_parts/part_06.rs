@@ -333,40 +333,41 @@ fn has_library_file(game_root: &Path, mod_id: &str, file: &str) -> bool
 
 fn has_profile_file_ignore(game_root: &Path, profile_name: &str, file: &str) -> bool
 {
+    let entries = profile_ignore_entries(game_root, profile_name);
+    return crate::planning::should_skip_file(&entries, Path::new(file));
+}
+
+/// Every `IgnoreFiles` entry ModLoader applies to the profile, matched the way
+/// ModLoader matches them (globs against the name or mod-relative path): the
+/// profile's own list, which a run writes into the ini, and the ini's entries.
+fn profile_ignore_entries(game_root: &Path, profile_name: &str) -> Vec<String>
+{
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
-    if let Ok(profile) = read_profile_json(&profile_path)
-    {
-        let listed = profile
-            .extra
-            .get("ignore_files")
-            .and_then(serde_json::Value::as_array)
-            .map(|items| {
-                items
-                    .iter()
-                    .filter_map(serde_json::Value::as_str)
-                    .any(|value| value.eq_ignore_ascii_case(file))
-            })
-            .unwrap_or(false);
-        if listed
-        {
-            return true;
-        }
-    }
+    let mut entries: Vec<String> = read_profile_json(&profile_path)
+        .ok()
+        .and_then(|profile| profile.extra.get("ignore_files").cloned())
+        .and_then(|value| value.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .map(str::to_string)
+        .collect();
     let ini = read_capped(
         &game_root.join("modloader").join("modloader.ini"),
         MAX_CONTROL_FILE_BYTES,
     )
     .unwrap_or_default();
-    return has_modloader_ini_ignore(&ini, profile_name, file);
+    let ini_entries = modloader_ini_ignore_entries(&ini, profile_name);
+    entries.extend(ini_entries);
+    return entries;
 }
 
-/// Whether ModLoader itself ignores `file` for this profile: an entry, matched
-/// the way ModLoader matches (globs against the name or mod-relative path), in
-/// the `IgnoreFiles` of the manager's profile or of the user's active profile
-/// it inherits. A mention anywhere else in the ini ignores nothing.
-fn has_modloader_ini_ignore(ini: &str, profile_name: &str, file: &str) -> bool
+/// The entries ModLoader itself ignores for this profile: the `IgnoreFiles`
+/// of the manager's profile and of the user's active profile it inherits. A
+/// mention anywhere else in the ini ignores nothing.
+fn modloader_ini_ignore_entries(ini: &str, profile_name: &str) -> Vec<String>
 {
     let headers = [
         crate::planning::modloader_managed_profile_name(profile_name),
@@ -388,7 +389,7 @@ fn has_modloader_ini_ignore(ini: &str, profile_name: &str, file: &str) -> bool
             entries.push(line.to_string());
         }
     }
-    return crate::planning::should_skip_file(&entries, Path::new(file));
+    return entries;
 }
 
 /// GTA IV hazards visible from content alone: a mod-provided `commandline.txt`
