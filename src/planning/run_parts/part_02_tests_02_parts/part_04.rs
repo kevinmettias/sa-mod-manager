@@ -439,3 +439,57 @@ const OVERFLOW_FOLDER_COUNT: usize = 120;
         assert!(ini.contains("held_mod"), "ModLoader skips the held folder:\n{ini}");
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_folder_priority_pinned_above_the_limit_outranks_the_others()
+    {
+        // `profile-priority p cara 150` pins a folder above ModLoader's
+        // default PriorityLimit (100) so it wins. The pin was clamped to the
+        // limit, where the last folder of the load order already sat: the two
+        // tied, and ModLoader's folder-name tie-break, not the pin, decided.
+        let game_root = test_root("pinned_above_limit");
+        let modloader = game_root.join("modloader");
+        fs::create_dir_all(&modloader).fixture("create fixture");
+        let mut entries = Vec::new();
+        for (load_order, id) in ["cara", "carb"].into_iter().enumerate()
+        {
+            let config = game_root.join(".sa-mod-manager").join("mods").join(id).join("mod.json");
+            let target = format!("modloader/{id}");
+            write_test_mod_config(
+                &config,
+                id,
+                &game_root.join("sources").join(id),
+                TestModConfigRoot {
+                    source: "payload",
+                    target: &target,
+                },
+            );
+            let load_order = i32::try_from(load_order).fixture("a small load order");
+            let entry = test_profile_entry(id, TestModState::Enabled, load_order, &config);
+            entries.push(entry);
+        }
+        // literal: allow: the fixture value is the specimen under judgment
+        let pinned: BTreeMap<String, i32> = [("cara".to_string(), 150)].into_iter().collect();
+        let rendered = super::render_profile_modloader_ini(
+            "",
+            "default",
+            super::ModloaderRender {
+                entries: &entries,
+                folder_overrides: &pinned,
+                ignore_files: &[],
+                modloader_root: &modloader,
+            },
+        )
+        .fixture("render profile")
+        .fixture("the profile is rendered");
+        let limit = crate::planning::run::modloader_priority_limit(&rendered);
+        let priorities = crate::planning::parse_modloader_priorities_for(&rendered, "SAMM_default");
+        let pinned_folder = priorities.by_folder.get("cara").copied().unwrap_or_default();
+        let later_folder = priorities.by_folder.get("carb").copied().unwrap_or_default();
+        assert!(
+            pinned_folder > later_folder,
+            "the pinned folder outranks the later one: cara {pinned_folder}, carb {later_folder}\n{rendered}"
+        );
+        assert!(pinned_folder <= limit, "ModLoader keeps the pin under the ini's limit {limit}:\n{rendered}");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }

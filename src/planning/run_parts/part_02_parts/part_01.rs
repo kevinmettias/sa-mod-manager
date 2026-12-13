@@ -34,51 +34,17 @@ fn write_modloader_priorities_for_run(
     let existing_ref = existing.as_deref().unwrap_or("");
     let crlf = existing_ref.contains("\r\n");
     let ini_limit = modloader_priority_limit(existing_ref);
-    let FolderPriorities { priorities: mut folder_priorities, limit } =
-        modloader_folder_priorities(context.entries, ini_limit)?;
+    let mut folders = modloader_folder_priorities(context.entries, ini_limit)?;
     // Disabled modloader mods still sitting in `modloader/` (a persistent install)
     // are expressed as IgnoreMods so ModLoader skips them; never ignore a folder an
     // enabled mod is actively using.
     let mut ignore_folders =
-        undeployed_modloader_folders(context.game_root, context.profile_name, &folder_priorities)?;
+        undeployed_modloader_folders(context.game_root, context.profile_name, &folders.priorities)?;
     let deployed_folders = deployed_modloader_folders(&context.game_root.join("modloader"));
-    // Layer the profile's ModLoader priority-panel overrides on top of the
-    // load-order-derived defaults: a positive value overrides that folder's
-    // priority, while 0 disables it *in ModLoader* (via IgnoreMods) even though the
-    // mod stays manager-enabled and its files are installed.
     let overrides =
         read_modloader_overrides(&state_directory(context.game_root), context.profile_name);
-    for (folder, priority) in &overrides
-    {
-        let Some(key) = folder_priorities
-            .keys()
-            .find(|existing| existing.eq_ignore_ascii_case(folder))
-            .cloned()
-        else {
-            if *priority <= 0
-                // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-                && !ignore_folders
-                    .iter()
-                    .any(|ignored| ignored.eq_ignore_ascii_case(folder))
-            {
-                ignore_folders.push(folder.clone());
-            }
-            continue;
-        };
-        if *priority <= 0
-        {
-            folder_priorities.remove(&key);
-            if !ignore_folders.iter().any(|folder| folder.eq_ignore_ascii_case(&key))
-            {
-                ignore_folders.push(key);
-            }
-        }
-        else
-        {
-            let clamped_priority = (*priority).clamp(1, limit);
-            folder_priorities.insert(key, clamped_priority);
-        }
-    }
+    apply_folder_overrides(&mut folders, &overrides, &mut ignore_folders);
+    let FolderPriorities { priorities: folder_priorities, limit } = folders;
     // ModLoader 0.3.9 dereferences an `IgnoreMods` entry that names no folder
     // and crashes during startup. An override can outlive the folder it was set
     // for (the mod was disabled before it was ever materialized), so drop those
@@ -177,45 +143,10 @@ pub(crate) fn render_profile_modloader_ini(
             .then_with(|| left.id.cmp(&right.id))
     });
     let ini_limit = super::content::modloader_priority_limit(existing);
-    let FolderPriorities { priorities: mut folder_priorities, limit } =
-        modloader_folder_priorities(&ordered, ini_limit)?;
+    let mut folders = modloader_folder_priorities(&ordered, ini_limit)?;
     let mut ignore_folders: Vec<String> = Vec::new();
-    for (folder, priority) in folder_overrides
-    {
-        let Some(key) = folder_priorities
-            .keys()
-            .find(|existing| existing.eq_ignore_ascii_case(folder))
-            .cloned()
-        else {
-            continue;
-        };
-        if *priority <= 0
-        {
-            folder_priorities.remove(&key);
-            if !ignore_folders
-                .iter()
-                .any(|folder| folder.eq_ignore_ascii_case(&key))
-            {
-                ignore_folders.push(key);
-            }
-        }
-        else
-        {
-            let clamped_priority = (*priority).clamp(1, limit);
-            folder_priorities.insert(key, clamped_priority);
-        }
-    }
-    for (folder, priority) in folder_overrides
-    {
-        if *priority <= 0
-            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-            && !ignore_folders
-                .iter()
-                .any(|ignored| ignored.eq_ignore_ascii_case(folder))
-        {
-            ignore_folders.push(folder.clone());
-        }
-    }
+    apply_folder_overrides(&mut folders, folder_overrides, &mut ignore_folders);
+    let FolderPriorities { priorities: folder_priorities, limit } = folders;
     let deployed_folders = deployed_modloader_folders(modloader_root);
     ignore_folders.retain(|folder| {
         deployed_folders
@@ -286,6 +217,52 @@ fn modloader_folder_priorities(
         priorities: folder_priorities,
         limit,
     });
+}
+
+/// Layer a profile's ModLoader priority overrides on its load-order
+/// priorities. A positive value pins that folder's priority, and raises the
+/// limit when it is higher: clamped, a pin above the limit landed where the
+/// load order's last folder already sat, the two tied, and ModLoader's
+/// folder-name tie-break decided instead of the pin. Zero or less disables the
+/// folder in ModLoader (`IgnoreMods`) though its files stay installed.
+fn apply_folder_overrides(
+    folders: &mut FolderPriorities,
+    overrides: &BTreeMap<String, i32>,
+    ignore_folders: &mut Vec<String>,
+)
+{
+    for (folder, priority) in overrides
+    {
+        let present = folders
+            .priorities
+            .keys()
+            .find(|existing| existing.eq_ignore_ascii_case(folder))
+            .cloned();
+        if *priority > 0
+        {
+            // A pin for a folder the profile does not run changes nothing.
+            let Some(key) = present else {
+                continue;
+            };
+            folders.limit = folders.limit.max(*priority);
+            folders.priorities.insert(key, *priority);
+            continue;
+        }
+        let ignored = match present
+        {
+            Some(key) =>
+            {
+                folders.priorities.remove(&key);
+                key
+            }
+            None => folder.clone(),
+        };
+        let listed = ignore_folders.iter().any(|existing| existing.eq_ignore_ascii_case(&ignored));
+        if !listed
+        {
+            ignore_folders.push(ignored);
+        }
+    }
 }
 
 /// The ModLoader priority of each of a profile's folders, and the
