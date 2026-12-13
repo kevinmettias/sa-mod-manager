@@ -49,6 +49,13 @@ pub(crate) fn same_place_in_state(recorded: &Path, state_root: &Path) -> Option<
     return Some(state_root.join(inside));
 }
 
+/// Where `recorded` lies inside its state folder (`mods/a/mod.json`), the same
+/// wherever the game folder is; `None` for a path in no state folder.
+pub(crate) fn path_in_state_folder(recorded: &Path) -> Option<PathBuf>
+{
+    return split_at_state_folder(recorded).map(|(_, inside)| inside);
+}
+
 /// The game folder whose state folder holds `recorded`, a path recorded inside
 /// one; `None` for a path in no state folder.
 pub(crate) fn game_root_of_state_path(recorded: &Path) -> Option<PathBuf>

@@ -259,7 +259,12 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
     let current_hash = match evidence.as_ref().and_then(|evidence| evidence.inputs_revision.as_ref())
     {
         Some(_) => crate::workspace::profile_inputs_revision(game_root, profile_name).ok(),
-        None => profile_manifest_hash(game_root, profile_name).ok(),
+        // A hash recorded in the earlier form still counts while it holds.
+        None => evidence
+            .as_ref()
+            .and_then(|evidence| evidence.manifest_hash.clone())
+            .filter(|recorded| crate::workspace::is_profile_manifest_current(game_root, profile_name, recorded))
+            .or_else(|| profile_manifest_hash(game_root, profile_name).ok()),
     };
     let last_run = evidence
         .as_ref()

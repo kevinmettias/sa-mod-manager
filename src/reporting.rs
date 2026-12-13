@@ -22,6 +22,6 @@ pub(crate) use quiet::{is_quiet, set_quiet};
 pub(crate) use report::{extract_to_staging, print_report};
 pub(crate) use state::{
     MAX_CONTROL_FILE_BYTES, ensure_store_replaceable, is_in_state_directory, package_id,
-    rehome_state_path, same_place_in_state, game_root_of_state_path,
+    rehome_state_path, same_place_in_state, game_root_of_state_path, path_in_state_folder,
     read_capped, safe_name, safe_profile_name, state_directory, strip_utf8_bom,
 };

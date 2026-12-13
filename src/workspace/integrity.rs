@@ -134,46 +134,36 @@ pub(crate) fn verify_library(
 }
 
 /// A stable hash of what a profile contained at run time: enabled mod ids,
-/// load order, config paths and their imported source tree hashes.
+/// load order, config paths and their imported source tree hashes. A config is
+/// named by its place in the state folder, so moving the game folder changes
+/// nothing.
 pub(crate) fn profile_manifest_hash(
     game_root: &Path,
     profile_name: &str,
 ) -> Result<String, AppError>
 {
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let mut profile = read_profile_json(&path)?;
-    profile.mods.retain(|entry| entry.enabled);
-    profile.mods.sort_by(|left, right| {
-        left.load_order
-            .cmp(&right.load_order)
-            .then_with(|| left.id.cmp(&right.id))
-    });
-    let mut hasher = Sha256::new();
-    for entry in &profile.mods
-    {
-        let tree_hash = read_import_manifest(
-            &state_directory(game_root)
-                .join("library")
-                .join(&entry.id)
-                .join("import.json"),
-        )
-        .ok()
-        .and_then(|manifest| manifest.source_tree_sha256)
-        .unwrap_or_else(|| "missing".to_string());
-        hasher.update(
-            format!(
-                "{}|{}|{}|{}\n",
-                entry.id,
-                entry.load_order,
-                normalize_path(&entry.config.display().to_string()),
-                tree_hash
-            )
-            .as_bytes(),
-        );
-    }
-    return Ok(format!("sha256:{}", hex_lower(&hasher.finalize())));
+    return manifest_hash_by(game_root, profile_name, ConfigIdentity::InStateFolder);
+}
+
+/// Whether a recorded [`profile_manifest_hash`] still names what the profile
+/// contains. One recorded before configs were named by their place in the
+/// state folder took their absolute path, and still counts while the game
+/// folder has not moved: otherwise every environment would read as stale.
+pub(crate) fn is_profile_manifest_current(game_root: &Path, profile_name: &str, recorded: &str) -> bool
+{
+    return [ConfigIdentity::InStateFolder, ConfigIdentity::Absolute]
+        .into_iter()
+        .any(|identity| manifest_hash_by(game_root, profile_name, identity).is_ok_and(|hash| hash == recorded));
+}
+
+/// How the run hash names a mod's config.
+#[derive(Clone, Copy)]
+enum ConfigIdentity
+{
+    /// Its place in the state folder.
+    InStateFolder,
+    /// Its absolute path, as hashes recorded before named it.
+    Absolute,
 }
 
 /// A revision of everything a run reads to decide what a profile deploys:
@@ -225,6 +215,50 @@ fn hex_lower(bytes: &[u8]) -> String
         out.push_str(&format!("{byte:02x}"));
     }
     return out;
+}
+
+fn manifest_hash_by(game_root: &Path, profile_name: &str, identity: ConfigIdentity) -> Result<String, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let mut profile = read_profile_json(&path)?;
+    profile.mods.retain(|entry| entry.enabled);
+    profile.mods.sort_by(|left, right| {
+        left.load_order
+            .cmp(&right.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    let mut hasher = Sha256::new();
+    for entry in &profile.mods
+    {
+        let tree_hash = read_import_manifest(
+            &state_directory(game_root)
+                .join("library")
+                .join(&entry.id)
+                .join("import.json"),
+        )
+        .ok()
+        .and_then(|manifest| manifest.source_tree_sha256)
+        .unwrap_or_else(|| "missing".to_string());
+        let config = match identity
+        {
+            ConfigIdentity::InStateFolder => crate::reporting::path_in_state_folder(&entry.config)
+                .unwrap_or_else(|| entry.config.clone()),
+            ConfigIdentity::Absolute => entry.config.clone(),
+        };
+        hasher.update(
+            format!(
+                "{}|{}|{}|{}\n",
+                entry.id,
+                entry.load_order,
+                normalize_path(&config.display().to_string()),
+                tree_hash
+            )
+            .as_bytes(),
+        );
+    }
+    return Ok(format!("sha256:{}", hex_lower(&hasher.finalize())));
 }
 
 #[cfg(test)]
@@ -363,5 +397,41 @@ mod tests
         .fixture("write profile");
         assert_eq!(first, profile_manifest_hash(&root, "p").fixture("hash"));
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn moving_the_game_folder_does_not_change_the_run_hash()
+    {
+        // A profile names each mod's config by its path in the game's state
+        // folder, read back from wherever that folder is now. The run hash
+        // took the absolute path, so moving the game folder (a Steam library
+        // moved to another drive) made every environment stale and asked for
+        // a full rebuild, though no mod or setting had changed.
+        let parent = env::temp_dir().join(format!(
+            "sa-mod-manager-profile-hash-moved-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let before = parent.join("Games").join("GTA San Andreas");
+        let after = parent.join("Other Drive").join("GTA San Andreas");
+        let state = before.join(".sa-mod-manager");
+        fs::create_dir_all(state.join("profiles")).fixture("create profiles");
+        fs::create_dir_all(state.join("mods").join("a")).fixture("create mod");
+        let config = state.join("mods").join("a").join("mod.json");
+        fs::write(&config, r#"{"version":1,"id":"a","package":"x","install_roots":[]}"#).fixture("write config");
+        let document = serde_json::json!({
+            "version": 1,
+            "name": "p",
+            "mods": [{"id": "a", "enabled": true, "load_order": FIRST_LOAD_ORDER, "config": config}]
+        });
+        fs::write(state.join("profiles").join("p.json"), document.to_string()).fixture("write profile");
+        let recorded = profile_manifest_hash(&before, "p").fixture("hash");
+        fs::create_dir_all(after.parent().fixture("new parent")).fixture("create new parent");
+        fs::rename(&before, &after).fixture("move the game folder");
+
+        let moved = profile_manifest_hash(&after, "p").fixture("hash after the move");
+
+        assert_eq!(moved, recorded, "the same profile hashes the same wherever the game is");
+        fs::remove_dir_all(&parent).fixture("remove fixture");
     }
 }

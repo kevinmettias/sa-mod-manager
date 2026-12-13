@@ -210,9 +210,8 @@ pub(crate) fn environment_status(
         .as_ref()
         .map(|manifest| match manifest.profile_hash.as_deref()
         {
-            Some(expected) => profile_manifest_hash(game_root, profile_name)
-                .map(|current| current != expected)
-                .unwrap_or(false),
+            Some(expected) => profile_manifest_hash(game_root, profile_name).is_ok()
+                && !super::integrity::is_profile_manifest_current(game_root, profile_name, expected),
             None => true,
         })
         .unwrap_or(false);
