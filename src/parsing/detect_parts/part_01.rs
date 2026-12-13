@@ -292,9 +292,9 @@ fn detect_cleo_text_candidate(detection: &CandidateDetection) -> Option<InstallC
 {
     let lower = detection.lower;
     let parts = detection.parts;
-    let notes = BTreeSet::new();
     if lower.ends_with(".fxt") || parts.contains(&"cleo_text")
     {
+        let notes = BTreeSet::new();
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
@@ -317,9 +317,9 @@ fn detect_cleo_candidate(detection: &CandidateDetection) -> Option<InstallCandid
 {
     let lower = detection.lower;
     let parts = detection.parts;
-    let notes = BTreeSet::new();
     if parts[0] == "cleo" || has_cleo_script_extension(lower)
     {
+        let notes = BTreeSet::new();
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();

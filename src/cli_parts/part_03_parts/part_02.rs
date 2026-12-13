@@ -91,18 +91,6 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             "--mo2 and --bethesda describe different list formats; pass one",
         ));
     }
-    let import_format = if mo2
-    {
-        ExternalOrderFormat::Mo2
-    }
-    else if bethesda
-    {
-        ExternalOrderFormat::Bethesda
-    }
-    else
-    {
-        ExternalOrderFormat::Plain
-    };
     let list_operations = usize::from(import_list.is_some())
         + usize::from(!import_loot.is_empty())
         + usize::from(export_list.is_some())
@@ -261,6 +249,18 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if let Some(path) = import_list
     {
+        let import_format = if mo2
+        {
+            ExternalOrderFormat::Mo2
+        }
+        else if bethesda
+        {
+            ExternalOrderFormat::Bethesda
+        }
+        else
+        {
+            ExternalOrderFormat::Plain
+        };
         let imported = import_profile_order(
             &game_root,
             &profile,
