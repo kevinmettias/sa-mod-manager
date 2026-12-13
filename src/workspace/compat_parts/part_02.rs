@@ -423,12 +423,6 @@ pub(crate) fn prefer_conflict_copy(
     loser: &str,
 ) -> Result<(), AppError>
 {
-    if winner == loser
-    {
-        return Err(AppError::Usage(
-            "a conflict pair needs two different mods".to_string(),
-        ));
-    }
     let path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
@@ -440,13 +434,33 @@ pub(crate) fn prefer_conflict_copy(
         .collect();
     ordered.sort();
     let mut ids: Vec<String> = ordered.into_iter().map(|(_, id)| id).collect();
-    let Some(loser_index) = ids.iter().position(|id| id == loser) else {
+    // Ids as the user typed them (`ZZONE`) name the profile's own (`zzone`),
+    // as every other command takes them; the move and the stored rule use
+    // the profile's spelling, which a solve matches.
+    let canonical = |typed: &str| ids.iter().find(|id| id.eq_ignore_ascii_case(typed)).cloned();
+    let Some(loser) = canonical(loser) else {
+        return Err(AppError::Usage(format!(
+            "profile {profile_name} has no mod `{loser}`"
+        )));
+    };
+    let Some(winner) = canonical(winner) else {
+        return Err(AppError::Usage(format!(
+            "profile {profile_name} has no mod `{winner}`"
+        )));
+    };
+    if winner == loser
+    {
+        return Err(AppError::Usage(
+            "a conflict pair needs two different mods".to_string(),
+        ));
+    }
+    let Some(loser_index) = ids.iter().position(|id| *id == loser) else {
         return Err(AppError::Usage(format!(
             "profile {profile_name} has no mod `{loser}`"
         )));
     };
     let moved = ids.remove(loser_index);
-    let Some(winner_index) = ids.iter().position(|id| id == winner)
+    let Some(winner_index) = ids.iter().position(|id| *id == winner)
     else
     {
         return Err(AppError::Usage(format!(
@@ -461,7 +475,7 @@ pub(crate) fn prefer_conflict_copy(
         game_root,
         profile_name,
         RuleClear::Keep,
-        &[(winner.to_string(), loser.to_string())],
+        &[(winner, loser)],
     )?;
     return Ok(());
 }
