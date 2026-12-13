@@ -367,6 +367,7 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
+    const FILE_SHARE_READ: u32 = 0x1;
     #[cfg(windows)]
     #[test]
     fn a_file_a_scanner_holds_for_a_moment_is_still_removed()
@@ -376,7 +377,6 @@
         // lets go. Cleanup removed each file the run added once and failed
         // whole, leaving the game folder modded until it was run again.
         use std::os::windows::fs::OpenOptionsExt;
-        const FILE_SHARE_READ: u32 = 0x1;
         let game_root = test_root("rollback_held_new_file");
         let created = game_root.join("scripts").join("plugin.asi");
         write_file(&created, "modded");

@@ -26,6 +26,7 @@ pub(crate) struct Tool
     stderr_null: bool,
 }
 
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 impl Tool
 {
     pub(crate) fn new(program: impl Into<PathBuf>) -> Self
@@ -96,7 +97,6 @@ impl Tool
         #[cfg(windows)]
         {
             // CREATE_NO_WINDOW: the GUI manager has no console to inherit.
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
         }
         return command;

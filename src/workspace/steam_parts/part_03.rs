@@ -1,10 +1,10 @@
+const HKEY_CURRENT_USER: isize = 0x8000_0001_u32 as i32 as isize;
+const HKEY_LOCAL_MACHINE: isize = 0x8000_0002_u32 as i32 as isize;
 /// Where Windows records the Steam client: the user's `SteamPath`, then the
 /// machine-wide `InstallPath` the installer writes.
 #[cfg(windows)]
 fn registry_steam_roots() -> Vec<PathBuf>
 {
-    const HKEY_CURRENT_USER: isize = 0x8000_0001_u32 as i32 as isize;
-    const HKEY_LOCAL_MACHINE: isize = 0x8000_0002_u32 as i32 as isize;
     return [
         (HKEY_CURRENT_USER, "Software\\Valve\\Steam", "SteamPath"),
         (HKEY_LOCAL_MACHINE, "SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath"),
@@ -26,6 +26,8 @@ fn registry_steam_roots() -> Vec<PathBuf>
     return Vec::new();
 }
 
+const RRF_RT_REG_SZ: u32 = 0x0000_0002;
+const BYTES_PER_UNIT: usize = 2;
 /// A string value from the Windows registry, if it is set.
 #[cfg(windows)]
 fn registry_string(hive: isize, key: &str, value: &str) -> Option<String>
@@ -46,8 +48,6 @@ fn registry_string(hive: isize, key: &str, value: &str) -> Option<String>
         ) -> i32;
     }
 
-    const RRF_RT_REG_SZ: u32 = 0x0000_0002;
-    const BYTES_PER_UNIT: usize = 2;
     let wide = |text: &str| text.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
     let key = wide(key);
     let value = wide(value);

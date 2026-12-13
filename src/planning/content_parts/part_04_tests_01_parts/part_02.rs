@@ -116,11 +116,11 @@
         };
     }
 
+    const MOD_COUNT: usize = 120;
+    const FILES_PER_MOD: usize = 6;
     #[test]
     fn a_large_library_indexes_every_target_and_keeps_the_last_provider()
     {
-        const MOD_COUNT: usize = 120;
-        const FILES_PER_MOD: usize = 6;
         let base = env::temp_dir().join(format!(
             "sa-mod-manager-content-large-{}-{}",
             std::process::id(),

@@ -58,6 +58,12 @@ struct BootstrapInventory
     root_asis: Vec<String>,
 }
 
+const BOOTSTRAP_ASIS: [&str; 4] = [
+    "cleo.asi",
+    "modloader.asi",
+    "_nodep.asi",
+    "crashinfo.sa.asi",
+];
 fn bootstrap_and_root_asis(game_root: &Path) -> BootstrapInventory
 {
     let mut bootstrap = Vec::new();
@@ -71,12 +77,6 @@ fn bootstrap_and_root_asis(game_root: &Path) -> BootstrapInventory
     {
         bootstrap.push("modloader/_ESSENTIALS".to_string());
     }
-    const BOOTSTRAP_ASIS: [&str; 4] = [
-        "cleo.asi",
-        "modloader.asi",
-        "_nodep.asi",
-        "crashinfo.sa.asi",
-    ];
     let mut root_asis = Vec::new();
     if let Ok(entries) = fs::read_dir(game_root)
     {
@@ -101,17 +101,17 @@ fn count_files(root: &Path) -> usize
         .unwrap_or(0);
 }
 
+const DIRECT_PATHS: [&str; 7] = [
+    "models/player.img",
+    "models/gta3.img",
+    "models/gta_int.img",
+    "anim/ped.ifp",
+    "text/american.gxt",
+    "data/clothes.dat",
+    "data/shopping.dat",
+];
 fn direct_changes(game_root: &Path) -> Vec<DirectChange>
 {
-    const DIRECT_PATHS: [&str; 7] = [
-        "models/player.img",
-        "models/gta3.img",
-        "models/gta_int.img",
-        "anim/ped.ifp",
-        "text/american.gxt",
-        "data/clothes.dat",
-        "data/shopping.dat",
-    ];
     let mut changes = Vec::new();
     for relative in DIRECT_PATHS
     {

@@ -292,6 +292,7 @@ pub(crate) fn link_count(_path: &Path) -> Option<u64>
     return None;
 }
 
+const FSCTL_DUPLICATE_EXTENTS_TO_FILE: u32 = 0x0009_8344;
 /// Clone a file with an NTFS block clone (FSCTL_DUPLICATE_EXTENTS_TO_FILE):
 /// the destination gets its own extents, so later writes are independent, while
 /// the data blocks are shared until modified. Best-effort: false means the
@@ -328,7 +329,6 @@ fn is_cloneable_file_block(source: &Path, destination: &Path) -> bool
     }
 
     // CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 209, METHOD_BUFFERED, FILE_WRITE_DATA)
-    const FSCTL_DUPLICATE_EXTENTS_TO_FILE: u32 = 0x0009_8344;
     let Ok(source_file) = fs::File::open(source) else {
         return false;
     };
@@ -387,6 +387,7 @@ fn is_cloneable_file_block(_source: &Path, _destination: &Path) -> bool
     return false;
 }
 
+const RESERVE: u64 = 256 * 1024 * 1024;
 /// Bytes still needed before an isolated build is allowed to start. A copy
 /// needs the base install's size; a supported block clone needs almost nothing,
 /// but a small reserve keeps room for the staging manifest and logs. A
@@ -394,7 +395,6 @@ fn is_cloneable_file_block(_source: &Path, _destination: &Path) -> bool
 /// reports a real failure).
 fn disk_space_shortfall(required: u64, available: u64) -> Option<(u64, u64)>
 {
-    const RESERVE: u64 = 256 * 1024 * 1024;
     let needed = required.saturating_add(RESERVE);
     return (available < needed).then_some((needed, available));
 }

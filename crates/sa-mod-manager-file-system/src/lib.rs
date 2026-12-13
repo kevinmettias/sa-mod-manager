@@ -300,13 +300,13 @@ fn replace_file(staging: &Path, destination: &Path) -> io::Result<()>
     return Ok(());
 }
 
+const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
+const MOVEFILE_WRITE_THROUGH: u32 = 0x8;
 #[cfg(windows)]
 fn rename_replace(staging: &Path, destination: &Path) -> io::Result<()>
 {
     use std::os::windows::ffi::OsStrExt;
 
-    const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
-    const MOVEFILE_WRITE_THROUGH: u32 = 0x8;
     unsafe extern "system" {
         fn MoveFileExW(
             existing_file_name: *const u16,

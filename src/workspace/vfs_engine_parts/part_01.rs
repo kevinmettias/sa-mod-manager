@@ -43,6 +43,8 @@ struct ProbeOutcome
     detail: Option<String>,
 }
 
+const CAP_MOUNT: u32 = 1 << 0;
+const CAP_LAUNCH: u32 = 1 << 1;
 /// End-to-end proof that a provider actually mounts and injects: a harmless
 /// `cmd.exe` reads a file that exists only in a virtual directory. The real
 /// game is not started and the game root is a disposable directory.
@@ -52,8 +54,6 @@ pub(crate) fn probe_vfs_provider(
 ) -> Result<VfsProbeReport, AppError>
 {
     let api = super::vfs_provider::api::open()?;
-    const CAP_MOUNT: u32 = 1 << 0;
-    const CAP_LAUNCH: u32 = 1 << 1;
     if api.capabilities & (CAP_MOUNT | CAP_LAUNCH) != (CAP_MOUNT | CAP_LAUNCH)
     {
         return Err(AppError::Usage(
@@ -382,6 +382,8 @@ fn save_roots_for_profile(
     return Some(vec![("saves".to_string(), root)]);
 }
 
+const SYNCHRONIZE: u32 = 0x0010_0000;
+const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
 fn wait_for_process(pid: u32, timeout_ms: u32) -> Result<u32, AppError>
 {
     use std::ffi::c_void;
@@ -395,8 +397,6 @@ fn wait_for_process(pid: u32, timeout_ms: u32) -> Result<u32, AppError>
         fn CloseHandle(handle: *mut c_void) -> i32;
     }
 
-    const SYNCHRONIZE: u32 = 0x0010_0000;
-    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
     // SAFETY: pid names the process the caller launched; OpenProcess validates the access mask and returns null on failure, which is checked before use.
     let handle = unsafe {
         OpenProcess(

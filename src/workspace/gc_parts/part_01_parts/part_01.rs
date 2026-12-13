@@ -355,13 +355,14 @@ pub(crate) fn permanent_installs_still_applied(game_root: &Path, state: &Path) -
     return applied;
 }
 
+/// The header lines a journal writes before its first record.
+const HEADER_LINES: usize = 16;
+
 /// Whether a journal's header is a permanent install's. Only the header is
 /// read: an install journal holds a line per copied file.
 fn has_permanent_install_record(journal: &Path) -> bool
 {
     use std::io::BufRead;
-    /// The header lines a journal writes before its first record.
-    const HEADER_LINES: usize = 16;
     let Ok(file) = fs::File::open(journal) else {
         return false;
     };

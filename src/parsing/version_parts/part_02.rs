@@ -39,14 +39,14 @@ pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
     return VersionScheme::Unknown;
 }
 
+const LAST_CALENDAR_YEAR: u64 = 2099;
+const MONTHS_IN_YEAR: u64 = 12;
+const MAX_DAY_OF_MONTH: u64 = 31;
 /// Whether parsed version parts read as a date written with the year last: a
 /// day and a month in either order (`30.09.2023`, `09.30.2023`) or a month
 /// alone (`12.2023`).
 fn is_date_not_year_first(parts: &[u64]) -> bool
 {
-    const LAST_CALENDAR_YEAR: u64 = 2099;
-    const MONTHS_IN_YEAR: u64 = 12;
-    const MAX_DAY_OF_MONTH: u64 = 31;
     let Some((year, before_year)) = parts.split_last() else
     {
         return false;

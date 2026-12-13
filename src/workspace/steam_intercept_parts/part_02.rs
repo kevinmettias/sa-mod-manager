@@ -195,6 +195,7 @@ fn active_steam_account(steam_root: &Path) -> Option<String>
     return newest.map(|(_, name)| name);
 }
 
+const STEAM_ID64_BASE: u64 = 76_561_197_960_265_728;
 fn most_recent_account_from_loginusers(text: &str) -> Option<String>
 {
     let mut candidate: Option<String> = None;
@@ -212,7 +213,6 @@ fn most_recent_account_from_loginusers(text: &str) -> Option<String>
             && let Some(steam_id) = candidate.as_deref()
         {
             let numeric: u64 = steam_id.parse().ok()?;
-            const STEAM_ID64_BASE: u64 = 76_561_197_960_265_728;
             if numeric > STEAM_ID64_BASE
             {
                 return Some((numeric - STEAM_ID64_BASE).to_string());

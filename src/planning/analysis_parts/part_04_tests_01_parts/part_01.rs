@@ -178,6 +178,8 @@ const SAMPLE_THREE: usize = 3;
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
 
+    const WINDOW_PADDING: std::ops::Range<usize> = 70..90;
+    const CYRILLIC_LETTERS: usize = 45;
     #[test]
     fn text_outside_ascii_before_needed_does_not_stop_a_readme_being_read()
     {
@@ -185,7 +187,6 @@ const SAMPLE_THREE: usize = 3;
         // "needed". A character outside ASCII straddling that point (accented
         // text, Cyrillic, a symbol) made the slice cut through it, and reading
         // the readme panicked: the package could not be analysed or imported.
-        const WINDOW_PADDING: std::ops::Range<usize> = 70..90;
         for wide in ['\u{e9}', '\u{20ac}', '\u{1f600}']
         {
             for pad in WINDOW_PADDING
@@ -195,7 +196,6 @@ const SAMPLE_THREE: usize = 3;
             }
         }
         // As an import reads it: a readme line in Cyrillic that needs a mod.
-        const CYRILLIC_LETTERS: usize = 45;
         let root = test_root("requirement_wide_window");
         fs::write(root.join("gta_sa.exe"), b"exe")
             .expect("the test fixture is created before this assertion reads it");

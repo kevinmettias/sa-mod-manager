@@ -197,9 +197,9 @@ fn apply_readme_placement_vetoes(report: &mut PackageReport)
 /// `game root`, which maps to the bootstrap kind and never runs.
 const README_VETO_TARGET_STRATEGY: &str = "game directory (loader layout vetoed)";
 
+const MAX_README_BYTES: usize = 16 * 1024;
 fn collect_readme_documents(report: &mut PackageReport) -> Result<(), AppError>
 {
-    const MAX_README_BYTES: usize = 16 * 1024;
     let mut documents = Vec::new();
     let mut injectable = Vec::new();
     for readme in report.readmes.iter().take(README_SAMPLE_LIMIT).filter(|readme| !is_change_log_name(readme))

@@ -1,10 +1,10 @@
 
+const STALE_BUILD_SECS: u64 = 3600;
 /// Remove staging directories left by an interrupted build of this profile.
 /// Only folders older than `STALE_BUILD_SECS` are removed so a concurrent
 /// fresh build keeps its own staging directory.
 fn remove_interrupted_staging(deployments: &Path, profile_name: &str)
 {
-    const STALE_BUILD_SECS: u64 = 3600;
     let prefix = format!(".building-{}-", safe_name(profile_name));
     let Ok(entries) = fs::read_dir(deployments)
     else

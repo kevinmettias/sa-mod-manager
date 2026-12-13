@@ -334,11 +334,11 @@ mod tests
         return constraints;
     }
 
+    const NODE_COUNT: usize = 5_000;
+    const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
     #[test]
     fn a_large_library_solves_completely_within_a_generous_bound()
     {
-        const NODE_COUNT: usize = 5_000;
-        const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
         let ordered: Vec<String> = (0..NODE_COUNT).map(|index| format!("m{index}")).collect();
         let mut constraints = Vec::new();
         for index in 0..NODE_COUNT - 1

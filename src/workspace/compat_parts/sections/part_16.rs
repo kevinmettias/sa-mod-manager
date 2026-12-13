@@ -81,6 +81,7 @@
         fs::remove_dir_all(&gta_iv).fixture("remove fixture");
     }
 
+    const SAMPLE_LOAD_ORDER: i32 = 100;
     /// A profile `p` with one mod `m` whose roots copy each `(folder, file)`
     /// from its library source to the given game target.
     fn loader_profile(name: &str, files: &[(&str, &str, &str)]) -> PathBuf
@@ -100,7 +101,6 @@
             roots.push(serde_json::json!({"source": folder, "target": target, "kind": "direct", "enabled": true, "optional": false}));
         }
         roots.dedup();
-        const SAMPLE_LOAD_ORDER: i32 = 100;
         let config_path = state.join("mods").join("m").join("mod.json");
         fs::create_dir_all(config_path.parent().fixture("config dir")).fixture("create fixture");
         fs::write(

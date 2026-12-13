@@ -66,16 +66,16 @@ impl PackageShape
     }
 }
 
+const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
+const CONTENT: [&str; 24] = [
+    "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
+    "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
+    "esm", "bsa",
+];
 /// Classify package entries by their top-level layout. This is intentionally
 /// conservative: an unknown shape stays `Mixed` and does not gate the package.
 pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
 {
-    const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
-    const CONTENT: [&str; 24] = [
-        "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
-        "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
-        "esm", "bsa",
-    ];
     let mut installer = false;
     let mut content = false;
     let mut top_level: BTreeSet<String> = BTreeSet::new();

@@ -137,10 +137,10 @@ mod tests
         assert!(source.to_string().contains("no such file"));
     }
 
+    const SUCCESS_VALUE: u8 = 7;
     #[test]
     fn result_with_context_only_wraps_errors()
     {
-        const SUCCESS_VALUE: u8 = 7;
         let ok: Result<u8, io::Error> = Ok(SUCCESS_VALUE);
         assert_eq!(
             ok.with_context(|| "should not run")

@@ -132,11 +132,11 @@ mod winproc
         return programs;
     }
 
+    const IMAGE_PATH_UNITS: usize = 32_768;
     /// The full path of a running process's executable.
     pub(super) fn program_image_path(pid: u32) -> Option<std::path::PathBuf>
     {
         use std::os::windows::ffi::OsStringExt;
-        const IMAGE_PATH_UNITS: usize = 32_768;
         let query = query_image_name_fn()?;
         // SAFETY: FFI call taking a plain PID; returns a null handle on failure.
         let handle = unsafe { open_program_handle(PROGRAM_QUERY_LIMITED_INFORMATION, Bool(0), Dword(pid)) };
@@ -202,6 +202,7 @@ mod winproc
         return Some(unsafe { std::mem::transmute::<*const c_void, GetProgramTimesFn>(proc) });
     }
 
+    const FILETIME_LOW_WORD_BITS: u32 = 32;
     fn creation_ticks(handle: Handle) -> Option<u64>
     {
         let get_program_times = get_program_times_fn()?;
@@ -219,7 +220,6 @@ mod winproc
         {
             return None;
         }
-        const FILETIME_LOW_WORD_BITS: u32 = 32;
         return Some(
             (u64::from(creation.high_date_time.0) << FILETIME_LOW_WORD_BITS)
                 | u64::from(creation.low_date_time.0),

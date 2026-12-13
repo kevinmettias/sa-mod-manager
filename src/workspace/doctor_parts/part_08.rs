@@ -439,13 +439,13 @@ fn latest_journal(directory: &Path) -> Option<PathBuf>
         .max_by_key(|path| fs::metadata(path).and_then(|meta| meta.modified()).ok());
 }
 
+/// The header lines a journal writes before its first record.
+const HEADER_LINES: usize = 16;
 /// Whether a journal records a run: its header says `mode=ephemeral-run`.
 /// Only the header is read, since a run's journal can be large.
 fn is_run_journal(path: &Path) -> bool
 {
     use std::io::BufRead;
-    /// The header lines a journal writes before its first record.
-    const HEADER_LINES: usize = 16;
     let Ok(file) = fs::File::open(path) else {
         return false;
     };

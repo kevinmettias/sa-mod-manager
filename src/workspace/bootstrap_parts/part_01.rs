@@ -326,16 +326,16 @@ fn check_executable(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
     });
 }
 
+const SUBMODS: [&str; 6] = [
+    "SilentPatch",
+    "Widescreen Fix by ThirteenAG",
+    "Windowed Mode",
+    "FramerateVigilante",
+    "RepairGTA",
+    "RunDLL32 Fix",
+];
 fn check_essentials(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
 {
-    const SUBMODS: [&str; 6] = [
-        "SilentPatch",
-        "Widescreen Fix by ThirteenAG",
-        "Windowed Mode",
-        "FramerateVigilante",
-        "RepairGTA",
-        "RunDLL32 Fix",
-    ];
     let root = game_root.join("modloader").join("_ESSENTIALS");
     for submod in SUBMODS
     {

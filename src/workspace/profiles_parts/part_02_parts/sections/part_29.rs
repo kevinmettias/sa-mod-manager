@@ -1,3 +1,4 @@
+    const PINNED: i32 = 90;
     #[test]
     fn a_priority_pin_must_name_a_folder_of_the_profiles_mods()
     {
@@ -6,7 +7,6 @@
         // was stored without a word and never applied, so the order the user
         // asked for silently did not happen. It is still kept (a mod providing
         // it may come later), but the caller now learns it reaches nothing.
-        const PINNED: i32 = 90;
         let game_root = test_root("profile_priority_folder");
         let config = game_root.join("mods").join("pack").join("mod.json");
         fs::create_dir_all(config.parent().fixture("mod folder")).fixture("create mod folder");

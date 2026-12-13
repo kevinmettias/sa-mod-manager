@@ -1,4 +1,44 @@
 
+const NEGATIVE: [&str; 12] = [
+    "not compatible",
+    "incompatible",
+    "doesn't work",
+    "does not work",
+    "won't work",
+    "will not work",
+    "not supported",
+    "unsupported",
+    "not for",
+    "don't use",
+    "do not use",
+    "crashes",
+];
+const POSITIVE: [&str; 8] = [
+    "requires",
+    "required",
+    "needs",
+    "works with",
+    "compatible with",
+    "supports",
+    "support for",
+    "only works",
+];
+const OTHER_SOFTWARE: [&str; 7] = [
+    ".net",
+    "net framework",
+    "directx",
+    "visual c",
+    "vc++",
+    "windows ",
+    "java ",
+];
+const OTHER_GAME: [&str; 5] = [
+    "vice city",
+    "gta iv",
+    "gta 4",
+    "gta v",
+    "gta 5",
+];
 /// A compatibility statement from one readme document: explicit version
 /// mentions paired with "requires"/"works with" (supported) or "not
 /// compatible"/"do not use" (unsupported). Always `origin: "readme"`,
@@ -13,46 +53,6 @@ pub(crate) fn compat_from_readme_text(
     {
         return None;
     }
-    const NEGATIVE: [&str; 12] = [
-        "not compatible",
-        "incompatible",
-        "doesn't work",
-        "does not work",
-        "won't work",
-        "will not work",
-        "not supported",
-        "unsupported",
-        "not for",
-        "don't use",
-        "do not use",
-        "crashes",
-    ];
-    const POSITIVE: [&str; 8] = [
-        "requires",
-        "required",
-        "needs",
-        "works with",
-        "compatible with",
-        "supports",
-        "support for",
-        "only works",
-    ];
-    const OTHER_SOFTWARE: [&str; 7] = [
-        ".net",
-        "net framework",
-        "directx",
-        "visual c",
-        "vc++",
-        "windows ",
-        "java ",
-    ];
-    const OTHER_GAME: [&str; 5] = [
-        "vice city",
-        "gta iv",
-        "gta 4",
-        "gta v",
-        "gta 5",
-    ];
     let mut supported = Vec::new();
     let mut unsupported = Vec::new();
     let mut evidence = Vec::new();

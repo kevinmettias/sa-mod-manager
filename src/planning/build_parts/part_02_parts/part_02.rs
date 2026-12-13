@@ -249,10 +249,10 @@ fn remainder_game_directory_operations(
     return created;
 }
 
+const GAME_DIRECTORIES: [&str; 8] =
+    ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"];
 fn is_game_directory_name(name: &str) -> bool
 {
-    const GAME_DIRECTORIES: [&str; 8] =
-        ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"];
     return GAME_DIRECTORIES
         .iter()
         .any(|directory| directory.eq_ignore_ascii_case(name));

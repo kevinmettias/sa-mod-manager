@@ -21,8 +21,6 @@ const SAMPLE_SHARED: usize = 4;
 #[cfg(test)]
 const SAMPLE_UNDECIDED: usize = 3;
 #[cfg(test)]
-const SAMPLE_LOAD_ORDER: i32 = 100;
-#[cfg(test)]
 const SAMPLE_SECOND_LOAD_ORDER: i32 = 90;
 #[cfg(test)]
 const SAMPLE_FIRST_LOAD_ORDER: i32 = 10;

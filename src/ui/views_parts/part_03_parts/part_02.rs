@@ -1,4 +1,5 @@
 
+const COMPARE_PANEL_MIN_PROFILES: usize = 2;
 impl SanAndreasModUi
 {
     /// Profile lifecycle actions that were previously CLI-only: set-active,
@@ -111,7 +112,6 @@ impl SanAndreasModUi
     /// as `profile-diff`.
     fn profile_compare_panel(&mut self, ui: &mut egui::Ui)
     {
-        const COMPARE_PANEL_MIN_PROFILES: usize = 2;
         if self.state.profiles.len() < COMPARE_PANEL_MIN_PROFILES
         {
             return;

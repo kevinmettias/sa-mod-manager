@@ -1,3 +1,4 @@
+    const FILES_CLAIMED: usize = 2;
     #[test]
     fn a_winner_or_skip_respelled_as_a_run_reads_it_replaces_the_old_one()
     {
@@ -7,9 +8,7 @@
         // was stored beside it: the two claims named different mods,
         // suppressed each other, and the file was deployed by neither.
         let game_root = test_root("profile_winner_respelled");
-        const SAMPLE_LOAD_ORDER: i32 = 100;
         // One claim for the model and one for the config.
-        const FILES_CLAIMED: usize = 2;
         let entry = |id: &str| ProfileModEntry {
             id: id.to_string(),
             enabled: true,

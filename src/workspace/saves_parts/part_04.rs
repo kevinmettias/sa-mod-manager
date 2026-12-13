@@ -46,25 +46,35 @@ impl DocumentHomes
     }
 }
 
+/// A GUID ends in eight bytes.
+#[cfg(windows)]
+const GUID_TAIL_BYTES: usize = 8;
+
+/// Win32 KNOWNFOLDERID layout: field order and padding must match the ABI.
+#[cfg(windows)]
+// the layout mirrors the Win32 structure the shell call reads; field order and padding must match that ABI
+#[repr(C)]
+struct KnownFolderId
+{
+    data1: u32,
+    data2: u16,
+    data3: u16,
+    data4: [u8; GUID_TAIL_BYTES],
+}
+
+#[cfg(windows)]
+const FOLDERID_DOCUMENTS: KnownFolderId = KnownFolderId {
+    data1: 0xFDD3_9AD0,
+    data2: 0x238F,
+    data3: 0x46AF,
+    data4: [0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7],
+};
 /// The user's Documents folder as Windows reports it (`FOLDERID_Documents`).
 #[cfg(windows)]
 fn known_documents_folder() -> Option<PathBuf>
 {
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStringExt;
-
-    /// A GUID ends in eight bytes.
-    const GUID_TAIL_BYTES: usize = 8;
-
-    // the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
-    #[repr(C)]
-    struct KnownFolderId
-    {
-        data1: u32,
-        data2: u16,
-        data3: u16,
-        data4: [u8; GUID_TAIL_BYTES],
-    }
 
     #[link(name = "shell32")]
     unsafe extern "system"
@@ -83,12 +93,6 @@ fn known_documents_folder() -> Option<PathBuf>
         fn CoTaskMemFree(memory: *mut c_void);
     }
 
-    const FOLDERID_DOCUMENTS: KnownFolderId = KnownFolderId {
-        data1: 0xFDD3_9AD0,
-        data2: 0x238F,
-        data3: 0x46AF,
-        data4: [0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7],
-    };
     let mut raw: *mut u16 = std::ptr::null_mut();
     // SAFETY: the folder id is a valid KNOWNFOLDERID, a null token names the current user, and `raw` is a live out pointer the call fills with a CoTaskMem string.
     let result = unsafe { SHGetKnownFolderPath(&FOLDERID_DOCUMENTS, 0, std::ptr::null_mut(), &mut raw) };

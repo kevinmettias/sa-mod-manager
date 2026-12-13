@@ -64,6 +64,7 @@ mod oiv_inspect_tests
         );
     }
 
+    const NESTED_ARCHIVE_TARGETS: usize = 2;
     #[test]
     fn a_nested_archive_keeps_the_archive_it_sits_in()
     {
@@ -74,7 +75,6 @@ mod oiv_inspect_tests
         let assembly = parse_oiv_assembly(
             r#"<archive path="update\update.rpf"><archive path="x64\data\lang\americanrel.rpf"><add source="g">global.gxt2</add></archive><add source="h">common\data\handling.meta</add></archive>"#,
         );
-        const NESTED_ARCHIVE_TARGETS: usize = 2;
         assert_eq!(assembly.targets.len(), NESTED_ARCHIVE_TARGETS);
         assert_eq!(
             oiv_target_label(&assembly.targets[0].archive, &assembly.targets[0].destination),

@@ -116,6 +116,7 @@ fn handle_profile_show_command(arguments: Vec<String>) -> Result<(), AppError>
     return show_profile_json(&game_root, &profile_name);
 }
 
+const PROFILE_DIFF_PROFILES: usize = 2;
 fn handle_profile_diff_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
@@ -141,7 +142,6 @@ fn handle_profile_diff_command(arguments: Vec<String>) -> Result<(), AppError>
             other => names.push(other.to_string()),
         }
     }
-    const PROFILE_DIFF_PROFILES: usize = 2;
     if names.len() != PROFILE_DIFF_PROFILES
     {
         return Err(usage_error("profile-diff needs two profile names: <left> <right>"));

@@ -16,6 +16,7 @@ pub(crate) fn write_page_cache(
     return write_text_atomic(&path, &format!("{text}\n"));
 }
 
+const MAX_PAGE_BYTES: usize = 4 * 1024 * 1024;
 /// Fetch a mod page and extract its version. Conditional GET with the cached
 /// ETag/Last-Modified avoids re-reading an unchanged page. HTTPS only; the
 /// body is bounded before it is scanned.
@@ -25,7 +26,6 @@ pub(crate) fn fetch_page_version(
     cached: Option<&PageVersion>,
 ) -> Result<PageVersion, AppError>
 {
-    const MAX_PAGE_BYTES: usize = 4 * 1024 * 1024;
     if !url.starts_with("https://")
     {
         return Err(AppError::Usage(

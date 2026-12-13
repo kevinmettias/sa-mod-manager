@@ -214,6 +214,8 @@ pub(crate) fn is_lock_file_stale(
     return is_lock_stale(session_game_root, record, session_state);
 }
 
+const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
+const STILL_ACTIVE: u32 = 259;
 #[cfg(windows)]
 pub(crate) fn is_process_alive(pid: u32) -> bool
 {
@@ -227,8 +229,6 @@ pub(crate) fn is_process_alive(pid: u32) -> bool
         fn CloseHandle(handle: *mut c_void) -> i32;
     }
 
-    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
-    const STILL_ACTIVE: u32 = 259;
     // SAFETY: pid names a process the caller identified; OpenProcess validates the access mask and returns null on failure, which is checked before use.
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
     if handle.is_null()
@@ -281,7 +281,6 @@ pub(crate) fn process_start_ticks(pid: u32) -> Option<u64>
         fn CloseHandle(handle: *mut c_void) -> i32;
     }
 
-    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
     // SAFETY: pid names a process the caller identified; OpenProcess validates the access mask and returns null on failure, which is checked before use.
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
     if handle.is_null()
@@ -328,6 +327,7 @@ pub(crate) fn is_process_alive_with_identity(pid: u32, start_ticks: Option<u64>)
     };
 }
 
+const PROCESS_TERMINATE: u32 = 0x0001;
 /// Terminate a launched game only when its identity still matches. Used when a
 /// session cannot record process ownership and continuing would leave an
 /// untracked game writing save files.
@@ -344,8 +344,6 @@ pub(crate) fn try_terminate_process(pid: u32, start_ticks: Option<u64>) -> bool
         fn CloseHandle(handle: *mut c_void) -> i32;
     }
 
-    const PROCESS_TERMINATE: u32 = 0x0001;
-    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
     if !is_process_alive_with_identity(pid, start_ticks)
     {
         return false;

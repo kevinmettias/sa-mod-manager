@@ -1,4 +1,4 @@
-
+const CAP_WRITE_ISOLATION: u32 = 1 << 2;
 /// Launch a profile through the VFS provider: mount the overlay plan, add a
 /// per-profile overwrite mount for new files, and start the game. Waits for the
 /// game process. When the profile binds a save set, the launch runs inside a
@@ -11,9 +11,6 @@ pub(crate) fn launch_profile_via_vfs(
 ) -> Result<VfsLaunchReport, AppError>
 {
     let api = super::vfs_provider::api::open()?;
-    const CAP_MOUNT: u32 = 1 << 0;
-    const CAP_LAUNCH: u32 = 1 << 1;
-    const CAP_WRITE_ISOLATION: u32 = 1 << 2;
     if api.capabilities & (CAP_MOUNT | CAP_LAUNCH) != (CAP_MOUNT | CAP_LAUNCH)
     {
         return Err(AppError::Usage(

@@ -1,3 +1,4 @@
+use egui::Key;
 /// UI defaults and panel dimensions for the main window.
 const DEFAULT_KEEP_VERSIONS: usize = 3;
 const SECS_PER_MINUTE: u64 = 60;
@@ -21,6 +22,17 @@ include!("part_02_impl_13.rs");
 include!("part_02_impl_14.rs");
 include!("part_02_impl_15.rs");
 
+const TAB_KEYS: [(Key, UiTab); 9] = [
+    (Key::Num1, UiTab::Content),
+    (Key::Num2, UiTab::Import),
+    (Key::Num3, UiTab::Run),
+    (Key::Num4, UiTab::Mods),
+    (Key::Num5, UiTab::Telemetry),
+    (Key::Num6, UiTab::Home),
+    (Key::Num7, UiTab::Health),
+    (Key::Num8, UiTab::Saves),
+    (Key::Num9, UiTab::Game),
+];
 impl SanAndreasModUi
 {
     /// Apply the chosen light/dark palette. Cheap to call each frame, and doing so
@@ -58,17 +70,6 @@ impl SanAndreasModUi
             return;
         }
         // Detail-pane tabs, matching the strip order in `detail_panel`.
-        const TAB_KEYS: [(Key, UiTab); 9] = [
-            (Key::Num1, UiTab::Content),
-            (Key::Num2, UiTab::Import),
-            (Key::Num3, UiTab::Run),
-            (Key::Num4, UiTab::Mods),
-            (Key::Num5, UiTab::Telemetry),
-            (Key::Num6, UiTab::Home),
-            (Key::Num7, UiTab::Health),
-            (Key::Num8, UiTab::Saves),
-            (Key::Num9, UiTab::Game),
-        ];
         for (key, tab) in TAB_KEYS
         {
             if ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, key))

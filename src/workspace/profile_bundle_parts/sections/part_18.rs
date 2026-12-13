@@ -1,3 +1,4 @@
+    const SAVE_RETENTION: usize = 3;
     #[test]
     fn a_shared_bundle_does_not_carry_its_exporters_save_folders()
     {
@@ -7,7 +8,6 @@
         // snapshotted the exporter's save folder, not their own (which went
         // without a backup), and wrote snapshots wherever the exporter kept
         // theirs.
-        const SAVE_RETENTION: usize = 3;
         let root = bundle_root("shared-save-folders");
         write_empty_profile(&root, "portable");
         let exporter = root.join("exporter");

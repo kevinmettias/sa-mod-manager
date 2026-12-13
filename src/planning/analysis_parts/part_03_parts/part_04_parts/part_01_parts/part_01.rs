@@ -395,12 +395,12 @@ fn has_optional_content_mention(text: &str) -> bool
         .any(|word| lowered.contains(word));
 }
 
+const SEPARATORS: [char; 10] = ['.', ',', ';', '!', '?', '(', ')', '[', ']', ':'];
 /// The name an ordering line actually gives ("Load after Proper Fixes.").
 /// Generic continuations ("this", "the game") and missing names yield `None`,
 /// so the instruction stays evidence-only.
 fn order_target_from_line(line: &str, markers: &[&str]) -> Option<String>
 {
-    const SEPARATORS: [char; 10] = ['.', ',', ';', '!', '?', '(', ')', '[', ']', ':'];
     for marker in markers
     {
         let Some(index) = order_phrase_index(line, &[*marker]) else {

@@ -275,6 +275,7 @@ mod tests
         fs::remove_dir_all(&base).expect("remove the fixture");
     }
 
+    const CONTROL_FILE_LIMIT: u64 = 5;
     #[test]
     fn read_capped_accepts_up_to_the_limit_and_refuses_beyond_it()
     {
@@ -290,7 +291,6 @@ mod tests
         // A file exactly at the limit is read in full.
         fs::write(&path, b"12345")
             .expect("the test fixture is created before this assertion reads it");
-        const CONTROL_FILE_LIMIT: u64 = 5;
         assert_eq!(
             read_capped(&path, CONTROL_FILE_LIMIT)
                 .expect("the test fixture is created before this assertion reads it"),

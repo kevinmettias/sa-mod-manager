@@ -157,6 +157,7 @@ impl SanAndreasModUi
     }
 }
 
+const ROW_CAP: usize = 3000;
 /// The flat "Category / Target / Winner / Overwrites" table, shared by the All
 /// view and each grouped section. `id` must be unique per instance so nested
 /// grids in grouped sections do not collide.
@@ -167,7 +168,6 @@ fn content_table(
     conflict_color: egui::Color32,
 )
 {
-    const ROW_CAP: usize = 3000;
     egui::Grid::new(id.to_string())
         .striped(true)
         .num_columns(CONTENT_GRID_COLUMNS)

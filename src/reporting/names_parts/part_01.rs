@@ -453,9 +453,9 @@ fn civil_from_days(days: i64) -> CivilDate
     return CivilDate { year, month, day };
 }
 
+const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
 pub(crate) fn human_bytes(bytes: u64) -> String
 {
-    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
     let mut unit = 0;
     while value >= BYTE_UNIT_SCALE && unit < UNITS.len() - 1

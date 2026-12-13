@@ -32,11 +32,11 @@
         remove_fixture(&root);
     }
 
+    const FINISHED_UNIX: u64 = 2;
+    const MANUAL_JOURNAL_AGE_SECS: u64 = 60;
     #[test]
     fn a_manual_edit_journal_is_not_reported_as_a_run_pending_cleanup()
     {
-        const FINISHED_UNIX: u64 = 2;
-        const MANUAL_JOURNAL_AGE_SECS: u64 = 60;
         // Doctor's own fixes (a ModLoader prune, a priority apply) are
         // journaled edits. The newest journal of any kind was taken as the
         // last run: having no launch outcome, it was reported as a run to

@@ -400,6 +400,40 @@ pub(crate) struct RuntimeLogFile
     pub(crate) lines: usize,
 }
 
+const GTA_IV: [RuntimeLogFile; 3] = [
+    RuntimeLogFile {
+        path: "ScriptHook.log",
+        lines: 30,
+    },
+    RuntimeLogFile {
+        path: "ScriptHookDotNet.log",
+        lines: 30,
+    },
+    RuntimeLogFile {
+        path: "asiloader.log",
+        lines: 30,
+    },
+];
+const GTA_V: [RuntimeLogFile; 2] = [
+    RuntimeLogFile {
+        path: "ScriptHookV.log",
+        lines: 30,
+    },
+    RuntimeLogFile {
+        path: "ScriptHookVDotNet.log",
+        lines: 30,
+    },
+];
+const SA: [RuntimeLogFile; 2] = [
+    RuntimeLogFile {
+        path: "modloader/modloader.log",
+        lines: 30,
+    },
+    RuntimeLogFile {
+        path: "cleo.log",
+        lines: 20,
+    },
+];
 /// Runtime-log strategy: the loader/script-hook logs a failed run writes,
 /// with how many tail lines the doctor keeps. Saints Row reports the GTA SA
 /// runtime logs as its fallback until it has dedicated tails.
@@ -407,40 +441,6 @@ impl GameAdapterId
 {
     pub(crate) fn runtime_log_files(self) -> &'static [RuntimeLogFile]
     {
-        const GTA_IV: [RuntimeLogFile; 3] = [
-            RuntimeLogFile {
-                path: "ScriptHook.log",
-                lines: 30,
-            },
-            RuntimeLogFile {
-                path: "ScriptHookDotNet.log",
-                lines: 30,
-            },
-            RuntimeLogFile {
-                path: "asiloader.log",
-                lines: 30,
-            },
-        ];
-        const GTA_V: [RuntimeLogFile; 2] = [
-            RuntimeLogFile {
-                path: "ScriptHookV.log",
-                lines: 30,
-            },
-            RuntimeLogFile {
-                path: "ScriptHookVDotNet.log",
-                lines: 30,
-            },
-        ];
-        const SA: [RuntimeLogFile; 2] = [
-            RuntimeLogFile {
-                path: "modloader/modloader.log",
-                lines: 30,
-            },
-            RuntimeLogFile {
-                path: "cleo.log",
-                lines: 20,
-            },
-        ];
         return match self
         {
             GameAdapterId::GtaIv => &GTA_IV,

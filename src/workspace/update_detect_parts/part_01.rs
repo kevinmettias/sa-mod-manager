@@ -271,15 +271,15 @@ fn insert_token(tokens: &mut BTreeSet<String>, token: &str)
     }
 }
 
+const MARKERS: [&str; 18] = [
+    "credit", "thanks", "thank ", "based on", "powered by", "uses ", "using ",
+    "library", "libraries", "dependency", "dependencies", "requires", "required",
+    "require ", "made with", "built with", "tools used", "template",
+];
 /// A line that credits or declares a bundled/library dependency rather than
 /// pointing at the mod's own downloads.
 fn is_credit_or_dependency_line(line: &str) -> bool
 {
-    const MARKERS: [&str; 18] = [
-        "credit", "thanks", "thank ", "based on", "powered by", "uses ", "using ",
-        "library", "libraries", "dependency", "dependencies", "requires", "required",
-        "require ", "made with", "built with", "tools used", "template",
-    ];
     let lower = line.to_ascii_lowercase();
     return MARKERS.iter().any(|marker| lower.contains(marker));
 }

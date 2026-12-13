@@ -8,15 +8,15 @@ const MAX_TARGET_CHARS: usize = 40;
 const PAIR_WINDOW: usize = 2;
 const MIN_DISTINCTIVE_CHARS: usize = 4;
 
+const SUBJECTS: [&str; 12] = [
+    "model", "models", "texture", "textures", "sound", "sounds", "audio", "music",
+    "asset", "assets", "mesh", "meshes",
+];
+const PREFIXES: [&str; 3] = ["converted from ", "ported from ", "originally from "];
 /// Asset credit lines ("Model from: Forza 4", "Textures are from GTA V",
 /// "Converted from GTA IV") are provenance, not installation requirements.
 pub(crate) fn is_provenance_credit_line(line: &str) -> bool
 {
-    const SUBJECTS: [&str; 12] = [
-        "model", "models", "texture", "textures", "sound", "sounds", "audio", "music",
-        "asset", "assets", "mesh", "meshes",
-    ];
-    const PREFIXES: [&str; 3] = ["converted from ", "ported from ", "originally from "];
     let line = line.trim();
     if PREFIXES.iter().any(|prefix| line.starts_with(prefix))
     {
@@ -53,6 +53,37 @@ const INTERACTION_VERBS: [&str; 13] = [
     "need to set ", "need to open", "need to close",
 ];
 
+const SOFT: [&str; 6] = [
+    "may need",
+    "might need",
+    "may require",
+    "might require",
+    "may want",
+    "might want",
+];
+const SUPPORT: [&str; 4] = ["need help", "need assistance", "need support", "need any help"];
+const FIRST_PERSON: [&str; 3] = ["i need", "i'll need", "we need"];
+const REDIRECTS: [&str; 4] = [
+    "download the other",
+    "get the other",
+    "try the other",
+    "use the other",
+];
+const NOTES: [&str; 10] = [
+    "will look like",
+    "didn't install",
+    "did not install",
+    // "info you need to know" is reading advice, not a dependency.
+    "need to know",
+    // A recommendation to install another mod fixes or improves the game;
+    // it is not a copy of this package's content.
+    "to fix it",
+    "it is recommended",
+    "i recommend",
+    "we recommend",
+    "you should install",
+    "recommend installing",
+];
 /// A line that says `need`/`require` but is usage advice, support prose, a
 /// first-person author note, a soft "may/might" statement, a redirect to
 /// another download, or ends in a bare "you need." with nothing to obtain.
@@ -61,41 +92,10 @@ const INTERACTION_VERBS: [&str; 13] = [
 /// uninstall it" (whose verb contains `install`) is not a copy step.
 pub(crate) fn is_requirement_advice(line: &str) -> bool
 {
-    const SOFT: [&str; 6] = [
-        "may need",
-        "might need",
-        "may require",
-        "might require",
-        "may want",
-        "might want",
-    ];
-    const SUPPORT: [&str; 4] = ["need help", "need assistance", "need support", "need any help"];
-    const FIRST_PERSON: [&str; 3] = ["i need", "i'll need", "we need"];
     // A redirect to another download ("doesn't fit? download the other one")
     // is a variant hint, not a dependency of this package.
-    const REDIRECTS: [&str; 4] = [
-        "download the other",
-        "get the other",
-        "try the other",
-        "use the other",
-    ];
     // Observations about a co-op partner or the player's current state
     // ("will look like he also installed this mod") describe, not instruct.
-    const NOTES: [&str; 10] = [
-        "will look like",
-        "didn't install",
-        "did not install",
-        // "info you need to know" is reading advice, not a dependency.
-        "need to know",
-        // A recommendation to install another mod fixes or improves the game;
-        // it is not a copy of this package's content.
-        "to fix it",
-        "it is recommended",
-        "i recommend",
-        "we recommend",
-        "you should install",
-        "recommend installing",
-    ];
     if SOFT.iter().any(|phrase| line.contains(phrase))
     {
         return true;
@@ -137,15 +137,15 @@ pub(crate) fn requirement_target_from_raw(raw: &str) -> Option<String>
         .or_else(|| file_noun_in_requirement_line(raw));
 }
 
+const MARKERS: [&str; 4] = ["you need ", "need ", "requires ", "require "];
+const IMPERATIVE_VERBS: [&str; 16] = [
+    "download", "install", "get", "use", "try", "see", "read", "check", "open", "run",
+    "click", "select", "choose", "copy", "put", "drop",
+];
 fn requirement_tool_from_raw(raw: &str) -> Option<String>
 {
-    const MARKERS: [&str; 4] = ["you need ", "need ", "requires ", "require "];
     // An imperative verb after the marker names no object ("you need to
     // download …"); skip it so the object, when there is one, is the target.
-    const IMPERATIVE_VERBS: [&str; 16] = [
-        "download", "install", "get", "use", "try", "see", "read", "check", "open", "run",
-        "click", "select", "choose", "copy", "put", "drop",
-    ];
     let lower = raw.to_ascii_lowercase();
     for marker in MARKERS
     {
@@ -272,13 +272,13 @@ fn file_name_in_requirement_line(raw: &str) -> Option<String>
     return None;
 }
 
+const ADJECTIVES: [&str; 10] = [
+    "custom", "updated", "new", "old", "other", "this", "that", "the", "a", "an",
+];
 /// A named artifact without an extension ("download the updated custom
 /// gameconfig file") still names what to obtain: the noun before `file`.
 fn file_noun_in_requirement_line(raw: &str) -> Option<String>
 {
-    const ADJECTIVES: [&str; 10] = [
-        "custom", "updated", "new", "old", "other", "this", "that", "the", "a", "an",
-    ];
     let words: Vec<&str> = raw.split_whitespace().collect();
     for pair in words.windows(PAIR_WINDOW)
     {
@@ -400,22 +400,22 @@ pub(crate) fn review_reason_note(reasons: &[String], note: ReviewNote) -> String
     };
 }
 
+const PHRASES: [&str; 9] = [
+    "clean copy",
+    "clean install",
+    "clean version",
+    "original copy",
+    "original install",
+    "vanilla copy",
+    "vanilla install",
+    "unmodified copy",
+    "unmodified game",
+];
 /// A requirement for an unmodified installation ("You need a CLEAN copy of GTA
 /// San Andreas") names the user's own game, not an installable package. The
 /// target says what is required without pretending the manager can provide it.
 pub(crate) fn clean_game_requirement(line: &str) -> Option<String>
 {
-    const PHRASES: [&str; 9] = [
-        "clean copy",
-        "clean install",
-        "clean version",
-        "original copy",
-        "original install",
-        "vanilla copy",
-        "vanilla install",
-        "unmodified copy",
-        "unmodified game",
-    ];
     if PHRASES.iter().any(|phrase| line.contains(phrase))
     {
         return Some("clean game install".to_string());

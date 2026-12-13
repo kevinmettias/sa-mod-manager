@@ -8,7 +8,6 @@
         // stopped being deployed at all. A winner typed with a stray space
         // was also stored with it and then matched no mod.
         let game_root = test_root("profile_winner_replace");
-        const SAMPLE_LOAD_ORDER: i32 = 100;
         let entry = |id: &str| ProfileModEntry {
             id: id.to_string(),
             enabled: true,

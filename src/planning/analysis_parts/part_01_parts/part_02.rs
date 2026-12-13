@@ -151,10 +151,10 @@ fn is_folder_not_a_choice(path: &str, known: &BTreeSet<String>) -> bool
         || is_uninstall_path(path);
 }
 
+const MIN_OPTION_LABEL_CHARS: usize = 3;
 /// Words that appear in every install readme and therefore identify nothing.
 fn is_distinctive_option_label(token: &str) -> bool
 {
-    const MIN_OPTION_LABEL_CHARS: usize = 3;
     if token.len() < MIN_OPTION_LABEL_CHARS
     {
         return false;

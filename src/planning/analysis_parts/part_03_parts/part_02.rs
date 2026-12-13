@@ -239,27 +239,27 @@ fn requirement_target_from_line(line: &str, raw: &str) -> Option<String>
     return crate::planning::readme_prose::requirement_target_from_raw(raw);
 }
 
+const NEGATED_PHRASES: [&str; 15] = [
+    "not needed",
+    "no need",
+    "don't need",
+    "dont need",
+    "do not need",
+    "doesn't need",
+    "does not need",
+    "isn't needed",
+    "is not needed",
+    "aren't needed",
+    "are not needed",
+    "not required",
+    "isn't required",
+    "is not required",
+    "without needing",
+];
 /// A requirement marker inside a negated clause ("no additional mod … is
 /// needed") states the opposite: nothing has to be installed.
 fn has_negated_requirement(line: &str) -> bool
 {
-    const NEGATED_PHRASES: [&str; 15] = [
-        "not needed",
-        "no need",
-        "don't need",
-        "dont need",
-        "do not need",
-        "doesn't need",
-        "does not need",
-        "isn't needed",
-        "is not needed",
-        "aren't needed",
-        "are not needed",
-        "not required",
-        "isn't required",
-        "is not required",
-        "without needing",
-    ];
     if NEGATED_PHRASES.iter().any(|phrase| line.contains(phrase))
     {
         return true;

@@ -293,12 +293,12 @@ struct Pcsx2State
     memory_entries: Vec<EmulatorMemoryEntry>,
 }
 
+const MARKER: &str = "PCSX2 Savestate Version.id";
 fn inspect_pcsx2_state(
     path: &Path,
     notes: &mut Vec<String>,
 ) -> Result<Pcsx2State, ()>
 {
-    const MARKER: &str = "PCSX2 Savestate Version.id";
     let file = fs::File::open(path).map_err(|err| {
         notes.push(format!("cannot open PCSX2 state: {err}"));
     })?;

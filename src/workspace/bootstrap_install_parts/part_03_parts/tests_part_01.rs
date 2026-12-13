@@ -126,6 +126,7 @@
         remove_fixture_tree(&root);
     }
 
+    const EXPECTED_SKIPPED_GAME_FILES: usize = 4;
     #[test]
     fn every_supported_game_executable_and_launcher_is_left_alone()
     {
@@ -144,7 +145,6 @@
 
         let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
 
-        const EXPECTED_SKIPPED_GAME_FILES: usize = 4;
         assert_eq!(install.skipped.len(), EXPECTED_SKIPPED_GAME_FILES, "{:?}", install.skipped);
         for name in ["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"]
         {

@@ -44,6 +44,7 @@
         remove_fixture_tree(&game_root);
     }
 
+    const FILE_SHARE_READ: u32 = 0x1;
     #[cfg(windows)]
     #[test]
     fn a_game_file_held_open_for_a_moment_is_still_replaced()
@@ -53,7 +54,6 @@
         // until it lets go. The run renamed once and failed whole; the state
         // writes already retried that refusal.
         use std::os::windows::fs::OpenOptionsExt;
-        const FILE_SHARE_READ: u32 = 0x1;
         let game_root = env::temp_dir().join(format!(
             "sa-mod-manager-held-destination-{}-{}",
             std::process::id(),

@@ -240,11 +240,11 @@ fn is_quote_character(character: char) -> bool
     );
 }
 
+const DESTINATION: [&str; 6] = ["to", "into", "in", "at", "inside", "within"];
 fn is_after_destination_preposition(before: &str) -> bool
 {
     // "to \"modloader\"" and "to your \"modloader\"" both name a destination;
     // a possessive or article may sit between the preposition and the name.
-    const DESTINATION: [&str; 6] = ["to", "into", "in", "at", "inside", "within"];
     let words: Vec<&str> = before.split_whitespace().collect();
     return words.iter().rev().take(MATCH_LAST_WORDS).any(|word| DESTINATION.contains(word));
 }

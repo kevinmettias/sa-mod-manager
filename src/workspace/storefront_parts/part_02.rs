@@ -282,6 +282,7 @@ fn selected_asset(
     };
 }
 
+const MAX_DOWNLOAD_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 fn download_to_file(
     url: &str,
     expected_size: Option<u64>,
@@ -292,7 +293,6 @@ fn download_to_file(
     use sha2::Digest;
     use std::io::Read;
     use std::io::Write;
-    const MAX_DOWNLOAD_BYTES: u64 = 8 * 1024 * 1024 * 1024;
     if !url.starts_with("https://")
     {
         return Err(AppError::Usage(format!(

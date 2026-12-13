@@ -38,11 +38,11 @@ pub(crate) fn path_from_package_root(source_root: &str) -> Result<PathBuf, AppEr
     return Ok(out);
 }
 
+const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 #[cfg(windows)]
 pub(crate) fn is_reparse_point(metadata: &fs::Metadata) -> bool
 {
     use std::os::windows::fs::MetadataExt;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
     return metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0;
 }
 

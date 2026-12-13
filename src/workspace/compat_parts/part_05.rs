@@ -267,6 +267,7 @@ pub(crate) fn idle_winner_rules(
     return Ok(idle);
 }
 
+const MAX_DISAGREEMENTS: usize = 3;
 /// Problems with a profile's `winners` overrides that would silently stop a file
 /// from being copied. A run lets a claim decide only among a file's providers,
 /// so a pattern naming a mod that lacks a file leaves that file to load order
@@ -285,7 +286,6 @@ pub(crate) fn winner_override_problems(
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
     let mut problems = Vec::new();
-    const MAX_DISAGREEMENTS: usize = 3;
     let mut disagreements = 0usize;
     for entry in &index.entries
     {

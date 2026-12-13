@@ -40,13 +40,13 @@ fn has_game_root_mention(line: &str) -> bool
         || has_main_qualifier_folder_mention(line);
 }
 
+const MAX_QUALIFIER_WORDS: usize = 3;
 /// "main <qualifier> folder/directory" names the game root when the qualifier
 /// is a short game-title phrase ("main GTA V folder", "main game directory").
 /// A qualifier naming a game subfolder ("main mods folder") keeps its own
 /// meaning, so it is not treated as the root.
 fn has_main_qualifier_folder_mention(line: &str) -> bool
 {
-    const MAX_QUALIFIER_WORDS: usize = 3;
     let subfolder_words = [
         "data", "models", "text", "anim", "audio", "cleo", "modloader", "mods", "scripts",
         "plugins", "update",
@@ -163,11 +163,11 @@ fn archive_entry_names(line_lower: &str, path_lower: &str) -> Option<bool>
     return Some(names_file);
 }
 
+const MIN_EVIDENCE_STEM_CHARS: usize = 5;
 /// Whether the line names the stem as a whole word. Short stems are ordinary
 /// words (`wad`, `hud`) and match prose too readily.
 fn has_file_stem_mention(line_lower: &str, stem: &str) -> bool
 {
-    const MIN_EVIDENCE_STEM_CHARS: usize = 5;
     if stem.len() < MIN_EVIDENCE_STEM_CHARS
     {
         return false;

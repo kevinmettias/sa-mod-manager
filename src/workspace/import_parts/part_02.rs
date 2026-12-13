@@ -342,16 +342,16 @@ fn standalone_tool(report: &PackageReport, game_root: &Path) -> Option<String>
     });
 }
 
+const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
+const CONTENT: [&str; 38] = [
+    "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
+    "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
+    "esm", "bsa", // audio, video and raw texture payloads are content too
+    "wav", "ogg", "mp3", "flac", "aac", "opus", "wma", "bik", "avi", "mp4", "wmv",
+    "mkv", "dds", "tga",
+];
 fn is_installer_payload(entries: &[PackageEntry]) -> bool
 {
-    const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
-    const CONTENT: [&str; 38] = [
-        "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
-        "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
-        "esm", "bsa", // audio, video and raw texture payloads are content too
-        "wav", "ogg", "mp3", "flac", "aac", "opus", "wma", "bik", "avi", "mp4", "wmv",
-        "mkv", "dds", "tga",
-    ];
     let mut has_installer = false;
     let mut has_content = false;
     for entry in entries.iter().filter(|entry| !entry.is_dir)

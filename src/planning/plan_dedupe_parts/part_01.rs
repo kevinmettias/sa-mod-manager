@@ -238,12 +238,12 @@ struct OptionSource
     overlay: bool,
 }
 
+const EXAMPLES: usize = 3;
 /// The plan-facing warning for a contradictory selection. Deploy order decides
 /// the winner silently, so the message names the options and the files both
 /// would write.
 pub(crate) fn option_collision_message(collision: &OptionCollision) -> String
 {
-    const EXAMPLES: usize = 3;
     let shown: Vec<&str> = collision
         .shared
         .iter()

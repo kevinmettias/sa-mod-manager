@@ -147,6 +147,7 @@ fn package_extension(package: &Path) -> Option<String>
         .map(|ext| ext.to_ascii_lowercase());
 }
 
+const PROBE_ENTRY_LIMIT: usize = 32;
 /// Whether the native zip reader refuses this archive as an unsupported zip
 /// feature (as opposed to a missing file or a corrupt archive, which must keep
 /// reporting their own error). The refusal surfaces when an entry reader is
@@ -155,7 +156,6 @@ fn package_extension(package: &Path) -> Option<String>
 /// appear in any real package long before this window ends.
 fn is_native_zip_rejecting(package: &Path) -> bool
 {
-    const PROBE_ENTRY_LIMIT: usize = 32;
     let Ok(file) = fs::File::open(package) else {
         return false;
     };

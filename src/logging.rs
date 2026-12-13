@@ -239,6 +239,7 @@ mod tests
     const SAMPLE_ROTATE_LIMIT: u64 = 100;
     const SAMPLE_LOG_BYTES: usize = 150;
 
+    const OVERSIZED_LOG_BYTES: usize = 200;
     #[test]
     fn rotate_moves_oversized_log_to_backup_and_replaces_prior_backup()
     {
@@ -260,7 +261,6 @@ mod tests
         assert!(!backup.exists());
 
         // An oversized file is moved to `.1` so the next open starts fresh.
-        const OVERSIZED_LOG_BYTES: usize = 200;
         fs::write(&log, vec![b'x'; OVERSIZED_LOG_BYTES])
             .expect("the test fixture is created before this assertion reads it");
         assert!(has_rotated_if_over_limit(&log, SAMPLE_ROTATE_LIMIT));

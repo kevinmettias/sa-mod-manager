@@ -328,11 +328,11 @@ mod tests
         assert_eq!(outcome.text, "[A]\nK=new\nOther=2\n");
     }
 
+    const KEY_COUNT: usize = 20_000;
+    const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
     #[test]
     fn a_large_preset_mix_is_indexed_not_quadratic()
     {
-        const KEY_COUNT: usize = 20_000;
-        const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
         let mut base = String::from("[SECTION]
 ");
         for index in 0..KEY_COUNT

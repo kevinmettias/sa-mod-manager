@@ -176,6 +176,7 @@ fn hash_gate(expected: Option<&str>, actual: Option<&str>) -> Result<(), String>
     };
 }
 
+const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x0000_0008;
 #[cfg(windows)]
 fn load_abi_version(path: &Path) -> AbiVersion
 {
@@ -196,7 +197,6 @@ fn load_abi_version(path: &Path) -> AbiVersion
 
     // Resolve the provider's own dependencies (usvfs_x64.dll) from the
     // provider directory rather than the application/current directory.
-    const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x0000_0008;
 
     let wide: Vec<u16> = path
         .as_os_str()

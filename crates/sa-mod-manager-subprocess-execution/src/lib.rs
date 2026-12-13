@@ -67,6 +67,7 @@ impl Tool
         return self.command().output();
     }
 
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     fn command(&self) -> Command
     {
         #[cfg(windows)]
@@ -89,7 +90,6 @@ impl Tool
         #[cfg(windows)]
         {
             // CREATE_NO_WINDOW: the GUI manager has no console to inherit.
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
         }
         return command;

@@ -355,6 +355,7 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    const COMPACTED_CAP: usize = 2;
     #[test]
     fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare()
     {
@@ -364,7 +365,6 @@ mod tests
         // completion gate went on reporting the deployment as materialized and
         // compaction kept the prepare forever. `applied_runs` pairs runs by
         // transaction id, the journal's file name; so does everything here.
-        const COMPACTED_CAP: usize = 2;
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-deploy-history-paths-{}-{}",
             std::process::id(),
