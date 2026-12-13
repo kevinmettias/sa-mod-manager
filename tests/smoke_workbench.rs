@@ -689,6 +689,12 @@ fn readme_order_edges_apply_in_both_directions_cases() -> Vec<(&'static str, &'s
 // Real-world shape: `INTER 'QuantV' 2023 ReShade Presets` (D:/GTA 5/Graphics)
 // ships Presets/QuantV_basic.ini and QuantV_cinematic.ini differing mainly in
 // the top-level Techniques line and per-effect [*.fx] settings.
+/// The two source folders the compose fixture builds.
+const SAMPLE_COMPOSE_SOURCES: [&str; 2] = ["alpha_src", "beta_src"];
+/// The two compose mods: id, source folder and load order.
+const SAMPLE_COMPOSE_MODS: [(&str, &str, i32); 2] =
+    [("alpha", "alpha_src", 100), ("beta", "beta_src", 200)];
+
 #[test]
 fn compose_builds_a_package_from_picked_files_with_provenance()
 {
@@ -696,9 +702,9 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
     let alpha = root.join("alpha_src");
     let beta = root.join("beta_src");
-    for source in [&alpha, &beta]
+    for folder in SAMPLE_COMPOSE_SOURCES
     {
-        fs::create_dir_all(source.join("models").join("txd")).expect("create fixture");
+        fs::create_dir_all(root.join(folder).join("models").join("txd")).expect("create fixture");
     }
     fs::write(alpha.join("models").join("txd").join("skin.txd"), b"alpha-skin")
         .expect("write fixture");
@@ -710,8 +716,9 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
 
     let state = root.join(".sa-mod-manager");
     let mut config_paths = Vec::new();
-    for (id, source, load_order) in [("alpha", &alpha, 100), ("beta", &beta, 200)]
+    for (id, folder, load_order) in SAMPLE_COMPOSE_MODS
     {
+        let source = root.join(folder);
         let dir = state.join("mods").join(id);
         fs::create_dir_all(&dir).expect("create fixture");
         let config_path = dir.join("mod.json");
@@ -1495,6 +1502,10 @@ fn mod_repair_package_fixes_a_double_encoded_path()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// The two dry-run edits that must be refused rather than applied.
+const SAMPLE_DRY_RUN_EDITS: [&[&str]; 2] =
+    [&["--rule", "high_mod", "low_mod"], &["--apply"]];
+
 #[test]
 fn a_load_order_dry_run_without_an_import_list_writes_nothing()
 {
@@ -1507,7 +1518,7 @@ fn a_load_order_dry_run_without_an_import_list_writes_nothing()
     let profile = root.join(".sa-mod-manager").join("profiles").join("dry.json");
     let before = fs::read(&profile).expect("read profile");
 
-    for edit in [&["--rule", "high_mod", "low_mod"][..], &["--apply"][..]]
+    for edit in SAMPLE_DRY_RUN_EDITS
     {
         let mut args = vec!["load-order", "dry", "--game", game];
         args.extend_from_slice(edit);

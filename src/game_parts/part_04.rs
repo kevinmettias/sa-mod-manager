@@ -149,11 +149,18 @@ mod tests
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+/// The quote character the fixture types around a game folder.
+const CLOSING_QUOTE: char = '"';
+/// How many argument spellings the fixture tries.
+const GAME_FOLDER_ARGUMENT_COUNT: usize = 2;
+
 /// The two ways the fixture types a game folder with a trailing backslash.
-fn quoted_game_folder_arguments(typed: &str) -> [String; 2]
+fn quoted_game_folder_arguments(typed: &str) -> [String; GAME_FOLDER_ARGUMENT_COUNT]
 {
-    const QUOTE: char = '"';
-    return [format!("{typed}{QUOTE}"), format!("{typed}{QUOTE} --profile racing")];
+    return [
+        format!("{typed}{CLOSING_QUOTE}"),
+        format!("{typed}{CLOSING_QUOTE} --profile racing"),
+    ];
 }
 
     #[test]

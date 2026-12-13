@@ -247,6 +247,9 @@ fn skipped_files_are_not_materialized()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// The two mods' payload texts, by source folder name.
+const SAMPLE_CONFLICT_CONTENTS: [(&str, &str); 2] = [("a", "from-a"), ("b", "from-b")];
+
 #[test]
 fn file_winner_override_beats_later_load_order()
 {
@@ -255,8 +258,9 @@ fn file_winner_override_beats_later_load_order()
     run(&root, &["init", "--game", &root.display().to_string()]);
     let source_a = root.join("sources").join("a");
     let source_b = root.join("sources").join("b");
-    for (source, content) in [(&source_a, "from-a"), (&source_b, "from-b")]
+    for (name, content) in SAMPLE_CONFLICT_CONTENTS
     {
+        let source = root.join("sources").join(name);
         fs::create_dir_all(source.join("payload")).expect("create source");
         fs::write(source.join("payload").join("same.txt"), content).expect("write payload");
     }

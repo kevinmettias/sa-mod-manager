@@ -234,22 +234,32 @@
         );
     }
 
+    /// Each readme line, its candidate folders and the chosen source.
+    const SAMPLE_INFER_SOURCE_CASES: [(&str, &[&str], &str); 2] = [
+        (
+            "copy (optionals)/(optional - avery)/proper fixes to the modloader folder.",
+            &["Proper Fixes", "(optionals)/(optional - Avery)/Proper Fixes"],
+            "(optionals)/(optional - Avery)/Proper Fixes",
+        ),
+        (
+            "1 put gta vehicle sounds to modloader folder",
+            &["to modloader", "to modloader/GTA VEHICLE SOUNDS"],
+            "to modloader/GTA VEHICLE SOUNDS",
+        ),
+    ];
+
     #[test]
-    fn a_line_that_spells_the_nested_path_still_wins_by_specificity()
+    fn infer_source_prefers_the_path_the_line_spells_over_the_wrapper()
     {
-        let candidates = vec![
-            "Proper Fixes".to_string(),
-            "(optionals)/(optional - Avery)/Proper Fixes".to_string(),
-        ];
-        assert_eq!(
-            super::infer_source_from_line(
-                "copy (optionals)/(optional - avery)/proper fixes to the modloader folder.",
-                &candidates,
-                "",
-            ),
-            Some("(optionals)/(optional - Avery)/Proper Fixes".to_string()),
-            "a written-out path selects that folder regardless of the readme"
-        );
+        for (line, candidates, expected) in SAMPLE_INFER_SOURCE_CASES
+        {
+            let owned: Vec<String> = candidates.iter().map(|entry| entry.to_string()).collect();
+            assert_eq!(
+                super::infer_source_from_line(line, &owned, ""),
+                Some(expected.to_string()),
+                "{line}"
+            );
+        }
     }
 
     #[test]
@@ -345,24 +355,6 @@
                 .any(|hint| hint.contains("loader mirror was dropped"))
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
-    }
-
-    #[test]
-    fn the_payload_named_before_the_destination_is_the_source()
-    {
-        let candidates = vec![
-            "to modloader".to_string(),
-            "to modloader/GTA VEHICLE SOUNDS".to_string(),
-        ];
-        assert_eq!(
-            super::infer_source_from_line(
-                "1 put gta vehicle sounds to modloader folder",
-                &candidates,
-                "",
-            ),
-            Some("to modloader/GTA VEHICLE SOUNDS".to_string()),
-            "the named folder is the source; the destination wrapper is not"
-        );
     }
 
     #[test]

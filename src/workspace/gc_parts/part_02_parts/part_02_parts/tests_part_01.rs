@@ -275,8 +275,14 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+/// How many scratch folders the fixture creates.
+const SCRATCH_FOLDER_COUNT: usize = 2;
+
 /// The scratch folders the fixture creates: one abandoned, one running.
-fn scratch_folders<'a>(abandoned: &'a Path, running: &'a Path) -> [&'a Path; 2]
+fn scratch_folders<'a>(
+    abandoned: &'a Path,
+    running: &'a Path,
+) -> [&'a Path; SCRATCH_FOLDER_COUNT]
 {
     return [abandoned, running];
 }

@@ -267,8 +267,13 @@
         }
     }
 
+/// How many mods the fixture profiles.
+const WINNER_ENTRY_COUNT: usize = 2;
+
 /// The two mods' entries, with `b` in the absent state the case names.
-fn winner_entries(b_state: Option<TestModState>) -> [(&'static str, i32, Option<TestModState>); 2]
+fn winner_entries(
+    b_state: Option<TestModState>,
+) -> [(&'static str, i32, Option<TestModState>); WINNER_ENTRY_COUNT]
 {
     return [
         ("a", FIRST_LOAD_ORDER, Some(TestModState::Enabled)),

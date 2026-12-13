@@ -369,8 +369,16 @@ const PARTIAL_TWO: u32 = 2;
         remove_directory_if_exists(&game_root).expect("remove fixture");
     }
 
+/// How many journal lines the fixture writes before it tears the next one.
+const TORN_JOURNAL_LINE_COUNT: usize = 3;
+
 /// The three journal lines the fixture writes before it tears the fourth.
-fn torn_journal_lines(first: &Path, second: &Path, backup: &Path, source: &Path) -> [String; 3]
+fn torn_journal_lines(
+    first: &Path,
+    second: &Path,
+    backup: &Path,
+    source: &Path,
+) -> [String; TORN_JOURNAL_LINE_COUNT]
 {
     return [
         backup_line(first, backup),

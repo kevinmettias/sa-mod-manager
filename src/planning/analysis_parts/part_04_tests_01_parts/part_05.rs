@@ -304,34 +304,7 @@
         fs::write(root.join("gta_sa.exe"), b"exe")
             .expect("the test fixture is created before this assertion reads it");
         let with_data = ["Pack/CLEO/a.cs", "Pack/data/c.dat", "Pack/modloader/PackML/b.dff"];
-        let cases = [
-            (
-                "Steps.zip",
-                "How to install:\n1. Copy the \"CLEO\" folder to your GTA SA directory.\n2. Copy the \"data\" folder to your GTA SA directory.\n3. Copy the \"modloader\" folder to your GTA SA directory.",
-                with_data.as_slice(),
-            ),
-            (
-                "Required.zip",
-                "How to install:\nCopy the \"data\" folder to your GTA SA directory.\nRequires CLEO 4.",
-                with_data.as_slice(),
-            ),
-            (
-                "Unquoted.zip",
-                "How to install:\n1. Copy the CLEO folder to your GTA SA directory.\n2. Copy the modloader folder to your GTA SA directory.",
-                ["Pack/CLEO/a.cs", "Pack/modloader/PackML/b.dff"].as_slice(),
-            ),
-            (
-                "Portuguese.zip",
-                "Instala\u{e7}\u{e3}o:\nCopie a pasta modloader para a pasta do jogo.\nCopie a pasta CLEO para a pasta do jogo.",
-                ["Pack/CLEO/a.cs", "Pack/modloader/PackML/b.dff"].as_slice(),
-            ),
-            (
-                "Spanish.zip",
-                "Instalacion:\nCopia la carpeta CLEO en la carpeta del juego.\nCopia la carpeta data en la carpeta del juego.",
-                with_data.as_slice(),
-            ),
-        ];
-        for (name, readme, payload) in cases
+        for (name, readme, payload) in readme_step_cases(&with_data)
         {
             let package = root.join(name);
             let mut entries: Vec<(&str, &str)> = payload.iter().map(|path| (*path, "payload")).collect();
@@ -379,6 +352,41 @@
         assert_eq!(extras, Some("CLEO"), "a wrapped destination still applies");
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+/// The README forms the fixture parses: zip name, readme text and the package
+/// payload it lists.
+fn readme_step_cases<'a>(
+    with_data: &[&'a str],
+) -> Vec<(&'static str, &'static str, Vec<&'a str>)>
+{
+    return vec![
+        (
+        "Steps.zip",
+        "How to install:\n1. Copy the \"CLEO\" folder to your GTA SA directory.\n2. Copy the \"data\" folder to your GTA SA directory.\n3. Copy the \"modloader\" folder to your GTA SA directory.",
+        with_data.to_vec(),
+        ),
+        (
+        "Required.zip",
+        "How to install:\nCopy the \"data\" folder to your GTA SA directory.\nRequires CLEO 4.",
+        with_data.to_vec(),
+        ),
+        (
+        "Unquoted.zip",
+        "How to install:\n1. Copy the CLEO folder to your GTA SA directory.\n2. Copy the modloader folder to your GTA SA directory.",
+        ["Pack/CLEO/a.cs", "Pack/modloader/PackML/b.dff"].to_vec(),
+        ),
+        (
+        "Portuguese.zip",
+        "Instala\u{e7}\u{e3}o:\nCopie a pasta modloader para a pasta do jogo.\nCopie a pasta CLEO para a pasta do jogo.",
+        ["Pack/CLEO/a.cs", "Pack/modloader/PackML/b.dff"].to_vec(),
+        ),
+        (
+        "Spanish.zip",
+        "Instalacion:\nCopia la carpeta CLEO en la carpeta del juego.\nCopia la carpeta data en la carpeta del juego.",
+        with_data.to_vec(),
+        ),
+    ];
+}
 
     #[test]
     fn a_readme_sentence_wrapped_before_its_destination_keeps_it()

@@ -57,9 +57,12 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+/// How many launcher spellings the fixture tries.
+const SHARED_LAUNCHER_COUNT: usize = 2;
+
 /// The launcher values the bundle fixture tries: an absolute outside path and
 /// one that climbs out of the game folder.
-fn shared_launcher_cases(outside: &str) -> [(&str, &'static str); 2]
+fn shared_launcher_cases(outside: &str) -> [(&str, &'static str); SHARED_LAUNCHER_COUNT]
 {
     return [(outside, "absolute"), ("../../outside.exe", "climbing")];
 }

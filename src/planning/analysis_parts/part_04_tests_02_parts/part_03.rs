@@ -182,34 +182,65 @@ screenshot: SS.png
             .expect("the test fixture is created before this assertion reads it");
     }
 
-    #[test]
-    fn wrapper_and_injector_versions_are_options()
+    /// One fixture archive and the option-group suffixes it must offer.
+    struct VersionOptionCase<'a>
     {
-        let root = test_root("enb_delivery_modes");
-        fs::write(root.join("GTAIV.exe"), b"exe")
-            .expect("the test fixture is created before this assertion reads it");
-        let package = root.join("enb.zip");
-        write_zip_package(
-            &package,
-            &[
+        root_name: &'a str,
+        executable: &'a str,
+        package: &'a str,
+        entries: &'a [(&'a str, &'a str)],
+        expected: &'a [&'a str],
+    }
+
+    /// Each fixture archive and the option-group suffixes it must offer.
+    const SAMPLE_VERSION_OPTION_CASES: [VersionOptionCase<'static>; 2] = [
+        VersionOptionCase {
+            root_name: "enb_delivery_modes",
+            executable: "GTAIV.exe",
+            package: "enb.zip",
+            entries: &[
                 ("Injector version/Injector.ini", "config"),
                 ("Injector version/enbseries.dll", "runtime"),
                 ("Wrapper version/d3d9.dll", "runtime"),
             ],
-        );
-        let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
-        let options = &report.option_groups;
-        assert!(
-            options.iter().any(|group| group.ends_with("Injector version")),
-            "options: {options:?}"
-        );
-        assert!(
-            options.iter().any(|group| group.ends_with("Wrapper version")),
-            "options: {options:?}"
-        );
-        remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            expected: &["Injector version", "Wrapper version"],
+        },
+        VersionOptionCase {
+            root_name: "quality_tiers",
+            executable: "gta_sa.exe",
+            package: "graphics.zip",
+            entries: &[
+                ("SA DirectX/1 - High/d3d9.dll", "runtime"),
+                ("SA DirectX/2 - Medium/d3d9.dll", "runtime"),
+                ("SA DirectX/3 - Low/d3d9.dll", "runtime"),
+            ],
+            expected: &["1 - High", "3 - Low"],
+        },
+    ];
+
+    #[test]
+    fn version_folders_are_option_groups()
+    {
+        for case in SAMPLE_VERSION_OPTION_CASES
+        {
+            let root = test_root(case.root_name);
+            fs::write(root.join(case.executable), b"exe")
+                .expect("the test fixture is created before this assertion reads it");
+            let package = root.join(case.package);
+            write_zip_package(&package, case.entries);
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = &report.option_groups;
+            for suffix in case.expected
+            {
+                assert!(
+                    options.iter().any(|group| group.ends_with(suffix)),
+                    "{suffix}: {options:?}"
+                );
+            }
+            remove_directory_if_exists(&root)
+                .expect("the test fixture is created before this assertion reads it");
+        }
     }
 
     #[test]
@@ -363,36 +394,6 @@ screenshot: SS.png
             payload.readme_evidence.is_none(),
             "an ordinary word is not evidence: {:?}",
             payload.readme_evidence
-        );
-        remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
-    }
-
-    #[test]
-    fn quality_tiers_are_options()
-    {
-        let root = test_root("quality_tiers");
-        fs::write(root.join("gta_sa.exe"), b"exe")
-            .expect("the test fixture is created before this assertion reads it");
-        let package = root.join("graphics.zip");
-        write_zip_package(
-            &package,
-            &[
-                ("SA DirectX/1 - High/d3d9.dll", "runtime"),
-                ("SA DirectX/2 - Medium/d3d9.dll", "runtime"),
-                ("SA DirectX/3 - Low/d3d9.dll", "runtime"),
-            ],
-        );
-        let report = analyze_package(&package, &root)
-            .expect("the test fixture is created before this assertion reads it");
-        let options = &report.option_groups;
-        assert!(
-            options.iter().any(|group| group.ends_with("1 - High")),
-            "options: {options:?}"
-        );
-        assert!(
-            options.iter().any(|group| group.ends_with("3 - Low")),
-            "options: {options:?}"
         );
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");

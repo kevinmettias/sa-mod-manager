@@ -132,8 +132,11 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
+/// How many restored paths the fixture marks read-only.
+const READ_ONLY_PATH_COUNT: usize = 2;
+
 /// The two restored paths the fixture marks read-only before rolling back.
-fn read_only_paths<'a>(dest: &'a Path, added: &'a Path) -> [&'a Path; 2]
+fn read_only_paths<'a>(dest: &'a Path, added: &'a Path) -> [&'a Path; READ_ONLY_PATH_COUNT]
 {
     return [dest, added];
 }

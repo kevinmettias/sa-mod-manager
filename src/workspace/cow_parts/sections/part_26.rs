@@ -19,6 +19,8 @@
     }
 
 /// One profile edit per run-honoured input, each applied to a built environment.
+// the fixtures are heterogeneous closures, so the call is deliberately an
+// indirect one through a boxed trait object
 type PathEdit<'a> = (&'a str, Box<dyn Fn(&Path)>);
 
 /// Every edit a run honours, paired with how to apply it.

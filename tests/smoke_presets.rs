@@ -292,6 +292,13 @@ fn preset_mix_refuses_a_value_the_base_code_page_cannot_hold()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// The three preset mods: id, source folder and load order.
+const SAMPLE_PRESET_MODS: [(&str, &str, i32); 3] = [
+    ("alpha", "alpha_src", 100),
+    ("beta", "beta_src", 200),
+    ("gamma", "gamma_src", 50),
+];
+
 #[test]
 fn preset_mix_profile_records_chosen_overlay_values_as_patches()
 {
@@ -314,12 +321,9 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
     .expect("write fixture");
     let state = root.join(".sa-mod-manager");
     let mut config_paths = Vec::new();
-    for (id, source, load_order) in [
-        ("alpha", &alpha, 100),
-        ("beta", &beta, 200),
-        ("gamma", &gamma, 50),
-    ]
+    for (id, folder, load_order) in SAMPLE_PRESET_MODS
     {
+        let source = root.join(folder);
         let dir = state.join("mods").join(id);
         fs::create_dir_all(&dir).expect("create fixture");
         let config_path = dir.join("mod.json");
