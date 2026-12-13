@@ -169,23 +169,27 @@ fn replace_staging(staging: &Path, destination: &Path) -> io::Result<()>
     return match replace_file(staging, destination)
     {
         Ok(()) => Ok(()),
-        Err(err) => {
-            let cleanup = fs::remove_file(staging);
-            let mut message = format!(
-                "replace {} with {}: {err}",
-                destination.display(),
-                staging.display()
-            );
-            if let Err(cleanup_err) = cleanup
-            {
-                message.push_str(&format!(
-                    "; the staging file {} could not be removed: {cleanup_err}",
-                    staging.display()
-                ));
-            }
-            Err(io::Error::new(err.kind(), message))
-        }
+        Err(err) => Err(replace_failure(staging, destination, err)),
     };
+}
+
+/// The replace error, including a staging cleanup that also failed.
+fn replace_failure(staging: &Path, destination: &Path, err: io::Error) -> io::Error
+{
+    let cleanup = fs::remove_file(staging);
+    let mut message = format!(
+        "replace {} with {}: {err}",
+        destination.display(),
+        staging.display()
+    );
+    if let Err(cleanup_err) = cleanup
+    {
+        message.push_str(&format!(
+            "; the staging file {} could not be removed: {cleanup_err}",
+            staging.display()
+        ));
+    }
+    return io::Error::new(err.kind(), message);
 }
 
 fn parent_directory(path: &Path) -> &Path
@@ -400,7 +404,8 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         let destination = root.join("payload.bin");
-        write_bytes_atomic(&destination, b"first").expect("write bytes");
+        write_bytes_atomic(&destination, b"first")
+            .expect("the fixture directory was created above and accepts the write");
         assert_eq!(fs::read(&destination).expect("read back"), b"first");
 
         let staging = root.join("staging.bin");

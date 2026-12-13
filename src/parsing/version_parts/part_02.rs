@@ -255,11 +255,6 @@ mod tests
     {
         return vec![ ("2.0.0-beta.1", "2.0.0-beta.2"), ("1.0-rc1", "1.0-rc2"), ("1.2.3-1", "1.2.3-2"), ("2.0.0-beta", "2.0.0-beta.1"), ("2.0.0-rc.3", "2.0.0"), ("2.0.0-preview", "2.0.0"),];
     }
-    /// Cases for `semver_build_metadata_never_affects_the_order`, declared apart from the logic that reads them.
-    fn semver_build_metadata_never_affects_the_order_cases() -> Vec<(&'static str, &'static str, VersionRelation)>
-    {
-        return vec![ ("1.2.0-beta.1+exp.sha.5114f85", "1.2.0-beta.2", VersionRelation::Newer), ("1.2.0-rc.1+build.5", "1.2.0+build.9", VersionRelation::Newer), ("1.0.0+build-1", "1.0.0", VersionRelation::Same), ("1.0.0-alpha+001", "1.0.0-alpha+002", VersionRelation::Same),];
-    }
 
     #[test]
     fn semver_build_metadata_never_affects_the_order()
@@ -281,6 +276,12 @@ mod tests
     }
 
 
+
+    /// Cases for `semver_build_metadata_never_affects_the_order`, declared apart from the logic that reads them.
+    fn semver_build_metadata_never_affects_the_order_cases() -> Vec<(&'static str, &'static str, VersionRelation)>
+    {
+        return vec![ ("1.2.0-beta.1+exp.sha.5114f85", "1.2.0-beta.2", VersionRelation::Newer), ("1.2.0-rc.1+build.5", "1.2.0+build.9", VersionRelation::Newer), ("1.0.0+build-1", "1.0.0", VersionRelation::Same), ("1.0.0-alpha+001", "1.0.0-alpha+002", VersionRelation::Same),];
+    }
     #[test]
     fn versions_with_several_numbers_are_never_glued_into_one_build_id()
     {

@@ -377,11 +377,6 @@ mod tests
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
-    /// Cases for `the_launch_prompt_is_not_removed_while_steam_runs`, declared apart from the logic that reads them.
-    fn the_launch_prompt_is_not_removed_while_steam_runs_cases() -> Vec<InterceptAction>
-    {
-        return vec![InterceptAction::Remove, InterceptAction::Install];
-    }
 
     #[test]
     fn the_launch_prompt_is_not_removed_while_steam_runs()
@@ -428,6 +423,12 @@ mod tests
         }
     }
 
+
+    /// Cases for `the_launch_prompt_is_not_removed_while_steam_runs`, declared apart from the logic that reads them.
+    fn the_launch_prompt_is_not_removed_while_steam_runs_cases() -> Vec<InterceptAction>
+    {
+        return vec![InterceptAction::Remove, InterceptAction::Install];
+    }
     #[test]
     fn each_steam_account_keeps_its_own_record_and_backups()
     {
