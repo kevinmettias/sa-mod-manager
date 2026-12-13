@@ -134,17 +134,16 @@ fn classify_install_candidate(
     let saints_row = adapter
         .map(|adapter| adapter.is_mods_folder_mod_root())
         .unwrap_or(false);
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if saints_row && (lower == "mods" || lower.starts_with("mods/"))
+    // SR2's Juiced patch loads each Mods/<mod> as one mod; keep that root so
+    // a package's Mods tree is preserved, under a release wrapper folder too.
+    if saints_row && let Some(source_root) = mods_source_root(path)
     {
-        // SR2's Juiced patch loads each Mods/<folder> as one mod; keep that root
-        // so a package's Mods tree is preserved.
         let mut notes = BTreeSet::new();
         notes.insert("Saints Row mods load from Mods/<mod>".to_string());
         merge_install_candidate(
             roots,
             InstallCandidate {
-                source_root: mods_source_root(path),
+                source_root,
                 target_strategy: "mods folder".to_string(),
                 file_count: 1,
                 total_bytes: entry.size,
@@ -162,15 +161,17 @@ fn classify_install_candidate(
     }
 }
 
-/// `Mods/<mod>` for a path under the game's Mods folder, preserving case.
-fn mods_source_root(path: &str) -> String
+/// `[<wrapper>/]Mods/<mod>` for a path inside a Saints Row `Mods/` tree,
+/// preserving case, or `None` outside one. Release archives often wrap their
+/// tree in a folder named after the release; only a top-level `Mods/` was
+/// recognised, so a wrapped mod was planned as loose files in the game folder
+/// (SR3) or not at all (SR2).
+fn mods_source_root(path: &str) -> Option<String>
 {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-    if parts.len() >= MIN_PATH_PARTS
-    {
-        return format!("{}/{}", parts[0], parts[1]);
-    }
-    return parts.first().copied().unwrap_or("Mods").to_string();
+    let mods = parts.iter().position(|part| part.eq_ignore_ascii_case("mods"))?;
+    let end = (mods + MIN_PATH_PARTS).min(parts.len());
+    return Some(parts[..end].join("/"));
 }
 
 /// A plugin's own config shares its file stem (`SkyGfx.asi` beside

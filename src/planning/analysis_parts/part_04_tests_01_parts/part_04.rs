@@ -356,3 +356,45 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_wrapped_saints_row_mods_tree_still_lands_in_mods()
+    {
+        // Archives often wrap their tree in a folder named after the release.
+        // Only a top-level `Mods/` was recognised, so `<wrapper>/Mods/<mod>`
+        // was classified as loose overrides and installed into the game
+        // folder itself, where the Juiced patch never finds a mod.
+        let root = test_root("sr2_wrapped_mods");
+        fs::write(root.join("SR2_pc.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("wrapped.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("SrWrap v1.2/Mods/WrapMod/items.xtbl", "<table/>"),
+                ("SrWrap v1.2/Mods/WrapMod/weapons.xtbl", "<table/>"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let targets: Vec<(&str, &Path)> = plan
+            .operations
+            .iter()
+            .map(|operation| (operation.source_root.as_str(), operation.target_root.as_path()))
+            .collect();
+        let expected = root.join("Mods").join("WrapMod");
+        assert_eq!(
+            targets,
+            vec![("SrWrap v1.2/Mods/WrapMod", expected.as_path())],
+            "the mod keeps its Mods/<mod> folder"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

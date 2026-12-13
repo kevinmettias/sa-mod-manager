@@ -224,16 +224,10 @@ impl GameAdapterId
 /// A Saints Row package that carries a `Mods/`, `packfiles/` or (Remastered)
 /// `cache/` tree keeps that tree; `Mods/<mod>` is how SR2's Juiced patch
 /// discovers its mods, and Remastered keeps its `.vpp_pc` archives in `cache/`.
+/// The tree may sit under a release wrapper folder, as GTA IV and V trees do.
 fn saints_row_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
-    let normalized = normalize_path(source);
-    let first = normalized.split('/').next()?.to_ascii_lowercase();
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if first != "mods" && first != "packfiles" && first != "cache"
-    {
-        return None;
-    }
-    return Some(game_root.join(&normalized));
+    return nested_overlay_target(game_root, source, &[], &SAINTS_ROW_OVERLAY_FOLDERS);
 }
 
 /// A package that already carries a GTA V tree (`update/`, `common/`, `mods/`,
