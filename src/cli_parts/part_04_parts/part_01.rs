@@ -232,12 +232,11 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         let conflicts = collect_profile_conflicts(&game_root, &profile)?;
         let adapter = discover_install_at(&game_root).map(|install| install.adapter);
         let groups = group_conflicts_by_asset_family(adapter, &conflicts);
-        let total: usize = groups.values().map(Vec::len).sum();
         if json
         {
             let text = serde_json::to_string_pretty(&serde_json::json!({
                 "profile": profile,
-                "asset_targets": total,
+                "asset_targets": groups.values().map(Vec::len).sum::<usize>(),
                 "families": groups,
             }))
             .map_err(|err| AppError::Tool(format!("serialize asset conflicts: {err}")))?;
@@ -245,7 +244,10 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
             return Ok(());
         }
         println!("profile: {profile}");
-        println!("{total} contested asset target(s)");
+        println!(
+            "{} contested asset target(s)",
+            groups.values().map(Vec::len).sum::<usize>()
+        );
         for (family, targets) in &groups
         {
             println!("  {family}: {} target(s)", targets.len());

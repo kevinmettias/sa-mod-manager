@@ -246,21 +246,21 @@ fn handle_step_suggest_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let report = suggest_step_choices(&game_root, &profile)?;
-    let recorded = if apply
-    {
-        apply_step_suggestions(&game_root, &profile, &report.suggestions)?
-    }
-    else
-    {
-        0
-    };
     if json
     {
+        let applied = if apply
+        {
+            apply_step_suggestions(&game_root, &profile, &report.suggestions)?
+        }
+        else
+        {
+            0
+        };
         let document = serde_json::json!({
             "profile": report.profile,
             "shared": report.shared,
             "undecided": report.undecided,
-            "applied": recorded,
+            "applied": applied,
             "suggestions": report.suggestions,
         });
         let text = serde_json::to_string_pretty(&document)
@@ -283,7 +283,8 @@ fn handle_step_suggest_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if apply
     {
-        println!("applied {recorded} decision(s)");
+        let applied = apply_step_suggestions(&game_root, &profile, &report.suggestions)?;
+        println!("applied {applied} decision(s)");
     }
     else if report.undecided > 0
     {

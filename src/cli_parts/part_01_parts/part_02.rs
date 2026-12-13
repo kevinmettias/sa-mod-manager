@@ -63,22 +63,7 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
         options.includes.extend(detected_option_sources(&report));
     }
     let mut preflight_overrides = Vec::new();
-    if let Some(shape) = report.shape
-        && shape.is_review_required()
-    {
-        if !force
-        {
-            return Err(AppError::Usage(format!(
-                "{} is a {} package and needs review; inspect it, then pass --force to install",
-                package_path.display(),
-                shape.as_str()
-            )));
-        }
-        preflight_overrides.push(format!(
-            "package shape {} installed with --force",
-            shape.as_str()
-        ));
-    }
+    check_review_required(report.shape, force, &package_path, &mut preflight_overrides)?;
     let (report, mut plan, authorized_digest) = if let Some(operation_id) = &operation_id
     {
         let operation = require_authorized_deploy(
@@ -157,6 +142,36 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     return result;
+}
+
+/// Refuse a package shape the policy holds for review, recording the --force override.
+fn check_review_required(
+    shape: Option<PackageShape>,
+    force: bool,
+    package_path: &Path,
+    preflight_overrides: &mut Vec<String>,
+) -> Result<(), AppError>
+{
+    let Some(shape) = shape else {
+        return Ok(());
+    };
+    if !shape.is_review_required()
+    {
+        return Ok(());
+    }
+    if !force
+    {
+        return Err(AppError::Usage(format!(
+            "{} is a {} package and needs review; inspect it, then pass --force to install",
+            package_path.display(),
+            shape.as_str()
+        )));
+    }
+    preflight_overrides.push(format!(
+        "package shape {} installed with --force",
+        shape.as_str()
+    ));
+    return Ok(());
 }
 
 /// Record the deployment's success and whether its package plan still hashes

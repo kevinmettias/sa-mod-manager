@@ -288,11 +288,11 @@ pub(crate) fn process_start_ticks(pid: u32) -> Option<u64>
         return None;
     }
     let mut creation = FileTime { low: 0, high: 0 };
-    let mut exit = FileTime { low: 0, high: 0 };
-    let mut kernel = FileTime { low: 0, high: 0 };
-    let mut user = FileTime { low: 0, high: 0 };
     // SAFETY: handle is the non-null process handle owned by this scope; all four FileTime out-pointers are live stack values, and the handle is closed below.
     let ok = unsafe {
+        let mut exit = FileTime { low: 0, high: 0 };
+        let mut kernel = FileTime { low: 0, high: 0 };
+        let mut user = FileTime { low: 0, high: 0 };
         GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user)
     };
     // SAFETY: handle is the non-null process handle opened above, owned only by this scope; closing it once here is its contract.
