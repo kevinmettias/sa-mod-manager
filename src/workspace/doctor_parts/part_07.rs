@@ -40,6 +40,48 @@ fn report_unreferenced_library_folders(
     .push(findings);
 }
 
+/// Name the profiles and mod configs that do not parse (`unreadable` holds
+/// the mod configs the library pass found). Each breaks every command that
+/// reads it, and doctor's own passes skipped them without a word.
+fn report_unreadable_state_files(game_root: &Path, mut unreadable: Vec<String>, findings: &mut Vec<Finding>)
+{
+    if let Ok(entries) = fs::read_dir(state_directory(game_root).join("profiles"))
+    {
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let path = entry.path();
+            let is_profile = path.is_file()
+                && path
+                    .extension()
+                    .and_then(OsStr::to_str)
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
+            if !is_profile
+            {
+                continue;
+            }
+            if let Err(err) = read_profile_json(&path)
+            {
+                unreadable.push(format!("profiles/{}: {err}", entry.file_name().to_string_lossy()));
+            }
+        }
+    }
+    if unreadable.is_empty()
+    {
+        return;
+    }
+    unreadable.sort();
+    FindingDraft::new(
+        "state",
+        "state.unreadable",
+        Severity::Warning,
+        &format!("{} profile or mod config file(s) cannot be read", unreadable.len()),
+    )
+    .detail("A file that does not parse breaks every command that reads it.")
+    .fix("Restore it with `trash list` / `backup list`, or repair the JSON by hand.")
+    .evidence(unreadable.iter().take(EVIDENCE_LIMIT).cloned().collect())
+    .push(findings);
+}
+
 /// Report GTA IV script content: the `scripts/` inventory, and ScriptHook /
 /// ScriptHookDotNet loaders that the scripts need but that are absent (those
 /// scripts then silently never run).

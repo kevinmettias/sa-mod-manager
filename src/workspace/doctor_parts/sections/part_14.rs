@@ -43,3 +43,39 @@
         );
         remove_fixture(&root);
     }
+
+    #[test]
+    fn doctor_names_a_profile_or_mod_config_that_does_not_parse()
+    {
+        // A truncated profile or mod.json breaks every command that reads it,
+        // and doctor's own passes skipped it: it was the one place to look,
+        // and it said nothing.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-unreadable-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(state.join("profiles").join("broken.json"), br#"{"version":1,"mods":["#).expect("write fixture");
+        fs::create_dir_all(state.join("mods").join("cut")).expect("create fixture");
+        fs::write(state.join("mods").join("cut").join("mod.json"), br#"{"id":"#).expect("write fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        let finding = report
+            .findings
+            .iter()
+            .find(|finding| finding.id == "state.unreadable")
+            .expect("unreadable manager files are named");
+        assert!(
+            finding.evidence.iter().any(|line| line.contains("broken.json")),
+            "{:?}",
+            finding.evidence
+        );
+        assert!(
+            finding.evidence.iter().any(|line| line.contains("cut")),
+            "{:?}",
+            finding.evidence
+        );
+        remove_fixture(&root);
+    }

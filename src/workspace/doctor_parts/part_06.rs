@@ -450,6 +450,7 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
         return;
     };
     let mut referenced: BTreeSet<String> = BTreeSet::new();
+    let mut unreadable: Vec<String> = Vec::new();
     for entry in entries.filter_map(|entry| entry.ok())
     {
         if let Some(name) = entry.file_name().to_str()
@@ -457,8 +458,17 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
             referenced.insert(name.to_string());
         }
         let config_path = entry.path().join("mod.json");
-        let Ok(config) = read_mod_config_json(&config_path) else {
-            continue;
+        let config = match read_mod_config_json(&config_path)
+        {
+            Ok(config) => config,
+            Err(err) =>
+            {
+                if config_path.is_file()
+                {
+                    unreadable.push(format!("mods/{}/mod.json: {err}", entry.file_name().to_string_lossy()));
+                }
+                continue;
+            }
         };
         let Ok(Some(drift)) = super::integrity::verify_library(game_root, &config, HashDepth::Quick) else {
             continue;
@@ -477,4 +487,5 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
         }
     }
     report_unreferenced_library_folders(game_root, &referenced, findings);
+    report_unreadable_state_files(game_root, unreadable, findings);
 }
