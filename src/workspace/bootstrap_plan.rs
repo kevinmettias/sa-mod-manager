@@ -1,6 +1,6 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::{
-    AppError, BTreeMap, Path, PathBuf, RootShape, Serialize, collect_files_recursive, destination_is_identical,
+    AppError, BTreeMap, BTreeSet, Path, PathBuf, RootShape, Serialize, collect_files_recursive, destination_is_identical,
     effective_install_roots, install_root_destination, is_runtime_layer_file, path_from_package_root,
     read_mod_config_json,
 };
@@ -59,6 +59,9 @@ pub(crate) fn plan_bootstrap_files(
         .clone()
         .unwrap_or_else(|| config.package.clone());
     let mut planned = Vec::new();
+    // A file two roots reach (a release folder, and the loader proxy inside it
+    // as its own bootstrap root) is one file to install, listed once.
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
     for root in effective_install_roots(&config.install_roots, overrides)
     {
         if !root.enabled
@@ -108,6 +111,14 @@ pub(crate) fn plan_bootstrap_files(
             // package zipped from a whole game folder carries.
             let installable = !is_game_executable(file)
                 && !crate::reporting::is_in_state_directory(&planned_file.path, game_root);
+            let key = (
+                file.display().to_string().to_ascii_lowercase(),
+                planned_file.path.display().to_string().to_ascii_lowercase(),
+            );
+            if !seen.insert(key)
+            {
+                continue;
+            }
             planned.push(PlannedBootstrapFile {
                 mod_id: mod_id.to_string(),
                 source: file.clone(),
@@ -401,6 +412,62 @@ mod tests
         );
         assert!(plan.files[0].reason.contains("game root"));
         assert!(!plan.files[0].exists);
+        assert_eq!(plan.missing, 1);
+        let mut removed = false;
+        for _ in 0..WAIT_ATTEMPTS
+        {
+            if fs::remove_dir_all(&root).is_ok()
+            {
+                removed = true;
+                break;
+            }
+            std::thread::yield_now();
+        }
+        assert!(removed, "test fixture directory could not be removed");
+    }
+
+    #[test]
+    fn a_proxy_two_roots_reach_is_planned_once()
+    {
+        // A release folder installs whole, and the plan adds the loader proxy
+        // inside it as its own bootstrap root. Both roots reached the one
+        // file, so bootstrap-plan listed and counted it twice.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-twice-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = root.join("source");
+        fs::create_dir_all(source.join("MyPlugin v1.0")).fixture("create fixture");
+        fs::write(source.join("MyPlugin v1.0").join("dinput8.dll"), b"proxy").fixture("write fixture");
+        fs::write(source.join("MyPlugin v1.0").join("MyPlugin.asi"), b"plugin").fixture("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        let state = crate::prelude::state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("m")).fixture("create fixture");
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"MyPlugin v1.0","target":".","kind":"asi","enabled":true,"optional":false}},{{"source":"MyPlugin v1.0/dinput8.dll","target":".","kind":"bootstrap","enabled":true,"optional":false}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .fixture("write fixture");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "m".to_string(),
+            enabled: true,
+            load_order: SAMPLE_LOAD_ORDER,
+            config: config_path,
+            root_overrides: BTreeMap::new(),
+        });
+        crate::prelude::write_profile_json(&root, &profile).fixture("write profile");
+
+        let plan = collect_bootstrap_plan(&root, "p").fixture("plan");
+        assert_eq!(plan.files.len(), 1, "the proxy is one file: {:?}", plan.files);
         assert_eq!(plan.missing, 1);
         let mut removed = false;
         for _ in 0..WAIT_ATTEMPTS
