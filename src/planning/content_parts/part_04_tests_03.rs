@@ -86,6 +86,36 @@ Could not open archive gta3.img
     }
 
     #[test]
+    fn a_code_page_modloader_log_is_still_read()
+    {
+        // ModLoader writes its log in the system code page, naming each mod
+        // folder it loads. One Cyrillic folder name made the whole log invalid
+        // UTF-8; read only as UTF-8 it read as absent, and doctor and the UI
+        // showed none of the errors it recorded.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modloader-log-code-page-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let modloader = root.join("modloader");
+        fs::create_dir_all(&modloader).fixture("create fixture");
+        let mut log: Vec<u8> = b"Using data from \"modloader/".to_vec();
+        // literal: allow: the fixture bytes are a Cyrillic folder name as CP1251 writes it
+        log.extend([0xCC, 0xEE, 0xE9, b' ', 0xEC, 0xEE, 0xE4]);
+        log.extend(b"\"\r\nFailed to read \"modloader/broken/veh.dff\"\r\n");
+        fs::write(modloader.join("modloader.log"), &log).fixture("write fixture");
+
+        let summary = read_modloader_log(&root).fixture("the log is read");
+
+        assert!(
+            summary.errors.iter().any(|line| line.contains("Failed to read")),
+            "the recorded error is reported: {:?}",
+            summary.errors
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
     fn modloader_log_clean_run_has_no_findings()
     {
         let log = "\
