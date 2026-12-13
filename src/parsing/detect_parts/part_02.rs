@@ -204,6 +204,32 @@ fn detect_img_candidate(detection: &CandidateDetection) -> Option<InstallCandida
     return None;
 }
 
+/// A loose data file the loader reads by name (`handling.cfg`, `vehicles.ide`).
+/// Like a loose `.dff`, it loads from the mod's ModLoader folder wherever it
+/// sits, so a handling mod shipping a bare `handling.cfg` is installable
+/// content, not a manual placement.
+fn detect_loader_data_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    let adapter = detection.adapter?;
+    if !adapter.is_loose_loader_data_file(detection.lower)
+    {
+        return None;
+    }
+    let mut component_paths = BTreeSet::new();
+    component_paths.insert(Component::ModLoaderContent);
+    let mut notes = BTreeSet::new();
+    notes.insert("Loose data file; ModLoader's std.data reads it by name from the mod folder".to_string());
+    let metadata = CandidateMetadata { component_paths, notes };
+    return Some(install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root: top_install_root(detection.path),
+            target: "modloader/<mod>",
+        },
+        detection.size,
+        metadata,
+    ));
+}
+
 fn detect_script_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     let lower = detection.lower;

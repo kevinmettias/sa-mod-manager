@@ -45,6 +45,7 @@ pub(crate) fn detect_install_candidate(
         .or_else(|| detect_game_directory_candidate(&detection))
         .or_else(|| detect_loose_overlay_candidate(&detection))
         .or_else(|| detect_img_candidate(&detection))
+        .or_else(|| detect_loader_data_candidate(&detection))
         .or_else(|| detect_script_candidate(&detection))?;
     // Recorded here, once, so every detector contributes its file to the
     // candidate without each constructor repeating the plumbing.

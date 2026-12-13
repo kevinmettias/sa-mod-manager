@@ -400,3 +400,46 @@
         assert_eq!(target_of("Pack/CLEO").as_deref(), Some("CLEO"), "the next step keeps its own");
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_loose_modloader_data_file_installs_into_the_mods_loader_folder()
+    {
+        // A handling mod ships a bare `handling.cfg`. ModLoader's std.data
+        // reads it by name anywhere in a mod folder, as std.stream reads a
+        // loose .dff, but no rule recognised a loose data file: the package
+        // was left as a manual placement and installed nothing.
+        let root = test_root("loose_data_file");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("Realistic Handling.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Realistic Handling/handling.cfg", "; handling"),
+                ("Realistic Handling/vehicles.ide", "cars"),
+                (
+                    "Realistic Handling/readme.txt",
+                    "Replace handling.cfg in your GTA SA data folder with the one included.",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let loader = root.join("modloader");
+        let installed = plan
+            .operations
+            .iter()
+            .any(|operation| operation.source_root == "Realistic Handling" && operation.target_root.starts_with(&loader));
+        let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+        assert!(installed, "the data files go to the mod's ModLoader folder: {sources:?}");
+        assert!(report.manual_payloads.is_empty(), "nothing is left to place by hand");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

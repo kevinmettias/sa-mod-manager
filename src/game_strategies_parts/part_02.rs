@@ -426,6 +426,19 @@ impl GameAdapterId
         }
         return crate::planning::is_mergeable_game_resource_file(&normalized);
     }
+
+    /// Whether the game's loader reads this file by its name from anywhere in a
+    /// mod folder, so a loose copy is mod content even outside `data/`: San
+    /// Andreas' ModLoader std.data finds `handling.cfg`, `carcols.dat` and every
+    /// `.ide` that way, as std.stream finds a loose `.dff`.
+    pub(crate) fn is_loose_loader_data_file(self, path: &str) -> bool
+    {
+        if !matches!(self, GameAdapterId::GtaSa)
+        {
+            return false;
+        }
+        return crate::planning::is_mergeable_game_resource_file(path);
+    }
 }
 
 #[cfg(test)]
