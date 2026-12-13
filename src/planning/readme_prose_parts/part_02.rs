@@ -26,6 +26,67 @@ pub(crate) fn external_download_url(line: &str, continuation: Option<&str>) -> O
     return None;
 }
 
+/// Words that ask the reader to make a new folder for the content.
+const CREATED_FOLDER_MARKERS: [&str; 8] = [
+    "create a folder called ",
+    "create a folder named ",
+    "create a new folder called ",
+    "create a new folder named ",
+    "make a folder called ",
+    "make a folder named ",
+    "make a new folder called ",
+    "make a new folder named ",
+];
+
+/// A destination with the folder the line says to create inside it ("create a
+/// folder called mycar in …/dlcpacks"): the content goes in that folder, not
+/// loose in the destination. A destination already ending in it is kept.
+pub(crate) fn target_with_created_folder(line: &str, target: String) -> String
+{
+    let Some(name) = created_folder_name(line) else {
+        return target;
+    };
+    let lower_target = target.to_ascii_lowercase();
+    let lower_name = name.to_ascii_lowercase();
+    if lower_target == lower_name || lower_target.ends_with(&format!("/{lower_name}"))
+    {
+        return target;
+    }
+    if target == "."
+    {
+        return name;
+    }
+    return format!("{}/{name}", target.trim_end_matches('/'));
+}
+
+/// The name of the folder a line says to create, quoted ("enzo02") or a bare
+/// word (mycar), without trailing punctuation.
+fn created_folder_name(line: &str) -> Option<String>
+{
+    let lower = line.to_ascii_lowercase();
+    let end = CREATED_FOLDER_MARKERS
+        .iter()
+        .find_map(|marker| lower.find(marker).map(|start| start + marker.len()))?;
+    let rest = line.get(end..)?.trim_start();
+    let name = leading_name(rest).trim();
+    let is_path_like = name.contains(['/', '\\']) || name == "." || name == "..";
+    return (!name.is_empty() && !is_path_like).then(|| name.to_string());
+}
+
+/// The quoted span a text starts with, or its first word without trailing
+/// punctuation.
+fn leading_name(text: &str) -> &str
+{
+    let Some(open) = text.chars().next().filter(|character| matches!(character, '"' | '\'' | '\u{201c}')) else
+    {
+        let word = text.split_whitespace().next().unwrap_or_default();
+        return word.trim_end_matches(['.', ',', ';', ':', '!', ')']);
+    };
+    let inner = &text[open.len_utf8()..];
+    let close = inner.find(['"', '\'', '\u{201d}']).unwrap_or(inner.len());
+    return &inner[..close];
+}
+
 #[cfg(test)]
 mod tests
 {

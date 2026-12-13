@@ -326,7 +326,8 @@ fn readme_instruction_from_line(
                     }
                 })
         })
-        .or_else(|| step_folder_target(trimmed, context.step_folder.as_deref()));
+        .or_else(|| step_folder_target(trimmed, context.step_folder.as_deref()))
+        .map(|target| crate::planning::readme_prose::target_with_created_folder(trimmed, target));
     if source.is_none()
     {
         // A line that quotes a specific file ("move \"d3d9.dll\" …") must only

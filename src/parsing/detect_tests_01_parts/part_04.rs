@@ -215,3 +215,56 @@ Drag & drop contents of the Sounds folder into the archive
     {
         return vec!["melee_player_ground.wad", "move_injured_lower.wad"];
     }
+
+    #[test]
+    fn a_folder_the_readme_says_to_create_is_part_of_the_destination()
+    {
+        // "create a folder called mycar in mods/update/x64/dlcpacks and put
+        // dlc.rpf there": the created folder was not part of the destination
+        // unless it was the package's own folder name, so dlc.rpf was copied
+        // straight into dlcpacks/, where the game never loads it and the next
+        // add-on of the same shape overwrites it.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-created-folder-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTA5.exe"), b"exe").expect("write fixture");
+        let source = root.join("Car");
+        std::fs::create_dir_all(&source).expect("create fixture");
+        std::fs::write(source.join("dlc.rpf"), b"dlc").expect("write fixture");
+        std::fs::write(
+            source.join("readme.txt"),
+            "Install: create a folder called mycar in mods/update/x64/dlcpacks and put dlc.rpf there.\n",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let targets: Vec<_> = plan
+            .operations
+            .iter()
+            .map(|operation| (&operation.source_root, &operation.target_root))
+            .collect();
+        assert!(
+            plan.operations
+                .iter()
+                .any(|operation| operation.target_root == game.join("mods/update/x64/dlcpacks/mycar")),
+            "dlc.rpf goes into the folder the readme creates: {targets:?}"
+        );
+        assert!(
+            !plan.operations
+                .iter()
+                .any(|operation| operation.target_root == game.join("mods/update/x64/dlcpacks")),
+            "nothing lands loose in dlcpacks/: {targets:?}"
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
