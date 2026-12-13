@@ -4,6 +4,10 @@ use crate::prelude::{
     TargetKind, normalize_path,
 };
 
+/// The target strategy of ENB's own engine folder, which installs by name
+/// beside the game executable.
+pub(crate) const ENGINE_FOLDER_STRATEGY: &str = "engine folder";
+
 /// ENB engine files that live beside the game executable. The engine names
 /// them, not the game, so every adapter routes them the same way.
 pub(crate) fn is_graphics_overlay_file(name: &str) -> bool
@@ -33,6 +37,9 @@ pub(crate) fn mark_graphics_overlay_root_files(
     roots: &mut BTreeMap<String, InstallCandidate>,
 )
 {
+    // First, so the shaders inside the folder are covered by it and not
+    // routed onto the game root one by one.
+    mark_enbseries_folder(entries, roots);
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
@@ -76,6 +83,50 @@ pub(crate) fn mark_graphics_overlay_root_files(
             },
         );
     }
+}
+
+/// ENB reads its shaders and per-weather settings from an `enbseries` folder
+/// beside the game executable. A package's one such folder installs there
+/// whole, by name; several are variant presets the option system chooses
+/// between, as duplicated root files are.
+fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<String, InstallCandidate>)
+{
+    let folders: BTreeSet<String> = entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .filter_map(|entry| enbseries_folder(&entry.path))
+        .collect();
+    let Some(folder) = folders.iter().next().filter(|_| folders.len() == 1).cloned() else
+    {
+        return;
+    };
+    let prefix = format!("{}/", folder.to_ascii_lowercase());
+    let files: Vec<&PackageEntry> = entries
+        .iter()
+        .filter(|entry| !entry.is_dir && normalize_path(&entry.path).to_ascii_lowercase().starts_with(&prefix))
+        .collect();
+    roots.insert(
+        folder.clone(),
+        InstallCandidate {
+            source_root: folder,
+            target_strategy: ENGINE_FOLDER_STRATEGY.to_string(),
+            file_count: files.len(),
+            total_bytes: files.iter().map(|entry| entry.size).sum(),
+            component_paths: BTreeSet::new(),
+            notes: BTreeSet::from(["ENB engine folder; kept as enbseries/ beside the game executable".to_string()]),
+            file_paths: files.iter().map(|entry| entry.path.clone()).collect(),
+        },
+    );
+}
+
+/// The `enbseries` folder a file sits in, in the package's spelling.
+fn enbseries_folder(path: &str) -> Option<String>
+{
+    let path = normalize_path(path);
+    let parts: Vec<&str> = path.split('/').collect();
+    let index = parts.iter().position(|part| part.eq_ignore_ascii_case("enbseries"))?;
+    let inside = index + 1 < parts.len();
+    return inside.then(|| parts[..=index].join("/"));
 }
 
 fn is_single_occurrence(counts: &BTreeMap<String, usize>, name: &str) -> bool

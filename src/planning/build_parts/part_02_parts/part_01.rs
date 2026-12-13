@@ -42,6 +42,11 @@ fn push_plan_operation(
         // folder; sandboxing it would hide its plugins from the loader.
         context.options.game_root.join("modloader")
     }
+    else if candidate.target_strategy == crate::planning::graphics_overlay::ENGINE_FOLDER_STRATEGY
+    {
+        // ENB's engine folder keeps its name beside the game executable.
+        context.options.game_root.join(file_name(&source))
+    }
     else
     {
         // A single-file root's target is the folder the file goes into: a

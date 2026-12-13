@@ -102,3 +102,57 @@
         assert!(sources.contains(&"Pack/data"), "the payload folders still install: {sources:?}");
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn an_enb_preset_installs_its_enbseries_folder()
+    {
+        // ENB reads its shaders and per-weather settings from an `enbseries`
+        // folder beside the game executable. The root files of a preset were
+        // installed, but the folder fell to manual placement (and a shader in
+        // it named like a root file would have been flattened onto the root),
+        // so the preset ran without its effects.
+        let root = test_root("enb_folder");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("Enb.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("ENB/enbseries.ini", "[a]"),
+                ("ENB/enblocal.ini", "[b]"),
+                ("ENB/enbseries/effect.fx", "fx"),
+                ("ENB/enbseries/enbeffect.fx", "fx"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let placements: Vec<_> = plan
+            .operations
+            .iter()
+            .map(|operation| (&operation.source_root, &operation.target_root))
+            .collect();
+        let folder = plan
+            .operations
+            .iter()
+            .find(|operation| operation.target_root == root.join("enbseries"));
+        let shaders = ["effect.fx", "enbeffect.fx"];
+        assert_eq!(folder.map(|operation| operation.file_count), Some(shaders.len()), "{placements:?}");
+        assert!(
+            !plan.operations.iter().any(|operation| operation.source_root.ends_with("enbseries/enbeffect.fx")),
+            "the folder's shaders stay in it: {placements:?}"
+        );
+        assert!(
+            !report.manual_payloads.iter().any(|payload| payload.path.contains("enbseries/")),
+            "nothing is left to place by hand: {:?}",
+            report.manual_payloads
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
