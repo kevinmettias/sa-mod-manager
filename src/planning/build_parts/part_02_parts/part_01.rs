@@ -31,7 +31,7 @@ fn push_plan_operation(
         &context.report.entries,
     );
     let source = collapse_modloader_source(context.report, &context.options.game_root, &source);
-    if context.options.excludes.contains(&source)
+    if is_excluded_path(&source, &context.options.excludes)
     {
         return;
     }

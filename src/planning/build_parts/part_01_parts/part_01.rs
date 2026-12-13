@@ -66,6 +66,14 @@ pub(crate) fn build_install_plan_with(
     return build_install_plan_with_thresholds(report, options, thresholds, None);
 }
 
+/// Whether `path` is an excluded install root or lies inside one: an excluded
+/// folder takes everything under it. Matched as an exact root only, excluding
+/// `modloader` left `modloader/CarA` and `modloader/CarB` installing.
+pub(crate) fn is_excluded_path(path: &str, excludes: &BTreeSet<String>) -> bool
+{
+    return excludes.iter().any(|exclude| is_path_within(path, exclude));
+}
+
 fn build_install_plan_with_thresholds(
     report: &PackageReport,
     options: &CommandOptions,
@@ -117,7 +125,45 @@ fn build_install_plan_with_thresholds(
         operations,
         warnings,
     };
-    return make_install_plan(report, options, parts);
+    let mut plan = make_install_plan(report, options, parts);
+    warn_unapplied_excludes(&mut plan, &options.excludes);
+    return plan;
+}
+
+/// Report each exclude that lies strictly inside a root the plan installs
+/// whole (a readme's "copy the modloader folder" merges the folders `plan`
+/// lists): the run copies that root entire, so the exclude cannot apply, and
+/// it was dropped without a word while the folder installed anyway.
+fn warn_unapplied_excludes(plan: &mut InstallPlan, excludes: &BTreeSet<String>)
+{
+    for exclude in excludes
+    {
+        let enclosing = plan
+            .operations
+            .iter()
+            .find(|operation| is_path_within(exclude, &operation.source_root));
+        if let Some(operation) = enclosing
+        {
+            plan.warnings.push(format!(
+                "--exclude `{exclude}` was not excluded: it lies inside install root `{}`, which installs whole; exclude that root instead",
+                operation.source_root
+            ));
+        }
+    }
+}
+
+/// Whether `path` is `root` or lies under it, by whole path segments and
+/// without regard to case or slash direction. `.` and the empty root hold
+/// everything.
+fn is_path_within(path: &str, root: &str) -> bool
+{
+    let root = normalize_path(root).to_ascii_lowercase();
+    if root.is_empty() || root == "."
+    {
+        return true;
+    }
+    let path = normalize_path(path).to_ascii_lowercase();
+    return path == root || path.starts_with(&format!("{root}/"));
 }
 
 struct PlanReadmeContext<'a>
@@ -163,7 +209,7 @@ fn push_manifest_operation(
         ));
         return;
     }
-    if !root.enabled || options.excludes.contains(&source)
+    if !root.enabled || is_excluded_path(&source, &options.excludes)
     {
         return;
     }

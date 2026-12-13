@@ -23,6 +23,12 @@ fn should_push_readme_operation(
         None => return false,
     };
     let source = collapse_modloader_source(context.report, &context.options.game_root, &source);
+    // An excluded root is left out whichever operation names it; readme
+    // operations never checked, so excluding their root installed it anyway.
+    if is_excluded_path(&source, &context.options.excludes)
+    {
+        return false;
+    }
     if conditional && !is_include_naming_source(&context.options.includes, &source)
     {
         collections.warnings.push(format!(

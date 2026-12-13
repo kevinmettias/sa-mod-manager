@@ -317,7 +317,7 @@ fn push_split_operations(
     for file in &candidate.file_paths
     {
         let file = normalize_path(file);
-        if context.options.excludes.contains(&file)
+        if is_excluded_path(&file, &context.options.excludes)
         {
             continue;
         }
