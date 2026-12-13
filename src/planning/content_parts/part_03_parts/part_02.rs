@@ -1,3 +1,83 @@
+/// Raise `[Folder.Config] PriorityLimit` to `limit` when the ini allows less.
+/// ModLoader reads the limit only there and clamps every priority to it, so a
+/// profile spreading more folders than the limit allows collapsed neighbours
+/// into ties, which ModLoader breaks by folder name instead of load order. A
+/// higher limit the user set is kept.
+fn raise_priority_limit(text: &str, limit: i32) -> RenderedProfileSection
+{
+    if modloader_priority_limit(text) >= limit
+    {
+        return RenderedProfileSection { text: text.to_string(), changed: false };
+    }
+    let value = limit.to_string();
+    let raised = set_folder_config_value(FolderConfigEdit { text, key: "PriorityLimit", value: &value });
+    return RenderedProfileSection { text: raised, changed: true };
+}
+
+/// Set `key = value` in the first `[Folder.Config]` section, leaving every
+/// other line untouched: a line already there is replaced, a missing one is
+/// added to that section, and a file without the section gains one.
+struct FolderConfigEdit<'a>
+{
+    text: &'a str,
+    key: &'a str,
+    value: &'a str,
+}
+
+fn set_folder_config_value(edit: FolderConfigEdit<'_>) -> String
+{
+    let text = edit.text;
+    let line_text = format!("{} = {}", edit.key, edit.value);
+    let mut out: Vec<String> = Vec::new();
+    let mut in_folder_config = false;
+    let mut replaced = false;
+    // Where a missing line goes: after the last line of the first
+    // `[Folder.Config]` section that is not blank (or after its header).
+    let mut insert_at: Option<usize> = None;
+    let mut seen_folder_config = false;
+    for line in text.lines()
+    {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']')
+        {
+            in_folder_config = trimmed.eq_ignore_ascii_case("[Folder.Config]") && !seen_folder_config;
+            if in_folder_config
+            {
+                seen_folder_config = true;
+                insert_at = Some(out.len() + 1);
+            }
+        }
+        else if in_folder_config && !trimmed.is_empty()
+        {
+            insert_at = Some(out.len() + 1);
+        }
+        let key = trimmed.split('=').next().unwrap_or("").trim();
+        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
+        if in_folder_config && !replaced && key.eq_ignore_ascii_case(edit.key)
+        {
+            out.push(line_text.clone());
+            replaced = true;
+            continue;
+        }
+        out.push(line.to_string());
+    }
+    // A `[Folder.Config]` section without the key takes it in place:
+    // a second section of that name left ModLoader two to choose between.
+    if !replaced
+        && let Some(index) = insert_at
+    {
+        out.insert(index, line_text.clone());
+        replaced = true;
+    }
+    let mut result = out.join("\n");
+    if !replaced
+    {
+        result.push_str("\n\n[Folder.Config]\n");
+        result.push_str(&line_text);
+    }
+    result.push('\n');
+    return result;
+}
 
 fn set_profile_list_section(edit: ProfileListSectionEdit<'_>) -> RenderedProfileSection
 {

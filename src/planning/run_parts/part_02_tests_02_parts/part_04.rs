@@ -1,3 +1,6 @@
+/// More ModLoader folders than ModLoader's default `PriorityLimit` of 100.
+const OVERFLOW_FOLDER_COUNT: usize = 120;
+
     #[test]
     fn cleaning_up_a_run_again_leaves_a_later_run_alone()
     {
@@ -325,5 +328,64 @@
         );
         assert!(!game_root.join("modloader").join("m").join("m.txt").exists(), "and it was cleaned up");
         game.wait().fixture("the game has closed");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn more_modloader_folders_than_the_priority_limit_keep_their_order()
+    {
+        // ModLoader clamps every priority to `[Folder.Config] PriorityLimit`
+        // (100 unless set) and breaks ties by folder name. Spreading 120
+        // folders over 100 values tied neighbours, so the folder name, not
+        // the profile's load order, decided which of them won.
+        let game_root = test_root("priority_limit_overflow");
+        let modloader = game_root.join("modloader");
+        fs::create_dir_all(&modloader).fixture("create fixture");
+        let mut entries = Vec::new();
+        for index in 0..OVERFLOW_FOLDER_COUNT
+        {
+            // Names run against load order, so a name tie-break reverses it.
+            let id = format!("m{:03}", OVERFLOW_FOLDER_COUNT - index);
+            let config = game_root.join(".sa-mod-manager").join("mods").join(&id).join("mod.json");
+            let target = format!("modloader/{id}");
+            write_test_mod_config(
+                &config,
+                &id,
+                &game_root.join("sources").join(&id),
+                TestModConfigRoot {
+                    source: "payload",
+                    target: &target,
+                },
+            );
+            let load_order = i32::try_from(index).fixture("a small load order");
+            let entry = test_profile_entry(&id, TestModState::Enabled, load_order, &config);
+            entries.push(entry);
+        }
+        let rendered = super::render_profile_modloader_ini(
+            "",
+            "default",
+            super::ModloaderRender {
+                entries: &entries,
+                folder_overrides: &BTreeMap::new(),
+                ignore_files: &[],
+                modloader_root: &modloader,
+            },
+        )
+        .fixture("render profile")
+        .fixture("the profile is rendered");
+        let limit = crate::planning::run::modloader_priority_limit(&rendered);
+        let priorities = crate::planning::parse_modloader_priorities_for(&rendered, "SAMM_default");
+        let in_load_order: Vec<i32> = entries
+            .iter()
+            .map(|entry| priorities.by_folder.get(&entry.id).copied().unwrap_or_default())
+            .collect();
+        assert!(
+            in_load_order.windows(PAIR_WINDOW).all(|pair| pair[0] < pair[1]),
+            "every later folder outranks the one before it: {in_load_order:?}"
+        );
+        assert!(
+            in_load_order.iter().all(|priority| *priority <= limit),
+            "ModLoader keeps each priority only up to the ini's limit {limit}: {in_load_order:?}"
+        );
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }

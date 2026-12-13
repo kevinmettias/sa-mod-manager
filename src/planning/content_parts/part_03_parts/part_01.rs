@@ -316,55 +316,7 @@ pub(crate) fn modloader_managed_profile_name(profile_name: &str) -> String
 /// the user's active profile and relies on `-modprof`.
 pub(crate) fn set_folder_config_profile(text: &str, profile: &str) -> String
 {
-    let mut out: Vec<String> = Vec::new();
-    let mut in_folder_config = false;
-    let mut replaced = false;
-    // Where a missing `Profile` line goes: after the last line of the first
-    // `[Folder.Config]` section that is not blank (or after its header).
-    let mut insert_at: Option<usize> = None;
-    let mut seen_folder_config = false;
-    for line in text.lines()
-    {
-        let trimmed = line.trim();
-        if trimmed.starts_with('[') && trimmed.ends_with(']')
-        {
-            in_folder_config = trimmed.eq_ignore_ascii_case("[Folder.Config]") && !seen_folder_config;
-            if in_folder_config
-            {
-                seen_folder_config = true;
-                insert_at = Some(out.len() + 1);
-            }
-        }
-        else if in_folder_config && !trimmed.is_empty()
-        {
-            insert_at = Some(out.len() + 1);
-        }
-        let key = trimmed.split('=').next().unwrap_or("").trim();
-        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if in_folder_config && !replaced && key.eq_ignore_ascii_case("profile")
-        {
-            out.push(format!("Profile = {profile}"));
-            replaced = true;
-            continue;
-        }
-        out.push(line.to_string());
-    }
-    // A `[Folder.Config]` section without a `Profile` line takes it in place:
-    // a second section of that name left ModLoader two to choose between.
-    if !replaced
-        && let Some(index) = insert_at
-    {
-        out.insert(index, format!("Profile = {profile}"));
-        replaced = true;
-    }
-    let mut result = out.join("\n");
-    if !replaced
-    {
-        result.push_str("\n\n[Folder.Config]\n");
-        result.push_str(&format!("Profile = {profile}"));
-    }
-    result.push('\n');
-    return result;
+    return set_folder_config_value(FolderConfigEdit { text, key: "Profile", value: profile });
 }
 
 // --- ModLoader native profile (2b) ----------------------------------------
@@ -394,11 +346,11 @@ pub(crate) fn render_modloader_managed_profile(
     let mods_changed = mods_result.changed;
     let files_result = set_profile_list_section(ProfileListSectionEdit { text: &after_ignore_mods, profile: request.profile, section: "IgnoreFiles", entries: request.ignore_files });
     let files_changed = files_result.changed;
+    let limit_result = raise_priority_limit(&files_result.text, request.limit);
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    return if config_changed || priority.is_some() || mods_changed || files_changed
+    return if config_changed || priority.is_some() || mods_changed || files_changed || limit_result.changed
     {
-        let after_ignore_files = files_result.text;
-        Some(after_ignore_files)
+        Some(limit_result.text)
     }
     else
     {

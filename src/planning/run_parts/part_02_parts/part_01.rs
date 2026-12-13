@@ -33,9 +33,9 @@ fn write_modloader_priorities_for_run(
     let existing: Option<String> = existing.map(|(text, _)| text);
     let existing_ref = existing.as_deref().unwrap_or("");
     let crlf = existing_ref.contains("\r\n");
-    let limit = modloader_priority_limit(existing_ref);
-
-    let mut folder_priorities = modloader_folder_priorities(context.entries, limit)?;
+    let ini_limit = modloader_priority_limit(existing_ref);
+    let FolderPriorities { priorities: mut folder_priorities, limit } =
+        modloader_folder_priorities(context.entries, ini_limit)?;
     // Disabled modloader mods still sitting in `modloader/` (a persistent install)
     // are expressed as IgnoreMods so ModLoader skips them; never ignore a folder an
     // enabled mod is actively using.
@@ -183,8 +183,9 @@ pub(crate) fn render_profile_modloader_ini(
             .cmp(&right.load_order)
             .then_with(|| left.id.cmp(&right.id))
     });
-    let limit = super::content::modloader_priority_limit(existing);
-    let mut folder_priorities = modloader_folder_priorities(&ordered, limit)?;
+    let ini_limit = super::content::modloader_priority_limit(existing);
+    let FolderPriorities { priorities: mut folder_priorities, limit } =
+        modloader_folder_priorities(&ordered, ini_limit)?;
     let mut ignore_folders: Vec<String> = Vec::new();
     for (folder, priority) in folder_overrides
     {
@@ -251,8 +252,8 @@ pub(crate) fn render_profile_modloader_ini(
 /// Mods with no `modloader/<folder>` target contribute nothing.
 fn modloader_folder_priorities(
     entries: &[ProfileModEntry],
-    limit: i32,
-) -> Result<BTreeMap<String, i32>, AppError>
+    ini_limit: i32,
+) -> Result<FolderPriorities, AppError>
 {
     let mut mods_folders: Vec<BTreeSet<String>> = Vec::new();
     for entry in entries
@@ -277,13 +278,28 @@ fn modloader_folder_priorities(
 
     let ordered_folders = solve_folder_order(&mods_folders)?;
     let count = ordered_folders.len();
+    // ModLoader clamps every priority to its limit; more folders than the
+    // limit allows need a higher one, or neighbours tie (the render raises it).
+    let limit = ini_limit.max(i32::try_from(count).unwrap_or(i32::MAX));
     let mut folder_priorities = BTreeMap::new();
     for (rank, folder) in ordered_folders.iter().enumerate()
     {
         let spread_priority_value = spread_priority(rank, count, limit);
         folder_priorities.insert(folder.clone(), spread_priority_value);
     }
-    return Ok(folder_priorities);
+    return Ok(FolderPriorities {
+        priorities: folder_priorities,
+        limit,
+    });
+}
+
+/// The ModLoader priority of each of a profile's folders, and the
+/// `PriorityLimit` that keeps them distinct: the ini's own, or the folder
+/// count when there are more folders than it allows.
+struct FolderPriorities
+{
+    priorities: BTreeMap<String, i32>,
+    limit: i32,
 }
 
 /// Render a profile's native ModLoader section into an existing `modloader.ini`
