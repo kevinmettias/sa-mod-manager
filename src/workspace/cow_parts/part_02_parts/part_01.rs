@@ -243,13 +243,15 @@ fn activate_environment_modloader(
     // bring the loader and its folders, so render the profile into a fresh ini
     // instead of silently leaving ModLoader on its Default profile (which would
     // ignore the manager's per-folder disable/priority decisions).
-    let text = if ini.is_file()
+    // ModLoader writes the ini in the system code page; it is read in its
+    // own encoding and written back in it, so folder names keep their bytes.
+    let (text, encoding) = if ini.is_file()
     {
-        read_capped(&ini, MAX_CONTROL_FILE_BYTES)?
+        read_text_any_encoding_capped(&ini, MAX_CONTROL_FILE_BYTES)?
     }
     else
     {
-        String::new()
+        (String::new(), TextEncoding::Utf8)
     };
     let profile_path = state_directory(game_root)
         .join("profiles")
@@ -295,7 +297,8 @@ fn activate_environment_modloader(
     {
         fs::create_dir_all(parent)?;
     }
-    write_text_atomic(&ini, &result)?;
+    let bytes = super::modloader_priority::encode_ini_as_read(&result, &text, encoding)?;
+    write_bytes_atomic(&ini, &bytes)?;
     let metadata = fs::metadata(&ini)
         .with_context(|| format!("read metadata {}", ini.display()))?;
     return Ok(Some(CowEntry {

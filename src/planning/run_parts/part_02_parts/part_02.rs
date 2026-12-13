@@ -132,10 +132,10 @@ fn should_launch_args_select_modloader_mode(args: &[String]) -> bool
 fn modloader_run_profile(game_root: &Path, profile_name: &str) -> Option<String>
 {
     let managed = modloader_managed_profile_name(profile_name);
-    let ini_path = game_root.join("modloader").join("modloader.ini");
     // Any managed content section counts: a profile whose ModLoader mods are
-    // all disabled has an IgnoreMods section and no Priority section.
-    let has_section = read_capped(&ini_path, MAX_CONTROL_FILE_BYTES)
+    // all disabled has an IgnoreMods section and no Priority section. The run
+    // wrote it in the ini's own code page, so it is read back in that page.
+    let has_section = crate::planning::read_modloader_ini(game_root)
         .map(|text| {
             ["Priority", "IgnoreMods", "IgnoreFiles"].iter().any(|section| {
                 let header = format!("[Profiles.{managed}.{section}]");

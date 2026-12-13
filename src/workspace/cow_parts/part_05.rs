@@ -343,4 +343,5 @@ mod tests
     include!("sections/part_46.rs");
     include!("sections/part_47.rs");
     include!("sections/part_48.rs");
+    include!("sections/part_49.rs");
 }

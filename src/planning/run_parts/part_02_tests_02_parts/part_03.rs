@@ -121,6 +121,26 @@
         );
     }
 
+    #[test]
+    fn a_code_page_ini_still_selects_the_profiles_modloader_profile()
+    {
+        // The run writes its managed section into modloader.ini in the file's
+        // own code page. Read back only as UTF-8, a CP1251 ini with a Cyrillic
+        // folder name hid that section, and the game was launched on the
+        // player's own ModLoader profile, without the run's priorities.
+        let game_root = test_root("code_page_launch_profile");
+        let modloader = game_root.join("modloader");
+        fs::create_dir_all(&modloader).fixture("create fixture");
+        let mut ini: Vec<u8> = b"[Folder.Config]\r\nProfile = Default\r\n\r\n[Profiles.SAMM_default.Priority]\r\n".to_vec();
+        // literal: allow: the fixture bytes are a Cyrillic folder name as CP1251 writes it
+        ini.extend([0xCC, 0xEE, 0xE9, b' ', 0xEC, 0xEE, 0xE4]);
+        ini.extend(b" = 80\r\n");
+        fs::write(modloader.join("modloader.ini"), &ini).fixture("write fixture");
+
+        assert_eq!(modloader_run_profile(&game_root, "default").as_deref(), Some("SAMM_default"));
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }
+
     fn write_profile_entries(game_root: &Path, entries: &[ProfileModEntry])
     {
         let profile_path = game_root
