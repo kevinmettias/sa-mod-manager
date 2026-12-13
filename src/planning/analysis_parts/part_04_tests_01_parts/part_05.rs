@@ -303,6 +303,16 @@
                 "How to install:\n1. Copy the CLEO folder to your GTA SA directory.\n2. Copy the modloader folder to your GTA SA directory.",
                 ["Pack/CLEO/a.cs", "Pack/modloader/PackML/b.dff"].as_slice(),
             ),
+            (
+                "Portuguese.zip",
+                "Instala\u{e7}\u{e3}o:\nCopie a pasta modloader para a pasta do jogo.\nCopie a pasta CLEO para a pasta do jogo.",
+                ["Pack/CLEO/a.cs", "Pack/modloader/PackML/b.dff"].as_slice(),
+            ),
+            (
+                "Spanish.zip",
+                "Instalacion:\nCopia la carpeta CLEO en la carpeta del juego.\nCopia la carpeta data en la carpeta del juego.",
+                with_data.as_slice(),
+            ),
         ];
         for (name, readme, payload) in cases
         {

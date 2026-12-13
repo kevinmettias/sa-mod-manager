@@ -264,9 +264,12 @@ fn path_component_words(path: &str) -> Vec<String>
         .collect();
 }
 
-/// Words that introduce where an instruction's content goes. Narrower than
-/// [`DESTINATION`]: "in" and "at" as often say where it comes from.
-const DESTINATION_MARKERS: [&str; 2] = ["to", "into"];
+/// Words that introduce where an instruction's content goes, in English and
+/// in the Portuguese and Spanish whose install verbs the parser also reads
+/// ("para a pasta do jogo", "en la carpeta del juego"). Narrower than
+/// [`DESTINATION`]: "in" and "at" as often say where it comes from, and the
+/// short words that are also English ("a", "no", "do") are left out.
+const DESTINATION_MARKERS: [&str; 7] = ["to", "into", "para", "na", "em", "dentro", "en"];
 
 /// The package folder an instruction's own line names as its payload, read
 /// before the line says where the content goes ("copy the modloader folder |
