@@ -159,22 +159,6 @@ pub(crate) fn launch_profile_via_vfs(
 
     // Hash file overlays before launching so changes during the game are
     // detectable even though the provider cannot prevent in-place writes.
-    let overlay_hashes: Vec<(String, String)> = if options.verify
-    {
-        let mut hashes = Vec::new();
-        for file in &plan.files
-        {
-            let Ok(sha256) = sha256_file(Path::new(&file.source)) else {
-                continue;
-            };
-            hashes.push((file.target.clone(), sha256));
-        }
-        hashes
-    }
-    else
-    {
-        Vec::new()
-    };
 
     let log_path = state_directory(game_root)
         .join("logs")
@@ -316,6 +300,22 @@ pub(crate) fn launch_profile_via_vfs(
 
     let drift = if options.verify
     {
+        let overlay_hashes: Vec<(String, String)> = if options.verify
+        {
+            let mut hashes = Vec::new();
+            for file in &plan.files
+            {
+                let Ok(sha256) = sha256_file(Path::new(&file.source)) else {
+                    continue;
+                };
+                hashes.push((file.target.clone(), sha256));
+            }
+            hashes
+        }
+        else
+        {
+            Vec::new()
+        };
         verify_vfs_drift(game_root, &plan, &overlay_hashes)
     }
     else

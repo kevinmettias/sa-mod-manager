@@ -156,7 +156,6 @@ fn variants_in_line(line: &str) -> Vec<&'static str>
     let steam = lower.contains("steam") || has_version_token(&lower, "3.0");
     let v101 = has_version_token(&lower, "1.01");
     let v10 = has_version_token(&lower, "1.0");
-    let us = lower.contains(" us") || lower.contains("(us") || lower.contains("usa");
     let eu = lower.contains(" eu") || lower.contains("europe");
     let mut variants = Vec::new();
     if steam
@@ -169,6 +168,7 @@ fn variants_in_line(line: &str) -> Vec<&'static str>
     }
     if v10
     {
+        let us = lower.contains(" us") || lower.contains("(us") || lower.contains("usa");
         if us && !eu
         {
             variants.push("sa-1.0-us");

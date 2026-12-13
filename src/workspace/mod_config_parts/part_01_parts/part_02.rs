@@ -71,11 +71,6 @@ fn merge_mod_config(
     // contain was written by hand and survives. A file written before the
     // snapshot existed keeps the old union behavior so no user text is lost,
     // and `--refresh-roots` adopts the fresh set outright.
-    let old_notes: Vec<serde_json::Value> = old
-        .get("notes")
-        .and_then(serde_json::Value::as_array)
-        .cloned()
-        .unwrap_or_default();
     let old_generated_notes: Option<Vec<serde_json::Value>> = old
         .get("generated_notes")
         .and_then(serde_json::Value::as_array)
@@ -85,6 +80,11 @@ fn merge_mod_config(
             .get_mut("notes")
             .and_then(serde_json::Value::as_array_mut)
     {
+        let old_notes: Vec<serde_json::Value> = old
+            .get("notes")
+            .and_then(serde_json::Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         for note in old_notes
         {
             let stale = old_generated_notes
@@ -122,7 +122,6 @@ fn merge_mod_config(
     // hand-edited target/kind) stays exactly as the user left it.
     let old_generated = root_map(old.get("generated_roots"));
     let planner_roots = planner_root_per_source(&old_roots, &old_generated);
-    let mut consumed: BTreeSet<usize> = BTreeSet::new();
     let fresh_sources: BTreeSet<String> = merged
         .get("install_roots")
         .and_then(serde_json::Value::as_array)
@@ -140,6 +139,7 @@ fn merge_mod_config(
         .get_mut("install_roots")
         .and_then(serde_json::Value::as_array_mut)
     {
+        let mut consumed: BTreeSet<usize> = BTreeSet::new();
         for root in roots.iter_mut()
         {
             let Some(object) = root.as_object_mut() else {

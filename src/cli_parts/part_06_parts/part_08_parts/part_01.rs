@@ -288,9 +288,9 @@ fn steam_workshop_report(
             library = status.library.clone().map(PathBuf::from);
         }
     }
-    let app_id_from_selector = is_app_id_shaped(selector).then(|| selector.to_string());
     if app_id.is_none()
     {
+        let app_id_from_selector = is_app_id_shaped(selector).then(|| selector.to_string());
         app_id = app_id_from_selector;
     }
     let Some(app_id) = app_id

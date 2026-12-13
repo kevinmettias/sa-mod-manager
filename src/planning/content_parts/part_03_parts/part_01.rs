@@ -389,11 +389,11 @@ pub(crate) fn render_modloader_managed_profile(
     let after_ignore_mods = mods_result.text;
     let mods_changed = mods_result.changed;
     let files_result = set_profile_list_section(ProfileListSectionEdit { text: &after_ignore_mods, profile: request.profile, section: "IgnoreFiles", entries: request.ignore_files });
-    let after_ignore_files = files_result.text;
     let files_changed = files_result.changed;
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if config_changed || priority.is_some() || mods_changed || files_changed
     {
+        let after_ignore_files = files_result.text;
         Some(after_ignore_files)
     }
     else

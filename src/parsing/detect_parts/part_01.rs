@@ -425,13 +425,13 @@ fn detect_archive_file_candidate(detection: &CandidateDetection) -> Option<Insta
 
 fn detect_plugin_config_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    let path = detection.path;
     let lower = detection.lower;
-    let size = detection.size;
-    let mut component_paths = BTreeSet::new();
-    let mut notes = BTreeSet::new();
     if lower.ends_with(".ini") && is_plugin_config_candidate(lower)
     {
+        let path = detection.path;
+        let size = detection.size;
+        let mut component_paths = BTreeSet::new();
+        let mut notes = BTreeSet::new();
         component_paths.insert(Component::Asi);
         let note = "Config file should stay beside its matching ASI/plugin".to_string();
         notes.insert(note);

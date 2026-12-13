@@ -394,13 +394,13 @@ pub(crate) fn is_winner_pattern_match(pattern: &str, relative: &str) -> bool
     };
     let pattern = pattern.as_str();
     let relative = relative.replace('\\', "/");
-    let file_name = relative.rsplit('/').next().unwrap_or(&relative);
     return if pattern.contains('/')
     {
         is_wildcard_match(pattern, &relative)
     }
     else
     {
+        let file_name = relative.rsplit('/').next().unwrap_or(&relative);
         is_wildcard_match(pattern, file_name)
     };
 }

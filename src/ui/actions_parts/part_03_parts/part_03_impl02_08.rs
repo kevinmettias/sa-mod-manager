@@ -18,9 +18,9 @@ impl SanAndreasModUi
                 return;
             }
         };
-        let differences = losing_differences_for_mod(&explanation, mod_id, target);
         if let Some(details) = self.mod_info.as_mut()
         {
+            let differences = losing_differences_for_mod(&explanation, mod_id, target);
             details.conflict_preview = Some((target.to_string(), differences));
         }
     }

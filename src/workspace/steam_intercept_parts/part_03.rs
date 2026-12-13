@@ -202,7 +202,6 @@ fn parse_vdf_object(
             )));
         }
         let key = token.value.clone();
-        let key_start = token.start;
         *index += 1;
         let Some(next) = tokens.get(*index) else {
             return Err(AppError::Usage("truncated Steam config".to_string()));
@@ -231,6 +230,7 @@ fn parse_vdf_object(
         {
             if path.as_slice() == target && key == "LaunchOptions"
             {
+                let key_start = token.start;
                 location.value = Some((next.start, next.end));
                 location.property_start = Some(key_start);
             }

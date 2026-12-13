@@ -106,7 +106,6 @@ pub(crate) fn end_save_session(
         .map(|root| (root.label.clone(), PathBuf::from(&root.path)))
         .collect();
     let sources = source_roots(&roots);
-    let manifests = manifest_for_roots(&sources)?;
 
     // Record the capture identity before writing the revision. A crash after
     // the revision is durable but before this journal records it then adopts
@@ -214,7 +213,7 @@ pub(crate) fn end_save_session(
     }
     else
     {
-        manifests
+        manifest_for_roots(&sources)?
     });
     write_save_set_index(game_root, &index)?;
 

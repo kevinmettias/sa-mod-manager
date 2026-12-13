@@ -257,38 +257,6 @@ pub(crate)     use super::readme_scan;
         .clone()
         .filter(|path| path.is_dir())
         .or_else(|| config.package.is_dir().then(|| config.package.clone()));
-    let metadata_name = config
-        .package_metadata
-        .iter()
-        .filter_map(|metadata| metadata.name.as_deref())
-        .map(str::trim)
-        .find(|name| !name.is_empty())
-        .map(str::to_string);
-    let metadata_description = config
-        .package_metadata
-        .iter()
-        .filter_map(|metadata| metadata.description.as_deref())
-        .map(str::trim)
-        .find(|description| {
-            !description.is_empty()
-                && !is_instruction_shaped(&description.to_lowercase())
-                && !is_mojibake_shaped(description)
-        })
-        .map(str::to_string);
-    let metadata_author = config
-        .package_metadata
-        .iter()
-        .filter_map(|metadata| metadata.author.as_deref())
-        .map(str::trim)
-        .find(|author| !author.is_empty())
-        .map(str::to_string);
-    let metadata_version = config
-        .package_metadata
-        .iter()
-        .filter_map(|metadata| metadata.version.as_deref())
-        .map(str::trim)
-        .find(|version| !version.is_empty())
-        .map(str::to_string);
 
     let mut readme_title = None;
     let mut readme_paragraph = None;
@@ -314,6 +282,13 @@ pub(crate)     use super::readme_scan;
 
     if !hosted || record.title.is_none()
     {
+        let metadata_name = config
+            .package_metadata
+            .iter()
+            .filter_map(|metadata| metadata.name.as_deref())
+            .map(str::trim)
+            .find(|name| !name.is_empty())
+            .map(str::to_string);
         let readme_title = readme_title.filter(|title| is_title_mod_id_match(title, &config.id));
         let title = metadata_name
             .clone()
@@ -331,6 +306,17 @@ pub(crate)     use super::readme_scan;
     }
     if !hosted || record.description.is_none()
     {
+        let metadata_description = config
+            .package_metadata
+            .iter()
+            .filter_map(|metadata| metadata.description.as_deref())
+            .map(str::trim)
+            .find(|description| {
+                !description.is_empty()
+                    && !is_instruction_shaped(&description.to_lowercase())
+                    && !is_mojibake_shaped(description)
+            })
+            .map(str::to_string);
         record.description = metadata_description
             .clone()
             .or(readme_paragraph)
@@ -343,10 +329,24 @@ pub(crate)     use super::readme_scan;
     }
     if record.author.is_none()
     {
+        let metadata_author = config
+            .package_metadata
+            .iter()
+            .filter_map(|metadata| metadata.author.as_deref())
+            .map(str::trim)
+            .find(|author| !author.is_empty())
+            .map(str::to_string);
         record.author = metadata_author;
     }
     if record.version.is_none()
     {
+        let metadata_version = config
+            .package_metadata
+            .iter()
+            .filter_map(|metadata| metadata.version.as_deref())
+            .map(str::trim)
+            .find(|version| !version.is_empty())
+            .map(str::to_string);
         record.version = metadata_version.or_else(|| config.release_version.clone());
     }
     if !hosted || record.summary.is_none()

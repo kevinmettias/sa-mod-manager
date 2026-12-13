@@ -51,10 +51,22 @@ pub(crate) fn rollback_update_batch(
     redeploy: Redeployment,
 ) -> Result<UpdateRollbackReport, AppError>
 {
-    let redeploy = redeploy.is_redeploying();
     // Restoring library sources and the profile writes the same files an
-    // import or deployment reads; serialize with them.
+    // import or deployment reads; serialize with them for the whole rollback.
     let run_lock = acquire_run_lock(game_root)?;
+    return rollback_update_batch_locked(game_root, batch_id, redeploy, run_lock);
+}
+
+/// The rollback body, run while `run_lock` is held; the lock is moved into the
+/// redeploy step so it is released exactly when the rebuild starts.
+fn rollback_update_batch_locked(
+    game_root: &Path,
+    batch_id: &str,
+    redeploy: Redeployment,
+    run_lock: RunLock,
+) -> Result<UpdateRollbackReport, AppError>
+{
+    let redeploy = redeploy.is_redeploying();
     let mut batch = read_batch(game_root, batch_id)?;
     if BatchState::parse(&batch.status) == Some(BatchState::RolledBack)
     {

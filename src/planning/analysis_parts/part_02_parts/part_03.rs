@@ -12,7 +12,6 @@ fn readme_instruction_from_line(
         return None;
     }
     let lower = context.normalized.as_str();
-    let local_context = readme_local_context(context, lower);
     // A short block is one installation thought ("Copy the files." /
     // "Destination: CLEO folder."). A long unbroken block is a notes
     // document: a path from thirty lines away is not this sentence's
@@ -27,6 +26,7 @@ fn readme_instruction_from_line(
     }
     else
     {
+        let local_context = readme_local_context(context, lower);
         local_context.clone()
     };
     // Absolute-path targets come from the instruction line itself plus a

@@ -205,15 +205,15 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
             None,
             index,
         );
-        let normalized = |hash: &str| {
-            hash.trim()
-                .strip_prefix("sha256:")
-                .unwrap_or(hash)
-                .to_ascii_lowercase()
-        };
         let authorized_sha256: String;
         let archive_path = if let Some(path) = archives.get(&item.mod_id)
         {
+            let normalized = |hash: &str| {
+                hash.trim()
+                    .strip_prefix("sha256:")
+                    .unwrap_or(hash)
+                    .to_ascii_lowercase()
+            };
             // A locally supplied archive is authorized by its explicit path,
             // but when the plan recorded a hash these bytes must still match it.
             let actual = match sha256_file(path)

@@ -260,13 +260,13 @@ pub(crate) fn download_asset_with_progress(
     });
     file.sync_all()?;
     drop(file);
-    let actual: String = hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
     if let Some(expected) = expected_sha256
     {
+        let actual: String = hasher
+            .finalize()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
         let expected = expected
             .trim()
             .strip_prefix("sha256:")

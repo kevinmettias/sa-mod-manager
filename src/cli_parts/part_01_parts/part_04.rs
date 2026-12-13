@@ -337,6 +337,8 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
     // The snapshot is taken inside the run, after preflight and the launch
     // target pass but before materializing or starting the game: a refused run
     // takes none, and `--launch` cannot race the game's own save writes.
+    // prepare_run records the "prepared" deploy event itself, before a
+    // launched run is rolled back.
     let report: PrepareRunReport = prepare_run(
         &game_root,
         &profile_name,
@@ -349,14 +351,20 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             offline_launch_args,
         },
     )?;
-    // prepare_run records the "prepared" deploy event itself, before a
-    // launched run is rolled back.
-    if json
+    print_prepare_run_report(&report, json)?;
+    return Ok(());
+}
+
+/// Print the prepare-run report when the caller asked for JSON.
+fn print_prepare_run_report(report: &PrepareRunReport, json: bool) -> Result<(), AppError>
+{
+    if !json
     {
-        let text = serde_json::to_string_pretty(&report)
-            .map_err(|err| AppError::Tool(format!("serialize prepare-run report: {err}")))?;
-        println!("{text}");
+        return Ok(());
     }
+    let text = serde_json::to_string_pretty(report)
+        .map_err(|err| AppError::Tool(format!("serialize prepare-run report: {err}")))?;
+    println!("{text}");
     return Ok(());
 }
 

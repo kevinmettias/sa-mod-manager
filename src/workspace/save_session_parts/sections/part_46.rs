@@ -97,10 +97,10 @@
     fn handed_off_game(root: &Path, script: &str) -> std::process::Child
     {
         use std::os::windows::process::CommandExt;
-        let shell = std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
         let game = root.join("gta_sa.exe");
         if !game.is_file()
         {
+            let shell = std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
             fs::copy(&shell, &game).fixture("the stand-in game");
         }
         return std::process::Command::new(&game)

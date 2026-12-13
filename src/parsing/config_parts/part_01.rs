@@ -243,14 +243,14 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         }
         parsed.map(|shape| shape.as_str().to_string())
     });
-    let review = raw.review.and_then(|review| {
+    let review = raw.review.map(|review| {
         let normalized = review.trim().to_ascii_lowercase();
         if matches!(
             normalized.as_str(),
             "approved" | "needs-review" | "auto"
         )
         {
-            Some(normalized)
+            normalized
         }
         else
         {
@@ -259,7 +259,7 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
                 "mod config {} has unknown review state `{review}`; holding it for review",
                 path.display()
             );
-            Some(NEEDS_REVIEW.to_string())
+            NEEDS_REVIEW.to_string()
         }
     });
     return Ok(ModConfigJson {

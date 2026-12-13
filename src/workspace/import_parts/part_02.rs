@@ -89,7 +89,6 @@ fn import_package_with_options_as_inner(
         .join("library")
         .join(&package_id);
     let source_root = library_root.join("source");
-    let first_import = !library_root.exists();
     fs::create_dir_all(&library_root)?;
 
     let staged_source = match stage_import_source(package, &library_root, &package_id)
@@ -97,11 +96,14 @@ fn import_package_with_options_as_inner(
         Ok(staged) => staged,
         Err(err) =>
         {
-            // A first import that could not even stage (a refused or broken
-            // archive) leaves no folder for a mod that never existed; an empty
-            // one is all it made, so only an empty one is removed.
-            if first_import
-                && let Err(cleanup_err) = fs::remove_dir(&library_root)
+            // A failed staging leaves no library folder for a mod that never
+            // existed. `remove_dir` only removes an empty folder, so a folder
+            // that already held an earlier import stays untouched.
+            if let Err(cleanup_err) = fs::remove_dir(&library_root)
+                && library_root.is_dir()
+                && fs::read_dir(&library_root)
+                    .map(|mut entries| entries.next().is_none())
+                    .unwrap_or(false)
             {
                 log_warn!(
                     "could not remove the empty library folder {}: {cleanup_err}",
