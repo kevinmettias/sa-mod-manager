@@ -317,3 +317,50 @@ fn an_enabled_mod_that_is_only_manual_steps_warns_that_it_installs_nothing_cases
 {
     return vec![ ("approved_mod", "approved", FIRST_LOAD_ORDER), ("auto_mod", "auto", SECOND_LOAD_ORDER),];
 }
+
+#[test]
+fn a_modloader_mod_on_a_game_without_modloader_is_warned()
+{
+    // A ModLoader mod installs into `modloader/<folder>`, which only the
+    // ModLoader ASI reads. On a game without it the run copied the files,
+    // preflight passed without a word and the mod never loaded.
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-preflight-no-modloader-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let state = state_directory(&root);
+    let source = state.join("library").join("car").join("source");
+    fs::create_dir_all(source.join("payload")).fixture("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+    fs::write(source.join("payload").join("infernus.dff"), b"car").fixture("write fixture");
+    let config = state.join("mods").join("car").join("mod.json");
+    fs::create_dir_all(config.parent().fixture("config parent")).fixture("create fixture");
+    let mod_json = serde_json::json!({
+        "version": 1, "id": "car", "package": "x", "source_root": source.display().to_string(),
+        "enabled": true,
+        "install_roots": [{"source": "payload", "target": "modloader/100_car", "kind": "modloader", "enabled": true, "optional": false}]
+    });
+    fs::write(&config, mod_json.to_string()).fixture("write fixture");
+    let profile = ProfileJson {
+        name: "p".to_string(),
+        mods: vec![ProfileModEntry {
+            id: "car".to_string(),
+            enabled: true,
+            load_order: FIRST_LOAD_ORDER,
+            config,
+            root_overrides: std::collections::BTreeMap::new(),
+        }],
+        ..Default::default()
+    };
+    write_profile_json(&root, &profile).fixture("write profile");
+    let warns = |root: &std::path::Path| {
+        let report = preflight_profile(root, "p", ForceMode::Unforced).fixture("preflight");
+        return report.warnings.iter().any(|line| line.contains("ModLoader is not installed"));
+    };
+
+    assert!(warns(&root), "the missing loader is reported");
+    fs::write(root.join("modloader.asi"), b"loader").fixture("install the loader");
+    assert!(!warns(&root), "an installed loader is not reported");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

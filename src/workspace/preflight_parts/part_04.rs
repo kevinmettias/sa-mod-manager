@@ -1,4 +1,52 @@
 
+/// Warn when the profile deploys into `modloader/` and the game has no
+/// ModLoader to read it: the run copied the files, preflight passed without a
+/// word, and the mods never loaded. The ASI is looked for where an ASI loader
+/// loads it from.
+fn push_missing_modloader_warning(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<(), AppError>
+{
+    let installed = MODLOADER_ASI_FOLDERS
+        .iter()
+        .any(|folder| game_root.join(folder).join("modloader.asi").is_file());
+    if installed
+    {
+        return Ok(());
+    }
+    let path = state_directory(game_root).join("profiles").join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path)?;
+    let mut modloader_mods: Vec<String> = Vec::new();
+    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    {
+        let Ok(config) = read_mod_config_json(&entry.config) else {
+            continue;
+        };
+        let deploys_to_modloader = crate::planning::is_mod_config_deployable(&config)
+            && !crate::planning::modloader_folders_of(&config, &entry.root_overrides).is_empty();
+        if deploys_to_modloader
+        {
+            modloader_mods.push(entry.id.clone());
+        }
+    }
+    if modloader_mods.is_empty()
+    {
+        return Ok(());
+    }
+    let sample: Vec<&str> = modloader_mods.iter().take(EVIDENCE_LIMIT).map(String::as_str).collect();
+    outcome.warnings.push(format!(
+        "{} mod(s) install into modloader/ (e.g. {}), but ModLoader is not installed in this game (no modloader.asi): they will not load until it is",
+        modloader_mods.len(),
+        sample.join(", ")
+    ));
+    return Ok(());
+}
+
+/// Where an ASI loader loads `modloader.asi` from, relative to the game root.
+const MODLOADER_ASI_FOLDERS: [&str; 3] = [".", "scripts", "plugins"];
+
 /// Whether a manual payload lives inside an option folder the package has not
 /// selected. Such a step applies only if that option is chosen, so it does not
 /// make an otherwise empty package deployable today.

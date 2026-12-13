@@ -34,6 +34,7 @@ fn push_sa_catalog_hazards(
             _ => {}
         }
     }
+    push_missing_modloader_warning(outcome, game_root, profile_name)?;
     return Ok(());
 }
 
