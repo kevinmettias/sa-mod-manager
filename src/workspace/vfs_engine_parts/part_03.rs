@@ -69,7 +69,7 @@ pub(crate) fn launch_profile_via_vfs(
     let online_launch_gate_value_3 = online_launch_gate(game_root, profile_name, policy);
     arguments.extend(online_launch_gate_value_3?);
     let arguments = provider_arguments(&arguments);
-    let mut notes = Vec::new();
+    let mut notes = super::vfs_plan::settings_a_mount_leaves_out(game_root, profile_name);
     if !environment.is_empty()
     {
         notes.push(

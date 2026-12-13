@@ -370,4 +370,60 @@ mod tests
         assert_eq!(mounted, placed, "notes: {:?}", plan.notes);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_mount_plan_says_what_a_run_applies_that_it_does_not()
+    {
+        // A run patches the profile's files after it copies them and writes
+        // the profile's ModLoader order into modloader.ini. A VFS launch only
+        // mounts the copies: the patched configs reached the game unpatched
+        // and ModLoader ordered the mods its own way, and nothing said so.
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-plan-unapplied-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).fixture("profiles");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("exe");
+        let source = state.join("library").join("m").join("source");
+        fs::create_dir_all(source.join("payload")).fixture("source");
+        fs::write(source.join("payload").join("car.dff"), b"dff").fixture("file");
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config_path.parent().fixture("config dir")).fixture("config dir");
+        fs::write(
+            &config_path,
+            serde_json::json!({
+                "version": 1,
+                "id": "m",
+                "package": "x",
+                "enabled": true,
+                "source_root": source,
+                "install_roots": [
+                    {"source": "payload", "target": "modloader/m", "kind": "modloader", "enabled": true, "optional": false}
+                ]
+            })
+            .to_string(),
+        )
+        .fixture("config");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": [{"id": "m", "enabled": true, "load_order": 0, "config": config_path}],
+                "patches": {"data/handling.cfg": [{"op": "append-line", "line": "x"}]}
+            })
+            .to_string(),
+        )
+        .fixture("write profile");
+
+        let plan = collect_vfs_mount_plan(&root, "p").fixture("plan");
+
+        assert!(plan.notes.iter().any(|note| note.contains("patch")), "the unapplied patches are named: {:?}", plan.notes);
+        assert!(plan.notes.iter().any(|note| note.contains("ModLoader")), "so is the ModLoader order: {:?}", plan.notes);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }
