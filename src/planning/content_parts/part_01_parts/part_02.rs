@@ -187,7 +187,10 @@ fn target_path_for(source_abs: &Path, file: &Path, target_root: &str) -> Option<
     }
     else
     {
-        format!("{}/{relative_str}", base.trim_end_matches('/'))
+        let mut combined = base.trim_end_matches('/').to_string();
+        combined.push('/');
+        combined.push_str(&relative_str);
+        combined
     };
     return Some(combined);
 }

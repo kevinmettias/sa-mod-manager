@@ -153,13 +153,19 @@ fn build_environment_with_options_and_progress_locked(
     });
     if !hardlink
     {
-        let base_bytes: u64 = base_files
-            .iter()
-            .filter_map(|file| fs::metadata(file).ok())
-            .map(|metadata| metadata.len())
-            .sum();
         let clone_available = clone && is_clone_supported(&staging);
-        let required = if clone_available { 0 } else { base_bytes };
+        let required = if clone_available
+        {
+            0
+        }
+        else
+        {
+            base_files
+                .iter()
+                .filter_map(|file| fs::metadata(file).ok())
+                .map(|metadata| metadata.len())
+                .sum()
+        };
         if let Some(available) = free_space_bytes(&deployments)
             && let Some((needed, available)) = disk_space_shortfall(required, available)
         {

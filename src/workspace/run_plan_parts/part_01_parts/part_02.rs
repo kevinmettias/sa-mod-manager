@@ -101,16 +101,6 @@ fn collect_run_plan_with_options(
             let single_file = source.is_file();
             let target_relative = path_from_package_root(&root.target)?;
             let target_root = game_root.join(&target_relative);
-            let policy = CopyPolicy {
-                skip: &skip_files,
-                winners: if winners.is_empty() {
-                    None
-                } else {
-                    Some(&winners)
-                },
-                winner_provides: Some(&winner_provides),
-                mod_id: &entry.id,
-            };
             let mut planned_files =
                 source_files_for_preview(&source, &entry.id, &mut plan);
             // Mirror what a run actually does with this root: a needs-review
@@ -128,6 +118,16 @@ fn collect_run_plan_with_options(
             }
             else
             {
+                let policy = CopyPolicy {
+                    skip: &skip_files,
+                    winners: if winners.is_empty() {
+                        None
+                    } else {
+                        Some(&winners)
+                    },
+                    winner_provides: Some(&winner_provides),
+                    mod_id: &entry.id,
+                };
                 let check = RunFileCheck {
                     policy: &policy,
                     game_root,

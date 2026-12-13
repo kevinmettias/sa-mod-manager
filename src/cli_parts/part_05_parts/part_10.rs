@@ -406,10 +406,23 @@ fn backup_prune(options: BackupCommandRequest<'_>) -> Result<(), AppError>
             let moved = prune_state_backups(target, keep)?;
             if json
             {
-                print_json_report(&serde_json::json!({"moved": moved, "keep": keep}))?;
+                print_state_prune_json(moved, keep)?;
                 return Ok(());
             }
-            println!("pruned {moved} state backup(s), keeping {keep}");
+            print_state_prune_text(moved, keep);
             return Ok(());
 
+}
+
+/// Print the prune result as JSON.
+fn print_state_prune_json(moved: usize, keep: usize) -> Result<(), AppError>
+{
+    print_json_report(&serde_json::json!({"moved": moved, "keep": keep}))?;
+    return Ok(());
+}
+
+/// Print the prune result for a human reader.
+fn print_state_prune_text(moved: usize, keep: usize)
+{
+    println!("pruned {moved} state backup(s), keeping {keep}");
 }

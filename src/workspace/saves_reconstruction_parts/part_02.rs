@@ -46,9 +46,10 @@ fn annotate_snapshot_availability(value: &mut serde_json::Value)
     let Some(directory) = value.get("directory").and_then(serde_json::Value::as_str) else {
         return;
     };
-    let available = Path::new(directory).is_dir();
-    if let Some(object) = value.as_object_mut()
+    if value.is_object()
     {
+        let available = Path::new(directory).is_dir();
+        let object = value.as_object_mut().expect("the value is an object, checked above");
         object.insert("available".to_string(), serde_json::Value::Bool(available));
     }
 }

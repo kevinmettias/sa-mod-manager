@@ -208,10 +208,10 @@ impl GameAdapterId
         {
             return true;
         }
-        let lower = name.to_ascii_lowercase();
         return match self
         {
             GameAdapterId::GtaSa => {
+                let lower = name.to_ascii_lowercase();
                 lower.ends_with(".set")
                     || matches!(
                         lower.as_str(),

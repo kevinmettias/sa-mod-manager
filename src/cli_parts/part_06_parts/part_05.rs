@@ -298,10 +298,6 @@ fn handle_storefront_search_command(arguments: Vec<String>) -> Result<(), AppErr
         }
     }
     let query = query.ok_or_else(|| usage_error("storefront search needs a query"))?;
-    let provider = nexus_domain
-        .as_deref()
-        .map(|domain| format!("nexus:{domain}"))
-        .unwrap_or_else(|| "github".to_string());
     let entries = if let Some(domain) = nexus_domain.as_deref()
     {
         search_nexus_packages(domain, &query, limit)?
@@ -318,13 +314,14 @@ fn handle_storefront_search_command(arguments: Vec<String>) -> Result<(), AppErr
     {
         print_json_report(&serde_json::json!({
             "query": query,
-            "provider": provider,
+            "provider": nexus_domain.as_deref().map(|domain| format!("nexus:{domain}")).unwrap_or_else(|| "github".to_string()),
             "entries": entries,
         }))?;
         return Ok(());
     }
     println!(
-        "{provider} results for `{query}`: {} (external candidates; not verified installable)",
+        "{} results for `{query}`: {} (external candidates; not verified installable)",
+        nexus_domain.as_deref().map(|domain| format!("nexus:{domain}")).unwrap_or_else(|| "github".to_string()),
         entries.len()
     );
     for entry in &entries

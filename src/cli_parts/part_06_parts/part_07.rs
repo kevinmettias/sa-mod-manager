@@ -237,17 +237,6 @@ fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             " [source missing]".to_string()
         };
-        let changed = if package.current_files == package.recorded_files
-        {
-            String::new()
-        }
-        else
-        {
-            format!(
-                ", changed: {} -> {} file(s)",
-                package.recorded_files, package.current_files
-            )
-        };
         let state = if package.in_profile
         {
             if package.enabled
@@ -264,8 +253,14 @@ fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
             "not in profile"
         };
         println!(
-            "  {} [{}]{} {} -> {} ({} file(s){changed})",
-            package.id, package.kind, missing, package.source, target, package.current_files
+            "  {} [{}]{} {} -> {} ({} file(s){})",
+            package.id,
+            package.kind,
+            missing,
+            package.source,
+            target,
+            package.current_files,
+            describe_changed_files(package.recorded_files, package.current_files)
         );
         println!("    profile: {state}");
         if let Some(drift) = &package.drift
@@ -290,6 +285,17 @@ fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     return Ok(());
+}
+
+/// The `changed: N -> M` suffix for a linked package, or nothing when the
+/// file counts agree.
+fn describe_changed_files(recorded_files: usize, current_files: usize) -> String
+{
+    if current_files == recorded_files
+    {
+        return String::new();
+    }
+    return format!(", changed: {recorded_files} -> {current_files} file(s)");
 }
 
 /// Print at most a readable number of drifted paths per category.

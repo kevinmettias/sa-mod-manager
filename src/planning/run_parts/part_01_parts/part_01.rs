@@ -185,10 +185,7 @@ pub(crate)     use super::rollback::rollback_journal;
     });
     // A launcher, or a game Steam or the Rockstar launcher restarts, hands the
     // game to another process and exits; the run stays until that one closes.
-    if status_result.is_ok()
-    {
-        crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed());
-    }
+    wait_for_handoff(status_result.is_ok(), game_root, launched);
     // Record how the launch actually went before rolling the run back, so a
     // failed launch is distinguishable from a real play session in telemetry.
     let outcome_context = RunOutcomeContext {
@@ -210,6 +207,15 @@ pub(crate)     use super::rollback::rollback_journal;
     };
     finish_launched_run(launch_result, rollback_result, &journal_path)?;
     return Ok(report);
+}
+
+/// Wait for a handed-off game only when the launch itself succeeded.
+fn wait_for_handoff(status_ok: bool, game_root: &Path, launched: Instant)
+{
+    if status_ok
+    {
+        crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed());
+    }
 }
 
 fn launch_game_and_wait_from_arguments(

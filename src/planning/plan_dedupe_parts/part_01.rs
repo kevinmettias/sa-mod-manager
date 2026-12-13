@@ -255,13 +255,18 @@ pub(crate) fn option_collision_message(collision: &OptionCollision) -> String
     {
         files.push_str(&format!("` and {} more", collision.shared.len() - EXAMPLES));
     }
-    return format!(
-        "selected options `{}` and `{}` install {} shared file(s) into {} (`{files}`); only one variant can be active",
-        collision.first,
-        collision.second,
-        collision.shared.len(),
-        collision.target
-    );
+    let mut message = "selected options `".to_string();
+    message.push_str(&collision.first);
+    message.push_str("` and `");
+    message.push_str(&collision.second);
+    message.push_str("` install ");
+    message.push_str(&collision.shared.len().to_string());
+    message.push_str(" shared file(s) into ");
+    message.push_str(&collision.target);
+    message.push_str(" (`");
+    message.push_str(&files);
+    message.push_str("`); only one variant can be active");
+    return message;
 }
 
 /// The parts of `operation`'s folder `folder` that no other operation routes:
