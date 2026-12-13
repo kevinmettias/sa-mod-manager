@@ -219,14 +219,14 @@ pub(crate) fn collect_vfs_mount_plan(
                 .collect();
             if copied.len() == tree.len()
             {
-                let mount = whole_folder_mount(
-                    &entry.id,
-                    entry.load_order,
-                    &source,
-                    &root.kind,
-                    &root.target,
-                    &relative_target,
-                );
+                let mount = whole_folder_mount(WholeFolderMount {
+                    mod_id: &entry.id,
+                    load_order: entry.load_order,
+                    source: &source,
+                    kind: &root.kind,
+                    declared_target: &root.target,
+                    relative_target: &relative_target,
+                });
                 mounts.push(mount);
                 continue;
             }
@@ -275,31 +275,38 @@ fn game_relative_target(destination: &Path, game_root: &Path) -> String
         .unwrap_or_default();
 }
 
-/// One whole-folder mount: the folder is overlaid where the run places it.
-fn whole_folder_mount(
-    mod_id: &str,
-    load_order: i32,
-    source: &Path,
-    kind: &str,
-    declared_target: &str,
-    relative_target: &Path,
-) -> VfsMount
+/// One folder to mount whole, with where the run places it.
+struct WholeFolderMount<'a>
 {
-    let resolved_target = relative_target.to_string_lossy().replace('\\', "/");
+    mod_id: &'a str,
+    load_order: i32,
+    source: &'a Path,
+    kind: &'a str,
+    declared_target: &'a str,
+    relative_target: &'a Path,
+}
+
+/// One whole-folder mount: the folder is overlaid where the run places it.
+fn whole_folder_mount(folder: WholeFolderMount<'_>) -> VfsMount
+{
+    let resolved_target = folder
+        .relative_target
+        .to_string_lossy()
+        .replace('\\', "/");
     let target = if resolved_target.is_empty()
     {
-        normalize_path(declared_target)
+        normalize_path(folder.declared_target)
     }
     else
     {
         resolved_target
     };
     return VfsMount {
-        mod_id: mod_id.to_string(),
-        load_order,
-        source: source.display().to_string(),
+        mod_id: folder.mod_id.to_string(),
+        load_order: folder.load_order,
+        source: folder.source.display().to_string(),
         target,
-        kind: kind.to_string(),
+        kind: folder.kind.to_string(),
     };
 }
 
