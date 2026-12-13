@@ -348,7 +348,7 @@ pub(crate) use profiles::{
     set_profile_variant,
     read_active_profile, rename_profile, set_profile_launch_args, set_profile_launch_executable,
     set_active_profile, set_profile_root_override,
-    set_profile_folder_priority, set_profile_ignore_file, set_profile_skip_file,
+    PinReach, set_profile_folder_priority, set_profile_ignore_file, set_profile_skip_file,
     set_profile_winner,
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
 };

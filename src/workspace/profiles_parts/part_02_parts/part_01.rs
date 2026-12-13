@@ -123,4 +123,5 @@ mod tests
     include!("sections/part_26.rs");
     include!("sections/part_27.rs");
     include!("sections/part_28.rs");
+    include!("sections/part_29.rs");
 }

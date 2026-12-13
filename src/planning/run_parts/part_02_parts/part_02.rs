@@ -38,7 +38,7 @@ fn disabled_modloader_folders(
 
 /// The `modloader/<folder>` sandbox folders a mod config installs into, after the
 /// profile's per-root overrides are applied.
-fn modloader_folders_of(
+pub(crate) fn modloader_folders_of(
     config: &ModConfigJson,
     overrides: &BTreeMap<String, ProfileRootOverride>,
 ) -> BTreeSet<String>

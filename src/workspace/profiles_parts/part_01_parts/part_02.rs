@@ -67,20 +67,6 @@ pub(crate) fn set_profile_winner(
     return write_profile_json(game_root, &profile);
 }
 
-/// Set or clear one ModLoader per-folder priority override for a profile.
-pub(crate) fn set_profile_folder_priority(
-    game_root: &Path,
-    profile_name: &str,
-    folder: &str,
-    priority: Option<i32>,
-) -> Result<(), AppError>
-{
-    let state = state_directory(game_root);
-    let mut overrides = read_modloader_overrides(&state, profile_name);
-    super::modloader_priority::set_folder_priority(&mut overrides, folder, priority);
-    return write_modloader_overrides(&state, profile_name, &overrides);
-}
-
 pub(crate) fn show_profile_json(game_root: &Path, profile_name: &str) -> Result<(), AppError>
 {
     let profile = load_profile_for_edit(game_root, profile_name)?;

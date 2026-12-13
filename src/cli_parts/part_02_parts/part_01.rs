@@ -312,12 +312,18 @@ fn handle_profile_priority_command(arguments: Vec<String>) -> Result<(), AppErro
                 .map_err(|err| usage_error(&format!("priority must be a number or `off`: {err}")))?,
         )
     };
-    return set_profile_folder_priority(
-        &game_root,
-        &safe_name(&profile),
-        &folder,
-        priority,
-    );
+    let profile = safe_name(&profile);
+    let reach = set_profile_folder_priority(&game_root, &profile, &folder, priority)?;
+    match (priority, reach)
+    {
+        (None, _) => println!("cleared the priority of `{folder}` in profile `{profile}`"),
+        (Some(value), PinReach::Applies) => println!("pinned `{folder}` to {value} in profile `{profile}`"),
+        (Some(_), PinReach::NoFolder(folders)) => log_warn!(
+            "profile `{profile}` has no ModLoader folder `{folder}`; the pin is kept and applies once one of its mods provides it (its folders now: {})",
+            if folders.is_empty() { "none".to_string() } else { folders.join(", ") }
+        ),
+    }
+    return Ok(());
 }
 
 fn handle_profile_rename_command(arguments: Vec<String>) -> Result<(), AppError>
