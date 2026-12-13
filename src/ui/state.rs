@@ -123,59 +123,16 @@ fn list_mod_configs(
     return Ok(items);
 }
 
+/// The runtime checklist the doctor and the `game` command report, so the
+/// status panel cannot drift from them.
 fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
 {
-    let builtin = [
-        ("Steam executable", "gta-sa.exe"),
-        ("Classic executable", "gta_sa.exe"),
-        ("Mod Loader ASI", "modloader.asi"),
-        ("Mod Loader folder", "modloader"),
-        ("CLEO ASI", "CLEO.asi"),
-        ("CLEO folder", "CLEO"),
-        ("ASI loader DLL", "vorbisFile.dll"),
-    ];
-    let mut items: Vec<InfrastructureItem> = builtin
+    return crate::workspace::inspect_infrastructure(game_root)
         .into_iter()
-        .map(|(label, relative)| {
-            infrastructure_item(
-                game_root,
-                InfrastructureItemCheck {
-                    label,
-                    relative,
-                },
-            )
+        .map(|item| InfrastructureItem {
+            path: game_root.join(&item.relative),
+            label: item.label,
+            present: item.present,
         })
         .collect();
-    // Config-declared checks (e.g. an alternate ASI loader like dinput8.dll) are
-    // appended so the status panel can recognize non-default setups.
-    for (label, relative) in crate::settings::extra_infrastructure_checks()
-    {
-        let item = infrastructure_item(
-            game_root,
-            InfrastructureItemCheck {
-                label,
-                relative,
-            },
-        );
-        items.push(item);
-    }
-    return items;
-}
-
-struct InfrastructureItemCheck<'a>
-{
-    label: &'a str,
-    relative: &'a str,
-}
-
-fn infrastructure_item(game_root: &Path, check: InfrastructureItemCheck<'_>) -> InfrastructureItem
-{
-    let label = check.label;
-    let relative = check.relative;
-    let path = game_root.join(relative);
-    return InfrastructureItem {
-        label: label.to_string(),
-        present: path.exists(),
-        path,
-    };
 }

@@ -307,14 +307,11 @@ fn collect_dependency_findings(game_root: &Path, findings: &mut Vec<Finding>)
         {
             continue;
         }
-        let detail = if status.required_by.is_empty()
+        let mut detail = "Listed in the dependency catalog and not detected in this install.".to_string();
+        if !status.required_by.is_empty()
         {
-            "Listed in the dependency catalog and not detected in this install.".to_string()
+            detail = format!("Required by: {}", status.required_by.join(", "));
         }
-        else
-        {
-            format!("Required by: {}", status.required_by.join(", "))
-        };
         let mut draft = FindingDraft::new(
             "dependencies",
             &format!("dependency.{}.missing", status.id),
@@ -413,27 +410,30 @@ fn collect_infrastructure_findings(
         .fix("Restore the clean 1.0 US executable (or Steam-verify/re-downgrade).")
         .push(findings);
     }
-    for (relative, severity, title) in [
+    // The ASI loader is matched by its label: the installed loader file names it.
+    for (key, severity, title) in [
         ("modloader.asi", Severity::Error, "ModLoader ASI is missing"),
         ("modloader", Severity::Error, "ModLoader folder is missing"),
         ("CLEO.asi", Severity::Warning, "CLEO ASI is missing"),
         ("CLEO", Severity::Warning, "CLEO folder is missing"),
-        ("vorbisFile.dll", Severity::Warning, "Silent ASI loader DLL is missing"),
+        (ASI_LOADER_LABEL, Severity::Warning, "No ASI loader is installed"),
     ]
     {
-        if items.iter().any(|item| item.relative == relative && item.present)
+        let Some(item) = items.iter().find(|item| item.relative == key || item.label == key) else {
+            continue;
+        };
+        if item.present
         {
             continue;
         }
-        let providers = library_bootstrap_providers(game_root, &[relative]);
-        let detail = if providers.is_empty() {
-            format!("{relative} is required by the runtime layer.")
-        } else {
-            format!(
-                "{relative} is required by the runtime layer. {}",
-                provider_hint(game_root, &providers)
-            )
-        };
+        let relative = item.relative.as_str();
+        let wanted = infrastructure_provider_files(item);
+        let providers = library_bootstrap_providers(game_root, &wanted);
+        let mut detail = infrastructure_requirement(item);
+        if !providers.is_empty()
+        {
+            detail = format!("{detail} {}", provider_hint(game_root, &providers));
+        }
         FindingDraft::new("bootstrap", &format!("bootstrap.{relative}.missing"), severity, title)
             .detail(detail)
             .evidence(vec![runtime_root.join(relative).display().to_string()])
