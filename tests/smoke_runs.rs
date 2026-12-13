@@ -680,6 +680,12 @@ fn gta_v_scripts_archive_installs_into_scripts_folder()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// Cases for `conflicts_json_reports_shared_external_tool_steps`, declared apart from the logic that reads them.
+fn conflicts_json_reports_shared_external_tool_steps_cases() -> Vec<&'static str>
+{
+    return vec!["first", "second"];
+}
+
 /// Two mods that would both apply the same external-tool step are reported by
 /// `conflicts --json` as one shared path with both providers (F61).
 #[test]
@@ -691,7 +697,7 @@ fn conflicts_json_reports_shared_external_tool_steps()
     run(&root, &["init", "--game", &game]);
     let state = root.join(".sa-mod-manager");
     let mut configs = Vec::new();
-    for id in ["first", "second"]
+    for id in conflicts_json_reports_shared_external_tool_steps_cases()
     {
         let dir = state.join("mods").join(id);
         fs::create_dir_all(&dir).expect("create mod dir");
@@ -828,6 +834,12 @@ fn oiv_inspect_lists_a_packages_install_targets()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// Cases for `conflicts_json_reports_shared_external_tool_targets`, declared apart from the logic that reads them.
+fn conflicts_json_reports_shared_external_tool_targets_cases() -> Vec<(&'static str, &'static str, &'static str)>
+{
+    return vec![ ("alpha", "alpha.oiv", "weapons"), ("beta", "beta.oiv", "weapons"), ("gamma", "Uninstaller.oiv", "weapons"), ("delta", "delta.oiv", "pedmaterials"),];
+}
+
 /// Two different OpenIV packages that write the same in-archive file are
 /// reported as one shared external-tool target, even though their package
 /// paths differ (so the same-path collision check does not fire).
@@ -840,12 +852,7 @@ fn conflicts_json_reports_shared_external_tool_targets()
     run(&root, &["init", "--game", &game]);
     let state = root.join(".sa-mod-manager");
     let mut configs = Vec::new();
-    for (id, file, destination) in [
-        ("alpha", "alpha.oiv", "weapons"),
-        ("beta", "beta.oiv", "weapons"),
-        ("gamma", "Uninstaller.oiv", "weapons"),
-        ("delta", "delta.oiv", "pedmaterials"),
-    ]
+    for (id, file, destination) in conflicts_json_reports_shared_external_tool_targets_cases()
     {
         let source = root.join("sources").join(id);
         fs::create_dir_all(&source).expect("create source");
@@ -1286,6 +1293,12 @@ fn a_refused_prepare_run_takes_no_save_snapshot()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// Cases for `profile_patch_preview_counts_each_section_separately`, declared apart from the logic that reads them.
+fn profile_patch_preview_counts_each_section_separately_cases() -> Vec<&'static str>
+{
+    return vec!["A", "B"];
+}
+
 #[test]
 fn profile_patch_preview_counts_each_section_separately()
 {
@@ -1299,7 +1312,7 @@ fn profile_patch_preview_counts_each_section_separately()
     let game = root.display().to_string();
     run(&root, &["init", "--game", &game]);
     run(&root, &["profile-new", "p", "--game", &game]);
-    for section in ["A", "B"]
+    for section in profile_patch_preview_counts_each_section_separately_cases()
     {
         run(
             &root,

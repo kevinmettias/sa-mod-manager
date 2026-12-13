@@ -2,6 +2,12 @@
 mod usage_coverage_tests
 {
     use crate::prelude::FixtureValue;
+    /// Cases for `an_authorized_deployment_installs_the_plan_it_authorized`, declared apart from the logic that reads them.
+    fn an_authorized_deployment_installs_the_plan_it_authorized_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("modloader/demo", "demo.txd"), ("Optional HD/modloader/demo", "demo_hd.txd")];
+    }
+
     #[test]
     fn an_authorized_deployment_installs_the_plan_it_authorized()
     {
@@ -19,7 +25,7 @@ mod usage_coverage_tests
         fs::create_dir_all(&game_root).fixture("game");
         fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("exe");
         let package = root.join("package");
-        for (folder, file) in [("modloader/demo", "demo.txd"), ("Optional HD/modloader/demo", "demo_hd.txd")]
+        for (folder, file) in an_authorized_deployment_installs_the_plan_it_authorized_cases()
         {
             fs::create_dir_all(package.join(folder)).fixture("package");
             fs::write(package.join(folder).join(file), b"texture").fixture("payload");

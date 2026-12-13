@@ -67,6 +67,12 @@ mod run_base_tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `edits_to_one_file_in_two_unicode_cases_share_one_list`, declared apart from the logic that reads them.
+    fn edits_to_one_file_in_two_unicode_cases_share_one_list_cases() -> Vec<(&'static str, &'static str, &'static str)>
+    {
+        return vec![("данные/x.ini", "max=100", "max=200"), ("ДАННЫЕ/x.ini", "max=200", "max=300")];
+    }
+
     #[test]
     fn edits_to_one_file_in_two_unicode_cases_share_one_list()
     {
@@ -85,7 +91,7 @@ mod run_base_tests
         fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create profiles");
         crate::workspace::write_profile_json(&root, &ProfileJson { name: "p".to_string(), ..Default::default() })
             .fixture("write profile");
-        for (target, match_text, line) in [("данные/x.ini", "max=100", "max=200"), ("ДАННЫЕ/x.ini", "max=200", "max=300")]
+        for (target, match_text, line) in edits_to_one_file_in_two_unicode_cases_share_one_list_cases()
         {
             add_profile_patch(AddProfilePatch {
                 game_root: &root,

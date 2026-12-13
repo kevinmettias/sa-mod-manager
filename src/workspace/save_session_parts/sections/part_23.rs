@@ -1,14 +1,14 @@
 
+    /// Cases for `recovery_handles_every_durable_session_state`, declared apart from the logic that reads them.
+    fn recovery_handles_every_durable_session_state_cases() -> Vec<(&'static str, bool)>
+    {
+        return vec![ ("prepared", false), ("materialized", true), ("captured", false), ("restoring", false), ("restore-failed", false),];
+    }
+
     #[test]
     fn recovery_handles_every_durable_session_state()
     {
-        for (state, expect_capture) in [
-            ("prepared", false),
-            ("materialized", true),
-            ("captured", false),
-            ("restoring", false),
-            ("restore-failed", false),
-        ]
+        for (state, expect_capture) in recovery_handles_every_durable_session_state_cases()
         {
             let SessionFixture { root, live } = fixture();
             make_set(&root, &live);

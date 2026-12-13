@@ -5,10 +5,16 @@ mod tests
 {
     use super::*;
 
+    /// Cases for `cleo5_script_and_compat_scripts_route_to_cleo`, declared apart from the logic that reads them.
+    fn cleo5_script_and_compat_scripts_route_to_cleo_cases() -> Vec<&'static str>
+    {
+        return vec!["cleo/speedo.cs", "cleo/legacy.cs4", "cleo/older.cs3"];
+    }
+
     #[test]
     fn cleo5_script_and_compat_scripts_route_to_cleo()
     {
-        for path in ["cleo/speedo.cs", "cleo/legacy.cs4", "cleo/older.cs3"]
+        for path in cleo5_script_and_compat_scripts_route_to_cleo_cases()
         {
             assert_eq!(
                 component_paths(path),
@@ -171,11 +177,17 @@ mod tests
         assert!(!saves.contains(&Component::Cleo));
     }
 
+    /// Cases for `cleo_plugin_routes_to_plugin_component_not_script`, declared apart from the logic that reads them.
+    fn cleo_plugin_routes_to_plugin_component_not_script_cases() -> Vec<&'static str>
+    {
+        return vec!["cleo/SA.IniFiles.cleo", "cleo/cleo_plugins/SA.Audio.cleo"];
+    }
+
     #[test]
     fn cleo_plugin_routes_to_plugin_component_not_script()
     {
         // A .cleo plugin, whether loose or already under cleo_plugins/.
-        for path in ["cleo/SA.IniFiles.cleo", "cleo/cleo_plugins/SA.Audio.cleo"]
+        for path in cleo_plugin_routes_to_plugin_component_not_script_cases()
         {
             let found = component_paths(path);
             assert!(
@@ -189,14 +201,16 @@ mod tests
         }
     }
 
+    /// Cases for `text_key_and_cleo_text_folder_route_to_cleo_text`, declared apart from the logic that reads them.
+    fn text_key_and_cleo_text_folder_route_to_cleo_text_cases() -> Vec<&'static str>
+    {
+        return vec!["cleo/cleo_text/string_list.fxt", "cleo_text/lang.fxt", "loose.fxt",];
+    }
+
     #[test]
     fn text_key_and_cleo_text_folder_route_to_cleo_text()
     {
-        for path in [
-            "cleo/cleo_text/string_list.fxt",
-            "cleo_text/lang.fxt",
-            "loose.fxt",
-        ]
+        for path in text_key_and_cleo_text_folder_route_to_cleo_text_cases()
         {
             assert_eq!(
                 component_paths(path),

@@ -10,6 +10,12 @@ mod priority_fix_tests
     const PINNED_LOW: i32 = 10;
     const PINNED_HIGH: i32 = 90;
 
+    /// Cases for `a_priority_fix_moves_the_folders_the_rule_found`, declared apart from the logic that reads them.
+    fn a_priority_fix_moves_the_folders_the_rule_found_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("proper_fixes_for_rosa_evolved", "1 Proper Fixes"), ("rosa_evolved", "RoSA Project Evolved v2")];
+    }
+
     #[test]
     fn a_priority_fix_moves_the_folders_the_rule_found()
     {
@@ -25,7 +31,7 @@ mod priority_fix_tests
         fs::create_dir_all(&root).fixture("create game");
         fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
         ensure_state(&root).fixture("create state");
-        for (id, folder) in [("proper_fixes_for_rosa_evolved", "1 Proper Fixes"), ("rosa_evolved", "RoSA Project Evolved v2")]
+        for (id, folder) in a_priority_fix_moves_the_folders_the_rule_found_cases()
         {
             let source = root.join("sources").join(id);
             fs::create_dir_all(&source).fixture("create source");

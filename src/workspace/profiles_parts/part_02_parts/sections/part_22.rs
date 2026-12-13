@@ -1,4 +1,10 @@
 
+    /// Cases for `a_root_override_typed_in_another_case_or_separator_still_applies`, declared apart from the logic that reads them.
+    fn a_root_override_typed_in_another_case_or_separator_still_applies_cases() -> Vec<&'static str>
+    {
+        return vec!["cleo", r"Data\Maps"];
+    }
+
     #[test]
     fn a_root_override_typed_in_another_case_or_separator_still_applies()
     {
@@ -34,7 +40,7 @@
         };
         write_profile_json(&root, &profile).fixture("write profile");
 
-        for source in ["cleo", r"Data\Maps"]
+        for source in a_root_override_typed_in_another_case_or_separator_still_applies_cases()
         {
             let selector = ProfileRootSelector {
                 profile_name: "default",

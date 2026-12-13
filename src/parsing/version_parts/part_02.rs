@@ -227,20 +227,19 @@ mod tests
         );
     }
 
+    /// Cases for `a_prerelease_number_orders_releases_of_one_stage`, declared apart from the logic that reads them.
+    fn a_prerelease_number_orders_releases_of_one_stage_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![ ("2.0.0-beta.1", "2.0.0-beta.2"), ("1.0-rc1", "1.0-rc2"), ("1.2.3-1", "1.2.3-2"), ("2.0.0-beta", "2.0.0-beta.1"), ("2.0.0-rc.3", "2.0.0"), ("2.0.0-preview", "2.0.0"),];
+    }
+
     #[test]
     fn a_prerelease_number_orders_releases_of_one_stage()
     {
         // Only the pre-release word was ranked, so every beta was equal:
         // beta.1 -> beta.2 and rc1 -> rc2 read as the same release and the
         // update was never reported.
-        for (current, latest) in [
-            ("2.0.0-beta.1", "2.0.0-beta.2"),
-            ("1.0-rc1", "1.0-rc2"),
-            ("1.2.3-1", "1.2.3-2"),
-            ("2.0.0-beta", "2.0.0-beta.1"),
-            ("2.0.0-rc.3", "2.0.0"),
-            ("2.0.0-preview", "2.0.0"),
-        ]
+        for (current, latest) in a_prerelease_number_orders_releases_of_one_stage_cases()
         {
             let scheme = infer_version_scheme(current, latest);
             assert_eq!(
@@ -279,6 +278,12 @@ mod tests
         assert_eq!(version_relation(scheme, "2.0.0-rc.1+build.5", "2.0.0"), VersionRelation::Newer);
     }
 
+    /// Cases for `versions_with_several_numbers_are_never_glued_into_one_build_id`, declared apart from the logic that reads them.
+    fn versions_with_several_numbers_are_never_glued_into_one_build_id_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![ ("1.2.1b", "1.3"), ("1.0a", "1.0b"), ("MyMod_v2.0.1", "MyMod_v2.1"), ("release-1.9.5", "release-2.0"), ("1.2.3", "1.2.3+20240101"),];
+    }
+
     #[test]
     fn versions_with_several_numbers_are_never_glued_into_one_build_id()
     {
@@ -287,13 +292,7 @@ mod tests
         // number: `1.2.1b` (121) read newer than `1.3` (13), `1.0a` and
         // `1.0b` read the same, and build metadata read as an update. A pair
         // the comparator cannot order must stay unknown, never a guess.
-        for (current, latest) in [
-            ("1.2.1b", "1.3"),
-            ("1.0a", "1.0b"),
-            ("MyMod_v2.0.1", "MyMod_v2.1"),
-            ("release-1.9.5", "release-2.0"),
-            ("1.2.3", "1.2.3+20240101"),
-        ]
+        for (current, latest) in versions_with_several_numbers_are_never_glued_into_one_build_id_cases()
         {
             let scheme = infer_version_scheme(current, latest);
             assert_eq!(
@@ -307,6 +306,12 @@ mod tests
         assert_eq!(version_relation(scheme, "Build 120", "Build 121"), VersionRelation::Newer);
     }
 
+    /// Cases for `a_date_written_day_or_month_first_is_never_ordered_as_a_number`, declared apart from the logic that reads them.
+    fn a_date_written_day_or_month_first_is_never_ordered_as_a_number_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![ ("05.10.2023", "30.09.2023"), ("12.03.2021", "01.04.2021"), ("03.12.2023", "01.02.2024"), ("12.2023", "01.2024"),];
+    }
+
     #[test]
     fn a_date_written_day_or_month_first_is_never_ordered_as_a_number()
     {
@@ -316,12 +321,7 @@ mod tests
         // than October's and December 2023 newer than January 2024: an older
         // download was offered as the update, and a real one was missed. A
         // date whose order the comparator cannot settle is never guessed.
-        for (current, latest) in [
-            ("05.10.2023", "30.09.2023"),
-            ("12.03.2021", "01.04.2021"),
-            ("03.12.2023", "01.02.2024"),
-            ("12.2023", "01.2024"),
-        ]
+        for (current, latest) in a_date_written_day_or_month_first_is_never_ordered_as_a_number_cases()
         {
             let scheme = infer_version_scheme(current, latest);
             assert_eq!(

@@ -180,6 +180,12 @@ const SAMPLE_THREE_02: usize = 3;
             .fixture("the test fixture is created before this assertion reads it");
     }
 
+    /// Cases for `xlive_and_dxgi_proxies_are_bootstrap_steps`, declared apart from the logic that reads them.
+    fn xlive_and_dxgi_proxies_are_bootstrap_steps_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("GTAIV.exe", "xlive.dll"), ("GTA5.exe", "dxgi.dll")];
+    }
+
     #[test]
     fn xlive_and_dxgi_proxies_are_bootstrap_steps()
     {
@@ -188,7 +194,7 @@ const SAMPLE_THREE_02: usize = 3;
         // ReShade for DirectX 10-12 games is `dxgi.dll`; neither was listed
         // (only `xliveless.dll` and ENB's `d3d11.dll` were), so a run copied
         // them as ordinary mod files and its cleanup took them away again.
-        for (exe, proxy) in [("GTAIV.exe", "xlive.dll"), ("GTA5.exe", "dxgi.dll")]
+        for (exe, proxy) in xlive_and_dxgi_proxies_are_bootstrap_steps_cases()
         {
             let root = test_root(&format!("proxy_{proxy}"));
             fs::write(root.join(exe), b"exe").fixture("write the game");

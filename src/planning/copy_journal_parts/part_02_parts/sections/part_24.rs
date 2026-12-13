@@ -1,3 +1,9 @@
+    /// Cases for `a_winner_pattern_written_from_the_game_folder_still_matches`, declared apart from the logic that reads them.
+    fn a_winner_pattern_written_from_the_game_folder_still_matches_cases() -> Vec<&'static str>
+    {
+        return vec!["./data/handling.cfg", "/data/handling.cfg", ".\\data\\handling.cfg", "data/handling.cfg"];
+    }
+
     #[test]
     fn a_winner_pattern_written_from_the_game_folder_still_matches()
     {
@@ -7,7 +13,7 @@
         // with `data/handling.cfg` literally, so the override never applied
         // and the run copied whichever mod loaded last. `skip_files` patterns
         // already drop that prefix.
-        for pattern in ["./data/handling.cfg", "/data/handling.cfg", ".\\data\\handling.cfg", "data/handling.cfg"]
+        for pattern in a_winner_pattern_written_from_the_game_folder_still_matches_cases()
         {
             assert!(is_winner_pattern_match(pattern, "data/handling.cfg"), "{pattern}");
             assert!(!is_winner_pattern_match(pattern, "data/other.cfg"), "{pattern}");

@@ -53,6 +53,12 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
+    /// Cases for `a_loader_folder_beside_an_option_is_planned_like_without_one`, declared apart from the logic that reads them.
+    fn a_loader_folder_beside_an_option_is_planned_like_without_one_cases() -> Vec<&'static str>
+    {
+        return vec!["", "Wrapper/"];
+    }
+
     #[test]
     fn a_loader_folder_beside_an_option_is_planned_like_without_one()
     {
@@ -61,7 +67,7 @@
         // place of a named mod folder (`modloader/<name>`), and working out
         // its destination indexed past the end of its path: the import
         // panicked.
-        for wrapper in ["", "Wrapper/"]
+        for wrapper in a_loader_folder_beside_an_option_is_planned_like_without_one_cases()
         {
             let root = test_root("loader_folder_beside_option");
             fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");

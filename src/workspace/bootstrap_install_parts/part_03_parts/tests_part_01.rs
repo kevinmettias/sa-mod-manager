@@ -54,6 +54,12 @@
         remove_fixture_tree(&root);
     }
 
+    /// Cases for `a_read_only_source_file_can_still_be_uninstalled`, declared apart from the logic that reads them.
+    fn a_read_only_source_file_can_still_be_uninstalled_cases() -> Vec<&'static str>
+    {
+        return vec!["loader.asi", "d3d9.dll"];
+    }
+
     #[test]
     fn a_read_only_source_file_can_still_be_uninstalled()
     {
@@ -64,7 +70,7 @@
         fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
         fs::write(source.join("d3d9.dll"), b"new").fixture("write fixture");
         fs::write(root.join("d3d9.dll"), b"original").fixture("write fixture");
-        for name in ["loader.asi", "d3d9.dll"]
+        for name in a_read_only_source_file_can_still_be_uninstalled_cases()
         {
             let path = source.join(name);
             let mut permissions = fs::metadata(&path).fixture("read fixture").permissions();
@@ -103,6 +109,12 @@
         remove_fixture_tree(&root);
     }
 
+    /// Cases for `two_files_bound_for_one_game_file_are_refused_before_anything_is_written`, declared apart from the logic that reads them.
+    fn two_files_bound_for_one_game_file_are_refused_before_anything_is_written_cases() -> Vec<&'static str>
+    {
+        return vec!["x64", "x86"];
+    }
+
     #[test]
     fn two_files_bound_for_one_game_file_are_refused_before_anything_is_written()
     {
@@ -111,7 +123,7 @@
         // the first, the record described the first, and uninstall then
         // refused forever, with the user's own dinput8.dll left in a backup.
         let BootstrapFixture { root, source } = test_fixture("one-destination");
-        for arch in ["x64", "x86"]
+        for arch in two_files_bound_for_one_game_file_are_refused_before_anything_is_written_cases()
         {
             fs::create_dir_all(source.join(arch)).fixture("create fixture");
             fs::write(source.join(arch).join("dinput8.dll"), arch.as_bytes()).fixture("write fixture");
@@ -127,6 +139,12 @@
     }
 
     const EXPECTED_SKIPPED_GAME_FILES: usize = 4;
+    /// Cases for `every_supported_game_executable_and_launcher_is_left_alone`, declared apart from the logic that reads them.
+    fn every_supported_game_executable_and_launcher_is_left_alone_cases() -> Vec<&'static str>
+    {
+        return vec!["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"];
+    }
+
     #[test]
     fn every_supported_game_executable_and_launcher_is_left_alone()
     {
@@ -136,7 +154,7 @@
         // launchers the manager itself launches, so a package carrying one
         // installed it over the game's own.
         let BootstrapFixture { root, source } = test_fixture("executables");
-        for name in ["SRTTR.exe", "SaintsRowTheThird_DX11.exe", "PlayGTAIV.exe", "PlayGTAV.exe"]
+        for name in every_supported_game_executable_and_launcher_is_left_alone_cases()
         {
             fs::write(root.join(name), b"game").fixture("write game file");
             fs::write(source.join(name), b"mod").fixture("write fixture");

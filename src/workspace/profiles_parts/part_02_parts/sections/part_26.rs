@@ -1,3 +1,9 @@
+    /// Cases for `deleting_or_renaming_a_profile_retires_its_environment`, declared apart from the logic that reads them.
+    fn deleting_or_renaming_a_profile_retires_its_environment_cases() -> Vec<&'static str>
+    {
+        return vec!["racing", "touring"];
+    }
+
     #[test]
     fn deleting_or_renaming_a_profile_retires_its_environment()
     {
@@ -10,7 +16,7 @@
         let environment_of = |profile: &str| {
             return state_directory(&game_root).join("deployments").join(profile);
         };
-        for profile in ["racing", "touring"]
+        for profile in deleting_or_renaming_a_profile_retires_its_environment_cases()
         {
             create_profile(&game_root, profile).fixture("create profile");
             crate::workspace::build_environment(&game_root, profile).fixture("build environment");

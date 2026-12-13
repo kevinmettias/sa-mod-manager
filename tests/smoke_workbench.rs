@@ -607,6 +607,12 @@ fn readme_order_instructions_are_recorded_at_import()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// Cases for `readme_order_edges_apply_in_both_directions`, declared apart from the logic that reads them.
+fn readme_order_edges_apply_in_both_directions_cases() -> Vec<(&'static str, &'static str)>
+{
+    return vec![("before", "before"), ("after", "after")];
+}
+
 #[test]
 fn readme_order_edges_apply_in_both_directions()
 {
@@ -624,7 +630,7 @@ fn readme_order_edges_apply_in_both_directions()
         r#"{"version":1,"id":"a","package":"x","enabled":true,"install_roots":[]}"#,
     )
     .expect("write mod a");
-    for (profile, kind) in [("before", "before"), ("after", "after")]
+    for (profile, kind) in readme_order_edges_apply_in_both_directions_cases()
     {
         fs::write(
             &mod_b,

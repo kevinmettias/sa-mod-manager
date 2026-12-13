@@ -1,4 +1,10 @@
 
+    /// Cases for `a_bundle_keeps_every_entry_the_profile_deploys`, declared apart from the logic that reads them.
+    fn a_bundle_keeps_every_entry_the_profile_deploys_cases() -> Vec<&'static str>
+    {
+        return vec!["probe", "skygfx"];
+    }
+
     #[test]
     fn a_bundle_keeps_every_entry_the_profile_deploys()
     {
@@ -8,7 +14,7 @@
         // rollback restores the profile through a bundle, so it deleted them.
         let root = bundle_root("entries");
         let state = state_directory(&root);
-        for id in ["probe", "skygfx"]
+        for id in a_bundle_keeps_every_entry_the_profile_deploys_cases()
         {
             let config = state.join("mods").join(id).join("mod.json");
             fs::create_dir_all(config.parent().fixture("config dir")).fixture("create fixture");

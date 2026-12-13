@@ -11,6 +11,12 @@ mod tests
     // scope: allow: the counter only makes generated names unique within this process and carries no other state
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+    /// Cases for `plans_mounts_in_load_order_and_applies_root_overrides`, declared apart from the logic that reads them.
+    fn plans_mounts_in_load_order_and_applies_root_overrides_cases() -> Vec<(&'static str, usize, &'static str)>
+    {
+        return vec![ ("first", FIRST_WEIGHT, "data"), ("second", SECOND_WEIGHT, "models"),];
+    }
+
     #[test]
     fn plans_mounts_in_load_order_and_applies_root_overrides()
     {
@@ -26,10 +32,7 @@ mod tests
         let profiles = state.join("profiles");
         fs::create_dir_all(&profiles).fixture("profiles");
         let mut config_paths = Vec::new();
-        for (id, load_order, target) in [
-            ("first", FIRST_WEIGHT, "data"),
-            ("second", SECOND_WEIGHT, "models"),
-        ]
+        for (id, load_order, target) in plans_mounts_in_load_order_and_applies_root_overrides_cases()
         {
             let source = state.join("library").join(id).join("source");
             fs::create_dir_all(source.join("payload")).fixture("source");
@@ -223,6 +226,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `a_vfs_launch_mounts_only_what_a_run_copies`, declared apart from the logic that reads them.
+    fn a_vfs_launch_mounts_only_what_a_run_copies_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("a.dat", "payload"), ("d3d9.dll", "payload"), ("skip.me", "payload"), ("dinput8.dll", "loader")];
+    }
+
     #[test]
     fn a_vfs_launch_mounts_only_what_a_run_copies()
     {
@@ -244,7 +253,7 @@ mod tests
         let source = state.join("library").join("m").join("source");
         fs::create_dir_all(source.join("payload")).fixture("source");
         fs::create_dir_all(source.join("loader")).fixture("source");
-        for (name, folder) in [("a.dat", "payload"), ("d3d9.dll", "payload"), ("skip.me", "payload"), ("dinput8.dll", "loader")]
+        for (name, folder) in a_vfs_launch_mounts_only_what_a_run_copies_cases()
         {
             fs::write(source.join(folder).join(name), b"x").fixture("file");
         }

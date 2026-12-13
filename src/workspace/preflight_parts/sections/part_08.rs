@@ -1,4 +1,10 @@
 
+    /// Cases for `conflicting_mods_are_reported_before_a_run`, declared apart from the logic that reads them.
+    fn conflicting_mods_are_reported_before_a_run_cases() -> Vec<&'static str>
+    {
+        return vec!["a", "b"];
+    }
+
     #[test]
     fn conflicting_mods_are_reported_before_a_run()
     {
@@ -12,7 +18,7 @@
         fs::create_dir_all(&profiles).expect("create fixture");
         fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
         let mut configs = Vec::new();
-        for id in ["a", "b"]
+        for id in conflicting_mods_are_reported_before_a_run_cases()
         {
             let source = state.join("library").join(id).join("source");
             fs::create_dir_all(source.join("files")).expect("create fixture");

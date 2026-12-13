@@ -4,6 +4,12 @@ mod load_order_limit_tests
     use super::*;
     use crate::prelude::FixtureValue;
 
+    /// Cases for `a_mod_added_after_the_highest_load_order_still_loads_last`, declared apart from the logic that reads them.
+    fn a_mod_added_after_the_highest_load_order_still_loads_last_cases() -> Vec<&'static str>
+    {
+        return vec!["early", "added"];
+    }
+
     #[test]
     fn a_mod_added_after_the_highest_load_order_still_loads_last()
     {
@@ -19,7 +25,7 @@ mod load_order_limit_tests
         fs::create_dir_all(&root).fixture("create game");
         ensure_state(&root).fixture("create state");
         let mut configs = Vec::new();
-        for id in ["early", "added"]
+        for id in a_mod_added_after_the_highest_load_order_still_loads_last_cases()
         {
             let config = state_directory(&root).join("mods").join(id).join("mod.json");
             fs::create_dir_all(config.parent().fixture("mod folder")).fixture("create mod folder");

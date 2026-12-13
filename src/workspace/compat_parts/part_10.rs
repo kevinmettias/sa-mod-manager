@@ -4,6 +4,12 @@ mod explain_spelling_tests
     use super::*;
     use crate::prelude::FixtureValue;
 
+    /// Cases for `a_target_typed_from_the_game_folder_is_explained`, declared apart from the logic that reads them.
+    fn a_target_typed_from_the_game_folder_is_explained_cases() -> Vec<&'static str>
+    {
+        return vec!["shared.asi", "./shared.asi", ".\\shared.asi", "./SHARED.ASI"];
+    }
+
     #[test]
     fn a_target_typed_from_the_game_folder_is_explained()
     {
@@ -34,7 +40,7 @@ mod explain_spelling_tests
         fs::write(&config, mod_json.to_string()).fixture("write mod.json");
         add_mod_to_profile_json(&root, "default", &config).fixture("add the mod");
 
-        for query in ["shared.asi", "./shared.asi", ".\\shared.asi", "./SHARED.ASI"]
+        for query in a_target_typed_from_the_game_folder_is_explained_cases()
         {
             let explanation = explain_target_with_diff(&root, "default", query, DifferenceDetail::Omit)
                 .fixture("explain");

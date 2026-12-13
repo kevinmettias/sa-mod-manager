@@ -25,15 +25,16 @@ const SAMPLE_SPREAD_START: usize = 2;
         assert!(modloader_conflicts(&[&solo], &priorities).is_empty());
     }
 
+    /// Cases for `mergeable_game_resource_files_are_recognized`, declared apart from the logic that reads them.
+    fn mergeable_game_resource_files_are_recognized_cases() -> Vec<&'static str>
+    {
+        return vec!["modloader/x/data/handling.cfg", "modloader/x/vehicles.ide", "carcols.dat", "weapon.dat",];
+    }
+
     #[test]
     fn mergeable_game_resource_files_are_recognized()
     {
-        for f in [
-            "modloader/x/data/handling.cfg",
-            "modloader/x/vehicles.ide",
-            "carcols.dat",
-            "weapon.dat",
-        ]
+        for f in mergeable_game_resource_files_are_recognized_cases()
         {
             assert!(is_mergeable_game_resource_file(f), "{f} should be mergeable");
         }

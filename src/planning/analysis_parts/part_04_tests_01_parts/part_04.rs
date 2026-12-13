@@ -129,6 +129,12 @@
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
 
+    /// Cases for `a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder`, declared apart from the logic that reads them.
+    fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder_cases() -> Vec<&'static str>
+    {
+        return vec!["models", "anim", "data"];
+    }
+
     #[test]
     fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder()
     {
@@ -161,7 +167,7 @@
             .iter()
             .map(|instruction| (instruction.source.as_deref(), instruction.target.as_deref()))
             .collect();
-        for folder in ["models", "anim", "data"]
+        for folder in a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder_cases()
         {
             assert!(
                 pairs.contains(&(Some(folder), Some(folder))),

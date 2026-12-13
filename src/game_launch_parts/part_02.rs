@@ -242,10 +242,16 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
     }
 
+    /// Cases for `ensure_gta_install_accepts_either_executable_name`, declared apart from the logic that reads them.
+    fn ensure_gta_install_accepts_either_executable_name_cases() -> Vec<&'static str>
+    {
+        return vec!["gta_sa.exe", "gta-sa.exe"];
+    }
+
     #[test]
     fn ensure_gta_install_accepts_either_executable_name()
     {
-        for exe in ["gta_sa.exe", "gta-sa.exe"]
+        for exe in ensure_gta_install_accepts_either_executable_name_cases()
         {
             let root = temporary_root(&format!("ensure_gta_{exe}"));
             fs::write(root.join(exe), b"")

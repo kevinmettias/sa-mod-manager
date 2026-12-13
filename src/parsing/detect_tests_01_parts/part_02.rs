@@ -374,6 +374,12 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// Cases for `a_payload_with_inner_choices_installs_its_other_content`, declared apart from the logic that reads them.
+    fn a_payload_with_inner_choices_installs_its_other_content_cases() -> Vec<(&'static str, &'static str, &'static str)>
+    {
+        return vec![ ("Base", "a.dat", "base"), ("Choices/Option 1", "a.txt", "one"), ("Choices/Option 2", "a.txt", "two"),];
+    }
+
     #[test]
     fn a_payload_with_inner_choices_installs_its_other_content()
     {
@@ -389,11 +395,7 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
         std::fs::create_dir_all(&game).expect("create fixture");
         std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
         let source = root.join("pack");
-        for (folder, file, body) in [
-            ("Base", "a.dat", "base"),
-            ("Choices/Option 1", "a.txt", "one"),
-            ("Choices/Option 2", "a.txt", "two"),
-        ]
+        for (folder, file, body) in a_payload_with_inner_choices_installs_its_other_content_cases()
         {
             let dir = source.join("Pack").join(folder);
             std::fs::create_dir_all(&dir).expect("create fixture");

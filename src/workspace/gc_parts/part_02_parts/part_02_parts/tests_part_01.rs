@@ -13,6 +13,12 @@
     const SAMPLE_KEEP_TWENTY: usize = 20;
     const SAMPLE_TRASH_RETENTION_DAYS: u64 = 7;
 
+    /// Cases for `keeps_newest_transactions_and_moves_older_to_trash`, declared apart from the logic that reads them.
+    fn keeps_newest_transactions_and_moves_older_to_trash_cases() -> Vec<(u64, &'static str)>
+    {
+        return vec![(SAMPLE_OLD_AGE_DAYS, "old"), (SAMPLE_MIDDLE_AGE_DAYS, "middle"), (SAMPLE_NEW_AGE_DAYS, "new")];
+    }
+
     #[test]
     fn keeps_newest_transactions_and_moves_older_to_trash()
     {
@@ -26,7 +32,7 @@
         let backups = state.join("backups");
         fs::create_dir_all(&journals).fixture("create fixture");
         fs::create_dir_all(&backups).fixture("create fixture");
-        for (age, txid) in [(SAMPLE_OLD_AGE_DAYS, "old"), (SAMPLE_MIDDLE_AGE_DAYS, "middle"), (SAMPLE_NEW_AGE_DAYS, "new")]
+        for (age, txid) in keeps_newest_transactions_and_moves_older_to_trash_cases()
         {
             let journal = journals.join(format!("{txid}.journal"));
             fs::write(&journal, "version=1\n").fixture("write fixture");
@@ -54,6 +60,12 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `equal_timestamps_use_the_transaction_id_as_a_deterministic_tiebreak`, declared apart from the logic that reads them.
+    fn equal_timestamps_use_the_transaction_id_as_a_deterministic_tiebreak_cases() -> Vec<&'static str>
+    {
+        return vec!["a-old", "b-middle", "c-new"];
+    }
+
     #[test]
     fn equal_timestamps_use_the_transaction_id_as_a_deterministic_tiebreak()
     {
@@ -66,7 +78,7 @@
         let journals = state.join("journals");
         fs::create_dir_all(&journals).fixture("create fixture");
         let stamp = SystemTime::now() - Duration::from_secs(SAMPLE_STAMP_AGE_SECS);
-        for txid in ["a-old", "b-middle", "c-new"]
+        for txid in equal_timestamps_use_the_transaction_id_as_a_deterministic_tiebreak_cases()
         {
             let path = journals.join(format!("{txid}.journal"));
             fs::write(&path, "version=1\n").fixture("write fixture");
@@ -92,6 +104,12 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `size_cap_removes_oldest_remaining_backups`, declared apart from the logic that reads them.
+    fn size_cap_removes_oldest_remaining_backups_cases() -> Vec<&'static str>
+    {
+        return vec!["a", "b"];
+    }
+
     #[test]
     fn size_cap_removes_oldest_remaining_backups()
     {
@@ -102,7 +120,7 @@
         ));
         let state = state_directory(&root);
         fs::create_dir_all(state.join("journals")).fixture("create fixture");
-        for txid in ["a", "b"]
+        for txid in size_cap_removes_oldest_remaining_backups_cases()
         {
             fs::write(state.join("journals").join(format!("{txid}.journal")), "version=1\n")
                 .fixture("write fixture");
@@ -120,6 +138,12 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `size_cap_counts_a_hardlinked_backup_once`, declared apart from the logic that reads them.
+    fn size_cap_counts_a_hardlinked_backup_once_cases() -> Vec<&'static str>
+    {
+        return vec!["a", "b"];
+    }
+
     #[test]
     fn size_cap_counts_a_hardlinked_backup_once()
     {
@@ -134,7 +158,7 @@
         ));
         let state = state_directory(&root);
         fs::create_dir_all(state.join("journals")).fixture("create fixture");
-        for txid in ["a", "b"]
+        for txid in size_cap_counts_a_hardlinked_backup_once_cases()
         {
             fs::write(state.join("journals").join(format!("{txid}.journal")), "version=1\n")
                 .fixture("write fixture");
@@ -296,6 +320,12 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `a_replaced_source_is_kept_while_it_is_the_only_copy_of_the_mod`, declared apart from the logic that reads them.
+    fn a_replaced_source_is_kept_while_it_is_the_only_copy_of_the_mod_cases() -> Vec<(&'static str, bool)>
+    {
+        return vec![("done", true), ("crashed", false)];
+    }
+
     #[test]
     fn a_replaced_source_is_kept_while_it_is_the_only_copy_of_the_mod()
     {
@@ -310,7 +340,7 @@
             unix_now()
         ));
         let library = state_directory(&root).join("library");
-        for (id, swap_finished) in [("done", true), ("crashed", false)]
+        for (id, swap_finished) in a_replaced_source_is_kept_while_it_is_the_only_copy_of_the_mod_cases()
         {
             let replaced = library.join(id).join(format!(".replaced-source-{id}-1"));
             fs::create_dir_all(&replaced).fixture("create fixture");

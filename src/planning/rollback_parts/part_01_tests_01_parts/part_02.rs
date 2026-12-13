@@ -226,6 +226,12 @@
         remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
+    /// Cases for `every_durable_prefix_and_copy_gap_rolls_back_to_the_original`, declared apart from the logic that reads them.
+    fn every_durable_prefix_and_copy_gap_rolls_back_to_the_original_cases() -> Vec<(bool, bool)>
+    {
+        return vec![(false, false), (true, false), (true, true)];
+    }
+
     /// Termination can land on any durable journal prefix, and a copy can
     /// complete before its `copy=` line is written. Every combination must
     /// roll back to the pre-transaction tree: an overwritten file restored,
@@ -237,7 +243,7 @@
         // 4 copy(created).
         for written in 0..=TOTAL_FILES
         {
-            for (copy_existing, copy_created) in [(false, false), (true, false), (true, true)]
+            for (copy_existing, copy_created) in every_durable_prefix_and_copy_gap_rolls_back_to_the_original_cases()
             {
                 // A copy cannot happen before the line that preserves its
                 // destination is durable, and a copy line implies its copy.

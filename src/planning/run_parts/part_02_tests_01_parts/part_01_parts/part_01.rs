@@ -148,11 +148,17 @@ const SAMPLE_IGNORED_NUMBER: u32 = 42;
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
+    /// Cases for `user_modloader_flags_suppress_our_modprof`, declared apart from the logic that reads them.
+    fn user_modloader_flags_suppress_our_modprof_cases() -> Vec<&'static str>
+    {
+        return vec!["-nomods", "-NoMods", "-mod", "-modprof"];
+    }
+
     #[test]
     fn user_modloader_flags_suppress_our_modprof()
     {
         // A user who set any ModLoader mode keeps it; we don't append a dead -modprof.
-        for arg in ["-nomods", "-NoMods", "-mod", "-modprof"]
+        for arg in user_modloader_flags_suppress_our_modprof_cases()
         {
             assert!(
                 should_launch_args_select_modloader_mode(&[arg.to_string()]),

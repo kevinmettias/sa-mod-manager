@@ -241,6 +241,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `single_file_roots_preview_their_real_destination`, declared apart from the logic that reads them.
+    fn single_file_roots_preview_their_real_destination_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("a", "Shared.asi"), ("b", "Shared.asi")];
+    }
+
     #[test]
     fn single_file_roots_preview_their_real_destination()
     {
@@ -254,7 +260,7 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        for (id, name) in [("a", "Shared.asi"), ("b", "Shared.asi")]
+        for (id, name) in single_file_roots_preview_their_real_destination_cases()
         {
             let source = state.join("library").join(id).join("source");
             fs::create_dir_all(&source).fixture("create fixture");

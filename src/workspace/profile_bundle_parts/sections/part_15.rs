@@ -1,4 +1,10 @@
 
+    /// Cases for `a_bundle_is_named_by_the_profile_it_was_exported_from`, declared apart from the logic that reads them.
+    fn a_bundle_is_named_by_the_profile_it_was_exported_from_cases() -> Vec<&'static str>
+    {
+        return vec!["original.json", "copy.json"];
+    }
+
     #[test]
     fn a_bundle_is_named_by_the_profile_it_was_exported_from()
     {
@@ -9,7 +15,7 @@
         let root = bundle_root("named-by-file");
         let profiles = state_directory(&root).join("profiles");
         fs::create_dir_all(&profiles).fixture("create profiles");
-        for file in ["original.json", "copy.json"]
+        for file in a_bundle_is_named_by_the_profile_it_was_exported_from_cases()
         {
             fs::write(profiles.join(file), r#"{"version":1,"name":"original","mods":[]}"#)
                 .fixture("write profile");

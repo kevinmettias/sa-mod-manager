@@ -198,6 +198,12 @@ mod tests
     use crate::prelude::{ProfileJson, write_profile_json};
     use std::env;
 
+    /// Cases for `a_support_bundle_contains_state_doctor_environment_and_logs`, declared apart from the logic that reads them.
+    fn a_support_bundle_contains_state_doctor_environment_and_logs_cases() -> Vec<&'static str>
+    {
+        return vec!["state.json", "doctor.json", "gate.json", "provenance.json", "experiment.json", "environment.json", "logs.txt", "README.txt",];
+    }
+
     #[test]
     fn a_support_bundle_contains_state_doctor_environment_and_logs()
     {
@@ -217,16 +223,7 @@ mod tests
         let output = root.join("bundle");
         let report = write_support_bundle(&root, &output).fixture("write bundle");
         assert_eq!(report.files.len(), SAMPLE_FILE_COUNT);
-        for name in [
-            "state.json",
-            "doctor.json",
-            "gate.json",
-            "provenance.json",
-            "experiment.json",
-            "environment.json",
-            "logs.txt",
-            "README.txt",
-        ]
+        for name in a_support_bundle_contains_state_doctor_environment_and_logs_cases()
         {
             let path = output.join(name);
             assert!(path.is_file(), "missing {name}");

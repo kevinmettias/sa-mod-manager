@@ -1,3 +1,9 @@
+    /// Cases for `a_run_that_was_never_rolled_back_keeps_its_journal_and_backups`, declared apart from the logic that reads them.
+    fn a_run_that_was_never_rolled_back_keeps_its_journal_and_backups_cases() -> Vec<&'static str>
+    {
+        return vec!["run-a", "run-b", "Run-C"];
+    }
+
     #[test]
     fn a_run_that_was_never_rolled_back_keeps_its_journal_and_backups()
     {
@@ -13,7 +19,7 @@
             unix_now()
         ));
         let state = state_directory(&root);
-        for txid in ["run-a", "run-b", "Run-C"]
+        for txid in a_run_that_was_never_rolled_back_keeps_its_journal_and_backups_cases()
         {
             fs::create_dir_all(state.join("journals")).fixture("create fixture");
             fs::create_dir_all(state.join("backups").join(txid)).fixture("create fixture");
@@ -58,6 +64,12 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `the_backups_of_a_transaction_awaiting_recovery_are_kept`, declared apart from the logic that reads them.
+    fn the_backups_of_a_transaction_awaiting_recovery_are_kept_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![ ("pending-runs/active.pending", "journal=/g/.sa-mod-manager/journals/active.journal\n"), ("install.lock", "version=1\ntxid=active\n"),];
+    }
+
     #[test]
     fn the_backups_of_a_transaction_awaiting_recovery_are_kept()
     {
@@ -65,10 +77,7 @@
         // size and age caps chose backups without checking protection: the
         // originals were trashed (or deleted with --permanent) and recovery
         // then failed with "missing backup", leaving the folder modded.
-        for (marker, contents) in [
-            ("pending-runs/active.pending", "journal=/g/.sa-mod-manager/journals/active.journal\n"),
-            ("install.lock", "version=1\ntxid=active\n"),
-        ]
+        for (marker, contents) in the_backups_of_a_transaction_awaiting_recovery_are_kept_cases()
         {
             let root = env::temp_dir().join(format!(
                 "sa-mod-manager-gc-protect-backups-{}-{}-{}",
@@ -117,6 +126,12 @@
         }
     }
 
+    /// Cases for `a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back`, declared apart from the logic that reads them.
+    fn a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back_cases() -> Vec<&'static str>
+    {
+        return vec!["run-fast-1", "gravity-2"];
+    }
+
     #[test]
     fn a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back()
     {
@@ -133,7 +148,7 @@
         ));
         let state = state_directory(&root);
         fs::create_dir_all(state.join("journals")).fixture("create fixture");
-        for txid in ["run-fast-1", "gravity-2"]
+        for txid in a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back_cases()
         {
             fs::create_dir_all(state.join("backups").join(txid)).fixture("create fixture");
             fs::write(state.join("backups").join(txid).join("original.dat"), b"original")

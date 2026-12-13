@@ -262,6 +262,12 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
     }
 
+    /// Cases for `an_unwritten_lock_record_does_not_refuse_every_later_install`, declared apart from the logic that reads them.
+    fn an_unwritten_lock_record_does_not_refuse_every_later_install_cases() -> Vec<&'static str>
+    {
+        return vec!["", "version=1\n", "version=1\ntxid=tx-torn\n"];
+    }
+
     #[test]
     fn an_unwritten_lock_record_does_not_refuse_every_later_install()
     {
@@ -272,7 +278,7 @@ mod tests
         let game_root = test_root("lock_unwritten_record");
         let path = install_lock_path(&game_root);
         ensure_lock_parent(&path).expect("the state folder");
-        for unwritten in ["", "version=1\n", "version=1\ntxid=tx-torn\n"]
+        for unwritten in an_unwritten_lock_record_does_not_refuse_every_later_install_cases()
         {
             fs::write(&path, unwritten).expect("an unwritten lock record");
             assert!(read_install_lock(&game_root).expect("read the lock").is_none());

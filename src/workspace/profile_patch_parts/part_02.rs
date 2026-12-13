@@ -229,6 +229,12 @@ armor=100
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `edits_to_one_file_under_two_spellings_share_one_ordered_list`, declared apart from the logic that reads them.
+    fn edits_to_one_file_under_two_spellings_share_one_ordered_list_cases() -> Vec<(&'static str, &'static str, &'static str)>
+    {
+        return vec![ ("data/settings.ini", "max=100", "max=200"), ("Data\\Settings.ini", "max=200", "max=300"),];
+    }
+
     #[test]
     fn edits_to_one_file_under_two_spellings_share_one_ordered_list()
     {
@@ -240,10 +246,7 @@ armor=100
         let root = test_fixture("spellings");
         fs::create_dir_all(root.join("data")).fixture("create data dir");
         fs::write(root.join("data").join("settings.ini"), "max=100\n").fixture("write target");
-        for (target, match_text, line) in [
-            ("data/settings.ini", "max=100", "max=200"),
-            ("Data\\Settings.ini", "max=200", "max=300"),
-        ]
+        for (target, match_text, line) in edits_to_one_file_under_two_spellings_share_one_ordered_list_cases()
         {
             add_profile_patch(AddProfilePatch {
                 game_root: &root,
@@ -279,6 +282,12 @@ armor=100
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `a_target_typed_from_the_game_folder_is_the_same_file`, declared apart from the logic that reads them.
+    fn a_target_typed_from_the_game_folder_is_the_same_file_cases() -> Vec<(&'static str, &'static str, &'static str)>
+    {
+        return vec![ ("data/settings.ini", "max=100", "max=200"), ("./data/settings.ini", "max=200", "max=300"),];
+    }
+
     #[test]
     fn a_target_typed_from_the_game_folder_is_the_same_file()
     {
@@ -290,10 +299,7 @@ armor=100
         let root = test_fixture("dot-prefix");
         fs::create_dir_all(root.join("data")).fixture("create data dir");
         fs::write(root.join("data").join("settings.ini"), "max=100\n").fixture("write target");
-        for (target, match_text, line) in [
-            ("data/settings.ini", "max=100", "max=200"),
-            ("./data/settings.ini", "max=200", "max=300"),
-        ]
+        for (target, match_text, line) in a_target_typed_from_the_game_folder_is_the_same_file_cases()
         {
             add_profile_patch(AddProfilePatch {
                 game_root: &root,

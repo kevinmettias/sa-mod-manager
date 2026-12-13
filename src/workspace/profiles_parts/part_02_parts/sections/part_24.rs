@@ -1,4 +1,10 @@
 
+    /// Cases for `a_root_target_outside_the_game_folder_is_refused_when_set`, declared apart from the logic that reads them.
+    fn a_root_target_outside_the_game_folder_is_refused_when_set_cases() -> Vec<&'static str>
+    {
+        return vec!["../outside", "C:/outside"];
+    }
+
     #[test]
     fn a_root_target_outside_the_game_folder_is_refused_when_set()
     {
@@ -37,7 +43,7 @@
             source: "CLEO",
         };
 
-        for unsafe_target in ["../outside", "C:/outside"]
+        for unsafe_target in a_root_target_outside_the_game_folder_is_refused_when_set_cases()
         {
             assert!(
                 set_profile_root_target(&root, selector(), unsafe_target).is_err(),

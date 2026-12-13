@@ -337,6 +337,12 @@ mod manual_step_target_tests
             .starts_with("update/update.rpf::"));
     }
 
+    /// Cases for `step_suggestions_pick_the_load_order_latest_provider`, declared apart from the logic that reads them.
+    fn step_suggestions_pick_the_load_order_latest_provider_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("alpha", "alpha.meta"), ("beta", "beta.meta")];
+    }
+
     #[test]
     fn step_suggestions_pick_the_load_order_latest_provider()
     {
@@ -347,7 +353,7 @@ mod manual_step_target_tests
         ));
         ensure_state(&root).fixture("create fixture");
         let mut configs = Vec::new();
-        for (id, model) in [("alpha", "alpha.meta"), ("beta", "beta.meta")]
+        for (id, model) in step_suggestions_pick_the_load_order_latest_provider_cases()
         {
             let source = root.join("sources").join(id);
             let package = source.join("pkg.oiv");

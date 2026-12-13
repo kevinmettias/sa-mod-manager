@@ -1,4 +1,10 @@
 
+    /// Cases for `a_payload_folder_that_asks_for_a_version_installs_only_the_choice`, declared apart from the logic that reads them.
+    fn a_payload_folder_that_asks_for_a_version_installs_only_the_choice_cases() -> Vec<&'static str>
+    {
+        return vec!["HD Version", "SD Version"];
+    }
+
     #[test]
     fn a_payload_folder_that_asks_for_a_version_installs_only_the_choice()
     {
@@ -14,7 +20,7 @@
         std::fs::create_dir_all(&game).expect("create fixture");
         std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
         let source = root.join("pack");
-        for version in ["HD Version", "SD Version"]
+        for version in a_payload_folder_that_asks_for_a_version_installs_only_the_choice_cases()
         {
             let folder = source
                 .join("Pack")
@@ -146,6 +152,12 @@
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// Cases for `a_whole_package_sentence_never_replaces_specific_roots`, declared apart from the logic that reads them.
+    fn a_whole_package_sentence_never_replaces_specific_roots_cases() -> Vec<&'static str>
+    {
+        return vec!["vorbisFile.dll", "vorbisHooked.dll"];
+    }
+
     #[test]
     fn a_whole_package_sentence_never_replaces_specific_roots()
     {
@@ -161,7 +173,7 @@
         std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
         let source = root.join("loader");
         std::fs::create_dir_all(&source).expect("create fixture");
-        for name in ["vorbisFile.dll", "vorbisHooked.dll"]
+        for name in a_whole_package_sentence_never_replaces_specific_roots_cases()
         {
             std::fs::write(source.join(name), b"dll").expect("write fixture");
         }
@@ -202,6 +214,12 @@
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// Cases for `a_target_fallback_uses_the_payload_root_not_the_envelope`, declared apart from the logic that reads them.
+    fn a_target_fallback_uses_the_payload_root_not_the_envelope_cases() -> Vec<&'static str>
+    {
+        return vec!["d3d9.dll", "DFEngine.dll"];
+    }
+
     #[test]
     fn a_target_fallback_uses_the_payload_root_not_the_envelope()
     {
@@ -219,7 +237,7 @@
         std::fs::write(game.join("SR2_pc.exe"), b"exe").expect("write fixture");
         let source = root.join("Pack");
         std::fs::create_dir_all(source.join("ModPack").join("GameFiles")).expect("create fixture");
-        for name in ["d3d9.dll", "DFEngine.dll"]
+        for name in a_target_fallback_uses_the_payload_root_not_the_envelope_cases()
         {
             std::fs::write(source.join("ModPack").join("GameFiles").join(name), b"dll")
                 .expect("write fixture");
@@ -261,6 +279,12 @@ create the install folder, settings, and save folders.
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// Cases for `a_conditional_copy_line_offers_optional_content`, declared apart from the logic that reads them.
+    fn a_conditional_copy_line_offers_optional_content_cases() -> Vec<&'static str>
+    {
+        return vec!["ScriptHookV.dll", "dinput8.dll", "NativeTrainer.asi", "PatchFile.dat"];
+    }
+
     #[test]
     fn a_conditional_copy_line_offers_optional_content()
     {
@@ -277,7 +301,7 @@ create the install folder, settings, and save folders.
         std::fs::write(game.join("GTA5.exe"), b"exe").expect("write fixture");
         let source = root.join("ScriptHookV");
         std::fs::create_dir_all(source.join("bin")).expect("create fixture");
-        for name in ["ScriptHookV.dll", "dinput8.dll", "NativeTrainer.asi", "PatchFile.dat"]
+        for name in a_conditional_copy_line_offers_optional_content_cases()
         {
             std::fs::write(source.join("bin").join(name), b"file").expect("write fixture");
         }

@@ -943,6 +943,12 @@ fn selecting_two_variants_that_write_the_same_file_is_refused()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// Cases for `unique_enb_engine_files_are_routed_to_the_game_root`, declared apart from the logic that reads them.
+fn unique_enb_engine_files_are_routed_to_the_game_root_cases() -> Vec<&'static str>
+{
+    return vec!["enbseries.ini", "enbbloom.fx", "enbclouds.bmp"];
+}
+
 /// ENB engine files named once in a package belong beside the game executable,
 /// not in a manual-steps list.
 #[test]
@@ -979,7 +985,7 @@ fn unique_enb_engine_files_are_routed_to_the_game_root()
             .find(|root| root["source"] == source)
             .unwrap_or_else(|| panic!("root {source} listed: {info}"))
     };
-    for source in ["enbseries.ini", "enbbloom.fx", "enbclouds.bmp"]
+    for source in unique_enb_engine_files_are_routed_to_the_game_root_cases()
     {
         assert_eq!(root_for(source)["target"], ".");
         assert_eq!(root_for(source)["kind"], "direct-managed");

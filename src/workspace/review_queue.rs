@@ -110,6 +110,12 @@ mod tests
     use std::collections::BTreeMap;
     use std::env;
 
+    /// Cases for `the_queue_names_review_work_roots_and_the_approval_command`, declared apart from the logic that reads them.
+    fn the_queue_names_review_work_roots_and_the_approval_command_cases() -> Vec<&'static str>
+    {
+        return vec!["a", "b"];
+    }
+
     #[test]
     fn the_queue_names_review_work_roots_and_the_approval_command()
     {
@@ -137,7 +143,7 @@ mod tests
             name: "p".to_string(),
             ..Default::default()
         };
-        for id in ["a", "b"]
+        for id in the_queue_names_review_work_roots_and_the_approval_command_cases()
         {
             profile.mods.push(ProfileModEntry {
                 id: id.to_string(),

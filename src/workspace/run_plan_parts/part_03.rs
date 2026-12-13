@@ -7,6 +7,12 @@ mod non_ascii_case_tests
     const EARLIER: i32 = 100;
     const LATER: i32 = 200;
 
+    /// Cases for `a_preview_reports_an_overwrite_between_names_differing_in_non_ascii_case`, declared apart from the logic that reads them.
+    fn a_preview_reports_an_overwrite_between_names_differing_in_non_ascii_case_cases() -> Vec<(&'static str, &'static str, i32)>
+    {
+        return vec![("a", "\u{c4}pfel.cs", EARLIER), ("b", "\u{e4}pfel.cs", LATER)];
+    }
+
     #[test]
     fn a_preview_reports_an_overwrite_between_names_differing_in_non_ascii_case()
     {
@@ -21,7 +27,7 @@ mod non_ascii_case_tests
         ));
         let state = state_directory(&root);
         let mut members = Vec::new();
-        for (id, name, load_order) in [("a", "\u{c4}pfel.cs", EARLIER), ("b", "\u{e4}pfel.cs", LATER)]
+        for (id, name, load_order) in a_preview_reports_an_overwrite_between_names_differing_in_non_ascii_case_cases()
         {
             let source = state.join("library").join(id).join("source");
             fs::create_dir_all(source.join("files")).fixture("create source");

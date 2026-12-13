@@ -1,4 +1,10 @@
 
+    /// Cases for `a_selected_overlay_applies_after_the_pack_it_overlays`, declared apart from the logic that reads them.
+    fn a_selected_overlay_applies_after_the_pack_it_overlays_cases() -> Vec<&'static str>
+    {
+        return vec!["a.txd", "b.txd", "c.txd"];
+    }
+
     #[test]
     fn a_selected_overlay_applies_after_the_pack_it_overlays()
     {
@@ -9,7 +15,7 @@
         let source = root.join("source");
         fs::create_dir_all(source.join("Base")).expect("create fixture");
         fs::create_dir_all(source.join("Alt")).expect("create fixture");
-        for file in ["a.txd", "b.txd", "c.txd"]
+        for file in a_selected_overlay_applies_after_the_pack_it_overlays_cases()
         {
             fs::write(source.join("Base").join(file), b"base").expect("write fixture");
         }

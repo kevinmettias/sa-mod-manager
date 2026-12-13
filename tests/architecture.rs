@@ -44,10 +44,16 @@ fn assert_no_token(directory: &str, token: &str)
     }
 }
 
+/// Cases for `engine_modules_do_not_depend_on_the_ui`, declared apart from the logic that reads them.
+fn engine_modules_do_not_depend_on_the_ui_cases() -> Vec<&'static str>
+{
+    return vec!["src/workspace", "src/planning", "src/parsing", "src/model"];
+}
+
 #[test]
 fn engine_modules_do_not_depend_on_the_ui()
 {
-    for directory in ["src/workspace", "src/planning", "src/parsing", "src/model"]
+    for directory in engine_modules_do_not_depend_on_the_ui_cases()
     {
         assert_no_token(directory, "crate::ui");
         assert_no_token(directory, "use eframe");
@@ -57,13 +63,25 @@ fn engine_modules_do_not_depend_on_the_ui()
     }
 }
 
+/// Cases for `engine_modules_do_not_depend_on_the_cli`, declared apart from the logic that reads them.
+fn engine_modules_do_not_depend_on_the_cli_cases() -> Vec<&'static str>
+{
+    return vec!["src/workspace", "src/planning", "src/parsing", "src/model"];
+}
+
 #[test]
 fn engine_modules_do_not_depend_on_the_cli()
 {
-    for directory in ["src/workspace", "src/planning", "src/parsing", "src/model"]
+    for directory in engine_modules_do_not_depend_on_the_cli_cases()
     {
         assert_no_token(directory, "crate::cli");
     }
+}
+
+/// Cases for `project_local_crates_do_not_depend_on_the_application`, declared apart from the logic that reads them.
+fn project_local_crates_do_not_depend_on_the_application_cases() -> Vec<&'static str>
+{
+    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log",];
 }
 
 #[test]
@@ -71,11 +89,7 @@ fn project_local_crates_do_not_depend_on_the_application()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let workspace = fs::read_to_string(root.join("Cargo.toml")).expect("read Cargo.toml");
-    for name in [
-        "sa-mod-manager-content-identity",
-        "sa-mod-manager-file-system",
-        "sa-mod-manager-record-log",
-    ]
+    for name in project_local_crates_do_not_depend_on_the_application_cases()
     {
         let member = format!("crates/{name}");
         assert!(

@@ -160,17 +160,16 @@ mod tests
 {
     use super::*;
 
+    /// Cases for `engine_file_names_are_recognized_but_ordinary_content_is_not`, declared apart from the logic that reads them.
+    fn engine_file_names_are_recognized_but_ordinary_content_is_not_cases() -> Vec<&'static str>
+    {
+        return vec!["enbseries.ini", "enblocal.ini", "enbbloom.fx", "enbclouds.bmp", "enbsunsprite.tga", "ReShade.ini",];
+    }
+
     #[test]
     fn engine_file_names_are_recognized_but_ordinary_content_is_not()
     {
-        for name in [
-            "enbseries.ini",
-            "enblocal.ini",
-            "enbbloom.fx",
-            "enbclouds.bmp",
-            "enbsunsprite.tga",
-            "ReShade.ini",
-        ]
+        for name in engine_file_names_are_recognized_but_ordinary_content_is_not_cases()
         {
             assert!(is_graphics_overlay_file(name), "{name} is engine payload");
         }

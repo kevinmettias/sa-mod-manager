@@ -1,4 +1,10 @@
 
+    /// Cases for `a_failed_dependency_skips_its_dependent`, declared apart from the logic that reads them.
+    fn a_failed_dependency_skips_its_dependent_cases() -> Vec<&'static str>
+    {
+        return vec!["dep", "m"];
+    }
+
     #[test]
     fn a_failed_dependency_skips_its_dependent()
     {
@@ -11,7 +17,7 @@
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        for id in ["dep", "m"]
+        for id in a_failed_dependency_skips_its_dependent_cases()
         {
             import_package_with_options_as(ImportRequest {
             package: &v1,

@@ -146,6 +146,12 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove the test fixture");
     }
 
+    /// Cases for `apply_creates_a_profile_without_copying_files`, declared apart from the logic that reads them.
+    fn apply_creates_a_profile_without_copying_files_cases() -> Vec<&'static str>
+    {
+        return vec!["KnownMod", "UnknownMod"];
+    }
+
     #[test]
     fn apply_creates_a_profile_without_copying_files()
     {
@@ -154,7 +160,7 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        for folder in ["KnownMod", "UnknownMod"]
+        for folder in apply_creates_a_profile_without_copying_files_cases()
         {
             fs::create_dir_all(game_root.join("modloader").join(folder))
                 .fixture("create fixture");
@@ -228,6 +234,12 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
+    /// Cases for `a_folder_name_never_claims_another_mods_identity`, declared apart from the logic that reads them.
+    fn a_folder_name_never_claims_another_mods_identity_cases() -> Vec<&'static str>
+    {
+        return vec!["SkyGfx", "SkyGfx_Extra", "Car"];
+    }
+
     #[test]
     fn a_folder_name_never_claims_another_mods_identity()
     {
@@ -241,7 +253,7 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        for folder in ["SkyGfx", "SkyGfx_Extra", "Car"]
+        for folder in a_folder_name_never_claims_another_mods_identity_cases()
         {
             fs::create_dir_all(game_root.join("modloader").join(folder)).fixture("create fixture");
             fs::write(game_root.join("modloader").join(folder).join("file.dff"), b"x")
@@ -286,6 +298,12 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
+    /// Cases for `a_mod_owning_two_live_folders_is_adopted_once`, declared apart from the logic that reads them.
+    fn a_mod_owning_two_live_folders_is_adopted_once_cases() -> Vec<&'static str>
+    {
+        return vec!["PackCars", "PackSkins"];
+    }
+
     #[test]
     fn a_mod_owning_two_live_folders_is_adopted_once()
     {
@@ -297,7 +315,7 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        for folder in ["PackCars", "PackSkins"]
+        for folder in a_mod_owning_two_live_folders_is_adopted_once_cases()
         {
             fs::create_dir_all(game_root.join("modloader").join(folder)).fixture("create fixture");
             fs::write(game_root.join("modloader").join(folder).join("file.dff"), b"x")
@@ -360,6 +378,12 @@ mod tests
         fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 
+    /// Cases for `an_adopted_saints_row_the_third_folder_stays_where_it_lies`, declared apart from the logic that reads them.
+    fn an_adopted_saints_row_the_third_folder_stays_where_it_lies_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("sr3", "SaintsRowTheThird.exe"), ("sr3r", "SRTTR.exe")];
+    }
+
     #[test]
     fn an_adopted_saints_row_the_third_folder_stays_where_it_lies()
     {
@@ -367,7 +391,7 @@ mod tests
         // only SR2 counted as an identity adapter, so their local packages
         // targeted `modloader/Mods/<name>` and a run copied the live folder
         // into a tree the game never reads instead of leaving it in place.
-        for (label, executable) in [("sr3", "SaintsRowTheThird.exe"), ("sr3r", "SRTTR.exe")]
+        for (label, executable) in an_adopted_saints_row_the_third_folder_stays_where_it_lies_cases()
         {
             let game_root = saints_row_fixture(label, executable);
 

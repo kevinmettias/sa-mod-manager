@@ -413,11 +413,17 @@ mod tests
         assert_eq!(select_instance(&instances, "gta-sa-b").fixture("by id").id, "gta-sa-b");
     }
 
+    /// Cases for `removing_an_instance_clears_last_used`, declared apart from the logic that reads them.
+    fn removing_an_instance_clears_last_used_cases() -> Vec<&'static str>
+    {
+        return vec!["a", "b"];
+    }
+
     #[test]
     fn removing_an_instance_clears_last_used()
     {
         let mut file = RegistryFile::default();
-        for id in ["a", "b"]
+        for id in removing_an_instance_clears_last_used_cases()
         {
             file.instances.push(GameInstance {
                 id: id.to_string(),

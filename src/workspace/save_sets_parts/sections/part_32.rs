@@ -1,4 +1,10 @@
 
+    /// Cases for `profiles_share_a_set_and_can_bind_another`, declared apart from the logic that reads them.
+    fn profiles_share_a_set_and_can_bind_another_cases() -> Vec<&'static str>
+    {
+        return vec!["p1", "p2"];
+    }
+
     #[test]
     fn profiles_share_a_set_and_can_bind_another()
     {
@@ -13,7 +19,7 @@
         create_save_set(&root, "alt", None, NewSaveSetSource::Live(&roots)).fixture("alt");
         let profiles = state_directory(&root).join("profiles");
         fs::create_dir_all(&profiles).fixture("profiles");
-        for name in ["p1", "p2"]
+        for name in profiles_share_a_set_and_can_bind_another_cases()
         {
             fs::write(
                 profiles.join(format!("{name}.json")),

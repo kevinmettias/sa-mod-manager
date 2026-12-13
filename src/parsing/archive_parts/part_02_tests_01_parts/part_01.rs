@@ -81,6 +81,12 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
+    /// Cases for `a_staging_id_naming_a_folder_above_staging_is_refused`, declared apart from the logic that reads them.
+    fn a_staging_id_naming_a_folder_above_staging_is_refused_cases() -> Vec<&'static str>
+    {
+        return vec!["..", "../..", "a/../..", "a/b", ""];
+    }
+
     #[test]
     fn a_staging_id_naming_a_folder_above_staging_is_refused()
     {
@@ -95,7 +101,7 @@
         let package = root.join("mod.zip");
         write_zip_package(&package, &[("CLEO/x.cs", "x")]);
 
-        for id in ["..", "../..", "a/../..", "a/b", ""]
+        for id in a_staging_id_naming_a_folder_above_staging_is_refused_cases()
         {
             assert!(
                 crate::parsing::extract_archive_to_named_staging(&package, &root, id).is_err(),
@@ -259,17 +265,18 @@
         assert!(!is_symlink_mode(None)); // no unix mode recorded
     }
 
+    /// Cases for `seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths`, declared apart from the logic that reads them.
+    fn seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths_cases() -> Vec<&'static str>
+    {
+        return vec!["modloader/Test/file.txt", "CLEO/script.cs", "readme.txt", "a/b/c.dat",];
+    }
+
     #[test]
     fn seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths()
     {
         let package = Path::new("mod.7z");
         // Safe relative paths pass.
-        for safe in [
-            "modloader/Test/file.txt",
-            "CLEO/script.cs",
-            "readme.txt",
-            "a/b/c.dat",
-        ]
+        for safe in seven_zip_entry_containment_rejects_escapes_and_allows_safe_paths_cases()
         {
             assert!(ensure_contained_entry(safe, package).is_ok(), "{safe}");
         }

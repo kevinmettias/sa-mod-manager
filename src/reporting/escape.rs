@@ -75,6 +75,12 @@ mod tests
 {
     use super::*;
 
+    /// Cases for `json_escape_produces_a_string_json_reads_back`, declared apart from the logic that reads them.
+    fn json_escape_produces_a_string_json_reads_back_cases() -> Vec<&'static str>
+    {
+        return vec!["copy the CLEO folder.\u{1a}", "nul\u{0}here", "bell\u{7}", "tab\tquote\"slash\\"];
+    }
+
     #[test]
     fn json_escape_produces_a_string_json_reads_back()
     {
@@ -82,7 +88,7 @@ mod tests
         // DOS end-of-file mark (\x1a) or another control character passed
         // through raw, which JSON forbids: the mod.json was invalid and the
         // import failed on every retry.
-        for text in ["copy the CLEO folder.\u{1a}", "nul\u{0}here", "bell\u{7}", "tab\tquote\"slash\\"]
+        for text in json_escape_produces_a_string_json_reads_back_cases()
         {
             let parsed: String = serde_json::from_str(&format!("\"{}\"", json_escape(text)))
                 // a panic here is the test's failure signal, and a failed assertion has no caller to recover

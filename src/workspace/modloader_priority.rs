@@ -330,6 +330,12 @@ fn ini_value(query: IniQuery<'_>) -> Option<String>
 #[cfg(test)]
 mod tests
 {
+    /// Cases for `writing_the_same_priorities_again_changes_nothing`, declared apart from the logic that reads them.
+    fn writing_the_same_priorities_again_changes_nothing_cases() -> Vec<&'static str>
+    {
+        return vec!["[Profiles.Default.Priority]\nMy Mod=30\n\n\n", "[Profiles.Default.Priority]\r\nMy Mod=30\r\n[Folder.Config]\r\nProfile = Default\r\n",];
+    }
+
     #[test]
     fn writing_the_same_priorities_again_changes_nothing()
     {
@@ -348,10 +354,7 @@ mod tests
                 overrides: &overrides,
             });
         };
-        for existing in [
-            "[Profiles.Default.Priority]\nMy Mod=30\n\n\n",
-            "[Profiles.Default.Priority]\r\nMy Mod=30\r\n[Folder.Config]\r\nProfile = Default\r\n",
-        ]
+        for existing in writing_the_same_priorities_again_changes_nothing_cases()
         {
             assert_eq!(write(existing), existing, "an unchanged file stays byte for byte");
         }

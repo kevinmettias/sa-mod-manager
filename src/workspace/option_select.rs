@@ -158,6 +158,12 @@ mod tests
     use crate::prelude::unix_now;
     use std::fs;
 
+    /// Cases for `selecting_an_option_updates_the_mod_imported_under_another_id`, declared apart from the logic that reads them.
+    fn selecting_an_option_updates_the_mod_imported_under_another_id_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")];
+    }
+
     #[test]
     fn selecting_an_option_updates_the_mod_imported_under_another_id()
     {
@@ -174,7 +180,7 @@ mod tests
         fs::create_dir_all(&game_root).fixture("create fixture");
         fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("enbseries-shaped");
-        for (folder, file) in [("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")]
+        for (folder, file) in selecting_an_option_updates_the_mod_imported_under_another_id_cases()
         {
             fs::create_dir_all(package.join(folder)).fixture("create option");
             fs::write(package.join(folder).join(file), b"x").fixture("write option");
@@ -217,6 +223,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `an_option_chosen_in_another_case_can_be_turned_off`, declared apart from the logic that reads them.
+    fn an_option_chosen_in_another_case_can_be_turned_off_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")];
+    }
+
     #[test]
     fn an_option_chosen_in_another_case_can_be_turned_off()
     {
@@ -233,7 +245,7 @@ mod tests
         fs::create_dir_all(&game_root).fixture("create fixture");
         fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("enbseries-shaped");
-        for (folder, file) in [("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")]
+        for (folder, file) in an_option_chosen_in_another_case_can_be_turned_off_cases()
         {
             fs::create_dir_all(package.join(folder)).fixture("create option");
             fs::write(package.join(folder).join(file), b"x").fixture("write option");
@@ -276,6 +288,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `an_option_included_in_another_case_is_not_reported_skipped`, declared apart from the logic that reads them.
+    fn an_option_included_in_another_case_is_not_reported_skipped_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")];
+    }
+
     #[test]
     fn an_option_included_in_another_case_is_not_reported_skipped()
     {
@@ -291,7 +309,7 @@ mod tests
         fs::create_dir_all(&game_root).fixture("create fixture");
         fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("enbseries-shaped");
-        for (folder, file) in [("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")]
+        for (folder, file) in an_option_included_in_another_case_is_not_reported_skipped_cases()
         {
             fs::create_dir_all(package.join(folder)).fixture("create option");
             fs::write(package.join(folder).join(file), b"x").fixture("write option");

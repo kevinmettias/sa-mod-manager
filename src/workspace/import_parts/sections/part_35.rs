@@ -1,4 +1,10 @@
 
+    /// Cases for `a_translation_container_splits_into_per_language_roots`, declared apart from the logic that reads them.
+    fn a_translation_container_splits_into_per_language_roots_cases() -> Vec<&'static str>
+    {
+        return vec!["(translation)/(en - default)", "(translation)/(pt-br)", "Main"];
+    }
+
     #[test]
     fn a_translation_container_splits_into_per_language_roots()
     {
@@ -7,7 +13,7 @@
         fs::create_dir_all(&game_root).expect("create fixture");
         fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
         let source = root.join("source");
-        for folder in ["(translation)/(en - default)", "(translation)/(pt-br)", "Main"]
+        for folder in a_translation_container_splits_into_per_language_roots_cases()
         {
             fs::create_dir_all(source.join(folder)).expect("create fixture");
         }

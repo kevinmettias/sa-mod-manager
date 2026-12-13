@@ -182,6 +182,12 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `pruning_a_stale_section_keeps_every_section_after_it`, declared apart from the logic that reads them.
+    fn pruning_a_stale_section_keeps_every_section_after_it_cases() -> Vec<&'static str>
+    {
+        return vec!["[Profiles.SAMM_keep.Config]", "[Profiles.SAMM_keep.Priority]", "A = 1", "[Profiles.Mine.Priority]", "C = 3"];
+    }
+
     #[test]
     fn pruning_a_stale_section_keeps_every_section_after_it()
     {
@@ -198,7 +204,7 @@ mod tests
 
         let rendered = result.rendered.fixture("changed");
         assert!(!rendered.contains("SAMM_gone") && !rendered.contains("B = 2"), "{rendered}");
-        for kept in ["[Profiles.SAMM_keep.Config]", "[Profiles.SAMM_keep.Priority]", "A = 1", "[Profiles.Mine.Priority]", "C = 3"]
+        for kept in pruning_a_stale_section_keeps_every_section_after_it_cases()
         {
             assert!(rendered.contains(kept), "`{kept}` is kept: {rendered}");
         }

@@ -340,6 +340,12 @@ mod tests
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// Cases for `a_user_entry_that_adds_a_source_keeps_the_builtin_detection`, declared apart from the logic that reads them.
+    fn a_user_entry_that_adds_a_source_keeps_the_builtin_detection_cases() -> Vec<&'static str>
+    {
+        return vec!["pedfuncs", "earshot"];
+    }
+
     #[test]
     fn a_user_entry_that_adds_a_source_keeps_the_builtin_detection()
     {
@@ -364,7 +370,7 @@ mod tests
 
         let catalog = dependency_catalog_with(Some(&path));
 
-        for id in ["pedfuncs", "earshot"]
+        for id in a_user_entry_that_adds_a_source_keeps_the_builtin_detection_cases()
         {
             let builtin = builtins.iter().find(|item| item.id == id).expect("a built-in entry");
             let merged = catalog

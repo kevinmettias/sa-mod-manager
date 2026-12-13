@@ -140,6 +140,12 @@ mod tests
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// Cases for `addon_package_archives_are_given_registration_guidance`, declared apart from the logic that reads them.
+    fn addon_package_archives_are_given_registration_guidance_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![ ("[Add-On]/update/x64/dlcpacks/bc/dlc.rpf", "bc"), ("1955 Gullwing/Add-on/x64/dlcpacks/300sl/dlc.rpf", "300sl"),];
+    }
+
     #[test]
     fn addon_package_archives_are_given_registration_guidance()
     {
@@ -166,10 +172,7 @@ mod tests
         assert_eq!(addon.tool, "OpenIV");
         assert!(addon.reason.contains("dlclist.xml"));
         assert!(addon.reason.contains("enzo02"));
-        for (path, folder) in [
-            ("[Add-On]/update/x64/dlcpacks/bc/dlc.rpf", "bc"),
-            ("1955 Gullwing/Add-on/x64/dlcpacks/300sl/dlc.rpf", "300sl"),
-        ]
+        for (path, folder) in addon_package_archives_are_given_registration_guidance_cases()
         {
             let payload = payloads
                 .iter()

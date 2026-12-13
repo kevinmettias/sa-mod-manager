@@ -235,6 +235,12 @@ mod tests
 {
     use super::*;
 
+    /// Cases for `browses_imported_packages_and_filters_by_source`, declared apart from the logic that reads them.
+    fn browses_imported_packages_and_filters_by_source_cases() -> Vec<(&'static str, &'static str, &'static str, &'static str, &'static str)>
+    {
+        return vec![ ("alpha", "Alpha Pack", "1.2.0", "github", "https://github.com/example/alpha",), ("beta", "Beta Tweak", "3", "page", "https://example.invalid/beta",),];
+    }
+
     #[test]
     fn browses_imported_packages_and_filters_by_source()
     {
@@ -244,22 +250,7 @@ mod tests
             unix_now()
         ));
         let state = state_directory(&root);
-        for (id, name, version, kind, url) in [
-            (
-                "alpha",
-                "Alpha Pack",
-                "1.2.0",
-                "github",
-                "https://github.com/example/alpha",
-            ),
-            (
-                "beta",
-                "Beta Tweak",
-                "3",
-                "page",
-                "https://example.invalid/beta",
-            ),
-        ]
+        for (id, name, version, kind, url) in browses_imported_packages_and_filters_by_source_cases()
         {
             fs::create_dir_all(state.join("mods").join(id)).fixture("mod dir");
             fs::write(

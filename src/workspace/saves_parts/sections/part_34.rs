@@ -42,6 +42,12 @@
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Cases for `retention_keeps_the_later_of_two_snapshots_from_one_second`, declared apart from the logic that reads them.
+    fn retention_keeps_the_later_of_two_snapshots_from_one_second_cases() -> Vec<&'static str>
+    {
+        return vec!["9", "10"];
+    }
+
     #[test]
     fn retention_keeps_the_later_of_two_snapshots_from_one_second()
     {
@@ -54,7 +60,7 @@
             unix_now()
         ));
         let backups = root.join("backups");
-        for sequence in ["9", "10"]
+        for sequence in retention_keeps_the_later_of_two_snapshots_from_one_second_cases()
         {
             let id = format!("save-p-1700000000-42-{sequence}");
             let directory = backups.join(&id);

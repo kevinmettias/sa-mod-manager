@@ -25,6 +25,12 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
+    /// Cases for `after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state`, declared apart from the logic that reads them.
+    fn after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state_cases() -> Vec<&'static str>
+    {
+        return vec!["classic", "zz"];
+    }
+
     #[test]
     fn after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state()
     {
@@ -35,7 +41,7 @@
         // next separator edit wrote them into that profile.
         let game_root = test_root("ui_profile_reselect");
         crate::workspace::ensure_state(&game_root).fixture("create state");
-        for name in ["classic", "zz"]
+        for name in after_a_profile_is_deleted_or_renamed_the_ui_holds_the_selected_profiles_state_cases()
         {
             crate::workspace::create_profile(&game_root, name).fixture("create profile");
         }
@@ -262,6 +268,12 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
+    /// Cases for `stacked_finished_runs_are_cleaned_up_newest_first`, declared apart from the logic that reads them.
+    fn stacked_finished_runs_are_cleaned_up_newest_first_cases() -> Vec<bool>
+    {
+        return vec![false, true];
+    }
+
     #[test]
     fn stacked_finished_runs_are_cleaned_up_newest_first()
     {
@@ -269,7 +281,7 @@
         // first. The earlier run's script had been replaced by the later run,
         // so its cleanup refused, the loop stopped, and the game folder stayed
         // modded on every pass.
-        for bulk in [false, true]
+        for bulk in stacked_finished_runs_are_cleaned_up_newest_first_cases()
         {
             let StackedRuns { root, deployed } =
                 stacked_finished_runs(if bulk { "ui_stacked_bulk" } else { "ui_stacked_auto" });

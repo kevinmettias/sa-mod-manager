@@ -172,6 +172,12 @@ mod tests
 {
     use super::*;
 
+    /// Cases for `a_game_path_naming_a_device_or_ending_in_a_dot_is_refused`, declared apart from the logic that reads them.
+    fn a_game_path_naming_a_device_or_ending_in_a_dot_is_refused_cases() -> Vec<&'static str>
+    {
+        return vec!["AUX", "modloader/aux.ini", "COM1/x.asi", "plugins.", "my mod /x.asi"];
+    }
+
     #[test]
     fn a_game_path_naming_a_device_or_ending_in_a_dot_is_refused()
     {
@@ -181,7 +187,7 @@ mod tests
         // Windows names a device, or strips the dot from, which the game
         // cannot open and Explorer cannot delete. An archive entry with such
         // a name was already refused.
-        for unsafe_path in ["AUX", "modloader/aux.ini", "COM1/x.asi", "plugins.", "my mod /x.asi"]
+        for unsafe_path in a_game_path_naming_a_device_or_ending_in_a_dot_is_refused_cases()
         {
             assert!(path_from_package_root(unsafe_path).is_err(), "{unsafe_path} is refused");
         }
