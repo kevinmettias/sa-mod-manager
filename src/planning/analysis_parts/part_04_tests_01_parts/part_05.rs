@@ -73,3 +73,48 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn an_include_naming_nothing_in_the_package_is_reported()
+    {
+        // Option names keep the package's own folders (`Car Pack v2/...`).
+        // `--include Optional/HD` named no folder of it, selected nothing,
+        // and said nothing, so an import stored the choice without the option.
+        let root = test_root("include_names_nothing");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("pack.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Car Pack v2/Main/modloader/Car/a.dff", "a"),
+                ("Car Pack v2/Optional/HD/modloader/CarHD/a.txd", "hd"),
+                ("Car Pack v2/Optional/SD/modloader/CarSD/a.txd", "sd"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let plan_with = |include: &str| {
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::from([include.to_string()]),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            return build_install_plan(&report, &options);
+        };
+        let names_nothing = |plan: &InstallPlan| {
+            return plan.warnings.iter().any(|warning| warning.contains("names nothing"));
+        };
+        let missed = plan_with("Optional/HD");
+        assert!(names_nothing(&missed), "the include is reported: {:?}", missed.warnings);
+        assert!(
+            missed.warnings.iter().any(|warning| warning.contains("Car Pack v2/Optional/HD")),
+            "the report names the options there are: {:?}",
+            missed.warnings
+        );
+        let chosen = plan_with("Car Pack v2/Optional/HD");
+        assert!(!names_nothing(&chosen), "a real option is not reported: {:?}", chosen.warnings);
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

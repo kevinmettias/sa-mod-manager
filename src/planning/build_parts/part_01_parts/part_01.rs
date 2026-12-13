@@ -127,6 +127,7 @@ fn build_install_plan_with_thresholds(
     };
     let mut plan = make_install_plan(report, options, parts);
     warn_unapplied_excludes(&mut plan, &options.excludes);
+    warn_unmatched_includes(&mut plan, report, &options.includes);
     return plan;
 }
 
@@ -149,6 +150,33 @@ fn warn_unapplied_excludes(plan: &mut InstallPlan, excludes: &BTreeSet<String>)
                 operation.source_root
             ));
         }
+    }
+}
+
+/// Report each include that names no file or folder of the package. Option
+/// names keep the package's own folders (`Car Pack v2/Optional/HD`), so a
+/// shorter spelling selected nothing, said nothing, and an import stored
+/// the choice without the option it meant.
+fn warn_unmatched_includes(plan: &mut InstallPlan, report: &PackageReport, includes: &BTreeSet<String>)
+{
+    for include in includes
+    {
+        let names_files = report.entries.iter().any(|entry| is_path_within(&entry.path, include));
+        if names_files
+        {
+            continue;
+        }
+        let options = if report.option_groups.is_empty()
+        {
+            "this package has no options".to_string()
+        }
+        else
+        {
+            format!("its options are: {}", report.option_groups.join(", "))
+        };
+        plan.warnings.push(format!(
+            "--include `{include}` names nothing in this package, so nothing was included; {options}"
+        ));
     }
 }
 
