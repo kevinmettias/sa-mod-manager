@@ -259,22 +259,13 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
 
 /// Write manager-generated `content` to `dest` as a fully journaled operation,
 /// so an ephemeral run's rollback restores the prior file (or removes it when it
-/// was new) exactly as it does for copied mod files. Used for `modloader.ini`,
-/// whose contents the manager synthesizes rather than copies from a source tree.
+/// was new) exactly as it does for copied mod files. Used for `modloader.ini`
+/// and patched configs, whose contents the manager synthesizes rather than
+/// copies from a source tree. The bytes are written as given, so a file keeps
+/// its own encoding (a UTF-16 config, a code-page `modloader.ini`).
 ///
 /// The existing file is backed up (or recorded `new`) and the journal is fsynced
 /// *before* the destructive write, matching [`apply_copy_file`]'s crash-safety.
-pub(super) fn apply_generated_file_with_journal(
-    content: &str,
-    dest: &Path,
-    context: &mut CopyJournalContext,
-) -> Result<(), AppError>
-{
-    return apply_generated_bytes_with_journal(content.as_bytes(), dest, context);
-}
-
-/// Byte-exact variant for content whose encoding must be preserved (a patched
-/// UTF-16 config cannot be written as a UTF-8 string).
 pub(super) fn apply_generated_bytes_with_journal(
     content: &[u8],
     dest: &Path,

@@ -14,7 +14,8 @@ const PROFILE_SUBSECTIONS: [&str; 6] =
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ModloaderPrune
 {
-    pub(crate) rendered: Option<String>,
+    /// The ini's new bytes, in its own encoding and line endings.
+    pub(crate) rendered: Option<Vec<u8>>,
     pub(crate) removed_profiles: Vec<String>,
     pub(crate) reset_active_profile: bool,
 }
@@ -70,7 +71,9 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
 {
     let mut result = ModloaderPrune::default();
     let ini_path = game_root.join("modloader").join("modloader.ini");
-    let Ok(text) = fs::read_to_string(&ini_path) else {
+    // ModLoader writes the file in the system code page; read only as UTF-8,
+    // a Cyrillic folder name hid every stale profile and the ini read clean.
+    let Ok((text, encoding)) = read_text_any_encoding_capped(&ini_path, MAX_CONTROL_FILE_BYTES) else {
         return Ok(result);
     };
     // Each live profile's managed name, as a run writes it into the ini.
@@ -140,7 +143,7 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
     result.removed_profiles = removed.into_iter().collect();
     let mut rendered = out.join("\n");
     rendered.push('\n');
-    result.rendered = Some(rendered);
+    result.rendered = Some(super::modloader_priority::encode_ini_as_read(&rendered, &text, encoding)?);
     return Ok(result);
 }
 
@@ -222,7 +225,7 @@ mod tests
         .fixture("write fixture");
 
         let result = prune_stale_managed_profiles(&root).fixture("prune");
-        let rendered = result.rendered.fixture("changed");
+        let rendered = String::from_utf8(result.rendered.fixture("changed")).fixture("a UTF-8 fixture");
         assert!(rendered.contains("Profiles.SAMM_keep.Priority"));
         assert!(!rendered.contains("SAMM_gone.Priority"));
         assert!(rendered.contains("Profile = Default"));
@@ -246,7 +249,7 @@ mod tests
 
         let result = prune_stale_managed_profiles(&root).fixture("prune");
 
-        let rendered = result.rendered.fixture("changed");
+        let rendered = String::from_utf8(result.rendered.fixture("changed")).fixture("a UTF-8 fixture");
         assert!(!rendered.contains("SAMM_gone") && !rendered.contains("B = 2"), "{rendered}");
         for kept in pruning_a_stale_section_keeps_every_section_after_it_cases()
         {
@@ -279,9 +282,43 @@ mod tests
 
         assert_eq!(result.removed_profiles, vec!["SAMM_v1.2".to_string()]);
         assert!(!result.reset_active_profile, "the live profile stays active");
-        let rendered = result.rendered.fixture("the stale spelling is pruned");
+        let rendered = String::from_utf8(result.rendered.fixture("the stale spelling is pruned")).fixture("a UTF-8 fixture");
         assert!(rendered.contains("[Profiles.SAMM_v1~2.Priority]"), "{rendered}");
         assert!(!rendered.contains("[Profiles.SAMM_v1.2.Priority]"), "{rendered}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_code_page_ini_is_pruned_and_written_back_as_it_was()
+    {
+        // ModLoader writes modloader.ini in the system code page: a Russian
+        // install names its folders in CP1251. The prune read the file only as
+        // UTF-8, so it found nothing to prune and `modloader prune` reported
+        // the ini clean though a stale managed profile was still in it.
+        let ini_text = "[Folder.Config]\r\nProfile = Default\r\n\r\n[Profiles.Default.Priority]\r\n\u{41c}\u{43e}\u{439} \u{43c}\u{43e}\u{434} = 80\r\n\r\n[Profiles.SAMM_gone.Priority]\r\nx = 5\r\n";
+        // The Cyrillic letters above, as CP1251 writes them.
+        // literal: allow: the fixture bytes are the specimen under judgment
+        let cyrillic_name: &[u8] = &[0xCC, 0xEE, 0xE9, b' ', 0xEC, 0xEE, 0xE4];
+        let root = prune_fixture("code-page", &["keep"], "");
+        let ini = root.join("modloader").join("modloader.ini");
+        let mut bytes: Vec<u8> = Vec::new();
+        for character in ini_text.chars()
+        {
+            let code = u32::from(character);
+            // literal: allow: CP1251 places the Cyrillic block at a fixed offset from Unicode
+            let byte = if code < 0x80 { code } else { code - 0x410 + 0xC0 };
+            bytes.push(u8::try_from(byte).fixture("a CP1251 byte"));
+        }
+        fs::write(&ini, &bytes).fixture("write fixture");
+
+        let result = prune_stale_managed_profiles(&root).fixture("prune");
+
+        assert_eq!(result.removed_profiles, vec!["SAMM_gone".to_string()], "the stale profile is found");
+        let rendered = result.rendered.fixture("the ini is rewritten");
+        let has = |needle: &[u8]| rendered.windows(needle.len()).any(|window| window == needle);
+        assert!(has(cyrillic_name), "the folder name keeps its CP1251 bytes");
+        assert!(!has(b"SAMM_gone"), "the stale profile is gone");
+        assert!(has(b"= 80\r\n"), "the lines keep their CRLF endings");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 

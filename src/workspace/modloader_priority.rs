@@ -270,7 +270,7 @@ pub(crate) fn apply_modloader_priorities(
 ) -> Result<(), AppError>
 {
     let path = game_root.join("modloader").join("modloader.ini");
-    let existing = read_capped(&path, MAX_CONTROL_FILE_BYTES).map_err(|err| {
+    let (existing, encoding) = read_text_any_encoding_capped(&path, MAX_CONTROL_FILE_BYTES).map_err(|err| {
         AppError::Usage(format!(
             "modloader.ini not found at {} — install/run ModLoader first",
             path.display()
@@ -285,16 +285,36 @@ pub(crate) fn apply_modloader_priorities(
         limit,
         overrides,
     });
+    let bytes = encode_ini_as_read(&updated, &existing, encoding)?;
     crate::planning::rewrite_game_file_journaled(
         run_lock,
         crate::planning::GameFileRewrite {
             game_root,
             path: &path,
-            content: &updated,
+            content: &bytes,
             description: "modloader-priorities",
         },
     )?;
     return Ok(());
+}
+
+/// A rendered `modloader.ini` encoded the way the file it came from was
+/// written: its line endings, then its encoding. ModLoader writes the file in
+/// the system code page and matches folder names byte for byte, so a name
+/// re-encoded as UTF-8 would no longer name its folder.
+pub(crate) fn encode_ini_as_read(
+    rendered: &str,
+    original: &str,
+    encoding: TextEncoding,
+) -> Result<Vec<u8>, AppError>
+{
+    let mut text = rendered.replace("\r\n", "\n");
+    if original.contains("\r\n")
+    {
+        text = text.replace('\n', "\r\n");
+    }
+    return encode_text_strict(&text, encoding)
+        .map_err(|detail| AppError::Usage(format!("cannot write modloader.ini in its own encoding: {detail}")));
 }
 pub(crate) fn overrides_path(state_root: &Path, profile: &str) -> PathBuf
 {

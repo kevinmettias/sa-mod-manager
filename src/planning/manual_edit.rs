@@ -1,7 +1,7 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-use super::copy_journal::{apply_generated_file_with_journal, sync_journal, write_journal_preamble};
+use super::copy_journal::{apply_generated_bytes_with_journal, sync_journal, write_journal_preamble};
 use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
 
 /// Rewrite one game file (for example `modloader/modloader.ini`) through the
@@ -13,7 +13,8 @@ pub(crate) struct GameFileRewrite<'a>
 {
     pub(crate) game_root: &'a Path,
     pub(crate) path: &'a Path,
-    pub(crate) content: &'a str,
+    /// The file's new bytes, in the encoding the file is written in.
+    pub(crate) content: &'a [u8],
     pub(crate) description: &'a str,
 }
 
@@ -34,7 +35,7 @@ pub(crate) fn rewrite_game_file_journaled(
     // leave the run's cleanup refusing the change.
     // An unchanged file is left alone either way.
     let unchanged = fs::read(rewrite.path)
-        .is_ok_and(|bytes| bytes == rewrite.content.as_bytes());
+        .is_ok_and(|bytes| bytes == rewrite.content);
     let applied = super::deploy_history::applied_runs(rewrite.game_root);
     if !unchanged && !applied.is_empty()
     {
@@ -64,7 +65,7 @@ pub(crate) fn rewrite_game_file_journaled(
         backup_root: &backup_root,
         journal: &mut journal,
     };
-    apply_generated_file_with_journal(rewrite.content, rewrite.path, &mut copy_context)?;
+    apply_generated_bytes_with_journal(rewrite.content, rewrite.path, &mut copy_context)?;
     sync_journal(&mut journal)?;
     return Ok(journal_path);
 }
@@ -95,7 +96,7 @@ mod tests
                 GameFileRewrite {
                     game_root: &root,
                     path: &path,
-                    content: "Profile = SAMM_x\n",
+                    content: b"Profile = SAMM_x\n",
                     description: "test-edit",
                 },
             )
@@ -193,7 +194,7 @@ mod tests
             GameFileRewrite {
                 game_root: root,
                 path,
-                content,
+                content: content.as_bytes(),
                 description: "edit",
             },
         );
