@@ -89,6 +89,9 @@ struct BootstrapManifestFile
     backup: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sha256: Option<String>,
+    /// The original was read-only; uninstall gives the attribute back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    read_only: bool,
 }
 
 /// Install one mod's bootstrap roots as a persistent, reversible runtime layer.
@@ -210,6 +213,7 @@ pub(crate) fn install_bootstrap(
                 action: "unchanged".to_string(),
                 backup: None,
                 sha256: Some(sha256_file(&file.destination)?),
+                read_only: false,
             });
             continue;
         }
@@ -225,6 +229,7 @@ pub(crate) fn install_bootstrap(
             });
             continue;
         }
+        let read_only = exists && is_read_only(&file.destination);
         let result = apply_one_file(game_root, file, backup.as_deref());
         let installed_hash = match result
         {
@@ -249,6 +254,7 @@ pub(crate) fn install_bootstrap(
             Some(backup) => UndoAction::Restore {
                 destination: file.destination.clone(),
                 backup,
+                read_only,
             },
             None => UndoAction::Remove(file.destination.clone()),
         });
@@ -264,6 +270,7 @@ pub(crate) fn install_bootstrap(
             action: if exists { "overwritten" } else { "copied" }.to_string(),
             backup: backup.map(|path| state_relative(game_root, &path)),
             sha256: Some(installed_hash),
+            read_only,
         });
     }
     if dry_run
@@ -355,6 +362,7 @@ fn planned_manifest_files(
                 .as_ref()
                 .map(|path| state_relative(game_root, path)),
             sha256: Some(sha256),
+            read_only: exists && !identical && is_read_only(&file.destination),
         });
     }
     return Ok(files);
@@ -477,7 +485,7 @@ pub(crate) fn uninstall_bootstrap(
         }
         match &file.backup
         {
-            Some(relative_backup) => restore_backup(&destination, &state.join(relative_backup))?,
+            Some(relative_backup) => restore_backup(file, &destination, &state.join(relative_backup))?,
             None => remove_installed(&destination)?,
         }
     }

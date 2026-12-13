@@ -257,12 +257,14 @@
                         "bootstrap-backups/m/1-d3d9.dll".to_string(),
                     ),
                     sha256: Some(sha256_file(&source.join("d3d9.dll")).fixture("hash")),
+                    read_only: false,
                 },
                 BootstrapManifestFile {
                     destination: root.join("a.asi").display().to_string(),
                     action: "copied".to_string(),
                     backup: None,
                     sha256: Some(sha256_file(&source.join("a.asi")).fixture("hash")),
+                    read_only: false,
                 },
             ],
         };
@@ -303,6 +305,7 @@
                 action: "copied".to_string(),
                 backup: None,
                 sha256: Some(sha256_file(&source.join("a.asi")).fixture("hash")),
+                read_only: false,
             }],
         };
         write_manifest(

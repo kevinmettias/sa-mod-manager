@@ -1,20 +1,25 @@
+    #[cfg(windows)]
     #[test]
     fn a_failed_install_restores_earlier_files_and_leaves_no_manifest()
     {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 0x1;
         let BootstrapFixture { root, source } = test_fixture("failure");
         fs::write(source.join("a.asi"), b"new-a").fixture("write fixture");
         fs::write(source.join("b.asi"), b"new-b").fixture("write fixture");
         fs::write(root.join("a.asi"), b"old-a").fixture("write fixture");
         fs::write(root.join("b.asi"), b"old-b").fixture("write fixture");
+        // The game holds `b.asi` open without delete sharing, so it cannot be
+        // replaced. (A read-only original no longer fails an install.)
         let locked = root.join("b.asi");
-        let mut permissions = fs::metadata(&locked)
-            .fixture("the test fixture is created before this assertion reads it")
-            .permissions();
-        permissions.set_readonly(true);
-        fs::set_permissions(&locked, permissions).fixture("the test fixture is created before this assertion reads it");
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&locked)
+            .fixture("the game holds the file");
 
         install_bootstrap(&root, "m", DryRun::Apply)
-            .expect_err("writing over a read-only destination fails the install");
+            .expect_err("writing over a held destination fails the install");
 
         assert_eq!(
             fs::read(root.join("a.asi")).fixture("the test fixture is created before this assertion reads it"),
@@ -24,7 +29,7 @@
         assert_eq!(
             fs::read(&locked).fixture("the test fixture is created before this assertion reads it"),
             b"old-b",
-            "the read-only original is untouched"
+            "the held original is untouched"
         );
         assert!(!state_directory(&root)
             .join("bootstrap-installs")
@@ -42,6 +47,7 @@
                 "staging file left behind: {name}"
             );
         }
+        drop(held);
         remove_fixture_tree(&root);
     }
 
@@ -106,6 +112,32 @@
 
         assert_eq!(fs::read(root.join("loader.asi")).fixture("read the loader"), b"loader");
         assert_eq!(fs::read(&marker).fixture("read the marker"), b"default\n", "the manager's state is untouched");
+        remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn a_read_only_game_file_is_replaced_and_given_back_read_only()
+    {
+        // Files copied from a game disc keep the read-only attribute, and the
+        // ASI loader replaces one of them (`vorbisFile.dll`). Windows refuses
+        // to rename over a read-only file, so `bootstrap-install` failed with
+        // "Access is denied"; a run already clears the attribute to replace a
+        // file and gives it back when it restores the original.
+        let BootstrapFixture { root, source } = test_fixture("read-only-destination");
+        fs::write(source.join("d3d9.dll"), b"new").fixture("write fixture");
+        let dest = root.join("d3d9.dll");
+        fs::write(&dest, b"original").fixture("write fixture");
+        let mut permissions = fs::metadata(&dest).fixture("read fixture").permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&dest, permissions).fixture("mark the original read-only");
+
+        install_bootstrap(&root, "m", DryRun::Apply).fixture("install over the read-only original");
+        assert_eq!(fs::read(&dest).fixture("read dest"), b"new");
+        uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("uninstall");
+
+        assert_eq!(fs::read(&dest).fixture("read restored"), b"original");
+        assert!(fs::metadata(&dest).fixture("stat").permissions().readonly(), "the original is read-only again");
+        sa_mod_manager_file_system::clear_read_only(&dest).fixture("let the fixture go");
         remove_fixture_tree(&root);
     }
 

@@ -9,6 +9,9 @@ fn apply_one_file(
     {
         copy_file_atomic(&file.destination, backup)?;
     }
+    // Windows refuses to replace a read-only file, and a disc install's are;
+    // the manifest records the attribute so uninstall gives it back.
+    sa_mod_manager_file_system::clear_read_only(&file.destination)?;
     copy_file_atomic(&file.source, &file.destination)?;
     let identical = destination_is_identical(&file.source, &file.destination, game_root)?;
     if !identical
@@ -202,7 +205,7 @@ fn recover_interrupted_file(
         {
             if !dry_run
             {
-                restore_backup(destination, &state.join(relative_backup))?;
+                restore_backup(file, destination, &state.join(relative_backup))?;
             }
             return Ok("restored");
         }
@@ -238,17 +241,30 @@ fn recover_interrupted_file(
     };
 }
 
-fn restore_backup(destination: &Path, backup: &Path) -> Result<(), AppError>
+fn restore_backup(file: &BootstrapManifestFile, destination: &Path, backup: &Path) -> Result<(), AppError>
 {
+    sa_mod_manager_file_system::clear_read_only(destination)?;
     copy_file_atomic(backup, destination)?;
+    if file.read_only
+    {
+        sa_mod_manager_file_system::mark_read_only(destination)?;
+    }
     let _ = fs::remove_file(backup);
     return Ok(());
 }
 
 fn remove_installed(destination: &Path) -> Result<(), AppError>
 {
+    // A file marked read-only since the install is still the install's.
+    sa_mod_manager_file_system::clear_read_only(destination)?;
     fs::remove_file(destination)?;
     return Ok(());
+}
+
+/// Whether a file carries the read-only attribute.
+fn is_read_only(path: &Path) -> bool
+{
+    return fs::metadata(path).is_ok_and(|metadata| metadata.permissions().readonly());
 }
 
 fn ensure_unchanged_since_install(
@@ -319,9 +335,11 @@ fn undo_actions(undo: Vec<UndoAction>) -> usize
                     failures += 1;
                 }
             }
-            UndoAction::Restore { destination, backup } =>
+            UndoAction::Restore { destination, backup, read_only } =>
             {
-                if fs::copy(backup, destination).is_err()
+                let restored = fs::copy(&backup, &destination).is_ok()
+                    && (!read_only || sa_mod_manager_file_system::mark_read_only(&destination).is_ok());
+                if !restored
                 {
                     failures += 1;
                 }
@@ -338,6 +356,7 @@ enum UndoAction
     {
         destination: PathBuf,
         backup: PathBuf,
+        read_only: bool,
     },
 }
 
