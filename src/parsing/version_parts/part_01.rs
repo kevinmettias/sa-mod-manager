@@ -84,8 +84,6 @@ fn maven_range_satisfied(range: &str, version: &[u64]) -> Option<bool>
     {
         return None;
     }
-    let lower_inclusive = range.starts_with('[');
-    let upper_inclusive = range.ends_with(']');
     let inner = &range[1..range.len() - 1];
     let Some((lower, upper)) = inner.split_once(',') else
     {
@@ -96,6 +94,7 @@ fn maven_range_satisfied(range: &str, version: &[u64]) -> Option<bool>
     let upper = upper.trim();
     if !lower.is_empty()
     {
+        let lower_inclusive = range.starts_with('[');
         let bound = parse_version(lower)?;
         let ordering = compare_versions(version, &bound);
         let below = ordering == Ordering::Less;
@@ -107,6 +106,7 @@ fn maven_range_satisfied(range: &str, version: &[u64]) -> Option<bool>
     }
     if !upper.is_empty()
     {
+        let upper_inclusive = range.ends_with(']');
         let bound = parse_version(upper)?;
         let ordering = compare_versions(version, &bound);
         let above = ordering == Ordering::Greater;

@@ -398,7 +398,12 @@ fn ensure_profile_config_section(edit: ProfileConfigSectionEdit<'_>) -> Rendered
     let text = edit.text;
     let profile = edit.profile;
     let parent = edit.parent;
-    let header = format!("[Profiles.{profile}.Config]");
+    let mut header = "[Profiles.".to_string();
+    header.push_str(profile);
+    header.push_str(".Config]");
+    let mut parents_line = "Parents = ".to_string();
+    parents_line.push_str(parent);
+    parents_line.push('\n');
     let has_section = text
         .lines()
         .any(|line| line.trim().eq_ignore_ascii_case(&header));
@@ -410,13 +415,13 @@ fn ensure_profile_config_section(edit: ProfileConfigSectionEdit<'_>) -> Rendered
     }
     if text.trim().is_empty()
     {
-        return RenderedProfileSection { text: format!("{header}\nParents = {parent}\n"), changed: true };
+        return RenderedProfileSection { text: format!("{header}\n{parents_line}"), changed: true };
     }
     let mut out = text.trim_end().to_string();
     out.push_str("\n\n");
     out.push_str(&header);
     out.push('\n');
-    out.push_str(&format!("Parents = {parent}\n"));
+    out.push_str(&parents_line);
     return RenderedProfileSection { text: out, changed: true };
 }
 

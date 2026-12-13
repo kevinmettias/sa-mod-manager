@@ -111,16 +111,10 @@ fn merge_mod_config(
 
     // Merge install roots by source: the analysis owns which sources exist, but
     // the user owns each root's target/kind/enabled/optional.
-    let old_roots: Vec<&serde_json::Value> = old
-        .get("install_roots")
-        .and_then(serde_json::Value::as_array)
-        .map(|roots| roots.iter().collect())
-        .unwrap_or_default();
     // The previous import recorded what the planner generated. A root that
     // still matches that snapshot is planner-owned, so a corrected planner may
     // refresh it; anything else (an older file without the snapshot, or a
     // hand-edited target/kind) stays exactly as the user left it.
-    let old_generated = root_map(old.get("generated_roots"));
     let fresh_sources: BTreeSet<String> = merged
         .get("install_roots")
         .and_then(serde_json::Value::as_array)
@@ -138,6 +132,12 @@ fn merge_mod_config(
         .get_mut("install_roots")
         .and_then(serde_json::Value::as_array_mut)
     {
+        let old_roots: Vec<&serde_json::Value> = old
+            .get("install_roots")
+            .and_then(serde_json::Value::as_array)
+            .map(|roots| roots.iter().collect())
+            .unwrap_or_default();
+        let old_generated = root_map(old.get("generated_roots"));
         let planner_roots = planner_root_per_source(&old_roots, &old_generated);
         let mut consumed: BTreeSet<usize> = BTreeSet::new();
         for root in roots.iter_mut()

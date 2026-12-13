@@ -100,12 +100,17 @@ pub(crate) fn link_save_artifact(
         revision.linked_artifacts.push(artifact.clone());
         artifact.clone()
     };
-    let updated = revision.clone();
     write_save_set_index(game_root, &index)?;
     let revision_path =
         revision_directory(game_root, set, revision_id).join("revision.json");
     if revision_path.is_file()
     {
+        let updated = index
+            .revisions
+            .iter()
+            .find(|revision| revision.id == revision_id)
+            .cloned()
+            .expect("the index written above still holds this revision");
         let text = serde_json::to_string_pretty(&updated)
             .map_err(|err| AppError::Tool(format!("serialize revision: {err}")))?;
         write_text_atomic(&revision_path, &format!("{text}\n"))?;
@@ -152,12 +157,17 @@ pub(crate) fn unlink_save_artifact(
             path.display()
         )));
     }
-    let updated = revision.clone();
     write_save_set_index(game_root, &index)?;
     let revision_path =
         revision_directory(game_root, set, revision_id).join("revision.json");
     if revision_path.is_file()
     {
+        let updated = index
+            .revisions
+            .iter()
+            .find(|revision| revision.id == revision_id)
+            .cloned()
+            .expect("the index written above still holds this revision");
         let text = serde_json::to_string_pretty(&updated)
             .map_err(|err| AppError::Tool(format!("serialize revision: {err}")))?;
         write_text_atomic(&revision_path, &format!("{text}\n"))?;

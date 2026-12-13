@@ -317,8 +317,11 @@ fn add_mod_config_constraints(
             let report_id = format!("{}:priority_above:{token}", entry.id);
             for before in &matched
             {
+                let mut constraint_id = report_id.clone();
+                constraint_id.push(':');
+                constraint_id.push_str(before);
                 let constraint = LoadOrderConstraint {
-                    id: format!("{report_id}:{before}"),
+                    id: constraint_id,
                     before: before.clone(),
                     after: entry.id.clone(),
                     reason: format!("{} lists {token} in priority_above", entry.id),
@@ -424,8 +427,11 @@ fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrderEdges
         for other in &matched
         {
             let oriented = readme_order_pair(context.entry_id, other, is_entry_load_after);
+            let mut constraint_id = report_id.clone();
+            constraint_id.push(':');
+            constraint_id.push_str(other);
             let constraint = LoadOrderConstraint {
-                id: format!("{report_id}:{other}"),
+                id: constraint_id,
                 before: oriented.before,
                 after: oriented.after,
                 reason: reason.clone(),
