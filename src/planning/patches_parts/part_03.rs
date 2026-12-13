@@ -163,6 +163,16 @@ mod tests
         assert!(parse_profile_patches(&bad).is_err());
     }
 
+    /// Two `set-key` values and their optional sections, in application order.
+    const SAMPLE_SET_KEY_MIXES: [[(&str, Option<&str>); 2]; 4] = [
+        [("1", Some("A")), ("2", Some("A"))],
+        [("1", Some("A")), ("2", None)],
+        [("1", None), ("2", None)],
+        // A section-less insert lands at the end of the file, inside its last
+        // section `[A]`, so a later `K [A]` replaces it.
+        [("1", None), ("2", Some("A"))],
+    ];
+
     #[test]
     fn a_later_set_key_replaces_a_key_an_earlier_one_inserted()
     {
@@ -188,15 +198,12 @@ mod tests
             value: None,
             section: None,
         };
-        for patches in [
-            vec![set("1", Some("A")), set("2", Some("A"))],
-            vec![set("1", Some("A")), set("2", None)],
-            vec![set("1", None), set("2", None)],
-            // A section-less insert lands at the end of the file, inside its
-            // last section `[A]`, so a later `K [A]` replaces it.
-            vec![set("1", None), set("2", Some("A"))],
-        ]
+        for mix in SAMPLE_SET_KEY_MIXES
         {
+            let patches: Vec<LinePatch> = mix
+                .iter()
+                .map(|(value, section)| set(value, *section))
+                .collect();
             let fast = apply_line_patches(text, &patches);
             let mut with_append = patches.clone();
             with_append.push(append.clone());

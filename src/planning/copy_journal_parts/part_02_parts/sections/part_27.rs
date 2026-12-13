@@ -1,3 +1,8 @@
+    /// Fixture folders under the temporary game root: the mod's data source,
+    /// the game's data folder and the transaction backup folder.
+    const SAMPLE_ROLLBACK_DATA_DIRECTORIES: [&str; 3] =
+        ["source/data", "data", ".sa-mod-manager/backups/tx"];
+
     #[test]
     fn a_read_only_game_file_is_read_only_again_after_rollback()
     {
@@ -14,9 +19,9 @@
         let target = game_root.join("data");
         let backup_root = game_root.join(".sa-mod-manager").join("backups").join("tx");
         let journal_path = game_root.join(".sa-mod-manager").join("journals").join("tx.journal");
-        for directory in [&source, &target, &backup_root]
+        for relative in SAMPLE_ROLLBACK_DATA_DIRECTORIES
         {
-            fs::create_dir_all(directory).fixture("create fixture");
+            fs::create_dir_all(game_root.join(relative)).fixture("create fixture");
         }
         fs::create_dir_all(journal_path.parent().fixture("journal parent")).fixture("create journals");
         fs::write(source.join("gta_sa.set"), "modded").fixture("write the mod's file");

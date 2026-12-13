@@ -1,3 +1,19 @@
+    /// Fixture folders under the temporary game root: the mod's data source,
+    /// the game's data folder and the transaction backup folder.
+    const SAMPLE_DATA_DIRECTORIES: [&str; 3] =
+        ["source/data", "data", ".sa-mod-manager/backups/tx"];
+    /// The same three folders when the mod ships scripts.
+    const SAMPLE_SCRIPT_DIRECTORIES: [&str; 3] =
+        ["source/scripts", "scripts", ".sa-mod-manager/backups/tx"];
+    /// Every folder the state-destination fixture writes into.
+    const SAMPLE_WRITE_DIRECTORIES: [&str; 5] = [
+        "source/scripts",
+        "source/.SA-Mod-Manager/profiles",
+        ".sa-mod-manager/backups/tx",
+        ".sa-mod-manager/profiles",
+        ".sa-mod-manager/journals",
+    ];
+
     #[test]
     fn a_read_only_game_file_is_replaced_and_restored()
     {
@@ -13,9 +29,9 @@
         let target = game_root.join("data");
         let backup_root = game_root.join(".sa-mod-manager").join("backups").join("tx");
         let journal_path = game_root.join(".sa-mod-manager").join("journals").join("tx.journal");
-        for directory in [&source, &target, &backup_root]
+        for relative in SAMPLE_DATA_DIRECTORIES
         {
-            fs::create_dir_all(directory).fixture("create fixture");
+            fs::create_dir_all(game_root.join(relative)).fixture("create fixture");
         }
         fs::create_dir_all(journal_path.parent().fixture("journal parent")).fixture("create journals");
         fs::write(source.join("handling.cfg"), "modded").fixture("write the mod's file");
@@ -63,9 +79,9 @@
         let target = game_root.join("scripts");
         let backup_root = game_root.join(".sa-mod-manager").join("backups").join("tx");
         let journal_path = game_root.join(".sa-mod-manager").join("journals").join("tx.journal");
-        for directory in [&source, &target, &backup_root]
+        for relative in SAMPLE_SCRIPT_DIRECTORIES
         {
-            fs::create_dir_all(directory).fixture("create fixture");
+            fs::create_dir_all(game_root.join(relative)).fixture("create fixture");
         }
         fs::create_dir_all(journal_path.parent().fixture("journal parent")).fixture("create journals");
         fs::write(source.join("plugin.asi"), "modded").fixture("write the mod's file");
@@ -118,9 +134,9 @@
         let state = game_root.join(".sa-mod-manager");
         let backup_root = state.join("backups").join("tx");
         let journal_path = state.join("journals").join("tx.journal");
-        for directory in [source.join("scripts"), source.join(".SA-Mod-Manager").join("profiles"), backup_root.clone(), state.join("profiles"), state.join("journals")]
+        for relative in SAMPLE_WRITE_DIRECTORIES
         {
-            fs::create_dir_all(&directory).fixture("create fixture");
+            fs::create_dir_all(game_root.join(relative)).fixture("create fixture");
         }
         fs::write(source.join("scripts").join("mod.asi"), "asi").fixture("the mod's file");
         fs::write(source.join(".SA-Mod-Manager").join("profiles").join("default.json"), "{}").fixture("a stray state file");

@@ -27,30 +27,24 @@ mod tests
         );
     }
 
+    /// CLEO components and the folder under `/game` each one routes to.
+    const SAMPLE_CLEO_TARGETS: [(Component, &str); 5] = [
+        (Component::Cleo, "CLEO"),
+        (Component::CleoText, "CLEO/cleo_text"),
+        (Component::CleoPlugin, "CLEO/cleo_plugins"),
+        (Component::CleoModules, "CLEO/cleo_modules"),
+        (Component::CleoSaves, "CLEO/cleo_saves"),
+    ];
+
     #[test] // literal: allow test fixture value is the specimen under judgment
     fn cleo_components_route_to_their_own_folders()
     {
         // literal: allow test fixture value is the specimen under judgment
         let game = Path::new("/game"); // literal: allow test fixture value is the specimen under judgment
-        let cases = [
-            // literal: allow test fixture value is the specimen under judgment
-            (Component::Cleo, game.join("CLEO")), // literal: allow test fixture value is the specimen under judgment
-            (Component::CleoText, game.join("CLEO").join("cleo_text")),
-            (
-                Component::CleoPlugin,
-                game.join("CLEO").join("cleo_plugins"), // literal: allow test fixture value is the specimen under judgment
-            ), // literal: allow test fixture value is the specimen under judgment
-            (
-                // literal: allow test fixture value is the specimen under judgment
-                Component::CleoModules,
-                game.join("CLEO").join("cleo_modules"), // literal: allow test fixture value is the specimen under judgment
-            ),
-            (Component::CleoSaves, game.join("CLEO").join("cleo_saves")),
-        ];
-        for (component, expected) in cases
+        for (component, relative) in SAMPLE_CLEO_TARGETS
         {
             let kind = target_kind(&candidate_with(component));
-            assert_eq!(target_root_for(&kind, game, "pkg"), expected);
+            assert_eq!(target_root_for(&kind, game, "pkg"), game.join(relative));
         }
     }
 

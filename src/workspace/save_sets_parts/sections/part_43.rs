@@ -1,3 +1,6 @@
+    /// The two save slots the fixture marks read-only.
+    const SAMPLE_READ_ONLY_SAVES: [&str; 2] = ["GTASAsf1.b", "GTASAsf2.b"];
+
     #[test]
     fn a_restore_replaces_and_removes_saves_marked_read_only()
     {
@@ -16,12 +19,13 @@
         fs::write(&object, b"snapshot").fixture("write object");
         let kept = save_root.join("GTASAsf1.b");
         let extra = save_root.join("GTASAsf2.b");
-        for path in [&kept, &extra]
+        for name in SAMPLE_READ_ONLY_SAVES
         {
-            fs::write(path, b"current").fixture("write save");
-            let mut permissions = fs::metadata(path).fixture("metadata").permissions();
+            let path = save_root.join(name);
+            fs::write(&path, b"current").fixture("write save");
+            let mut permissions = fs::metadata(&path).fixture("metadata").permissions();
             permissions.set_readonly(true);
-            fs::set_permissions(path, permissions).fixture("mark read-only");
+            fs::set_permissions(&path, permissions).fixture("mark read-only");
         }
         let size = fs::metadata(&object).fixture("object size").len();
         let manifest = SaveRootManifest {

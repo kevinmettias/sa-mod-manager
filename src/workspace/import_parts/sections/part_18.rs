@@ -21,10 +21,7 @@
         )
         .expect("write config");
 
-        for package in [
-            relative_root.join("modloader").join("MyMod"),
-            game_root.join("modloader").join("Other").join("..").join("MyMod"),
-        ]
+        for package in live_package_spellings(&game_root, &relative_root)
         {
             assert!(
                 crate::workspace::live_package::refuse_live_reimport(&game_root, &package, "mymod")
@@ -34,4 +31,13 @@
             );
         }
         fs::remove_dir_all(&game_root).expect("remove fixture");
+    }
+
+    /// Every spelling of the adopted folder: relative, and through `..`.
+    fn live_package_spellings(game_root: &Path, relative_root: &Path) -> Vec<PathBuf>
+    {
+        return vec![
+            relative_root.join("modloader").join("MyMod"),
+            game_root.join("modloader").join("Other").join("..").join("MyMod"),
+        ];
     }

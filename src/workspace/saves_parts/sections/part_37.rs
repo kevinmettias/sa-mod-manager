@@ -1,3 +1,6 @@
+    /// The two save folders the fixture shares between games.
+    const SAMPLE_SAVE_FOLDERS: [&str; 2] = ["other-game-saves", "saves"];
+
     #[test]
     fn a_snapshot_of_another_save_folder_is_neither_reused_nor_pruned()
     {
@@ -22,9 +25,10 @@
         };
         let other_saves = root.join("other-game-saves");
         let saves = root.join("saves");
-        for folder in [&other_saves, &saves]
+        for name in SAMPLE_SAVE_FOLDERS
         {
-            fs::create_dir_all(folder).fixture("create fixture");
+            let folder = root.join(name);
+            fs::create_dir_all(&folder).fixture("create fixture");
             fs::write(folder.join("GTASAsf1.b"), b"slot one").fixture("write save");
         }
         let other = snapshot_saves(&root.join("other-game"), "default", &policy_for(&other_saves), "launch")
