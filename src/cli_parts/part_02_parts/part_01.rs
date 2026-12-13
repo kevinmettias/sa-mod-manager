@@ -1,6 +1,6 @@
 /// How many trailing log lines a report quotes.
 const LOG_TAIL_LINES: usize = 40;
-use crate::workspace::ProfileRenameRequest;
+
 
 /// Whether a `profile-*`/`step-*` verb enables or clears its setting.
 #[derive(Clone, Copy)]
@@ -328,6 +328,7 @@ fn handle_profile_priority_command(arguments: Vec<String>) -> Result<(), AppErro
 
 fn handle_profile_rename_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    use crate::workspace::ProfileRenameRequest;
     let mut cursor = CliArguments::new(arguments);
     let old_name = cursor.required("current profile name")?;
     let new_name = cursor.required("new profile name")?;

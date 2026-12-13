@@ -237,6 +237,7 @@ fn is_fast_entry_match(path: &Path, entry: &CowEntry, metadata: &fs::Metadata) -
 }
 
 #[cfg(windows)]
+// the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
 #[repr(C)]
 struct ByHandleFileInformation
 {
@@ -301,6 +302,7 @@ fn is_cloneable_file_block(source: &Path, destination: &Path) -> bool
     use std::ffi::c_void;
     use std::os::windows::io::AsRawHandle;
 
+    // the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
     #[repr(C)]
     struct DuplicateExtentsData
     {

@@ -4,12 +4,14 @@
 /// Fixture values: the UI summary under judgment is what these name.
 const SAMPLE_EVENT_COUNT: usize = 2;
 const SAMPLE_COPIED_FILES: usize = 3;
-    use crate::ui::preferences::UiPreferences;
-    use crate::ui::san_andreas_mod_ui::resolve_initial_game_root;
+
+
 
     #[test]
     fn explicit_game_root_wins_over_saved_then_default()
     {
+        use crate::ui::preferences::UiPreferences;
+        use crate::ui::san_andreas_mod_ui::resolve_initial_game_root;
         let saved = UiPreferences {
             game_root: "S:/saved".to_string(),
             ..UiPreferences::default()

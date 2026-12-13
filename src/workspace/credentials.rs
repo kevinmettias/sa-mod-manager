@@ -14,6 +14,7 @@ mod wincred
     const CRED_TYPE_GENERIC: u32 = 1;
     const CRED_PERSIST_LOCAL_MACHINE: u32 = 2;
 
+    // the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
     #[repr(C)]
     struct FileTime
     {
@@ -21,6 +22,7 @@ mod wincred
         high: u32,
     }
 
+    // the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
     #[repr(C)]
     struct CredentialAttribute
     {
@@ -30,6 +32,7 @@ mod wincred
         value: *mut u8,
     }
 
+    // the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
     #[repr(C)]
     struct Credential
     {

@@ -122,6 +122,7 @@ pub(crate) fn rebuild_environment_with_options(
 pub(crate) fn rebuild_environment_with_progress(
     game_root: &Path,
     profile_name: &str,
+    // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
     progress: Option<&dyn Fn(CowBuildProgress)>,
 ) -> Result<CowBuildReport, AppError>
 {
@@ -137,6 +138,7 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
     game_root: &Path,
     profile_name: &str,
     options: CowBuildOptions,
+    // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
     progress: Option<&dyn Fn(CowBuildProgress)>,
 ) -> Result<CowBuildReport, AppError>
 {

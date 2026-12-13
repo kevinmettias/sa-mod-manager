@@ -56,6 +56,7 @@ fn known_documents_folder() -> Option<PathBuf>
     /// A GUID ends in eight bytes.
     const GUID_TAIL_BYTES: usize = 8;
 
+    // the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
     #[repr(C)]
     struct KnownFolderId
     {

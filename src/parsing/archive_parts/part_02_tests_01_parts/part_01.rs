@@ -345,6 +345,7 @@
 
         let car = |variant: &str| {
             return fs::read(target.join(variant).join("modloader").join("Car").join("vehicles.txd"))
+                // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                 .unwrap_or_else(|err| panic!("{variant} variant survives: {err}"));
         };
         assert_eq!(car("HD"), b"hd");

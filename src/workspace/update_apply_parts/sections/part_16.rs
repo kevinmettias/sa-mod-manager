@@ -14,6 +14,7 @@
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
+        // the callback runs on this thread inside the test body, and a runtime cell is the simplest way to collect from it
         let events = std::cell::RefCell::new(Vec::new());
         let callback = |progress: UpdateApplyProgress| {
             events.borrow_mut().push(progress);

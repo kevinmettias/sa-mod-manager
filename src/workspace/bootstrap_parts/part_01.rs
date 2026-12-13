@@ -8,7 +8,7 @@ const PE_HEADER_MIN_BYTES: usize = 24;
 const COFF_CHARACTERISTICS_AT: usize = 18;
 const COFF_CHARACTERISTICS_END: usize = 20;
 const CHARACTERISTICS_LARGE_ADDRESS_AWARE: u16 = 0x0020;
-use crate::game::BootstrapKind;
+
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct BootstrapCheck
@@ -34,6 +34,7 @@ pub(crate) struct BootstrapReport
 
 pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
 {
+pub(crate)     use crate::game::BootstrapKind;
     if let Some(install) = discover_install_at(game_root)
     {
         match install.adapter.bootstrap_kind()

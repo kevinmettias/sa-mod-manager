@@ -1,3 +1,4 @@
+// folder-organization: coherent: the eleven ordinal files are include! fragments of one module, each covering one compat question; the include order is the reading order, and the sections subfolder holds the longer checks that outgrew a single part
 use crate::prelude::*;
 
 /// A file is only a conflict when at least two providers claim it.

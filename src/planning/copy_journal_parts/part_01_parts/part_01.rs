@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use std::io::Read;
+// this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

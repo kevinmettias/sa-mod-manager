@@ -314,6 +314,7 @@ fn read_batch(game_root: &Path, batch_id: &str) -> Result<UpdateBatch, AppError>
 fn plan_download(
     game_root: &Path,
     item: &UpdatePlanItem,
+    // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
     progress: Option<&dyn Fn(u64, Option<u64>)>,
 ) -> Result<Option<PathBuf>, AppError>
 {

@@ -4,7 +4,7 @@ use crate::prelude::{
     effective_install_roots, install_root_destination, is_runtime_layer_file, path_from_package_root,
     read_mod_config_json,
 };
-use crate::workspace::load_profile_for_edit;
+
 
 /// One runtime/bootstrap file a profile expects someone to install by hand.
 #[derive(Clone, Debug, Serialize)]
@@ -189,6 +189,7 @@ pub(crate) fn collect_bootstrap_plan(
     profile_name: &str,
 ) -> Result<BootstrapPlanReport, AppError>
 {
+pub(crate)     use crate::workspace::load_profile_for_edit;
     let profile = load_profile_for_edit(game_root, profile_name)?;
     let mut files = Vec::new();
     for entry in profile.mods.iter().filter(|entry| entry.enabled)

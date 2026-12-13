@@ -257,6 +257,7 @@
 
             assert_eq!(
                 fs::read_to_string(game_root.join("modloader").join("shared").join("x.dat"))
+                    // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                     .unwrap_or_else(|_| panic!("x.dat is installed with b {label}")),
                 "from a"
             );

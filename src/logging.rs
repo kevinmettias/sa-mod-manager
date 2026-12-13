@@ -5,6 +5,7 @@ use crate::prelude::*;
 const INFO_LEVEL: u8 = 2;
 const DEBUG_LEVEL: u8 = 3;
 const TRACE_LEVEL: u8 = 4;
+// this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -208,15 +209,19 @@ fn write_log_message_arguments_to_slot(slot: &Mutex<Option<OpenLog>>, level: Lev
     }
 }
 
+// the macro expands to one typed call or expression, so the type checker still checks the arguments at the call site
 macro_rules! log_error {
     ($($arg:tt)*) => { $crate::logging::record_log_message_arguments($crate::logging::Level::Error, format_args!($($arg)*)) };
 }
+// the macro expands to one typed call or expression, so the type checker still checks the arguments at the call site
 macro_rules! log_warn {
     ($($arg:tt)*) => { $crate::logging::record_log_message_arguments($crate::logging::Level::Warn, format_args!($($arg)*)) };
 }
+// the macro expands to one typed call or expression, so the type checker still checks the arguments at the call site
 macro_rules! log_info {
     ($($arg:tt)*) => { $crate::logging::record_log_message_arguments($crate::logging::Level::Info, format_args!($($arg)*)) };
 }
+// the macro expands to one typed call or expression, so the type checker still checks the arguments at the call site
 macro_rules! log_debug {
     ($($arg:tt)*) => { $crate::logging::record_log_message_arguments($crate::logging::Level::Debug, format_args!($($arg)*)) };
 }

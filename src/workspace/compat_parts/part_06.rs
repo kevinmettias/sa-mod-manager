@@ -443,6 +443,7 @@ fn has_distinct_assignment(
     tokens: &[String],
     ids: &[&String],
     assigned: &mut Vec<usize>,
+    // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
     accept: &dyn Fn(&[usize]) -> bool,
 ) -> bool
 {

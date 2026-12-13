@@ -5,7 +5,7 @@ const SHORT_HASH_CHARS: usize = 8;
 use super::content_identity::{TreeFile, tree_digest};
 use super::snapshot_age::{tree_bytes, is_tree_stale};
 use std::time::Duration;
-use super::import::PendingSourceSwap;
+
 
 /// One captured version of a mod's library source plus the config/import
 /// metadata that belonged to it.
@@ -229,6 +229,7 @@ pub(crate) fn restore_mod_version(
     key: &str,
 ) -> Result<ModRollbackReport, AppError>
 {
+pub(crate)     use super::import::PendingSourceSwap;
     let index = read_index(game_root, mod_id)?;
     let entry = index
         .entries

@@ -27,6 +27,7 @@ pub(super) struct SanAndreasModUi
     pub(super) environment: Option<(String, CowStatus)>,
     /// Live file progress for an environment build or rebuild in the worker.
     pub(super) environment_progress:
+        // this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
         Option<std::sync::Arc<std::sync::Mutex<Option<CowBuildProgress>>>>,
     /// Nexus API key entered in the Health tab; cleared after a successful save.
     pub(super) nexus_key_input: String,
@@ -207,6 +208,7 @@ pub(super) struct UpdatePanelState
     pub(super) interval_minutes: u64,
     pub(super) stop_on_error: bool,
     /// Live download/import progress for an update apply running in the worker.
+    // this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
     pub(super) progress: Option<std::sync::Arc<std::sync::Mutex<Option<UpdateApplyProgress>>>>,
     /// The last check result per mod, for the Health tab's library-wide view.
     pub(super) status: Option<BTreeMap<String, UpdateCheckItem>>,

@@ -2,7 +2,7 @@
 const FIRST_LOAD_ORDER: i32 = 100;
 const SECOND_LOAD_ORDER: i32 = 200;
 const THIRD_LOAD_ORDER: i32 = 300;
-use super::compat_finding_line;
+
 use super::preflight_profile;
 use crate::prelude::{
     FixtureValue, ForceMode,
@@ -13,6 +13,7 @@ use crate::workspace::compat::{CompatFinding, CompatFix};
 #[test]
 fn a_compat_blocker_names_the_mods_and_the_fix_command()
 {
+    use super::compat_finding_line;
     let finding = CompatFinding {
         rule: "immersive-weapons-rosa-weapon-dat".to_string(),
         kind: "ignore_file".to_string(),

@@ -258,6 +258,7 @@ pub(crate) fn process_start_ticks(pid: u32) -> Option<u64>
 {
     use std::ffi::c_void;
 
+    // the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
     #[repr(C)]
     struct FileTime
     {
@@ -433,6 +434,7 @@ pub(crate) fn has_resource_overlap(left: &str, right: &str) -> bool
 pub(crate) fn overlapping_lock(
     lock_dir: &Path,
     resource: &Path,
+    // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
     session_state: &dyn Fn(&Path, &str) -> Option<String>,
 ) -> Option<(PathBuf, String)>
 {

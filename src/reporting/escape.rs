@@ -85,6 +85,7 @@ mod tests
         for text in ["copy the CLEO folder.\u{1a}", "nul\u{0}here", "bell\u{7}", "tab\tquote\"slash\\"]
         {
             let parsed: String = serde_json::from_str(&format!("\"{}\"", json_escape(text)))
+                // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                 .unwrap_or_else(|err| panic!("{text:?} escaped to invalid JSON: {err}"));
             assert_eq!(parsed, text);
         }

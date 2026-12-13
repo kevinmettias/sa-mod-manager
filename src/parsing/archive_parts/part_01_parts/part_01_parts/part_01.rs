@@ -5,6 +5,7 @@ use crate::prelude::*;
 const FIRST_SUFFIX: u32 = 2;
 const MAX_LINE_CHARS: usize = 200;
 use std::io::Read;
+// this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 

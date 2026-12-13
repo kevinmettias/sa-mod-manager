@@ -4,7 +4,7 @@ use crate::prelude::*;
 /// A lock file is small; 64 KiB is a generous read cap.
 const MAX_LOCK_BYTES: u64 = 64 * 1024;
 
-use super::rollback::rollback_journal;
+
 
 /// A record of the permanent install that currently holds the game folder.
 ///
@@ -255,6 +255,7 @@ pub(crate) fn interrupted_install(game_root: &Path) -> Result<Option<InstallLock
 /// recover. Refuses while the owning install is still running.
 pub(crate) fn recover_interrupted_install(game_root: &Path) -> Result<Option<String>, AppError>
 {
+pub(crate)     use super::rollback::rollback_journal;
     let Some(lock) = read_install_lock(game_root)? else {
         return Ok(None);
     };

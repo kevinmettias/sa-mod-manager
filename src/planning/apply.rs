@@ -3,7 +3,7 @@ use crate::prelude::*;
 
 use super::copy_journal::{apply_copy_tree_with_journal, sync_journal, write_journal_preamble};
 use super::install_lock::{acquire_install_lock, release_install_lock};
-use super::rollback::rollback_journal;
+
 use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
 
 /// Apply an install plan, recording any forced preflight overrides in the
@@ -187,6 +187,7 @@ fn recover_failed_install(
     install_error: AppError,
 ) -> Result<(), AppError>
 {
+    use super::rollback::rollback_journal;
     // Roll the partial changes back automatically so a failed install leaves a
     // clean game folder. If rollback itself fails, keep the lock so `recover`
     // can retry once the underlying problem is resolved.

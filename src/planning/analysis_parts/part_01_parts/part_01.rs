@@ -4,6 +4,7 @@ const MATCH_MIN_WORDS: usize = 2;
 const MATCH_MIN_MEMBERS: usize = 2;
 const MATCH_MIN_PATH_PARTS: usize = 2;
 const MATCH_MIN_EVIDENCE_CHARS: usize = 5;
+// the macro expands to one typed call or expression, so the type checker still checks the arguments at the call site
 macro_rules! readme_insight {
     ($kind:expr, $title:expr, $detail:expr, $meta:expr $(,)?) => {
         build_readme_insight(

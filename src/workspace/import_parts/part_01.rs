@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use super::content_identity::sha256_bytes;
+
 
 /// Whether an import includes every detected option group or honours the
 /// profile's stored choices.
@@ -427,6 +427,7 @@ fn import_plan_digest(
     plan: &InstallPlan,
 ) -> Result<String, AppError>
 {
+    use super::content_identity::sha256_bytes;
     let mut operations = plan
         .operations
         .iter()

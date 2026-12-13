@@ -33,6 +33,7 @@
                 .operations
                 .iter()
                 .position(|operation| operation.source_root.eq_ignore_ascii_case(source))
+                // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                 .unwrap_or_else(|| panic!("no operation for {source}"));
         };
         assert!(
@@ -52,6 +53,7 @@
                 .operations
                 .iter()
                 .position(|operation| operation.source_root.eq_ignore_ascii_case(source))
+                // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                 .unwrap_or_else(|| panic!("no operation for {source}"));
         };
         assert!(

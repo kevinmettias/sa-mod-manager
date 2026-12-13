@@ -4,7 +4,7 @@ use crate::prelude::{
     AppError, BTreeMap, ProfileJson, add_mod_to_profile_json, collect_files_recursive,
     normalize_path, read_profile_json, safe_name, state_directory, unix_now, write_text_atomic,
 };
-use crate::workspace::compose::relative_target_path;
+
 use super::profiles::{load_profile_for_edit, write_profile_json};
 use serde::Serialize;
 use std::fs;
@@ -44,6 +44,7 @@ pub(crate) struct DevLinkReport
 /// without re-importing and nothing is duplicated into the library.
 pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkReport, AppError>
 {
+pub(crate)     use crate::workspace::compose::relative_target_path;
     // Linking writes a mod config and a profile entry: never under a live run.
     // Held here, so every caller (the command line and the UI alike) waits.
     let _run_lock = crate::planning::acquire_run_lock(request.game_root)?;

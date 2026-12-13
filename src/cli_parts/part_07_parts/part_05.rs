@@ -216,7 +216,9 @@ fn parse_archives(values: &[String]) -> Result<BTreeMap<String, PathBuf>, AppErr
 /// download. JSON output stays clean.
 fn update_progress_printer(json: bool) -> impl Fn(UpdateApplyProgress)
 {
+    // the counter is only touched inside this closure and never re-entered, so a runtime cell is a local guarantee
     let last_decile = std::cell::Cell::new(u64::MAX);
+    // the string is only borrowed inside this closure and never re-entered, so a runtime cell is a local guarantee
     let last_stage = std::cell::RefCell::new(String::new());
     return move |progress: UpdateApplyProgress| {
         if json

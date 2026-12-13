@@ -117,6 +117,7 @@ Drag & drop contents of the Sounds folder into the archive
                 .manual_payloads
                 .iter()
                 .find(|payload| payload.path.ends_with(name))
+                // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                 .unwrap_or_else(|| panic!("{name} is a manual payload"));
             assert_eq!(payload.tool, "OpenIV");
             assert!(
@@ -185,6 +186,7 @@ Drag & drop contents of the Sounds folder into the archive
                 .manual_payloads
                 .iter()
                 .find(|payload| payload.path.ends_with(wad))
+                // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                 .unwrap_or_else(|| panic!("{wad} is a manual payload"));
             assert_eq!(payload.tool, "OpenIV");
             assert!(

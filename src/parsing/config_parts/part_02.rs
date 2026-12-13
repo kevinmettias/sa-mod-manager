@@ -87,6 +87,7 @@ mod tests
         .fixture("write fixture");
         let err = match read_mod_config_json(&path)
         {
+            // a panic here is the test's failure signal, and a failed assertion has no caller to recover
             Ok(_) => panic!("newer version must be refused"),
             Err(err) => err.to_string(),
         };

@@ -2,7 +2,7 @@ use super::cleo_deps::{analyze_script, load_opcode_db};
 use super::cleo_diagnostics::{
     parse_cleo_config, parse_cleo_log, parse_text_keys, plugin_blacklist,
 };
-use super::game_version::detect_game_version;
+
 use crate::prelude::*;
 
 pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
@@ -93,6 +93,7 @@ fn print_sa_infrastructure(game_root: &Path)
 /// cannot load. CLEO5 supports US 1.0, EU 1.0/1.01 and Steam.
 fn print_game_version(game_root: &Path)
 {
+    use super::game_version::detect_game_version;
     let exe = ["gta_sa.exe", "gta-sa.exe"]
         .into_iter()
         .map(|name| game_root.join(name))

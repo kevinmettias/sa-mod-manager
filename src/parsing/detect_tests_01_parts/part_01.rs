@@ -252,6 +252,7 @@ mod tests
     fn component_paths(path: &str) -> BTreeSet<Component>
     {
         return detect_install_candidate(path, SAMPLE_FILE_BYTES, None)
+            // a panic here is the test's failure signal, and a failed assertion has no caller to recover
             .unwrap_or_else(|| panic!("no candidate detected for {path}"))
             .component_paths;
     }

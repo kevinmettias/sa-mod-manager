@@ -1,6 +1,6 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
-use zip::write::SimpleFileOptions;
+
 
 /// Export an imported mod as a `.wrap` package: the library source plus a
 /// manifest describing the same install roots, so the manager (or another
@@ -58,6 +58,7 @@ pub(crate) fn export_wrap(
 
 fn write_wrap(source_root: &Path, config: &ModConfigJson, temp: &Path) -> Result<(), AppError>
 {
+    use zip::write::SimpleFileOptions;
     let file = fs::File::create(temp)?;
     let mut zip = zip::ZipWriter::new(file);
     let options = SimpleFileOptions::default();

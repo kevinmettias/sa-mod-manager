@@ -26,6 +26,7 @@ impl SanAndreasModUi
             "building environment"
         };
         self.summaries.environment_verify = None;
+        // this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
         let progress = std::sync::Arc::new(std::sync::Mutex::new(
             None::<CowBuildProgress>,
         ));
@@ -40,6 +41,7 @@ impl SanAndreasModUi
                 }
                 repaint.request_repaint();
             };
+            // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
             let callback_ref: &dyn Fn(CowBuildProgress) = &callback;
             let result = if built
             {

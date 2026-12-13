@@ -35,6 +35,7 @@ pub(crate) fn remove_fixture_tree(root: &Path)
 /// harness has finished every test, whether they passed or failed.
 pub(crate) fn remove_at_exit(path: &Path)
 {
+    // this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
     static PATHS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
     static REGISTER: std::sync::Once = std::sync::Once::new();
 

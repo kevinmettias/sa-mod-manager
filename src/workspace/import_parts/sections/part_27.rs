@@ -37,6 +37,7 @@
         let config = state.join("mods").join("pack").join("mod.json");
         let set_read_only = |read_only: bool| {
             let mut permissions = fs::metadata(&config).fixture("stat").permissions();
+            // the test toggles read-only to model a locked config, and clippy's lint targets production permission changes rather than fixture setup
             #[allow(clippy::permissions_set_readonly_false)]
             permissions.set_readonly(read_only);
             fs::set_permissions(&config, permissions).fixture("set permissions");

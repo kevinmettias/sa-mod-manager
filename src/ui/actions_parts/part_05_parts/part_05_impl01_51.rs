@@ -14,6 +14,7 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let plan_id = plan.plan_id.clone();
+        // this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
         let progress = std::sync::Arc::new(std::sync::Mutex::new(
             None::<UpdateApplyProgress>,
         ));

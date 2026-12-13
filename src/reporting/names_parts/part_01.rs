@@ -1,6 +1,6 @@
 /// Adjacent-token checks compare pairs.
 const PAIR_WINDOW: usize = 2;
-use std::collections::BTreeSet;
+
 
 const SECONDS_PER_MINUTE: u64 = 60;
 const SECONDS_PER_HOUR: u64 = 3600;
@@ -375,6 +375,7 @@ fn has_superseded_version_prefix(tokens: &[&str]) -> bool
 /// reads as a hierarchy instead of an undifferentiated list.
 pub(crate) fn option_tree_lines(options: &[String]) -> Vec<String>
 {
+pub(crate)     use std::collections::BTreeSet;
     let known: BTreeSet<&str> = options.iter().map(String::as_str).collect();
     // Parents before children: a flat list can carry readme-derived options in
     // detection order, which would otherwise indent a child above its parent.

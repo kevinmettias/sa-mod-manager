@@ -127,6 +127,7 @@
                 .manual_payloads
                 .iter()
                 .find(|payload| payload.path.ends_with(suffix))
+                // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                 .unwrap_or_else(|| panic!("payload {suffix} is listed"))
                 .readme_evidence
                 .clone()

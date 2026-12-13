@@ -5,7 +5,7 @@ use crate::prelude::{
     BTreeSet, InstallPlan, ManualPayload, PackageReport, normalize_path,
     recovered_manual_payloads,
 };
-use super::mod_config::manual_payloads_not_planned;
+
 
 /// The manual steps this plan leaves for a person: everything the plan does
 /// not cover, minus steps that belong to an option the plan did not select.
@@ -16,6 +16,7 @@ pub(crate) fn final_manual_payloads(
     plan: &InstallPlan,
 ) -> Vec<ManualPayload>
 {
+pub(crate)     use super::mod_config::manual_payloads_not_planned;
     let mut payloads: Vec<ManualPayload> = manual_payloads_not_planned(report, plan)
         .into_iter()
         .filter(|payload| !is_payload_in_unselected_option(report, plan, payload))

@@ -19,6 +19,7 @@ pub(crate) fn is_quiet() -> bool
 
 /// Print a progress line unless quiet mode is on.
 #[macro_export]
+// the macro expands to one typed call or expression, so the type checker still checks the arguments at the call site
 macro_rules! progressln {
     ($($arg:tt)*) => {
         if !$crate::reporting::is_quiet()

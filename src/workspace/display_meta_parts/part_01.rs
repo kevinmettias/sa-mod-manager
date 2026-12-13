@@ -21,7 +21,7 @@ const MAX_DESCRIPTION_CHARS: usize = 400;
 const SUSPICIOUS_CHAR_MULTIPLIER: usize = 4;
 const LATIN1_EXTENDED_FIRST: u32 = 0xC0;
 const LATIN1_EXTENDED_LAST: u32 = 0xFF;
-use super::readme_scan;
+
 
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
@@ -242,6 +242,7 @@ pub(crate) fn local_record(
     existing: Option<&ModDisplayRecord>,
 ) -> ModDisplayRecord
 {
+pub(crate)     use super::readme_scan;
     let hosted = existing.is_some_and(|record| {
         matches!(record.source_kind.as_str(), "nexus" | "github")
     });

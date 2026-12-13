@@ -3,7 +3,7 @@
 
 
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
-use std::ffi::OsStr;
+
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -260,6 +260,7 @@ fn parent_directory(path: &Path) -> &Path
 
 fn staging_sibling(path: &Path) -> PathBuf
 {
+    use std::ffi::OsStr;
     let name = path.file_name().and_then(OsStr::to_str).unwrap_or("state");
     // atomic-ordering: allow: the counter only makes the staging suffix unique; it publishes no payload
     let unique = STAGING_COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -440,6 +441,7 @@ mod tests
         fs::remove_file(&destination).expect("remove the copy");
 
         let mut permissions = fs::metadata(&source).expect("the fixture source file was written above and is readable").permissions();
+        // the test must clear the read-only bit it set, and clippy's lint targets production permission changes rather than fixture setup
         #[allow(clippy::permissions_set_readonly_false)]
         permissions.set_readonly(false);
         fs::set_permissions(&source, permissions).expect("clear fixture read-only");

@@ -8,7 +8,7 @@ const CONFIDENCE_NAME_MATCH: f32 = 0.6;
 const BASE_LOAD_ORDER: i32 = 100;
 /// A clashing profile name is first suffixed with this number.
 const FIRST_SUFFIX: usize = 2;
-use crate::game::AdoptStyle;
+
 
 /// One installed `modloader/<folder>` the manager can describe without copying.
 #[derive(Clone, Debug, Serialize)]
@@ -49,6 +49,7 @@ pub(crate) struct AdoptReport
 
 pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppError>
 {
+pub(crate)     use crate::game::AdoptStyle;
     if !game_root.is_dir()
     {
         return Err(AppError::Usage(format!(

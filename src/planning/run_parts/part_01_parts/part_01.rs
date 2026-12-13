@@ -14,7 +14,7 @@ use super::copy_journal::{
     CopyPolicy, WinnerFiles, WinnerProvides, apply_copy_tree_with_journal_and_policy,
     apply_generated_bytes_with_journal, sync_journal, write_journal_preamble,
 };
-use super::rollback::rollback_journal;
+
 use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
 
 /// How `prepare-run` should behave. Materializing without launching is the
@@ -77,6 +77,7 @@ pub(crate) fn prepare_run(
     options: PrepareRunOptions,
 ) -> Result<PrepareRunReport, AppError>
 {
+pub(crate)     use super::rollback::rollback_journal;
     let preflight = preflight_profile(game_root, profile_name, ForceMode::from_force(options.force))?;
     if preflight.is_blocked()
     {
@@ -360,9 +361,11 @@ pub(crate) fn materialize_profile_for_run_preflighted_with_force(
 thread_local! {
     /// Test-only: fail the step that follows the mod copies, standing in for
     /// an I/O error there (a full disk while journaling, a lost handle).
+    // this is a test-only hook read once per step, and a Cell is the lightest state a static can hold
     static FAIL_AFTER_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Test-only: die after the mod copies, as a killed process or a machine
     /// going down does: nothing after this point runs, a rollback included.
+    // this is a test-only hook read once per step, and a Cell is the lightest state a static can hold
     static CRASH_AFTER_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -370,11 +373,13 @@ thread_local! {
 fn after_copy_failpoint() -> Result<(), AppError>
 {
     #[cfg(test)]
+    // this is a test-only hook read once per step, and a Cell is the lightest state a static can hold
     if FAIL_AFTER_COPY.with(std::cell::Cell::get)
     {
         return Err(AppError::Tool("injected failure after the mod copies".to_string()));
     }
     #[cfg(test)]
+    // this is a test-only hook read once per step, and a Cell is the lightest state a static can hold
     if CRASH_AFTER_COPY.with(std::cell::Cell::get)
     {
         // rust-panic: allow: a test-only stand-in for the process dying here

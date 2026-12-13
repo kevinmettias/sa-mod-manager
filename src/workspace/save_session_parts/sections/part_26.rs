@@ -9,6 +9,7 @@
         fs::write(&path, "").fixture("empty lock");
         let error = match SaveSessionLock::acquire(&root, "new")
         {
+            // a panic here is the test's failure signal, and a failed assertion has no caller to recover
             Ok(_) => panic!("a fresh empty record has no owner and must fail closed"),
             Err(error) => error,
         };

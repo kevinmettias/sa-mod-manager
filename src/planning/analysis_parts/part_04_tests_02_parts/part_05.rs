@@ -42,6 +42,7 @@
             .operations
             .iter()
             .find(|operation| operation.source_root.eq_ignore_ascii_case("models"))
+            // a panic here is the test's failure signal, and a failed assertion has no caller to recover
             .unwrap_or_else(|| panic!("models is its own root: {:#?}", describe_plan(&plan)));
         assert!(
             models.target_root.ends_with(Path::new("modloader").join("carpack").join("models"))
@@ -80,6 +81,7 @@
                 .operations
                 .iter()
                 .find(|operation| normalize_path(&operation.source_root).ends_with("modloader/MyMod"))
+                // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                 .unwrap_or_else(|| panic!("the named mod folder is its own root: {:#?}", describe_plan(&plan)));
             assert!(
                 loader.target_root.ends_with(Path::new("modloader").join("100_pack")),

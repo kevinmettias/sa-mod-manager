@@ -16,6 +16,7 @@ mod winproc
     #[derive(Clone, Copy, Default)]
     struct Dword(u32);
 
+    // the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
     #[repr(C)]
     #[derive(Clone, Copy, Default)]
     struct Filetime
@@ -63,6 +64,7 @@ mod winproc
     type QueryImageNameFn = unsafe extern "system" fn(Handle, Dword, *mut u16, *mut Dword) -> Bool;
 
     /// kernel32 `PROCESSENTRY32W`.
+    // the layout mirrors the Win32 structure the system call reads, so field order and padding must match that ABI
     #[repr(C)]
     struct ProgramEntry
     {

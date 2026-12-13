@@ -5,7 +5,7 @@ use crate::prelude::{
     write_text_atomic,
 };
 use super::load_order::{match_mods, matchable_mods, normalize_match_text};
-use super::separators::replace_separators;
+
 
 /// One entry from a mature tool's ordered list.
 pub(crate) struct ImportListEntry
@@ -135,6 +135,7 @@ pub(crate) fn import_profile_order(
     options: ImportOrderOptions,
 ) -> Result<ImportedOrder, AppError>
 {
+pub(crate)     use super::separators::replace_separators;
     let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read import list {}", path.display()))?;
     let entries = parse_import_entries(&text, options.format);

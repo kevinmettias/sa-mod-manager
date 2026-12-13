@@ -5,8 +5,8 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::model::AppError;
-use crate::prelude::log_info;
-use crate::reporting::write_text_atomic;
+
+
 use super::load_order::{plan_load_order, ConstraintReport};
 
 #[derive(Clone, Debug, Serialize)]
@@ -30,6 +30,8 @@ pub(crate) fn export_loot_userlist(
     path: &Path,
 ) -> Result<LootExportReport, AppError>
 {
+pub(crate)     use crate::prelude::log_info;
+pub(crate)     use crate::reporting::write_text_atomic;
     let report = plan_load_order(game_root, profile_name)?;
     let document = render_loot_userlist(&report.constraints);
     let rules: usize = report

@@ -9,7 +9,7 @@ use crate::prelude::{
     AppError, AddProfilePatch, add_profile_patch, normalize_path, read_profile_json, state_directory,
 };
 use crate::workspace::compose::{profile_content_index, profile_mods};
-use crate::workspace::profile_patch::profile_patch_operations;
+
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -362,6 +362,7 @@ fn deployed_text(
     base_source: &Path,
 ) -> Result<String, AppError>
 {
+    use crate::workspace::profile_patch::profile_patch_operations;
     let shipped = read_preset_document(base_source)?.text;
     let profile_json = read_profile_json(
         &state_directory(game_root)

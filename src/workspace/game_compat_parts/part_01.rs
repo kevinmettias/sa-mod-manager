@@ -5,7 +5,7 @@ const VERSION_FRAGMENT_CHARS: usize = 2;
 const MAX_STATEMENT_CHARS: usize = 140;
 const MIN_SUPPORT_STATEMENTS: usize = 4;
 const CONFIDENCE_UNKNOWN: f32 = 0.5;
-use crate::parsing::version_satisfies;
+
 
 /// The canonical installed-version record, persisted so a game update can be
 /// detected between sessions and every mod re-evaluated.
@@ -382,6 +382,7 @@ enum RangeMatch
 
 fn range_matches(range: &GameVersionRange, info: &GameVersionInfo) -> RangeMatch
 {
+    use crate::parsing::version_satisfies;
     let mut result = RangeMatch::Match;
     if let Some(adapter) = &range.adapter
         && !adapter.trim().is_empty()

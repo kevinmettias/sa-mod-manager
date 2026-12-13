@@ -418,6 +418,7 @@ create the install folder, settings, and save folders.
             .iter()
             .find(|operation| operation.source_root.ends_with("dinput8.dll"))
             .unwrap_or_else(|| {
+                // a panic here is the test's failure signal, and a failed assertion has no caller to recover
                 panic!(
                     "the ASI loader stays visible after the coarse root is refined: {:?}",
                     plan.operations

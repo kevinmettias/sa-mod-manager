@@ -65,6 +65,7 @@
             .operations
             .iter()
             .find(|operation| operation.source_root.eq_ignore_ascii_case("data"))
+            // a panic here is the test's failure signal, and a failed assertion has no caller to recover
             .unwrap_or_else(|| panic!("data is its own root: {:#?}", describe_plan(&plan)));
         assert!(
             data.target_root.ends_with("data"),
@@ -197,11 +198,13 @@
             .operations
             .iter()
             .find(|operation| operation.source_root.eq_ignore_ascii_case("MyScript/MyScript"))
+            // a panic here is the test's failure signal, and a failed assertion has no caller to recover
             .unwrap_or_else(|| panic!("the child folder is a root: {:#?} {:?}", describe_plan(&plan), report.option_groups));
         let script = plan
             .operations
             .iter()
             .find(|operation| operation.source_root.eq_ignore_ascii_case("MyScript/MyScript.cs"))
+            // a panic here is the test's failure signal, and a failed assertion has no caller to recover
             .unwrap_or_else(|| panic!("the script is a root: {:#?}", describe_plan(&plan)));
         assert_eq!(child.target_root, script.target_root.join("MyScript"));
         remove_directory_if_exists(&root).fixture("remove fixture");
