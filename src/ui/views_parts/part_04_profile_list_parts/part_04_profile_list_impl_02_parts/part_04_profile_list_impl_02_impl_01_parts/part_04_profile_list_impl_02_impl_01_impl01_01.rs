@@ -174,257 +174,6 @@ impl SanAndreasModUi
                         .next()
                         .map(|character| character.to_uppercase().to_string())
                         .unwrap_or_else(|| "?".to_string());
-                    let row = ui
-                        .horizontal(|ui| {
-                            // Drag handle — the drag source carries this row index.
-                            table_cell(ui, GRIP_W, |ui| {
-                                if reorderable
-                                {
-                                    ui.dnd_drag_source(
-                                        egui::Id::new(("mod_grip", &entry.id)),
-                                        idx,
-                                        |ui| {
-                                            ui.label("⣿").on_hover_text("Drag to reorder");
-                                        },
-                                    );
-                                }
-                                else
-                                {
-                                    ui.weak("⣿");
-                                }
-                            });
-                            table_cell(ui, ON_W, |ui| {
-                                let mut enabled = entry.enabled;
-                                if ui
-                                    .checkbox(&mut enabled, "")
-                                    .on_hover_text(
-                                        "Enable or disable this mod in the current profile",
-                                    )
-                                    .changed()
-                                {
-                                    activation = Some((entry.id.clone(), enabled));
-                                }
-                            });
-                            table_cell(ui, PRIO_W, |ui| {
-                                if reorderable
-                                {
-                                    // 1-based priority; typing a new number moves it.
-                                    let mut position = idx + 1;
-                                    if ui
-                                        .add(
-                                            egui::DragValue::new(&mut position)
-                                                .range(1..=count.max(1))
-                                                .speed(MOD_ROW_DRAG_SPEED),
-                                        )
-                                        .on_hover_text(
-                                            "Priority — type a number to move this mod there",
-                                        )
-                                        .changed()
-                                    {
-                                        let target = position.clamp(1, count) - 1;
-                                        if target != idx
-                                        {
-                                            move_to = Some(target);
-                                        }
-                                    }
-                                }
-                                else
-                                {
-                                    // Read-only true load-order rank while filtered.
-                                    ui.monospace(format!("{:>3}", idx + 1)).on_hover_text(
-                                        "Load-order position — clear filters to change",
-                                    );
-                                }
-                            });
-                            table_cell(ui, MOVE_W, |ui| {
-                                if reorderable
-                                {
-                                    if ui
-                                        .add_enabled(idx > 0, egui::Button::new("▲").small())
-                                        .on_hover_text("Move up (loads earlier)")
-                                        .clicked()
-                                    {
-                                        move_to = Some(idx - 1);
-                                    }
-                                    if ui
-                                        .add_enabled(
-                                            idx + 1 < count,
-                                            egui::Button::new("▼").small(),
-                                        )
-                                        .on_hover_text("Move down (loads later, overwrites)")
-                                        .clicked()
-                                    {
-                                        move_to = Some(idx + 1);
-                                    }
-                                }
-                            });
-                            table_cell(ui, MOD_THUMBNAIL_W, |ui| {
-                                if let Some(texture) = thumbnail_texture
-                                {
-                                    let size = egui::vec2(MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE);
-                                    let sized = egui::load::SizedTexture::new(texture, size);
-                                    ui.add(egui::Image::new(sized))
-                                    .on_hover_text(
-                                        thumbnail_path
-                                            .as_deref()
-                                            .map(|path| path.display().to_string())
-                                            .unwrap_or_default(),
-                                    );
-                                }
-                                else
-                                {
-                                    ui.add_sized(
-                                        [MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE],
-                                        egui::Label::new(
-                                            egui::RichText::new(&thumbnail_initial).strong(),
-                                        ),
-                                    );
-                                }
-                            });
-                            // The mod name is itself a drag source (when ordering
-                            // is allowed), so the row body — not just the ⣿ handle
-                            // — can be grabbed to reorder. Truncated to the column
-                            // and greyed when disabled.
-                            table_cell(ui, name_w, |ui| {
-                                let marks =
-                                    mod_marks.get(&entry.id).copied().unwrap_or((None, false));
-                                let summary = display.summary.clone();
-                                // Double-click opens the Mod Info dialog. When the
-                                // list is reorderable the name is also a drag
-                                // source (click_and_drag), so dragging it still
-                                // reorders — we feed the drag payload manually.
-                                let sense = if reorderable {
-                                    egui::Sense::click_and_drag()
-                                } else {
-                                    egui::Sense::click()
-                                };
-                                let mut name_response = None;
-                                ui.vertical(|ui| {
-                                    ui.horizontal(|ui| {
-                                        if let Some(color) = marks.0
-                                        {
-                                            ui.colored_label(color, "●")
-                                                .on_hover_text("Color label");
-                                        }
-                                        let text = if entry.enabled {
-                                            egui::RichText::new(&display.title).strong()
-                                        } else {
-                                            egui::RichText::new(&display.title).weak()
-                                        };
-                                        name_response = Some(
-                                            ui.add(egui::Label::new(text).truncate().sense(sense)),
-                                        );
-                                        if marks.1
-                                        {
-                                            ui.small("📝")
-                                                .on_hover_text("Has a note (see Details)");
-                                        }
-                                    });
-                                    if let Some(summary) = summary.as_deref()
-                                    {
-                                        ui.add(
-                                            egui::Label::new(
-                                                egui::RichText::new(summary).small().weak(),
-                                            )
-                                            .truncate(),
-                                        );
-                                    }
-                                });
-                                if let Some(name) = name_response
-                                {
-                                    if reorderable && name.dragged()
-                                    {
-                                        egui::DragAndDrop::set_payload(ui.ctx(), idx);
-                                    }
-                                    if name.double_clicked()
-                                    {
-                                        details = Some(entry.id.clone());
-                                    }
-                                    let mut hover = format!("{}\nid: {}", display.title, entry.id);
-                                    hover.push_str(&format!(
-                                        "\njson: {}",
-                                        entry.config.display()
-                                    ));
-                                    if let Some(author) = display.author.as_deref()
-                                    {
-                                        hover.push_str(&format!("\nauthor: {author}"));
-                                    }
-                                    if let Some(version) = display.version.as_deref()
-                                    {
-                                        hover.push_str(&format!("\nversion: {version}"));
-                                    }
-                                    if let Some(summary) = display.summary.as_deref()
-                                    {
-                                        hover.push_str(&format!("\n\n{summary}"));
-                                    }
-                                    name.on_hover_text(hover);
-                                }
-                            });
-                            // Subsystem badges (always on): which loader systems
-                            // this mod installs into.
-                            table_cell(ui, SUBSYS_W, |ui| {
-                                if let Some((modloader, cleo, asi)) =
-                                    subsystems.get(&entry.id).copied()
-                                {
-                                    if modloader
-                                    {
-                                        let modloader_color = egui::Color32::from_rgb(
-                                            MODLOADER_BADGE_RED,
-                                            MODLOADER_BADGE_GREEN,
-                                            MODLOADER_BADGE_BLUE,
-                                        );
-                                        ui.colored_label(modloader_color, "M")
-                                            .on_hover_text("ModLoader mod");
-                                    }
-                                    if cleo
-                                    {
-                                        let cleo_color = egui::Color32::from_rgb(
-                                            RUNNING_STATUS_RED,
-                                            RUNNING_STATUS_GREEN,
-                                            RUNNING_STATUS_BLUE,
-                                        );
-                                        ui.colored_label(cleo_color, "C")
-                                            .on_hover_text("CLEO script");
-                                    }
-                                    if asi
-                                    {
-                                        let asi_color = egui::Color32::from_rgb(
-                                            ASI_BADGE_RED,
-                                            ASI_BADGE_GREEN,
-                                            ASI_BADGE_BLUE,
-                                        );
-                                        ui.colored_label(asi_color, "A")
-                                            .on_hover_text("ASI plugin");
-                                    }
-                                }
-                            });
-                            render_mod_flags_cell(
-                                ui,
-                                ModFlagMaps {
-                                    entry_id: &entry.id,
-                                    overwrite: overwrite_map,
-                                    flags: flags_map.as_ref(),
-                                    compatibility: game_compat_map,
-                                    updates: updates_map,
-                                    overwrite_color,
-                                    overwritten_color,
-                                },
-                            );
-                            let actions = render_mod_row_actions(ui, &entry.id);
-                            if let Some(id) = actions.remove
-                            {
-                                pending_removal = Some(id);
-                            }
-                            if let Some(id) = actions.details
-                            {
-                                details = Some(id);
-                            }
-                            if let Some(target) = actions.focus
-                            {
-                                focus = Some(target);
-                            }
-                        })
-                        .response;
                     if let Some(target) = move_to
                     {
                         reorder = Some(move_in_list(&order_ids, idx, target));
@@ -433,6 +182,257 @@ impl SanAndreasModUi
                     // only when ordering is allowed (no filter active).
                     if reorderable
                     {
+                        let row = ui
+                            .horizontal(|ui| {
+                                // Drag handle — the drag source carries this row index.
+                                table_cell(ui, GRIP_W, |ui| {
+                                    if reorderable
+                                    {
+                                        ui.dnd_drag_source(
+                                            egui::Id::new(("mod_grip", &entry.id)),
+                                            idx,
+                                            |ui| {
+                                                ui.label("⣿").on_hover_text("Drag to reorder");
+                                            },
+                                        );
+                                    }
+                                    else
+                                    {
+                                        ui.weak("⣿");
+                                    }
+                                });
+                                table_cell(ui, ON_W, |ui| {
+                                    let mut enabled = entry.enabled;
+                                    if ui
+                                        .checkbox(&mut enabled, "")
+                                        .on_hover_text(
+                                            "Enable or disable this mod in the current profile",
+                                        )
+                                        .changed()
+                                    {
+                                        activation = Some((entry.id.clone(), enabled));
+                                    }
+                                });
+                                table_cell(ui, PRIO_W, |ui| {
+                                    if reorderable
+                                    {
+                                        // 1-based priority; typing a new number moves it.
+                                        let mut position = idx + 1;
+                                        if ui
+                                            .add(
+                                                egui::DragValue::new(&mut position)
+                                                    .range(1..=count.max(1))
+                                                    .speed(MOD_ROW_DRAG_SPEED),
+                                            )
+                                            .on_hover_text(
+                                                "Priority — type a number to move this mod there",
+                                            )
+                                            .changed()
+                                        {
+                                            let target = position.clamp(1, count) - 1;
+                                            if target != idx
+                                            {
+                                                move_to = Some(target);
+                                            }
+                                        }
+                                    }
+                                    else
+                                    {
+                                        // Read-only true load-order rank while filtered.
+                                        ui.monospace(format!("{:>3}", idx + 1)).on_hover_text(
+                                            "Load-order position — clear filters to change",
+                                        );
+                                    }
+                                });
+                                table_cell(ui, MOVE_W, |ui| {
+                                    if reorderable
+                                    {
+                                        if ui
+                                            .add_enabled(idx > 0, egui::Button::new("▲").small())
+                                            .on_hover_text("Move up (loads earlier)")
+                                            .clicked()
+                                        {
+                                            move_to = Some(idx - 1);
+                                        }
+                                        if ui
+                                            .add_enabled(
+                                                idx + 1 < count,
+                                                egui::Button::new("▼").small(),
+                                            )
+                                            .on_hover_text("Move down (loads later, overwrites)")
+                                            .clicked()
+                                        {
+                                            move_to = Some(idx + 1);
+                                        }
+                                    }
+                                });
+                                table_cell(ui, MOD_THUMBNAIL_W, |ui| {
+                                    if let Some(texture) = thumbnail_texture
+                                    {
+                                        let size = egui::vec2(MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE);
+                                        let sized = egui::load::SizedTexture::new(texture, size);
+                                        ui.add(egui::Image::new(sized))
+                                        .on_hover_text(
+                                            thumbnail_path
+                                                .as_deref()
+                                                .map(|path| path.display().to_string())
+                                                .unwrap_or_default(),
+                                        );
+                                    }
+                                    else
+                                    {
+                                        ui.add_sized(
+                                            [MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE],
+                                            egui::Label::new(
+                                                egui::RichText::new(&thumbnail_initial).strong(),
+                                            ),
+                                        );
+                                    }
+                                });
+                                // The mod name is itself a drag source (when ordering
+                                // is allowed), so the row body — not just the ⣿ handle
+                                // — can be grabbed to reorder. Truncated to the column
+                                // and greyed when disabled.
+                                table_cell(ui, name_w, |ui| {
+                                    let marks =
+                                        mod_marks.get(&entry.id).copied().unwrap_or((None, false));
+                                    let summary = display.summary.clone();
+                                    // Double-click opens the Mod Info dialog. When the
+                                    // list is reorderable the name is also a drag
+                                    // source (click_and_drag), so dragging it still
+                                    // reorders — we feed the drag payload manually.
+                                    let sense = if reorderable {
+                                        egui::Sense::click_and_drag()
+                                    } else {
+                                        egui::Sense::click()
+                                    };
+                                    let mut name_response = None;
+                                    ui.vertical(|ui| {
+                                        ui.horizontal(|ui| {
+                                            if let Some(color) = marks.0
+                                            {
+                                                ui.colored_label(color, "●")
+                                                    .on_hover_text("Color label");
+                                            }
+                                            let text = if entry.enabled {
+                                                egui::RichText::new(&display.title).strong()
+                                            } else {
+                                                egui::RichText::new(&display.title).weak()
+                                            };
+                                            name_response = Some(
+                                                ui.add(egui::Label::new(text).truncate().sense(sense)),
+                                            );
+                                            if marks.1
+                                            {
+                                                ui.small("📝")
+                                                    .on_hover_text("Has a note (see Details)");
+                                            }
+                                        });
+                                        if let Some(summary) = summary.as_deref()
+                                        {
+                                            ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(summary).small().weak(),
+                                                )
+                                                .truncate(),
+                                            );
+                                        }
+                                    });
+                                    if let Some(name) = name_response
+                                    {
+                                        if reorderable && name.dragged()
+                                        {
+                                            egui::DragAndDrop::set_payload(ui.ctx(), idx);
+                                        }
+                                        if name.double_clicked()
+                                        {
+                                            details = Some(entry.id.clone());
+                                        }
+                                        let mut hover = format!("{}\nid: {}", display.title, entry.id);
+                                        hover.push_str(&format!(
+                                            "\njson: {}",
+                                            entry.config.display()
+                                        ));
+                                        if let Some(author) = display.author.as_deref()
+                                        {
+                                            hover.push_str(&format!("\nauthor: {author}"));
+                                        }
+                                        if let Some(version) = display.version.as_deref()
+                                        {
+                                            hover.push_str(&format!("\nversion: {version}"));
+                                        }
+                                        if let Some(summary) = display.summary.as_deref()
+                                        {
+                                            hover.push_str(&format!("\n\n{summary}"));
+                                        }
+                                        name.on_hover_text(hover);
+                                    }
+                                });
+                                // Subsystem badges (always on): which loader systems
+                                // this mod installs into.
+                                table_cell(ui, SUBSYS_W, |ui| {
+                                    if let Some((modloader, cleo, asi)) =
+                                        subsystems.get(&entry.id).copied()
+                                    {
+                                        if modloader
+                                        {
+                                            let modloader_color = egui::Color32::from_rgb(
+                                                MODLOADER_BADGE_RED,
+                                                MODLOADER_BADGE_GREEN,
+                                                MODLOADER_BADGE_BLUE,
+                                            );
+                                            ui.colored_label(modloader_color, "M")
+                                                .on_hover_text("ModLoader mod");
+                                        }
+                                        if cleo
+                                        {
+                                            let cleo_color = egui::Color32::from_rgb(
+                                                RUNNING_STATUS_RED,
+                                                RUNNING_STATUS_GREEN,
+                                                RUNNING_STATUS_BLUE,
+                                            );
+                                            ui.colored_label(cleo_color, "C")
+                                                .on_hover_text("CLEO script");
+                                        }
+                                        if asi
+                                        {
+                                            let asi_color = egui::Color32::from_rgb(
+                                                ASI_BADGE_RED,
+                                                ASI_BADGE_GREEN,
+                                                ASI_BADGE_BLUE,
+                                            );
+                                            ui.colored_label(asi_color, "A")
+                                                .on_hover_text("ASI plugin");
+                                        }
+                                    }
+                                });
+                                render_mod_flags_cell(
+                                    ui,
+                                    ModFlagMaps {
+                                        entry_id: &entry.id,
+                                        overwrite: overwrite_map,
+                                        flags: flags_map.as_ref(),
+                                        compatibility: game_compat_map,
+                                        updates: updates_map,
+                                        overwrite_color,
+                                        overwritten_color,
+                                    },
+                                );
+                                let actions = render_mod_row_actions(ui, &entry.id);
+                                if let Some(id) = actions.remove
+                                {
+                                    pending_removal = Some(id);
+                                }
+                                if let Some(id) = actions.details
+                                {
+                                    details = Some(id);
+                                }
+                                if let Some(target) = actions.focus
+                                {
+                                    focus = Some(target);
+                                }
+                            })
+                            .response;
                         let row_zone = ui.interact(
                             row.rect,
                             egui::Id::new(("mod_row", &entry.id)),

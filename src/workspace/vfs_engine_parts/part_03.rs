@@ -192,16 +192,6 @@ pub(crate) fn launch_profile_via_vfs(
             super::vfs_provider::VFS_MOUNT_CREATE_TARGET,
         )?;
 
-        let launch = |handle: *mut std::ffi::c_void| -> Result<(u32, u32), AppError> {
-            let pid = api.launch_from_arguments(
-                handle,
-                &executable,
-                arguments.as_deref(),
-                game_root,
-            )?;
-            let exit_code = wait_for_process(pid, u32::MAX)?;
-            return Ok((pid, exit_code));
-        };
 
         let mut managed_save_revision = None;
         let mut live_restored = None;
@@ -280,6 +270,16 @@ pub(crate) fn launch_profile_via_vfs(
         }
         else
         {
+            let launch = |handle: *mut std::ffi::c_void| -> Result<(u32, u32), AppError> {
+                let pid = api.launch_from_arguments(
+                    handle,
+                    &executable,
+                    arguments.as_deref(),
+                    game_root,
+                )?;
+                let exit_code = wait_for_process(pid, u32::MAX)?;
+                return Ok((pid, exit_code));
+            };
             launch(handle)?
         };
 

@@ -312,9 +312,9 @@ mod tests
     {
         let reported = registry_steam_roots();
         assert!(reported.iter().all(|root| root.is_absolute()), "{reported:?}");
-        let clients = steam_client_roots();
         if let Some(first) = reported.first()
         {
+            let clients = steam_client_roots();
             assert!(clients.first().is_some_and(|client| is_same_path(client, first)), "{clients:?}");
         }
         println!("reported Steam clients: {reported:?}");

@@ -198,15 +198,15 @@ fn load_abi_version(path: &Path) -> AbiVersion
     // Resolve the provider's own dependencies (usvfs_x64.dll) from the
     // provider directory rather than the application/current directory.
 
-    let wide: Vec<u16> = path
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
-    let export = b"samm_vfs_abi_version\0";
     // SAFETY: every pointer passed to the loader and the exports comes from this function's own wide vector or from the provider's export table; the module stays loaded until FreeLibrary at the end, and each export's signature is pinned by include/samm_vfs_usvfs.h.
     return unsafe
     {
+        let wide: Vec<u16> = path
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let export = b"samm_vfs_abi_version\0";
         let capabilities_export = b"samm_vfs_capabilities\0";
         let module = LoadLibraryExW(
             wide.as_ptr(),
