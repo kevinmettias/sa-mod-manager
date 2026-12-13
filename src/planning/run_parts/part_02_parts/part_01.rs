@@ -108,17 +108,10 @@ fn write_modloader_priorities_for_run(
     let managed = modloader_managed_profile_name(context.profile_name);
     // Inherit the user's own active profile so their hand-set priorities and
     // ignore lists still apply; our section only layers the managed mods on top.
-    // A managed profile must never parent itself (that happens when a previous
-    // `--activate` left `Profile = SAMM_<same>`).
+    // A managed profile never parents itself or another managed profile (a
+    // previous `--activate` can leave `Profile = SAMM_<any>` active).
     let active = modloader_active_profile(existing_ref);
-    let parent = if active.eq_ignore_ascii_case(&managed)
-    {
-        "Default".to_string()
-    }
-    else
-    {
-        active.clone()
-    };
+    let parent = super::content::modloader_managed_parent(&active);
     let rendered = render_modloader_managed_profile(ModLoaderManagedProfileRender {
         existing: existing.as_deref(),
         profile: &managed,

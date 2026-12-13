@@ -311,6 +311,22 @@ pub(crate) fn modloader_managed_profile_name(profile_name: &str) -> String
     return format!("SAMM_{}", safe_name(profile_name).replace('.', "~"));
 }
 
+/// The profile a managed ModLoader profile inherits from: the user's own
+/// active profile, so their hand-set priorities and ignore lists still apply,
+/// but never a managed one. ModLoader adds a parent's IgnoreMods to its
+/// child's, so inheriting another manager profile (left active by
+/// `--activate` and `cleanup-run --keep-ini`) ignored every mod it disabled.
+pub(crate) fn modloader_managed_parent(active: &str) -> String
+{
+    let managed = active
+        .get(..MANAGED_PROFILE_PREFIX.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(MANAGED_PROFILE_PREFIX));
+    return if managed { "Default".to_string() } else { active.to_string() };
+}
+
+/// The prefix of every manager-owned ModLoader profile name.
+const MANAGED_PROFILE_PREFIX: &str = "SAMM_";
+
 /// Point `[Folder.Config] Profile` at `profile`, leaving every other line
 /// untouched. Used only by an explicit `--activate`; the default renderer keeps
 /// the user's active profile and relies on `-modprof`.
@@ -388,7 +404,9 @@ fn ensure_profile_config_section(edit: ProfileConfigSectionEdit<'_>) -> Rendered
         .any(|line| line.trim().eq_ignore_ascii_case(&header));
     if has_section
     {
-        return RenderedProfileSection { text: text.to_string(), changed: false };
+        // The section is the manager's own: a Parents line an earlier render
+        // wrote (another profile was active then) is brought up to date.
+        return set_profile_config_parent(ProfileConfigSectionEdit { text, profile, parent });
     }
     if text.trim().is_empty()
     {

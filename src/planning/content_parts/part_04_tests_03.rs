@@ -134,3 +134,28 @@ Profile = SAMM_p
 "), "{added}");
     }
 
+    #[test]
+    fn a_managed_profile_never_inherits_another_managed_profile()
+    {
+        // ModLoader unions a parent's IgnoreMods into its child. Rendered
+        // with `SAMM_pa` left active (an `--activate` run cleaned up with
+        // `--keep-ini`), `SAMM_pb` inherited pa's ignore list, so every mod
+        // pa disabled was ignored under pb, even one pb enables.
+        assert_eq!(super::modloader_managed_parent("SAMM_pa"), "Default");
+        assert_eq!(super::modloader_managed_parent("samm_pb"), "Default");
+        assert_eq!(super::modloader_managed_parent("MyProfile"), "MyProfile");
+        // A Parents line an earlier render wrote is corrected, not kept.
+        let existing = "[Profiles.SAMM_pb.Config]\nParents = SAMM_pa\n\n[Folder.Config]\nProfile = SAMM_pa\n";
+        let rendered = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+            existing: Some(existing),
+            profile: "SAMM_pb",
+            parent: "Default",
+            limit: MODLOADER_TEST_LIMIT,
+            folder_priorities: &BTreeMap::new(),
+            ignore_folders: &[],
+            ignore_files: &[],
+        })
+        .fixture("the stale parent is rewritten");
+        assert!(rendered.contains("[Profiles.SAMM_pb.Config]\nParents = Default\n"), "{rendered}");
+        assert!(!rendered.contains("Parents = SAMM_pa"), "{rendered}");
+    }

@@ -404,3 +404,44 @@ const PAIR_WINDOW: usize = 2;
         assert_eq!(modloader_run_profile(&game_root, "default"), None);
         remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_run_does_not_inherit_a_managed_profile_left_active()
+    {
+        // `prepare-run pa --activate` then `cleanup-run --keep-ini` leaves
+        // `SAMM_pa` active. The next run's managed profile took the active
+        // profile as its parent, and ModLoader adds a parent's IgnoreMods to
+        // its child's: a mod pa disabled was ignored in every later run.
+        let game_root = test_root("managed_parent_left_active");
+        let source = game_root.join("sources").join("roads");
+        fs::create_dir_all(source.join("payload")).fixture("create fixture");
+        fs::write(source.join("payload").join("roads.txd"), "roads").fixture("write fixture");
+        ensure_state(&game_root).fixture("create state");
+        let config = game_root.join(".sa-mod-manager").join("mods").join("roads").join("mod.json");
+        write_test_mod_config(
+            &config,
+            "roads",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/roads",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("roads", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
+        );
+        fs::create_dir_all(game_root.join("modloader")).fixture("create modloader");
+        fs::write(
+            game_root.join("modloader").join("modloader.ini"),
+            "[Profiles.SAMM_pa.Config]\nParents = Default\n\n[Profiles.SAMM_pa.IgnoreMods]\nroads\n\n[Folder.Config]\nProfile = SAMM_pa\n",
+        )
+        .fixture("write ini");
+
+        materialize_profile_for_run(&game_root, "default").fixture("run");
+
+        let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini"))
+            .fixture("the run writes the managed section");
+        assert!(ini.contains("[Profiles.SAMM_default.Config]\nParents = Default"), "ini was:\n{ini}");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
+    }

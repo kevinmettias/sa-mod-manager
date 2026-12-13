@@ -79,6 +79,59 @@ fn set_folder_config_value(edit: FolderConfigEdit<'_>) -> String
     return result;
 }
 
+/// Point an existing managed `[Profiles.<name>.Config]` section's `Parents`
+/// at `parent`, adding the line when it is missing. A stale parent kept adding
+/// its IgnoreMods and priorities to every later run of the profile.
+fn set_profile_config_parent(edit: ProfileConfigSectionEdit<'_>) -> RenderedProfileSection
+{
+    let header = format!("[Profiles.{}.Config]", edit.profile);
+    let wanted = format!("Parents = {}", edit.parent);
+    let mut out: Vec<String> = Vec::new();
+    let mut in_section = false;
+    let mut found = false;
+    let mut changed = false;
+    let mut header_at: Option<usize> = None;
+    for line in edit.text.lines()
+    {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']')
+        {
+            in_section = trimmed.eq_ignore_ascii_case(&header);
+            out.push(line.to_string());
+            if in_section && header_at.is_none()
+            {
+                header_at = Some(out.len());
+            }
+            continue;
+        }
+        let (key, value) = trimmed.split_once('=').unwrap_or((trimmed, ""));
+        let is_parents_line = key.trim().eq_ignore_ascii_case("parents");
+        if in_section && is_parents_line
+        {
+            found = true;
+            if !value.trim().eq_ignore_ascii_case(edit.parent)
+            {
+                out.push(wanted.clone());
+                changed = true;
+                continue;
+            }
+        }
+        out.push(line.to_string());
+    }
+    if !found
+        && let Some(index) = header_at
+    {
+        out.insert(index, wanted);
+        changed = true;
+    }
+    let mut text = out.join("\n");
+    if edit.text.ends_with('\n')
+    {
+        text.push('\n');
+    }
+    return RenderedProfileSection { text, changed };
+}
+
 fn set_profile_list_section(edit: ProfileListSectionEdit<'_>) -> RenderedProfileSection
 {
     let text = edit.text;
