@@ -121,6 +121,16 @@ mod tests
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// The adapter ids the policy surface must answer for.
+    const SAMPLE_ADAPTERS: [GameAdapterId; 6] = [
+        GameAdapterId::GtaSa,
+        GameAdapterId::GtaIv,
+        GameAdapterId::GtaV,
+        GameAdapterId::SaintsRow2,
+        GameAdapterId::SaintsRow3,
+        GameAdapterId::SaintsRow3Remastered,
+    ];
+
     #[test]
     fn a_game_folder_typed_with_a_trailing_backslash_inside_quotes_is_found()
     {
@@ -131,13 +141,20 @@ mod tests
         let root = temp_root("quoted_game_root");
         fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
         let typed = root.display().to_string();
-        for argument in [format!("{typed}\""), format!("{typed}\" --profile racing")]
+        for argument in quoted_game_folder_arguments(&typed)
         {
             assert_eq!(install_root_for(Path::new(&argument)), root, "{argument}");
         }
         assert_eq!(install_root_for(&root), root, "a plain folder is unchanged");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
+
+/// The two ways the fixture types a game folder with a trailing backslash.
+fn quoted_game_folder_arguments(typed: &str) -> [String; 2]
+{
+    const QUOTE: char = '"';
+    return [format!("{typed}{QUOTE}"), format!("{typed}{QUOTE} --profile racing")];
+}
 
     #[test]
     fn a_relative_game_folder_is_resolved_against_the_working_folder_once()
@@ -258,14 +275,7 @@ mod tests
     #[test]
     fn every_adapter_answers_the_policy_surface()
     {
-        for adapter in [
-            GameAdapterId::GtaSa,
-            GameAdapterId::GtaIv,
-            GameAdapterId::GtaV,
-            GameAdapterId::SaintsRow2,
-            GameAdapterId::SaintsRow3,
-            GameAdapterId::SaintsRow3Remastered,
-        ]
+        for adapter in SAMPLE_ADAPTERS
         {
             assert!(!adapter.as_str().is_empty());
             assert!(!adapter.display_name().is_empty());

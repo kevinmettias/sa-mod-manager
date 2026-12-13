@@ -65,17 +65,7 @@ mod tests
                 },
             );
         };
-        let mut refused = vec![
-            root.join("data").join(".."),
-            source.join("remix"),
-        ];
-        if cfg!(windows)
-        {
-            refused.push(PathBuf::from(root.display().to_string().to_uppercase()));
-            refused.push(root.join(".SA-MOD-MANAGER").join("remix"));
-        }
-
-        for output in refused
+        for output in refused_compose_outputs(&root, &source)
         {
             let error = compose(output.clone()).expect_err("an output that overlaps the game, state or a source is refused");
             assert!(error.to_string().contains("choose a folder"), "{}: {error}", output.display());
@@ -86,6 +76,19 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
         fs::remove_dir_all(&source).fixture("remove fixture");
     }
+
+/// The output folders the fixture tries to compose into: game, state and a
+/// source mod, including the differently spelled and differently cased forms.
+fn refused_compose_outputs(root: &Path, source: &Path) -> Vec<PathBuf>
+{
+    let mut refused = vec![root.join("data").join(".."), source.join("remix")];
+    if cfg!(windows)
+    {
+        refused.push(PathBuf::from(root.display().to_string().to_uppercase()));
+        refused.push(root.join(".SA-MOD-MANAGER").join("remix"));
+    }
+    return refused;
+}
 
     #[test]
     fn compose_takes_the_file_the_winner_rule_deploys()

@@ -1,3 +1,12 @@
+    /// The zip entries the Mac-zipped fixture writes.
+    const SAMPLE_MAC_RESOURCE_FILES: [(&str, &[u8]); 5] = [
+        ("CLEO/speed.cs", b"script"),
+        ("models/car.dff", b"dff"),
+        ("models/.DS_Store", b"finder"),
+        ("__MACOSX/CLEO/._speed.cs", b"\x00\x05\x16\x07fork"),
+        ("__MACOSX/models/._car.dff", b"\x00\x05\x16\x07fork"),
+    ];
+
     #[test]
     fn an_archive_zipped_on_a_mac_installs_none_of_its_resource_forks()
     {
@@ -7,13 +16,7 @@
         // loads every `.cs` as a script; whole-package roots carried the rest.
         use std::io::Write;
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        for (name, bytes) in [
-            ("CLEO/speed.cs", &b"script"[..]),
-            ("models/car.dff", b"dff"),
-            ("models/.DS_Store", b"finder"),
-            ("__MACOSX/CLEO/._speed.cs", b"\x00\x05\x16\x07fork"),
-            ("__MACOSX/models/._car.dff", b"\x00\x05\x16\x07fork"),
-        ]
+        for (name, bytes) in SAMPLE_MAC_RESOURCE_FILES
         {
             zip.start_file(name, zip::write::SimpleFileOptions::default())
                 .fixture("start entry");
@@ -105,6 +108,10 @@
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
+    /// The two files the split-root package carries.
+    const SAMPLE_PROFILE_SWITCH_FILES: [(&str, &[u8]); 2] =
+        [("CLEO/spawner.cs", b"script"), ("models/car.dff", b"model")];
+
     #[test]
     fn a_profiles_switch_for_a_split_root_carries_to_its_parts()
     {
@@ -118,7 +125,7 @@
         fs::create_dir_all(&game_root).fixture("create fixture");
         fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("carpack");
-        for (path, body) in [("CLEO/spawner.cs", &b"script"[..]), ("models/car.dff", b"model")]
+        for (path, body) in SAMPLE_PROFILE_SWITCH_FILES
         {
             let file = package.join(path);
             fs::create_dir_all(file.parent().fixture("parent")).fixture("create fixture");

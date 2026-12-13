@@ -1,3 +1,7 @@
+    /// The two files the retargeted split-root package carries.
+    const SAMPLE_SPLIT_RETARGET_FILES: [(&str, &[u8]); 2] =
+        [("CLEO/spawner.cs", b"script"), ("models/car.dff", b"model")];
+
     #[test]
     fn a_split_roots_switch_carries_to_its_parts_when_the_root_was_also_retargeted()
     {
@@ -11,7 +15,7 @@
         fs::create_dir_all(&game_root).fixture("create fixture");
         fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let package = root.join("carpack");
-        for (path, body) in [("CLEO/spawner.cs", &b"script"[..]), ("models/car.dff", b"model")]
+        for (path, body) in SAMPLE_SPLIT_RETARGET_FILES
         {
             let file = package.join(path);
             fs::create_dir_all(file.parent().fixture("parent")).fixture("create fixture");

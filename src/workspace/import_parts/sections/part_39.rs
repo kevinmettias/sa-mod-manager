@@ -1,3 +1,7 @@
+    /// The refused zip entries: one ordinary name and one device name.
+    const SAMPLE_REFUSED_IMPORT_FILES: [(&str, &[u8]); 2] =
+        [("refused.asi", b"asi"), ("NUL.ini", b"device")];
+
     #[test]
     fn a_refused_first_import_leaves_no_library_folder()
     {
@@ -7,7 +11,7 @@
         // mod that never existed.
         use std::io::Write;
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        for (name, bytes) in [("refused.asi", &b"asi"[..]), ("NUL.ini", b"device")]
+        for (name, bytes) in SAMPLE_REFUSED_IMPORT_FILES
         {
             zip.start_file(name, zip::write::SimpleFileOptions::default())
                 .fixture("start entry");
