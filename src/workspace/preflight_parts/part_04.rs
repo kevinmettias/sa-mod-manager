@@ -88,6 +88,64 @@ fn is_cleo_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootO
         });
 }
 
+/// A plugin in two places a loader reads is loaded twice.
+const MIN_DUPLICATE_LOCATIONS: usize = 2;
+
+/// Warn for each ASI a run deploys that a loader would load twice. The ASI
+/// loader reads plugins from the game folder, `scripts/` and `plugins/`, and
+/// ModLoader from its mod folders, so one plugin in two of those places (put
+/// there by the run, or a copy the game already has) runs twice: the classic
+/// crash at start-up. A copy the run replaces in place is one copy.
+fn push_duplicate_asi_warnings(outcome: &mut PreflightOutcome, game_root: &Path, profile_name: &str)
+{
+    let targets = super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();
+    let mut locations: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for target in &targets
+    {
+        let Some((folder, name)) = asi_load_location(target) else {
+            continue;
+        };
+        locations.entry(name.to_string()).or_default().insert(folder.to_string());
+    }
+    for (name, folders) in &mut locations
+    {
+        for folder in ASI_LOADER_FOLDERS
+        {
+            let present = game_root.join(folder).join(name.as_str()).is_file();
+            if present
+            {
+                folders.insert(folder.to_string());
+            }
+        }
+        if folders.len() < MIN_DUPLICATE_LOCATIONS
+        {
+            continue;
+        }
+        let places: Vec<String> = folders
+            .iter()
+            .map(|folder| if folder.is_empty() { "the game folder".to_string() } else { format!("{folder}/") })
+            .collect();
+        outcome.warnings.push(format!(
+            "{name} loads twice: after the run it is in {}, and the loaders load every copy (a crash at start-up); keep one",
+            places.join(" and ")
+        ));
+    }
+}
+
+/// The folder a loader reads a deployed `.asi` from, and its file name: the
+/// game folder, `scripts`, `plugins`, or a folder inside the ModLoader tree.
+fn asi_load_location(target: &str) -> Option<(&str, &str)>
+{
+    if !target.ends_with(".asi")
+    {
+        return None;
+    }
+    let (folder, name) = target.rsplit_once('/').unwrap_or(("", target));
+    let loader_folder = ASI_LOADER_FOLDERS.contains(&folder);
+    let in_modloader = folder.split('/').next() == Some("modloader") && folder.contains('/');
+    return (loader_folder || in_modloader).then_some((folder, name));
+}
+
 /// Whether a manual payload lives inside an option folder the package has not
 /// selected. Such a step applies only if that option is chosen, so it does not
 /// make an otherwise empty package deployable today.
@@ -129,6 +187,7 @@ mod tests
     include!("sections/part_18.rs");
     include!("sections/part_19.rs");
     include!("sections/part_20.rs");
+    include!("sections/part_21.rs");
 }
 
 #[cfg(test)]
