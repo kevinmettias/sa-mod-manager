@@ -52,7 +52,46 @@ fn push_missing_runtime_warnings(
             runtime.asi
         ));
     }
+    push_missing_asi_loader_warning(outcome, game_root, &deployed, &targets);
     return Ok(());
+}
+
+/// Every `.asi`, ModLoader's and CLEO's included, loads only through an ASI
+/// loader. A profile deploying plugins onto a game without one passed
+/// preflight, and none of them ever loaded.
+fn push_missing_asi_loader_warning(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    deployed: &[(&ProfileModEntry, ModConfigJson)],
+    targets: &BTreeSet<String>,
+)
+{
+    if super::infrastructure::installed_asi_loader(game_root).is_some()
+    {
+        return;
+    }
+    let mut needing: Vec<String> = targets
+        .iter()
+        .filter(|target| target.ends_with(".asi"))
+        .map(|target| target.rsplit('/').next().unwrap_or(target).to_string())
+        .take(EVIDENCE_LIMIT)
+        .collect();
+    for runtime in &SA_RUNTIMES
+    {
+        let needed = deployed.iter().any(|(entry, config)| (runtime.needed_by)(config, &entry.root_overrides));
+        if needed
+        {
+            needing.push(runtime.name.to_string());
+        }
+    }
+    if needing.is_empty()
+    {
+        return;
+    }
+    outcome.warnings.push(format!(
+        "{} need an ASI loader, but there is no ASI loader in this game (Silent's keeps the game's vorbisFile.dll as vorbisHooked.dll; the Ultimate ASI Loader is a proxy such as dinput8.dll): no .asi loads until one is installed",
+        needing.join(", ")
+    ));
 }
 
 /// A San Andreas runtime library some mods need, and which of a mod's roots
@@ -224,6 +263,7 @@ mod tests
     include!("sections/part_19.rs");
     include!("sections/part_20.rs");
     include!("sections/part_21.rs");
+    include!("sections/part_22.rs");
 }
 
 #[cfg(test)]
