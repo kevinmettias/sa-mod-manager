@@ -254,11 +254,12 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         }
         else
         {
+            // The gate fails closed: no state at all deploys as if approved.
             log_warn!(
-                "mod config {} has unknown review state `{review}`; ignoring it",
+                "mod config {} has unknown review state `{review}`; holding it for review",
                 path.display()
             );
-            None
+            Some(NEEDS_REVIEW.to_string())
         }
     });
     return Ok(ModConfigJson {
@@ -383,3 +384,6 @@ fn mod_install_root_from_json(object: ModInstallRootJsonFile) -> ModInstallRootJ
         optional,
     };
 }
+
+/// The review state a run holds back until the user approves it.
+const NEEDS_REVIEW: &str = "needs-review";

@@ -109,7 +109,7 @@ mod tests
         .fixture("write fixture");
         let config = read_mod_config_json(&path).fixture("read config");
         assert!(config.shape.is_none(), "unknown shape is not trusted");
-        assert!(config.review.is_none(), "unknown review is not trusted");
+        assert_eq!(config.review.as_deref(), Some("needs-review"), "unknown review is not trusted");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
@@ -155,6 +155,32 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    #[test]
+    fn a_mod_with_an_unreadable_review_state_stays_held_for_review()
+    {
+        // The review gate holds a risky package until the user approves it.
+        // A review state the manager cannot read (`needs reveiw`, typed into
+        // mod.json by hand) was dropped as no state at all, which a run deploys
+        // as if approved: the gate opened on a typo. Unread, it now holds.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modcfg-review-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).fixture("create fixture");
+        let path = root.join("mod.json");
+        fs::write(
+            &path,
+            r#"{"version":1,"id":"m","package":"x","shape":"direct-game-tree","review":"needs reveiw","install_roots":[]}"#,
+        )
+        .fixture("write fixture");
+
+        let config = read_mod_config_json(&path).fixture("read config");
+
+        assert!(!crate::planning::is_mod_config_deployable(&config), "the package is still held for review");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
     fn temporary_profile(profile: TemporaryProfile<'_>) -> PathBuf
     {
         let name = profile.name;
@@ -177,4 +203,5 @@ mod tests
             .fixture("the test fixture is created before this assertion reads it");
         return path;
     }
+
 }
