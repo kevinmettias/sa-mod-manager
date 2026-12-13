@@ -118,7 +118,7 @@
                 copy_line(&game_root.join("source").join("added.ini"), &added),
             ],
         );
-        for path in [&dest, &added]
+        for path in read_only_paths(&dest, &added)
         {
             let mut permissions = fs::metadata(path).fixture("metadata").permissions();
             permissions.set_readonly(true);
@@ -131,6 +131,12 @@
         assert!(!added.exists(), "the added file is removed");
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
+
+/// The two restored paths the fixture marks read-only before rolling back.
+fn read_only_paths<'a>(dest: &'a Path, added: &'a Path) -> [&'a Path; 2]
+{
+    return [dest, added];
+}
 
     fn moved_game_fixture(name: &str) -> PathBuf
     {

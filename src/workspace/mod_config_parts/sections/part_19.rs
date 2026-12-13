@@ -31,6 +31,13 @@
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// Mods with no enabled install root, by id and their extra config fields.
+    const SAMPLE_UNINSTALLABLE_CASES: [(&str, &str); 3] = [
+        ("no_roots", r#""install_roots":[],"manual_payloads":[{"path":"videos","tool":"manual placement","reason":"r"}]"#),
+        ("all_disabled", r#""install_roots":[{"source":"data","target":"data","enabled":false}]"#),
+        ("roots_missing", r#""notes":[]"#),
+    ];
+
     #[test]
     fn a_mod_that_installs_nothing_cannot_be_approved()
     {
@@ -38,12 +45,7 @@
         // silent no-ops; approval must not be able to say they are ready.
         let root = test_root("approve_installs_nothing");
         let mods = state_directory(&root).join("mods");
-        let cases = [
-            ("no_roots", r#""install_roots":[],"manual_payloads":[{"path":"videos","tool":"manual placement","reason":"r"}]"#),
-            ("all_disabled", r#""install_roots":[{"source":"data","target":"data","enabled":false}]"#),
-            ("roots_missing", r#""notes":[]"#),
-        ];
-        for (id, fields) in cases
+        for (id, fields) in SAMPLE_UNINSTALLABLE_CASES
         {
             let config_path = mods.join(id).join("mod.json");
             fs::create_dir_all(mods.join(id)).fixture("create mod folder");

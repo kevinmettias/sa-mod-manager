@@ -349,11 +349,7 @@ const PARTIAL_TWO: u32 = 2;
         let source = game_root.join("source");
         let journal = state.join("journals").join("tx.journal");
         let mut text = "version=1\nmode=ephemeral-run\n".to_string();
-        for line in [
-            backup_line(&first, &backup),
-            copy_line(&source.join("first.dat"), &first),
-            new_line(&second),
-        ]
+        for line in torn_journal_lines(&first, &second, &backup, &source)
         {
             text.push_str(&line);
             text.push('\n');
@@ -372,6 +368,16 @@ const PARTIAL_TWO: u32 = 2;
         assert!(!second.exists(), "the recorded new file is removed");
         remove_directory_if_exists(&game_root).expect("remove fixture");
     }
+
+/// The three journal lines the fixture writes before it tears the fourth.
+fn torn_journal_lines(first: &Path, second: &Path, backup: &Path, source: &Path) -> [String; 3]
+{
+    return [
+        backup_line(first, backup),
+        copy_line(&source.join("first.dat"), first),
+        new_line(second),
+    ];
+}
 
     #[test]
     fn a_torn_final_record_is_never_acted_on()

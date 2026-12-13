@@ -196,6 +196,10 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
+    /// How the left-out mod `b` is absent: disabled, or removed entirely.
+    const LEFT_OUT_WINNER_CASES: [(&str, Option<TestModState>); 2] =
+        [("disabled", Some(TestModState::Disabled)), ("removed", None)];
+
     #[test]
     fn a_winner_rule_naming_a_mod_the_run_leaves_out_decides_nothing()
     {
@@ -203,14 +207,11 @@
         // winner it did not know counted as providing everything: with `b`
         // disabled or removed, `a`'s copy of x.dat was suppressed and nobody
         // installed it, while preflight said load order would decide.
-        for (label, b_state) in [("disabled", Some(TestModState::Disabled)), ("removed", None)]
+        for (label, b_state) in LEFT_OUT_WINNER_CASES
         {
             let game_root = test_root(&format!("run_winner_left_out_{label}"));
             let mut entries = Vec::new();
-            for (id, load_order, state) in [
-                ("a", FIRST_LOAD_ORDER, Some(TestModState::Enabled)),
-                ("b", SECOND_LOAD_ORDER, b_state),
-            ]
+            for (id, load_order, state) in winner_entries(b_state)
             {
                 let source = game_root.join("sources").join(id);
                 fs::create_dir_all(source.join("payload")).fixture("create fixture");
@@ -265,6 +266,15 @@
             remove_directory_if_exists(&game_root).fixture("remove fixture");
         }
     }
+
+/// The two mods' entries, with `b` in the absent state the case names.
+fn winner_entries(b_state: Option<TestModState>) -> [(&'static str, i32, Option<TestModState>); 2]
+{
+    return [
+        ("a", FIRST_LOAD_ORDER, Some(TestModState::Enabled)),
+        ("b", SECOND_LOAD_ORDER, b_state),
+    ];
+}
 
     #[test]
     fn a_winner_whose_files_are_only_known_once_extracted_still_wins()

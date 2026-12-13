@@ -1,4 +1,11 @@
 
+    /// The mods the fixture writes: id, requires JSON and conflicts JSON.
+    const SAMPLE_CONFLICT_CASES: [(&str, &str, &str); 3] = [
+        ("proper_fixes_for_rosa_evolved", r#"["rosa_evolved"]"#, r#"["proper_fixes"]"#),
+        ("a", r#"["=b"]"#, "[]"),
+        ("b", "[]", "[]"),
+    ];
+
     #[test]
     fn a_mods_requires_and_conflicts_never_match_the_mod_itself()
     {
@@ -16,11 +23,7 @@
         fs::create_dir_all(state.join("profiles")).fixture("create fixture");
         fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let mut mods = Vec::new();
-        for (id, requires, conflicts) in [
-            ("proper_fixes_for_rosa_evolved", r#"["rosa_evolved"]"#, r#"["proper_fixes"]"#),
-            ("a", r#"["=b"]"#, "[]"),
-            ("b", "[]", "[]"),
-        ]
+        for (id, requires, conflicts) in SAMPLE_CONFLICT_CASES
         {
             let config = state.join("mods").join(id).join("mod.json");
             fs::create_dir_all(config.parent().fixture("parent")).fixture("create fixture");

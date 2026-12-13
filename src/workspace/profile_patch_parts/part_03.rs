@@ -4,6 +4,20 @@ mod run_base_tests
     use super::*;
     use crate::prelude::FixtureValue;
 
+    /// Each patch the fixture adds, with its optional match and set fields.
+    type PatchCase<'a> = (
+        &'a str,
+        &'a str,
+        Option<&'a str>,
+        Option<&'a str>,
+        Option<&'a str>,
+        Option<&'a str>,
+    );
+    const SAMPLE_PATCH_CASES: [PatchCase<'static>; 2] = [
+        ("data/settings.ini", "replace-line", Some("max=200"), Some("max=300"), None, None),
+        ("data/new.ini", "set-key", None, None, Some("a"), Some("2")),
+    ];
+
     #[test]
     fn a_patch_previews_against_the_file_the_run_patches()
     {
@@ -38,10 +52,7 @@ mod run_base_tests
         });
         fs::write(&config, mod_json.to_string()).fixture("write mod.json");
         add_mod_to_profile_json(&root, "p", &config).fixture("add the mod");
-        for (target, operation, match_text, line, key, value) in [
-            ("data/settings.ini", "replace-line", Some("max=200"), Some("max=300"), None, None),
-            ("data/new.ini", "set-key", None, None, Some("a"), Some("2")),
-        ]
+        for (target, operation, match_text, line, key, value) in SAMPLE_PATCH_CASES
         {
             add_profile_patch(AddProfilePatch {
                 game_root: &root,

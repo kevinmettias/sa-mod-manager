@@ -183,10 +183,7 @@ fn a_winner_rule_is_judged_like_the_run_applies_it()
     // load order. Preflight still blocked such profiles ("provides none ...
     // no mod would copy them", "winner patterns disagree") for runs that
     // copy every file.
-    for winners in [
-        serde_json::json!({"data/*.cfg": "b"}),
-        serde_json::json!({"data/*": "a", "*.cfg": "b"}),
-    ]
+    for winners in winner_case_tables()
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-preflight-winner-scope-{}-{}-{}",
@@ -217,6 +214,15 @@ fn a_winner_rule_is_judged_like_the_run_applies_it()
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+}
+
+/// The two winner maps the fixture judges: one narrow rule, one overlapping.
+fn winner_case_tables() -> Vec<serde_json::Value>
+{
+    return vec![
+        serde_json::json!({"data/*.cfg": "b"}),
+        serde_json::json!({"data/*": "a", "*.cfg": "b"}),
+    ];
 }
 
 /// A mod whose library source holds `files`, deployed to `data/`.
