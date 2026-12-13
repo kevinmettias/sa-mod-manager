@@ -94,7 +94,7 @@ fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<String, 
     let folders: BTreeSet<String> = entries
         .iter()
         .filter(|entry| !entry.is_dir)
-        .filter_map(|entry| enbseries_folder(&entry.path))
+        .filter_map(|entry| named_folder(&entry.path, "enbseries"))
         .collect();
     let Some(folder) = folders.iter().next().filter(|_| folders.len() == 1).cloned() else
     {
@@ -119,16 +119,6 @@ fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<String, 
     );
 }
 
-/// The `enbseries` folder a file sits in, in the package's spelling.
-fn enbseries_folder(path: &str) -> Option<String>
-{
-    let path = normalize_path(path);
-    let parts: Vec<&str> = path.split('/').collect();
-    let index = parts.iter().position(|part| part.eq_ignore_ascii_case("enbseries"))?;
-    let inside = index + 1 < parts.len();
-    return inside.then(|| parts[..=index].join("/"));
-}
-
 fn is_single_occurrence(counts: &BTreeMap<String, usize>, name: &str) -> bool
 {
     return counts.get(name).copied().unwrap_or(0) == 1;
@@ -150,9 +140,23 @@ pub(crate) fn reshade_shader_operations(
     {
         return Vec::new();
     }
+    // A preset ships its `reshade-shaders` tree ready-made, usually under its
+    // own folder; one such tree installs by name. Several are variant presets,
+    // whose choice the plan does not make.
+    let trees: BTreeSet<String> = report
+        .entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .filter_map(|entry| named_folder(&entry.path, "reshade-shaders"))
+        .collect();
+    let single_tree = trees.iter().next().filter(|_| trees.len() == 1);
+    let mut sources: BTreeMap<String, std::path::PathBuf> = BTreeMap::new();
+    if let Some(tree) = single_tree
+    {
+        sources.insert(tree.clone(), game_root.join("reshade-shaders"));
+    }
     // Folder entries may be implicit in a zip listing; derive them from the
     // first path segment of the files instead.
-    let mut sources: BTreeSet<String> = BTreeSet::new();
     for file in report.entries.iter().filter(|entry| !entry.is_dir)
     {
         let path = normalize_path(&file.path);
@@ -168,11 +172,11 @@ pub(crate) fn reshade_shader_operations(
         let lower = first.to_ascii_lowercase();
         if lower == "shaders" || lower == "textures"
         {
-            sources.insert(first.to_string());
+            sources.insert(first.to_string(), game_root.join("reshade-shaders").join(first));
         }
     }
     let mut operations = Vec::new();
-    for source in sources
+    for (source, target_root) in sources
     {
         let mut file_count = 0usize;
         let mut total_bytes = 0u64;
@@ -188,7 +192,7 @@ pub(crate) fn reshade_shader_operations(
         operations.push(InstallOperation {
             source_root: source.clone(),
             target_kind: TargetKind::DirectManaged,
-            target_root: game_root.join("reshade-shaders").join(&source),
+            target_root,
             file_count,
             total_bytes,
             notes: vec!["ReShade shader distribution: kept under reshade-shaders/".to_string()],
@@ -204,6 +208,16 @@ fn is_shader_file(path: &str) -> bool
 {
     let lower = path.to_ascii_lowercase();
     return lower.ends_with(".fx") || lower.ends_with(".fxh");
+}
+
+/// The folder called `name` that a file sits in, in the package's spelling.
+fn named_folder(path: &str, name: &str) -> Option<String>
+{
+    let path = normalize_path(path);
+    let parts: Vec<&str> = path.split('/').collect();
+    let index = parts.iter().position(|part| part.eq_ignore_ascii_case(name))?;
+    let inside = index + 1 < parts.len();
+    return inside.then(|| parts[..=index].join("/"));
 }
 
 #[cfg(test)]
