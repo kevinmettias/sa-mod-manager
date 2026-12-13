@@ -185,6 +185,27 @@ fn package_sources_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<Mu
             }
         }
     }
+    // Files the line lists inside a folder ("copy X.asi and X.ini" in a `X/`
+    // folder) only kept the folder from being named; the files themselves
+    // were left out, so the sentence fell back to its first file and the
+    // plugin's .ini was never installed. A list names two or more, each by a
+    // name unique in the package; one file mentioned in passing ("drop the
+    // dlc.rpf into the folder") stays part of the sentence it is in.
+    let listed: Vec<&String> = files
+        .iter()
+        .filter(|path| path.contains('/'))
+        .filter(|path| {
+            let name = file_name(path);
+            return files.iter().filter(|other| file_name(other).eq_ignore_ascii_case(name)).count() == 1;
+        })
+        .collect();
+    if listed.len() >= MATCH_MIN_ITEMS
+    {
+        for path in listed
+        {
+            push_named_file(&mut named, path.clone());
+        }
+    }
     return named;
 }
 

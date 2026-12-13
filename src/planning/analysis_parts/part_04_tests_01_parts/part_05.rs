@@ -118,3 +118,42 @@
         assert!(!names_nothing(&chosen), "a real option is not reported: {:?}", chosen.warnings);
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_listing_two_files_inside_a_folder_installs_both()
+    {
+        // "Copy SilentPatchSA.asi and SilentPatchSA.ini to your game
+        // directory" names two files inside `SilentPatch/`. Only top-level
+        // files counted as named, so the line parsed as a copy of the .asi
+        // alone and narrowed the planned root to it: the plugin's own .ini
+        // was never installed.
+        let root = test_root("readme_one_file_of_root");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("SilentPatch.zip");
+        let payload = [
+            ("SilentPatch/SilentPatchSA.asi", "asi"),
+            ("SilentPatch/SilentPatchSA.ini", "[SilentPatch]"),
+        ];
+        let mut entries = payload.to_vec();
+        entries.push(("SilentPatch/ReadMe.txt", "Copy SilentPatchSA.asi and SilentPatchSA.ini to your game directory."));
+        write_zip_package(&package, &entries);
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let files: usize = plan.operations.iter().map(|operation| operation.file_count).sum();
+        let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+        assert_eq!(files, payload.len(), "the .asi and its .ini both install: {sources:?}");
+        assert!(
+            plan.operations.iter().all(|operation| operation.target_root == root),
+            "both go to the game folder"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
