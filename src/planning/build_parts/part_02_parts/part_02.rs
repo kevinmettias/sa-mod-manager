@@ -30,28 +30,20 @@ fn retarget_option_overlays(operations: &mut [InstallOperation], report: &Packag
         .iter()
         .map(|operation| is_source_option_group(report, &operation.source_root))
         .collect();
-    let mut changes: Vec<(usize, usize)> = Vec::new();
-    for small in 0..operations.len()
+    let mut changes: Vec<(usize, usize, PathBuf)> = Vec::new();
+    for small in (0..operations.len()).filter(|small| option_sources[*small])
     {
-        if !option_sources[small]
-        {
+        let Some((large, target)) = overlay_destination(small, operations, &paths, report) else {
             continue;
-        }
-        for large in 0..operations.len()
+        };
+        if target != operations[small].target_root
         {
-            let same_target = operations[small].target_root == operations[large].target_root;
-            let overlay = !same_target
-                && is_option_overlay(&paths[small], &operations[large], &paths[large]);
-            if overlay
-            {
-                changes.push((small, large));
-                break;
-            }
+            changes.push((small, large, target));
         }
     }
-    for (small, large) in changes
+    for (small, large, target) in changes
     {
-        operations[small].target_root = operations[large].target_root.clone();
+        operations[small].target_root = target;
         operations[small].target_kind = operations[large].target_kind;
         operations[small].notes.push(format!(
             "overlay of `{}`: the same file names land in its ModLoader folder",
@@ -70,6 +62,37 @@ fn is_source_option_group(report: &PackageReport, source: &str) -> bool
         let option = normalize_path(option);
         !option.is_empty() && (source == option || source.starts_with(&format!("{option}/")))
     });
+}
+
+/// The operation a selected option overlays and where its files then land:
+/// that tree's ModLoader folder, or the folder inside it the option mirrors.
+fn overlay_destination(
+    small: usize,
+    operations: &[InstallOperation],
+    paths: &[BTreeSet<String>],
+    report: &PackageReport,
+) -> Option<(usize, PathBuf)>
+{
+    for large in (0..operations.len()).filter(|large| *large != small)
+    {
+        let same_target = operations[small].target_root == operations[large].target_root;
+        let overlay = !same_target && is_option_overlay(&paths[small], &operations[large], &paths[large]);
+        if overlay
+        {
+            return Some((large, operations[large].target_root.clone()));
+        }
+        // The tree can mirror the option one folder down: a readme names a
+        // `modloader` folder whole (`Pack/car.txd`) while the option's own
+        // `modloader/Pack` installs its contents (`car.txd`). Landing beside
+        // the file it replaces, the option's copy would leave ModLoader two of
+        // it in one mod folder.
+        if let Some(child) = overlay_child_folder(&paths[small], &operations[large], &paths[large])
+        {
+            let spelled = packaged_child_name(report, &operations[large].source_root, &child);
+            return Some((large, operations[large].target_root.join(spelled)));
+        }
+    }
+    return None;
 }
 
 /// Whether `small` is a selected option variant of `large`: it ships a strict
@@ -96,6 +119,54 @@ fn is_option_overlay(
         return false;
     }
     return small_paths.is_subset(large_paths);
+}
+
+/// The folder of a ModLoader tree whose files an option's files are a strict
+/// subset of, when they mirror the tree one folder down rather than at its top.
+fn overlay_child_folder(
+    small_paths: &BTreeSet<String>,
+    large: &InstallOperation,
+    large_paths: &BTreeSet<String>,
+) -> Option<String>
+{
+    if small_paths.is_empty() || large.target_kind != TargetKind::ModLoader
+    {
+        return None;
+    }
+    let children: BTreeSet<&str> = large_paths
+        .iter()
+        .filter_map(|path| path.split_once('/').map(|(child, _)| child))
+        .collect();
+    return children
+        .into_iter()
+        .find(|child| {
+            let prefix = format!("{child}/");
+            let below: BTreeSet<String> = large_paths
+                .iter()
+                .filter_map(|path| path.strip_prefix(&prefix))
+                .map(str::to_string)
+                .collect();
+            return below.len() > small_paths.len() && small_paths.is_subset(&below);
+        })
+        .map(str::to_string);
+}
+
+/// A folder directly under `source`, spelled as the package spells it; `lower`
+/// is its case-folded name.
+fn packaged_child_name(report: &PackageReport, source: &str, lower: &str) -> String
+{
+    let prefix = format!("{}/", normalize_path(source).to_ascii_lowercase());
+    return report
+        .entries
+        .iter()
+        .find_map(|entry| {
+            let path = normalize_path(&entry.path);
+            let rest = path.get(prefix.len()..)?;
+            let under = path.to_ascii_lowercase().starts_with(&prefix);
+            let child = rest.split('/').next()?;
+            return (under && child.eq_ignore_ascii_case(lower)).then(|| child.to_string());
+        })
+        .unwrap_or_else(|| lower.to_string());
 }
 
 /// Files under the author's folder that no operation installs: the sentence

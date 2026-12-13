@@ -153,7 +153,13 @@ fn is_documentation_file_name(name: &str) -> bool
 /// this ordering is applied to the finished plan rather than to candidates.
 fn order_overlay_operations(operations: &mut [InstallOperation])
 {
-    let mut overlays: BTreeSet<String> = BTreeSet::new();
+    // An option routed onto the tree it overlays copies after that tree, also
+    // when it lands in a folder inside the tree's destination.
+    let mut overlays: BTreeSet<String> = operations
+        .iter()
+        .filter(|operation| operation.notes.iter().any(|note| note.starts_with("overlay of `")))
+        .map(|operation| operation.source_root.clone())
+        .collect();
     for (index, operation) in operations.iter().enumerate()
     {
         for other in operations.iter().skip(index + 1)

@@ -422,3 +422,63 @@
         assert!(!super::is_change_log_document("Readme.txt"));
         assert!(!super::is_change_log_document("Leia-me.txt"));
     }
+
+    #[test]
+    fn a_readme_named_loader_folder_lands_where_its_overlay_does()
+    {
+        // "Copy the modloader folder from Main" named `Main/modloader`, which
+        // holds one mod folder. Detection installs that folder's contents into
+        // the package's ModLoader folder, as it does the selected HD option's
+        // `modloader/Pack`; the readme's whole `modloader` copy kept the extra
+        // `Pack/` level, so the HD car.txd landed beside the main one instead
+        // of replacing it, and ModLoader picked between the two. Routed onto
+        // the main file, the option must also copy after it.
+        let root = test_root("readme_loader_overlay");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("HdOverlay.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Pack/Main/modloader/Pack/car.dff", "main dff"),
+                ("Pack/Main/modloader/Pack/car.txd", "main txd"),
+                ("Pack/Optional/HD Textures/modloader/Pack/car.txd", "hd txd"),
+                (
+                    "Pack/readme.txt",
+                    "Installation:\nCopy the modloader folder from Main to your game folder.",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: ["Pack/Optional".to_string()].into_iter().collect(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let mut plan = build_install_plan(&report, &options);
+        crate::planning::sort_operations_for_apply(&mut plan);
+        let copies = [
+            "Pack/Main/modloader/Pack/car.txd",
+            "Pack/Optional/HD Textures/modloader/Pack/car.txd",
+        ];
+        let destinations: Vec<PathBuf> = copies
+            .iter()
+            .filter_map(|file| {
+                let operation = plan.operations.iter().find(|operation| {
+                    file.to_ascii_lowercase().starts_with(&(operation.source_root.to_ascii_lowercase() + "/"))
+                })?;
+                let relative = &file[operation.source_root.len() + 1..];
+                return Some(operation.target_root.join(relative));
+            })
+            .collect();
+        let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+        assert_eq!(destinations.len(), copies.len(), "both copies are planned: {sources:?}");
+        assert_eq!(destinations[0], destinations[1], "the HD texture replaces the main one: {sources:?}");
+        let main = sources.iter().position(|source| source.starts_with("Pack/Main"));
+        let option = sources.iter().position(|source| source.starts_with("Pack/Optional"));
+        assert!(main < option, "the option copies after the tree it replaces files of: {sources:?}");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
