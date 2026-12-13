@@ -130,6 +130,15 @@ pub(crate) struct Explanation
     /// Runtime/bootstrap files the query names that more than one mod ships.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) bootstrap_matches: Vec<BootstrapCollision>,
+    /// The folder ModLoader loads each matched asset from. Copies in separate
+    /// mod folders never share a destination, so each of `matches` wins only
+    /// its own sandbox path, not the game.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) modloader_conflicts: Vec<crate::planning::ModLoaderConflict>,
+    /// Matched assets the profile hides from ModLoader (`IgnoreFiles`): no mod
+    /// folder's copy loads, the game keeps its own.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) modloader_ignored: Vec<String>,
 }
 
 /// Semantic checks driven by the bundled/user compatibility catalog.

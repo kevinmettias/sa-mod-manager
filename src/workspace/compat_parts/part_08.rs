@@ -182,6 +182,8 @@ mod losing_difference_tests
             external_matches: Vec::new(),
             cross_kind: Vec::new(),
             bootstrap_matches: Vec::new(),
+            modloader_conflicts: Vec::new(),
+            modloader_ignored: Vec::new(),
             matches: vec![ExplainedTarget {
                 target: "modloader/shared/settings.ini".to_string(),
                 category: "Config".to_string(),

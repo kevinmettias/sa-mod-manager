@@ -255,6 +255,24 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         }
     }
+    for conflict in &explanation.modloader_conflicts
+    {
+        let contenders: Vec<String> = conflict
+            .contenders
+            .iter()
+            .map(|contender| format!("{} ({})", contender.folder, contender.priority))
+            .collect();
+        println!(
+            "ModLoader loads {} from {} (by priority: {})",
+            conflict.asset,
+            conflict.winner(),
+            contenders.join(", ")
+        );
+    }
+    for asset in &explanation.modloader_ignored
+    {
+        println!("ModLoader loads {asset} from no mod folder: the profile ignores it (IgnoreFiles)");
+    }
     return Ok(());
 }
 

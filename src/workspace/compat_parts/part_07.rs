@@ -135,6 +135,19 @@ pub(crate) fn explain_target_with_diff(
             .into_iter()
             .filter(|collision| is_target_query_match(&collision.target, &normalized))
             .collect();
+    let assets: BTreeSet<String> = matches
+        .iter()
+        .filter_map(|target| crate::planning::modloader_virtual_asset(&target.target))
+        .collect();
+    let modloader_conflicts = collect_profile_modloader_conflicts(game_root, profile_name)?
+        .into_iter()
+        .filter(|conflict| assets.contains(&conflict.asset))
+        .collect();
+    let ignored = profile_ignore_entries(game_root, profile_name);
+    let modloader_ignored = assets
+        .into_iter()
+        .filter(|asset| crate::planning::should_skip_file(&ignored, Path::new(asset)))
+        .collect();
     return Ok(Explanation {
         query: query.to_string(),
         profile: profile_name.to_string(),
@@ -142,6 +155,8 @@ pub(crate) fn explain_target_with_diff(
         external_matches,
         cross_kind,
         bootstrap_matches,
+        modloader_conflicts,
+        modloader_ignored,
     });
 }
 

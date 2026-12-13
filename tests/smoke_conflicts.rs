@@ -713,27 +713,7 @@ fn conflicts_lists_a_model_two_modloader_folders_both_replace()
 fn conflicts_leaves_out_a_model_the_profile_hides_from_modloader()
 {
     let root = temp_root("modloader-ignored-conflict");
-    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
-    let mut mods = Vec::new();
-    for (load_order, id) in ["cara", "carb"].into_iter().enumerate()
-    {
-        let source = root.join("sources").join(id);
-        for name in ["infernus.dff", "infernus.txd", "cheetah.dff"]
-        {
-            make_payload(&source, name);
-        }
-        write_mod_config(&root, id, &source, &format!("modloader/{id}"), "modloader");
-        let config = root.join(".sa-mod-manager").join("mods").join(id).join("mod.json");
-        mods.push(serde_json::json!({
-            "id": id, "enabled": true, "load_order": load_order, "config": config.display().to_string(),
-        }));
-    }
-    let profiles = root.join(".sa-mod-manager").join("profiles");
-    fs::create_dir_all(&profiles).expect("create profiles");
-    let profile = serde_json::json!({
-        "version": 1, "name": "cars", "mods": mods, "ignore_files": ["infernus.dff", "*.txd"],
-    });
-    fs::write(profiles.join("cars.json"), profile.to_string()).expect("write profile");
+    write_car_profile(&root, &["infernus.dff", "infernus.txd", "cheetah.dff"], &["infernus.dff", "*.txd"]);
     let game = root.display().to_string();
 
     let json = run(&root, &["conflicts", "cars", "--json", "--game", &game]);
@@ -746,4 +726,55 @@ fn conflicts_leaves_out_a_model_the_profile_hides_from_modloader()
         .collect();
     assert_eq!(assets, vec!["cheetah.dff"], "only the model ModLoader still loads from a mod: {document}");
     fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// `explain` listed each ModLoader copy as the winner of its own sandbox path
+/// (`modloader/cara/infernus.txd winner=cara`), and never which folder the
+/// game loads the asset from, or that the profile hides it from ModLoader.
+#[test]
+fn explain_names_the_folder_modloader_loads_an_asset_from()
+{
+    let root = temp_root("explain-modloader-winner");
+    write_car_profile(&root, &["infernus.dff", "infernus.txd"], &["infernus.dff"]);
+    let game = root.display().to_string();
+
+    let json = run(&root, &["explain", "infernus.txd", "--profile", "cars", "--json", "--game", &game]);
+    let document: serde_json::Value = serde_json::from_slice(&json.stdout).expect("parse explain json");
+    assert_eq!(document["modloader_conflicts"][0]["asset"], "infernus.txd", "{document}");
+    assert_eq!(document["modloader_conflicts"][0]["contenders"][0]["folder"], "carb", "{document}");
+    let text = run(&root, &["explain", "infernus.txd", "--profile", "cars", "--game", &game]);
+    let text = String::from_utf8_lossy(&text.stdout);
+    assert!(text.contains("ModLoader loads infernus.txd from carb"), "{text}");
+    let ignored = run(&root, &["explain", "infernus.dff", "--profile", "cars", "--json", "--game", &game]);
+    let document: serde_json::Value = serde_json::from_slice(&ignored.stdout).expect("parse explain json");
+    assert_eq!(document["modloader_ignored"], serde_json::json!(["infernus.dff"]), "{document}");
+    assert!(document.get("modloader_conflicts").is_none(), "no folder loads it: {document}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// A profile `cars` of two ModLoader mods, `cara` then `carb`, that each ship
+/// `files`, with the profile's own `IgnoreFiles` entries.
+fn write_car_profile(root: &std::path::Path, files: &[&str], ignore_files: &[&str])
+{
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let mut mods = Vec::new();
+    for (load_order, id) in ["cara", "carb"].into_iter().enumerate()
+    {
+        let source = root.join("sources").join(id);
+        for name in files
+        {
+            make_payload(&source, name);
+        }
+        write_mod_config(root, id, &source, &format!("modloader/{id}"), "modloader");
+        let config = root.join(".sa-mod-manager").join("mods").join(id).join("mod.json");
+        mods.push(serde_json::json!({
+            "id": id, "enabled": true, "load_order": load_order, "config": config.display().to_string(),
+        }));
+    }
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let profile = serde_json::json!({
+        "version": 1, "name": "cars", "mods": mods, "ignore_files": ignore_files,
+    });
+    fs::write(profiles.join("cars.json"), profile.to_string()).expect("write profile");
 }

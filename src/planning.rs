@@ -34,7 +34,8 @@ pub(crate) use content::{
     ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, ModLoaderConflict, ModLoaderLogSummary,
     ModLoaderPriorities, asi_view, build_content_index, cleo_view, effective_install_roots,
     effective_winner, group_entries, is_mergeable_game_resource_file, locate_source_for_target,
-    modloader_active_profile, modloader_conflicts, modloader_managed_profile_name, per_mod_flags,
+    modloader_active_profile, modloader_conflicts, modloader_managed_profile_name, modloader_virtual_asset,
+    per_mod_flags,
     parse_modloader_priorities_for, read_modloader_log, read_modloader_priorities,
     read_modloader_priorities_for_profile,
 };
