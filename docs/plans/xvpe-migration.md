@@ -12,8 +12,8 @@ approval" after it was approved).
   UI, orchestration, package management, the transaction engine, content
   identity, experiment/research infrastructure, storefront/provider mechanisms,
   the semantic-transformation framework, the runtime bridge, deployment engines,
-  document reading, importers of other tools' state, and the product's
-  composition root.
+  document reading, importers of other tools' state, and the adapter package
+  schema the host loads (MM-D19).
 - **This repository retains only game, engine, developer and publisher logic**:
   - GTA and Saints Row adapters, and engine or developer crates where two games
     share logic;

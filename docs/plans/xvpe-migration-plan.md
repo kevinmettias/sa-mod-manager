@@ -59,7 +59,7 @@ README §1 records them with their quotes.
   update/storefront providers, typed operations, experiment/research contracts,
   the runtime bridge, the semantic-transformation framework, deployment engines,
   document reading, importers of other tools' state, CLI/UI/orchestration, and
-  the product's composition root.
+  the adapter package schema the host loads (MM-D19).
 - **This repository:** game, engine, developer and publisher adapters only,
   until they split into one repository per game and shared developer and engine
   repositories (MM-D14, MM-D18):

@@ -95,8 +95,8 @@ before code moves.
   - mechanisms/contracts/backends and generic domains;
   - the product host at `crates/apps/xvpe-mod-manager` (owner-approved
     2026-12-10);
-  - the product's composition root, `compositions/xvpe-mod-manager/`, outside
-    the main workspace (MM-D1);
+  - the adapter package schema and the host's package loading (MM-D19; the
+    composition root of MM-D1 was withdrawn 2026-12-12);
   - the adapter contract.
 - **This repository:**
   - adapter crates for GTA SA, GTA IV/EFLC, GTA V and Saints Row
