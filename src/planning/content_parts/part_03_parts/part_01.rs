@@ -302,9 +302,13 @@ fn has_replaced_rendered_priority_line(
 /// The name of the manager-owned ModLoader profile for a given manager profile.
 /// Prefixed and sanitized so it never collides with a user's own profiles and is
 /// safe inside `[Profiles.<name>.*]` headers and a `-modprof <name>` argument.
+/// ModLoader splits such a header on every dot and ignores one that is not
+/// exactly three parts, so a dot a profile name keeps (`v1.2`) left the whole
+/// managed profile unread. A dot becomes `~`, which `safe_name` never produces,
+/// so two manager profiles cannot share one ModLoader profile.
 pub(crate) fn modloader_managed_profile_name(profile_name: &str) -> String
 {
-    return format!("SAMM_{}", safe_name(profile_name));
+    return format!("SAMM_{}", safe_name(profile_name).replace('.', "~"));
 }
 
 /// Point `[Folder.Config] Profile` at `profile`, leaving every other line

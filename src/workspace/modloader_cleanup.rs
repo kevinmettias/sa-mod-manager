@@ -41,7 +41,8 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
         .unwrap_or_default();
     // A section belongs to a live profile when it is that profile's own
     // `[Profiles.SAMM_<name>]` or one of its subsections. Matching whole
-    // managed names keeps a dotted name (`SAMM_v1.2`) in one piece.
+    // managed names keeps the dotted spelling earlier runs wrote
+    // (`SAMM_v1.2`, now `SAMM_v1~2`) from passing for a live profile.
     let is_live = |section: &str| {
         let section = section.to_ascii_lowercase();
         return live
@@ -116,8 +117,9 @@ fn managed_section(line: &str) -> Option<&str>
 }
 
 /// The managed profile name a section belongs to, for reporting: the header
-/// without the ModLoader subsection it ends in. A profile name may itself
-/// contain dots (`SAMM_v1.2`), so only a known subsection is removed.
+/// without the ModLoader subsection it ends in. A stale section from before
+/// dots became `~` may name a dotted profile (`SAMM_v1.2`), so only a known
+/// subsection is removed.
 fn managed_profile_of(section: &str) -> &str
 {
     return match section.rsplit_once('.')
@@ -216,18 +218,22 @@ mod tests
     fn a_live_profile_with_a_dot_in_its_name_is_not_stale()
     {
         // A profile may be named `v1.2`; its sections are
-        // `[Profiles.SAMM_v1.2.*]`. Splitting the header at every dot read
-        // them as profile `v1`, which does not exist, so they were pruned.
+        // `[Profiles.SAMM_v1~2.*]`, since ModLoader ignores a header with a
+        // dot in the profile name. The live sections stay; the dotted
+        // spelling earlier runs wrote, which ModLoader never read, is stale.
         let root = prune_fixture(
             "dotted",
             &["v1.2"],
-            "[Folder.Config]\nProfile = SAMM_v1.2\n[Profiles.SAMM_v1.2.Priority]\nA = 1\n",
+            "[Folder.Config]\nProfile = SAMM_v1~2\n[Profiles.SAMM_v1~2.Priority]\nA = 1\n[Profiles.SAMM_v1.2.Priority]\nA = 1\n",
         );
 
         let result = prune_stale_managed_profiles(&root).fixture("prune");
 
-        assert!(result.rendered.is_none(), "nothing is pruned: {:?}", result.removed_profiles);
-        assert!(result.removed_profiles.is_empty());
+        assert_eq!(result.removed_profiles, vec!["SAMM_v1.2".to_string()]);
+        assert!(!result.reset_active_profile, "the live profile stays active");
+        let rendered = result.rendered.fixture("the stale spelling is pruned");
+        assert!(rendered.contains("[Profiles.SAMM_v1~2.Priority]"), "{rendered}");
+        assert!(!rendered.contains("[Profiles.SAMM_v1.2.Priority]"), "{rendered}");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 

@@ -1,6 +1,8 @@
 /// Fixture values: the priority spread under judgment is what these name.
 const SAMPLE_PRIORITY_02: i32 = 100;
 const SAMPLE_SPREAD_START: usize = 2;
+/// ModLoader reads a section header as exactly `Profiles`, a profile name and a section.
+const MODLOADER_PROFILE_HEADER_PARTS: usize = 3;
 
     #[test]
     fn equal_priority_conflict_is_flagged_ambiguous()
@@ -258,6 +260,46 @@ PriorityLimit = 200
         assert!(name.starts_with("SAMM_"));
         assert!(!name.contains(' '));
         assert!(!name.contains('!'));
+    }
+
+    #[test]
+    fn a_dotted_profile_name_stays_one_modloader_profile()
+    {
+        // ModLoader splits `[Profiles.<name>.<section>]` on every dot and
+        // ignores a header that is not exactly three parts, and `-modprof`
+        // names a profile whole. A profile called `v1.2` was written as
+        // `[Profiles.SAMM_v1.2.Priority]`, which ModLoader never read: the
+        // run's priorities, ignored mods and ignored files did not apply.
+        let managed = modloader_managed_profile_name("v1.2");
+        assert_ne!(
+            managed,
+            modloader_managed_profile_name("v1_2"),
+            "two manager profiles never share one ModLoader profile"
+        );
+        let mut priorities = BTreeMap::new();
+        priorities.insert("early_mod".to_string(), 1);
+        let ini = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+            existing: None,
+            profile: &managed,
+            parent: "Default",
+            limit: MODLOADER_TEST_LIMIT,
+            folder_priorities: &priorities,
+            ignore_folders: &["off_mod".to_string()],
+            ignore_files: &[],
+        })
+        .fixture("a new managed profile renders");
+        let headers: Vec<&str> = ini
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("[Profiles."))
+            .collect();
+        assert!(!headers.is_empty(), "{ini}");
+        for header in headers
+        {
+            let parts: Vec<&str> = header.trim_matches(['[', ']']).split('.').collect();
+            assert_eq!(parts.len(), MODLOADER_PROFILE_HEADER_PARTS, "ModLoader reads {header} as a profile section");
+            assert_eq!(parts[1], managed, "{header} names the profile -modprof activates");
+        }
     }
 
     #[test]
