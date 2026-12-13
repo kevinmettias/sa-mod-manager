@@ -92,6 +92,8 @@ pub(crate) fn game_executable_names() -> &'static [&'static str]
         "sr3_pc.exe",
         "saintsrowthethird.exe",
         "saintsrowthethird_dx11.exe",
+        // The launcher Saints Row: The Third ships and the adapter launches.
+        "game_launcher.exe",
         "srttr.exe",
     ];
 }

@@ -58,6 +58,45 @@ mod tests
     }
 
     #[test]
+    fn every_executable_an_adapter_launches_is_protected_from_mod_copies()
+    {
+        // A run and a bootstrap install never copy over an executable a game
+        // adapter recognises: the list says so, but it was kept by hand and
+        // missed Saints Row: The Third's game_launcher.exe, which the adapter
+        // launches, so a package carrying one replaced the game's own.
+        use crate::prelude::FixtureValue;
+        let installs: &[&[&str]] = &[
+            &["gta_sa.exe"],
+            &["gta-sa.exe"],
+            &["GTAIV.exe", "EFLC.exe", "PlayGTAIV.exe"],
+            &["GTA5.exe", "PlayGTAV.exe"],
+            &["GTA5_Enhanced.exe"],
+            &["SR2_pc.exe"],
+            &["SaintsRowTheThird.exe", "SaintsRowTheThird_DX11.exe", "game_launcher.exe"],
+            &["SRTTR.exe"],
+        ];
+        let protected = crate::constants::game_executable_names();
+        for (index, executables) in installs.iter().enumerate()
+        {
+            let root = temp_root(&format!("protected-executables-{index}"));
+            for name in executables.iter()
+            {
+                fs::write(root.join(name), b"exe").fixture("write the executable");
+            }
+            let install = discover_install_at(&root).fixture("the install is detected");
+            for executable in install.variants.iter().flat_map(|variant| variant.executables.iter())
+            {
+                assert!(
+                    protected.contains(&executable.to_ascii_lowercase().as_str()),
+                    "{executable} ({:?}) is launched by its adapter but not protected",
+                    install.adapter
+                );
+            }
+            fs::remove_dir_all(&root).fixture("remove fixture");
+        }
+    }
+
+    #[test]
     fn detects_gta_v_legacy_and_enhanced_variants()
     {
         let root = temp_root("gta-v");
