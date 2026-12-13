@@ -2,7 +2,7 @@
 impl SanAndreasModUi
 {
 
-    fn environment_built_panel(&self, ui: &mut egui::Ui, status: &CowStatus)
+    fn environment_built_panel(ui: &mut egui::Ui, status: &CowStatus)
     {
 
             ui.label(format!("Built at {}", status.environment_root));

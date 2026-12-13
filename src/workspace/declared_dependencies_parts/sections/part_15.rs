@@ -41,6 +41,6 @@
             .iter()
             .find(|requirement| requirement.version.as_deref() == Some(">=2.0"))
             .fixture("mismatch row");
-        assert_eq!(mismatch.provider_version.as_deref(), Some("1.0.0"));
+        assert_eq!(mismatch.provider_version.as_deref(), Some("1.0.0")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         crate::test_support::remove_fixture_tree(&root);
     }

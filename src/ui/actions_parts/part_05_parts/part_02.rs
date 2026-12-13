@@ -243,7 +243,7 @@ impl SanAndreasModUi
 
     pub(super) fn install_steam_launch_prompt(&mut self)
     {
-        let (manager, shim) = match self.steam_intercept_request()
+        let (manager, shim) = match Self::steam_intercept_request()
         {
             Ok(paths) => paths,
             Err(err) =>
@@ -286,7 +286,7 @@ impl SanAndreasModUi
 
     pub(super) fn remove_steam_launch_prompt(&mut self)
     {
-        let (manager, shim) = match self.steam_intercept_request()
+        let (manager, shim) = match Self::steam_intercept_request()
         {
             Ok(paths) => paths,
             Err(err) =>
@@ -323,7 +323,7 @@ impl SanAndreasModUi
 
     pub(super) fn check_steam_launch_prompt(&mut self)
     {
-        let (manager, shim) = match self.steam_intercept_request()
+        let (manager, shim) = match Self::steam_intercept_request()
         {
             Ok(paths) => paths,
             Err(err) =>
@@ -362,7 +362,7 @@ impl SanAndreasModUi
         }
     }
 
-    fn steam_intercept_request(&self) -> Result<(PathBuf, PathBuf), AppError>
+    fn steam_intercept_request() -> Result<(PathBuf, PathBuf), AppError>
     {
         let manager = std::env::current_exe()?;
         let shim = manager

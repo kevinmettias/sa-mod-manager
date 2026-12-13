@@ -15,10 +15,10 @@ mod tests
     {
         assert_eq!(comparable_setting_value("10.00"), "10");
         assert_eq!(comparable_setting_value("10"), "10");
-        assert_eq!(comparable_setting_value("0.10"), "0.1");
+        assert_eq!(comparable_setting_value("0.10"), "0.1"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(comparable_setting_value("-0.0"), "0");
-        assert_eq!(comparable_setting_value(".5"), "0.5");
-        assert_eq!(
+        assert_eq!(comparable_setting_value(".5"), "0.5"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             comparable_setting_value("1.0, 2.0"),
             "1.0, 2.0",
             "a list of numbers stays text"
@@ -151,7 +151,7 @@ mod tests
             "the same holds for non-config text targets"
         );
         let changed = "[HANDLING]\nPEYOTE 1500.0 3.0 90\n";
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             config_lines_unique_to(changed, loser)
                 .into_iter()
                 .map(|line| line.text)

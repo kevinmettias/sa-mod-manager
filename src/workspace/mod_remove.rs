@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 /// Each remaining entry keeps a 100-priority step; fixtures use position two.

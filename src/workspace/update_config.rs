@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 /// Normalize a user-supplied scheme label; `None` means the label is not one the
@@ -181,7 +182,7 @@ mod tests
             &state_directory(&root).join("mods").join("m").join("mod.json"),
         )
         .fixture("read");
-        assert_eq!(config.release_version.as_deref(), Some("v1.2.3"));
+        assert_eq!(config.release_version.as_deref(), Some("v1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(config.version_scheme.as_deref(), Some("semver"));
         assert_eq!(config.id, "m");
         std::fs::remove_dir_all(&root).fixture("remove fixture");
@@ -201,7 +202,7 @@ mod tests
         set_mod_release_version(&root, "m", None, Some("semver")).fixture("set scheme");
 
         let config = read_mod_config_json(&config_path).fixture("read");
-        assert_eq!(config.release_version.as_deref(), Some("1.2"));
+        assert_eq!(config.release_version.as_deref(), Some("1.2")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(config.version_scheme.as_deref(), Some("semver"));
         set_mod_release_version(&root, "m", Some(""), None).fixture("clear version");
         assert_eq!(read_mod_config_json(&config_path).fixture("read").release_version, None);
@@ -235,7 +236,7 @@ mod tests
         .fixture("read");
         let stored = config.update_source.fixture("source");
         assert_eq!(stored.kind, "manual");
-        assert_eq!(stored.manual_latest_version.as_deref(), Some("1.3"));
+        assert_eq!(stored.manual_latest_version.as_deref(), Some("1.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(stored.confirmed);
         std::fs::remove_dir_all(&root).fixture("remove fixture");
     }

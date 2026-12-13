@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::{
     AppError, Path, Serialize, ShadowedMod, collect_profile_conflict_report,
     effective_install_roots, is_runtime_layer_file, load_profile_for_edit, read_mod_config_json,

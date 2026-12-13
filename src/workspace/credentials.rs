@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 pub(crate) const NEXUS_CREDENTIAL_TARGET: &str = "sa-mod-manager:nexus-api-key";
@@ -230,6 +231,9 @@ mod tests
     #[test]
     fn an_empty_key_is_rejected_before_writing()
     {
-        assert!(set_nexus_api_key("  ").is_err());
+        assert!(matches!(
+            set_nexus_api_key("  "),
+            Err(AppError::Usage(ref message)) if message == "the Nexus API key is empty"
+        ));
     }
 }

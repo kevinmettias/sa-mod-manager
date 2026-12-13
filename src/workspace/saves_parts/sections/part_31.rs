@@ -6,7 +6,7 @@
         let oldest = snapshot_saves(&root, "p", &policy, "test")
             .fixture("snapshot")
             .fixture("a snapshot");
-        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
+        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS)); // flakiness: allow: the sleep makes the snapshot's modification time differ; the assertion reads that timestamp
         fs::write(saves.join("GTASAsf1.b"), b"two").fixture("write save");
         snapshot_saves(&root, "p", &policy, "test").fixture("snapshot").fixture("a snapshot");
         fs::write(saves.join("GTASAsf1.b"), b"live").fixture("write save");

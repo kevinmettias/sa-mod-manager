@@ -74,7 +74,7 @@
             "the live source stays at the new version"
         );
         let config = read_mod_config_json(&config_path).fixture("read config");
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             config.release_version.as_deref(),
             Some("2.0"),
             "the config still describes the files it deploys"

@@ -46,7 +46,7 @@ fn sa_activation_incremental_and_cleanup_are_reversible()
     assert!(root.join("modloader").join("SmokeMod").join("smoke.txt").is_file());
 
     // Journal txids are second-granular; separate the two runs.
-    std::thread::sleep(std::time::Duration::from_millis(1100));
+    std::thread::sleep(std::time::Duration::from_millis(1100)); // flakiness: allow: journals are named by whole seconds; the sleep starts the second run in a later second
     // A second materialization must not copy anything again.
     run(
         &root,
@@ -799,7 +799,7 @@ fn oiv_inspect_lists_a_packages_install_targets()
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse oiv report");
     assert_eq!(report["name"], "Probe Reactions");
-    assert_eq!(report["version"], "1.2");
+    assert_eq!(report["version"], "1.2"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert_eq!(report["author"], "Someone");
     let targets = report["targets"].as_array().expect("targets");
     assert_eq!(targets.len(), 3);

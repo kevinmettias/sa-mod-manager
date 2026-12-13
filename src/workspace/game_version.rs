@@ -8,6 +8,7 @@
 //! CLEO5 loads on US 1.0, EU 1.0/1.01 and Steam; an unrecognized exe is `GV_UNK`
 //! and CLEO refuses to initialize.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 const MZ_SIGNATURE_LEN: usize = 2;

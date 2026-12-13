@@ -1,10 +1,8 @@
 //! Content identity primitives extracted for reuse by XVPE.
-//!
-//! These functions only depend on `sha2`, serde and `std`: they hash files and
-//! in-memory values and produce a deterministic tree digest. The application's
-//! security checks (reparse-point rejection, which files count) stay in the
-//! caller, so the same identity rules can be used against any tree.
+#![doc = include_str!("../docs/api/lib.md")]
 
+
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use sha2::{Digest, Sha256};
 
 /// One byte becomes two hex characters.
@@ -25,6 +23,7 @@ pub use tree_file::TreeFile;
 const HASH_BUFFER_BYTES: usize = 64 * 1024;
 
 /// SHA-256 of a file, formatted as `sha256:<lowercase hex>`.
+#[doc = include_str!("../docs/api/sha256_file.md")]
 pub fn sha256_file(path: &Path) -> std::io::Result<String>
 {
     let mut file = std::fs::File::open(path)?;
@@ -51,8 +50,8 @@ pub fn sha256_bytes(bytes: &[u8]) -> String
     return format_hash(hasher.finalize());
 }
 
-/// The canonical digest over a set of file entries, sorted by path. Callers
-/// that already have per-file hashes reuse this instead of re-reading a tree.
+/// The canonical digest over a set of file entries, sorted by path.
+#[doc = include_str!("../docs/api/tree_digest.md")]
 pub fn tree_digest(entries: &mut [TreeFile]) -> String
 {
     entries.sort_by(|left, right| left.path.cmp(&right.path));

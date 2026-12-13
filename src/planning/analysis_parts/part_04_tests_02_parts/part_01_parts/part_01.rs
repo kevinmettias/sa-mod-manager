@@ -25,7 +25,7 @@ const SAMPLE_THREE_02: usize = 3;
         assert_eq!(report.package_metadata.len(), 1);
         let metadata = &report.package_metadata[0];
         assert_eq!(metadata.id.as_deref(), Some("examplemod"));
-        assert_eq!(metadata.version.as_deref(), Some("1.2.3"));
+        assert_eq!(metadata.version.as_deref(), Some("1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(
             metadata
                 .dependencies

@@ -34,7 +34,7 @@ mod oiv_inspect_tests
     {
         let assembly = parse_oiv_assembly(ASSEMBLY);
         assert_eq!(assembly.name.as_deref(), Some("Realistic Euphoria Reactions"));
-        assert_eq!(assembly.version.as_deref(), Some("1.1"));
+        assert_eq!(assembly.version.as_deref(), Some("1.1")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(assembly.author.as_deref(), Some("ChrisPy"));
         assert_eq!(assembly.targets.len(), SAMPLE_TARGET_COUNT);
         assert_eq!(assembly.targets[0].archive, "update/update.rpf");

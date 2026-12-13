@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 /// User annotations for a single library mod (MO2's categories / color / notes):

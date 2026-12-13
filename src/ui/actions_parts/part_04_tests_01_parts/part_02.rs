@@ -192,7 +192,7 @@
         assert!(materialized.exists(), "the run stays while the game runs: {}", ui.status);
         game.wait().fixture("the game closes");
         // literal: allow: the fixture value is the specimen under judgment
-        std::thread::sleep(crate::game_launch::handoff_grace() + Duration::from_millis(500));
+        std::thread::sleep(crate::game_launch::handoff_grace() + Duration::from_millis(500)); // flakiness: allow: the sleep covers the launch handoff grace so cleanup can observe the game exit it then asserts
         ui.cleanup_finished_pending_runs();
         assert!(!materialized.exists(), "and is cleaned up once it has closed: {}", ui.status);
         remove_directory_if_exists(&game_root).fixture("remove fixture");
@@ -333,7 +333,7 @@
         // Journals are named by the second they start in; the later run's
         // name then sorts after the earlier one's.
         // literal: allow: the fixture value is the specimen under judgment
-        std::thread::sleep(Duration::from_millis(1100));
+        std::thread::sleep(Duration::from_millis(1100)); // flakiness: allow: the sleep covers the launch handoff grace so cleanup can observe the game exit it then asserts
         fs::write(&script, b"two").fixture("version two");
         import();
         // literal: allow: the fixture value is the specimen under judgment

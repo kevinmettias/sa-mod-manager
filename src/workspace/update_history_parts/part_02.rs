@@ -196,7 +196,7 @@ mod tests
         let captured = capture_current_version(&root, "m", "pre-import")
             .fixture("capture")
             .fixture("entry");
-        assert_eq!(captured.release_version.as_deref(), Some("1.0"));
+        assert_eq!(captured.release_version.as_deref(), Some("1.0")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(captured.files, 1);
         fs::write(
             library_root(&root, "m").join("source").join("data").join("a.dat"),
@@ -220,7 +220,7 @@ mod tests
             &state_directory(&root).join("mods").join("m").join("mod.json"),
         )
         .fixture("read config");
-        assert_eq!(config.release_version.as_deref(), Some("1.0"));
+        assert_eq!(config.release_version.as_deref(), Some("1.0")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         let versions = list_mod_versions(&root, "m").fixture("list");
         assert!(versions.len() >= SAMPLE_VERSION_COUNT);
         fs::remove_dir_all(&root).fixture("remove fixture");
@@ -249,7 +249,7 @@ mod tests
 
         let restored: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&config_path).fixture("read")).fixture("parse");
-        assert_eq!(restored["release_version"], "1.0", "the captured version comes back");
+        assert_eq!(restored["release_version"], "1.0", "the captured version comes back"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(restored["review"], "approved", "the approval made since is kept");
         assert_eq!(
             restored["update_source"]["kind"], "manual",

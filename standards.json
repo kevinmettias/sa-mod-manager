@@ -67,5 +67,8 @@
   ],
   "suppression": {
     "markers": "allowed"
+  },
+  "telemetry": {
+    "none": "This repository is a local desktop mod manager. It instruments nothing: no analytics, no remote logging, no metrics sink. Its only diagnostics are the local log files and journals under the game state directory, which never leave the machine."
   }
 }

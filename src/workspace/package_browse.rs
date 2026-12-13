@@ -6,6 +6,7 @@
 //! storefront or assistant can present what is available and what the manager
 //! can substantiate before proposing an operation.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 /// Fixture values: the browsed package under judgment is what this names.
@@ -291,7 +292,7 @@ mod tests
             .find(|entry| entry.id == "alpha")
             .fixture("alpha");
         assert_eq!(alpha.name.as_deref(), Some("Alpha Pack"));
-        assert_eq!(alpha.release_version.as_deref(), Some("1.2.0"));
+        assert_eq!(alpha.release_version.as_deref(), Some("1.2.0")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(alpha.profiles, vec!["p".to_string()]);
         assert_eq!(
             alpha.source.as_ref().map(|source| source.kind.as_str()),

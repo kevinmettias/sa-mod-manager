@@ -1,6 +1,7 @@
 //! Marker phrases that turn a readme line into a compatibility statement, and
 //! the generic conditional advice that must not be mistaken for one.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 /// Whether a lowercased readme line declares a compatibility problem. Generic
 /// conditional advice is excluded: it is not a declaration about a named mod.
 pub(crate) fn has_conflict_marker(line: &str) -> bool

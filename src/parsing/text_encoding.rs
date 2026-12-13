@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 /// UTF-16 code units are two bytes; its BOM is one code unit.
@@ -418,7 +419,7 @@ mod tests
         let decoded_text = decode_text_with_encoding(bytes);
         let decoded = decoded_text.text;
         let encoding = decoded_text.encoding;
-        assert_eq!(decoded, "2-acordo de licen\u{00e7}a.txt");
+        assert_eq!(decoded, "2-acordo de licen\u{00e7}a.txt"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(encoding, TextEncoding::Windows1252);
         assert_eq!(
             encode_text(&decoded, encoding),

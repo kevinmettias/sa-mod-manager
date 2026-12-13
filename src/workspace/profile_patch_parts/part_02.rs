@@ -40,34 +40,36 @@ mod tests
     fn invalid_operations_and_escaping_targets_are_refused()
     {
         let root = test_fixture("invalid");
-        assert!(
-            add_profile_patch(AddProfilePatch {
-                game_root: &root,
-                profile_name: "stress",
-                target: "../outside.ini",
-                operation: "append-line",
-                match_text: None,
-                line: Some("x"),
-                key: None,
-                value: None,
-                section: None,
-            })
-            .is_err()
-        );
-        assert!(
-            add_profile_patch(AddProfilePatch {
-                game_root: &root,
-                profile_name: "stress",
-                target: "config.ini",
-                operation: "explode",
-                match_text: Some("x"),
-                line: Some("y"),
-                key: None,
-                value: None,
-                section: None,
-            })
-            .is_err()
-        );
+        let outside = add_profile_patch(AddProfilePatch {
+            game_root: &root,
+            profile_name: "stress",
+            target: "../outside.ini",
+            operation: "append-line",
+            match_text: None,
+            line: Some("x"),
+            key: None,
+            value: None,
+            section: None,
+        });
+        assert!(matches!(
+            outside,
+            Err(AppError::Usage(ref message)) if message.contains("unsafe source root")
+        ));
+        let unknown = add_profile_patch(AddProfilePatch {
+            game_root: &root,
+            profile_name: "stress",
+            target: "config.ini",
+            operation: "explode",
+            match_text: Some("x"),
+            line: Some("y"),
+            key: None,
+            value: None,
+            section: None,
+        });
+        assert!(matches!(
+            unknown,
+            Err(AppError::Usage(ref message)) if message.contains("patch target")
+        ));
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 

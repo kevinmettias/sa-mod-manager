@@ -338,7 +338,7 @@ at = "500000000"
             state.version_marker.as_deref(),
             Some("PCSX2 Savestate Version.id")
         );
-        assert_eq!(state.state_version.as_deref(), Some("2.0"));
+        assert_eq!(state.state_version.as_deref(), Some("2.0")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(
             state
                 .layout_sha256

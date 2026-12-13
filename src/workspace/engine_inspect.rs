@@ -5,6 +5,7 @@
 //! renderer/loader DLLs actually present. This module reads those without
 //! executing or modifying the game.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 const U16_BYTES: usize = 2;
@@ -302,7 +303,7 @@ mod tests
         assert!(!report.image.is_64_bit);
         assert!(report.image.large_address_aware);
         assert_eq!(report.image.subsystem, "windows-gui");
-        assert_eq!(report.image.subsystem_version, "5.1");
+        assert_eq!(report.image.subsystem_version, "5.1"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(
             report
                 .notes

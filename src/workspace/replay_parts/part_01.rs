@@ -65,6 +65,7 @@ pub(crate) struct ReplayEvent
     /// Nanoseconds since the trace's zero, in canonical decimal-string form.
     pub at: String,
     #[serde(flatten)]
+    /// What the replayed event changed.
     pub kind: ReplayEventKind,
 }
 

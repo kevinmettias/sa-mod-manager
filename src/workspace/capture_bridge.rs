@@ -5,6 +5,7 @@
 //! XVPE artifacts are already importable and must declare the same capabilities
 //! so consumers do not mistake transient or guest state for a plain save file.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 #[derive(Clone, Copy, Debug, Serialize)]

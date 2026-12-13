@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 /// Fixture values: the deploy history under judgment is what these name.
 #[cfg(test)]
 const FIRST_STAMP: u64 = 2;

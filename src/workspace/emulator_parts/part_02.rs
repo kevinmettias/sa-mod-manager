@@ -165,7 +165,7 @@ mod tests
             {
                 break;
             }
-            std::thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
+            std::thread::sleep(Duration::from_millis(POLL_INTERVAL_MS)); // flakiness: allow: the sleep lets the emulator's poll interval elapse before the assertion reads its state
         }
         assert!(
             landed.to_ascii_lowercase().contains("slot.p2s"),

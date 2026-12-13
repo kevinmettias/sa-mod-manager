@@ -8,7 +8,7 @@
         let manifest = read_manifest(&root, "p")
             .fixture("read manifest")
             .fixture("manifest");
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             manifest.game_version.as_deref(),
             Some("gta-sa:sa-1.0:1.0 US")
         );

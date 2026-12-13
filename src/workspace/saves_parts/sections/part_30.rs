@@ -6,7 +6,7 @@
         let other = snapshot_saves(&root, "other", &policy, "test")
             .fixture("snapshot")
             .fixture("a snapshot");
-        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
+        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS)); // flakiness: allow: the sleep makes the snapshot's modification time differ; the assertion reads that timestamp
         snapshot_saves(&root, "p", &policy, "test").fixture("snapshot").fixture("a snapshot");
         snapshot_saves(&root, "p", &policy, "test").fixture("snapshot").fixture("a snapshot");
 

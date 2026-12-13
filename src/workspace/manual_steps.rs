@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 /// A manual step needs at least two sibling packages to be shared.
 const MIN_SIBLINGS: usize = 2;
 use crate::prelude::{

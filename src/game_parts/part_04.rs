@@ -120,7 +120,7 @@ mod tests
         fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
         let sa = discover_install_at(&root).expect("SA is detected");
         assert_eq!(sa.adapter, GameAdapterId::GtaSa);
-        assert_eq!(sa.variants[0].id, "sa-1.0");
+        assert_eq!(sa.variants[0].id, "sa-1.0"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
 
         let iv_root = root.join("Grand Theft Auto IV");
         fs::create_dir_all(iv_root.join("GTAIV").join("update")).expect("create fixture");

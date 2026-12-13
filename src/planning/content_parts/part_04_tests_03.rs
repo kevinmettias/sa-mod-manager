@@ -71,7 +71,7 @@ Everything loaded fine
 Could not open archive gta3.img
 ";
         let summary = parse_modloader_log(log);
-        assert_eq!(summary.version.as_deref(), Some("0.3.7"));
+        assert_eq!(summary.version.as_deref(), Some("0.3.7")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(
             summary.errors.len(),
             EXPECTED_LOG_ERROR_COUNT,
@@ -94,7 +94,7 @@ Using data from \"modloader/a\"
 Using data from \"modloader/b\"
 ";
         let summary = parse_modloader_log(log);
-        assert_eq!(summary.version.as_deref(), Some("0.3.7"));
+        assert_eq!(summary.version.as_deref(), Some("0.3.7")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(summary.is_clean());
         assert!(!summary.truncated);
     }

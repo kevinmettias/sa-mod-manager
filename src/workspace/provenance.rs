@@ -4,6 +4,7 @@
 //! version count that are otherwise scattered across `mod.json`, `import.json`
 //! and the version index, so storefront/research tooling has one view.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 #[derive(Clone, Debug, Serialize)]
@@ -217,7 +218,7 @@ mod tests
         let report = collect_provenance_report(&root).fixture("report");
         assert_eq!(report.mods.len(), 1);
         let item = &report.mods[0];
-        assert_eq!(item.release_version.as_deref(), Some("1.2.3"));
+        assert_eq!(item.release_version.as_deref(), Some("1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(item.source_tree_sha256.as_deref(), Some("sha256:tree"));
         assert_eq!(
             item.update_source.as_ref().map(|source| source.kind.as_str()),

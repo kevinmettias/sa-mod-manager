@@ -389,7 +389,7 @@
             .fixture("a scanner opens the file");
         let released = std::thread::spawn(move || {
             // literal: allow: the fixture value is the specimen under judgment
-            std::thread::sleep(std::time::Duration::from_millis(150));
+            std::thread::sleep(std::time::Duration::from_millis(150)); // flakiness: allow: the sleep makes the file's modification time differ; the assertion reads that timestamp, not a fixed delay
             drop(scanner);
         });
 

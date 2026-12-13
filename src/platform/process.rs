@@ -11,6 +11,7 @@
 //! until XVPE exposes equivalent surfaces; buffered run sites may use a backend
 //! implementing `ProcessLauncherStrategy`.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};

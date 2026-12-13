@@ -32,7 +32,7 @@
             .find(|requirement| requirement.dependency == "librarymod")
             .fixture("requirement row");
         assert_eq!(row.provider.as_deref(), Some("zeta"));
-        assert_eq!(row.provider_version.as_deref(), Some("2.0.0"), "the chosen provider's version");
+        assert_eq!(row.provider_version.as_deref(), Some("2.0.0"), "the chosen provider's version"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(row.status, DECLARED_STATUS_SATISFIED);
         crate::test_support::remove_fixture_tree(&root);
     }

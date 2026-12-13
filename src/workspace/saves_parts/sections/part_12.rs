@@ -25,7 +25,7 @@
             .expect("a snapshot is expected");
         assert_eq!(first.files.len(), 1);
         assert!(PathBuf::from(&first.directory).join("snapshot.json").exists());
-        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
+        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS)); // flakiness: allow: the sleep makes the snapshot's modification time differ; the assertion reads that timestamp
         let second = snapshot_saves(&root, "default", &policy, "test")
             .expect("snapshot again")
             .expect("a snapshot is expected");

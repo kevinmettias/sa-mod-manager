@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::{
     AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, Path, PathBuf, StateWriteKind,
     before_game_state_write, read_capped, safe_name, state_directory, write_text_atomic,

@@ -94,7 +94,7 @@ mod tests
         let entries = parse_nexus_search(&value, "gtasanandreas", SAMPLE_SEARCH_LIMIT);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].provider, "nexus");
-        assert_eq!(entries[0].version.as_deref(), Some("0.3.7"));
+        assert_eq!(entries[0].version.as_deref(), Some("0.3.7")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(entries[0].downloads, SAMPLE_DOWNLOADS);
         assert!(
             entries[0]

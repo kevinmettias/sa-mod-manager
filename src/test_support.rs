@@ -1,5 +1,6 @@
 //! Shared helpers for unit tests.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 /// Tests wait up to five polls fifty milliseconds apart.

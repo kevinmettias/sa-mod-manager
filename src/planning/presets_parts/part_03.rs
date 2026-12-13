@@ -84,7 +84,7 @@ mod diff_tests
         let unmatched = mix.unmatched_selectors;
         assert_eq!(patches.len(), 1);
         assert_eq!(patches[0].key.as_deref(), Some("Bloom - Size"));
-        assert_eq!(patches[0].value.as_deref(), Some("0.25"));
+        assert_eq!(patches[0].value.as_deref(), Some("0.25")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(unmatched.is_empty());
         let outcome = apply_line_patches(base, &patches);
         assert!(outcome.text.contains("Bloom - Size=0.25"), "{}", outcome.text);
@@ -103,7 +103,7 @@ mod diff_tests
         let entries = parse_preset(base);
         assert_eq!(entries.len(), SAMPLE_DIFF_COUNT);
         assert_eq!(entries[0].key, "heightReflect.width");
-        assert_eq!(entries[0].value, "100.00");
+        assert_eq!(entries[0].value, "100.00"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
 
         let overlay = parse_preset("heightReflect.width\t120.00\nheightReflect.height\t250.00\n");
         let mix = selected_mix_patches(base, &overlay, &[]);
@@ -144,9 +144,9 @@ mod diff_tests
         let changed = parse_preset("[A]\nClouds - Coverage=0.0\nClouds - Coverage=0.9\n");
         let patches = selected_mix_patches(base, &changed, &[]).patches;
         assert_eq!(patches.len(), 1);
-        assert_eq!(patches[0].value.as_deref(), Some("0.9"));
+        assert_eq!(patches[0].value.as_deref(), Some("0.9")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         let outcome = apply_line_patches(base_repeated, &patches);
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             outcome.text, "[A]\nClouds - Coverage=0.9\nClouds - Coverage=0.9\n",
             "every base occurrence follows the effective overlay value"
         );

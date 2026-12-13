@@ -56,12 +56,12 @@ mod tests
     fn parses_release_and_prefers_an_archive()
     {
         let release = parse_github_release(&release()).fixture("parse");
-        assert_eq!(release.tag, "v1.2.3");
-        assert_eq!(release.page_url.as_deref(), Some("https://github.com/owner/repo/releases/tag/v1.2.3"));
+        assert_eq!(release.tag, "v1.2.3"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+        assert_eq!(release.page_url.as_deref(), Some("https://github.com/owner/repo/releases/tag/v1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(release.assets.len(), SAMPLE_ASSET_COUNT);
         assert_eq!(release.assets[1].sha256.as_deref(), Some("abc123"));
         let asset = select_github_asset(&release, None).fixture("asset");
-        assert_eq!(asset.name, "mod-1.2.3.zip");
+        assert_eq!(asset.name, "mod-1.2.3.zip"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         let selected = select_github_asset(&release, Some("source")).fixture("pattern");
         assert_eq!(selected.name, "source.tar.gz");
     }
@@ -93,7 +93,7 @@ mod tests
         }));
         assert_eq!(metadata.name.as_deref(), Some("Prop Vehicles Project"));
         assert_eq!(metadata.author.as_deref(), Some("Makar_SmW86"));
-        assert_eq!(metadata.version.as_deref(), Some("1.4"));
+        assert_eq!(metadata.version.as_deref(), Some("1.4")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(metadata.picture_url.as_deref(), Some("https://staticdelivery.nexusmods.com/mods/233008.png"));
 
         // A moderated page can omit name/summary/description/picture.
@@ -157,7 +157,7 @@ mod tests
             "name": "A Mod"
         }))
         .fixture("mod");
-        assert_eq!(version, "2.1");
+        assert_eq!(version, "2.1"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(name.as_deref(), Some("A Mod"));
         let link = parse_nexus_download_link(&serde_json::json!([
             { "name": "main.zip", "URI": "https://cdn.example/main.zip" }
@@ -188,7 +188,10 @@ mod tests
     fn a_release_without_a_tag_is_rejected()
     {
         let value = serde_json::json!({ "assets": [] });
-        assert!(parse_github_release(&value).is_err());
+        assert!(matches!(
+            parse_github_release(&value),
+            Err(AppError::Usage(ref message)) if message.contains("tag_name")
+        ));
     }
 
     #[test]
@@ -200,12 +203,12 @@ mod tests
             { "assets": [] }
         ]));
         assert_eq!(releases.len(), SAMPLE_RELEASE_COUNT);
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             select_github_release(&releases, Some("android"), PrereleaseAllowance::StableOnly)
                 .map(|release| release.tag.as_str()),
             Some("android-v1.0.0")
         );
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             select_github_release(&releases, None, PrereleaseAllowance::StableOnly)
                 .map(|release| release.tag.as_str()),
             Some("desktop-v2.0.0")
@@ -215,11 +218,11 @@ mod tests
             { "tag_name": "v2.0.0-rc1", "prerelease": true, "assets": [] },
             { "tag_name": "v1.9.0", "assets": [] }
         ]));
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             select_github_release(&pre, None, PrereleaseAllowance::StableOnly).map(|release| release.tag.as_str()),
             Some("v1.9.0")
         );
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             select_github_release(&pre, None, PrereleaseAllowance::Allow).map(|release| release.tag.as_str()),
             Some("v2.0.0-rc1")
         );
@@ -231,9 +234,9 @@ mod tests
         let html = "<h2>Version: 2.1.4</h2><p>needs GTA 1.0</p>";
         let (version, evidence) =
             extract_page_version(html, Some("Version:")).fixture("version");
-        assert_eq!(version, "2.1.4");
+        assert_eq!(version, "2.1.4"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(evidence.contains("2.1.4"));
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             extract_page_version(html, None).map(|(version, _)| version),
             Some("2.1.4".to_string())
         );
@@ -245,7 +248,7 @@ mod tests
     {
         let html =
             r#"<svg viewBox="0 0 16 16" version="1.1"><path/></svg><p>Version 4.2.0</p>"#;
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             extract_page_version(html, None).map(|(version, _)| version),
             Some("4.2.0".to_string())
         );
@@ -255,7 +258,7 @@ mod tests
     fn reads_a_jsonish_version_without_a_marker()
     {
         let html = r#"<script>{"version":"3.0.1"}</script>"#;
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             extract_page_version(html, None).map(|(version, _)| version),
             Some("3.0.1".to_string())
         );
@@ -287,7 +290,7 @@ mod tests
             "a different pattern must not reuse the entry"
         );
         let loaded = read_page_cache(&root, url, Some("Version:")).fixture("read cache");
-        assert_eq!(loaded.version, "1.2.3");
+        assert_eq!(loaded.version, "1.2.3"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(loaded.etag.as_deref(), Some("abc"));
         std::fs::remove_dir_all(&root).fixture("remove fixture");
     }

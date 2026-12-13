@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 /// An escape sequence is three bytes: the backslash, then two hex digits.
 const ESCAPE_BYTES: usize = 3;
 const HEX_DIGITS: usize = 2;

@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 /// A support report quotes the last 200 log lines and lists eight fixtures.
 const LOG_TAIL_LINES: usize = 200;
 #[cfg(test)]

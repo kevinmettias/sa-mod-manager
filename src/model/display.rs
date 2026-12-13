@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 /// Latin-1 text tops out at 0xFF; a numeric id token has at least eight digits;
@@ -446,7 +447,7 @@ mod tests
             humanize_mod_name("90s_atmosphere_weapons_pack_reborn"),
             "90s Atmosphere Weapons Pack Reborn"
         );
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             humanize_mod_name("GTAIV.EFLC.FusionFix-v5.1.2"),
             "GTA IV EFLC Fusion Fix V5.1.2"
         );

@@ -22,7 +22,7 @@
         let snapshot = snapshot_saves(&root, "p", &policy, "test")
             .fixture("snapshot")
             .fixture("a snapshot exists");
-        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
+        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS)); // flakiness: allow: the sleep makes the snapshot's modification time differ; the assertion reads that timestamp
         fs::write(&save, b"newer").fixture("write newer save");
 
         let refused = restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Unforced)

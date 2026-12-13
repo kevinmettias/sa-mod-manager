@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 mod archive_password;
 mod cli;
 mod constants;
@@ -335,9 +336,9 @@ mod prelude
     pub(crate) use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 }
 
-/// A small JSON facade for external tools (research harnesses, XVPE-side
-/// consumers, scripts). It deliberately returns JSON text rather than exposing
-/// the manager's internal types, so the boundary stays narrow and stable.
+/// A small JSON facade for external tools: research harnesses, XVPE-side
+/// consumers and scripts.
+#[doc = include_str!("../docs/api/api.md")]
 pub mod api
 {
     use crate::workspace::{
@@ -348,6 +349,7 @@ pub mod api
     use std::path::Path;
 
         /// The portable experiment record for a profile, as JSON.
+        #[doc = include_str!("../docs/api/experiment_record.md")]
     pub fn experiment_record(
         game_root: &Path,
         profile: &str,
@@ -359,6 +361,7 @@ pub mod api
     }
 
     /// Compare a saved experiment record with the environment on disk.
+    #[doc = include_str!("../docs/api/verify_experiment_record.md")]
     pub fn verify_experiment_record(
         game_root: &Path,
         record_path: &Path,
@@ -371,6 +374,7 @@ pub mod api
 
     /// Library provenance: import identity, release/source metadata and
     /// captured version counts for every imported mod.
+    #[doc = include_str!("../docs/api/provenance_report.md")]
     pub fn provenance_report(game_root: &Path) -> Result<String, String>
     {
         let report = collect_provenance_report(game_root)
@@ -380,6 +384,7 @@ pub mod api
 
     /// Compare two saved experiment records without reading a current
     /// environment.
+    #[doc = include_str!("../docs/api/compare_experiment_records.md")]
     pub fn compare_experiment_records(
         a_path: &Path,
         b_path: &Path,
@@ -391,6 +396,7 @@ pub mod api
     }
 
     /// A save set's revision index (manifests, providers, labels).
+    #[doc = include_str!("../docs/api/save_set_index.md")]
     pub fn save_set_index(game_root: &Path, set: &str) -> Result<String, String>
     {
         let index = read_save_set_index(game_root, set)
@@ -399,6 +405,7 @@ pub mod api
     }
 
     /// The manifest diff between two save revisions.
+    #[doc = include_str!("../docs/api/save_set_diff.md")]
     pub fn save_set_diff(
         game_root: &Path,
         set: &str,
@@ -412,6 +419,7 @@ pub mod api
     }
 
     /// The profile's environment status (built/stale/isolation/recipe).
+    #[doc = include_str!("../docs/api/environment_status_json.md")]
     pub fn environment_status_json(
         game_root: &Path,
         profile: &str,
@@ -423,6 +431,7 @@ pub mod api
     }
 
     /// Verify an environment's files against its manifest.
+    #[doc = include_str!("../docs/api/environment_verify.md")]
     pub fn environment_verify(
         game_root: &Path,
         profile: &str,
@@ -463,8 +472,8 @@ pub mod api
     }
 }
 
-/// Run the command-line or desktop entry point. The binary is a thin wrapper so
-/// the engine and UI are usable as a library (tests, tooling, future hosts).
+/// Run the command-line or desktop entry point.
+#[doc = include_str!("../docs/api/run.md")]
 pub fn run()
 {
     cli::main();

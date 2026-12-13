@@ -101,7 +101,7 @@ mod tests
         assert_eq!(outcome.applied, SAMPLE_APPLIED_NARROW);
         assert!(outcome.unmatched.is_empty());
         // Only the Audio Volume changed; Video keeps its own value.
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             outcome.text,
             "[Audio]\nVolume=0.9\n\n[Video]\nVolume=1.0\nFov=75\n"
         );
@@ -120,7 +120,7 @@ mod tests
                 None,
             )],
         );
-        assert_eq!(outcome.text, "INFERNUS 1400.0 0.6\nBANSHEE 1200.0 0.5\n");
+        assert_eq!(outcome.text, "INFERNUS 1400.0 0.6\nBANSHEE 1200.0 0.5\n"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(outcome.applied, 1);
     }
 

@@ -22,7 +22,7 @@ impl SanAndreasModUi
             let built = status.as_ref().map(|status| status.built).unwrap_or(false);
             match status.as_ref().filter(|status| status.built)
             {
-                Some(status) => self.environment_built_panel(ui, status),
+                Some(status) => Self::environment_built_panel(ui, status),
                 None =>
                 {
                     ui.weak(

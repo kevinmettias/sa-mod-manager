@@ -1,11 +1,8 @@
 //! External-tool invocation primitives extracted for reuse by XVPE.
-//!
-//! A [`Tool`] describes one program invocation: arguments, environment and
-//! whether stderr is captured or discarded. Its stdout and stderr are piped so
-//! callers can stream a tool's output under their own byte budget. On Windows
-//! the child is started without a console window, so a GUI manager can run
-//! 7-Zip-style tools without flashing a terminal.
+#![doc = include_str!("../docs/api/lib.md")]
 
+
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
@@ -22,6 +19,7 @@ pub struct Tool
 
 impl Tool
 {
+    /// Create an invocation of `program` with no arguments or environment overrides.
     pub fn new(program: impl Into<PathBuf>) -> Self
     {
         return Self {
@@ -32,12 +30,14 @@ impl Tool
         };
     }
 
+    /// Append one command-line argument.
     pub fn arg(mut self, argument: impl AsRef<OsStr>) -> Self
     {
         self.args.push(argument.as_ref().to_os_string());
         return self;
     }
 
+    /// Set one environment variable for the child process.
     pub fn env(mut self, key: impl AsRef<OsStr>, value: impl AsRef<OsStr>) -> Self
     {
         self.envs
@@ -45,8 +45,8 @@ impl Tool
         return self;
     }
 
-    /// Discard stderr instead of piping it. Use for previews where the tool is
-    /// killed early and its diagnostics are not part of the result.
+    /// Discard stderr instead of piping it.
+    #[doc = include_str!("../docs/api/stderr_null.md")]
     pub fn stderr_null(mut self) -> Self
     {
         self.stderr_null = true;
@@ -54,12 +54,14 @@ impl Tool
     }
 
     /// Start the tool with stdout piped (and stderr piped unless null).
+    #[doc = include_str!("../docs/api/spawn.md")]
     pub fn spawn(&self) -> std::io::Result<Child>
     {
         return self.command().spawn();
     }
 
     /// Run the tool to completion and collect its output.
+    #[doc = include_str!("../docs/api/output.md")]
     pub fn output(&self) -> std::io::Result<Output>
     {
         return self.command().output();

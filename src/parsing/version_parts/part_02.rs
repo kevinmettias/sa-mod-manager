@@ -151,13 +151,13 @@ mod tests
     #[test]
     fn maven_ranges_are_inclusive_or_exclusive_at_each_end()
     {
-        assert_eq!(version_satisfies("[1.20,1.21)", "1.20.5"), Some(true));
-        assert_eq!(version_satisfies("[1.20,1.21)", "1.21"), Some(false));
-        assert_eq!(version_satisfies("[1.20,1.21)", "1.19.9"), Some(false));
+        assert_eq!(version_satisfies("[1.20,1.21)", "1.20.5"), Some(true)); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+        assert_eq!(version_satisfies("[1.20,1.21)", "1.21"), Some(false)); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+        assert_eq!(version_satisfies("[1.20,1.21)", "1.19.9"), Some(false)); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(version_satisfies("(1.20,1.21]", "1.20"), Some(false));
         assert_eq!(version_satisfies("(1.20,1.21]", "1.21"), Some(true));
         assert_eq!(version_satisfies("[1.20,]", "9.9"), Some(true));
-        assert_eq!(version_satisfies("[,1.21)", "1.0"), Some(true));
+        assert_eq!(version_satisfies("[,1.21)", "1.0"), Some(true)); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(version_satisfies("[1.20]", "1.20.0"), Some(true));
         assert_eq!(version_satisfies("[1.20]", "1.20.1"), Some(false));
     }

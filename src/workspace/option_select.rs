@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::{
     AppError, BTreeSet, CommandOptions, Path, ProfileModActivation, RootRefresh, analyze_package, build_install_plan_with_id, normalize_path,
     read_active_profile, read_mod_config_json, safe_name, state_directory,

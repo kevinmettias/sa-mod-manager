@@ -10,7 +10,10 @@ use crate::TreeFile;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackageTreeManifest
 {
+    /// The files the package contains, in tree order.
     pub files: Vec<TreeFile>,
+    /// The SHA-256 digest of the serialized file tree.
     pub tree_sha256: String,
+    /// The sum of the files' sizes, in bytes.
     pub total_bytes: u64,
 }

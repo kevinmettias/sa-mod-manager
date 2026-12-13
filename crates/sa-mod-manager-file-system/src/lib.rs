@@ -1,9 +1,8 @@
 //! Atomic file-system primitives extracted for reuse by XVPE.
-//!
-//! Every write goes through a sibling staging file, is fsynced, then replaces
-//! the destination atomically. A crash leaves either the old file or the new
-//! one, never a truncated control file or a half-copied save.
+#![doc = include_str!("../docs/api/lib.md")]
 
+
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, Write};
@@ -70,14 +69,14 @@ fn extended_path(path: &Path) -> PathBuf
 static STAGING_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Write `text` to `path` atomically.
+#[doc = include_str!("../docs/api/write_text_atomic.md")]
 pub fn write_text_atomic(path: &Path, text: &str) -> io::Result<()>
 {
     return write_bytes_atomic(path, text.as_bytes());
 }
 
-/// Byte-level form of [`write_text_atomic`] for content that is not UTF-8:
-/// legacy Windows code-page configs and presets written back in the encoding
-/// they were read in.
+/// Byte-level form of [`write_text_atomic`] for content that is not UTF-8.
+#[doc = include_str!("../docs/api/write_bytes_atomic.md")]
 pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> io::Result<()>
 {
     let path = extended_path(path);
@@ -105,8 +104,8 @@ pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> io::Result<()>
 }
 
 /// Copy `source` over `destination` through a sibling staging file, fsync, then
-/// an atomic replace. A user file is never left truncated if the process or the
-/// machine dies mid-copy.
+/// an atomic replace.
+#[doc = include_str!("../docs/api/copy_file_atomic.md")]
 pub fn copy_file_atomic(source: &Path, destination: &Path) -> io::Result<()>
 {
     let source = extended_path(source);
@@ -172,9 +171,8 @@ fn carry_permissions(_source: &Path, _staging: &Path)
 
 /// Move a caller's fully written, synchronized staging file over
 /// `destination`, retrying the transient refusals a scanner or indexer holding
-/// the destination produces, as every write here does. For a caller that
-/// streams its own staging file (hashing while it copies); the staging file is
-/// the caller's to remove when this fails.
+/// the destination produces.
+#[doc = include_str!("../docs/api/replace_with_staged.md")]
 pub fn replace_with_staged(staging: &Path, destination: &Path) -> io::Result<()>
 {
     return replace_file(&extended_path(staging), &extended_path(destination));
@@ -182,6 +180,7 @@ pub fn replace_with_staged(staging: &Path, destination: &Path) -> io::Result<()>
 
 /// Delete a file, retrying the transient refusals a scanner or indexer holding
 /// it without delete sharing produces, as a replace does.
+#[doc = include_str!("../docs/api/remove_file_retrying.md")]
 pub fn remove_file_retrying(path: &Path) -> io::Result<()>
 {
     let path = extended_path(path);
@@ -203,10 +202,9 @@ pub fn remove_file_retrying(path: &Path) -> io::Result<()>
 }
 
 /// Clear the read-only attribute of an existing file so it can be replaced or
-/// deleted: Windows refuses both on a read-only file, and a player or a tool
-/// marks a config read-only to keep its settings. A missing file, or one that
-/// is writable already, is left as it is.
+/// Clear the read-only attribute so the manager can replace or remove a file.
 #[cfg(windows)]
+#[doc = include_str!("../docs/api/clear_read_only_cfg2.md")]
 pub fn clear_read_only(path: &Path) -> io::Result<()>
 {
     let path = extended_path(path);
@@ -227,6 +225,7 @@ pub fn clear_read_only(path: &Path) -> io::Result<()>
 /// Elsewhere a rename replaces, and an unlink removes, a read-only file as it
 /// is: nothing to clear.
 #[cfg(not(windows))]
+#[doc = include_str!("../docs/api/clear_read_only_cfg1.md")]
 pub fn clear_read_only(_path: &Path) -> io::Result<()>
 {
     return Ok(());

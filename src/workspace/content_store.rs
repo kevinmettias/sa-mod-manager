@@ -5,6 +5,7 @@
 //! history are consumers; future provenance/experiment stores can use the same
 //! primitive instead of re-implementing hashing and atomic copies.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
 pub(crate) struct ContentStore

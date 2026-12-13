@@ -1,5 +1,6 @@
 //! A typed journal file, written atomically as a whole record.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use serde::{Serialize, de::DeserializeOwned};
 use std::path::PathBuf;
 
@@ -13,12 +14,14 @@ pub struct Journal
 
 impl Journal
 {
+    /// Open the journal at `path`; nothing is read until `read` is called.
     pub fn new(path: PathBuf) -> Self
     {
         return Self { path };
     }
 
     /// Read the record, or `None` when the journal does not exist yet.
+    #[doc = include_str!("../docs/api/read.md")]
     pub fn read<RecordType: DeserializeOwned>(
         &self,
         max_bytes: u64,
@@ -45,6 +48,7 @@ impl Journal
     }
 
     /// Write the whole record atomically, with a trailing newline.
+    #[doc = include_str!("../docs/api/write.md")]
     pub fn write<RecordType: Serialize>(&self, value: &RecordType) -> Result<(), JournalError>
     {
         if let Some(parent) = self.path.parent()

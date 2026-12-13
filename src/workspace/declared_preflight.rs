@@ -1,6 +1,7 @@
 //! Preflight findings for dependencies a package declares in its own
 //! machine-readable metadata (`depends`/`breaks` in Fabric or Forge formats).
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use super::preflight::PreflightOutcome;
 use crate::prelude::{
     DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,

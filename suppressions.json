@@ -780,6 +780,13 @@
       "reason": "This file is the workspace's transaction-journal adapter to the record-log crate; the single edge is the intended boundary, not a misplaced file.",
       "owner": "kmett",
       "expires": "2027-05-31"
+    },
+    {
+      "check": "check-test-coverage",
+      "path": "**/part_*.rs",
+      "reason": "Include fragments carry module test sections in a physical file whose name differs from the production unit, so the coverage rule cannot match a test to the unit it exercises; the real name/address defects this rule targets are handled in non-fragment modules.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
     }
   ]
 }

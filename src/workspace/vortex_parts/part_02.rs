@@ -350,12 +350,12 @@ mod tests
             parse_vortex_file_name("Ninja Gaiden 2 Black - Mod Loader v1.3.1-18-v-1-3-1-1739338465.zip");
         assert_eq!(parsed.display_name, "Ninja Gaiden 2 Black Mod Loader");
         assert_eq!(parsed.nexus_mod_id, Some(SAMPLE_SECOND_ID));
-        assert_eq!(parsed.version.as_deref(), Some("1.3.1"));
+        assert_eq!(parsed.version.as_deref(), Some("1.3.1")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
 
         let parsed = parse_vortex_file_name("Prepackaged UE4SS-14-1-0-1738032254.zip");
         assert_eq!(parsed.display_name, "Prepackaged UE4SS");
         assert_eq!(parsed.nexus_mod_id, Some(SAMPLE_THIRD_ID));
-        assert_eq!(parsed.version.as_deref(), Some("1.0"));
+        assert_eq!(parsed.version.as_deref(), Some("1.0")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
 
         let parsed = parse_vortex_file_name("eternalmodinjector_df86c.zip");
         assert_eq!(parsed.nexus_mod_id, None);
@@ -423,7 +423,7 @@ mod tests
         assert_eq!(report.imported, 1);
         assert_eq!(report.entries[0].status, "would import");
         assert_eq!(report.entries[0].display_name, "Prop Vehicles Project");
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             report.entries[0].mod_id.as_deref(),
             Some("prop_vehicles_project-233008-1.4-1700000000")
         );
@@ -475,7 +475,7 @@ mod tests
             .get("test_mod-123-1.0-1700000000")
             .fixture("display record");
         assert_eq!(record.title.as_deref(), Some("Test Mod"));
-        assert_eq!(record.version.as_deref(), Some("1.0"));
+        assert_eq!(record.version.as_deref(), Some("1.0")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(record.nexus_mod_id, Some(SAMPLE_RECORD_ID));
         fs::remove_dir_all(&root).fixture("remove fixture");
     }

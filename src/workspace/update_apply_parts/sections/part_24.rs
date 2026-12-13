@@ -64,7 +64,7 @@
         let applied = apply();
         assert_eq!(applied.batch.items[0].status, "skipped-stale");
         assert_eq!(fs::read_to_string(&library_source).fixture("read source"), before, "3.0 is not replaced");
-        assert_eq!(
+        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
             read_mod_config_json(&config_path).fixture("read config").release_version.as_deref(),
             Some("3.0")
         );

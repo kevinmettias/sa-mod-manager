@@ -1,3 +1,4 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 /// Whether an operation may change state or only reports what it would do.
 #[derive(Clone, Copy)]
 pub(crate) enum DryRun

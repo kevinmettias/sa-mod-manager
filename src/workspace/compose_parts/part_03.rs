@@ -291,7 +291,10 @@ mod tests
                 skip: Vec::new(),
             },
         );
-        assert!(neither.is_err());
+        assert!(matches!(
+            neither,
+            Err(AppError::Usage(ref message)) if message.contains("exactly one")
+        ));
         let both = plan_pick_to_compose(
             0,
             ComposePlanPick {
@@ -301,7 +304,10 @@ mod tests
                 skip: Vec::new(),
             },
         );
-        assert!(both.is_err());
+        assert!(matches!(
+            both,
+            Err(AppError::Usage(ref message)) if message.contains("exactly one")
+        ));
     }
 }
 

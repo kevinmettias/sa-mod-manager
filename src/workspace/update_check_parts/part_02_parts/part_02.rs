@@ -179,7 +179,7 @@ mod tests
         fs::write(&path, serde_json::to_string(&body).fixture("index")).fixture("write index");
         let cache = read_update_cache(&root);
         assert_eq!(cache.len(), 1);
-        assert_eq!(cache["m"].latest_version, "2.0");
+        assert_eq!(cache["m"].latest_version, "2.0"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
 
         // A malformed index falls back to the per-mod files (none here).
         fs::write(&path, "{not json").fixture("break index");

@@ -252,7 +252,7 @@ mod tests
         let metadata = parse_bethesda_plugin(&bytes, "Mods/Example.esp").fixture("parse plugin");
         assert_eq!(metadata.format, "bethesda");
         assert_eq!(metadata.id.as_deref(), Some("Example"));
-        assert_eq!(metadata.version.as_deref(), Some("1.7"));
+        assert_eq!(metadata.version.as_deref(), Some("1.7")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         let ids: Vec<&str> = metadata
             .dependencies
             .iter()
@@ -322,7 +322,7 @@ mod tests
         }"#;
         let metadata = parse_fabric_metadata(text, "fabric.mod.json").fixture("parse");
         assert_eq!(metadata.id.as_deref(), Some("examplemod"));
-        assert_eq!(metadata.version.as_deref(), Some("2.0.1"));
+        assert_eq!(metadata.version.as_deref(), Some("2.0.1")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(metadata.dependencies.iter().any(|dependency| {
             dependency.id == "fabric-api"
                 && dependency.kind == "requires"
@@ -369,7 +369,7 @@ versionRange="*"
         let metadata = parse_forge_metadata(text, "META-INF/mods.toml", "forge").fixture("parse");
         assert_eq!(metadata.id.as_deref(), Some("examplemod"));
         assert_eq!(metadata.name.as_deref(), Some("Example Forge Mod"));
-        assert_eq!(metadata.version.as_deref(), Some("1.4.0"));
+        assert_eq!(metadata.version.as_deref(), Some("1.4.0")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(metadata
             .dependencies
             .iter()

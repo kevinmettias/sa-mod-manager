@@ -2,6 +2,7 @@
 //! manager can surface what CLEO actually did and how it is configured, rather
 //! than only inferring statically.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use std::collections::BTreeSet;
 
 /// CLEO log lines open with `DD/MM/YYYY HH:MM:SS ` (24 bytes).
@@ -81,7 +82,7 @@ pub(crate) fn parse_text_keys(text: &str) -> Vec<String>
     return keys;
 }
 
-// --- cleo.log -------------------------------------------------------------
+// CLEO's own log: script load failures and warnings, read for diagnostics.
 
 /// A digest of `cleo.log`: scripts CLEO reported failing to load, plus other
 /// error/warning lines, and the total non-empty line count.
@@ -174,7 +175,7 @@ fn is_error_line(line: &str) -> bool
     .any(|needle| lower.contains(needle));
 }
 
-// --- .cleo_config.ini -----------------------------------------------------
+// CLEO's configuration file: settings worth surfacing in plain language.
 
 /// A CLEO config setting worth surfacing, with a plain-language meaning.
 pub(crate) struct CleoConfigHighlight

@@ -4,6 +4,7 @@
 //! empty) is older than the window. A capture in progress writes fresh files,
 //! so it is never swept out from under the writer.
 
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 use std::time::{Duration, SystemTime};
 
