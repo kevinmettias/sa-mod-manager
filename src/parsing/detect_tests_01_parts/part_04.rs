@@ -317,3 +317,58 @@ Drag & drop contents of the Sounds folder into the archive
         assert_eq!(files, shipped.len(), "both files go to scripts/: {targets:?}");
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
+
+    #[test]
+    fn a_named_file_inside_a_mirrored_destination_is_not_nested_twice()
+    {
+        // "Copy handling.dat to GTAIV/common/data" in a package whose wrapper
+        // `Handling/` mirrors common/data: the file's words also spell the
+        // wrapper, which became the source, so its whole tree was copied into
+        // common/data and handling.dat landed in common/data/common/data,
+        // where the game never reads it, with the readme beside it.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-mirrored-destination-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let package = root.join("package");
+        let wrapper = package.join("Handling");
+        std::fs::create_dir_all(wrapper.join("common").join("data")).expect("create fixture");
+        std::fs::write(wrapper.join("common").join("data").join("handling.dat"), b"h").expect("write fixture");
+        std::fs::write(wrapper.join("readme.txt"), "Copy handling.dat to GTAIV/common/data and replace.\n")
+            .expect("write fixture");
+        let report = crate::prelude::analyze_package(&package, &game).expect("analyze fixture");
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let placements: Vec<_> = plan
+            .operations
+            .iter()
+            .map(|operation| (&operation.source_root, &operation.target_root))
+            .collect();
+        let file = "Handling/common/data/handling.dat";
+        let landed: Vec<std::path::PathBuf> = plan
+            .operations
+            .iter()
+            .filter_map(|operation| {
+                if operation.source_root.eq_ignore_ascii_case(file)
+                {
+                    return Some(operation.target_root.join("handling.dat"));
+                }
+                let prefix = format!("{}/", operation.source_root.to_ascii_lowercase());
+                let relative = file.to_ascii_lowercase().strip_prefix(&prefix)?.to_string();
+                return Some(operation.target_root.join(relative));
+            })
+            .collect();
+        let expected = game.join("common").join("data").join("handling.dat");
+        assert_eq!(landed, vec![expected], "handling.dat lands in common/data once: {placements:?}");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }

@@ -328,6 +328,14 @@ fn readme_instruction_from_line(
         })
         .or_else(|| step_folder_target(trimmed, context.step_folder.as_deref()))
         .map(|target| crate::planning::readme_prose::target_with_created_folder(trimmed, target));
+    // "Copy handling.dat to GTAIV/common/data": the file's words also spell
+    // the package's wrapper (`Handling/`), whose own common/data mirrors the
+    // destination. Copied whole, the wrapper nests common/data twice; the
+    // payload is the mirrored folder that holds the named file.
+    if let Some(mirrored) = mirrored_destination_source(&report.entries, lower, source.as_deref(), target.as_deref())
+    {
+        source = Some(mirrored);
+    }
     if source.is_none()
     {
         // A line that quotes a specific file ("move \"d3d9.dll\" …") must only

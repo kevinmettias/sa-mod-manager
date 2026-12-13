@@ -210,17 +210,6 @@ fn package_sources_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<Mu
 }
 
 /// Package files the line names by file name, at any depth.
-fn package_files_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<String>
-{
-    return entries
-        .iter()
-        .filter(|entry| !entry.is_dir)
-        .map(|entry| normalize_path(&entry.path))
-        .filter(|path| !is_documentation_path(path))
-        .filter(|path| has_name_mention(line, file_name(path)))
-        .collect();
-}
-
 fn multi_folder_target(line: &str, aliases: &[String], adapter: Option<GameAdapterId>) -> MultiFolderTarget
 {
     // "Extract the CLEO and modloader folders to your GTA SA folder": both
@@ -304,6 +293,39 @@ fn review_only_instruction(
             },
         },
     );
+}
+
+/// The folder inside `source` that mirrors `target`, when the line names a
+/// package file there: a wrapper whose `common/data/handling.dat` the line
+/// sends to `common/data` is copied from its own `common/data`.
+fn mirrored_destination_source(
+    entries: &[PackageEntry],
+    line: &str,
+    source: Option<&str>,
+    target: Option<&str>,
+) -> Option<String>
+{
+    let (source, target) = (source?, target?);
+    let prefix = format!("{}/", normalize_path(source).to_ascii_lowercase());
+    let target = normalize_path(target).to_ascii_lowercase();
+    return package_files_named_in_line(entries, line).iter().find_map(|file| {
+        let lower = file.to_ascii_lowercase();
+        let relative = lower.strip_prefix(&prefix)?;
+        let (folder, _) = relative.rsplit_once('/')?;
+        let mirrors = target == folder || target.ends_with(&format!("/{folder}"));
+        return mirrors.then(|| file[..prefix.len() + folder.len()].to_string());
+    });
+}
+
+fn package_files_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<String>
+{
+    return entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .map(|entry| normalize_path(&entry.path))
+        .filter(|path| !is_documentation_path(path))
+        .filter(|path| has_name_mention(line, file_name(path)))
+        .collect();
 }
 
 fn multi_placement_target(inherited: &MultiFolderTarget, keep_name: &str) -> Option<String>
