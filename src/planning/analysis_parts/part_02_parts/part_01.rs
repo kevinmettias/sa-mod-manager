@@ -353,14 +353,19 @@ fn readme_paragraph_context_original(lines: &[&str], index: usize) -> String
 /// The next non-empty line when this line ends in a connector, so a readme that
 /// wraps a path onto the following line ("copy the miura folder to" /
 /// "x:\Grand Theft Auto V\update\x64\dlcpacks") still yields one instruction.
+/// An unfinished sentence wrapped just before its destination ("Copy the files
+/// from the data folder" / "to your modloader folder.") continues the same
+/// way; a finished one followed by "To uninstall, …" does not.
 fn readme_line_continuation(lines: &[&str], index: usize) -> Option<String>
 {
-    let current = normalize_readme_line(lines.get(index)?.trim());
+    let original = lines.get(index)?.trim();
+    let current = normalize_readme_line(original);
     let connector = current.ends_with(" to")
         || current.ends_with(" into")
         || current.ends_with(" in")
         || current.ends_with(" at")
         || current.ends_with(':');
+    let unfinished = !original.ends_with(['.', '!', '?', ';', ')']);
     for line in lines.iter().skip(index + 1)
     {
         let trimmed = line.trim();
@@ -368,13 +373,21 @@ fn readme_line_continuation(lines: &[&str], index: usize) -> Option<String>
         {
             continue;
         }
-        if is_readme_section_heading(&normalize_readme_line(trimmed))
+        let normalized = normalize_readme_line(trimmed);
+        if is_readme_section_heading(&normalized)
         {
             return None;
         }
+        let leads_with_destination = normalized
+            .split_whitespace()
+            .next()
+            .is_some_and(|word| DESTINATION_MARKERS.contains(&word));
+        let wrapped_destination = unfinished && leads_with_destination;
         // A bare download link on the next line belongs to this instruction
         // ("FIRST, use this mod and install it." / "https://…").
-        if connector || crate::planning::readme_prose::is_download_link_line(trimmed)
+        let download_link = crate::planning::readme_prose::is_download_link_line(trimmed);
+        let continues_instruction = connector || wrapped_destination || download_link;
+        if continues_instruction
         {
             return Some(trimmed.to_string());
         }

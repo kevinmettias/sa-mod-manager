@@ -362,3 +362,41 @@
         assert_eq!(extras, Some("CLEO"), "a wrapped destination still applies");
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_sentence_wrapped_before_its_destination_keeps_it()
+    {
+        // "Copy the files from the \"data\" folder" / "to your modloader
+        // folder." is one sentence wrapped before its destination. Only a line
+        // ending in a connector ("… folder to") was joined to the next, so the
+        // destination was read from the paragraph, where the CLEO step beside
+        // it won: the data folder was copied into CLEO/. A finished sentence
+        // followed by one that starts with "To" is still two sentences.
+        let root = test_root("readme_wrapped_destination");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("Wrapped.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Pack/data/x.dat", "x"),
+                ("Pack/CLEO/a.cs", "a"),
+                (
+                    "Pack/readme.txt",
+                    "Installation:\nCopy the files from the \"data\" folder\nto your modloader folder.\nCopy the \"CLEO\" folder to your game folder.\nTo uninstall, delete them.",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let target_of = |source: &str| {
+            return report
+                .readme_instructions
+                .iter()
+                .find(|instruction| instruction.source.as_deref() == Some(source))
+                .and_then(|instruction| instruction.target.clone());
+        };
+        assert_eq!(target_of("Pack/data").as_deref(), Some("modloader"), "the wrapped destination applies");
+        assert_eq!(target_of("Pack/CLEO").as_deref(), Some("CLEO"), "the next step keeps its own");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
