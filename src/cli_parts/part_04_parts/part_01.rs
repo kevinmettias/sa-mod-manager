@@ -66,28 +66,17 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
 /// Apply the SA-specific safe fixes while the run lock is held.
 fn apply_sa_safe_fixes(game_root: &Path, run_lock: &RunLock) -> Result<(), AppError>
 {
-    let prune = prune_stale_managed_profiles(game_root)?;
-    if let Some(content) = prune.rendered
+    let profile = read_active_profile(game_root);
+    let fixes = apply_safe_doctor_fixes(game_root, &profile, run_lock)?;
+    if let Some(journal) = &fixes.prune_journal
     {
-        let ini = game_root.join("modloader").join("modloader.ini");
-        let journal = rewrite_game_file_journaled(
-            run_lock,
-            GameFileRewrite {
-                game_root,
-                path: &ini,
-                content: &content,
-                description: "modloader-prune",
-            },
-        )?;
         println!("fixed: pruned stale ModLoader profiles (journal {})", journal.display());
     }
-    let profile = read_active_profile(game_root);
-    let fixed = apply_compat_fixes(game_root, &profile)?;
-    if fixed.is_empty() && prune.removed_profiles.is_empty()
+    if fixes.fixed.is_empty() && fixes.removed_profiles.is_empty()
     {
         println!("no safe doctor fixes were needed");
     }
-    for line in fixed
+    for line in fixes.fixed
     {
         println!("fixed: {line}");
     }

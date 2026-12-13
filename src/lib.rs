@@ -218,7 +218,7 @@ mod prelude
         CleoDiagnostics, Executable, ModDisplayOverride, ModMeta, Separator,
         set_mod_display_override, read_profile_display, set_profile_display,
         add_mod_to_profile_json,
-        apply_modloader_priorities, prune_stale_managed_profiles, collect_cleo_diagnostics, collect_overwrite_files,
+        apply_modloader_priorities, prune_stale_managed_profiles, apply_safe_doctor_fixes, collect_cleo_diagnostics, collect_overwrite_files,
         AdoptApply, AdoptReport, BootstrapReport, CleoRuntime, DoctorReport, check_profile_compat,
         ProfileMerge,
         apply_adopt,

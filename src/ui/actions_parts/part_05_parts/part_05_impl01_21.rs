@@ -19,31 +19,21 @@ impl SanAndreasModUi
             return;
         }
         let profile = read_active_profile(&game_root);
-        let result = (|| -> Result<Vec<String>, AppError> {
+        // The same locked steps as `doctor --fix`: the lock is held from before
+        // modloader.ini is read through the profile edits.
+        let result = acquire_run_lock(&game_root).and_then(|run_lock| {
+            let fixes = apply_safe_doctor_fixes(&game_root, &profile, &run_lock)?;
             let mut notes = Vec::new();
-            let prune = prune_stale_managed_profiles(&game_root)?;
-            if let Some(content) = prune.rendered
+            if let Some(journal) = &fixes.prune_journal
             {
-                let run_lock = acquire_run_lock(&game_root)?;
-                let ini = game_root.join("modloader").join("modloader.ini");
-                let journal = rewrite_game_file_journaled(
-                    &run_lock,
-                    GameFileRewrite {
-                        game_root: &game_root,
-                        path: &ini,
-                        content: &content,
-                        description: "modloader-prune",
-                    },
-                )?;
                 notes.push(format!(
                     "pruned stale ModLoader profiles (journal {})",
                     journal.display()
                 ));
             }
-            let apply_compat_fixes_value = apply_compat_fixes(&game_root, &profile);
-            notes.extend(apply_compat_fixes_value?);
+            notes.extend(fixes.fixed);
             return Ok(notes);
-        })();
+        });
         match result
         {
             Ok(notes)=> self.show_doctor_fixes(&profile, notes),

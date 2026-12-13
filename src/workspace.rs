@@ -250,7 +250,7 @@ pub(crate) use vortex::{
     vortex_status,
 };
 pub(crate) use mod_remove::{LibraryRetention, ModRemoval, plan_mod_removal, remove_mod};
-pub(crate) use modloader_cleanup::prune_stale_managed_profiles;
+pub(crate) use modloader_cleanup::{apply_safe_doctor_fixes, prune_stale_managed_profiles};
 pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
 };

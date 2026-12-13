@@ -19,6 +19,53 @@ pub(crate) struct ModloaderPrune
     pub(crate) reset_active_profile: bool,
 }
 
+/// What the SA-specific safe fixes (`doctor --fix`) changed.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SafeDoctorFixes
+{
+    /// The journal of the `modloader.ini` rewrite, when the prune changed it.
+    pub(crate) prune_journal: Option<PathBuf>,
+    /// The stale managed profiles the prune removed.
+    pub(crate) removed_profiles: Vec<String>,
+    /// The catalog fixes applied to the profile.
+    pub(crate) fixed: Vec<String>,
+}
+
+/// Apply the SA-specific safe fixes: prune stale managed ModLoader profiles
+/// (journaled) and apply the catalog fixes to `profile`. The run lock is a
+/// parameter so every caller holds it from before `modloader.ini` is read
+/// through the profile edits: the UI's own copy of these steps took it only
+/// around the ini write, so it read the ini, and with nothing to prune edited
+/// the profile, under a live run.
+pub(crate) fn apply_safe_doctor_fixes(
+    game_root: &Path,
+    profile: &str,
+    run_lock: &crate::planning::RunLock,
+) -> Result<SafeDoctorFixes, AppError>
+{
+    let prune = prune_stale_managed_profiles(game_root)?;
+    let mut fixes = SafeDoctorFixes {
+        removed_profiles: prune.removed_profiles,
+        ..Default::default()
+    };
+    if let Some(content) = prune.rendered
+    {
+        let ini = game_root.join("modloader").join("modloader.ini");
+        let journal = crate::planning::rewrite_game_file_journaled(
+            run_lock,
+            crate::planning::GameFileRewrite {
+                game_root,
+                path: &ini,
+                content: &content,
+                description: "modloader-prune",
+            },
+        )?;
+        fixes.prune_journal = Some(journal);
+    }
+    fixes.fixed = super::apply_compat_fixes(game_root, profile)?;
+    return Ok(fixes);
+}
+
 pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<ModloaderPrune, AppError>
 {
     let mut result = ModloaderPrune::default();
