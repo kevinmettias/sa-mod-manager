@@ -137,7 +137,6 @@ mod winproc
     pub(super) fn program_image_path(pid: u32) -> Option<std::path::PathBuf>
     {
         use std::os::windows::ffi::OsStringExt;
-        let query = query_image_name_fn()?;
         // SAFETY: FFI call taking a plain PID; returns a null handle on failure.
         let handle = unsafe { open_program_handle(PROGRAM_QUERY_LIMITED_INFORMATION, Bool(0), Dword(pid)) };
         if handle.is_null()
@@ -147,7 +146,10 @@ mod winproc
         let mut buffer = vec![0u16; IMAGE_PATH_UNITS];
         let mut size = Dword(IMAGE_PATH_UNITS as u32);
         // SAFETY: `handle` is a valid process handle, `buffer` holds `size` UTF-16 units and both out-pointers reference storage we own.
-        let ok = unsafe { query(handle, Dword(0), buffer.as_mut_ptr(), &mut size) };
+        let ok = unsafe {
+            let query = query_image_name_fn()?;
+            query(handle, Dword(0), buffer.as_mut_ptr(), &mut size)
+        };
         // SAFETY: `handle` came from the `OpenProcess` above and is closed once.
         unsafe { CloseHandle(handle) };
         if ok == Bool(0)

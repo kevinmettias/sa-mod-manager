@@ -138,7 +138,10 @@ fn canonical_decimal(value: &str) -> Option<String>
     let canonical = if fraction.is_empty() {
         whole.to_string()
     } else {
-        format!("{whole}.{fraction}")
+        let mut text = whole.to_string();
+        text.push('.');
+        text.push_str(fraction);
+        text
     };
     if canonical == "0"
     {

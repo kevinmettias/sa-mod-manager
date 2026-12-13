@@ -52,8 +52,13 @@ pub(crate) fn add_profile_rule_constraints(
         {
             for after_id in &after_ids
             {
+                let mut constraint_id = report_id.clone();
+                constraint_id.push(':');
+                constraint_id.push_str(before_id);
+                constraint_id.push(':');
+                constraint_id.push_str(after_id);
                 let constraint = LoadOrderConstraint {
-                    id: format!("{report_id}:{before_id}:{after_id}"),
+                    id: constraint_id,
                     before: before_id.clone(),
                     after: after_id.clone(),
                     reason: reason.clone(),

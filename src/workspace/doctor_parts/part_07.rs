@@ -133,7 +133,10 @@ fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Vec<Finding>)
         }
         else
         {
-            format!("{base} {}", provider_hint(game_root, &providers))
+            let mut detail = base.to_string();
+            detail.push(' ');
+            detail.push_str(&provider_hint(game_root, &providers));
+            detail
         };
         FindingDraft::new(
             "scripts",
@@ -158,7 +161,10 @@ fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Vec<Finding>)
         }
         else
         {
-            format!("{base} {}", provider_hint(game_root, &providers))
+            let mut detail = base.to_string();
+            detail.push(' ');
+            detail.push_str(&provider_hint(game_root, &providers));
+            detail
         };
         FindingDraft::new(
             "scripts",

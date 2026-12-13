@@ -157,14 +157,6 @@ pub(crate) fn collect_vfs_mount_plan(
                 source_base.join(&relative_source)
             };
             let resolved_target = relative_target.to_string_lossy().replace('\\', "/");
-            let root_target = if resolved_target.is_empty()
-            {
-                normalize_path(&root.target)
-            }
-            else
-            {
-                resolved_target
-            };
             let check = super::run_plan::RunFileCheck {
                 policy: &policy,
                 game_root,
@@ -228,6 +220,14 @@ pub(crate) fn collect_vfs_mount_plan(
                 .collect();
             if copied.len() == tree.len()
             {
+                let root_target = if resolved_target.is_empty()
+                {
+                    normalize_path(&root.target)
+                }
+                else
+                {
+                    resolved_target
+                };
                 mounts.push(VfsMount {
                     mod_id: entry.id.clone(),
                     load_order: entry.load_order,

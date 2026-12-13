@@ -214,10 +214,10 @@ pub(crate) fn parse_cleo_config(text: &str) -> CleoConfig
             continue;
         };
         let key = key.trim();
-        let value = rest.split(';').next().unwrap_or("").trim();
         key_count += 1;
         if let Some(note) = annotate_config_key(key)
         {
+            let value = rest.split(';').next().unwrap_or("").trim();
             highlights.push(CleoConfigHighlight {
                 key: key.to_string(),
                 value: value.to_string(),

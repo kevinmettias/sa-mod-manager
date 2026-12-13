@@ -98,10 +98,11 @@ fn known_documents_folder() -> Option<PathBuf>
     let result = unsafe { SHGetKnownFolderPath(&FOLDERID_DOCUMENTS, 0, std::ptr::null_mut(), &mut raw) };
     let path = if result == 0 && !raw.is_null()
     {
-        // SAFETY: on success `raw` points at a NUL-terminated UTF-16 string the call allocated; it is read up to its terminator before being freed below.
-        let length = (0..).take_while(|&index| unsafe { *raw.add(index) } != 0).count();
-        // SAFETY: `length` units before the terminator were just read through the same valid pointer.
-        let units = unsafe { std::slice::from_raw_parts(raw, length) };
+        // SAFETY: on success `raw` points at a NUL-terminated UTF-16 string the call allocated; it is read up to its terminator before being freed below, through the same valid pointer.
+        let units = unsafe {
+            let length = (0..).take_while(|&index| *raw.add(index) != 0).count();
+            std::slice::from_raw_parts(raw, length)
+        };
         Some(PathBuf::from(std::ffi::OsString::from_wide(units)))
     }
     else

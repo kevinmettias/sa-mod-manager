@@ -25,22 +25,22 @@ fn launch_option_edit(
 ) -> Result<(usize, usize, String), AppError>
 {
     let location = locate_launch_option(text, app_id)?;
-    let quoted = quote_vdf(value);
     if let Some((start, end)) = location.value
     {
-        return Ok((start, end, quoted));
+        return Ok((start, end, quote_vdf(value)));
     }
     if let Some(open) = location.app_open
     {
         let indent = line_indent(text, open);
-        let insertion = format!("\n{indent}\t\"LaunchOptions\"\t\t{quoted}");
+        let insertion = format!("\n{indent}\t\"LaunchOptions\"\t\t{}", quote_vdf(value));
         return Ok((open + 1, open + 1, insertion));
     }
     if let Some(close) = location.apps_close
     {
         let indent = line_indent(text, close);
         let insertion = format!(
-            "\n{indent}\t\"{app_id}\"\n{indent}\t{{\n{indent}\t\t\"LaunchOptions\"\t\t{quoted}\n{indent}\t}}"
+            "\n{indent}\t\"{app_id}\"\n{indent}\t{{\n{indent}\t\t\"LaunchOptions\"\t\t{}\n{indent}\t}}",
+            quote_vdf(value)
         );
         return Ok((close, close, insertion));
     }

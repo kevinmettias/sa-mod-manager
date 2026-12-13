@@ -10,7 +10,6 @@ fn materialize_profile_for_run_inner(
     overrides: &[String],
 ) -> Result<PathBuf, AppError>
 {
-    let activate = activate.is_active();
     ensure_gta_install(game_root)?;
     ensure_state(game_root)?;
     // A crashed permanent install leaves a half-applied folder and its lock.
@@ -113,6 +112,7 @@ fn materialize_profile_for_run_inner(
         .unwrap_or(false);
     if sa_runtime
     {
+        let activate = activate.is_active();
         let priority_context = ModLoaderPriorityRunContext {
             entries: &profile.mods,
             profile_name,

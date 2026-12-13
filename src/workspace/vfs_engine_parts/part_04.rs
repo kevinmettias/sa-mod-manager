@@ -77,10 +77,12 @@ mod tests
         {
             fn LocalFree(memory: *mut c_void) -> *mut c_void;
         }
-        let wide: Vec<u16> = OsStr::new(line).encode_wide().chain(std::iter::once(0)).collect();
         let mut count = 0i32;
-        // SAFETY: `wide` is a NUL-terminated UTF-16 string that outlives the call, and `count` is a live i32.
-        let list = unsafe { CommandLineToArgvW(wide.as_ptr(), &mut count) };
+        // SAFETY: the wide string is NUL-terminated and outlives the call, and `count` is a live i32.
+        let list = unsafe {
+            let wide: Vec<u16> = OsStr::new(line).encode_wide().chain(std::iter::once(0)).collect();
+            CommandLineToArgvW(wide.as_ptr(), &mut count)
+        };
         assert!(!list.is_null(), "CommandLineToArgvW failed");
         let mut parsed = Vec::new();
         for index in 0..usize::try_from(count).fixture("argument count")

@@ -48,9 +48,9 @@ fn loose_content_source_root(parts: &[&str]) -> String
 fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     let parts = detection.parts;
-    let notes = BTreeSet::new();
     if has_known_game_directory(parts, detection.adapter)
     {
+        let notes = BTreeSet::new();
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
