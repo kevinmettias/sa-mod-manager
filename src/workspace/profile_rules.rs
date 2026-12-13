@@ -85,8 +85,9 @@ fn same_mod_status(before: &str, after: &str) -> &'static str
 
 /// Persist the edges a LOOT import produced as profile rules, so a later
 /// solve keeps the imported order instead of recomputing it away. A rule with
-/// the same pair already present is left alone (whichever source stored it
-/// first), and the number added is returned.
+/// the same pair already present, either way round, is left alone (whichever
+/// source stored it first): an import never turns a stored decision into a
+/// cycle. The number added is returned.
 pub(crate) fn persist_loot_rules(
     game_root: &Path,
     profile_name: &str,
@@ -103,8 +104,8 @@ pub(crate) fn persist_loot_rules(
             continue;
         }
         let exists = profile.load_order_rules.iter().any(|existing| {
-            return existing.before.eq_ignore_ascii_case(&constraint.before)
-                && existing.after.eq_ignore_ascii_case(&constraint.after);
+            return rule_orders_pair(existing, &constraint.before, &constraint.after)
+                || rule_orders_pair(existing, &constraint.after, &constraint.before);
         });
         if exists
         {
@@ -142,7 +143,9 @@ impl RuleClear
 }
 
 /// Add to (or clear) the profile's scoped ordering rules and return the
-/// stored set. Duplicate rules are kept once, case-insensitively.
+/// stored set. Duplicate rules are kept once, case-insensitively, and a new
+/// rule replaces its reverse: the latest decision for a pair stands, where
+/// keeping both made a cycle the solve refuses until every rule is cleared.
 pub(crate) fn update_profile_order_rules(
     game_root: &Path,
     profile_name: &str,
@@ -163,10 +166,13 @@ pub(crate) fn update_profile_order_rules(
             after: after.clone(),
             ..Default::default()
         };
-        let duplicate = profile.load_order_rules.iter().any(|existing| {
-            return existing.before.eq_ignore_ascii_case(&rule.before)
-                && existing.after.eq_ignore_ascii_case(&rule.after);
-        });
+        profile
+            .load_order_rules
+            .retain(|existing| !rule_orders_pair(existing, &rule.after, &rule.before));
+        let duplicate = profile
+            .load_order_rules
+            .iter()
+            .any(|existing| rule_orders_pair(existing, &rule.before, &rule.after));
         if !duplicate
         {
             profile.load_order_rules.push(rule);
@@ -175,6 +181,12 @@ pub(crate) fn update_profile_order_rules(
     let rules = profile.load_order_rules.clone();
     write_profile_json(game_root, &profile)?;
     return Ok(rules);
+}
+
+/// Whether a stored rule puts `before` ahead of `after`, case-insensitively.
+fn rule_orders_pair(rule: &ProfileOrderRule, before: &str, after: &str) -> bool
+{
+    return rule.before.eq_ignore_ascii_case(before) && rule.after.eq_ignore_ascii_case(after);
 }
 
 #[cfg(test)]
@@ -271,6 +283,74 @@ mod tests
         assert_eq!(reports.len(), 1);
         assert_eq!(reports[0].status, LOAD_ORDER_STATUS_MISSING);
         assert_eq!(reports[0].source, "user");
+    }
+
+    #[test]
+    fn a_new_rule_for_a_pair_replaces_its_reverse_instead_of_forming_a_cycle()
+    {
+        // `load-order --rule two one` then `conflict-prefer <p> one two` stored
+        // both directions; the solve then refused the profile with an
+        // unsatisfiable cycle until every rule was cleared.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-reverse-rule-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let profile = ProfileJson {
+            name: "pair".to_string(),
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).fixture("write fixture profile");
+        let first = [("two".to_string(), "one".to_string())];
+        update_profile_order_rules(&root, "pair", RuleClear::Keep, &first).fixture("first rule");
+        let latest = [("One".to_string(), "two".to_string())];
+        let rules =
+            update_profile_order_rules(&root, "pair", RuleClear::Keep, &latest).fixture("latest rule");
+        let pairs: Vec<(&str, &str)> = rules
+            .iter()
+            .map(|rule| (rule.before.as_str(), rule.after.as_str()))
+            .collect();
+        assert_eq!(pairs, vec![("One", "two")], "the latest decision stands alone");
+        let mods = matchable_mod(&["one", "two"]);
+        let mut constraints = Vec::new();
+        let mut reports = Vec::new();
+        add_profile_rule_constraints(&rules, &mods, &mut constraints, &mut reports);
+        let ordered = vec!["two".to_string(), "one".to_string()];
+        let solution = solve_load_order(&ordered, &constraints);
+        assert!(solution.cycle.is_empty(), "no cycle: {:?}", solution.cycle);
+        assert_eq!(solution.order, vec!["one".to_string(), "two".to_string()]);
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn an_imported_loot_edge_never_reverses_a_stored_rule()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-loot-reverse-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let profile = ProfileJson {
+            name: "loot".to_string(),
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).fixture("write fixture profile");
+        let user = [("a".to_string(), "b".to_string())];
+        update_profile_order_rules(&root, "loot", RuleClear::Keep, &user).fixture("user rule");
+        let reverse = vec![LoadOrderConstraint {
+            id: "loot:after:b:a:b->a".to_string(),
+            before: "B".to_string(),
+            after: "a".to_string(),
+            reason: "LOOT rule".to_string(),
+            evidence: "masterlist.yaml".to_string(),
+            source: "loot".to_string(),
+        }];
+        let added = persist_loot_rules(&root, "loot", &reverse, "masterlist.yaml").fixture("persist");
+        assert_eq!(added, 0, "the user's stored direction for the pair stands");
+        let stored = load_profile_for_edit(&root, "loot").fixture("read profile");
+        assert_eq!(stored.load_order_rules.len(), 1);
+        assert_eq!(stored.load_order_rules[0].before, "a");
+        std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
     fn matchable_mod(ids: &[&str]) -> Vec<MatchableMod>
