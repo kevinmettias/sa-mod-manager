@@ -1,0 +1,102 @@
+    #[test]
+    fn a_readme_step_offered_as_a_choice_is_not_installed_by_default()
+    {
+        // "If you want the night version, copy the Night folder" and
+        // "Optionally, copy the Night folder" offer a choice. The first was
+        // read as an optional-content note about the main folder, so the night
+        // folder dropped out of the plan without being offered; the second
+        // was not read as optional at all, and the night texture was installed
+        // over the main one by default.
+        let root = test_root("readme_offered_choice");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let lines = [
+            "If you want the night version, copy the \"Night\" folder to your modloader folder too.",
+            "Optionally, copy the \"Night\" folder to your modloader folder.",
+        ];
+        for (index, line) in lines.iter().enumerate()
+        {
+            let package = root.join(format!("Choice{index}.zip"));
+            let readme = format!("Installation:\nCopy the \"Main\" folder to your modloader folder.\n{line}\n");
+            write_zip_package(
+                &package,
+                &[
+                    ("Pack/Main/car.dff", "main dff"),
+                    ("Pack/Main/car.txd", "main txd"),
+                    ("Pack/Night/car.txd", "night txd"),
+                    ("Pack/readme.txt", readme.as_str()),
+                ],
+            );
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let plan_with = |includes: BTreeSet<String>| {
+                let options = CommandOptions {
+                    game_root: root.clone(),
+                    profile: "default".to_string(),
+                    includes,
+                    excludes: BTreeSet::new(),
+                    write_manifest: false,
+                };
+                return build_install_plan(&report, &options);
+            };
+            let installs_night = |plan: &InstallPlan| {
+                return plan.operations.iter().any(|operation| operation.source_root == "Pack/Night");
+            };
+            let plan = plan_with(BTreeSet::new());
+            let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+            assert!(!installs_night(&plan), "{line}: the choice is not installed by default: {sources:?}");
+            assert!(
+                !sources.iter().any(|source| source.to_ascii_lowercase().ends_with("readme.txt")),
+                "{line}: the readme beside the choice is not installed: {sources:?}"
+            );
+            assert!(
+                report.conditional_sources.iter().any(|source| source == "Pack/Night"),
+                "{line}: the choice is offered: {:?}",
+                report.conditional_sources
+            );
+            let chosen = plan_with(["Pack/Night".to_string()].into_iter().collect());
+            assert!(installs_night(&chosen), "{line}: including the choice installs it");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_readme_beside_folders_split_apart_is_not_installed()
+    {
+        // A package root holding CLEO/, data/ and modloader/ is split into the
+        // folders each placement needs. Its readme was split out with them and
+        // installed into the package's ModLoader folder as if it were payload.
+        let root = test_root("readme_split_child");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("Split.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Pack/CLEO/a.cs", "a"),
+                ("Pack/data/c.dat", "c"),
+                ("Pack/modloader/PackML/b.dff", "b"),
+                (
+                    "Pack/readme.txt",
+                    "How to install:\n1. Copy the CLEO folder to your GTA SA directory.\n2. Copy the modloader folder to your GTA SA directory.",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+        assert!(
+            !sources.iter().any(|source| source.to_ascii_lowercase().ends_with("readme.txt")),
+            "the readme is not installed: {sources:?}"
+        );
+        assert!(sources.contains(&"Pack/data"), "the payload folders still install: {sources:?}");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

@@ -315,6 +315,12 @@ fn split_folder(
             split_folder(operation, &child, scope, parts);
             continue;
         }
+        // The readme beside the split folders documents them; copied whole the
+        // folder carried it along, but split out it is no root of its own.
+        if is_file && crate::reporting::is_readme_name(file_name(&key))
+        {
+            continue;
+        }
         let files: Vec<&crate::prelude::PackageEntry> = scope.report
             .entries
             .iter()

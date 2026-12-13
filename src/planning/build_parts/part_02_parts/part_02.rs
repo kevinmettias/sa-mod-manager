@@ -328,3 +328,110 @@ fn is_game_directory_name(name: &str) -> bool
         .iter()
         .any(|directory| directory.eq_ignore_ascii_case(name));
 }
+
+/// Install roots for a payload that contains option folders: its non-option
+/// subtrees and files, plus only the selected option folders.
+fn decomposed_option_sources(
+    report: &PackageReport,
+    source: &str,
+    includes: &BTreeSet<String>,
+    option_groups: &[String],
+) -> Vec<String>
+{
+    let options = option_paths_under(option_groups, source);
+    let root = is_package_root(source);
+    let source = normalize_path(source);
+    if options.is_empty()
+    {
+        return vec![source];
+    }
+    // The package root's children are its top-level entries.
+    let source_parts: Vec<&str> = if root { Vec::new() } else { source.split('/').collect() };
+    let mut children: BTreeSet<String> = BTreeSet::new();
+    let mut direct_files: BTreeSet<String> = BTreeSet::new();
+    for entry in report.entries.iter()
+    {
+        let path = normalize_path(&entry.path);
+        let parts: Vec<&str> = path.split('/').collect();
+        let under = parts.len() > source_parts.len()
+            && parts[..source_parts.len()]
+                .iter()
+                .zip(&source_parts)
+                .all(|(left, right)| left.eq_ignore_ascii_case(right));
+        if !under
+        {
+            continue;
+        }
+        let child = parts[..source_parts.len() + 1].join("/");
+        if parts.len() == source_parts.len() + 1 && !entry.is_dir
+        {
+            direct_files.insert(child.clone());
+        }
+        children.insert(child);
+    }
+    let mut roots = Vec::new();
+    for child in children
+    {
+        let is_dir = !direct_files.contains(&child);
+        let lower = child.to_ascii_lowercase();
+        if options.contains(&lower)
+        {
+            // A selected option with a candidate of its own is planned from
+            // that candidate, routed by what it holds; as a part of this
+            // payload as well, it was planned twice, the second time at the
+            // payload's target.
+            let own_candidate = report
+                .install_candidates
+                .iter()
+                .any(|candidate| is_same_source_root(&candidate.source_root, &child));
+            if is_option_selected(includes, &child, option_groups) && !own_candidate
+            {
+                roots.push(child);
+            }
+            continue;
+        }
+        let contains_option = options.iter().any(|option| option.starts_with(&format!("{lower}/")));
+        if contains_option
+        {
+            let decomposed_option_sources_value = decomposed_option_sources(report, &child, includes, option_groups);
+            roots.extend(decomposed_option_sources_value);
+            continue;
+        }
+        // A literal `modloader/` folder holds named mod folders, each planned
+        // as `modloader/<name>` is without an option: into the package's
+        // loader folder.
+        if is_dir && file_name(&lower) == "modloader"
+        {
+            let children = loader_folder_children(report, &child);
+        roots.extend(children);
+            continue;
+        }
+        let listed_file = report
+            .entries
+            .iter()
+            .any(|entry| !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case(&child));
+        // A child that has its own candidate is planned from that candidate;
+        // folding it into the parent would override its kind (a loader proxy
+        // beside an ASI must stay a bootstrap file).
+        let separate_candidate = report
+            .install_candidates
+            .iter()
+            .any(|candidate| is_same_source_root(&candidate.source_root, &child));
+        let named_by_readme = report.readme_instructions.iter().any(|instruction| {
+            matches!(
+                instruction.action,
+                ReadmeAction::Copy | ReadmeAction::ConditionalCopy
+            ) && instruction
+                .source
+                .as_deref()
+                .is_some_and(|source| normalize_path(source).eq_ignore_ascii_case(&child))
+        });
+        let installable_child = is_dir || listed_file;
+        let unplanned_child = !separate_candidate && !named_by_readme;
+        if installable_child && unplanned_child
+        {
+            roots.push(child);
+        }
+    }
+    return roots;
+}

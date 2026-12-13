@@ -138,8 +138,19 @@ fn readme_instruction_from_line(
     let phrases = ["if you need ", "if you want ", "if you'd like", "if needed",
         "if you are having this problem", "if you have this problem", "if you are experiencing"];
     let conditional = has_install_verb(lower) && phrases.iter().any(|phrase| lower.contains(phrase));
-    let conditional_source = conditional.then(|| infer_source_from_line(lower, inputs.source_candidates, &document_folder)).flatten();
-    if has_optional_marker(lower)
+    // "Optionally, copy the Night folder" offers what follows the word; "copy
+    // the Main folder; optionally edit the ini" still installs the Main folder.
+    let optional_clause = lower
+        .find("optionally ")
+        .filter(|_| has_install_verb(lower))
+        .map(|start| &lower[start..]);
+    let conditional_source = conditional
+        .then(|| infer_source_from_line(lower, inputs.source_candidates, &document_folder))
+        .flatten()
+        .or_else(|| optional_clause.and_then(|clause| line_named_source(clause, inputs.source_candidates, &document_folder)));
+    // A choice the line offers is a conditional copy, not a note about
+    // optional content: noted, it was neither installed nor offered.
+    if has_optional_marker(lower) && conditional_source.is_none()
     {
         let optional_source = infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
         return Some(readme_instruction(
