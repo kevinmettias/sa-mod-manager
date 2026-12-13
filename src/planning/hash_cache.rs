@@ -111,6 +111,7 @@ struct CacheState
     dirty: bool,
 }
 
+// scope: allow: the hash cache is a process-wide memo of file digests, replaced only under its own lock
 static CACHE: OnceLock<Mutex<Option<CacheState>>> = OnceLock::new();
 
 fn is_settled(mtime_ns: u64, recorded_ns: u64) -> bool

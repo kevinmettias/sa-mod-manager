@@ -212,6 +212,7 @@ pub(crate) fn deployed_package_report(
     analyze: impl FnOnce(&Path) -> Result<PackageReport, AppError>,
 ) -> Result<PackageReport, AppError>
 {
+    // scope: allow: the counter only makes generated names unique within this process and carries no other state
     static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
     let carries_archive = report
         .entries

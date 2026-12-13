@@ -261,6 +261,7 @@ pub(crate) fn import_save_revision(
                 request.source_root.display()
             ))
         })?;
+        // scope: allow: the counter only makes generated names unique within this process and carries no other state
         static NEXT_STAGING: std::sync::atomic::AtomicU64 =
             std::sync::atomic::AtomicU64::new(0);
         let sequence =

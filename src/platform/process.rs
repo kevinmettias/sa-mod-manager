@@ -77,6 +77,8 @@ impl Tool
 
     fn command(&self) -> Command
     {
+        #[cfg(windows)]
+        use std::os::windows::process::CommandExt;
         let mut command = Command::new(&self.program);
         command.args(&self.args).stdout(Stdio::piped());
         if self.stderr_null
@@ -93,7 +95,6 @@ impl Tool
         }
         #[cfg(windows)]
         {
-            use std::os::windows::process::CommandExt;
             // CREATE_NO_WINDOW: the GUI manager has no console to inherit.
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);

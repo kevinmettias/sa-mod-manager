@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Distinguishes snapshots taken in the same second (for example the automatic
 /// pre-restore safety snapshot and the snapshot it is restoring).
+// scope: allow: the counter only makes generated names unique within this process and carries no other state
 static SNAPSHOT_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn snapshot_id(profile: &str, created_unix: u64) -> String

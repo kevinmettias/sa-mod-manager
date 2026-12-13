@@ -189,10 +189,11 @@
         /// Make a file or folder look two days old.
     fn backdate_file_time(path: &Path)
     {
+        #[cfg(windows)]
+        use std::os::windows::fs::OpenOptionsExt;
         let mut options = fs::File::options();
         #[cfg(windows)]
         {
-            use std::os::windows::fs::OpenOptionsExt;
             // FILE_WRITE_ATTRIBUTES, with backup semantics so a folder opens.
             options
                 .access_mode(WIN32_GENERIC_READ)

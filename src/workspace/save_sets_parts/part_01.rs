@@ -130,6 +130,7 @@ pub(crate) struct SaveRootSource<'a>
     pub(crate) path: &'a Path,
 }
 
+// scope: allow: the counter only makes generated names unique within this process and carries no other state
 static NEXT_REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub(crate) fn save_sets_root(game_root: &Path) -> PathBuf

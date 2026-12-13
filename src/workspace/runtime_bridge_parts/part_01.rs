@@ -206,6 +206,7 @@ pub(crate) fn request_runtime_capture(
         )));
     }
     let id = {
+        // scope: allow: the counter only makes generated names unique within this process and carries no other state
         static NEXT: std::sync::atomic::AtomicU64 =
             std::sync::atomic::AtomicU64::new(0);
         // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed

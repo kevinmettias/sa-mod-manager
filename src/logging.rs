@@ -62,10 +62,12 @@ impl Level
 
 /// Messages at or below the console level are printed to stderr. Defaults to
 /// `Info`; `--verbose`/`--quiet` adjust it.
+// scope: allow: the logger is the process's one diagnostic sink, set once at startup and read by every caller
 static CONSOLE_LEVEL: AtomicU8 = AtomicU8::new(Level::Info as u8);
 
 /// The persistent log file, under the state directory of the game folder the
 /// process last opened it for. `None` until [`open_log_file`] succeeds.
+// scope: allow: the logger owns the process's one open log file, opened and closed only by its own functions
 static LOG_FILE: Mutex<Option<OpenLog>> = Mutex::new(None);
 
 /// An open log file and the path it was opened at.

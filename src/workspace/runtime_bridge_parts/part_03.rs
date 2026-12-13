@@ -236,6 +236,7 @@ mod tests
 
     fn fixture() -> PathBuf
     {
+        // scope: allow: the counter only makes generated names unique within this process and carries no other state
         static NEXT: std::sync::atomic::AtomicU64 =
             std::sync::atomic::AtomicU64::new(0);
         let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

@@ -314,6 +314,7 @@ mod tests
 
     fn test_backup_root()
     {
+        // scope: allow: the test backup root is created once per test process and reused by every case
         static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
         BASE.get_or_init(|| {
             let base = std::env::temp_dir().join(format!(

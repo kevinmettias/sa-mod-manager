@@ -289,6 +289,9 @@ fn download_to_file(
     output: &Path,
 ) -> Result<(u64, String, Option<bool>), AppError>
 {
+    use sha2::Digest;
+    use std::io::Read;
+    use std::io::Write;
     const MAX_DOWNLOAD_BYTES: u64 = 8 * 1024 * 1024 * 1024;
     if !url.starts_with("https://")
     {
@@ -353,7 +356,6 @@ fn download_to_file(
                 "package download declares {length} bytes, above the {limit}-byte bound"
             )));
         }
-        use sha2::Digest;
         let mut reader = response.into_reader();
         let file = fs::File::create(&temporary)?;
         let mut writer = std::io::BufWriter::new(file);
@@ -362,7 +364,6 @@ fn download_to_file(
         let mut buffer = vec![0u8; COPY_BUFFER_BYTES];
         loop
         {
-            use std::io::Read;
             let read = reader
                 .read(&mut buffer)
                 .map_err(|err| AppError::Tool(format!("package download read failed: {err}")))?;
@@ -371,7 +372,6 @@ fn download_to_file(
                 break;
             }
             hasher.update(&buffer[..read]);
-            use std::io::Write;
             writer.write_all(&buffer[..read])?;
             bytes += read as u64;
             if bytes > limit
@@ -381,7 +381,6 @@ fn download_to_file(
                 )));
             }
         }
-        use std::io::Write;
         writer.flush()?;
         writer.get_ref().sync_all()?;
         return Ok((bytes, format!("sha256:{}", hex_lower(&hasher.finalize()))));

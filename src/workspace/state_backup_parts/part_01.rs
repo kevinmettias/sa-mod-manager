@@ -5,7 +5,9 @@ const EVIDENCE_SAMPLE_LIMIT: usize = 16;
 use super::content_identity::sha256_bytes;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+// scope: allow: the counter only makes generated names unique within this process and carries no other state
 static SNAPSHOT_COUNTER: AtomicU64 = AtomicU64::new(0);
+// scope: allow: this value is the process's own registry, written only by its owning module
 static RESTORING: AtomicBool = AtomicBool::new(false);
 
 const MANIFEST_VERSION: u32 = 1;

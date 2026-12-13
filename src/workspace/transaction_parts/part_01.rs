@@ -138,7 +138,9 @@ pub(crate) fn parse_lock(text: &str) -> LockRecord
 /// process can never observe an empty lock and mistake it for stale.
 pub(crate) fn create_lock_file(path: &Path, text: &str) -> std::io::Result<bool>
 {
+    use std::io::Write;
     use std::sync::atomic::{AtomicU64, Ordering};
+    // scope: allow: the counter only makes generated names unique within this process and carries no other state
     static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
     let parent = path.parent().filter(|path| !path.as_os_str().is_empty());
     if let Some(parent) = parent
@@ -153,7 +155,6 @@ pub(crate) fn create_lock_file(path: &Path, text: &str) -> std::io::Result<bool>
         NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
     ));
     {
-        use std::io::Write;
         let mut file = fs::File::create(&temp)?;
         file.write_all(text.as_bytes())?;
         file.sync_all()?;

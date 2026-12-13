@@ -2,6 +2,8 @@
     #[test]
     fn a_failed_copy_rolls_back_the_files_already_copied()
     {
+        #[cfg(windows)]
+        use std::os::windows::fs::OpenOptionsExt;
         let game_root = test_root("run_copy_failure_rollback");
         let source = game_root.join("sources").join("m");
         fs::create_dir_all(source.join("payload")).fixture("the test fixture is created before this assertion reads it");
@@ -15,7 +17,6 @@
         // or tool) cannot be replaced, so the copy fails after `a.txt`.
         let locked = destination.join("b.txt");
         let lock = {
-            use std::os::windows::fs::OpenOptionsExt;
             fs::OpenOptions::new()
                 .read(true)
                 .share_mode(0)

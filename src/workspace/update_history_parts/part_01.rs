@@ -47,6 +47,7 @@ pub(crate) struct ModRollbackReport
     pub(crate) bytes: u64,
 }
 
+// scope: allow: the counter only makes generated names unique within this process and carries no other state
 static NEXT_VERSION: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 

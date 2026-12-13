@@ -8,6 +8,7 @@ mod tests
     const SECOND_WEIGHT: usize = 20;
     const SAMPLE_MOUNT_COUNT: usize = 2;
 
+    // scope: allow: the counter only makes generated names unique within this process and carries no other state
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     #[test]

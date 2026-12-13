@@ -261,6 +261,7 @@ pub(crate) struct BeginSaveSession<'a>
     pub(crate) allow_cloud: bool,
 }
 
+// scope: allow: the counter only makes generated names unique within this process and carries no other state
 static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub(crate) fn sessions_root(game_root: &Path) -> PathBuf

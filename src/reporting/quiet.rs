@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// When set, progress lines are suppressed so a `--json` command emits only its
 /// JSON document. Set by the CLI for commands whose worker functions print.
+// scope: allow: quiet mode is set once by the CLI before any worker prints, and every progress printer reads it
 static QUIET: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn set_quiet(value: bool)

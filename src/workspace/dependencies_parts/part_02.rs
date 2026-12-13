@@ -5,6 +5,7 @@ pub(crate) fn fetch_dependency(
     fetch: DependencyFetch<'_>,
 ) -> Result<PathBuf, AppError>
 {
+    use std::io::Write;
     let DependencyFetch {
         confirmed,
         allow_unverified,
@@ -115,7 +116,6 @@ pub(crate) fn fetch_dependency(
             )));
         }
         hasher.update(&buffer[..read]);
-        use std::io::Write;
         out.write_all(&buffer[..read])?;
     }
     out.sync_all()?;

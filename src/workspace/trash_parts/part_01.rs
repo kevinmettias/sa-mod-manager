@@ -4,6 +4,7 @@ use crate::prelude::*;
 const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+// scope: allow: the counter only makes generated names unique within this process and carries no other state
 static BATCH_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn trash_root(game_root: &Path) -> PathBuf

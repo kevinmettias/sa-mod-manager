@@ -5,6 +5,7 @@ use std::sync::Mutex;
 /// written to disk, logs, journals or telemetry. It exists only for the lifetime
 /// of the process, and a later explicit value replaces an earlier one (the UI
 /// may import archives with different passwords in one session).
+// scope: allow: the archive password is process-wide by design: it must never reach disk, so no owner can hold it
 static ARCHIVE_PASSWORD: Mutex<Option<String>> = Mutex::new(None);
 
 pub(crate) fn set_archive_password(password: String)

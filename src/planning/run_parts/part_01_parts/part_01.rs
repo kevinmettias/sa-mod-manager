@@ -358,6 +358,7 @@ pub(crate) fn materialize_profile_for_run_preflighted_with_force(
 }
 
 #[cfg(test)]
+// scope: allow: a test-only hook, set by the test that exercises the failure path and read on the same thread
 thread_local! {
     /// Test-only: fail the step that follows the mod copies, standing in for
     /// an I/O error there (a full disk while journaling, a lost handle).

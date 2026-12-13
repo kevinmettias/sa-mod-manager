@@ -36,6 +36,7 @@ pub(crate) fn remove_fixture_tree(root: &Path)
 pub(crate) fn remove_at_exit(path: &Path)
 {
     // this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
+    // scope: allow: the at-exit list is the process's one teardown registry, filled through a once-only registration
     static PATHS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
     static REGISTER: std::sync::Once = std::sync::Once::new();
 

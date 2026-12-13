@@ -66,6 +66,7 @@ fn extended_path(path: &Path) -> PathBuf
     return path.to_path_buf();
 }
 
+// scope: allow: the counter only makes generated names unique within this process and carries no other state
 static STAGING_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Write `text` to `path` atomically.

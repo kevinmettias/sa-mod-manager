@@ -9,6 +9,7 @@ mod tests
     const SAMPLE_MONEY: i32 = 7_500;
     const SAMPLE_MISSIONS: u32 = 9;
 
+    // scope: allow: the counter only makes generated names unique within this process and carries no other state
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
 

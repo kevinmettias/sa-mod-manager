@@ -189,6 +189,7 @@ mod tests
 
     fn test_fixture(config: &str) -> PathBuf
     {
+        // scope: allow: the counter only makes generated names unique within this process and carries no other state
         static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
             std::sync::atomic::AtomicU64::new(0);
         let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

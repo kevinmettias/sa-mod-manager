@@ -112,21 +112,28 @@ const UPDATE_CHECK_MAX_INTERVAL_MINUTES: u64 = 7 * 24 * 60;
 const MAX_STATE_BACKUP_KEEP: usize = 500;
 const MAX_ENVIRONMENT_TRASH_KEEP: usize = 20;
 
+// scope: allow: settings load once at startup and are immutable afterwards; the OnceLock holds the process's one copy
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
 /// A `--config <path>` supplied on the command line. Set once at startup, before
 /// any settings are read, so it wins over the env var and the per-user default.
+// scope: allow: a command-line value is recorded once at startup and read afterwards as immutable configuration
 static CLI_CONFIG_PATH: OnceLock<PathBuf> = OnceLock::new();
 /// A `--7z <path>` supplied on the command line; wins over env and config.
+// scope: allow: a command-line value is recorded once at startup and read afterwards as immutable configuration
 static CLI_SEVEN_ZIP: OnceLock<PathBuf> = OnceLock::new();
 /// `--mod-roots <a;b>` supplied on the command line; wins over env and config.
+// scope: allow: a command-line value is recorded once at startup and read afterwards as immutable configuration
 static CLI_MOD_ROOTS: OnceLock<Vec<PathBuf>> = OnceLock::new();
 /// `--install <id|path>` supplied on the command line; wins over every other
 /// game-root source so one invocation can target a registered instance.
+// scope: allow: a command-line value is recorded once at startup and read afterwards as immutable configuration
 static CLI_GAME_ROOT: OnceLock<PathBuf> = OnceLock::new();
 /// `--variant <id>` supplied on the command line; selects the executable launch
 /// target inside the install (for example `iv-ce` vs `eflc`).
+// scope: allow: a command-line value is recorded once at startup and read afterwards as immutable configuration
 static CLI_VARIANT: OnceLock<String> = OnceLock::new();
 /// `--launcher <exe>` supplied on the command line; wins over profile/config.
+// scope: allow: a command-line value is recorded once at startup and read afterwards as immutable configuration
 static CLI_LAUNCHER: OnceLock<String> = OnceLock::new();
 
 /// Record an `--install` path chosen on the command line; wins over env and config.
