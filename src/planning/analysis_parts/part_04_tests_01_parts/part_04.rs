@@ -278,3 +278,81 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn the_loaders_own_ini_beside_its_runtime_keeps_the_distribution_global()
+    {
+        // ModLoader's config sits loose in `modloader/` beside `.data`. A
+        // package carrying it is still the loader's own tree: sandboxing it
+        // moved `.data/plugins` into `modloader/100_<pkg>/`, where the loader
+        // never looks, so no ModLoader mod would load at all.
+        let root = test_root("loader_dist_with_ini");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("modloader_0.3.9.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("modloader.asi", "asi"),
+                ("modloader/modloader.ini", "[Config]"),
+                ("modloader/.data/plugins/std.asi.dll", "plugin"),
+                ("modloader/.data/plugins/gta3/std.data.dll", "plugin"),
+                ("modloader/.profiles", ""),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let sandboxed: Vec<&str> = report
+            .install_candidates
+            .iter()
+            .map(|candidate| candidate.source_root.as_str())
+            .filter(|source| source.to_ascii_lowercase().starts_with("modloader/"))
+            .collect();
+        assert!(sandboxed.is_empty(), "the loader's own files are not a mod: {sandboxed:?}");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let tree = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.eq_ignore_ascii_case("modloader"))
+            .expect("one runtime tree");
+        assert_eq!(
+            tree.target_root,
+            root.join("modloader"),
+            "the plugins land in modloader/.data, where the loader reads them"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_pack_bundling_the_loader_with_a_mod_still_sandboxes_the_mod()
+    {
+        let root = test_root("loader_bundle_with_mod");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("bundle.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("modloader.asi", "asi"),
+                ("modloader/.data/plugins/std.asi.dll", "plugin"),
+                ("modloader/Better Cars/infernus.dff", "model"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .install_candidates
+                .iter()
+                .all(|candidate| candidate.target_strategy != "loader root"),
+            "a mod folder means this is not a bare loader distribution"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

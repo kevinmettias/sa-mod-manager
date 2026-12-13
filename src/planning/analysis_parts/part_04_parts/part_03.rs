@@ -383,13 +383,19 @@ fn mark_loader_distribution(
         return !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case("modloader.asi");
     });
     // A pack that bundles the loader beside its own `modloader/<mod>` content
-    // still sandboxes that content; only a pure runtime tree is global.
+    // still sandboxes that content; only a pure runtime tree is global. A file
+    // loose in `modloader/` (its `modloader.ini`, a log) is the loader's own:
+    // ModLoader loads mods only from folders there.
     let runtime_only = entries.iter().all(|entry| {
         let path = normalize_path(&entry.path).to_ascii_lowercase();
-        return path
-            .strip_prefix("modloader/")
-            .and_then(|rest| rest.split('/').next())
-            .is_none_or(|child| matches!(child, ".data" | ".profiles"));
+        let Some(rest) = path.strip_prefix("modloader/") else {
+            return true;
+        };
+        return match rest.split_once('/')
+        {
+            Some((child, _)) => matches!(child, ".data" | ".profiles"),
+            None => !entry.is_dir || matches!(rest, ".data" | ".profiles"),
+        };
     });
     let is_distribution = adapter == Some(GameAdapterId::GtaSa) && has_asi && runtime_only;
     if !is_distribution
