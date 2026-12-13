@@ -2,9 +2,11 @@ use crate::prelude::*;
 
 /// A journal line's third field carries the backup hash; previews cap at 120.
 const HASH_FIELD_INDEX: usize = 2;
+/// Where a `backup=` record marks a read-only original.
+const READ_ONLY_FIELD_INDEX: usize = 3;
 const PREVIEW_CHARS: usize = 120;
 
-use super::copy_journal::{DIRECTORIES_JOURNALED, GAME_ROOT_RECORD, file_hash, temporary_sibling};
+use super::copy_journal::{BACKUP_READ_ONLY_MARKER, DIRECTORIES_JOURNALED, GAME_ROOT_RECORD, file_hash, temporary_sibling};
 
 /// Upper bound on a rollback journal's size. One line per installed file plus a
 /// small header; 64 MiB covers installs with millions of files while refusing a
@@ -173,6 +175,8 @@ struct BackupEntry
     backup: PathBuf,
     backup_hash: Option<String>,
     copied_hash: Option<String>,
+    /// The original was read-only; rollback marks it read-only again.
+    read_only: bool,
 }
 
 struct NewFileEntry

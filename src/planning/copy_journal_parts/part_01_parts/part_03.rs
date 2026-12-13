@@ -117,6 +117,9 @@ pub(crate) fn temporary_sibling(dest: &Path) -> PathBuf
     return PathBuf::from(name);
 }
 
+/// The fourth `backup=` field when the original file was read-only.
+pub(crate) const BACKUP_READ_ONLY_MARKER: &str = "ro";
+
 fn write_backup_line(
     journal: &SharedJournal,
     dest: &Path,
@@ -127,10 +130,14 @@ fn write_backup_line(
     let mut guard = journal
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
+    // The original's read-only attribute (a config kept from being rewritten)
+    // is cleared to replace it; the record keeps it so rollback restores it.
+    let read_only = fs::metadata(dest).is_ok_and(|metadata| metadata.permissions().readonly());
+    let read_only_field = if read_only { format!("|{BACKUP_READ_ONLY_MARKER}") } else { String::new() };
     // One write per record: a killed process can leave a record absent, never
     // cut in half (rollback ignores an unterminated final line).
     let record = format!(
-        "backup={}|{}|{}\n",
+        "backup={}|{}|{}{read_only_field}\n",
         escape_value(&dest.display().to_string()),
         escape_value(&backup.display().to_string()),
         backup_hash

@@ -43,6 +43,19 @@ fn apply_rollback_actions(
 
 fn restore_backup_file(game_root: &Path, backup: &BackupEntry) -> Result<(), AppError>
 {
+    restore_backup_bytes(game_root, backup)?;
+    // The original's read-only attribute (a config kept from being rewritten)
+    // goes back with its bytes; the run cleared it to replace the file.
+    if backup.read_only
+    {
+        sa_mod_manager_file_system::mark_read_only(&backup.dest)
+            .with_context(|| format!("mark {} read-only again", backup.dest.display()))?;
+    }
+    return Ok(());
+}
+
+fn restore_backup_bytes(game_root: &Path, backup: &BackupEntry) -> Result<(), AppError>
+{
     ensure_destination_allowed(game_root, &backup.dest)?;
     ensure_backup_allowed(game_root, &backup.backup)?;
     if destination_already_matches_backup(&backup.dest, backup.backup_hash.as_deref())?

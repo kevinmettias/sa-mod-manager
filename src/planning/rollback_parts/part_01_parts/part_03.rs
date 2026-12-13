@@ -110,6 +110,7 @@ fn parse_rollback_line(
             backup,
             backup_hash: fields.get(HASH_FIELD_INDEX).map(|value| unescape_value(value)),
             copied_hash: None,
+            read_only: fields.get(READ_ONLY_FIELD_INDEX).is_some_and(|value| value == BACKUP_READ_ONLY_MARKER),
         });
         journal.actions.push(RollbackAction::Backup(index));
     }

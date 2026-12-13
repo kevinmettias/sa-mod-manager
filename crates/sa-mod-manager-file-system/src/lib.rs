@@ -223,6 +223,21 @@ pub fn clear_read_only(path: &Path) -> io::Result<()>
     return fs::set_permissions(&path, permissions);
 }
 
+/// Mark an existing file read-only again.
+#[doc = include_str!("../docs/api/mark_read_only.md")]
+pub fn mark_read_only(path: &Path) -> io::Result<()>
+{
+    let path = extended_path(path);
+    let metadata = fs::metadata(&path)?;
+    let mut permissions = metadata.permissions();
+    if permissions.readonly()
+    {
+        return Ok(());
+    }
+    permissions.set_readonly(true);
+    return fs::set_permissions(&path, permissions);
+}
+
 /// Elsewhere a rename replaces, and an unlink removes, a read-only file as it
 /// is: nothing to clear.
 #[cfg(not(windows))]
