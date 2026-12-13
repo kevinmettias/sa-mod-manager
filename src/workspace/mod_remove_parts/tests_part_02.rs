@@ -36,3 +36,29 @@
         assert_eq!(ids, vec!["fix_hd", "base"], "no rule names fix_hd");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_profile_removal_could_not_read_is_reported()
+    {
+        // A profile that does not parse was skipped without a word: once
+        // repaired it still listed the removed mod, whose config was gone.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modremove-unreadable-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("probe")).fixture("create fixture");
+        fs::write(
+            state.join("mods").join("probe").join("mod.json"),
+            r#"{"version":1,"id":"probe","package":"x","install_roots":[]}"#,
+        )
+        .fixture("write fixture");
+        fs::create_dir_all(state.join("profiles")).fixture("create fixture");
+        fs::write(state.join("profiles").join("broken.json"), r#"{"mods":[{"id":"probe""#).fixture("write fixture");
+
+        let removal = plan_mod_removal(&root, "probe").fixture("plan removal");
+
+        assert_eq!(removal.unreadable_profiles, vec!["broken".to_string()]);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }

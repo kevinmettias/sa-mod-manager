@@ -16,6 +16,9 @@ pub(crate) struct ModRemoval
     pub(crate) library_dir: Option<PathBuf>,
     pub(crate) local_package_dir: Option<PathBuf>,
     pub(crate) profiles: Vec<String>,
+    /// Profiles that do not parse, so removal cannot tell whether they list
+    /// the mod: reported, since one repaired later may still name it.
+    pub(crate) unreadable_profiles: Vec<String>,
     pub(crate) bytes: u64,
     pub(crate) trash_batches: Vec<PathBuf>,
 }
@@ -33,6 +36,7 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
         library_dir: library_dir.is_dir().then_some(library_dir.clone()),
         local_package_dir: local_package_dir.is_dir().then_some(local_package_dir.clone()),
         profiles: Vec::new(),
+        unreadable_profiles: Vec::new(),
         bytes: 0,
         trash_batches: Vec::new(),
     };
@@ -61,6 +65,8 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
                 continue;
             }
             let Ok(profile) = read_profile_json(&path) else {
+                let name = path.file_stem().and_then(OsStr::to_str).unwrap_or_default();
+                removal.unreadable_profiles.push(name.to_string());
                 continue;
             };
             let referenced = profile.mods.iter().any(|member| {

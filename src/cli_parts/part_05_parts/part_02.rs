@@ -103,6 +103,14 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
         println!("  profiles: {}", plan.profiles.join(", "));
     }
     println!("  bytes  : {}", human_bytes(plan.bytes));
+    if !plan.unreadable_profiles.is_empty()
+    {
+        println!(
+            "  warning: profile(s) {} could not be read; once repaired, remove `{}` from them if they list it",
+            plan.unreadable_profiles.join(", "),
+            plan.id
+        );
+    }
     if dry_run
     {
         println!("dry run: nothing removed");
