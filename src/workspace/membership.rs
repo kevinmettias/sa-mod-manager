@@ -150,6 +150,7 @@ pub(crate) fn remove_mod_from_profile_json(
             "mod `{mod_id}` is not in profile `{profile_name}`"
         )));
     }
+    forget_profile_mod_references(&mut profile, mod_id);
     normalize_profile_mod_entries(&mut profile.mods);
     write_profile_json(game_root, &profile)?;
     super::separators::shift_separators_after_removal(
@@ -159,6 +160,57 @@ pub(crate) fn remove_mod_from_profile_json(
     )?;
     println!("removed `{mod_id}` from profile `{profile_name}`");
     return Ok(());
+}
+
+/// Drop what a profile keeps about a mod that has left it: ordering rules
+/// naming its id, the destinations it was set to win and the external-tool
+/// steps it was chosen for. A disabled mod keeps these, waiting for it; once
+/// the mod is gone, a rule naming its id fell back to matching any mod whose
+/// name contains the id, and a mod added later under the id inherited choices
+/// made about this one. Returns whether anything was dropped.
+pub(crate) fn forget_profile_mod_references(profile: &mut ProfileJson, mod_id: &str) -> bool
+{
+    let token = crate::workspace::load_order::normalize_match_text(mod_id);
+    let names_mod = |side: &str| crate::workspace::load_order::normalize_match_text(side) == token;
+    let rule_count = profile.load_order_rules.len();
+    profile
+        .load_order_rules
+        .retain(|rule| !names_mod(&rule.before) && !names_mod(&rule.after));
+    let mut forgot = profile.load_order_rules.len() != rule_count;
+    for field in [PROFILE_WINNERS_FIELD, PROFILE_STEP_CHOICES_FIELD]
+    {
+        forgot |= forget_choices_of_mod(&mut profile.extra, field, mod_id);
+    }
+    return forgot;
+}
+
+/// The profile fields that map a destination or step to the mod chosen for it.
+const PROFILE_WINNERS_FIELD: &str = "winners";
+const PROFILE_STEP_CHOICES_FIELD: &str = "step_choices";
+
+/// Remove the entries of a `target -> mod id` profile field that choose
+/// `mod_id`; a field left empty is removed, as clearing its last choice does.
+fn forget_choices_of_mod(
+    extra: &mut BTreeMap<String, serde_json::Value>,
+    field: &str,
+    mod_id: &str,
+) -> bool
+{
+    let Some(choices) = extra.get_mut(field).and_then(serde_json::Value::as_object_mut) else {
+        return false;
+    };
+    let count = choices.len();
+    choices.retain(|_, chosen| {
+        return !chosen
+            .as_str()
+            .is_some_and(|chosen| chosen.trim().eq_ignore_ascii_case(mod_id));
+    });
+    let forgot = choices.len() != count;
+    if forgot && choices.is_empty()
+    {
+        extra.remove(field);
+    }
+    return forgot;
 }
 
 fn normalize_profile_mod_entries(mods: &mut Vec<ProfileModEntry>)
@@ -289,6 +341,79 @@ mod tests
             .map(|entry| entry.load_order)
             .collect::<Vec<_>>();
         assert_eq!(orders, vec![0, 1, SAMPLE_ORDER_COUNT]);
+        fs::remove_dir_all(&game_root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_mod_removed_from_a_profile_takes_its_rules_and_choices_with_it()
+    {
+        // The user's rule put `fix` after `base`. With `fix` gone the rule
+        // matched by substring instead and moved `fix_hd`, and the winner and
+        // step choice naming `fix` waited for any later mod given that id.
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-remove-references-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&game_root)
+            .expect("the test fixture is created before this assertion reads it");
+        let mut profile = ProfileJson {
+            name: "refs".to_string(),
+            mods: vec![
+                test_entry("fix_hd", FIRST_ORDER),
+                test_entry("base", EARLY_ORDER),
+                test_entry("fix", MIDDLE_ORDER),
+            ],
+            load_order_rules: vec![
+                ProfileOrderRule {
+                    before: "base".to_string(),
+                    after: "Fix".to_string(),
+                    ..Default::default()
+                },
+                ProfileOrderRule {
+                    before: "other".to_string(),
+                    after: "base".to_string(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        profile.extra.insert(
+            "winners".to_string(),
+            serde_json::json!({"data/handling.cfg": "fix"}),
+        );
+        profile.extra.insert(
+            "step_choices".to_string(),
+            serde_json::json!({"a.img::x.dff": "fix", "b.img::y.dff": "base"}),
+        );
+        write_profile_json(&game_root, &profile)
+            .expect("the test fixture is created before this assertion reads it");
+        remove_mod_from_profile_json(
+            &game_root,
+            ProfileModSelection {
+                profile_name: "refs",
+                mod_id: "fix",
+            },
+        )
+        .expect("remove fix from the profile");
+        let read = load_profile_for_edit(&game_root, "refs")
+            .expect("the test fixture is created before this assertion reads it");
+        let rules: Vec<(&str, &str)> = read
+            .load_order_rules
+            .iter()
+            .map(|rule| (rule.before.as_str(), rule.after.as_str()))
+            .collect();
+        assert_eq!(rules, vec![("other", "base")], "rules about other mods stay");
+        assert!(!read.extra.contains_key("winners"), "{:?}", read.extra);
+        assert_eq!(
+            read.extra.get("step_choices"),
+            Some(&serde_json::json!({"b.img::y.dff": "base"}))
+        );
+        let order = crate::workspace::plan_load_order(&game_root, "refs")
+            .expect("the test fixture is created before this assertion reads it");
+        let ids: Vec<&str> = order.order.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, vec!["fix_hd", "base"], "no rule names fix_hd");
         fs::remove_dir_all(&game_root)
             .expect("the test fixture is created before this assertion reads it");
     }
