@@ -135,14 +135,32 @@ groups:
         );
     }
 
+    /// Plugin sections in the text forms LOOT users write: a hash that is not
+    /// a comment marker, and Windows line endings.
+    const SAMPLE_PLUGIN_TEXTS: [(&str, &str, &[&str]); 2] = [
+        (
+            "plugins:\n  - name: Plugin#1.esp  # not a comment marker\n    after: ['A # B.esp'] # trailing\n",
+            "Plugin#1.esp",
+            &["A # B.esp"],
+        ),
+        (
+            "plugins:\r\n  - name: 'A.esp'\r\n    after: ['B.esp']\r\n",
+            "A.esp",
+            &["B.esp"],
+        ),
+    ];
+
     #[test]
-    fn comments_and_hashes_in_names_are_preserved()
+    fn plugin_text_forms_parse_to_the_same_rule()
     {
-        let text = "plugins:\n  - name: Plugin#1.esp  # not a comment marker\n    after: ['A # B.esp'] # trailing\n";
-        let rules = parse_loot_rules(text);
-        assert_eq!(rules.plugins.len(), 1);
-        assert_eq!(rules.plugins[0].name, "Plugin#1.esp");
-        assert_eq!(rules.plugins[0].after, vec!["A # B.esp".to_string()]);
+        for (text, name, after) in SAMPLE_PLUGIN_TEXTS
+        {
+            let rules = parse_loot_rules(text);
+            assert_eq!(rules.plugins.len(), 1);
+            assert_eq!(rules.plugins[0].name, name);
+            let expected: Vec<String> = after.iter().map(|entry| entry.to_string()).collect();
+            assert_eq!(rules.plugins[0].after, expected);
+        }
     }
 
     #[test]
@@ -178,16 +196,6 @@ plugins:
         assert_eq!(rules.plugins.len(), SAMPLE_TWO);
         assert_eq!(rules.plugins[0].name, "A.esp");
         assert_eq!(rules.plugins[1].name, "B.esp");
-    }
-
-    #[test]
-    fn windows_line_endings_parse_like_unix()
-    {
-        let text = "plugins:\r\n  - name: 'A.esp'\r\n    after: ['B.esp']\r\n";
-        let rules = parse_loot_rules(text);
-        assert_eq!(rules.plugins.len(), 1);
-        assert_eq!(rules.plugins[0].name, "A.esp");
-        assert_eq!(rules.plugins[0].after, vec!["B.esp".to_string()]);
     }
 
     #[test]
