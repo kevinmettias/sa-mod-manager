@@ -230,10 +230,17 @@ fn readme_instruction_from_line(
         ));
     }
     let quoted_source = resolved_quotes.into_iter().next();
+    // What the instruction's own line names outranks what another step of
+    // the paragraph names: "2. Copy the modloader folder to your GTA SA
+    // directory." copies the modloader folder, though "1. Copy the CLEO
+    // folder …" names a folder earlier in the paragraph.
+    let line_context = readme_local_context(context, lower);
+    let candidates = inputs.source_candidates;
     let mut source = match quoted_source
     {
         Some(source) => Some(source),
-        None => infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder),
+        None => line_named_source(&line_context, candidates, &document_folder)
+            .or_else(|| infer_source_from_line(&evidence_context, candidates, &document_folder)),
     };
     let absolute_target = inputs.adapter
         .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
@@ -297,27 +304,27 @@ fn readme_instruction_from_line(
     let target = absolute_target
         .map(|target| crate::planning::readme_prose::target_with_named_folder(trimmed, source.as_deref(), target))
         .or_else(|| {
-            infer_target_from_line(
-                &evidence_context,
-                source.as_deref(),
-                inputs.game_root_aliases,
-                inputs.adapter,
-            )
-            .map(|target| {
-                let keep_name = target == "."
-                    && !crate::planning::readme_prose::is_game_root_folder_name(
-                        source.as_deref(),
-                        inputs.game_root_aliases,
-                    );
-                if keep_name
-                {
-                    crate::planning::readme_prose::target_with_named_folder(trimmed, source.as_deref(), target)
-                }
-                else
-                {
-                    target
-                }
-            })
+            // Likewise its destination: beside "Requires CLEO 4." or a "Copy
+            // the CLEO folder" step, "Copy the data folder to your GTA SA
+            // directory" still goes to the game folder.
+            let aliases = inputs.game_root_aliases;
+            line_stated_target(&line_context, source.as_deref(), aliases, inputs.adapter)
+                .or_else(|| infer_target_from_line(&evidence_context, source.as_deref(), aliases, inputs.adapter))
+                .map(|target| {
+                    let keep_name = target == "."
+                        && !crate::planning::readme_prose::is_game_root_folder_name(
+                            source.as_deref(),
+                            inputs.game_root_aliases,
+                        );
+                    if keep_name
+                    {
+                        crate::planning::readme_prose::target_with_named_folder(trimmed, source.as_deref(), target)
+                    }
+                    else
+                    {
+                        target
+                    }
+                })
         })
         .or_else(|| step_folder_target(trimmed, context.step_folder.as_deref()));
     if source.is_none()
@@ -394,38 +401,6 @@ fn readme_local_context(context: &ReadmeLineContext, line: &str) -> String
         Some(continuation) => format!("{line} {}", normalize_readme_line(continuation)),
         None => line.to_string(),
     };
-}
-
-/// The package folder a quoted name refers to. A quoted path
-/// ("Speedo/Extras") names the folder its last component names, inside
-/// folders its other components name, wherever the package wraps it.
-fn quoted_folder_source(name: &str, candidates: &[String], document_folder: &str) -> Option<String>
-{
-    let components = path_component_words(name);
-    let (folder, parents) = components.split_last()?;
-    let inside_parents = candidates
-        .iter()
-        .filter(|candidate| {
-            let candidate_components = path_component_words(candidate);
-            return candidate_components
-                .split_last()
-                .is_some_and(|(_, candidate_parents)| candidate_parents.ends_with(parents));
-        })
-        .cloned()
-        .collect::<Vec<_>>();
-    return listed_folder_source(folder, &inside_parents, document_folder);
-}
-
-/// Each component of a path, reduced to its words; empty components dropped.
-fn path_component_words(path: &str) -> Vec<String>
-{
-    return path
-        .to_ascii_lowercase()
-        .replace('\\', "/")
-        .split('/')
-        .map(name_words)
-        .filter(|words| !words.is_empty())
-        .collect();
 }
 
 struct ReadmeContextParts<'a>

@@ -271,3 +271,84 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_step_goes_where_its_own_line_says()
+    {
+        // "2. Copy the \"data\" folder to your GTA SA directory." read its
+        // destination from the whole paragraph, where a CLEO folder named by
+        // another step (or a "Requires CLEO 4." line) outranked the game
+        // folder the line itself names, so `data` and `modloader` were copied
+        // into CLEO/. An unquoted step read its payload the same way, taking
+        // the folder the first step names. A line that names no destination of
+        // its own still reads it from the paragraph ("from the Extras folder"
+        // / "into your CLEO folder.").
+        let root = test_root("readme_step_target");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let with_data = ["Pack/CLEO/a.cs", "Pack/data/c.dat", "Pack/modloader/PackML/b.dff"];
+        let cases = [
+            (
+                "Steps.zip",
+                "How to install:\n1. Copy the \"CLEO\" folder to your GTA SA directory.\n2. Copy the \"data\" folder to your GTA SA directory.\n3. Copy the \"modloader\" folder to your GTA SA directory.",
+                with_data.as_slice(),
+            ),
+            (
+                "Required.zip",
+                "How to install:\nCopy the \"data\" folder to your GTA SA directory.\nRequires CLEO 4.",
+                with_data.as_slice(),
+            ),
+            (
+                "Unquoted.zip",
+                "How to install:\n1. Copy the CLEO folder to your GTA SA directory.\n2. Copy the modloader folder to your GTA SA directory.",
+                ["Pack/CLEO/a.cs", "Pack/modloader/PackML/b.dff"].as_slice(),
+            ),
+        ];
+        for (name, readme, payload) in cases
+        {
+            let package = root.join(name);
+            let mut entries: Vec<(&str, &str)> = payload.iter().map(|path| (*path, "payload")).collect();
+            entries.push(("Pack/readme.txt", readme));
+            write_zip_package(&package, &entries);
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let into_cleo: Vec<&str> = plan
+                .operations
+                .iter()
+                .filter(|operation| operation.target_root == root.join("CLEO"))
+                .map(|operation| operation.source_root.as_str())
+                .collect();
+            assert_eq!(into_cleo, vec!["Pack/CLEO"], "{name}: only the CLEO folder goes into CLEO");
+            let cleo_elsewhere = plan
+                .operations
+                .iter()
+                .any(|operation| operation.source_root == "Pack/CLEO" && operation.target_root != root.join("CLEO"));
+            assert!(!cleo_elsewhere, "{name}: the CLEO folder goes nowhere else");
+        }
+        let wrapped = root.join("Wrapped.zip");
+        write_zip_package(
+            &wrapped,
+            &[
+                ("Pack/Extras/x.cs", "x"),
+                ("Pack/Main/m.asi", "m"),
+                ("Pack/readme.txt", "How to install:\nCopy the files from the \"Extras\" folder\ninto your CLEO folder."),
+            ],
+        );
+        let report = analyze_package(&wrapped, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let extras = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.source.as_deref() == Some("Pack/Extras"))
+            .and_then(|instruction| instruction.target.as_deref());
+        assert_eq!(extras, Some("CLEO"), "a wrapped destination still applies");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

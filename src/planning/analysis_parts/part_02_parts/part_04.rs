@@ -232,6 +232,78 @@ fn quoted_folder_names_in_text(text: &str) -> Vec<String>
     return names;
 }
 
+/// The package folder a quoted name refers to. A quoted path
+/// ("Speedo/Extras") names the folder its last component names, inside
+/// folders its other components name, wherever the package wraps it.
+fn quoted_folder_source(name: &str, candidates: &[String], document_folder: &str) -> Option<String>
+{
+    let components = path_component_words(name);
+    let (folder, parents) = components.split_last()?;
+    let inside_parents = candidates
+        .iter()
+        .filter(|candidate| {
+            let candidate_components = path_component_words(candidate);
+            return candidate_components
+                .split_last()
+                .is_some_and(|(_, candidate_parents)| candidate_parents.ends_with(parents));
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    return listed_folder_source(folder, &inside_parents, document_folder);
+}
+
+/// Each component of a path, reduced to its words; empty components dropped.
+fn path_component_words(path: &str) -> Vec<String>
+{
+    return path
+        .to_ascii_lowercase()
+        .replace('\\', "/")
+        .split('/')
+        .map(name_words)
+        .filter(|words| !words.is_empty())
+        .collect();
+}
+
+/// Words that introduce where an instruction's content goes. Narrower than
+/// [`DESTINATION`]: "in" and "at" as often say where it comes from.
+const DESTINATION_MARKERS: [&str; 2] = ["to", "into"];
+
+/// The package folder an instruction's own line names as its payload, read
+/// before the line says where the content goes ("copy the modloader folder |
+/// to your GTA SA directory"), so a destination the package also ships ("to
+/// the CLEO folder") is not taken for the payload.
+fn line_named_source(line: &str, candidates: &[String], document_folder: &str) -> Option<String>
+{
+    let destination = DESTINATION_MARKERS
+        .iter()
+        .filter_map(|word| {
+            let needle = format!(" {word} ");
+            return line.find(&needle);
+        })
+        .min();
+    let payload = destination.map_or(line, |position| &line[..position]);
+    return infer_source_from_line(payload, candidates, document_folder);
+}
+
+/// The destination an instruction's own line states ("… to your GTA SA
+/// directory"), when it states one. A line naming only where its content
+/// comes from ("Copy the files from the data folder") states none, and its
+/// destination is read from the lines around it.
+fn line_stated_target(
+    line: &str,
+    source: Option<&str>,
+    aliases: &[String],
+    adapter: Option<GameAdapterId>,
+) -> Option<String>
+{
+    let names_destination = DESTINATION_MARKERS.iter().any(|needle| has_line_token(LineNeedle { line, needle }));
+    if !names_destination
+    {
+        return None;
+    }
+    return infer_target_from_line(line, source, aliases, adapter);
+}
+
 fn is_quote_character(character: char) -> bool
 {
     return matches!(
