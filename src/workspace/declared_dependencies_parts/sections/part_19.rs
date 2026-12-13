@@ -1,11 +1,15 @@
 
+    /// Each side of the declared conflict, by mod id.
+    const SAMPLE_BREAK_CASES: [(&[&str], &[&str]); 2] =
+        [(&["librarymod"], &[]), (&[], &["rivalmod"])];
+
     #[test]
     fn satisfy_never_enables_a_provider_into_a_declared_conflict()
     {
         // Preflight's warning says "run `deps --satisfy`", and satisfy enabled
         // the provider even though an enabled mod declares a conflict with it
         // (or it with an enabled mod): the warning became a blocker.
-        for (rival_breaks, library_breaks) in [(&["librarymod"][..], &[][..]), (&[][..], &["rivalmod"][..])]
+        for (rival_breaks, library_breaks) in SAMPLE_BREAK_CASES
         {
             let root = fixture_root();
             write_mod(&root, "app", "app", ModLinks { depends: &["librarymod"], breaks: &[] });

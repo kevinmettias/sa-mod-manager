@@ -209,6 +209,15 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// Imported mods and the compatibility fragment each config carries.
+    const SAMPLE_COMPAT_PAYLOADS: [(&str, &str); 2] = [
+        (
+            "m1",
+            r#","game_compatibility":{"unsupported":[{"variants":["sa-1.0-eu"]}],"mode":"block","origin":"manual","confidence":1.0,"confirmed":true}"#,
+        ),
+        ("m2", ""),
+    ];
+
     #[test]
     fn evaluates_every_imported_mod_against_a_version()
     {
@@ -218,13 +227,7 @@ mod tests
             unix_now()
         ));
         let mods = state_directory(&root).join("mods");
-        for (id, compatibility) in [
-            (
-                "m1",
-                r#","game_compatibility":{"unsupported":[{"variants":["sa-1.0-eu"]}],"mode":"block","origin":"manual","confidence":1.0,"confirmed":true}"#,
-            ),
-            ("m2", ""),
-        ]
+        for (id, compatibility) in SAMPLE_COMPAT_PAYLOADS
         {
             let directory = mods.join(id);
             fs::create_dir_all(&directory).fixture("mod dir");

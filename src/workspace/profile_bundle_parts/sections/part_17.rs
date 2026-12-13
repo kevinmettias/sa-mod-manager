@@ -26,7 +26,7 @@
         };
 
         let outside_text = outside.display().to_string();
-        for (launcher, name) in [(outside_text.as_str(), "absolute"), ("../../outside.exe", "climbing")]
+        for (launcher, name) in shared_launcher_cases(&outside_text)
         {
             let (imported, kept, _) = share(launcher, name);
             assert_eq!(kept, None, "{launcher} is not carried into the importer's profile");
@@ -56,3 +56,10 @@
         );
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+/// The launcher values the bundle fixture tries: an absolute outside path and
+/// one that climbs out of the game folder.
+fn shared_launcher_cases(outside: &str) -> [(&str, &'static str); 2]
+{
+    return [(outside, "absolute"), ("../../outside.exe", "climbing")];
+}

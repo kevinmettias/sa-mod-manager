@@ -1,4 +1,8 @@
 
+    /// The mods the fixture writes: id, enabled flag and its `requires` JSON.
+    const SAMPLE_REQUIREMENT_CASES: [(&str, bool, &str); 2] =
+        [("a", true, r#"["b"]"#), ("b", false, "[]")];
+
     #[test]
     fn preflight_reasons_about_the_mods_the_run_actually_deploys()
     {
@@ -16,7 +20,7 @@
         fs::create_dir_all(&profiles).fixture("create fixture");
         fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let mut configs = Vec::new();
-        for (id, enabled, requires) in [("a", true, r#"["b"]"#), ("b", false, "[]")]
+        for (id, enabled, requires) in SAMPLE_REQUIREMENT_CASES
         {
             let source = state.join("library").join(id).join("source");
             fs::create_dir_all(source.join("files")).fixture("create fixture");

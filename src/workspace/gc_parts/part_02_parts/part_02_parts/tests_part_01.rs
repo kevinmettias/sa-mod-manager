@@ -258,7 +258,7 @@
         let tmp = state_directory(&root).join("tmp");
         let abandoned = tmp.join("unpacked-4294967294-0");
         let running = tmp.join(format!("vfs-launch-{}-1", std::process::id()));
-        for folder in [&abandoned, &running]
+        for folder in scratch_folders(&abandoned, &running)
         {
             fs::create_dir_all(folder).fixture("create scratch");
             let file = folder.join("payload.bin");
@@ -274,6 +274,12 @@
         assert!(running.exists(), "scratch a running process owns is kept");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+/// The scratch folders the fixture creates: one abandoned, one running.
+fn scratch_folders<'a>(abandoned: &'a Path, running: &'a Path) -> [&'a Path; 2]
+{
+    return [abandoned, running];
+}
 
     #[test]
     fn trashed_debris_is_not_collected_again()

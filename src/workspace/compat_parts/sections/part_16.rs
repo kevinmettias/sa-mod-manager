@@ -1,4 +1,12 @@
 
+    /// The files the fixture writes: folder, name and bytes.
+    const SAMPLE_HAZARD_FILES: [(&str, &str, &[u8]); 4] = [
+        ("files", "Root.asi", b"asi"),
+        ("files", "commandline.txt", b"-novsync"),
+        ("script", "My.net.dll", b"dll"),
+        ("upd", "update.rpf", b"rpf"),
+    ];
+
     #[test]
     fn gta_v_content_hazards_are_reported()
     {
@@ -9,12 +17,7 @@
         ));
         let state = state_directory(&root);
         let source_root = state.join("library").join("v").join("source");
-        for (dir, name, bytes) in [
-            ("files", "Root.asi", b"asi".as_slice()),
-            ("files", "commandline.txt", b"-novsync".as_slice()),
-            ("script", "My.net.dll", b"dll".as_slice()),
-            ("upd", "update.rpf", b"rpf".as_slice()),
-        ]
+        for (dir, name, bytes) in SAMPLE_HAZARD_FILES
         {
             fs::create_dir_all(source_root.join(dir)).fixture("create fixture");
             fs::write(source_root.join(dir).join(name), bytes).fixture("write fixture");

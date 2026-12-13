@@ -226,6 +226,10 @@ mod tests
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 
+    /// The two environment folders the fixture moves to the trash.
+    const SAMPLE_ENVIRONMENT_BODIES: [(&str, &[u8]); 2] =
+        [("first", b"first"), ("second", b"second")];
+
     #[test]
     fn pruning_a_kind_keeps_only_the_newest_batches()
     {
@@ -235,7 +239,7 @@ mod tests
             unix_now()
         ));
         fs::create_dir_all(&root).fixture("create fixture");
-        for (name, body) in [("first", b"first".as_slice()), ("second", b"second".as_slice())]
+        for (name, body) in SAMPLE_ENVIRONMENT_BODIES
         {
             let path = root.join(name);
             fs::create_dir_all(&path).fixture("create environment");
