@@ -315,7 +315,7 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/workspace/save_inspect.rs",
+      "path": "src/workspace/save_inspect/derived_edit.rs",
       "anchor": "fs::remove",
       "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
