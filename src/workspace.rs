@@ -85,6 +85,7 @@ mod rules;
 mod run_plan;
 mod runtime_bridge;
 mod save_inspect;
+mod sa_save;
 mod save_session;
 mod save_sets;
 mod snapshot_age;
@@ -362,6 +363,7 @@ pub(crate) use runtime_bridge::{
     run_runtime_hook, runtime_bridge_status,
 };
 pub(crate) use save_inspect::{inspect_save_file, open_save_document};
+pub(crate) use sa_save::{dump_save, read_save};
 pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
     LiveSaves, begin_save_session, end_save_session, list_sessions, preflight_save_session,

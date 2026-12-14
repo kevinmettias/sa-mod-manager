@@ -190,6 +190,7 @@ mod prelude
         EmulatorProfile, detect_emulators, launch_emulator_state,
         read_emulator_profiles, register_emulator,
         inspect_save_file, open_save_document, import_save_revision,
+        dump_save, read_save,
         label_save_revision,
         link_save_artifact,
         unlink_save_artifact,

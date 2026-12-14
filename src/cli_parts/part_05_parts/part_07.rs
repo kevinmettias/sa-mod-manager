@@ -19,6 +19,10 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             return handle_save_inspect_command(arguments.into_iter().skip(1).collect());
         }
+        if first == "dump"
+        {
+            return handle_save_dump_command(arguments.into_iter().skip(1).collect());
+        }
         if first == "edit"
         {
             return handle_save_edit_command(arguments.into_iter().skip(1).collect());
