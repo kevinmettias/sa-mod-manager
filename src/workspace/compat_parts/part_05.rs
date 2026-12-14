@@ -227,9 +227,11 @@ fn apply_step_choices(targets: &mut [ManualStepTarget], choices: &BTreeMap<Strin
     }
 }
 
-/// `winners` patterns that decide nothing: the named mod provides none of the
-/// files the pattern matches, so a run leaves them to load order. Harmless to a
-/// run, but usually a typo or a rule left behind after a mod changed.
+/// `winners` patterns that decide nothing: one that matches no file the
+/// profile installs, or whose named mod provides none of the files it matches,
+/// so a run leaves them to load order. Harmless to a run, but usually a typo, a
+/// file named without the folder it lands in (`modloader/<folder>/...`), or a
+/// rule left behind after a mod changed.
 pub(crate) fn idle_winner_rules(
     game_root: &Path,
     profile_name: &str,
@@ -250,6 +252,12 @@ pub(crate) fn idle_winner_rules(
             .iter()
             .filter(|entry| is_winner_pattern_match(pattern, &entry.target))
             .collect();
+        if matched.is_empty()
+        {
+            let warning = unmatched_winner_rule(pattern, &index.entries);
+            idle.push(warning);
+            continue;
+        }
         let provides_any = matched.iter().any(|entry| {
             entry
                 .providers
@@ -265,6 +273,24 @@ pub(crate) fn idle_winner_rules(
         }
     }
     return Ok(idle);
+}
+
+/// The warning for a winner pattern that matches no file the profile
+/// installs, naming where a file it spells without its folder lands.
+fn unmatched_winner_rule(pattern: &str, entries: &[ContentEntry]) -> String
+{
+    let suffix = format!("/{}", pattern.trim().trim_start_matches('/').replace('\\', "/").to_ascii_lowercase());
+    let landing = entries
+        .iter()
+        .find(|entry| entry.target.to_ascii_lowercase().ends_with(&suffix))
+        .map(|entry| entry.target.as_str());
+    return match landing
+    {
+        Some(target) => format!(
+            "winner `{pattern}` matches no file this profile installs, so it decides nothing: the file lands at `{target}`; name it that way, or by its bare file name to match it in every folder"
+        ),
+        None => format!("winner `{pattern}` matches no file this profile installs, so it decides nothing"),
+    };
 }
 
 const MAX_DISAGREEMENTS: usize = 3;
