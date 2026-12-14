@@ -64,7 +64,7 @@ pub(crate) use presets::{
 pub(crate) use manual_edit::{GameFileRewrite, rewrite_game_file_journaled};
 pub(crate) use print::{print_install_plan, print_recovered_manual_steps};
 pub(crate) use rollback::{
-    RollbackOptions, is_journal_already_rolled_back, rollback_journal, rollback_journal_with_options,
+    RollbackOptions, is_journal_already_rolled_back, is_run_journal, rollback_journal, rollback_journal_with_options,
 };
 pub(crate) use run_lock::{RunLock, acquire_run_lock};
 pub(crate) use run::{

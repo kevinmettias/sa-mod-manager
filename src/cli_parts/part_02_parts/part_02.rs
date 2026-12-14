@@ -116,7 +116,7 @@ fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(), AppError
         &game_root,
         RollbackOptions {
             keep_modloader_ini,
-            ..RollbackOptions::after_play()
+            ..RollbackOptions::for_cleanup(&journal_path)
         },
     );
     if result.is_ok()

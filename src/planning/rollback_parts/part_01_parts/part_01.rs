@@ -42,6 +42,19 @@ impl RollbackOptions
             changed_files: ChangedFiles::KeepInTrash,
         };
     }
+
+    /// How `cleanup-run` rolls a journal back: a run's as after play, keeping
+    /// what the game changed in the trash; any other (a permanent install
+    /// given there by mistake) as `rollback` does, refusing a file changed
+    /// since, which an install or an edit since owns.
+    pub(crate) fn for_cleanup(journal_path: &Path) -> Self
+    {
+        if is_run_journal(journal_path)
+        {
+            return Self::after_play();
+        }
+        return Self::default();
+    }
 }
 
 /// What a rollback does with a destination whose bytes changed after the

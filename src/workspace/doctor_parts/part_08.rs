@@ -435,25 +435,8 @@ fn latest_journal(directory: &Path) -> Option<PathBuf>
         .filter_map(|entry| entry.ok())
         .map(|entry| entry.path())
         .filter(|path| path.extension().and_then(OsStr::to_str) == Some("journal"))
-        .filter(|path| is_run_journal(path))
+        .filter(|path| crate::planning::is_run_journal(path))
         .max_by_key(|path| fs::metadata(path).and_then(|meta| meta.modified()).ok());
-}
-
-/// The header lines a journal writes before its first record.
-const HEADER_LINES: usize = 16;
-/// Whether a journal records a run: its header says `mode=ephemeral-run`.
-/// Only the header is read, since a run's journal can be large.
-fn is_run_journal(path: &Path) -> bool
-{
-    use std::io::BufRead;
-    let Ok(file) = fs::File::open(path) else {
-        return false;
-    };
-    return std::io::BufReader::new(file)
-        .lines()
-        .take(HEADER_LINES)
-        .map_while(Result::ok)
-        .any(|line| line.trim() == "mode=ephemeral-run");
 }
 
 /// ModLoader caps its log at 5 MiB; read above that so the tail is never cut

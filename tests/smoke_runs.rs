@@ -1665,3 +1665,31 @@ fn launch_arguments_end_where_the_game_option_follows_them()
     assert_eq!(read_args(), serde_json::json!(["-windowed", "--game", "x"]), "after `--` every word is the game's");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn cleanup_run_given_an_install_journal_still_refuses_a_changed_file()
+{
+    // A run's cleanup keeps a file the game changed during play in the trash
+    // and restores the game. `cleanup-run` applied that to any journal, so a
+    // permanent install's journal given to it by mistake was rolled back over
+    // an edit made since the install (the edit moved to the trash), where
+    // `rollback` refuses: an install or edit since owns the file.
+    let root = temp_root("cleanup_install_journal");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("permanent.zip");
+    write_zip(&package, &[("CLEO/permanent.cs", b"installed")]);
+    run(&root, &["install", &package.display().to_string(), "--permanent", "--game", &game]);
+    let installed = root.join("CLEO").join("permanent.cs");
+    assert_eq!(fs::read(&installed).expect("installed"), b"installed");
+    fs::write(&installed, b"edited since").expect("edit the installed file");
+
+    let journal = latest_journal(&root);
+    let refused = run_expect_failure(&root, &["cleanup-run", &journal.display().to_string(), "--game", &game]);
+
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert!(message.contains("rollback conflict"), "{message}");
+    assert_eq!(fs::read(&installed).expect("still there"), b"edited since", "the edit is untouched");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
