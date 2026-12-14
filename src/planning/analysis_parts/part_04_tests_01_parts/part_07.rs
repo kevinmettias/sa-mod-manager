@@ -260,3 +260,34 @@
         assert_eq!(targets, vec![root.join("pc")], "the package's pc/ tree lands on the game's");
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_lone_timecyc_installs_into_its_modloader_folder()
+    {
+        // A timecyc (weather) mod is often its timecyc.dat alone. ModLoader
+        // reads it by name from a mod folder, as it reads handling.cfg; but
+        // only data files ModLoader merges were recognised loose, so the
+        // file was left as a manual placement and the mod installed nothing.
+        let root = test_root("lone_timecyc");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("weather.zip");
+        write_zip_package(&package, &[("timecyc.dat", "weather"), ("popcycle.dat", "people")]);
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+
+        let manual: Vec<&str> = report.manual_payloads.iter().map(|payload| payload.path.as_str()).collect();
+        assert!(manual.is_empty(), "nothing is left to place by hand: {manual:?}");
+        let targets: Vec<PathBuf> = plan.operations.iter().map(|operation| operation.target_root.clone()).collect();
+        assert!(!targets.is_empty(), "the mod installs");
+        assert!(targets.iter().all(|target| target.starts_with(root.join("modloader"))), "{targets:?}");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

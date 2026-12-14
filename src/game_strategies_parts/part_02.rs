@@ -250,9 +250,16 @@ impl GameAdapterId
         {
             return false;
         }
-        return crate::planning::is_mergeable_game_resource_file(path);
+        let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
+        return crate::planning::is_mergeable_game_resource_file(path)
+            || OVERRIDE_ONLY_LOADER_DATA.contains(&name.as_str());
     }
 }
+
+/// San Andreas data files `ModLoader` reads by name from a mod folder without
+/// merging them: the highest-priority copy wins. A weather mod is often its
+/// `timecyc.dat` alone.
+const OVERRIDE_ONLY_LOADER_DATA: [&str; 2] = ["timecyc.dat", "popcycle.dat"];
 
 #[cfg(test)]
 mod merge_semantics_tests
