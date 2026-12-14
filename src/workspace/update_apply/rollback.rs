@@ -1,0 +1,184 @@
+//! Rolls an update batch back to the versions and profile snapshot it captured.
+
+use super::super::update_history::restore_mod_version;
+use super::{Serialize, UpdateBatch, Path, AppError, acquire_run_lock, RunLock, read_batch, BatchState, write_batch, state_directory, safe_name, redeploy_after_batch};
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct UpdateRollbackReport
+{
+    pub(crate) batch: UpdateBatch,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) environment_rebuilt: Option<String>,
+}
+
+/// Whether a rollback also rebuilds the active profile's environment.
+#[derive(Clone, Copy)]
+pub(crate) enum Redeployment
+{
+    Redeploy,
+    Skip,
+}
+
+impl Redeployment
+{
+    pub(super) fn is_redeploying(self) -> bool
+    {
+        return matches!(self, Redeployment::Redeploy);
+    }
+}
+
+pub(crate) fn rollback_update_batch(
+    game_root: &Path,
+    batch_id: &str,
+    redeploy: Redeployment,
+) -> Result<UpdateRollbackReport, AppError>
+{
+    // Restoring library sources and the profile writes the same files an
+    // import or deployment reads; serialize with them for the whole rollback.
+    let run_lock = acquire_run_lock(game_root)?;
+    return rollback_update_batch_locked(game_root, batch_id, redeploy, run_lock);
+}
+
+/// The rollback body, run while `run_lock` is held; the lock is moved into the
+/// redeploy step so it is released exactly when the rebuild starts.
+pub(super) fn rollback_update_batch_locked(
+    game_root: &Path,
+    batch_id: &str,
+    redeploy: Redeployment,
+    run_lock: RunLock,
+) -> Result<UpdateRollbackReport, AppError>
+{
+    let redeploy = redeploy.is_redeploying();
+    let mut batch = read_batch(game_root, batch_id)?;
+    if BatchState::parse(&batch.status) == Some(BatchState::RolledBack)
+    {
+        return Ok(UpdateRollbackReport {
+            batch,
+            environment_rebuilt: None,
+        });
+    }
+    // Mark the rollback itself durable before the first restore. An interruption
+    // then leaves `rollback-running` plus the per-item progress written below,
+    // and a re-run continues with the items still marked `applied`.
+    batch.transition(BatchState::RollbackRunning)?;
+    write_batch(game_root, &batch)?;
+    let mut restored = std::collections::BTreeSet::new();
+    let mut incomplete = false;
+    for index in (0..batch.items.len()).rev()
+    {
+        // Every status that may have changed the library source is rolled back,
+        // including a failed version write, an import interrupted while
+        // `applying`, and a previous rollback that failed (retried).
+        // An item proven never to reach its import changed nothing, whatever
+        // its status says.
+        let mutated = matches!(
+            batch.items[index].status.as_str(),
+            "applying"
+                | "applied"
+                | "applied-version-write-failed"
+                | "failed"
+                | "rollback-failed"
+                | "rollback-unavailable"
+        ) && batch.items[index].reached_import != Some(false);
+        if !mutated
+        {
+            continue;
+        }
+        let mod_id = batch.items[index].mod_id.clone();
+        let Some(key) = batch.items[index].captured_key.clone() else {
+            batch.items[index].status = "rollback-unavailable".to_string();
+            batch.items[index].error = Some(
+                "no pre-mutation version was recorded; this item cannot be restored".to_string(),
+            );
+            incomplete = true;
+            write_batch(game_root, &batch)?;
+            continue;
+        };
+        match restore_mod_version(game_root, &mod_id, &key)
+        {
+            Ok(_) => {
+                batch.items[index].status = "rolled-back".to_string();
+                batch.items[index].error = None;
+                restored.insert(mod_id);
+            }
+            Err(err) => {
+                batch.items[index].status = "rollback-failed".to_string();
+                batch.items[index].error = Some(format!("{err}"));
+                incomplete = true;
+            }
+        }
+        write_batch(game_root, &batch)?;
+    }
+    // The per-mod versions restore sources/configs; the profile bundle restores
+    // membership, order, options and any hand edits the batch may have changed.
+    if let Some(recorded) = batch.snapshot.clone()
+    {
+        // Recorded by absolute path: once the game folder moved, the snapshot
+        // is at the same place in the state folder it moved along with.
+        let snapshot = crate::reporting::rehome_state_path(Path::new(&recorded), &state_directory(game_root));
+        if snapshot.is_file()
+        {
+            // A mod whose restore failed (or had nothing to restore) still runs
+            // its new files; its config must keep describing them, so the
+            // snapshot restores the profile but not that mod's config.
+            let unrestored: std::collections::BTreeSet<String> = batch
+                .items
+                .iter()
+                .filter(|item| matches!(item.status.as_str(), "rollback-failed" | "rollback-unavailable"))
+                .map(|item| safe_name(&item.mod_id))
+                .collect();
+            match super::super::profile_bundle::import_profile_bundle_keeping(
+                game_root,
+                super::super::profile_bundle::ProfileBundleRequest {
+                    bundle_path: &snapshot,
+                    name_override: Some(&batch.profile),
+                    force: true,
+                    activate: false,
+                },
+                &unrestored,
+            )
+            {
+                Ok(imported) => batch.notes.push(format!(
+                    "restored the pre-update profile snapshot ({} mod(s))",
+                    imported.imported_mods
+                )),
+                Err(err) =>
+                {
+                    incomplete = true;
+                    batch
+                        .notes
+                        .push(format!("could not restore the profile snapshot: {err}"));
+                }
+            }
+        }
+        else
+        {
+            incomplete = true;
+            batch
+                .notes
+                .push(format!("profile snapshot {} is missing", snapshot.display()));
+        }
+    }
+    let final_state = if incomplete
+    {
+        BatchState::RollbackIncomplete
+    }
+    else
+    {
+        BatchState::RolledBack
+    };
+    batch.transition(final_state)?;
+    let environment_rebuilt = if redeploy
+    {
+        redeploy_after_batch(game_root, run_lock, &mut batch, &restored)?
+    }
+    else
+    {
+        write_batch(game_root, &batch)?;
+        None
+    };
+    return Ok(UpdateRollbackReport {
+        batch,
+        environment_rebuilt,
+    });
+}
