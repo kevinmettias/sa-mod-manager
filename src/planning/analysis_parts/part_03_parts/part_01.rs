@@ -309,6 +309,10 @@ fn infer_target_from_line(
     {
         return Some("scripts".to_string());
     }
+    if has_plugins_folder_mention(line)
+    {
+        return Some("plugins".to_string());
+    }
     if has_install_folder_name(line, game_root_aliases)
     {
         if let Some(source) = source

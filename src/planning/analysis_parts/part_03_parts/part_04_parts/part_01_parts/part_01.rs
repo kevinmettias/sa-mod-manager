@@ -118,6 +118,17 @@ fn has_scripts_folder_mention(line: &str) -> bool
         .any(|phrase| line.contains(phrase));
 }
 
+/// The folder ASI loaders read plugins from (GTA IV's, and Ultimate ASI
+/// Loader in every game), named as a folder: "your plugins folder",
+/// "folder plugins", "…/plugins". A line naming CLEO's `cleo_plugins` is
+/// read as CLEO's before this is asked.
+fn has_plugins_folder_mention(line: &str) -> bool
+{
+    return ["plugins folder", "plugins directory", "folder plugins", "directory plugins", "/plugins"]
+        .iter()
+        .any(|phrase| line.contains(phrase));
+}
+
 /// Whether a line's "mod loader" can be San Andreas's ModLoader, the folder a
 /// `modloader` target means. Other games have no ModLoader: in a GTA V readme
 /// the words name Lenny's Mod Loader, and that game maps the target to its

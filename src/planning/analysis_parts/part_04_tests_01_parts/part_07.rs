@@ -66,3 +66,47 @@
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_naming_the_plugins_folder_installs_the_plugin_there()
+    {
+        // "Copy IVTrainer.asi into your plugins folder" lost its folder: only
+        // `.../plugins` spelled as a path was read as one, so the plugin went
+        // to the game root. GTA IV's ASI loaders read plugins/, and Ultimate
+        // ASI Loader reads it in every game.
+        let root = test_root("plugins_folder_readme");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("trainer.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("IVTrainer/IVTrainer.asi", "asi"),
+                ("IVTrainer/readme.txt", "Copy IVTrainer.asi into your plugins folder.\n"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.contains("plugins folder"))
+            .expect("the copy line is read as an instruction");
+        assert_eq!(copy.target.as_deref(), Some("plugins"), "{}", copy.text);
+
+        // CLEO's own plugin folder is not this one.
+        let cleo_package = root.join("cleo-plugin.zip");
+        write_zip_package(
+            &cleo_package,
+            &[
+                ("Pack/Pack.cleo", "cleo"),
+                ("Pack/readme.txt", "Copy Pack.cleo into your cleo_plugins folder.\n"),
+            ],
+        );
+        let report = analyze_package(&cleo_package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let cleo_targets: Vec<Option<&str>> =
+            report.readme_instructions.iter().map(|instruction| instruction.target.as_deref()).collect();
+        assert!(!cleo_targets.contains(&Some("plugins")), "{cleo_targets:?}");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
