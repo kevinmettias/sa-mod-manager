@@ -69,6 +69,11 @@ pub(crate) struct PrepareRunReport
     pub(crate) launched: bool,
     /// Arguments the game was launched with; empty when only materializing.
     pub(crate) launch_args: Vec<String>,
+    /// For a run left for the user to launch: the arguments the game must
+    /// start with for `ModLoader` to apply the run's priorities and ignore
+    /// lists (`-modprof SAMM_<profile>`). Empty when the run launched the
+    /// game, activated its `ModLoader` profile, or wrote none.
+    pub(crate) modloader_launch_args: Vec<String>,
 }
 
 pub(crate) fn prepare_run(
@@ -149,6 +154,21 @@ pub(crate)     use super::rollback::{RollbackOptions, rollback_journal_with_opti
     }
     if !options.launch
     {
+        // The run wrote its ModLoader settings into a managed profile that
+        // only `-modprof` (or `--activate`) makes ModLoader use; started any
+        // other way, the game loads the mods by ModLoader's own profile.
+        let mut modloader_launch_args = Vec::new();
+        if options.modloader_profile && !options.activate
+        {
+            add_modloader_profile_argument(game_root, profile_name, &mut modloader_launch_args);
+        }
+        if !modloader_launch_args.is_empty()
+        {
+            log_warn!(
+                "start the game with `{}` for ModLoader to apply this run's priorities and ignore lists, or rerun with --activate to make it ModLoader's active profile",
+                modloader_launch_args.join(" ")
+            );
+        }
         log_info!(
             "run prepared; launch the game, then restore with `sa-mod-manager cleanup-run {}`",
             journal_path.display()
@@ -159,6 +179,7 @@ pub(crate)     use super::rollback::{RollbackOptions, rollback_journal_with_opti
             overrides: preflight.overrides,
             launched: false,
             launch_args: Vec::new(),
+            modloader_launch_args,
         });
     }
     let (mut launch_args, launch_env) = launch_settings.unwrap_or_default();
@@ -216,6 +237,7 @@ pub(crate)     use super::rollback::{RollbackOptions, rollback_journal_with_opti
         overrides: preflight.overrides,
         launched: true,
         launch_args,
+        modloader_launch_args: Vec::new(),
     };
     finish_launched_run(launch_result, rollback_result, &journal_path)?;
     return Ok(report);

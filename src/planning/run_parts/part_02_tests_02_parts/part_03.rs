@@ -141,6 +141,37 @@
         remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
+    #[test]
+    fn a_run_left_for_a_manual_launch_names_the_modloader_argument_it_needs()
+    {
+        // `prepare-run` without --launch or --activate wrote the profile's
+        // ModLoader section (priorities, IgnoreMods) and said only "launch the
+        // game". Started from Steam or its own exe, ModLoader kept its active
+        // profile, and none of the run's ModLoader settings applied.
+        for activation in [Activation::LeaveInactive, Activation::Activate]
+        {
+            let game_root = test_root("manual_launch_modprof");
+            single_payload_mod(&game_root, &[("a.dff", b"a")]);
+            let options = PrepareRunOptions {
+                activate: matches!(activation, Activation::Activate),
+                ..Default::default()
+            };
+
+            let prepared = prepare_run(&game_root, "default", options).fixture("prepare");
+
+            let managed = modloader_managed_profile_name("default");
+            let needed = match activation
+            {
+                Activation::LeaveInactive => vec!["-modprof".to_string(), managed],
+                Activation::Activate => Vec::new(),
+            };
+            assert_eq!(prepared.modloader_launch_args, needed);
+            let journal = PathBuf::from(&prepared.journal);
+            crate::planning::rollback_journal(&journal, &game_root).fixture("clean up");
+            remove_directory_if_exists(&game_root).fixture("remove fixture");
+        }
+    }
+
     fn write_profile_entries(game_root: &Path, entries: &[ProfileModEntry])
     {
         let profile_path = game_root
