@@ -1,0 +1,85 @@
+//! Permanently deleting trash batches: emptying by age and pruning old batches of one kind.
+
+use super::{Path, AppError, TrashBatch, list_trash, PathBuf, ErrorContext, fs, unix_now};
+
+/// A retention window is expressed in days.
+pub(super) const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
+
+/// Permanently delete trash batches older than `older_than_days`. Returns
+/// `(batches, bytes)` reclaimed. Takes the run lock, so no caller (the command
+/// line or the UI) empties the trash under a live run.
+pub(crate) fn empty_trash(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
+{
+    let _run_lock = crate::planning::acquire_run_lock(game_root)?;
+    return empty_trash_unlocked(game_root, older_than_days);
+}
+
+/// Remove trash older than the retention window; used by `gc`, which runs
+/// under the run lock already.
+pub(crate) fn prune_trash(game_root: &Path, retention_days: u64) -> Result<(usize, u64), AppError>
+{
+    return empty_trash_unlocked(game_root, Some(retention_days));
+}
+
+/// Keep only the newest `keep` complete batches of one kind and permanently
+/// delete older ones. Used after a replacement environment verifies, so a
+/// rebuild does not leave every previous environment in trash.
+pub(crate) fn prune_trash_kind(
+    game_root: &Path,
+    kind: &str,
+    keep: usize,
+) -> Result<(usize, u64), AppError>
+{
+    let mut batches: Vec<TrashBatch> = list_trash(game_root)?
+        .into_iter()
+        .filter(|batch| {
+            !batch.in_progress
+                && batch.error.is_none()
+                && batch.entries.iter().any(|entry| entry.kind == kind)
+        })
+        .collect();
+    batches.sort_by(|left, right| {
+        right
+            .created_unix
+            .cmp(&left.created_unix)
+            .then_with(|| right.name.cmp(&left.name))
+    });
+    let mut removed = 0;
+    let mut bytes = 0;
+    for batch in batches.into_iter().skip(keep)
+    {
+        let path = PathBuf::from(&batch.path);
+        bytes += batch.bytes;
+        fs::remove_dir_all(&path)
+            .with_context(|| format!("prune trash batch {}", path.display()))?;
+        removed += 1;
+    }
+    return Ok((removed, bytes));
+}
+
+/// [`empty_trash`] for a caller that already holds the run lock (gc).
+pub(super) fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
+{
+    let mut batches = 0;
+    let mut bytes = 0;
+    let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days * SECONDS_PER_DAY));
+    for batch in list_trash(game_root)?
+    {
+        if batch.in_progress || batch.error.is_some()
+        {
+            // Incomplete or unreadable batches stay put for inspection.
+            continue;
+        }
+        if let Some(cutoff) = cutoff
+            && batch.created_unix > cutoff
+        {
+            continue;
+        }
+        let path = PathBuf::from(&batch.path);
+        bytes += batch.bytes;
+        fs::remove_dir_all(&path)
+            .with_context(|| format!("empty trash batch {}", path.display()))?;
+        batches += 1;
+    }
+    return Ok((batches, bytes));
+}
