@@ -357,6 +357,10 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
         "tags" =>
         {
             let base = payload(20)?;
+            if second == "count"
+            {
+                return named(20, 0, FieldKind::U32, 0);
+            }
             let count = read_u32(&save.bytes, base).unwrap_or_default() as usize;
             let which = index(&parts, 1)?;
             if which >= count
@@ -384,6 +388,10 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
         }
         "stunt_jump" =>
         {
+            if second == "count"
+            {
+                return named(24, 0, FieldKind::U32, 0);
+            }
             let which = index(&parts, 1)?;
             let base = payload(24)?;
             let count = read_u32(&save.bytes, base).unwrap_or_default() as usize;
@@ -513,6 +521,7 @@ pub(crate) fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
         }
     }
     push_field(save, &mut out, "stats_last_mission");
+    push_field(save, &mut out, "tags.count");
     let tags = read_u32(save.payload(20), 0).unwrap_or_default();
     for which in 0..tags
     {
@@ -530,6 +539,7 @@ pub(crate) fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
     {
         push_field(save, &mut out, &format!("gang_wars.{name}"));
     }
+    push_field(save, &mut out, "stunt_jump.count");
     let jumps = read_u32(save.payload(24), 0).unwrap_or_default();
     for which in 0..jumps
     {

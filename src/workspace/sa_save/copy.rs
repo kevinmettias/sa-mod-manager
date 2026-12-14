@@ -13,10 +13,8 @@ use std::path::Path;
 
 use super::address::{enumerate, resolve};
 use super::edit::{apply_edits, refresh_checksum};
-use super::layout::{CHECKSUM_OFFSET, MARKER, SAVE_BYTES, SaSaveFile};
-
-/// Padding bytes repeat the save this far earlier, as the game writes them.
-const PADDING_ECHO: usize = 0xC800;
+use super::layout::{MARKER, SAVE_BYTES, SaSaveFile};
+use super::rebuild::finish_rebuilt;
 
 /// The report of a state copy: inputs, output, hashes and what was copied.
 #[derive(Clone, Debug, Serialize)]
@@ -226,26 +224,5 @@ fn rebuild_with_blocks(
         bytes.extend_from_slice(payload);
         bytes.extend_from_slice(gap);
     }
-    if bytes.len() > CHECKSUM_OFFSET
-    {
-        return Err(AppError::Usage(format!(
-            "the rebuilt blocks end at {:#x}, past the checksum at {CHECKSUM_OFFSET:#x}",
-            bytes.len()
-        )));
-    }
-    let padding_start = bytes.len();
-    bytes.resize(CHECKSUM_OFFSET.saturating_add(4), 0);
-    for offset in padding_start..CHECKSUM_OFFSET
-    {
-        let echoed = offset
-            .checked_sub(PADDING_ECHO)
-            .and_then(|origin| bytes.get(origin).copied())
-            .unwrap_or(0);
-        if let Some(slot) = bytes.get_mut(offset)
-        {
-            *slot = echoed;
-        }
-    }
-    refresh_checksum(&mut bytes)?;
-    return Ok(bytes);
+    return finish_rebuilt(bytes);
 }

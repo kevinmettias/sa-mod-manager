@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::address::{ResolvedField, resolve};
 use super::layout::{CHECKSUM_OFFSET, SaSaveFile, additive_checksum};
+use super::rebuild::structural_edit;
 
 /// One field that changed during an edit.
 #[derive(Clone, Debug, Serialize)]
@@ -70,13 +71,26 @@ pub(crate) fn refresh_checksum(bytes: &mut [u8]) -> Result<(), AppError>
 
 /// Apply edits to parsed save bytes, refresh the checksum, and verify the
 /// result reparses with every edit visible at its address.
+///
+/// Structural count edits (`tags.count`, `stunt_jump.count`) resize their block
+/// and rebuild the file first; every other edit resolves against the resized
+/// save, so a single batch may grow an array and fill the new entries.
 pub(crate) fn apply_edits(
     save: &mut SaSaveFile,
     edits: &[(String, String)],
 ) -> Result<Vec<EditChange>, AppError>
 {
-    let fields = resolve_all(save, edits)?;
     let mut changes = Vec::new();
+    let mut regular = Vec::new();
+    for (address, value) in edits
+    {
+        match structural_edit(save, address, value)?
+        {
+            Some(change) => changes.push(change),
+            None => regular.push((address.clone(), value.clone())),
+        }
+    }
+    let fields = resolve_all(save, &regular)?;
     for (field, value) in &fields
     {
         let old = field.apply(&mut save.bytes, value)?;

@@ -10,6 +10,7 @@ pub(crate) mod copy;
 pub(crate) mod edit;
 pub(crate) mod layout;
 pub(crate) mod presets;
+pub(crate) mod rebuild;
 pub(crate) mod views;
 
 use crate::prelude::*;
@@ -520,5 +521,42 @@ mod reproduce_tests
         assert_eq!(copied.payload(20).len(), 4 + 5, "the output carries the five source tags");
         assert_eq!(resolve(&copied, "tags.4").ok().and_then(|f| f.read(&copied.bytes)), Some("136".to_string()));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn count_edits_resize_tags_and_stunt_jumps_then_fill_new_entries()
+    {
+        let fixture = super::tests::sample_save_for_editing();
+        let mut save = SaSaveFile::parse(fixture).fixture("parse");
+        apply_edits(
+            &mut save,
+            &[
+                ("tags.count".to_string(), "8".to_string()),
+                ("tags.7".to_string(), "255".to_string()),
+            ],
+        )
+        .fixture("grow tags");
+        assert!(save.checksum_ok());
+        assert_eq!(save.blocks.len(), layout::BLOCK_COUNT, "every block stays locatable after the resize");
+        assert_eq!(resolve(&save, "tags.count").ok().and_then(|f| f.read(&save.bytes)), Some("8".to_string()));
+        assert_eq!(resolve(&save, "tags.4").ok().and_then(|f| f.read(&save.bytes)), Some("136".to_string()), "existing tag bytes survive the growth");
+        assert_eq!(resolve(&save, "tags.7").ok().and_then(|f| f.read(&save.bytes)), Some("255".to_string()), "the new entry is written in the same batch");
+        apply_edits(&mut save, &[("tags.count".to_string(), "2".to_string())]).fixture("shrink tags");
+        assert!(save.checksum_ok());
+        assert!(resolve(&save, "tags.2").is_err(), "entries past the new count no longer resolve");
+        assert_eq!(resolve(&save, "tags.1").ok().and_then(|f| f.read(&save.bytes)), Some("0".to_string()));
+        assert!(apply_edits(&mut save, &[("tags.count".to_string(), "5000".to_string())]).is_err());
+        apply_edits(
+            &mut save,
+            &[
+                ("stunt_jump.count".to_string(), "4".to_string()),
+                ("stunt_jump.3.completed".to_string(), "true".to_string()),
+            ],
+        )
+        .fixture("grow jumps");
+        assert!(save.checksum_ok());
+        assert_eq!(resolve(&save, "stunt_jump.count").ok().and_then(|f| f.read(&save.bytes)), Some("4".to_string()));
+        assert_eq!(resolve(&save, "stunt_jump.0.completed").ok().and_then(|f| f.read(&save.bytes)), Some("true".to_string()));
+        assert_eq!(resolve(&save, "stunt_jump.3.completed").ok().and_then(|f| f.read(&save.bytes)), Some("true".to_string()));
     }
 }
