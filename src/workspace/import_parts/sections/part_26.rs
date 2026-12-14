@@ -112,3 +112,39 @@
         assert!(library.join("unnamed").join("source").is_dir(), "the earlier mod is updated");
         remove_directory_if_exists(&root).expect("remove fixture");
     }
+
+    #[test]
+    fn the_id_an_import_uses_is_the_one_the_ui_looks_up()
+    {
+        // The UI found a reviewed package's mod by today's reading of its
+        // name, but an import of a package whose mod was kept under the id an
+        // earlier version gave it (`unnamed`) updates that mod: approving the
+        // review or accepting a readme proposal then looked in the wrong
+        // place ("import this package to the library first").
+        let root = test_root("import_id_lookup");
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let earlier = root.join("Старое");
+        fs::create_dir_all(earlier.join("modloader").join("old")).expect("create fixture");
+        fs::write(earlier.join("modloader").join("old").join("model.dff"), b"dff").expect("write fixture");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        assert_eq!(import_mod_id(&game_root, &earlier), "staroe", "a new package reads as itself");
+        import_package_with_options_as(ImportRequest {
+            package: &earlier,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("unnamed"),
+        })
+        .expect("a mod imported under the id an earlier version gave it");
+
+        assert_eq!(import_mod_id(&game_root, &earlier), "unnamed", "its mod is the one an import updates");
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }

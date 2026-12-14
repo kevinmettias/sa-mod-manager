@@ -281,7 +281,7 @@ mod prelude
         evaluate_mod_game_compat, hash_tree, read_game_version_info,
         refresh_game_version,
         ImportRequest, OptionSelection, RootRefresh,
-        import_package_with_options, import_package_with_options_as,
+        import_mod_id, import_package_with_options, import_package_with_options_as,
         import_package_with_options_as_preserving_capture, preview_import,
         preview_import_operation,
         init_state, inspect_game, inspect_infrastructure, ASI_LOADER_LABEL, infrastructure_provider_files,

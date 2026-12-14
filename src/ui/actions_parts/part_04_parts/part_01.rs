@@ -45,7 +45,7 @@ impl SanAndreasModUi
             self.status = "package path is required".to_string();
             return;
         }
-        let mod_id = package_id(&PathBuf::from(package));
+        let mod_id = import_mod_id(&self.game_root(), &PathBuf::from(package));
         match set_mod_config_review(&self.game_root(), &mod_id, "approved")
         {
             Ok(path) => self.record_review_approval(&mod_id, &path),
@@ -120,7 +120,7 @@ impl SanAndreasModUi
         {
             return None;
         }
-        let id = package_id(&PathBuf::from(package));
+        let id = import_mod_id(&self.game_root(), &PathBuf::from(package));
         return Some(
             state_directory(&self.game_root())
                 .join("mods")
@@ -147,8 +147,8 @@ impl SanAndreasModUi
             self.status = "this proposal has no concrete source and target to apply".to_string();
             return;
         };
-        let package_id = package_id(&PathBuf::from(self.inputs.import_path.trim()));
         let game_root = self.game_root();
+        let package_id = import_mod_id(&game_root, &PathBuf::from(self.inputs.import_path.trim()));
         let root = readme_copy_install_root(ReadmeCopyInstallRoot {
             source,
             target,

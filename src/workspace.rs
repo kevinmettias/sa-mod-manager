@@ -214,7 +214,7 @@ pub(crate) use infrastructure::{
 };
 pub(crate) use import::{
     ImportRequest, OptionSelection, RootRefresh,
-    import_package_with_options, import_package_with_options_as,
+    import_mod_id, import_package_with_options, import_package_with_options_as,
     import_package_with_options_as_preserving_capture, preview_import,
     authorized_operation_plan, preview_import_operation,
     read_import_manifest, target_template,

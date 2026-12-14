@@ -266,6 +266,15 @@ pub(crate) fn import_package_with_options_as_preserving_capture(
     return import_package_with_options_as_inner(request, CaptureMode::AlreadyCaptured);
 }
 
+/// The id an import of `package` uses when it is given none: the id its mod
+/// was imported under before names in other scripts were read, when there is
+/// one, else today's reading of its name. What looks up a package's mod (the
+/// UI's review and readme proposals) must find the mod an import updates.
+pub(crate) fn import_mod_id(game_root: &Path, package: &Path) -> String
+{
+    return earlier_reading_id(game_root, package).unwrap_or_else(|| package_id(package));
+}
+
 /// The id this package's mod was imported under before names in other
 /// scripts were read, when it differs from today's and the mod there is
 /// this package's.
