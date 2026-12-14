@@ -2,9 +2,6 @@
 
 use super::{Path, VfsMount, normalize_path};
 
-/// Compute the overlay plan for a profile independently of any provider. This
-/// is the data a virtual-filesystem engine would hand to a mount API; it does
-/// not mount or launch anything and does not claim isolation.
 /// A run destination as the game-relative path a file overlay names.
 pub(super) fn game_relative_target(destination: &Path, game_root: &Path) -> String
 {

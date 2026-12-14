@@ -4,6 +4,9 @@ use super::overlay_targets::{WholeFolderMount, game_relative_target, whole_folde
 use super::{Path, VfsMountPlan, AppError, state_directory, safe_name, read_profile_json, ProfileModEntry, read_mod_config_json, effective_install_roots, CopyPolicy, path_from_package_root, VfsFile, collect_files_recursive, PathBuf};
 use super::unapplied_settings::settings_a_mount_leaves_out;
 
+/// Compute the overlay plan for a profile independently of any provider. This
+/// is the data a virtual-filesystem engine would hand to a mount API; it does
+/// not mount or launch anything and does not claim isolation.
 pub(crate) fn collect_vfs_mount_plan(
     game_root: &Path,
     profile_name: &str,
