@@ -1,0 +1,215 @@
+//! The doctor report: severities, findings, the summary and exit code, and the text printout.
+
+use super::{Serialize, RunOutcome, SaveSession, Path, unix_now, human_datetime};
+
+/// Exit code used when findings exist but none is an error.
+pub(super) const WARNING_EXIT_CODE: i32 = 2;
+
+/// How serious a doctor finding is. Suppressed findings are still present in the
+/// JSON report but do not affect the summary or exit code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Severity
+{
+    Info,
+    Warning,
+    Error,
+}
+
+impl Severity
+{
+    pub(crate) fn label(self) -> &'static str
+    {
+        return match self
+        {
+            Severity::Info => "info",
+            Severity::Warning => "warning",
+            Severity::Error => "error",
+        };
+    }
+}
+
+/// One evidence-backed health finding. `id` is stable so the UI can group or
+/// link findings; `evidence` holds paths/log excerpts rather than prose only.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct Finding
+{
+    pub(crate) id: String,
+    pub(crate) severity: Severity,
+    pub(crate) category: String,
+    pub(crate) title: String,
+    pub(crate) detail: String,
+    pub(crate) evidence: Vec<String>,
+    pub(crate) suppressed: bool,
+    pub(crate) suggested_fix: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct DoctorSummary
+{
+    pub(crate) errors: usize,
+    pub(crate) warnings: usize,
+    pub(crate) infos: usize,
+}
+
+/// A complete, serializable health report for one game folder.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct DoctorReport
+{
+    pub(crate) version: u32,
+    pub(crate) game_root: String,
+    pub(crate) generated_unix: u64,
+    pub(crate) profile: String,
+    pub(crate) activated_profile: Option<String>,
+    pub(crate) summary: DoctorSummary,
+    pub(crate) findings: Vec<Finding>,
+    pub(crate) latest_journal: Option<String>,
+    pub(crate) last_run: Option<RunOutcome>,
+    /// The newest managed save session for the active profile. Environment
+    /// launches have no journal, so this is the only record of their exit.
+    pub(crate) latest_session: Option<SaveSession>,
+    /// The tree an environment profile actually launched, when it has one.
+    pub(crate) environment_root: Option<String>,
+}
+
+/// The inputs a doctor report is built from.
+pub(super) struct DoctorReportSeed<'a>
+{
+    pub(super) game_root: &'a Path,
+    pub(super) profile: String,
+    pub(super) activated_profile: Option<String>,
+    pub(super) findings: Vec<Finding>,
+    pub(super) latest_journal: Option<String>,
+    pub(super) last_run: Option<RunOutcome>,
+}
+
+impl DoctorReport
+{
+    pub(super) fn new(seed: DoctorReportSeed<'_>) -> Self
+    {
+        let DoctorReportSeed {
+            game_root,
+            profile,
+            activated_profile,
+            findings,
+            latest_journal,
+            last_run,
+        } = seed;
+        return Self {
+            version: 1,
+            game_root: game_root.display().to_string(),
+            generated_unix: unix_now(),
+            profile,
+            activated_profile,
+            summary: summarize_findings(&findings),
+            findings,
+            latest_journal,
+            last_run,
+            latest_session: None,
+            environment_root: None,
+        };
+    }
+
+    /// Add findings computed after the adapter report (shared checks) and keep
+    /// the summary truthful.
+    pub(super) fn append_findings(&mut self, findings: Vec<Finding>)
+    {
+        self.findings.extend(findings);
+        self.summary = summarize_findings(&self.findings);
+    }
+
+    /// 0 healthy, 1 errors, 2 warnings-only. `strict` promotes warnings to 1.
+    pub(crate) fn exit_code(&self, strict: bool) -> i32
+    {
+        if self.summary.errors > 0
+        {
+            return 1;
+        }
+        if self.summary.warnings > 0
+        {
+            return if strict { 1 } else { WARNING_EXIT_CODE };
+        }
+        return 0;
+    }
+
+    pub(crate) fn print_text(&self, show_suppressed: bool)
+    {
+        println!("SA Mod Manager doctor");
+        println!("game: {}", self.game_root);
+        println!(
+            "summary: {} error(s), {} warning(s), {} info(s)",
+            self.summary.errors, self.summary.warnings, self.summary.infos
+        );
+        println!("profile: {}", self.profile);
+        if let Some(activated) = &self.activated_profile
+        {
+            println!("activated ModLoader profile: {activated}");
+        }
+        for finding in &self.findings
+        {
+            if finding.suppressed && !show_suppressed
+            {
+                continue;
+            }
+            let suffix = if finding.suppressed { " (suppressed)" } else { "" };
+            println!(
+                "[{}] {}{}",
+                finding.severity.label(),
+                finding.title,
+                suffix
+            );
+            println!("  {}", finding.detail);
+            for evidence in &finding.evidence
+            {
+                println!("  evidence: {evidence}");
+            }
+            if let Some(fix) = &finding.suggested_fix
+            {
+                println!("  fix: {fix}");
+            }
+        }
+        if let Some(root) = &self.environment_root
+        {
+            println!("environment: {root}");
+        }
+        if let Some(session) = &self.latest_session
+        {
+            println!(
+                "latest environment session: {} (state {}, exit {:?}, started {})",
+                session.session_id,
+                session.state,
+                session.game.exit_code,
+                human_datetime(session.started_unix)
+            );
+        }
+        if let Some(journal) = &self.latest_journal
+        {
+            println!("latest journal: {journal}");
+        }
+        if let Some(last_run) = &self.last_run
+        {
+            println!(
+                "last journaled run: {} ({}, exit {:?}, {} ms)",
+                last_run.txid,
+                last_run.result,
+                last_run.exit_code,
+                last_run.duration_ms.unwrap_or(0)
+            );
+        }
+    }
+}
+
+pub(super) fn summarize_findings(findings: &[Finding]) -> DoctorSummary
+{
+    let mut summary = DoctorSummary::default();
+    for finding in findings.iter().filter(|finding| !finding.suppressed)
+    {
+        match finding.severity
+        {
+            Severity::Info => summary.infos += 1,
+            Severity::Warning => summary.warnings += 1,
+            Severity::Error => summary.errors += 1,
+        }
+    }
+    return summary;
+}

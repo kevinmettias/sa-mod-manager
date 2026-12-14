@@ -1,0 +1,93 @@
+//! Where session journals live on disk: naming, reading, writing and listing them.
+
+use super::super::transaction::Journal;
+use super::{Path, PathBuf, state_directory, safe_name, SaveSession, AppError, fs, OsStr, read_capped, MAX_CONTROL_FILE_BYTES, SystemTime, UNIX_EPOCH, unix_now};
+
+// scope: allow: the counter only makes generated names unique within this process and carries no other state
+pub(super) static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub(crate) fn sessions_root(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("sessions");
+}
+
+pub(super) fn session_directory(game_root: &Path, session_id: &str) -> PathBuf
+{
+    return sessions_root(game_root).join(safe_name(session_id));
+}
+
+pub(super) fn write_session(game_root: &Path, session: &SaveSession) -> Result<(), AppError>
+{
+    let session_path_value_2 = session_path(game_root, &session.session_id);
+    return Journal::new(session_path_value_2)
+        .write("save session", session);
+}
+
+pub(crate) fn read_session(
+    game_root: &Path,
+    session_id: &str,
+) -> Result<SaveSession, AppError>
+{
+    let session_path_value = session_path(game_root, session_id);
+    return Journal::new(session_path_value)
+        .read("save session")?
+        .ok_or_else(|| {
+            AppError::Usage(format!("save session {session_id} was not found"))
+        });
+}
+
+pub(crate) fn list_sessions(game_root: &Path) -> Vec<SaveSession>
+{
+    let Ok(entries) = fs::read_dir(sessions_root(game_root)) else {
+        return Vec::new();
+    };
+    let mut sessions = Vec::new();
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if path.extension().and_then(OsStr::to_str) != Some("json")
+        {
+            continue;
+        }
+        let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES) else {
+            continue;
+        };
+        if let Ok(session) = serde_json::from_str::<SaveSession>(&text)
+        {
+            sessions.push(session);
+        }
+    }
+    sessions.sort_by_key(|session| session.started_unix);
+    sessions.reverse();
+    return sessions;
+}
+
+/// The one session that has not been finalized, if any.
+pub(crate) fn active_session(game_root: &Path) -> Option<SaveSession>
+{
+    return list_sessions(game_root)
+        .into_iter()
+        .find(|session| !session.is_finalized());
+}
+
+pub(super) fn new_session_id() -> String
+{
+    // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
+    let sequence = NEXT_SESSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.subsec_nanos())
+        .unwrap_or(0);
+    return format!(
+        "save-{}-{}-{}-{}",
+        unix_now(),
+        std::process::id(),
+        nanos,
+        sequence
+    );
+}
+
+pub(super) fn session_path(game_root: &Path, session_id: &str) -> PathBuf
+{
+    return sessions_root(game_root).join(format!("{}.json", safe_name(session_id)));
+}
