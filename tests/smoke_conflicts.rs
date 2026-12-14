@@ -808,3 +808,24 @@ fn write_car_profile(root: &std::path::Path, files: &[&str], ignore_files: &[&st
     });
     fs::write(profiles.join("cars.json"), profile.to_string()).expect("write profile");
 }
+
+#[test]
+fn conflict_prefer_given_the_pair_reversed_says_nothing_changed_hands()
+{
+    // `conflict-prefer <profile> <winner> <loser>` makes the pair's current
+    // loser win. Given the pair the other way round (the named "loser"
+    // already loads last), it answered "b now loads after a" as if it had
+    // moved something, and the mod the user meant to prefer still lost.
+    let root = temp_root("conflict_prefer_reversed");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &game]);
+    write_two_mod_profile(&root, "p", "a", "b");
+
+    let output = run(&root, &["conflict-prefer", "p", "a", "b", "--game", &game]);
+
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("already"), "{text}");
+    assert!(text.contains("conflict-prefer p b a"), "the command for the other outcome: {text}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

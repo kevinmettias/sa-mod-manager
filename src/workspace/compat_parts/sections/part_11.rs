@@ -26,7 +26,8 @@
         .fixture("write profile");
 
         // a currently wins; preferring b moves b after a.
-        prefer_conflict_copy(&root, "p", "a", "b").fixture("prefer the losing copy");
+        let preference = prefer_conflict_copy(&root, "p", "a", "b").fixture("prefer the losing copy");
+        assert_eq!(preference, ConflictPreference::Moved, "b changed hands");
         let written: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&profile_path).fixture("read profile"))
                 .fixture("parse profile");

@@ -432,8 +432,13 @@ fn handle_conflict_prefer_command(arguments: Vec<String>) -> Result<(), AppError
     let winner = cursor.required("winning mod id")?;
     let loser = cursor.required("losing mod id")?;
     let game_root = game_root_from_cli_arguments(cursor)?;
-    prefer_conflict_copy(&game_root, &profile, &winner, &loser)?;
-    println!("profile {profile}: {loser} now loads after {winner}");
+    match prefer_conflict_copy(&game_root, &profile, &winner, &loser)?
+    {
+        ConflictPreference::Moved => println!("profile {profile}: {loser} now loads after {winner}, so its copies win"),
+        ConflictPreference::AlreadyLoadsAfter => println!(
+            "profile {profile}: {loser} already loaded after {winner}, so its copies already won; to make {winner}'s copies win, run `conflict-prefer {profile} {loser} {winner}`"
+        ),
+    }
     return Ok(());
 }
 

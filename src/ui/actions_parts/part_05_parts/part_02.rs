@@ -32,15 +32,19 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match prefer_conflict_copy(&game_root, &profile, winner, loser)
         {
-            Ok(()) => self.after_prefer_conflict(winner, loser),
+            Ok(preference) => self.after_prefer_conflict(winner, loser, preference),
             Err(err) => self.record_error(err),
         }
     }
 
-    fn after_prefer_conflict(&mut self, winner: &str, loser: &str)
+    fn after_prefer_conflict(&mut self, winner: &str, loser: &str, preference: ConflictPreference)
     {
         self.last_error = None;
-        self.status = format!("{loser} now loads after {winner}");
+        self.status = match preference
+        {
+            ConflictPreference::Moved => format!("{loser} now loads after {winner}"),
+            ConflictPreference::AlreadyLoadsAfter => format!("{loser} already loaded after {winner}; its copies already won"),
+        };
         self.refresh();
         self.load_conflict_pairs();
     }

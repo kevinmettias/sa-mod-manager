@@ -245,7 +245,7 @@ mod prelude
         collect_profile_conflicts, collect_profile_conflict_report, collect_profile_modloader_conflicts,
         ShadowedMod,
         CrossKindCollision,
-        collect_mod_conflict_summary, ModConflictReport, prefer_conflict_copy,
+        collect_mod_conflict_summary, ModConflictReport, prefer_conflict_copy, ConflictPreference,
         losing_differences_for_mod,
         single_value_patch_document, clear_step_choice, set_step_choice,
         apply_step_suggestions, suggest_step_choices,
