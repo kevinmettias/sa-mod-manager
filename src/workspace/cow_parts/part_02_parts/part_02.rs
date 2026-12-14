@@ -192,6 +192,9 @@ pub(crate) struct CowBuildOptions
     /// near-zero initial space) instead of a hardlink; falls back to a full
     /// copy where cloning is unsupported. Implies no hardlinks.
     pub(crate) clone: bool,
+    /// Whether the profile's preflight blockers are overridden, as
+    /// `prepare-run --force` overrides them for a native run.
+    pub(crate) force: ForceMode,
 }
 
 impl Default for CowBuildOptions
@@ -204,6 +207,7 @@ impl Default for CowBuildOptions
             hardlink: false,
             hash_links: false,
             clone: true,
+            force: ForceMode::Unforced,
         };
     }
 }

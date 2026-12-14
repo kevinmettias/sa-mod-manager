@@ -12,6 +12,7 @@
                 hardlink: false,
                 hash_links: false,
                 clone: true,
+                force: ForceMode::Unforced,
             },
         )
         .fixture("build");

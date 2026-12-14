@@ -18,6 +18,7 @@ fn environment_build_command(
         hardlink: modes.hardlink_mode,
         hash_links: modes.hash_links,
         clone: !modes.copy_mode && !modes.hardlink_mode,
+        force: modes.force,
     };
     let report = if context.subcommand == "rebuild"
     {

@@ -10,6 +10,10 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
+        let options = CowBuildOptions {
+            force: ForceMode::from_force(self.force_preflight),
+            ..CowBuildOptions::default()
+        };
         // Decide from the environment on disk, not from the cached status for
         // whichever profile was selected when the panel last loaded. A profile
         // switched to after its environment exists must rebuild, not call the
@@ -45,11 +49,11 @@ impl SanAndreasModUi
             let callback_ref: &dyn Fn(CowBuildProgress) = &callback;
             let result = if built
             {
-                rebuild_environment_with_progress(&game_root, &profile, Some(callback_ref))
+                rebuild_environment_with_options_and_progress(&game_root, &profile, options, Some(callback_ref))
             }
             else
             {
-                build_environment_with_progress(&game_root, &profile, Some(callback_ref))
+                build_environment_with_options_and_progress(&game_root, &profile, options, Some(callback_ref))
             };
             TaskResult::EnvironmentBuilt(result)
         });

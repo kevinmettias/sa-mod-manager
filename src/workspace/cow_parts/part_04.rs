@@ -119,21 +119,6 @@ pub(crate) fn rebuild_environment_with_options(
     );
 }
 
-pub(crate) fn rebuild_environment_with_progress(
-    game_root: &Path,
-    profile_name: &str,
-    // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
-    progress: Option<&dyn Fn(CowBuildProgress)>,
-) -> Result<CowBuildReport, AppError>
-{
-    return rebuild_environment_with_options_and_progress(
-        game_root,
-        profile_name,
-        CowBuildOptions::default(),
-        progress,
-    );
-}
-
 pub(crate) fn rebuild_environment_with_options_and_progress(
     game_root: &Path,
     profile_name: &str,
@@ -145,6 +130,7 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
     let _lock = acquire_run_lock(game_root)?;
     // Refused before the current environment goes to the trash, so it stays.
     super::baseline::ensure_no_mods_in_place(game_root, "rebuilding an environment")?;
+    ensure_environment_preflight(game_root, profile_name, options.force)?;
     // Only a built environment goes to trash; a failed build's leftover
     // folder is reused by the build below.
     if has_environment_hold(game_root, profile_name)

@@ -13,16 +13,15 @@
             .fixture("game writes into the environment");
         let manifest_path_value_2 = manifest_path(&root, "p");
         let manifest = fs::read(manifest_path_value_2).fixture("read manifest");
-        let profile = state_directory(&root).join("profiles").join("p.json");
-        let saved = fs::read(&profile).fixture("read profile");
-        fs::remove_file(&profile).fixture("make the rebuild fail");
-        let _ = rebuild_environment(&root, "p");
+        // A rebuild moves the current environment to the trash before it
+        // builds; one interrupted after that leaves only the trashed copy.
+        let deployments = deployment_directory(&root, "p");
+        super::super::trash::move_paths_to_trash(&root, "cow", std::slice::from_ref(&deployments))
+            .fixture("the rebuild trashes the current environment");
         // What a build interrupted between its manifest and its rename leaves.
-        let deployment_directory_value = deployment_directory(&root, "p");
-        fs::create_dir_all(deployment_directory_value).fixture("leftover folder");
+        fs::create_dir_all(&deployments).fixture("leftover folder");
         let manifest_path_value = manifest_path(&root, "p");
         fs::write(manifest_path_value, manifest).fixture("leftover manifest");
-        fs::write(&profile, saved).fixture("restore the profile");
 
         assert!(
             !environment_status(&root, "p").fixture("status").built,

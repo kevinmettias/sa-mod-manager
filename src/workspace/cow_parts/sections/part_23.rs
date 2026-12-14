@@ -8,10 +8,10 @@
         let manifest = read_manifest(&root, "p")
             .fixture("read manifest")
             .fixture("manifest");
-        assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
-            manifest.game_version.as_deref(),
-            Some("gta-sa:sa-1.0:1.0 US")
-        );
+        // The build's preflight detects the game it copies and records it, as
+        // a run's does; the manifest names that game.
+        assert!(manifest.game_version.is_some(), "the build records the game version");
+        assert_eq!(manifest.game_version, current_game_version(&root));
         let status = environment_status(&root, "p").fixture("status");
         assert!(!status.stale);
         assert!(!status.game_version_changed);

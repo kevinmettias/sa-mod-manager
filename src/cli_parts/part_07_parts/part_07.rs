@@ -210,6 +210,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut clone_mode = false;
     let mut hardlink_mode = false;
     let mut hash_links = false;
+    let mut force = false;
     let mut expect_recipe: Option<String> = None;
     let mut save_roots: Vec<PathBuf> = Vec::new();
     let mut game_root = default_game_root_path();
@@ -232,6 +233,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             "--clone" => clone_mode = true,
             "--hardlink" => hardlink_mode = true,
             "--hash-links" => hash_links = true,
+            "--force" => force = true,
             "--save-set" =>
             {
                 explicit_save_set = Some(
@@ -342,6 +344,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                     clone_mode,
                     hardlink_mode,
                     hash_links,
+                    force: ForceMode::from_force(force),
                 },
             );
         }
@@ -430,4 +433,6 @@ struct EnvironmentBuildModes
     clone_mode: bool,
     hardlink_mode: bool,
     hash_links: bool,
+    /// Override the profile's preflight blockers, as `prepare-run --force` does.
+    force: ForceMode,
 }

@@ -264,12 +264,16 @@ pub(crate) use oiv::{OivExportRequest, export_oiv, inspect_oiv_package, oiv_targ
 pub(crate) use cow::{
     CowBuildOptions, CowBuildProgress, CowBuildReport, CowLaunchReport, CowStatus,
     CowVerifyReport,
-    build_environment, build_environment_with_options, build_environment_with_progress,
-    rebuild_environment_with_options, rebuild_environment_with_progress,
+    build_environment_with_options,
+    rebuild_environment_with_options,
+    build_environment_with_options_and_progress, rebuild_environment_with_options_and_progress,
     delete_environment, environment_status, launch_environment, LaunchWait,
     launch_environment_with_pid_hook, prepare_environment_for_launch, rebuild_environment,
     refresh_environment_modloader, verify_environment,
 };
+/// Tests across the crate build an environment with the default options.
+#[cfg(test)]
+pub(crate) use cow::build_environment;
 pub(crate) use credentials::{
     clear_nexus_api_key, nexus_api_key, set_nexus_api_key,
 };

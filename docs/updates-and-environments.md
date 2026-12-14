@@ -313,6 +313,10 @@ sa-mod-manager environment delete vanilla-fixes --yes
   refused while a run is still applied or a permanent install was interrupted:
   their files would become part of every launch from the environment. A
   refused rebuild leaves the current environment in place.
+- A build or rebuild runs the profile's preflight first, as `prepare-run`
+  does: a mod awaiting review, a library that lost files since its import, an
+  unmet requirement or a declared conflict refuses the build. `--force`
+  overrides the blockers, as `prepare-run --force` does, and logs each one.
 - Builds are isolated by default: no base file is hardlinked. Large assets are
   isolated with an NTFS block clone (independent extents, near-zero initial
   space) where the volume supports it and copied where it does not; small and

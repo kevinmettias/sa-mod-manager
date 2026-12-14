@@ -24,21 +24,6 @@ pub(crate) fn build_environment_with_options(
     );
 }
 
-pub(crate) fn build_environment_with_progress(
-    game_root: &Path,
-    profile_name: &str,
-    // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
-    progress: Option<&dyn Fn(CowBuildProgress)>,
-) -> Result<CowBuildReport, AppError>
-{
-    return build_environment_with_options_and_progress(
-        game_root,
-        profile_name,
-        CowBuildOptions::default(),
-        progress,
-    );
-}
-
 pub(crate) fn build_environment_with_options_and_progress(
     game_root: &Path,
     profile_name: &str,
@@ -48,12 +33,27 @@ pub(crate) fn build_environment_with_options_and_progress(
 ) -> Result<CowBuildReport, AppError>
 {
     let _lock = acquire_run_lock(game_root)?;
+    ensure_environment_preflight(game_root, profile_name, options.force)?;
     return build_environment_with_options_and_progress_locked(
         game_root,
         profile_name,
         options,
         progress,
     );
+}
+
+/// Refuse to build an environment from a profile a native run refuses. The
+/// environment copies the same content, so a mod awaiting review, a library
+/// that lost files or an unmet requirement is as wrong here. The preflight
+/// logs its warnings, and forced, each blocker as the override it is.
+fn ensure_environment_preflight(game_root: &Path, profile_name: &str, force: ForceMode) -> Result<(), AppError>
+{
+    let preflight = super::preflight_profile(game_root, profile_name, force)?;
+    if preflight.is_blocked()
+    {
+        return Err(AppError::Usage(preflight.blocker_message()));
+    }
+    return Ok(());
 }
 
 fn build_environment_with_options_and_progress_locked(

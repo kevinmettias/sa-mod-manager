@@ -256,16 +256,20 @@ impl SanAndreasModUi
                 return;
             }
             let rebuild = built;
+            let options = CowBuildOptions {
+                force: ForceMode::from_force(self.force_preflight),
+                ..CowBuildOptions::default()
+            };
             let build_root = game_root.clone();
             let build_profile = profile.clone();
             self.spawn_task(ctx, "building and launching environment", move || {
                 let built = if rebuild
                 {
-                    rebuild_environment(&build_root, &build_profile)
+                    rebuild_environment_with_options(&build_root, &build_profile, options)
                 }
                 else
                 {
-                    build_environment(&build_root, &build_profile)
+                    build_environment_with_options(&build_root, &build_profile, options)
                 };
                 match built
                 {
