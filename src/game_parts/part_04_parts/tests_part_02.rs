@@ -102,6 +102,6 @@
             std::process::id(),
             unix_now()
         ));
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
         return root;
     }

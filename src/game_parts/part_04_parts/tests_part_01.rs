@@ -1,4 +1,3 @@
-    use super::*;
 
     /// Fixture values: the adapter tables under judgment are what these name.
     const IV_LOG_COUNT: usize = 3;

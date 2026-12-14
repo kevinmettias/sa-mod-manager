@@ -37,11 +37,10 @@ pub fn sha256_file(path: &Path) -> std::io::Result<String>
         {
             break;
         }
-        hasher.update(
-            buffer
-                .get(..read)
-                .expect("File::read returns at most the length of the buffer it was given"),
-        );
+        let filled = buffer.get(..read).ok_or_else(|| {
+            std::io::Error::other("File::read returned more bytes than the buffer holds")
+        })?;
+        hasher.update(filled);
     }
     return Ok(format_hash(hasher.finalize()));
 }
