@@ -5,14 +5,24 @@
         // said nothing: the earlier run's mods stayed in the game folder, and
         // `solo` played with them. A permanent install, a rebuild and a state
         // restore all refuse in that state; a run stacks, so preflight names it.
+        // The check is the same on every game, not only San Andreas.
+        for exe in ["gta_sa.exe", "GTA5.exe"]
+        {
+            assert_applied_run_named(exe);
+        }
+    }
+
+    fn assert_applied_run_named(exe: &str)
+    {
         let root = env::temp_dir().join(format!(
-            "sa-mod-manager-preflight-applied-run-{}-{}",
+            "sa-mod-manager-preflight-applied-run-{}-{}-{}",
             std::process::id(),
-            unix_now()
+            unix_now(),
+            exe
         ));
         let state = state_directory(&root);
         fs::create_dir_all(state.join("profiles")).fixture("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        fs::write(root.join(exe), b"exe").fixture("write fixture");
         let write_profile = |profile: &str, id: &str| {
             let source = state.join("library").join(id).join("source");
             fs::create_dir_all(&source).fixture("create fixture");

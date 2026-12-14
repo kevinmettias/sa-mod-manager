@@ -344,6 +344,10 @@ pub(crate) fn preflight_profile_verified(
             install.adapter.content_hazard_kind(),
         )?;
     }
+    // A run still applied and a disabled mod adopted in place leave mods in
+    // the game folder the same way on every game.
+    push_applied_run_warning(&mut outcome, game_root);
+    push_disabled_in_place_warning(&mut outcome, game_root, profile_name);
     // File-overwrite reporting is adapter-neutral (GTA IV overlays and Saints
     // Row loose files conflict the same way), so it runs for every install.
     match super::compat::collect_profile_conflict_report(game_root, profile_name)

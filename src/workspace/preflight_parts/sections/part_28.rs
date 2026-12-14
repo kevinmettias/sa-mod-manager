@@ -6,14 +6,24 @@
         // a profile planned nothing and said nothing, and the game went on
         // loading it. A ModLoader folder is the exception: the run's
         // IgnoreMods keeps ModLoader from loading a disabled one.
+        // The check is the same on every game, not only San Andreas.
+        for exe in ["gta_sa.exe", "GTA5.exe"]
+        {
+            assert_disabled_in_place_named(exe);
+        }
+    }
+
+    fn assert_disabled_in_place_named(exe: &str)
+    {
         let root = env::temp_dir().join(format!(
-            "sa-mod-manager-preflight-disabled-in-place-{}-{}",
+            "sa-mod-manager-preflight-disabled-in-place-{}-{}-{}",
             std::process::id(),
-            unix_now()
+            unix_now(),
+            exe
         ));
         let state = state_directory(&root);
         fs::create_dir_all(state.join("profiles")).fixture("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        fs::write(root.join(exe), b"exe").fixture("write fixture");
         let adopted = |id: &str, folder: &str, kind: &str| {
             let source = root.join(folder);
             fs::create_dir_all(&source).fixture("create fixture");
