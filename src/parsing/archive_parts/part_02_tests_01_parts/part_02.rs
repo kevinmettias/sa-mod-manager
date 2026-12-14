@@ -146,6 +146,52 @@
     }
 
     #[test]
+    fn a_russian_readme_saved_in_windows_1251_reads_as_russian()
+    {
+        // Russian modders save readmes from Notepad in Windows-1251. Every
+        // legacy readme was read as Windows-1252, so `Установка` reached the
+        // analysis and the readme view as `Óñòàíîâêà`. A Western readme with
+        // an accented letter here and there still reads as Windows-1252.
+        let root = test_root("readme_cp1251");
+        let package = root.join("package");
+        fs::create_dir_all(&package).fixture("create the package folder");
+        let russian = "Установка: скопируйте папку «Машина» в modloader.";
+        fs::write(package.join("readme.txt"), to_windows_1251(russian)).fixture("write the readme");
+        let german = [b"Gr".as_slice(), &[GERMAN_SMALL_O_UMLAUT, GERMAN_SHARP_S], b"e: kopiere den Ordner."].concat();
+        fs::write(package.join("liesmich.txt"), &german).fixture("write the German readme");
+
+        let read = read_package_text_file(&package, "readme.txt", SAMPLE_READ_LIMIT).fixture("read the readme");
+        assert_eq!(read.as_deref(), Some(russian));
+        let read = read_package_text_file(&package, "liesmich.txt", SAMPLE_READ_LIMIT).fixture("read the German readme");
+        assert_eq!(read.as_deref(), Some("Größe: kopiere den Ordner."));
+        remove_directory_if_exists(&root).fixture("remove the fixture");
+    }
+
+    /// `text` in Windows-1251, for the ASCII and Russian letters and the
+    /// guillemets the fixture uses.
+    fn to_windows_1251(text: &str) -> Vec<u8>
+    {
+        return text
+            .chars()
+            .map(|character| match character
+            {
+                'А'..='я' => u8::try_from(u32::from(character).saturating_sub(u32::from('А')).saturating_add(CP1251_CAPITAL_A)).fixture("a Russian letter"),
+                '«' => CP1251_LEFT_GUILLEMET,
+                '»' => CP1251_RIGHT_GUILLEMET,
+                _ => u8::try_from(character).fixture("an ASCII character"),
+            })
+            .collect();
+    }
+
+    /// Where Windows-1251 puts `А`; the Russian alphabet follows in order.
+    const CP1251_CAPITAL_A: u32 = 0xC0;
+    const CP1251_LEFT_GUILLEMET: u8 = 0xAB;
+    const CP1251_RIGHT_GUILLEMET: u8 = 0xBB;
+    /// `ö` and `ß` in Windows-1252.
+    const GERMAN_SMALL_O_UMLAUT: u8 = 0xF6;
+    const GERMAN_SHARP_S: u8 = 0xDF;
+
+    #[test]
     fn a_zip_name_without_the_utf8_flag_extracts_under_the_name_it_stands_for()
     {
         // Linux's zip and macOS's Archive Utility store UTF-8 names without
@@ -209,22 +255,6 @@
     const PLACEHOLDER_PREFIX_LENGTH: usize = 3;
     /// Enough bytes to read the fixture's short text entries whole.
     const SMALL_TEXT_LIMIT: usize = 64;
-    /// Windows' code page for Cyrillic DOS text (OEM on Russian systems).
-    #[cfg(windows)]
-    const CYRILLIC_OEM_CODE_PAGE: u32 = 866;
-    /// `Машина` as a Russian archiver writes it, in code page 866.
-    #[cfg(windows)]
-    const MACHINE_IN_CP866: [u8; 6] = [0x8c, 0xa0, 0xe8, 0xa8, 0xad, 0xa0];
-
-    #[cfg(windows)]
-    #[test]
-    fn a_name_in_a_code_page_decodes_by_that_code_page()
-    {
-        // A Russian archiver writes `Машина` in its OEM code page, 866.
-        // Explorer and 7-Zip read such a name by the system's OEM code page;
-        // this is the conversion they use.
-        assert_eq!(decode_code_page(&MACHINE_IN_CP866, CYRILLIC_OEM_CODE_PAGE).as_deref(), Some("Машина"));
-    }
 
     fn write_zip_package(path: &Path, entries: &[(&str, &str)])
     {
