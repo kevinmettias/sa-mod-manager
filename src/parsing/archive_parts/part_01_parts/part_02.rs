@@ -272,7 +272,7 @@ fn validate_native_zip_entries(package: &Path) -> Result<(), AppError>
         let entry = archive
             .by_index(index)
             .map_err(|err| zip_entry_error(package, &err))?;
-        names.push(entry.name().to_string());
+        names.push(zip_entry_name(&entry));
     }
     return validate_archive_entry_paths(package, names.iter().map(String::as_str));
 }

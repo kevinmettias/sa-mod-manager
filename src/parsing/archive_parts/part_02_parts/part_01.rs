@@ -357,7 +357,7 @@ fn read_zip_bytes_file(
     let mut archive = zip::ZipArchive::new(file).map_err(|err| {
         AppError::Tool(format!("failed to read zip {}: {err}", package.display()))
     })?;
-    let Some(index) = zip_entry_index(&archive, entry_path) else {
+    let Some(index) = zip_entry_index(&mut archive, entry_path) else {
         return Ok(None);
     };
     let mut entry = match archive.by_index(index) {
@@ -377,12 +377,22 @@ fn read_zip_bytes_file(
 /// The index of the zip entry the listing reports as `listed_path`. Listings
 /// normalize separators to `/`, but some writers (Windows PowerShell 5.1
 /// `Compress-Archive`) store `\`, and `ZipArchive::by_name` matches the raw
-/// stored name exactly; without this a listed file could not be read.
+/// stored name exactly; without this a listed file could not be read. A name
+/// beyond ASCII is listed as [`zip_entry_name`] reads it, which can differ
+/// from the reader's own decoding, so it is matched the same way.
 fn zip_entry_index<Reader: std::io::Read + std::io::Seek>(
-    archive: &zip::ZipArchive<Reader>,
+    archive: &mut zip::ZipArchive<Reader>,
     listed_path: &str,
 ) -> Option<usize>
 {
+    if !listed_path.is_ascii()
+    {
+        return (0..archive.len()).find(|&index| {
+            archive
+                .by_index_raw(index)
+                .is_ok_and(|entry| zip_entry_name(&entry).replace('\\', "/") == listed_path)
+        });
+    }
     if let Some(index) = archive.index_for_name(listed_path)
     {
         return Some(index);

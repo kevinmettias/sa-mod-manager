@@ -273,7 +273,7 @@ pub(crate) fn extract_archive_entry_to_file(
     if is_native_zip_supported(package)
     {
         let mut archive = open_zip(package)?;
-        let index = zip_entry_index(&archive, entry_path)
+        let index = zip_entry_index(&mut archive, entry_path)
             .ok_or_else(|| zip_entry_error(package, &zip::result::ZipError::FileNotFound))?;
         let mut entry = archive
             .by_index(index)
@@ -349,7 +349,7 @@ pub(crate) fn list_archive_entries_native(
             Err(zip::result::ZipError::UnsupportedArchive(_)) => return Ok(None),
             Err(err) => return Err(zip_entry_error(package, &err)),
         };
-        let path = file.name().replace('\\', "/");
+        let path = zip_entry_name(&file).replace('\\', "/");
         if path.is_empty()
         {
             continue;

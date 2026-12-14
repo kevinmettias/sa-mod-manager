@@ -145,6 +145,87 @@
         return bytes;
     }
 
+    #[test]
+    fn a_zip_name_without_the_utf8_flag_extracts_under_the_name_it_stands_for()
+    {
+        // Linux's zip and macOS's Archive Utility store UTF-8 names without
+        // the UTF-8 flag. The zip reader decodes every unflagged name as
+        // CP437, so `Машина/` was listed, extracted and installed as
+        // `╨£╨░╤ê╨╕╨╜╨░/`, and a readme naming the folder never matched it.
+        let root = test_root("zip_unflagged_names");
+        let package = root.join("names.zip");
+        let name = "Машина/Инструкция.txt";
+        write_zip_with_raw_names(&package, &[(name.as_bytes(), "readme")]);
+
+        let entries = list_archive_entries_native(&package)
+            .fixture("list the zip")
+            .fixture("the native reader lists it");
+        let listed: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
+        assert!(listed.contains(&name), "listed as written: {listed:?}");
+        let read = read_package_text_file(&package, name, SMALL_TEXT_LIMIT).fixture("read the entry");
+        assert_eq!(read.as_deref(), Some("readme"), "the listed name reads the entry");
+        let target = root.join("out");
+        extract_archive_to_directory(&package, &target).fixture("extract the zip");
+        let extracted = fs::read_to_string(target.join("Машина").join("Инструкция.txt"))
+            .fixture("the entry extracts under its own name");
+        assert_eq!(extracted, "readme");
+        remove_directory_if_exists(&root).fixture("remove the fixture");
+    }
+
+    /// Write a zip whose entry names are `raw` bytes with the UTF-8 flag clear,
+    /// as an archiver that does not mark its encoding writes them: the names
+    /// are written as same-length ASCII placeholders, then replaced in place.
+    fn write_zip_with_raw_names(path: &Path, entries: &[(&[u8], &str)])
+    {
+        let placeholders: Vec<String> = entries
+            .iter()
+            .enumerate()
+            .map(|(index, (raw, _content))| format!("p{index:02}{}", "x".repeat(raw.len().saturating_sub(PLACEHOLDER_PREFIX_LENGTH))))
+            .collect();
+        let file = fs::File::create(path).fixture("create the zip");
+        let mut zip = zip::ZipWriter::new(file);
+        for ((_raw, content), placeholder) in entries.iter().zip(&placeholders)
+        {
+            zip.start_file(placeholder.as_str(), SimpleFileOptions::default()).fixture("start an entry");
+            zip.write_all(content.as_bytes()).fixture("write an entry");
+        }
+        zip.finish().fixture("finish the zip");
+        let mut bytes = fs::read(path).fixture("read the zip");
+        for ((raw, _content), placeholder) in entries.iter().zip(&placeholders)
+        {
+            let needle = placeholder.as_bytes();
+            let mut start = 0;
+            while let Some(offset) = bytes[start..].windows(needle.len()).position(|window| window == needle)
+            {
+                let at = start + offset;
+                bytes.splice(at..at + needle.len(), raw.iter().copied());
+                start = at + raw.len();
+            }
+        }
+        fs::write(path, bytes).fixture("write the renamed zip");
+    }
+
+    /// `p00`: the part of a placeholder name that numbers it.
+    const PLACEHOLDER_PREFIX_LENGTH: usize = 3;
+    /// Enough bytes to read the fixture's short text entries whole.
+    const SMALL_TEXT_LIMIT: usize = 64;
+    /// Windows' code page for Cyrillic DOS text (OEM on Russian systems).
+    #[cfg(windows)]
+    const CYRILLIC_OEM_CODE_PAGE: u32 = 866;
+    /// `Машина` as a Russian archiver writes it, in code page 866.
+    #[cfg(windows)]
+    const MACHINE_IN_CP866: [u8; 6] = [0x8c, 0xa0, 0xe8, 0xa8, 0xad, 0xa0];
+
+    #[cfg(windows)]
+    #[test]
+    fn a_name_in_a_code_page_decodes_by_that_code_page()
+    {
+        // A Russian archiver writes `Машина` in its OEM code page, 866.
+        // Explorer and 7-Zip read such a name by the system's OEM code page;
+        // this is the conversion they use.
+        assert_eq!(decode_code_page(&MACHINE_IN_CP866, CYRILLIC_OEM_CODE_PAGE).as_deref(), Some("Машина"));
+    }
+
     fn write_zip_package(path: &Path, entries: &[(&str, &str)])
     {
         let file = fs::File::create(path).fixture("the test fixture is created before this assertion reads it");
