@@ -1,0 +1,174 @@
+//! Root manifests: scanning a save root, copying the files a manifest names, comparing manifests, and leaving the player's media out.
+
+use super::{Path, SaveRootManifest, AppError, collect_files_recursive, normalize_path, ErrorContext, fs, sha256_file, SaveFileManifest, SaveRootSource, copy_file_atomic, BTreeMap};
+
+/// Folders a save root can hold that are the player's media, not game state:
+/// GTA San Andreas keeps the radio's own tracks and the camera's photos in
+/// its user-files folder beside the saves and settings.
+pub(super) const PLAYER_MEDIA_FOLDERS: [&str; 2] = ["User Tracks", "Gallery"];
+
+/// Whether a root-relative path lies in a player media folder. A set does not
+/// own those files: they stay in place through a session and are neither
+/// captured, compared nor replaced, so a new song or photo is not a save
+/// change and the music library is not copied into the vault.
+pub(crate) fn is_player_media_path(path: &str) -> bool
+{
+    let Some((folder, _)) = path.split_once('/') else {
+        return false;
+    };
+    return PLAYER_MEDIA_FOLDERS.iter().any(|media| media.eq_ignore_ascii_case(folder));
+}
+
+/// Build a manifest of every file under `root` but the player's media.
+/// Missing roots yield an empty manifest so a set can still be created before
+/// the game has written saves.
+pub(crate) fn manifest_for_root(
+    root: &Path,
+    label: &str,
+) -> Result<SaveRootManifest, AppError>
+{
+    let mut files = Vec::new();
+    let mut total_bytes = 0u64;
+    if root.is_dir()
+    {
+        for file in collect_files_recursive(root)?
+        {
+            let Ok(relative) = file.strip_prefix(root) else {
+                continue;
+            };
+            let path = normalize_path(&relative.to_string_lossy());
+            if path.is_empty() || is_player_media_path(&path)
+            {
+                continue;
+            }
+            let bytes = fs::metadata(&file)
+                .with_context(|| format!("read metadata {}", file.display()))?
+                .len();
+            let sha256 = sha256_file(&file)?;
+            total_bytes += bytes;
+            files.push(SaveFileManifest {
+                path,
+                sha256,
+                bytes,
+            });
+        }
+    }
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    return Ok(SaveRootManifest {
+        label: label.to_string(),
+        files,
+        total_bytes,
+    });
+}
+
+pub(crate) fn manifest_for_roots(
+    roots: &[SaveRootSource<'_>],
+) -> Result<Vec<SaveRootManifest>, AppError>
+{
+    let mut manifests = Vec::new();
+    for root in roots
+    {
+        let manifest_for_root_value = manifest_for_root(root.path, root.label);
+        manifests.push(manifest_for_root_value?);
+    }
+    return Ok(manifests);
+}
+
+/// Copy the files a manifest names from `root` into `target`. Used for capture
+/// and session snapshots; never writes to `root`.
+pub(crate) fn copy_manifest_files(
+    root: &Path,
+    manifest: &SaveRootManifest,
+    target: &Path,
+) -> Result<(), AppError>
+{
+    for file in &manifest.files
+    {
+        if !is_manifest_path_safe(&file.path)
+        {
+            return Err(AppError::Usage(format!(
+                "unsafe save path in manifest: {}",
+                file.path
+            )));
+        }
+        let source = root.join(&file.path);
+        let destination = target.join(&file.path);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        copy_file_atomic(&source, &destination)?;
+    }
+    return Ok(());
+}
+
+pub(super) fn is_manifest_path_safe(path: &str) -> bool
+{
+    return crate::reporting::is_contained_relative_path(path);
+}
+
+/// Human-readable differences between the expected and current manifests.
+pub(crate) fn manifest_differences(
+    expected: &[SaveRootManifest],
+    actual: &[SaveRootManifest],
+) -> Vec<String>
+{
+    let mut differences = Vec::new();
+    for (index, expected_root) in expected.iter().enumerate()
+    {
+        let Some(actual_root) = actual.get(index) else {
+            differences.push(format!(
+                "root {} ({}) is missing",
+                index, expected_root.label
+            ));
+            continue;
+        };
+        // A revision captured before the player's media were left out may
+        // still list them; they are no save change either way.
+        let expected_files: BTreeMap<&str, &str> = expected_root
+            .files
+            .iter()
+            .filter(|file| !is_player_media_path(&file.path))
+            .map(|file| (file.path.as_str(), file.sha256.as_str()))
+            .collect();
+        let actual_files: BTreeMap<&str, &str> = actual_root
+            .files
+            .iter()
+            .filter(|file| !is_player_media_path(&file.path))
+            .map(|file| (file.path.as_str(), file.sha256.as_str()))
+            .collect();
+        for path in expected_files.keys()
+        {
+            match actual_files.get(path)
+            {
+                None => differences.push(format!(
+                    "{}: removed outside the manager",
+                    path
+                )),
+                Some(sha256) if *sha256 != expected_files[path] => differences.push(format!(
+                    "{}: changed outside the manager",
+                    path
+                )),
+                _ => {}
+            }
+        }
+        for path in actual_files.keys()
+        {
+            if !expected_files.contains_key(path)
+            {
+                differences.push(format!(
+                    "{}: added outside the manager",
+                    path
+                ));
+            }
+        }
+    }
+    for (index, actual_root) in actual.iter().enumerate().skip(expected.len())
+    {
+        differences.push(format!(
+            "root {} ({}) was not part of the set",
+            index, actual_root.label
+        ));
+    }
+    return differences;
+}
