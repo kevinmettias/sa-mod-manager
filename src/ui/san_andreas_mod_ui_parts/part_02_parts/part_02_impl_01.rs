@@ -141,6 +141,7 @@ impl SanAndreasModUi
                 provenance: Vec::new(),
                 last_pref_save: Instant::now(),
             },
+            save_editor: SaveEditorState::default(),
             vfs_accept_writes: false,
             allow_cloud: false,
             completion_gate: None,

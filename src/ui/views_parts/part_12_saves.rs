@@ -24,6 +24,13 @@ impl SanAndreasModUi
             {
                 self.record_saves_now();
             }
+            if ui
+                .button("Save editor")
+                .on_hover_text("Inspect and edit every field of a GTA SA save")
+                .clicked()
+            {
+                self.save_editor.open = true;
+            }
         });
         let Some(policy) = &self.save_panel.policy else {
             ui.label("No save policy resolved yet.");
@@ -141,6 +148,7 @@ impl SanAndreasModUi
         }
         else
         {
+            let mut open_editor: Option<String> = None;
             egui::Grid::new("saves_grid")
                 .striped(true)
                 .min_col_width(SAVES_GRID_WIDTH)
@@ -149,6 +157,7 @@ impl SanAndreasModUi
                     ui.label("Slot");
                     ui.label("Bytes");
                     ui.label("Modified");
+                    ui.label("Editor");
                     ui.end_row();
                     for save in &self.save_panel.files
                     {
@@ -160,9 +169,17 @@ impl SanAndreasModUi
                         );
                         ui.monospace(save.size.to_string());
                         ui.monospace(save.mtime_unix.to_string());
+                        if ui.small_button("Edit").clicked()
+                        {
+                            open_editor = Some(save.path.clone());
+                        }
                         ui.end_row();
                     }
                 });
+            if let Some(path) = open_editor
+            {
+                self.open_save_editor_for(&path);
+            }
         }
         ui.separator();
         ui.heading("Provenance");

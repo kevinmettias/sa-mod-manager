@@ -38,6 +38,8 @@ pub(super) struct SanAndreasModUi
     pub(super) pending_vault_choice: Option<PendingVaultChoice>,
     /// Save sets, sessions, policy and the selected launch set.
     pub(super) save_panel: SavePanelState,
+    /// The floating Save Editor window and its staged edits.
+    pub(super) save_editor: SaveEditorState,
     /// Explicit acknowledgement that a provider without write isolation can
     /// modify existing base and mod-source files.
     pub(super) vfs_accept_writes: bool,
@@ -246,6 +248,49 @@ pub(super) struct SavePanelState
     pub(super) force_restore: bool,
     pub(super) provenance: Vec<serde_json::Value>,
     pub(super) last_pref_save: Instant,
+}
+
+/// The Save Editor window: the save currently loaded for browsing, the visible
+/// rows after filtering, and the edits staged until the owner applies them.
+#[derive(Default)]
+pub(super) struct SaveEditorState
+{
+    pub(super) open: bool,
+    pub(super) path_input: String,
+    pub(super) loaded: Option<SaveEditorLoaded>,
+    pub(super) search: String,
+    pub(super) block_filter: Option<usize>,
+    pub(super) filtered: Vec<usize>,
+    pub(super) filter_signature: String,
+    pub(super) edits: BTreeMap<String, String>,
+    pub(super) new_address: String,
+    pub(super) new_value: String,
+    pub(super) output_input: String,
+    pub(super) preset_choice: usize,
+    pub(super) message: Option<String>,
+    pub(super) error: Option<String>,
+}
+
+/// One opened save in the Save Editor: its bytes, typed field rows, original
+/// values for diffing, and the parser's summary and notes.
+pub(super) struct SaveEditorLoaded
+{
+    pub(super) path: PathBuf,
+    pub(super) save: SaSaveFile,
+    pub(super) rows: Vec<SaveEditorRow>,
+    pub(super) originals: BTreeMap<String, String>,
+    pub(super) summary: String,
+    pub(super) notes: Vec<String>,
+}
+
+/// One addressable field row in the Save Editor.
+#[derive(Clone)]
+pub(super) struct SaveEditorRow
+{
+    pub(super) address: String,
+    pub(super) value: String,
+    pub(super) block: usize,
+    pub(super) kind: FieldKind,
 }
 
 /// A destructive action awaiting user confirmation in a modal dialog.

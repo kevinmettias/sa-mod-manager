@@ -15,7 +15,7 @@ pub(crate) mod views;
 use crate::prelude::*;
 use std::path::Path;
 
-pub(crate) use address::{FieldEntry, enumerate, resolve};
+pub(crate) use address::{FieldEntry, FieldKind, enumerate, resolve};
 pub(crate) use copy::{CopyReport, copy_state};
 pub(crate) use edit::edit_save;
 pub(crate) use presets::{PRESETS, PresetInfo, preset_edits, preset_list};

@@ -149,6 +149,7 @@ impl eframe::App for SanAndreasModUi
             .show(context, |ui| self.detail_panel(ui));
         egui::CentralPanel::default().show(context, |ui| self.mods_center_panel(ui));
         self.mod_details_window(context);
+        self.save_editor_window(context);
         self.confirm_modal(context);
         self.update_plan_modal(context);
         self.managed_launch_modal(context);

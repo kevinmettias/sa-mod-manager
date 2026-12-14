@@ -309,8 +309,34 @@ the changed content becomes a new revision so no progress is hidden.
 GTA San Andreas save without writing it: size and additive-checksum validation, slot, version dword, save name,
 money (block 15) and the script mission count/on-mission variable address
 (block 1). Every value carries a confidence note; an edited file whose checksum
-no longer matches is reported rather than trusted. Editing saves (and
-recalculating the checksum) remains out of scope.
+no longer matches is reported rather than trusted.
+
+## Save state editor (GTA SA)
+
+The manager reads the full PC save layout (all 28 blocks), exposes named typed
+addresses (`header.*`, `script.global.N`, `player.P.*`, `player_info.*`,
+`stats.*`, `tags.N`, `gang_wars.*`, `stunt_jump.N.*`) plus raw block views
+(`block.N.<u8|u16|u32|i32|f32|bool|text.offset[.len]>.offset`), and edits any
+of them while preserving untouched bytes and regenerating the checksum:
+
+- `saves dump <file> [--block N] [--hex] [--json]` — complete typed state and block table.
+- `saves get <file> <address> [--json]` — read one field.
+- `saves patch <file> --set address=value ...` — default writes **in place after
+  a verified backup** under the manager's `save-editor-backups` directory;
+  `--output <new>` writes a derived file and leaves the source untouched.
+- `saves diff <a> <b> [--json]` — named-field differences between two saves.
+- `saves copy <source> <target> --output <new> --block N | --address PREFIX` —
+  copy whole blocks (rebuilding the layout and echo padding when a variable
+  block changes length) or named-field prefixes onto another save.
+- `saves preset <file> <name>` — built-in state presets (`tags-complete`,
+  `tags-clear`, `money-rich`, `wanted-clear`, `health-armor`, `weapons-loadout`,
+  `stunt-jumps-complete`), each expanded to explicit field writes.
+
+The Saves tab's **Save editor** window (or **Edit** on a slot row) loads a save
+into a searchable, block-filtered field tree with typed widgets, stages edits
+with a diff preview, stages presets, and writes either in place (backup) or via
+Save As. Writes always re-parse and verify the checksum and every edited value
+before reporting success.
 
 ## Cloud-synced saves
 

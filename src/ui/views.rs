@@ -14,3 +14,4 @@ include!("views_parts/part_10.rs");
 include!("views_parts/part_11_health.rs");
 include!("views_parts/part_12_saves.rs");
 include!("views_parts/part_13_game.rs");
+include!("views_parts/part_14_save_editor.rs");

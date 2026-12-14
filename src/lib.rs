@@ -194,6 +194,7 @@ mod prelude
         inspect_save_file, open_save_document, import_save_revision,
         dump_save, read_save, edit_save, enumerate, resolve,
         copy_state, preset_edits, preset_list,
+        FieldEntry, FieldKind, SaSaveFile,
         label_save_revision,
         link_save_artifact,
         unlink_save_artifact,
