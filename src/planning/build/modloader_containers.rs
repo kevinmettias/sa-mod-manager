@@ -1,0 +1,104 @@
+//! Package folders that are literal `modloader` containers: a source collapsed onto the one mod folder it holds, and a container's mod folders.
+
+use super::{PackageReport, Path, plan_adapter, GameAdapterId, normalize_path, BTreeSet, file_name, BTreeMap};
+
+/// A ModLoader target carries two extra path parts beyond its source.
+pub(super) const LOADER_EXTRA_PARTS: usize = 2;
+
+/// A copy whose payload sits entirely under its own `modloader/<name>/` tree
+/// installs that named folder into the loader package; keeping the container
+/// would nest a second `modloader/` level. The same applies when the source
+/// folder itself is a loader container ("modloader", "to modloader") holding
+/// one named folder.
+pub(super) fn collapse_modloader_source(report: &PackageReport, game_root: &Path, source: &str) -> String
+{
+    if plan_adapter(game_root) != GameAdapterId::GtaSa
+    {
+        return source.to_string();
+    }
+    let source = normalize_path(source);
+    let source_parts: Vec<&str> = source.split('/').collect();
+    let mut child_names: BTreeSet<String> = BTreeSet::new();
+    let mut loader_names: BTreeSet<String> = BTreeSet::new();
+    let mut directories: BTreeSet<String> = BTreeSet::new();
+    let mut files = 0;
+    let mut loader_covered = 0;
+    let mut direct_file = false;
+    for entry in report.entries.iter()
+    {
+        let path = normalize_path(&entry.path);
+        let parts: Vec<&str> = path.split('/').collect();
+        let under_source = parts.len() > source_parts.len()
+            && parts[..source_parts.len()]
+                .iter()
+                .zip(&source_parts)
+                .all(|(left, right)| left.eq_ignore_ascii_case(right));
+        if !under_source
+        {
+            continue;
+        }
+        if entry.is_dir
+        {
+            directories.insert(parts[source_parts.len()].to_string());
+            continue;
+        }
+        files += 1;
+        if parts.len() == source_parts.len() + 1
+        {
+            direct_file = true;
+            continue;
+        }
+        child_names.insert(parts[source_parts.len()].to_string());
+        let loader_segment = parts[source_parts.len()].eq_ignore_ascii_case("modloader");
+        if loader_segment && parts.len() > source_parts.len() + LOADER_EXTRA_PARTS
+        {
+            loader_names.insert(parts[source_parts.len() + 1].to_string());
+            loader_covered += 1;
+        }
+    }
+    if files == 0
+    {
+        return source;
+    }
+    if loader_names.len() == 1 && loader_covered == files
+    {
+        return format!(
+            "{source}/modloader/{}",
+            loader_names.into_iter().next().unwrap_or_default()
+        );
+    }
+    let lower_source = source.to_ascii_lowercase();
+    let source_name = file_name(&lower_source);
+    // The source's own name, not an ancestor segment: `modloader/My Mod` is
+    // content inside the loader tree, not a loader container.
+    let named_source = source_name.contains("modloader") && source_name != "modloader";
+    let single_named_child = named_source && child_names.len() == 1 && !direct_file;
+    if single_named_child
+    {
+        let name = child_names.into_iter().next().unwrap_or_default();
+        if directories.contains(&name)
+        {
+            return format!("{source}/{name}");
+        }
+    }
+    return source;
+}
+
+/// The entries directly inside a literal `modloader/` folder of the package.
+pub(super) fn loader_folder_children(report: &PackageReport, folder: &str) -> Vec<String>
+{
+    let prefix = format!("{}/", folder.to_ascii_lowercase());
+    let depth = folder.split('/').count();
+    let mut children: BTreeMap<String, String> = BTreeMap::new();
+    for entry in &report.entries
+    {
+        let path = normalize_path(&entry.path);
+        if !path.to_ascii_lowercase().starts_with(&prefix)
+        {
+            continue;
+        }
+        let child = path.split('/').take(depth + 1).collect::<Vec<_>>().join("/");
+        children.entry(child.to_ascii_lowercase()).or_insert(child);
+    }
+    return children.into_values().collect();
+}
