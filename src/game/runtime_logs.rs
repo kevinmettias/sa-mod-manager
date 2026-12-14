@@ -1,0 +1,64 @@
+//! The loader and script-hook logs each game writes, whose tails explain a failed run.
+
+use super::GameAdapterId;
+
+/// A runtime log whose tail helps explain a failed run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RuntimeLogFile
+{
+    pub(crate) path: &'static str,
+    pub(crate) lines: usize,
+}
+
+pub(super) const GTA_IV: [RuntimeLogFile; 3] = [
+    RuntimeLogFile {
+        path: "ScriptHook.log",
+        lines: 30,
+    },
+    RuntimeLogFile {
+        path: "ScriptHookDotNet.log",
+        lines: 30,
+    },
+    RuntimeLogFile {
+        path: "asiloader.log",
+        lines: 30,
+    },
+];
+
+pub(super) const GTA_V: [RuntimeLogFile; 2] = [
+    RuntimeLogFile {
+        path: "ScriptHookV.log",
+        lines: 30,
+    },
+    RuntimeLogFile {
+        path: "ScriptHookVDotNet.log",
+        lines: 30,
+    },
+];
+
+pub(super) const SA: [RuntimeLogFile; 2] = [
+    RuntimeLogFile {
+        path: "modloader/modloader.log",
+        lines: 30,
+    },
+    RuntimeLogFile {
+        path: "cleo.log",
+        lines: 20,
+    },
+];
+
+/// Runtime-log strategy: the loader/script-hook logs a failed run writes,
+/// with how many tail lines the doctor keeps. Saints Row reports the GTA SA
+/// runtime logs as its fallback until it has dedicated tails.
+impl GameAdapterId
+{
+    pub(crate) fn runtime_log_files(self) -> &'static [RuntimeLogFile]
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => &GTA_IV,
+            GameAdapterId::GtaV => &GTA_V,
+            _ => &SA,
+        };
+    }
+}
