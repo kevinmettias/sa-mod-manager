@@ -169,7 +169,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-json <name> [game-root]  Write human-editable profile JSON",
     "  profile-export <name> [--output path]   Export a profile plus mod configs as a portable bundle",
     "  profile-import <bundle> [--name n] [--activate] [--force]   Import a profile bundle",
-    "  profile-add <profile> <mod.json> Add mod config to profile JSON",
+    "  profile-add <profile> <mod|mod.json>   Add an imported mod (by id) or a mod config file to a profile",
     "  profile-show <profile> [--game]  Show enabled mods and load order",
     "  profile-enable <profile> <mod>   Enable a profile mod",
     "  profile-disable <profile> <mod>  Disable a profile mod",

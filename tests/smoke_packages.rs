@@ -1627,3 +1627,57 @@ fn a_mistyped_mod_id_is_named_not_reported_as_a_missing_file()
     }
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_mod_config_added_by_a_relative_path_is_found_from_any_folder()
+{
+    // profile-add stored the config path as typed. A relative path then
+    // named a file relative to wherever the next command ran, so a run
+    // started from another folder could not find the mod's config.
+    let root = temp_root("relative_mod_config");
+    let game_root = root.join("game");
+    fs::create_dir_all(&game_root).expect("create game");
+    fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = game_root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let configs = root.join("configs");
+    let source = configs.join("handmade");
+    make_payload(&source, "handmade.asi");
+    let config = serde_json::json!({
+        "version": 1,
+        "id": "handmade",
+        "package": source.display().to_string(),
+        "source_root": source.display().to_string(),
+        "enabled": true,
+        "install_roots": [{"source": "payload", "target": ".", "kind": "asi", "enabled": true, "optional": false}]
+    });
+    fs::write(configs.join("handmade.json"), config.to_string()).expect("write config");
+    run(&configs, &["profile-add", "default", "handmade.json", "--game", &game]);
+
+    run(&root, &["prepare-run", "default", "--game", &game]);
+
+    assert!(game_root.join("handmade.asi").is_file(), "the mod deploys from another folder");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn profile_add_takes_an_imported_mod_id_like_the_other_profile_commands()
+{
+    // profile-enable, profile-remove and the rest name a mod by its id;
+    // profile-add took only a mod.json path and answered an id with "mod
+    // config <id> does not exist", though the mod was imported.
+    let root = temp_root("profile_add_by_id");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &game]);
+    let source = root.join("source");
+    make_payload(&source, "byid.asi");
+    write_mod_config(&root, "byid", &source, ".", "asi");
+
+    run(&root, &["profile-add", "default", "byid", "--game", &game]);
+
+    let profile = fs::read_to_string(root.join(".sa-mod-manager").join("profiles").join("default.json"))
+        .expect("read profile");
+    assert!(profile.contains("\"byid\""), "{profile}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

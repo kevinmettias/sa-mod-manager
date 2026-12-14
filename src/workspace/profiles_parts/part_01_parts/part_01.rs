@@ -206,7 +206,8 @@ pub(crate) fn add_mod_to_profile_json(
             ..Default::default()
         }
     };
-    let config = read_mod_config_json(config_path)?;
+    let config_path = named_mod_config(game_root, config_path);
+    let config = read_mod_config_json(&config_path)?;
     // A mod the profile already has keeps its place in the load order and its
     // root overrides; adding it again only puts it in the active set.
     if let Some(entry) = profile
@@ -215,7 +216,7 @@ pub(crate) fn add_mod_to_profile_json(
         .find(|entry| entry.id.eq_ignore_ascii_case(&config.id))
     {
         entry.enabled = true;
-        entry.config = config_path.to_path_buf();
+        entry.config = config_path;
         return write_profile_json(game_root, &profile);
     }
     // Saturating: a load order set near the integer limit must not wrap the
@@ -231,7 +232,7 @@ pub(crate) fn add_mod_to_profile_json(
         id: config.id,
         enabled: true,
         load_order: next_order,
-        config: config_path.to_path_buf(),
+        config: config_path,
         ..Default::default()
     });
     profile.mods.sort_by(|left, right| {
@@ -240,6 +241,23 @@ pub(crate) fn add_mod_to_profile_json(
             .then_with(|| left.id.cmp(&right.id))
     });
     return write_profile_json(game_root, &profile);
+}
+
+/// The mod config a profile is given: a `mod.json` path, made absolute so the
+/// profile finds it from any folder, or the id of a mod imported into this
+/// game, as the other profile commands take it.
+fn named_mod_config(game_root: &Path, named: &Path) -> PathBuf
+{
+    if !named.is_file()
+    {
+        let id = safe_name(&named.to_string_lossy());
+        let imported = state_directory(game_root).join("mods").join(id).join("mod.json");
+        if imported.is_file()
+        {
+            return imported;
+        }
+    }
+    return std::path::absolute(named).unwrap_or_else(|_| named.to_path_buf());
 }
 
 /// The profile-format version this manager writes; kept in sync with the reader's

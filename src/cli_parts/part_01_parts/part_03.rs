@@ -100,7 +100,7 @@ fn handle_profile_add_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
-    let config = cursor.required("mod config path")?;
+    let config = cursor.required("mod id or config path")?;
     let game_root = game_root_from_cli_arguments(cursor)?;
     let profile_name = safe_name(&profile);
     let config_path = PathBuf::from(config);

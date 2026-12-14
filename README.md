@@ -446,7 +446,7 @@ The preferred long-term model is not permanent installation. A profile is materi
 cargo run -- import "E:\Mods\GTa Sa\New\Gravity_Fix.7z"
 cargo run -- import "E:\Mods\GTa Sa\New\Gravity_Fix.7z" --dry-run   # preview the planner's roots; nothing extracted or written
 cargo run -- profile-json vanilla-plus
-cargo run -- profile-add vanilla-plus ".sa-mod-manager\mods\gravity_fix\mod.json"
+cargo run -- profile-add vanilla-plus gravity_fix
 cargo run -- profile-show vanilla-plus
 cargo run -- profile-disable vanilla-plus gravity_fix
 cargo run -- profile-enable vanilla-plus gravity_fix
@@ -481,7 +481,7 @@ Profile membership can be managed from the CLI or by editing JSON:
 
 ```powershell
 cargo run -- profile-show vanilla-plus
-cargo run -- profile-add vanilla-plus ".sa-mod-manager\mods\gravity_fix\mod.json"
+cargo run -- profile-add vanilla-plus gravity_fix
 cargo run -- profile-disable vanilla-plus gravity_fix
 cargo run -- profile-enable vanilla-plus gravity_fix
 cargo run -- profile-order vanilla-plus gravity_fix 250
