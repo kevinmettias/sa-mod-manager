@@ -245,6 +245,12 @@ fn stage_import_source(
     package_id: &str,
 ) -> Result<PathBuf, AppError>
 {
+    // A folder reaching outside itself through a link is refused, as a run
+    // refuses it, not copied without what the link holds.
+    if package.is_dir()
+    {
+        ensure_no_reparse_points(package)?;
+    }
     let staged_source = unique_import_staging_path(library_root, package_id);
     fs::create_dir_all(&staged_source)?;
 

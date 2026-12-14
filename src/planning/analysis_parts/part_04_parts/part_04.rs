@@ -169,41 +169,37 @@ fn has_line_token(needle: LineNeedle<'_>) -> bool
         || format!(" {line} ").contains(&format!(" {token} "));
 }
 
-/// A package folder listed as a program reading it sees it, the way the
-/// import copies it into the library: a folder reached through a junction or
-/// link is listed, with its files, under the link's path. A folder already
-/// listed (a link back to an ancestor) is not entered again, and a dangling
-/// link is left out.
-struct FolderListing<'a>
+fn list_folder_entries_inner(
+    root: &Path,
+    dir: &Path,
+    entries: &mut Vec<PackageEntry>,
+) -> Result<(), AppError>
 {
-    root: &'a Path,
-    visited: BTreeSet<PathBuf>,
-    entries: Vec<PackageEntry>,
-}
-
-fn list_folder_entries_inner(dir: &Path, listing: &mut FolderListing<'_>) -> Result<(), AppError>
-{
-    let Ok(canonical) = fs::canonicalize(dir) else {
-        return Ok(());
-    };
-    if !listing.visited.insert(canonical)
-    {
-        return Ok(());
-    }
     for entry in fs::read_dir(dir)?
     {
-        let path = entry?.path();
-        // `fs::metadata` follows a link; a dangling one has none.
-        let Ok(metadata) = fs::metadata(&path) else {
-            continue;
-        };
-        let package_entry = package_entry_from_folder(listing.root, &path, &metadata);
-        listing.entries.push(package_entry);
+        let entry = entry?;
+        // Recording every entry is the loop's job; only a directory needs to be
+        // descended into, and `entry.path()` gives that path without a binding.
+        push_folder_entry(root, &entry, entries)?;
+        let metadata = entry.metadata()?;
         if metadata.is_dir()
         {
-            list_folder_entries_inner(&path, listing)?;
+            list_folder_entries_inner(root, &entry.path(), entries)?;
         }
     }
+    return Ok(());
+}
+
+fn push_folder_entry(
+    root: &Path,
+    entry: &fs::DirEntry,
+    entries: &mut Vec<PackageEntry>,
+) -> Result<(), AppError>
+{
+    let path = entry.path();
+    let metadata = entry.metadata()?;
+    let package_entry = package_entry_from_folder(root, &path, &metadata);
+    entries.push(package_entry);
     return Ok(());
 }
 

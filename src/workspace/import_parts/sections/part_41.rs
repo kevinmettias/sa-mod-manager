@@ -1,12 +1,13 @@
     #[cfg(windows)]
     #[test]
-    fn a_folder_package_keeps_the_files_it_reaches_through_a_junction()
+    fn a_folder_package_that_reaches_out_through_a_junction_is_refused()
     {
-        // A mod folder whose textures sit in a junctioned folder (shared
-        // between two cars, or moved to another drive) was imported without
-        // them: the copy into the library and the analysis both walked past
-        // the junction as neither a folder nor a file, so the car deployed
-        // with no textures and nothing said so.
+        // A mod folder whose textures sit in a junctioned folder was imported
+        // without them: the copy into the library walked past the junction,
+        // so the car deployed with no textures and nothing said so. A run
+        // refuses a source that reaches outside its tree through a link; the
+        // import now refuses it the same way, naming the link, and keeps
+        // nothing.
         let root = test_root("import_junction");
         let game_root = root.join("game");
         fs::create_dir_all(&game_root).fixture("create fixture");
@@ -34,18 +35,18 @@
             write_manifest: false,
         };
 
-        let report = crate::planning::analyze_package(&package, &game_root).fixture("analyze");
-        import_package_with_options(&package, &options, OptionSelection::DeclaredOnly, RootRefresh::Keep)
-            .fixture("import");
+        let imported =
+            import_package_with_options(&package, &options, OptionSelection::DeclaredOnly, RootRefresh::Keep);
 
-        assert!(
-            report.entries.iter().any(|entry| entry.path == "modloader/cars/textures/car.txd" && !entry.is_dir),
-            "the analysis sees the texture"
-        );
-        let library = state_directory(&game_root).join("library").join("cars").join("source");
-        let copied = library.join("modloader").join("cars").join("textures").join("car.txd");
-        assert_eq!(fs::read(&copied).ok().as_deref(), Some(&b"textures"[..]), "the library holds the texture");
         // `remove_dir` takes the junction away without touching its target.
         fs::remove_dir(car.join("textures")).fixture("remove the junction");
+        let refusal = imported.err().map_or_else(String::new, |err| err.to_string());
+        assert!(refusal.contains("textures"), "the refusal names the link: {refusal}");
+        let library = state_directory(&game_root).join("library").join("cars");
+        assert!(!library.join("source").exists(), "nothing half-copied is kept");
+        assert!(
+            !state_directory(&game_root).join("mods").join("cars").join("mod.json").exists(),
+            "no mod config for a refused import"
+        );
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
