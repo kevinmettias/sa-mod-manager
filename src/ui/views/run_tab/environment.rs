@@ -1,0 +1,223 @@
+//! The isolated environment: build status, progress and its controls.
+
+use eframe::egui;
+use super::super::super::san_andreas_mod_ui::SanAndreasModUi;
+use super::{CowStatus, human_bytes};
+
+// folder-organization: coherent: these ordinal files are include! fragments of one module; the flat level is the include order itself, and subfolders would hide that order
+/// The run progress bar reserves 140 px.
+pub(in crate::ui::views) const PROGRESS_BAR_WIDE: f32 = 140.0;
+
+impl SanAndreasModUi
+{
+
+    /// Render the isolated-environment status and controls.
+    pub(in crate::ui::views) fn run_panel_environment_section(&mut self, ui: &mut egui::Ui)
+    {
+
+        self.run_panel_launch_options(ui);
+        self.run_panel_vfs(ui);
+        ui.collapsing("Environment (isolated build; verify before play)", |ui| {
+            let profile = self.selected_profile.clone();
+            let build_progress = self
+                .environment_progress
+                .as_ref()
+                .and_then(|slot| slot.lock().ok())
+                .and_then(|guard| guard.clone());
+            let status = self
+                .environment
+                .as_ref()
+                .filter(|(name, _)| name == &profile)
+                .map(|(_, status)| status.clone());
+            let built = status.as_ref().map(|status| status.built).unwrap_or(false);
+            match status.as_ref().filter(|status| status.built)
+            {
+                Some(status) => Self::environment_built_panel(ui, status),
+                None =>
+                {
+                    ui.weak(
+                        "No environment built for this profile. Build one to play without \
+                         writing to the Steam folder.",
+                    );
+                }
+            }
+            if let Some(progress) = &build_progress
+            {
+                ui.horizontal(|ui| {
+                    ui.label(format!(
+                        "{}: {} / {} file(s)",
+                        progress.phase, progress.files_done, progress.files_total
+                    ));
+                    if progress.files_total > 0
+                    {
+                        let fraction = (progress.files_done as f32
+                            / progress.files_total as f32)
+                            .clamp(0.0, 1.0);
+                        ui.add(
+                            egui::ProgressBar::new(fraction)
+                            .desired_width(PROGRESS_BAR_WIDE),
+                        );
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                if ui
+                    .button(if built { "Rebuild" } else { "Build" })
+                    .on_hover_text(
+                        "Builds an isolated game root: base files are copied, and large assets \
+                         are block-cloned where the volume supports it; no hardlinks",
+                    )
+                    .clicked()
+                {
+                    self.build_environment_now(ui.ctx());
+                }
+                if ui
+                    .add_enabled(built, egui::Button::new("Verify"))
+                    .on_hover_text("Check the environment against its manifest")
+                    .clicked()
+                {
+                    self.verify_environment_now(ui.ctx());
+                }
+                let launch = ui
+                    .add_enabled(
+                        built && self.steam_handoff.is_none(),
+                        egui::Button::new("Launch isolated"),
+                    )
+                    .on_hover_text(
+                        "Run the environment's own executable. Hardlinked base assets share \
+                         storage with the install, so an in-place write can reach it; use \
+                         --copy for a full barrier",
+                    );
+                if self.steam_play_only(launch).clicked()
+                {
+                    if !self.try_request_managed_environment_launch(ui.ctx()) && built
+                    {
+                        self.launch_environment_now();
+                    }
+                }
+                if ui
+                    .add_enabled(built, egui::Button::new("Delete"))
+                    .on_hover_text("Move the environment to the manager trash")
+                    .clicked()
+                {
+                    self.request_delete_environment();
+                }
+            });
+            if let Some(summary) = &self.summaries.environment_verify
+            {
+                ui.monospace(summary);
+            }
+        });
+        ui.checkbox(
+            &mut self.profile_panel.activate,
+            "Activate managed ModLoader profile for this launch",
+        )
+        .on_hover_text(
+            "Writes Profile = SAMM_<profile> into the journaled modloader.ini so a launch that \
+             does not pass -modprof still uses this profile's priorities and IgnoreMods.",
+        );
+        ui.checkbox(
+            &mut self.force_preflight,
+            "Override preflight blockers for this launch (force)",
+        )
+        .on_hover_text(
+            "Materialize even when package review, compatibility rules, library drift or \
+             dependency checks block the run. Each override is recorded in the run journal, \
+             matching `prepare-run --force`.",
+        );
+        let mut check_preflight = false;
+        ui.horizontal(|ui| {
+            check_preflight = ui
+                .button("Check preflight")
+                .on_hover_text("Review package shapes and semantic compatibility before launching")
+                .clicked();
+            if ui
+                .button("Preview changes")
+                .on_hover_text("Count files, sizes and overwritten destinations without writing")
+                .clicked()
+            {
+                self.preview_run_plan();
+            }
+        });
+        if check_preflight
+        {
+            self.check_preflight();
+        }
+        if let Some(summary) = self.summaries.preflight.clone()
+        {
+            if self.preflight_blocked
+            {
+                ui.colored_label(ui.visuals().warn_fg_color, summary);
+            }
+            else
+            {
+                ui.monospace(summary);
+            }
+        }
+        if let Some(summary) = self.summaries.run_plan.clone()
+        {
+            ui.monospace(summary);
+        }
+
+    }
+}
+
+impl SanAndreasModUi
+{
+
+    pub(in crate::ui::views) fn environment_built_panel(ui: &mut egui::Ui, status: &CowStatus)
+    {
+
+            ui.label(format!("Built at {}", status.environment_root));
+            if let Some(manifest) = &status.manifest
+            {
+                ui.weak(format!(
+                    "{} base files ({} linked, {} copied), {} overlay files, {}",
+                    manifest.stats.base.files,
+                    manifest.stats.base.linked,
+                    manifest.stats.base.copied,
+                    manifest.stats.overlay_files,
+                    human_bytes(manifest.stats.copied_bytes)
+                ));
+                if !manifest.recipe_sha256.is_empty()
+                {
+                    ui.weak(format!("recipe: {}", manifest.recipe_sha256));
+                }
+                if let Some(version) = manifest.game_version.as_deref()
+                {
+                    ui.weak(format!("game version: {version}"));
+                }
+            }
+            ui.weak(if status.write_isolated
+            {
+                "Write isolation: no base file is hardlinked; each is copied or \
+                 block-cloned, so an in-place write cannot reach the install."
+            }
+            else
+            {
+                "Write isolation: partial — this environment was built with --hardlink \
+                 (shared storage); an in-place write can reach the base install. Rebuild \
+                 without --hardlink for a full barrier."
+            });
+            if status.stale
+            {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    if status.game_version_changed
+                    {
+                        "The installed game version changed since this environment was \
+                         built; rebuild before launching."
+                    }
+                    else
+                    {
+                        "The profile changed since this environment was built; rebuild \
+                         before launching."
+                    },
+                );
+            }
+            ui.weak(
+                "Launch verifies every file first; a tampered tree is refused so the \
+                 base install cannot be written accidentally.",
+            );
+    }
+}

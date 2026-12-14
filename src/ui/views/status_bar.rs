@@ -1,0 +1,121 @@
+//! The bottom status bar: task progress, readiness and the latest status line.
+
+use eframe::egui;
+use super::super::san_andreas_mod_ui::SanAndreasModUi;
+use super::super::widgets::selected_profile_entries;
+use super::{readiness_label, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE};
+
+// folder-organization: coherent: the flat module files are the facade over the subsystem folders beside them; the two-level layout is deliberate
+/// The update progress bar reserves 120 px.
+pub(super) const PROGRESS_BAR_WIDTH: f32 = 120.0;
+
+impl SanAndreasModUi
+{
+    pub(in crate::ui) fn status_bar(&mut self, ui: &mut egui::Ui)
+    {
+        let busy_label = self.task_label().map(str::to_string);
+        ui.horizontal(|ui| {
+            if let Some(label) = busy_label
+            {
+                ui.add(egui::Spinner::new());
+                ui.strong(format!("{label}…"));
+                if let Some(slot) = &self.update.progress
+                    && let Ok(guard) = slot.lock()
+                    && let Some(progress) = guard.as_ref()
+                {
+                    ui.label(&progress.stage);
+                    if let Some(total) = progress.total.filter(|total| *total > 0)
+                    {
+                        let fraction = (progress.received as f32 / total as f32).clamp(0.0, 1.0);
+                        ui.add(
+                            egui::ProgressBar::new(fraction)
+                            .desired_width(PROGRESS_BAR_WIDTH)
+                            .show_percentage(),
+                        );
+                    }
+                    if progress.total_items > 0
+                    {
+                        ui.weak(format!(
+                            "{}/{}",
+                            progress.completed, progress.total_items
+                        ));
+                    }
+                }
+                ui.separator();
+            }
+            ui.strong(readiness_label(self));
+            ui.separator();
+
+            // At-a-glance state chips, so the status bar is more than a log line.
+            let enabled = selected_profile_entries(&self.state, &self.selected_profile)
+                .iter()
+                .filter(|entry| entry.enabled)
+                .count();
+            ui.label(format!("{enabled} enabled"));
+
+            if self.game_child.is_some()
+            {
+                ui.separator();
+                let running_color = egui::Color32::from_rgb(
+                    RUNNING_STATUS_RED,
+                    RUNNING_STATUS_GREEN,
+                    RUNNING_STATUS_BLUE,
+                );
+                ui.colored_label(running_color, "? running");
+            }
+            if let Some(index) = &self.content.index
+            {
+                ui.separator();
+                let conflicts = index.conflict_count();
+                if conflicts > 0
+                {
+                    let warn = ui.visuals().warn_fg_color;
+                    ui.colored_label(warn, format!("{conflicts} conflicts"));
+                }
+                else
+                {
+                    ui.weak("0 conflicts");
+                }
+            }
+            let pending = self.pending_runs.len();
+            if pending > 0
+            {
+                ui.separator();
+                let warn = ui.visuals().warn_fg_color;
+                ui.colored_label(warn, format!("⚠ {pending} to clean"));
+            }
+            // Post-scan reality checks: what ModLoader logged last run and CLEO
+            // health. Only shown when there is something to flag.
+            if let Some(log) = &self.modloader_log
+            {
+                if !log.is_clean()
+                {
+                    ui.separator();
+                    let warn = ui.visuals().warn_fg_color;
+                    ui.colored_label(warn, format!("ML {} err", log.errors.len()))
+                        .on_hover_text(
+                            "ModLoader reported errors last run — see the ModLoader viewer",
+                        );
+                }
+            }
+            if let Some(diag) = &self.cleo_diagnostics
+            {
+                let issues = diag.blacklisted_plugins.len()
+                    + diag.fxt_conflicts.len()
+                    + diag.script_issues.len();
+                if issues > 0
+                {
+                    ui.separator();
+                    let warn = ui.visuals().warn_fg_color;
+                    ui.colored_label(warn, format!("CLEO {issues}"))
+                        .on_hover_text("CLEO health issues — see the CLEO viewer");
+                }
+            }
+
+            ui.separator();
+            // Status message last, truncated so a long line can't push the chips
+            // off-screen.
+            ui.add(egui::Label::new(&self.status).truncate());
+        });
+    }
+}
