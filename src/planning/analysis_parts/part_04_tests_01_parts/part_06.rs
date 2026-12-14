@@ -345,3 +345,50 @@
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_russian_readme_places_the_files_it_names()
+    {
+        // Russian readmes are read in their own code page, but install verbs
+        // were known only transliterated ("skopiruyte"). "Скопируйте папку
+        // Машина в папку modloader" was not read: the whole wrapper was
+        // installed, and with a script the readme went into CLEO beside it.
+        let root = test_root("russian_readmes");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let cases = [
+            (
+                "car.zip",
+                vec![
+                    ("Pack/Машина/car.dff", "d"),
+                    ("Pack/Машина/car.txd", "t"),
+                    ("Pack/Readme.txt", "Установка:\nСкопируйте папку \"Машина\" в папку modloader.\n"),
+                ],
+                "Pack/Машина",
+            ),
+            (
+                "script.zip",
+                vec![("Pack/Script.cs", "cs"), ("Pack/Readme.txt", "Переместите файл Script.cs в папку CLEO.\n")],
+                "Pack/Script.cs",
+            ),
+        ];
+        for (name, files, named) in cases
+        {
+            let package = root.join(name);
+            write_zip_package(&package, &files);
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+
+            assert_eq!(sources, vec![named], "{name}");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

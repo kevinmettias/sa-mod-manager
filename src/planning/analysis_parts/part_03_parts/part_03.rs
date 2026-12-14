@@ -28,3 +28,51 @@ fn order_phrase_index(line: &str, phrases: &[&str]) -> Option<usize>
     }
     return None;
 }
+
+/// Install verbs of Russian readmes as they are written, in Cyrillic: the
+/// imperative a readme addresses the player with, the informal one, and the
+/// infinitive of a heading or a list ("Установка: скопировать папку ...").
+const CYRILLIC_INSTALL_VERBS: [&str; 30] = [
+    "скопируйте",
+    "скопируй",
+    "скопировать",
+    "копируйте",
+    "копировать",
+    "переместите",
+    "перемести",
+    "переместить",
+    "поместите",
+    "помести",
+    "поместить",
+    "закиньте",
+    "закинь",
+    "закинуть",
+    "киньте",
+    "кинь",
+    "кинуть",
+    "вставьте",
+    "вставь",
+    "вставить",
+    "распакуйте",
+    "распакуй",
+    "распаковать",
+    "замените",
+    "замени",
+    "заменить",
+    "перетащите",
+    "перетащи",
+    "установите",
+    "установить",
+];
+
+/// Whether a readme line uses a Russian install verb. Readme lines are
+/// lowercased for ASCII only, so a line's Cyrillic keeps its capitals
+/// ("Скопируйте"); each word is lowercased here, where only the verb is
+/// compared, and package names keep the spelling they are matched with.
+fn has_cyrillic_install_verb(line: &str) -> bool
+{
+    return line
+        .split_whitespace()
+        .map(|word| trim_name_edges(word).to_lowercase())
+        .any(|word| CYRILLIC_INSTALL_VERBS.contains(&word.as_str()));
+}

@@ -425,6 +425,7 @@ fn has_install_verb(line: &str) -> bool
     ]
     .iter()
     .any(|word| has_line_token(LineNeedle { line, needle: word }))
+        || has_cyrillic_install_verb(line)
 }
 
 fn is_install_section_heading(line: &str) -> bool
