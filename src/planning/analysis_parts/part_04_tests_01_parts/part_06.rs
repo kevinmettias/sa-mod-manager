@@ -213,3 +213,46 @@
         assert!(is_vetoed(&report), "without any other mention the loader is ruled out");
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_naming_the_scripts_folder_places_the_plugin_there()
+    {
+        // San Andreas' ASI loaders read plugins from the game folder and from
+        // `scripts/`. "Copy SkyGfx.asi to the scripts folder" resolved its
+        // target through the adapter, whose San Andreas `scripts` placement
+        // was the game folder itself, so the plugin and its ini landed beside
+        // gta_sa.exe. A copy already in `scripts/` then loaded twice.
+        let root = test_root("readme_scripts_folder");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("SkyGfx.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Pack/SkyGfx.asi", "asi"),
+                ("Pack/SkyGfx.ini", "ini"),
+                ("Pack/readme.txt", "Put SkyGfx.asi and SkyGfx.ini in the scripts folder.\n"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let targets: Vec<String> = plan
+            .operations
+            .iter()
+            .map(|operation| format!("{} -> {}", operation.source_root, operation.target_root.display()))
+            .collect();
+        assert!(!plan.operations.is_empty(), "the plugin is planned");
+        assert!(
+            plan.operations.iter().all(|operation| operation.target_root == root.join("scripts")),
+            "the plugin and its ini go to scripts/: {targets:?}"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

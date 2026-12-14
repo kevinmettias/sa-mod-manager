@@ -185,9 +185,9 @@ fn gta_sa_target_root(kind: &TargetKind, game_root: &Path, package_id: &str) -> 
         TargetKind::CleoModules => game_root.join("CLEO").join("cleo_modules"),
         TargetKind::CleoSaves => game_root.join("CLEO").join("cleo_saves"),
         TargetKind::Asi => game_root.to_path_buf(),
-        // SA has no script folder; a `.net.dll` script is not an SA artifact, so
-        // keep it beside the executable rather than inventing a loader layout.
-        TargetKind::Scripts => game_root.to_path_buf(),
+        // SA's ASI loaders read plugins from `scripts/` as well as beside the
+        // executable; a readme that names the scripts folder means that one.
+        TargetKind::Scripts => game_root.join("scripts"),
         TargetKind::Bootstrap => game_root.to_path_buf(),
         TargetKind::DirectManaged => game_root.to_path_buf(),
     };
