@@ -27,5 +27,13 @@ mod install_previews;
 mod game_report;
 #[path = "smoke_packages/update_choices.rs"]
 mod update_choices;
+#[path = "smoke_packages/archive_packages.rs"]
+mod archive_packages;
+#[path = "smoke_packages/readme_refinement.rs"]
+mod readme_refinement;
+#[path = "smoke_packages/option_selection.rs"]
+mod option_selection;
+#[path = "smoke_packages/steam_workshop.rs"]
+mod steam_workshop;
 
 use harness::*;
