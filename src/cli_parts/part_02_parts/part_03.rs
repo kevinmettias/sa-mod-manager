@@ -65,13 +65,14 @@ fn handle_profile_all_on_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn handle_game_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let mut iter = arguments.into_iter();
-    let first = iter.next();
-    if first.as_deref() == Some("version")
+    // Only the `version` subcommand is consumed here: any other first
+    // argument is the game folder (`game <game-root>`) and must reach the
+    // game-root parser, not be dropped while it is checked.
+    if arguments.first().map(String::as_str) == Some("version")
     {
-        return handle_game_version_command(iter.collect());
+        return handle_game_version_command(arguments.into_iter().skip(1).collect());
     }
-    let game_root = optional_game_root_from_raw_arguments(iter.collect())?;
+    let game_root = optional_game_root_from_raw_arguments(arguments)?;
     return inspect_game(&game_root);
 }
 
