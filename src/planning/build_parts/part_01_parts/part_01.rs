@@ -198,7 +198,7 @@ fn warn_unapplied_excludes(plan: &mut InstallPlan, excludes: &BTreeSet<String>)
             .find(|operation| is_path_within(exclude, &operation.source_root));
         if let Some(operation) = enclosing
         {
-            plan.warnings.push(format!(
+            plan.selection_warnings.push(format!(
                 "--exclude `{exclude}` was not excluded: it lies inside install root `{}`, which installs whole; exclude that root instead",
                 operation.source_root
             ));
@@ -227,7 +227,7 @@ fn warn_unmatched_includes(plan: &mut InstallPlan, report: &PackageReport, inclu
         {
             format!("its options are: {}", report.option_groups.join(", "))
         };
-        plan.warnings.push(format!(
+        plan.selection_warnings.push(format!(
             "--include `{include}` names nothing in this package, so nothing was included; {options}"
         ));
     }

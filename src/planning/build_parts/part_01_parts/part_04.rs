@@ -81,6 +81,7 @@ fn make_install_plan(
         skipped_options: skipped_options(report, options),
         included_options: options.includes.iter().cloned().collect(),
         warnings,
+        selection_warnings: Vec::new(),
     };
 }
 

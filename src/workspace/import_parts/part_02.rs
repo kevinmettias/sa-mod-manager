@@ -223,6 +223,12 @@ fn import_package_with_options_as_inner(
     }
     crate::progressln!("imported: {package_id}");
     crate::progressln!("source : {}", source_root.display());
+    // An option choice that selected nothing leaves the mod without that
+    // content (an update that dropped the chosen option installs nothing).
+    for warning in &plan.selection_warnings
+    {
+        log_warn!("{warning}");
+    }
     let manual_steps = super::manual_steps::final_manual_payloads(&report, &plan).len();
     if manual_steps > 0
     {

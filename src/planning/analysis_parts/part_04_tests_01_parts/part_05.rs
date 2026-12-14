@@ -82,11 +82,11 @@
         };
         let plan = build_install_plan(&report, &options);
         assert!(
-            plan.warnings
+            plan.selection_warnings
                 .iter()
                 .any(|warning| warning.contains("modloader/CarB") && warning.contains("not excluded")),
             "the ignored exclude is reported: {:?}",
-            plan.warnings
+            plan.selection_warnings
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
@@ -122,7 +122,7 @@
             return build_install_plan(&report, &options);
         };
         let names_nothing = |plan: &InstallPlan| {
-            return plan.warnings.iter().any(|warning| warning.contains("names nothing"));
+            return plan.selection_warnings.iter().any(|warning| warning.contains("names nothing"));
         };
         let missed = plan_with("Optional/HD");
         assert!(names_nothing(&missed), "the include is reported: {:?}", missed.warnings);

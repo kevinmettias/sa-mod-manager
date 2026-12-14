@@ -91,13 +91,13 @@ fn print_plan_skipped_options(plan: &InstallPlan)
 fn print_plan_warnings(plan: &InstallPlan)
 {
     println!("warnings/context:");
-    if plan.warnings.is_empty()
+    if plan.warnings.is_empty() && plan.selection_warnings.is_empty()
     {
         println!("  none");
     }
     else
     {
-        for warning in &plan.warnings
+        for warning in plan.selection_warnings.iter().chain(&plan.warnings)
         {
             println!("  {warning}");
         }

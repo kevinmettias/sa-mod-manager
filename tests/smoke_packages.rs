@@ -1790,3 +1790,35 @@ fn an_update_that_renames_its_wrapper_folder_keeps_the_chosen_option()
     assert_eq!(config["included_options"], serde_json::json!(["Opt v2/Option B - Blue"]), "{config}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn an_update_that_drops_the_chosen_option_says_so()
+{
+    // A mod imported with an option, updated to a version that no longer
+    // has it, re-imported with the stored choice, which named nothing. The
+    // plan knew (`--include ... names nothing`), but the import printed only
+    // "imported", and the mod went on with no install root at all.
+    let root = temp_root("dropped_option");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &game]);
+    let first = root.join("v1");
+    let second = root.join("v2");
+    fs::create_dir_all(&first).expect("create v1");
+    fs::create_dir_all(&second).expect("create v2");
+    write_zip(
+        &first.join("Opt.zip"),
+        &[("Opt/Option A/CLEO/car.cs", b"a"), ("Opt/Option B/CLEO/car.cs", b"b")],
+    );
+    write_zip(
+        &second.join("Opt.zip"),
+        &[("Opt/Option A/CLEO/car.cs", b"a"), ("Opt/Option C/CLEO/car.cs", b"c")],
+    );
+    run(&root, &["import", &first.join("Opt.zip").display().to_string(), "--include", "Opt/Option B", "--game", &game]);
+
+    let output = run(&root, &["import", &second.join("Opt.zip").display().to_string(), "--game", &game]);
+
+    let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(text.contains("Opt/Option B") && text.contains("names nothing"), "{text}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

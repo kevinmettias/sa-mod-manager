@@ -225,7 +225,7 @@ pub(crate) fn preview_import_operation(
         operations,
         included_options: prepared.plan.included_options.clone(),
         skipped_options: prepared.plan.skipped_options.clone(),
-        warnings: prepared.plan.warnings.clone(),
+        warnings: prepared.plan.selection_warnings.iter().chain(&prepared.plan.warnings).cloned().collect(),
     });
 }
 
