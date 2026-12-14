@@ -19,6 +19,16 @@ pub(crate) enum GameAdapterId
     SaintsRow3Remastered,
 }
 
+/// Every adapter, for reading a recorded key back.
+const ALL_ADAPTERS: [GameAdapterId; 6] = [
+    GameAdapterId::GtaSa,
+    GameAdapterId::GtaIv,
+    GameAdapterId::GtaV,
+    GameAdapterId::SaintsRow2,
+    GameAdapterId::SaintsRow3,
+    GameAdapterId::SaintsRow3Remastered,
+];
+
 impl GameAdapterId
 {
     pub(crate) fn as_str(self) -> &'static str
@@ -32,6 +42,12 @@ impl GameAdapterId
             GameAdapterId::SaintsRow3 => "saints-row-3",
             GameAdapterId::SaintsRow3Remastered => "saints-row-3-remastered",
         };
+    }
+
+    /// The adapter a recorded `as_str` key names.
+    pub(crate) fn from_key(key: &str) -> Option<Self>
+    {
+        return ALL_ADAPTERS.into_iter().find(|adapter| adapter.as_str() == key);
     }
 
     pub(crate) fn display_name(self) -> &'static str

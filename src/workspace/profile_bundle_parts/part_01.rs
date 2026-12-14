@@ -127,6 +127,13 @@ pub(crate) fn export_profile_bundle(
         "profile": profile,
         "mods": mods,
     });
+    // The game the profile was made for: its mods' targets are that game's
+    // folders, so an import into another game is refused.
+    let made_for = discover_install_at(game_root).map(|install| install.adapter.as_str());
+    if let (Some(made_for), Some(fields)) = (made_for, bundle.as_object_mut())
+    {
+        fields.insert("game".to_string(), serde_json::Value::String(made_for.to_string()));
+    }
     // Separators and ModLoader priority overrides live in their own
     // per-profile files; a portable bundle must carry them too, or the
     // imported order loses its visual anchors and the run its priorities and
