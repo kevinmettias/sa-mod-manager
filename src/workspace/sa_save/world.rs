@@ -290,6 +290,10 @@ fn resolve_car_generator(
     parts: &[&str],
 ) -> Result<ResolvedField, AppError>
 {
+    if parts.get(1).copied() == Some("count")
+    {
+        return field(save, address, CARGEN_BLOCK, 0, FieldKind::U32, 0);
+    }
     let index = address_index(parts, 1)?;
     let count = payload_u32(save, CARGEN_BLOCK, 0);
     let Some(base) = array_base(save, CARGEN_BLOCK, index, count, CARGEN_BYTES, CARGEN_HEADER)
@@ -404,6 +408,7 @@ pub(crate) fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
     {
         out.push(format!("zone.fog.{which}"));
     }
+    out.push("car_generator.count".to_string());
     let count = payload_u32(save, CARGEN_BLOCK, 0);
     for index in 0..count
     {

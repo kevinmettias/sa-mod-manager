@@ -325,7 +325,8 @@ addresses (`header.*`, `script.global.N`, `player.P.*`, `player_info.*`,
 block also has raw views (`block.N.<u8|u16|u32|i32|f32|bool|text.offset[.len]>.offset`),
 and the editor edits any of them while preserving untouched bytes and
 regenerating the checksum.
-Writing `tags.count` or `stunt_jump.count` resizes that variable-length block and
+Writing `tags.count`, `stunt_jump.count`, `car_generator.count`,
+`game_logic.count` or `path.count` resizes that variable-length block and
 rebuilds the whole file (later blocks move; the echo padding and checksum are
 regenerated); other edits in the same batch resolve against the resized save, so
 an array can grow and its new entries be filled in one write:

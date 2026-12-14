@@ -180,6 +180,10 @@ fn resolve_game_logic(
 ) -> Result<ResolvedField, AppError>
 {
     let second = parts.get(1).copied().unwrap_or("");
+    if second == "count"
+    {
+        return field(save, address, LOGIC_BLOCK, 0, FieldKind::U32, 0);
+    }
     if second == "after_death"
     {
         let index = address_index(parts, 2)?;
@@ -215,6 +219,10 @@ fn resolve_path(
     parts: &[&str],
 ) -> Result<ResolvedField, AppError>
 {
+    if parts.get(1).copied() == Some("count")
+    {
+        return field(save, address, PATH_BLOCK, 0, FieldKind::U32, 0);
+    }
     let index = address_index(parts, 1)?;
     let capacity = save
         .payload(PATH_BLOCK)
@@ -549,6 +557,7 @@ fn resolve_marker(
 /// Every named address these families contribute to the dump/diff/UI listing.
 pub(crate) fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
 {
+    out.push("game_logic.count".to_string());
     for (name, _, _) in LOGIC_FIELDS
     {
         out.push(format!("game_logic.{name}"));
@@ -565,6 +574,7 @@ pub(crate) fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
             out.push(format!("game_logic.after_death.{index}.{name}"));
         }
     }
+    out.push("path.count".to_string());
     let paths = save
         .payload(PATH_BLOCK)
         .len()

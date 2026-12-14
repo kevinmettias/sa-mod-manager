@@ -565,6 +565,39 @@ mod reproduce_tests
     }
 
     #[test]
+    fn count_edits_resize_car_generators_paths_and_after_death_starts()
+    {
+        let fixture = super::tests::sample_save_for_editing();
+        let mut save = SaSaveFile::parse(fixture).fixture("parse");
+        let edits = [
+            ("car_generator.count", "2"),
+            ("car_generator.1.model", "411"),
+            ("path.count", "1"),
+            ("path.0.x1", "1.25"),
+            ("game_logic.count", "2"),
+            ("game_logic.after_death.1.x", "3.5"),
+        ]
+        .iter()
+        .map(|(address, value)| (address.to_string(), value.to_string()))
+        .collect::<Vec<_>>();
+        apply_edits(&mut save, &edits).fixture("grow variable blocks");
+        assert!(save.checksum_ok());
+        assert_eq!(save.blocks.len(), layout::BLOCK_COUNT);
+        let expect = |address: &str, value: &str| {
+            let read = resolve(&save, address).ok().and_then(|field| field.read(&save.bytes));
+            assert_eq!(read.as_deref(), Some(value), "{address}");
+        };
+        expect("car_generator.count", "2");
+        expect("car_generator.1.model", "411");
+        expect("path.count", "1");
+        expect("path.0.x1", "1.25");
+        expect("game_logic.count", "2");
+        expect("game_logic.after_death.1.x", "3.5");
+        assert!(apply_edits(&mut save, &[("car_generator.count".to_string(), "501".to_string())]).is_err());
+        assert!(resolve(&save, "car_generator.2.model").is_err());
+    }
+
+    #[test]
     fn every_enumerated_address_resolves_and_family_fields_edit()
     {
         let fixture = super::tests::sample_save_for_editing();
