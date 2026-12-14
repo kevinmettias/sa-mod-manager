@@ -111,16 +111,19 @@ pub(crate) fn move_paths_to_trash(
             entries: entries.clone(),
         },
     )?;
-    for entry in &entries
+    for (already_moved, entry) in entries.iter().enumerate()
     {
         let source = PathBuf::from(&entry.original);
-        let destination = batch.join(&entry.trashed);
-        if let Some(parent) = destination.parent()
+        if let Err(err) = move_into_batch(&source, &batch.join(&entry.trashed))
         {
-            fs::create_dir_all(parent)?;
+            // Nothing moved, so nothing is half-trashed: an interrupted
+            // manifest would report a path still in place as one to restore.
+            if already_moved == 0
+            {
+                discard_unused_batch(&batch);
+            }
+            return Err(err);
         }
-        fs::rename(&source, &destination)
-            .with_context(|| format!("move {} to trash", source.display()))?;
     }
     write_trash_manifest(
         &batch,
@@ -132,6 +135,24 @@ pub(crate) fn move_paths_to_trash(
         },
     )?;
     return Ok(Some(batch));
+}
+
+fn move_into_batch(source: &Path, destination: &Path) -> Result<(), AppError>
+{
+    if let Some(parent) = destination.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    fs::rename(source, destination).with_context(|| format!("move {} to trash", source.display()))?;
+    return Ok(());
+}
+
+fn discard_unused_batch(batch: &Path)
+{
+    if let Err(err) = fs::remove_dir_all(batch)
+    {
+        log_warn!("could not remove the unused trash batch {}: {err}", batch.display());
+    }
 }
 
 /// Copy paths into a new trash batch, leaving the originals in place. Used when

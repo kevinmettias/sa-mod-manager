@@ -330,4 +330,28 @@ mod tests
         assert_eq!(empty_trash(&root, None).fixture("empty").0, 1);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_move_that_fails_before_anything_moved_leaves_no_batch()
+    {
+        // A move refused outright (the game holds the environment's files
+        // open) left an interrupted batch recording a path that never moved,
+        // which doctor then reported as half-trashed data to restore.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-unmoved-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(&state).fixture("create fixture");
+        // The trash lives in the state folder, and no folder moves into itself.
+        let moved = move_paths_to_trash(&root, "cow", std::slice::from_ref(&state));
+        assert!(moved.is_err(), "the move is refused");
+        assert!(state.is_dir(), "the folder stays where it was");
+        assert!(
+            list_trash(&root).fixture("list trash").is_empty(),
+            "no batch records a path that never moved"
+        );
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }
