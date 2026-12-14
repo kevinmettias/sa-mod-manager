@@ -1,0 +1,99 @@
+//! The files a snapshot of a target would hold, with their sizes and hashes.
+
+use super::{PathBuf, StateBackupTarget, AppError, state_directory, global_paths, sha256_file, fs, Path, is_blocked_file, is_blocked_directory};
+
+pub(super) struct PlannedFile
+{
+    pub(super) scope: String,
+    pub(super) path: String,
+    pub(super) source: PathBuf,
+    pub(super) sha256: String,
+    pub(super) size: u64,
+}
+
+pub(super) fn plan_files(target: StateBackupTarget<'_>) -> Result<Vec<PlannedFile>, AppError>
+{
+    let mut files = Vec::new();
+    match target
+    {
+        StateBackupTarget::Game(game_root) =>
+        {
+            let state = state_directory(game_root);
+            if state.is_dir()
+            {
+                collect_state_files(game_root, &state, &mut files)?;
+            }
+        }
+        StateBackupTarget::Global =>
+        {
+            for (name, path) in global_paths()
+            {
+                if path.is_file()
+                {
+                    let hash = sha256_file(&path)?;
+                    files.push(PlannedFile {
+                        scope: "global".to_string(),
+                        path: name,
+                        size: fs::metadata(&path)?.len(),
+                        source: path,
+                        sha256: hash,
+                    });
+                }
+            }
+        }
+    }
+    return Ok(files);
+}
+
+pub(super) fn collect_state_files(
+    game_root: &Path,
+    state: &Path,
+    files: &mut Vec<PlannedFile>,
+) -> Result<(), AppError>
+{
+    let mut stack = vec![state.to_path_buf()];
+    while let Some(directory) = stack.pop()
+    {
+        let entries = fs::read_dir(&directory)?;
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let path = entry.path();
+            let metadata = fs::symlink_metadata(&path)?;
+            if metadata.file_type().is_symlink()
+            {
+                continue;
+            }
+            if metadata.is_dir()
+            {
+                push_unblocked_directory(&mut stack, &path, state);
+                continue;
+            }
+            if !metadata.is_file() || is_blocked_file(&path, state)
+            {
+                continue;
+            }
+            let relative = path
+                .strip_prefix(game_root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            files.push(PlannedFile {
+                scope: "game".to_string(),
+                path: relative,
+                size: metadata.len(),
+                source: path.clone(),
+                sha256: sha256_file(&path)?,
+            });
+        }
+    }
+    return Ok(());
+}
+
+/// Queue a directory for the state walk unless a blocked subtree owns it.
+pub(super) fn push_unblocked_directory(stack: &mut Vec<PathBuf>, path: &Path, state: &Path)
+{
+    if !is_blocked_directory(path, state)
+    {
+        stack.push(path.to_path_buf());
+    }
+}
