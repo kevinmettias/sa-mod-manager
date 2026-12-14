@@ -1,0 +1,135 @@
+//! Tests that a build leaves the base install alone: copies, block clones, hashed hardlinks and the free-space preflight.
+
+use crate::prelude::FixtureValue;
+use super::*;
+
+#[test]
+fn builds_a_separate_root_and_leaves_the_base_alone()
+{
+    let root = fixture();
+    let base_before = sha256_file(&root.join("data").join("base.dat")).fixture("hash base");
+    let report = build_environment(&root, "p").fixture("build");
+    // Two payload files plus the activated modloader.ini.
+    assert_eq!(report.stats.overlay_files, SAMPLE_OVERLAY_COUNT);
+    let env = environment_root(&root, "p");
+    assert_eq!(
+        fs::read_to_string(env.join("data").join("mod.dat")).fixture("read overlay"),
+        "modded"
+    );
+    assert_eq!(
+        fs::read_to_string(env.join("data").join("new.dat")).fixture("read overlay"),
+        "new"
+    );
+    assert_eq!(
+        fs::read_to_string(env.join("data").join("base.dat")).fixture("read base"),
+        "base"
+    );
+    assert_eq!(
+        sha256_file(&root.join("data").join("base.dat")).fixture("hash base"),
+        base_before
+    );
+    let ini = fs::read_to_string(env.join("modloader").join("modloader.ini"))
+        .fixture("read environment ini");
+    assert!(ini.contains("Profile = SAMM_p"), "{ini}");
+    assert!(ini.contains("[Profiles.SAMM_p.Config]"), "{ini}");
+    assert_eq!(
+        report.stats.base.linked, 0,
+        "the default build is isolated: no base file is hardlinked"
+    );
+    let verify = verify_environment(&root, "p").fixture("verify");
+    assert!(verify.ok, "{verify:?}");
+    assert_eq!(verify.recipe_sha256, report.recipe_sha256);
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn clone_mode_isolates_writes_from_the_base()
+{
+    let root = fixture();
+    let base = root.join("models").join("bar.img");
+    let original = fs::read(&base).fixture("read base");
+    let report = build_environment_with_options(
+        &root,
+        "p",
+        CowBuildOptions {
+            hardlink: false,
+            hash_links: false,
+            clone: true,
+            force: ForceMode::Unforced,
+        },
+    )
+    .fixture("build");
+    assert_eq!(
+        report.stats.base.linked, 0,
+        "clone mode must not leave hardlinks"
+    );
+    // Block cloning is used where the volume supports it; otherwise the
+    // asset is copied. Either way the environment must not share an inode.
+    let status = environment_status(&root, "p").fixture("status");
+    assert!(status.write_isolated);
+    let environment_file = environment_root(&root, "p")
+        .join("models")
+        .join("bar.img");
+    assert!(environment_file.is_file());
+    // Writing through the environment must not reach the base file.
+    fs::write(&environment_file, vec![SAMPLE_NINE_BYTE; SAMPLE_PAGE_BYTES]).fixture("write through environment");
+    assert_eq!(fs::read(&base).fixture("read base"), original);
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn hash_links_records_and_verifies_hardlinked_base_files()
+{
+    let root = fixture();
+    let report = build_environment_with_options(
+        &root,
+        "p",
+        CowBuildOptions {
+            hardlink: true,
+            hash_links: true,
+            clone: false,
+            force: ForceMode::Unforced,
+        },
+    )
+    .fixture("build");
+    assert!(report.stats.base.linked >= 1);
+    let manifest = read_manifest(&root, "p")
+        .fixture("manifest")
+        .fixture("written manifest");
+    let linked = manifest
+        .base
+        .iter()
+        .find(|entry| entry.path.ends_with("bar.img"))
+        .fixture("linked image");
+    assert_eq!(linked.kind, "link");
+    assert!(
+        linked.sha256.is_some(),
+        "--hash-links records a hash for hardlinked files"
+    );
+    assert!(verify_environment(&root, "p").fixture("verify").ok);
+    // An in-place write through the environment reaches the shared inode.
+    fs::write(
+        environment_root(&root, "p").join("models").join("bar.img"),
+        vec![SAMPLE_NINE_BYTE; SAMPLE_PAGE_BYTES],
+    )
+    .fixture("tamper link");
+    let verify = verify_environment(&root, "p").fixture("verify");
+    assert!(!verify.ok);
+    assert!(verify.changed.iter().any(|path| path.ends_with("bar.img")));
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn disk_space_shortfall_reserves_room_and_reports_both_sides()
+{
+    assert!(disk_space_shortfall(0, SAMPLE_DISK_SHORTFALL_INPUT).is_none());
+    let (needed, available) = disk_space_shortfall(0, SAMPLE_DISK_AVAILABLE)
+        .expect("the reserve alone can fail");
+    assert_eq!(needed, SAMPLE_DISK_NEEDED);
+    assert_eq!(available, SAMPLE_DISK_AVAILABLE);
+    assert!(
+        disk_space_shortfall(u64::MAX, 0).is_some(),
+        "saturating arithmetic does not wrap to a false pass"
+    );
+    assert!(free_space_bytes(&env::temp_dir()).is_some());
+}
