@@ -275,7 +275,10 @@ const HANDOFF_GRACE: Duration = Duration::from_secs(45);
 const HANDOFF_GRACE: Duration = Duration::from_secs(3);
 /// A launched process that ends sooner than this may have handed the game off;
 /// one that ran longer was the game session itself.
+#[cfg(not(test))]
 const QUICK_EXIT: Duration = Duration::from_secs(90);
+#[cfg(test)]
+const QUICK_EXIT: Duration = Duration::from_secs(2);
 const HANDOFF_POLL: Duration = Duration::from_millis(500);
 
 /// Return once no game program of this install runs. The process a launch
@@ -359,6 +362,13 @@ pub(crate) fn handoff_grace() -> Duration
 pub(crate) fn is_ended_quickly(launched_for: Duration) -> bool
 {
     return launched_for < QUICK_EXIT;
+}
+
+/// How long a launch must run to count as the game session itself.
+#[cfg(test)]
+pub(crate) fn quick_exit_window() -> Duration
+{
+    return QUICK_EXIT;
 }
 
 /// The first of `names` that exists under `root`.

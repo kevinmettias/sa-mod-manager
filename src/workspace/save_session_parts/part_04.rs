@@ -48,6 +48,9 @@ pub(crate) fn run_managed_save_session<RunOutput>(
 {
     let game_root = request.game_root;
     let session = begin_save_session(request)?;
+    // Started before the launch: how long it ran tells a game session from a
+    // launcher that handed the game off and exited at once.
+    let launched = std::time::Instant::now();
     let run_result = run(&session.session_id);
     // The process the launch waited on may have handed the game off (GTA V's
     // executable started directly, a game Steam restarts) and exited while
@@ -55,7 +58,6 @@ pub(crate) fn run_managed_save_session<RunOutput>(
     // saves back under a game that is still saving.
     if run_result.is_ok()
     {
-        let launched = std::time::Instant::now();
         crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed());
     }
     let ended = end_save_session(game_root, Some(&session.session_id), LiveSaves::Restore);
