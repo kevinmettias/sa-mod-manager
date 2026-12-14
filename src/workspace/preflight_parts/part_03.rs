@@ -55,7 +55,8 @@ fn compat_finding_line(finding: &super::compat::CompatFinding, profile_name: &st
             if let Some(file) = finding.fix.as_ref().and_then(|fix| fix.file.as_deref())
             {
                 line.push_str(&format!(
-                    " — fix: `profile-ignore {profile_name} {file}` (or `doctor --fix`)"
+                    " — fix: `profile-ignore {profile_name} {}` (or `doctor --fix`)",
+                    command_word(file)
                 ));
             }
         }

@@ -7,7 +7,7 @@ mod report;
 mod state;
 
 pub(crate) use atomic::{copy_file_atomic, write_bytes_atomic, write_text_atomic};
-pub(crate) use escape::{escape_value, json_escape, unescape_value, unix_now};
+pub(crate) use escape::{command_word, escape_value, json_escape, unescape_value, unix_now};
 pub(crate) use files::{has_extension_equal_to, find_seven_zip, list_matching};
 pub(crate) use names::{
     file_name, human_bytes, human_datetime, is_documentation_folder_name, is_drive_segment,

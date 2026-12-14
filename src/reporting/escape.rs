@@ -3,6 +3,8 @@ use crate::prelude::*;
 
 /// ASCII control characters end just below space.
 const CONTROL_MAX: u32 = 0x20;
+/// Characters a shell splits a word at or reads as syntax.
+const SHELL_SPECIAL: &str = "()&;|<>^'`$\"";
 
 pub(crate) fn escape_value(value: &str) -> String
 {
@@ -62,6 +64,24 @@ pub(crate) fn unescape_value(value: &str) -> String
     return out;
 }
 
+/// One word of a command line the manager suggests, in double quotes when a
+/// shell would otherwise split it or read part of it as syntax: an install
+/// root or option such as `Version A (white)` is one argument.
+pub(crate) fn command_word(text: &str) -> String
+{
+    let breaks = text.chars().any(is_shell_word_break);
+    if text.is_empty() || breaks
+    {
+        return format!("\"{text}\"");
+    }
+    return text.to_string();
+}
+
+fn is_shell_word_break(character: char) -> bool
+{
+    return character.is_whitespace() || SHELL_SPECIAL.contains(character);
+}
+
 pub(crate) fn unix_now() -> u64
 {
     return SystemTime::now()
@@ -96,5 +116,26 @@ mod tests
     fn json_escape_produces_a_string_json_reads_back_cases() -> Vec<&'static str>
     {
         return vec!["copy the CLEO folder.\u{1a}", "nul\u{0}here", "bell\u{7}", "tab\tquote\"slash\\"];
+    }
+
+    #[test]
+    fn a_suggested_command_word_stays_one_argument()
+    {
+        for (text, word) in a_suggested_command_word_stays_one_argument_cases()
+        {
+            assert_eq!(command_word(text), word);
+        }
+    }
+
+    /// Cases for `a_suggested_command_word_stays_one_argument`, declared apart from the logic that reads them.
+    fn a_suggested_command_word_stays_one_argument_cases() -> Vec<(&'static str, &'static str)>
+    {
+        return vec![
+            ("CLEO", "CLEO"),
+            ("cleo/cleo_plugins", "cleo/cleo_plugins"),
+            ("Version A (white)", "\"Version A (white)\""),
+            ("CLEO Plugins/SA.Audio.cleo", "\"CLEO Plugins/SA.Audio.cleo\""),
+            ("", "\"\""),
+        ];
     }
 }

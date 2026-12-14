@@ -117,7 +117,7 @@ mod prelude
         parse_profile_patches, render_profile_modloader_ini,
     };
     pub(crate) use crate::reporting::{
-        MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
+        MAX_CONTROL_FILE_BYTES, command_word, escape_value, has_extension_equal_to, extract_to_staging, file_name,
         find_seven_zip, human_bytes, human_datetime, is_documentation_folder_name,
         is_readme_name, is_reference_folder_name, is_superseded_folder_name, is_system_metadata_name,
         is_change_log_name,

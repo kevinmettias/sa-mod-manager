@@ -170,7 +170,11 @@ fn check_install_roots(check: &InstallRootCheck<'_>, outcome: &mut PreflightOutc
         {
             outcome.warnings.push(format!(
                 "{}: install root `{}` installs into CLEO/cleo_plugins, but this game runs CLEO 4, which loads plugins from CLEO/ only; `profile-root-target {} {} {} CLEO` moves it there",
-                config.id, root.source, check.profile_name, config.id, root.source
+                config.id,
+                root.source,
+                check.profile_name,
+                config.id,
+                command_word(&root.source)
             ));
         }
         if !source.exists()

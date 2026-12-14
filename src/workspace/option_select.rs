@@ -1,6 +1,6 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::{
-    AppError, BTreeSet, CommandOptions, Path, ProfileModActivation, RootRefresh, analyze_package, build_install_plan_with_id, normalize_path,
+    AppError, BTreeSet, CommandOptions, Path, ProfileModActivation, RootRefresh, analyze_package, build_install_plan_with_id, command_word, normalize_path,
     read_active_profile, read_mod_config_json, safe_name, state_directory,
     write_mod_config_json_with_source_mode,
 };
@@ -134,7 +134,7 @@ fn reject_conflicting_selection(
         {
             continue;
         }
-        let other = if involved(&first)
+        let other_root = if involved(&first)
         {
             &collision.second
         }
@@ -142,12 +142,32 @@ fn reject_conflicting_selection(
         {
             &collision.first
         };
+        // The collision names install roots; the command takes the option.
+        let other = option_of_root(report, other_root);
         return Err(AppError::Usage(format!(
-            "{}; turn `{other}` off with `option {mod_id} {other} off` first, or re-import with --all-options if installing both is intentional",
-            crate::planning::option_collision_message(&collision)
+            "{}; turn `{other}` off with `option {mod_id} {} off` first, or re-import with --all-options if installing both is intentional",
+            crate::planning::option_collision_message(&collision),
+            command_word(&other)
         )));
     }
     return Ok(());
+}
+
+/// The option an install root belongs to, spelled as the package names it:
+/// the deepest option folder that holds the root.
+fn option_of_root(report: &crate::prelude::PackageReport, root: &str) -> String
+{
+    let root_key = normalize_path(root).to_ascii_lowercase();
+    return report
+        .option_groups
+        .iter()
+        .filter(|option| {
+            let key = normalize_path(option).to_ascii_lowercase();
+            return !key.is_empty() && (root_key == key || root_key.starts_with(&format!("{key}/")));
+        })
+        .max_by_key(|option| option.len())
+        .cloned()
+        .unwrap_or_else(|| root.to_string());
 }
 
 #[cfg(test)]
@@ -344,5 +364,63 @@ mod tests
     fn an_option_included_in_another_case_is_not_reported_skipped_cases() -> Vec<(&'static str, &'static str)>
     {
         return vec![("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")];
+    }
+
+    #[test]
+    fn a_conflicting_option_is_named_the_way_the_option_command_takes_it()
+    {
+        // Turning on a second variant is refused with the option to turn off
+        // first. The refusal named that option's install root instead, which
+        // the command rejects as no option, and left its spaces unquoted.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-option-conflict-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).fixture("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        let package = root.join("optcar");
+        for folder in conflicting_variant_folders()
+        {
+            let model = package.join(folder).join("modloader").join("OptCar");
+            fs::create_dir_all(&model).fixture("create option");
+            fs::write(model.join("car.dff"), folder.as_bytes()).fixture("write option");
+        }
+        fs::write(package.join("readme.txt"), "Choose one of the two versions. Install only one.\n")
+            .fixture("write readme");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        crate::workspace::import_package_with_options_as(crate::workspace::ImportRequest {
+            package: &package,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("optcar"),
+        })
+        .fixture("import");
+        set_mod_option(&game_root, "optcar", "Version A (white)", ProfileModActivation::Enabled)
+            .fixture("select the first variant");
+
+        let refused = set_mod_option(&game_root, "optcar", "Version B (black)", ProfileModActivation::Enabled);
+
+        let message = refused.err().map_or_else(String::new, |err| err.to_string());
+        assert!(message.contains("`option optcar \"Version A (white)\" off`"), "{message}");
+        set_mod_option(&game_root, "optcar", "Version A (white)", ProfileModActivation::Disabled)
+            .fixture("the named option turns off");
+        set_mod_option(&game_root, "optcar", "Version B (black)", ProfileModActivation::Enabled)
+            .fixture("then the other variant turns on");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    /// The two variants of `a_conflicting_option_is_named_the_way_the_option_command_takes_it`.
+    fn conflicting_variant_folders() -> Vec<&'static str>
+    {
+        return vec!["Version A (white)", "Version B (black)"];
     }
 }

@@ -403,6 +403,7 @@ mod tests
     include!("sections/part_29.rs");
     include!("sections/part_30.rs");
     include!("sections/part_31.rs");
+    include!("sections/part_32.rs");
 }
 
 #[cfg(test)]
