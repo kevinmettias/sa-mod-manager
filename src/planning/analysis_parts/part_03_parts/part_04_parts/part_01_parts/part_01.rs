@@ -99,6 +99,23 @@ fn shortest_source(roots: BTreeSet<String>) -> Option<String>
         .min_by(|left, right| left.len().cmp(&right.len()).then_with(|| left.cmp(right)))
 }
 
+/// The CLEO subfolder a line names as a folder ("your `cleo_plugins` folder",
+/// read as "cleo plugins folder" once normalized): CLEO 5 loads plugins,
+/// text, modules and saves each from its own folder, so a readme naming one
+/// means it, not CLEO/ itself. "The CLEO plugins" alone names files.
+fn cleo_subfolder_mention(line: &str) -> Option<&'static str>
+{
+    return CLEO_SUBFOLDERS.iter().copied().find(|folder| {
+        let spaced = folder.replace('_', " ");
+        return [*folder, spaced.as_str()].iter().any(|name| {
+            let phrases = [format!("{name} folder"), format!("{name} directory"), format!("folder {name}"), format!("/{name}")];
+            return phrases.iter().any(|phrase| line.contains(phrase.as_str()));
+        });
+    });
+}
+
+const CLEO_SUBFOLDERS: [&str; 4] = ["cleo_plugins", "cleo_text", "cleo_modules", "cleo_saves"];
+
 fn has_cleo_mention(line: &str) -> bool
 {
     return has_line_token(LineNeedle { line, needle: "cleo" })

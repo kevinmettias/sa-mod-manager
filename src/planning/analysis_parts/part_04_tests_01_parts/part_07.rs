@@ -110,3 +110,31 @@
         assert!(!cleo_targets.contains(&Some("plugins")), "{cleo_targets:?}");
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_naming_a_cleo_subfolder_installs_into_that_subfolder()
+    {
+        // "Copy Pack.cleo into your cleo_plugins folder" installed into CLEO/:
+        // the mention of CLEO was read first, and the subfolder CLEO 5 loads
+        // plugins from was lost unless the line spelled out CLEO/cleo_plugins.
+        let root = test_root("cleo_subfolder_readme");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let cases = [
+            ("plugin.zip", "Pack/Pack.cleo", "Copy Pack.cleo into your cleo_plugins folder.\n", "cleo_plugins"),
+            ("text.zip", "Pack/Pack.fxt", "Put Pack.fxt in the cleo_text folder.\n", "cleo_text"),
+            // "The CLEO plugins" names files; the folder named is CLEO.
+            ("files.zip", "Pack/Pack.cleo", "Copy the CLEO plugins into your CLEO folder.\n", "CLEO"),
+        ];
+        for (name, payload, readme, expected) in cases
+        {
+            let package = root.join(name);
+            write_zip_package(&package, &[(payload, "x"), ("Pack/readme.txt", readme)]);
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let targets: Vec<Option<&str>> =
+                report.readme_instructions.iter().map(|instruction| instruction.target.as_deref()).collect();
+            assert!(targets.contains(&Some(expected)), "{readme}: {targets:?}");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
