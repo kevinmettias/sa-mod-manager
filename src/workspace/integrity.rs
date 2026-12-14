@@ -63,7 +63,8 @@ impl LibraryDrift
 }
 
 /// Compare a mod's extracted source with the import manifest. Returns `None`
-/// when the mod has no source_root/import.json (legacy imports).
+/// when there is nothing to compare: no source_root, or no import.json with
+/// counts (a legacy import) for a library source that is still there.
 pub(crate) fn verify_library(
     game_root: &Path,
     config: &ModConfigJson,
@@ -80,7 +81,7 @@ pub(crate) fn verify_library(
         .join("import.json");
     if !manifest_path.is_file()
     {
-        return Ok(None);
+        return Ok(missing_library_source(game_root, config, source_root));
     }
     let manifest = read_import_manifest(&manifest_path)?;
     // Older imports predate the hash/count fields; there is nothing to verify
@@ -90,7 +91,7 @@ pub(crate) fn verify_library(
         && manifest.total_bytes == 0
         && manifest.source_tree_sha256.is_none()
     {
-        return Ok(None);
+        return Ok(missing_library_source(game_root, config, source_root));
     }
     // A source folder that is gone is the largest drift there is: report it
     // for this mod, rather than failing every check that walks the library.
@@ -131,6 +132,40 @@ pub(crate) fn verify_library(
         );
     }
     return Ok(Some(drift));
+}
+
+/// The drift of a mod whose library source is gone altogether, with no import
+/// record left to compare files with: the library folder was deleted, or a
+/// profile bundle came from another machine. A run would deploy nothing of
+/// the mod. A source kept in place outside the library (a dev link, an
+/// adopted folder) is not the library's to report.
+fn missing_library_source(game_root: &Path, config: &ModConfigJson, source_root: &Path) -> Option<LibraryDrift>
+{
+    let library = state_directory(game_root).join("library");
+    if source_root.exists() || !is_inside_folder(source_root, &library)
+    {
+        return None;
+    }
+    return Some(LibraryDrift {
+        mod_id: config.id.clone(),
+        source_root: source_root.display().to_string(),
+        expected_files: 0,
+        actual_files: 0,
+        expected_bytes: 0,
+        actual_bytes: 0,
+        tree_matches: None,
+        source_missing: true,
+    });
+}
+
+/// Whether `path` lies inside `folder`, compared as Windows compares paths:
+/// without regard to case or to which separator is spelled.
+fn is_inside_folder(path: &Path, folder: &Path) -> bool
+{
+    let path = path.to_string_lossy().replace('\\', "/").to_lowercase();
+    let folder = folder.to_string_lossy().replace('\\', "/").to_lowercase();
+    let folder = folder.trim_end_matches('/');
+    return path.strip_prefix(folder).is_some_and(|rest| rest.starts_with('/'));
 }
 
 /// A stable hash of what a profile contained at run time: enabled mod ids,

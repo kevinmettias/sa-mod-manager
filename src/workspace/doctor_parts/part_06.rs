@@ -475,11 +475,13 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
         };
         if drift.is_drifted()
         {
+            // A source gone with no import record has nothing to mismatch.
+            let problem = if drift.source_missing { "source is missing" } else { "no longer matches import.json" };
             FindingDraft::new(
                 "library",
                 &format!("library.{}.drift", drift.mod_id),
                 Severity::Warning,
-                &format!("{} library no longer matches import.json", drift.mod_id),
+                &format!("{} library {problem}", drift.mod_id),
             )
             .detail(drift.summary())
             .fix("Re-import the package, or restore the library from trash.")

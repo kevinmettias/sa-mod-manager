@@ -11,7 +11,10 @@
         let profiles = state.join("profiles");
         fs::create_dir_all(&profiles).expect("create fixture");
         fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
-        let missing_source = state.join("library").join("gone").join("source");
+        // The library source is there; only the root's `files` folder is not.
+        // A library source gone altogether blocks instead (see part_24).
+        let source_root = state.join("library").join("gone").join("source");
+        fs::create_dir_all(&source_root).expect("create fixture");
         let config_dir = state.join("mods").join("gone");
         fs::create_dir_all(&config_dir).expect("create fixture");
         let config_path = config_dir.join("mod.json");
@@ -19,7 +22,7 @@
             &config_path,
             format!(
                 r#"{{"version":1,"id":"gone","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":"CLEO","kind":"cleo","enabled":true,"optional":false}}]}}"#,
-                missing_source.display().to_string().replace('\\', "\\\\")
+                source_root.display().to_string().replace('\\', "\\\\")
             ),
         )
         .expect("write fixture");
