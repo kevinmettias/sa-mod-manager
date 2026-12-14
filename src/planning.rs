@@ -10,6 +10,8 @@ mod hash_cache;
 mod install_lock;
 mod load_order;
 mod manual_edit;
+mod modloader_rules;
+pub(crate) use modloader_rules::ModLoaderLoadRules;
 mod patches;
 mod plan_dedupe;
 mod presets;

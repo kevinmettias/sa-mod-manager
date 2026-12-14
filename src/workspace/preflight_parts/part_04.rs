@@ -113,12 +113,7 @@ fn push_inherited_modloader_skip_warning(
     };
     let active = crate::planning::modloader_active_profile(&ini);
     let parent = crate::planning::modloader_managed_parent(&active);
-    let excluding = is_modloader_profile_excluding(&ini, &parent, 0);
-    let section = if excluding { "IncludeMods" } else { "IgnoreMods" };
-    let listed: Vec<String> = modloader_profile_section(&ini, &parent, section)
-        .into_iter()
-        .map(|(name, _value)| name)
-        .collect();
+    let rules = crate::planning::ModLoaderLoadRules::for_child_of(&ini, &parent);
     // A folder the profile switches off itself is skipped by its own choice.
     let overrides = read_modloader_overrides(&state_directory(game_root), profile_name);
     let mut skipped: Vec<String> = Vec::new();
@@ -130,10 +125,7 @@ fn push_inherited_modloader_skip_warning(
             let switched_off = overrides
                 .iter()
                 .any(|(name, priority)| *priority <= 0 && name.eq_ignore_ascii_case(&folder));
-            let named = should_skip_file(&listed, Path::new(&folder));
-            // Excluding, only a named folder loads; otherwise a named one is ignored.
-            let loads = if excluding { named } else { !named };
-            if !loads && !switched_off
+            if rules.skips(&folder) && !switched_off
             {
                 labels.push(format!("{folder} ({})", entry.id));
                 skipped.push(folder);
@@ -144,7 +136,7 @@ fn push_inherited_modloader_skip_warning(
     {
         return;
     }
-    let cause = if excluding
+    let cause = if rules.is_excluding()
     {
         format!(
             "sets ExcludeAllMods (itself or through a profile it inherits), so only the folders [Profiles.{parent}.IncludeMods] names load; add them there to load them"
@@ -153,15 +145,7 @@ fn push_inherited_modloader_skip_warning(
     else
     {
         // The entries to remove, as written: a pattern can name several folders.
-        let entries: Vec<&str> = listed
-            .iter()
-            .filter(|pattern| {
-                skipped
-                    .iter()
-                    .any(|folder| should_skip_file(std::slice::from_ref(*pattern), Path::new(folder)))
-            })
-            .map(String::as_str)
-            .collect();
+        let entries = rules.ignores_naming(&skipped);
         format!(
             "lists them under [Profiles.{parent}.IgnoreMods] as `{}`, and an inherited ignore cannot be undone; remove those entries from modloader/modloader.ini to load them",
             entries.join("`, `")
@@ -315,71 +299,6 @@ fn is_payload_inside_unselected_option(config: &ModConfigJson, payload: &ManualP
         let option = normalize_path(option).to_ascii_lowercase();
         !option.is_empty() && !selected.contains(&option) && is_path_option_match(&path, &option)
     });
-}
-
-/// Whether ModLoader profile `profile` loads only the folders its IncludeMods
-/// name: its own `ExcludeAllMods` decides, otherwise any profile its `Parents`
-/// names does. A special parent (`$current`, `$none`) is not followed.
-fn is_modloader_profile_excluding(ini: &str, profile: &str, depth: usize) -> bool
-{
-    if depth > MAX_MODLOADER_PARENT_DEPTH
-    {
-        return false;
-    }
-    let config = modloader_profile_section(ini, profile, "Config");
-    let own = config.iter().find(|(key, _value)| key.eq_ignore_ascii_case("ExcludeAllMods"));
-    if let Some((_key, value)) = own
-    {
-        return value.eq_ignore_ascii_case("true") || value == "1";
-    }
-    let parents = config
-        .iter()
-        .find(|(key, _value)| key.eq_ignore_ascii_case("Parents"))
-        .map_or("", |(_key, value)| value.as_str());
-    let next = depth.saturating_add(1);
-    return parents
-        .split(',')
-        .map(str::trim)
-        .filter(|name| !name.is_empty() && !name.starts_with('$'))
-        .any(|name| is_modloader_profile_excluding(ini, name, next));
-}
-
-/// How far a chain of ModLoader profile parents is followed; a longer one is
-/// a cycle.
-const MAX_MODLOADER_PARENT_DEPTH: usize = 16;
-
-/// The lines of one `[Profiles.<profile>.<section>]` block of a ModLoader
-/// ini as name and value: a list entry is a bare name, a setting `key =
-/// value`. ModLoader reads section names without regard to case; a line
-/// starting with `;` or `#` is a comment.
-fn modloader_profile_section(ini: &str, profile: &str, section: &str) -> Vec<(String, String)>
-{
-    let header = format!("[Profiles.{profile}.{section}]");
-    let mut lines = Vec::new();
-    let mut inside = false;
-    for raw in ini.lines()
-    {
-        let line = raw.trim();
-        if line.starts_with('[') && line.ends_with(']')
-        {
-            inside = line.eq_ignore_ascii_case(&header);
-            continue;
-        }
-        if !inside || !is_modloader_ini_entry(line)
-        {
-            continue;
-        }
-        let (name, value) = line.split_once('=').unwrap_or((line, ""));
-        lines.push((name.trim().to_string(), value.trim().to_string()));
-    }
-    return lines;
-}
-
-/// Whether a trimmed ini line holds a setting or a list entry: not blank, and
-/// not a comment (`;` or `#` first).
-fn is_modloader_ini_entry(line: &str) -> bool
-{
-    return !line.is_empty() && !line.starts_with([';', '#']);
 }
 
 #[cfg(test)]
