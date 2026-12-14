@@ -1,6 +1,6 @@
 //! Stage a package's files beside a mod's library source and swap them in, keeping the previous source and control files until the import commits.
 
-use super::{log_warn, Path, PathBuf, AppError, fs, copy_tree_contents, extract_archive_to_directory, safe_name, unix_now, ErrorContext, write_bytes_atomic};
+use super::{ensure_no_reparse_points, log_warn, Path, PathBuf, AppError, fs, copy_tree_contents, extract_archive_to_directory, safe_name, unix_now, ErrorContext, write_bytes_atomic};
 
 pub(super) const MAX_IMPORT_STAGING_COLLISIONS: usize = 1000;
 
@@ -10,6 +10,12 @@ pub(super) fn stage_import_source(
     package_id: &str,
 ) -> Result<PathBuf, AppError>
 {
+    // A folder reaching outside itself through a link is refused, as a run
+    // refuses it, not copied without what the link holds.
+    if package.is_dir()
+    {
+        ensure_no_reparse_points(package)?;
+    }
     let staged_source = unique_import_staging_path(library_root, package_id);
     fs::create_dir_all(&staged_source)?;
 
