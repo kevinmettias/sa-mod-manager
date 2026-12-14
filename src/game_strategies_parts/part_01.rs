@@ -91,6 +91,13 @@ impl GameAdapterId
         return matches!(self, GameAdapterId::GtaSa);
     }
 
+    /// Whether the game's executable is 64-bit. A plugin shipped as `x86` and
+    /// `x64` builds runs only in the build matching it.
+    pub(crate) fn is_64_bit_game(self) -> bool
+    {
+        return matches!(self, GameAdapterId::GtaV | GameAdapterId::SaintsRow3Remastered);
+    }
+
     /// Phrases with which a package's own readme rules out this adapter's
     /// loader layout. GTA SA readmes sometimes say "not compatible with
     /// ModLoader installation": the mirror heuristic must then route the

@@ -115,6 +115,7 @@ fn classify_entries(report: &mut PackageReport)
         .unwrap_or(&[]);
     mark_edition_option_families(&report.entries, variant_tokens, &mut state);
     mark_shared_payload_options(&roots, variant_tokens, &mut state);
+    release_own_architecture_build(adapter, &mut state);
     crate::planning::graphics_overlay::mark_graphics_overlay_root_files(&report.entries, &mut roots);
 
     report.readmes = state.readmes;
@@ -377,6 +378,7 @@ fn is_option_like_segment(segment: &str) -> bool
 /// an overlay (a bonus/upscaled copy) unless its name marks an edition or
 /// version. Adapter game-variant folders (`IV/`, `EFLC/`, `TBoGT/`) are
 /// cumulative parts of one install, never a choice.
+
 fn mark_shared_payload_options(
     roots: &BTreeMap<String, InstallCandidate>,
     variant_tokens: &[&str],

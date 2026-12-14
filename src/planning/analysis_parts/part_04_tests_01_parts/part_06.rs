@@ -306,3 +306,42 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn the_build_for_the_games_own_bitness_installs_without_a_choice()
+    {
+        // A plugin shipped as `x86/` and `x64/` builds was one open choice:
+        // nothing installed until the user picked the build, though only
+        // one can run in the game. The build matching the game's executable
+        // now installs; the other stays an offered option.
+        let root = test_root("architecture_builds");
+        for (executable, own, other) in [("gta_sa.exe", "x86", "x64"), ("GTA5.exe", "x64", "x86")]
+        {
+            let game = root.join(executable);
+            fs::create_dir_all(&game).expect("the test fixture is created before this assertion reads it");
+            fs::write(game.join(executable), b"exe").expect("the test fixture is created before this assertion reads it");
+            let package = root.join(format!("{executable}.zip"));
+            write_zip_package(
+                &package,
+                &[("Pack/x86/MyMod.asi", "32-bit"), ("Pack/x64/MyMod.asi", "64-bit")],
+            );
+            let report = analyze_package(&package, &game)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: game.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+            assert_eq!(sources, vec![format!("Pack/{own}").as_str()], "{executable}: its own build installs");
+            assert!(
+                report.option_groups.contains(&format!("Pack/{other}")),
+                "{executable}: the other build is still offered: {:?}",
+                report.option_groups
+            );
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

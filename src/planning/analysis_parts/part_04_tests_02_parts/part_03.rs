@@ -259,13 +259,14 @@ screenshot: SS.png
         );
         let report = analyze_package(&package, &root)
             .expect("the test fixture is created before this assertion reads it");
+        // GTA IV is 32-bit: its own build is no choice, the other stays one.
         let options = &report.option_groups;
         assert!(
             options.iter().any(|group| group.ends_with("x64")),
             "options: {options:?}"
         );
         assert!(
-            options.iter().any(|group| group.ends_with("x32")),
+            !options.iter().any(|group| group.ends_with("x32")),
             "options: {options:?}"
         );
         remove_directory_if_exists(&root)
