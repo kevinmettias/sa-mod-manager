@@ -257,60 +257,16 @@ pub(crate) fn preflight_profile_verified(
             };
             outcome.warnings.push(format!("{}: {detail}", config.id));
         }
-        // A missing non-optional source is not fatal (materialize journals a
-        // missing_source and moves on), but the run would silently skip it.
-        let source_root = config
-            .source_root
-            .clone()
-            .unwrap_or_else(|| config.package.clone());
-        let mut bootstrap_roots = 0usize;
-        let mut deployable_roots = 0usize;
-        for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
-        {
-            // A root in the config is already the owner's selection: `optional`
-            // records where it came from (an option/language/settings folder),
-            // not whether a run copies it. Materialization deploys every
-            // enabled root, so preflight must count it too.
-            if !root.enabled
-            {
-                continue;
-            }
-            deployable_roots += 1;
-            if root.kind.eq_ignore_ascii_case("bootstrap")
-            {
-                bootstrap_roots += 1;
-                continue;
-            }
-            // The run refuses a root whose source or target leaves its folder,
-            // but only on reaching it, after copying every root before it.
-            let (Ok(relative), Ok(_)) = (
-                path_from_package_root(&root.source),
-                path_from_package_root(&root.target),
-            ) else {
-                outcome.blockers.push(format!(
-                    "{}: install root `{}` -> `{}` leaves its folder, and the run would refuse it part-way through copying; correct the root or its target override in this profile",
-                    config.id, root.source, root.target
-                ));
-                continue;
-            };
-            let source = if root.source == "."
-            {
-                source_root.clone()
-            }
-            else
-            {
-                source_root.join(relative)
-            };
-            if !source.exists()
-            {
-                outcome.warnings.push(format!(
-                    "{}: install root `{}` source is missing ({}) and the run would skip it",
-                    config.id,
-                    root.source,
-                    source.display()
-                ));
-            }
-        }
+        let roots = check_install_roots(
+            &InstallRootCheck {
+                config: &config,
+                entry,
+                game_root,
+            },
+            &mut outcome,
+        )?;
+        let bootstrap_roots = roots.bootstrap;
+        let deployable_roots = roots.deployable;
         if bootstrap_roots > 0
         {
             outcome.warnings.push(format!(

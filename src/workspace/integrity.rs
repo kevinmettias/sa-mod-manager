@@ -158,6 +158,36 @@ fn missing_library_source(game_root: &Path, config: &ModConfigJson, source_root:
     });
 }
 
+/// Why no run may copy from `source`, the folder a mod's install root reads:
+/// the game folder or one that holds it (a run would copy the game into
+/// itself, the manager's environments and journals included), or the
+/// manager's own state outside its library. `None` for any other folder: a
+/// mod's library copy, a working folder, or a folder in the game a mod is
+/// used from in place.
+pub(super) fn forbidden_copy_source(source: &Path, game_root: &Path) -> Option<&'static str>
+{
+    let game = std::path::absolute(game_root).unwrap_or_else(|_| game_root.to_path_buf());
+    let source = std::path::absolute(source).unwrap_or_else(|_| source.to_path_buf());
+    if is_same_folder(&source, &game) || is_inside_folder(&game, &source)
+    {
+        return Some("which is the game folder or holds it");
+    }
+    let state = state_directory(&game);
+    let is_in_state = is_same_folder(&source, &state) || is_inside_folder(&source, &state);
+    if is_in_state && !is_inside_folder(&source, &state.join("library"))
+    {
+        return Some("which is the manager's own state, not a mod's library copy");
+    }
+    return None;
+}
+
+/// Whether two paths name one folder, compared as Windows compares paths.
+fn is_same_folder(left: &Path, right: &Path) -> bool
+{
+    let key = |path: &Path| path.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+    return key(left) == key(right);
+}
+
 /// Whether `path` lies inside `folder`, compared as Windows compares paths:
 /// without regard to case or to which separator is spelled.
 pub(super) fn is_inside_folder(path: &Path, folder: &Path) -> bool
