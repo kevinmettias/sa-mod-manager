@@ -338,7 +338,10 @@ sa-mod-manager environment delete vanilla-fixes --yes
   Files under the environment root that the manifest
   does not know about are listed as `unexpected:` — games legitimately create
   files there, so they are reported rather than failing verification, but an
-  injected DLL/ASI can no longer disappear from the report. `launch` verifies
+  injected DLL/ASI can no longer disappear from the report. Logs, crash dumps
+  and `.ini` settings (ReShade's preset, `enbseries.ini`, a plugin's own ini)
+  are rewritten by a normal session, so their bytes are not checked; a loader
+  proxy's ini such as `dinput8.ini` still is. `launch` verifies
   first and refuses a tampered tree rather than starting it. `rebuild` keeps the
   previous environment in the manager trash; `delete` moves it there too, so
   both are restorable with `trash restore`.

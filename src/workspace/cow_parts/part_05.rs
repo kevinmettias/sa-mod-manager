@@ -172,11 +172,11 @@ fn is_unsafe_runtime_file(path: &str) -> bool
     );
 }
 
-/// Files the game itself rewrites during a normal session. A launch appends to
-/// logs and writes crash dumps, so hashing those entries would make every
-/// successfully played environment fail the next verification. They are still
-/// inventoried as unexpected content when present; only their bytes are not
-/// an invariant.
+/// Files the game and its plugins rewrite during a normal session. A launch
+/// appends to logs, writes crash dumps and saves settings, so hashing those
+/// entries would make every successfully played environment fail the next
+/// verification. They are still inventoried as unexpected content when
+/// present; only their bytes are not an invariant.
 fn is_volatile_environment_file(path: &str) -> bool
 {
     let name = path
@@ -189,13 +189,27 @@ fn is_volatile_environment_file(path: &str) -> bool
     {
         return true;
     }
+    // Settings are saved by the program that reads them, during or after a
+    // normal session: ReShade's ReShade.ini and preset, ENB's enbseries.ini,
+    // ModLoader's modloader.ini, Saints Row 2's juiced.ini, a plugin's own
+    // ini. Hashed, the first session that saved one stopped every later
+    // launch. A loader proxy's ini stays an invariant: it decides what code
+    // loads, and no session rewrites it.
+    if extension == "ini"
+    {
+        return !is_loader_proxy_settings(&name);
+    }
+    return name == "debug.txt";
+}
 
-    // Configuration a game or its loader rewrites after a normal session.
-    // These are still inventoried, but their bytes are not an invariant.
-    return matches!(
-        name.as_str(),
-        "debug.txt" | "juiced.ini" | "sr2_pc_d3d9.log" | "modloader.ini" | "modloader.log"
-    );
+/// Whether an ini is a loader proxy's own settings, named after it: the
+/// Ultimate ASI Loader as `dinput8.dll` reads `dinput8.ini`.
+fn is_loader_proxy_settings(name: &str) -> bool
+{
+    let stem = name.strip_suffix(".ini").unwrap_or(name);
+    return crate::constants::loader_proxy_file_names()
+        .iter()
+        .any(|proxy| proxy.strip_suffix(".dll") == Some(stem));
 }
 
 pub(crate) fn environment_status(
@@ -344,4 +358,5 @@ mod tests
     include!("sections/part_47.rs");
     include!("sections/part_48.rs");
     include!("sections/part_49.rs");
+    include!("sections/part_50.rs");
 }
