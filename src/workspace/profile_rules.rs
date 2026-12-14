@@ -160,6 +160,7 @@ pub(crate) fn update_profile_order_rules(
 {
     let clear = clear.is_clearing();
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let stored = profile.load_order_rules.clone();
     if clear
     {
         profile.load_order_rules.clear();
@@ -184,8 +185,40 @@ pub(crate) fn update_profile_order_rules(
         }
     }
     let rules = profile.load_order_rules.clone();
+    refuse_a_new_cycle(game_root, profile_name, &stored, &rules)?;
     write_profile_json(game_root, &profile)?;
     return Ok(rules);
+}
+
+/// Refuse rules that close an ordering cycle the stored ones did not have.
+/// Stored, such a rule made every later solve of the profile fail until all
+/// of its rules were cleared. A cycle already stored is not this edit's to
+/// refuse, and a profile the planner cannot read is left to the commands
+/// that read it.
+fn refuse_a_new_cycle(
+    game_root: &Path,
+    profile_name: &str,
+    stored: &[ProfileOrderRule],
+    rules: &[ProfileOrderRule],
+) -> Result<(), AppError>
+{
+    let cycle_under = |candidate: &[ProfileOrderRule]| {
+        return super::load_order::order_cycle_under_rules(game_root, profile_name, candidate).unwrap_or_default();
+    };
+    let cycle = cycle_under(rules);
+    if cycle.is_empty()
+    {
+        return Ok(());
+    }
+    let already_cyclic = !cycle_under(stored).is_empty();
+    if already_cyclic
+    {
+        return Ok(());
+    }
+    return Err(AppError::Usage(format!(
+        "profile `{profile_name}`: that order rule would make {} each load before the next, which no order satisfies; nothing was stored. `load-order {profile_name}` lists the stored rules and `load-order {profile_name} --clear-rules` removes them",
+        cycle.join(", ")
+    )));
 }
 
 /// Whether a stored rule puts `before` ahead of `after`, case-insensitively.

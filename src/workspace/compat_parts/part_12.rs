@@ -67,15 +67,16 @@ pub(crate) fn prefer_conflict_copy(
         )));
     };
     ids.insert(winner_index.saturating_add(1), moved);
-    set_profile_mod_order_list(game_root, profile_name, &ids)?;
     // Record the choice as a profile rule so a later solve cannot split the
-    // pair the user just decided.
+    // pair the user just decided. It goes first: a rule refused for closing
+    // an ordering cycle leaves the order as it was.
     super::profile_rules::update_profile_order_rules(
         game_root,
         profile_name,
         RuleClear::Keep,
         &[(winner, loser)],
     )?;
+    set_profile_mod_order_list(game_root, profile_name, &ids)?;
     let preference = if already_after { ConflictPreference::AlreadyLoadsAfter } else { ConflictPreference::Moved };
     return Ok(preference);
 }

@@ -68,13 +68,124 @@ pub(crate) fn plan_load_order_with(
     extra_reports: Vec<ConstraintReport>,
 ) -> Result<LoadOrderReport, AppError>
 {
+    let extra = ExtraOrderInputs { rules: None, constraints: extra_constraints, reports: extra_reports };
+    return plan_load_order_under(game_root, profile_name, extra);
+}
+
+/// The ids a candidate set of profile rules would leave in an ordering
+/// cycle, with every other constraint as stored, so a rule that closes one
+/// is refused before it is stored.
+pub(crate) fn order_cycle_under_rules(
+    game_root: &Path,
+    profile_name: &str,
+    rules: &[ProfileOrderRule],
+) -> Result<Vec<String>, AppError>
+{
+    let extra = ExtraOrderInputs { rules: Some(rules), constraints: &[], reports: Vec::new() };
+    return Ok(plan_load_order_under(game_root, profile_name, extra)?.cycle);
+}
+
+/// Import one or more LOOT documents (a masterlist and a userlist, say) as
+/// solver constraints and preview or apply the resulting order. Documents are
+/// merged the way LOOT merges them (rules union, later group assignment wins),
+/// and LOOT's `after`/`before`/`req` edges map directly onto
+/// `LoadOrderConstraint`, so LOOT-derived and in-house rules are
+/// interchangeable and every edge keeps its evidence.
+pub(crate) fn import_loot_order(
+    game_root: &Path,
+    profile_name: &str,
+    paths: &[PathBuf],
+    apply: DryRun,
+) -> Result<LootImportReport, AppError>
+{
+    let apply = !apply.is_check();
+    let mut rules = LootRules::default();
+    let mut evidence = Vec::new();
+    for path in paths
+    {
+        let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
+            .with_context(|| format!("read LOOT metadata {}", path.display()))?;
+        merge_loot_rules(&mut rules, parse_loot_rules(&text));
+        evidence.push(path.display().to_string());
+    }
+    let evidence = evidence.join(", ");
+    let enabled = enabled_entries(game_root, profile_name)?;
+    let references: Vec<&ProfileModEntry> = enabled.iter().collect();
+    let matchable = matchable_mods(game_root, &references);
+    let batch = build_loot_constraints(&rules, &matchable, &evidence);
+    let report = plan_load_order_with(game_root, profile_name, &batch.constraints, batch.reports)?;
+    let mut applied = false;
+    let mut persisted_rules = 0;
+    if apply
+    {
+        if !report.cycle.is_empty()
+        {
+            return Err(AppError::Usage(format!(
+                "cannot apply LOOT order: unsatisfiable cycle involving {}",
+                report.cycle.join(", ")
+            )));
+        }
+        let ordered_ids: Vec<String> =
+            report.order.iter().map(|entry| entry.id.clone()).collect();
+        set_profile_mod_order_list(game_root, profile_name, &ordered_ids)?;
+        persisted_rules =
+            super::profile_rules::persist_loot_rules(game_root, profile_name, &batch.constraints, &evidence)?;
+        applied = true;
+    }
+    return Ok(LootImportReport {
+        profile: profile_name.to_string(),
+        rules: rules.plugins.len().saturating_add(rules.groups.len()),
+        applied,
+        persisted_rules,
+        order: report.order,
+        constraints: report.constraints,
+        unmatched: batch.unmatched,
+        unmatched_groups: batch.unmatched_groups,
+        cycle: report.cycle,
+    });
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct LootImportReport
+{
+    pub(crate) profile: String,
+    pub(crate) rules: usize,
+    pub(crate) applied: bool,
+    pub(crate) persisted_rules: usize,
+    pub(crate) order: Vec<OrderedMod>,
+    pub(crate) constraints: Vec<ConstraintReport>,
+    pub(crate) unmatched: Vec<String>,
+    pub(crate) unmatched_groups: Vec<String>,
+    pub(crate) cycle: Vec<String>,
+}
+
+/// What a caller adds to a profile's stored ordering inputs: profile rules
+/// in place of the stored ones, and constraints with their reports.
+struct ExtraOrderInputs<'a>
+{
+    rules: Option<&'a [ProfileOrderRule]>,
+    constraints: &'a [LoadOrderConstraint],
+    reports: Vec<ConstraintReport>,
+}
+
+fn plan_load_order_under(
+    game_root: &Path,
+    profile_name: &str,
+    extra: ExtraOrderInputs<'_>,
+) -> Result<LoadOrderReport, AppError>
+{
+    let ExtraOrderInputs { rules, constraints: extra_constraints, reports: extra_reports } = extra;
     let enabled = enabled_entries(game_root, profile_name)?;
     let ordered_ids: Vec<String> = enabled.iter().map(|entry| entry.id.clone()).collect();
     let references: Vec<&ProfileModEntry> = enabled.iter().collect();
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
-    let profile_rules = read_profile_json(&profile_path)?;
+    let mut profile_rules = read_profile_json(&profile_path)?;
+    if let Some(rules) = rules
+    {
+        profile_rules.load_order_rules = rules.to_vec();
+    }
     let matchable = solve_matchable_mods(game_root, &profile_rules, &references);
     let mut constraints: Vec<LoadOrderConstraint> = Vec::new();
     let mut reports: Vec<ConstraintReport> = Vec::new();
@@ -154,80 +265,6 @@ pub(crate) fn plan_load_order_with(
         constraints: reports,
         cycle: solution.cycle,
     });
-}
-
-/// Import one or more LOOT documents (a masterlist and a userlist, say) as
-/// solver constraints and preview or apply the resulting order. Documents are
-/// merged the way LOOT merges them (rules union, later group assignment wins),
-/// and LOOT's `after`/`before`/`req` edges map directly onto
-/// `LoadOrderConstraint`, so LOOT-derived and in-house rules are
-/// interchangeable and every edge keeps its evidence.
-pub(crate) fn import_loot_order(
-    game_root: &Path,
-    profile_name: &str,
-    paths: &[PathBuf],
-    apply: DryRun,
-) -> Result<LootImportReport, AppError>
-{
-    let apply = !apply.is_check();
-    let mut rules = LootRules::default();
-    let mut evidence = Vec::new();
-    for path in paths
-    {
-        let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
-            .with_context(|| format!("read LOOT metadata {}", path.display()))?;
-        merge_loot_rules(&mut rules, parse_loot_rules(&text));
-        evidence.push(path.display().to_string());
-    }
-    let evidence = evidence.join(", ");
-    let enabled = enabled_entries(game_root, profile_name)?;
-    let references: Vec<&ProfileModEntry> = enabled.iter().collect();
-    let matchable = matchable_mods(game_root, &references);
-    let batch = build_loot_constraints(&rules, &matchable, &evidence);
-    let report = plan_load_order_with(game_root, profile_name, &batch.constraints, batch.reports)?;
-    let mut applied = false;
-    let mut persisted_rules = 0;
-    if apply
-    {
-        if !report.cycle.is_empty()
-        {
-            return Err(AppError::Usage(format!(
-                "cannot apply LOOT order: unsatisfiable cycle involving {}",
-                report.cycle.join(", ")
-            )));
-        }
-        let ordered_ids: Vec<String> =
-            report.order.iter().map(|entry| entry.id.clone()).collect();
-        set_profile_mod_order_list(game_root, profile_name, &ordered_ids)?;
-        persisted_rules =
-            super::profile_rules::persist_loot_rules(game_root, profile_name, &batch.constraints, &evidence)?;
-        applied = true;
-    }
-    return Ok(LootImportReport {
-        profile: profile_name.to_string(),
-        rules: rules.plugins.len() + rules.groups.len(),
-        applied,
-        persisted_rules,
-        order: report.order,
-        constraints: report.constraints,
-        unmatched: batch.unmatched,
-        unmatched_groups: batch.unmatched_groups,
-        cycle: report.cycle,
-    });
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct LootImportReport
-{
-    pub(crate) profile: String,
-    pub(crate) rules: usize,
-    pub(crate) applied: bool,
-    pub(crate) persisted_rules: usize,
-    pub(crate) order: Vec<OrderedMod>,
-    pub(crate) constraints: Vec<ConstraintReport>,
-    pub(crate) unmatched: Vec<String>,
-    pub(crate) unmatched_groups: Vec<String>,
-    pub(crate) cycle: Vec<String>,
 }
 
 fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Vec<ProfileModEntry>, AppError>
