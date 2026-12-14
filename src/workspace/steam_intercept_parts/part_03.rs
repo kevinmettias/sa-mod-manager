@@ -187,7 +187,7 @@ fn parse_vdf_object(
     {
         if token.kind == VdfTokenKind::Close
         {
-            if path.as_slice() == apps_path
+            if is_same_key_path(path, apps_path)
             {
                 location.apps_close = Some(token.start);
             }
@@ -209,7 +209,7 @@ fn parse_vdf_object(
         if next.kind == VdfTokenKind::Open
         {
             path.push(key);
-            if path.as_slice() == target
+            if is_same_key_path(path, target)
             {
                 location.app_open = Some(next.start);
             }
@@ -228,7 +228,7 @@ fn parse_vdf_object(
         }
         if next.kind == VdfTokenKind::Str || next.kind == VdfTokenKind::Bare
         {
-            if path.as_slice() == target && key == "LaunchOptions"
+            if is_same_key_path(path, target) && key.eq_ignore_ascii_case("LaunchOptions")
             {
                 let key_start = token.start;
                 location.value = Some((next.start, next.end));
@@ -243,6 +243,13 @@ fn parse_vdf_object(
         )));
     }
     return Err(AppError::Usage("truncated Steam config object".to_string()));
+}
+
+/// Whether two VDF key paths name the same object: Steam reads its keys
+/// without regard to case (`apps` and `Apps` are one section).
+fn is_same_key_path(path: &[String], other: &[String]) -> bool
+{
+    return path.len() == other.len() && path.iter().zip(other).all(|(left, right)| left.eq_ignore_ascii_case(right));
 }
 
 #[cfg(test)]
