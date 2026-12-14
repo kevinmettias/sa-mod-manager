@@ -32,6 +32,7 @@ mod prelude
     };
     pub(crate) use crate::game::{
         GameAdapterId, GameInstall, GameVariant, SourceShape, discover_install_at, discover_installs,
+        refuse_content_for_another_game,
     };
     pub(crate) use crate::game_launch::{
         ensure_gta_install, game_executable_path, game_executable_path_for_launch,

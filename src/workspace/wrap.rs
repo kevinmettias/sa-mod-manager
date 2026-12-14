@@ -41,7 +41,10 @@ pub(crate) fn export_wrap(
     {
         fs::remove_file(&temp)?;
     }
-    let result = write_wrap(source_root, &config, &temp);
+    // The game the install roots were made for: an import into another
+    // game is refused.
+    let made_for = discover_install_at(game_root).map(|install| install.adapter.as_str());
+    let result = write_wrap(source_root, &config, &temp, made_for);
     if let Err(err) = result
     {
         let _ = fs::remove_file(&temp);
@@ -56,7 +59,12 @@ pub(crate) fn export_wrap(
     return Ok(output);
 }
 
-fn write_wrap(source_root: &Path, config: &ModConfigJson, temp: &Path) -> Result<(), AppError>
+fn write_wrap(
+    source_root: &Path,
+    config: &ModConfigJson,
+    temp: &Path,
+    made_for: Option<&str>,
+) -> Result<(), AppError>
 {
     use zip::write::SimpleFileOptions;
     let file = fs::File::create(temp)?;
@@ -78,6 +86,7 @@ fn write_wrap(source_root: &Path, config: &ModConfigJson, temp: &Path) -> Result
     let manifest = serde_json::json!({
         "version": 1,
         "name": config.id,
+        "game": made_for,
         "install_roots": roots,
     });
     let manifest_text = serde_json::to_string_pretty(&manifest)
@@ -173,6 +182,42 @@ mod tests
         assert_eq!(report.manifest_roots.len(), 1);
         assert_eq!(report.manifest_roots[0].source, "files");
         assert_eq!(report.manifest_roots[0].target, "CLEO");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_wrap_made_for_another_game_is_refused()
+    {
+        // A .wrap did not say which game its install roots were made for. A
+        // San Andreas mod's `modloader/<mod>` root imported into GTA V as it
+        // was, bound for a folder that game never reads.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-wrap-other-game-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let san_andreas = root.join("sa");
+        let gta_v = root.join("gtav");
+        let source = state_directory(&san_andreas).join("library").join("car").join("source");
+        fs::create_dir_all(source.join("Car")).fixture("create source");
+        fs::create_dir_all(&gta_v).fixture("create gta v");
+        fs::write(san_andreas.join("gta_sa.exe"), b"exe").fixture("write sa exe");
+        fs::write(gta_v.join("GTA5.exe"), b"exe").fixture("write gta v exe");
+        fs::write(source.join("Car").join("car.dff"), b"model").fixture("write model");
+        let config_dir = state_directory(&san_andreas).join("mods").join("car");
+        fs::create_dir_all(&config_dir).fixture("create config");
+        let config = serde_json::json!({
+            "version": 1, "id": "car", "package": "x", "source_root": source.display().to_string(), "enabled": true,
+            "install_roots": [{"source": "Car", "target": "modloader/100_car", "kind": "modloader", "enabled": true, "optional": false}]
+        });
+        fs::write(config_dir.join("mod.json"), config.to_string()).fixture("write config");
+        let output = export_wrap(&san_andreas, "car", None).fixture("export");
+
+        let refused = analyze_package(&output, &gta_v);
+
+        let message = refused.err().map_or_else(String::new, |err| err.to_string());
+        assert!(message.contains("GTA San Andreas"), "the refusal names the wrap's game: {message}");
+        analyze_package(&output, &san_andreas).fixture("the same game reads it");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

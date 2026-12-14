@@ -35,7 +35,8 @@ fn import_bundle(
             "profile bundle is newer than this manager supports".to_string(),
         ));
     }
-    refuse_other_game(&bundle, game_root)?;
+    let made_for = bundle.get("game").and_then(serde_json::Value::as_str);
+    refuse_content_for_another_game(made_for, game_root, "profile bundle")?;
     let raw_profile = bundle
         .get("profile")
         .cloned()
@@ -264,30 +265,6 @@ fn import_bundle(
         dropped_launcher,
         dropped_save_folders,
     });
-}
-
-/// A bundle names the game its profile was made for, whose folders its mods
-/// target; one for another game is refused rather than imported for a game
-/// that reads none of them. A bundle written before the game travelled, a
-/// game this build does not know, or a folder no game is detected in says
-/// nothing.
-fn refuse_other_game(bundle: &serde_json::Value, game_root: &Path) -> Result<(), AppError>
-{
-    let made_for = bundle.get("game").and_then(serde_json::Value::as_str).and_then(GameAdapterId::from_key);
-    let (Some(made_for), Some(install)) = (made_for, discover_install_at(game_root)) else {
-        return Ok(());
-    };
-    if made_for == install.adapter
-    {
-        return Ok(());
-    }
-    return Err(AppError::Usage(format!(
-        "this profile bundle is for {}, and {} is a {} folder; import it into a {} folder",
-        made_for.display_name(),
-        game_root.display(),
-        install.adapter.display_name(),
-        made_for.display_name()
-    )));
 }
 
 /// Take the folder paths out of a profile's save policy, keeping its mode and

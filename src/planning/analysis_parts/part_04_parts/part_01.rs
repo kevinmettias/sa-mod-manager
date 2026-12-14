@@ -307,6 +307,7 @@ fn collect_wrap_manifest_roots(report: &mut PackageReport) -> Result<(), AppErro
     let manifest = parsed
         .map_err(|err| AppError::Usage(format!("invalid .wrap manifest {manifest_path}: {err}")))?;
     validate_wrap_manifest(report, &manifest_path, &manifest)?;
+    refuse_content_for_another_game(manifest.game.as_deref(), &report.game_root, ".wrap package")?;
     if matches!(report.kind, PackageKind::Wrap)
     {
         // The manifest is the wrapper's own metadata, not mod content. Leaving

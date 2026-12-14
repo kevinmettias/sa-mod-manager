@@ -4,6 +4,9 @@ struct WrapManifestFile
 {
     #[serde(default, alias = "install")]
     install_roots: Vec<WrapInstallRootFile>,
+    /// The game the roots were made for, when the manager wrote the wrap.
+    #[serde(default)]
+    game: Option<String>,
 }
 
 #[derive(Deserialize)]
