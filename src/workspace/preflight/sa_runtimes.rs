@@ -1,0 +1,195 @@
+//! San Andreas runtimes the deployed mods need: `ModLoader`, CLEO and an ASI loader, and folders `ModLoader` would skip.
+
+use super::{PreflightOutcome, Path, AppError, state_directory, read_profile_json, ProfileModEntry, ModConfigJson, read_mod_config_json, EVIDENCE_LIMIT, BTreeSet, read_modloader_overrides, BTreeMap, ProfileRootOverride, normalize_path};
+
+/// Warn for each SA runtime the profile's deployed mods need that the game
+/// lacks: a ModLoader mod's `modloader/<folder>` is read only by the ModLoader
+/// ASI and a CLEO script runs only under the CLEO library. Without them the
+/// run copied the files, preflight passed without a word, and the mods never
+/// loaded (only `doctor` said the library was missing).
+pub(super) fn push_missing_runtime_warnings(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<(), AppError>
+{
+    let path = state_directory(game_root).join("profiles").join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path)?;
+    let deployed: Vec<(&ProfileModEntry, ModConfigJson)> = profile
+        .mods
+        .iter()
+        .filter(|entry| entry.enabled)
+        .filter_map(|entry| read_mod_config_json(&entry.config).ok().map(|config| (entry, config)))
+        .filter(|(_, config)| crate::planning::is_mod_config_deployable(config))
+        .collect();
+    // A runtime the profile deploys itself (the CLEO library imported as a
+    // mod) is there while the game runs, though cleanup removes it after. A
+    // profile whose content cannot be indexed is reported by its own blocker.
+    let targets = super::super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();
+    for runtime in &SA_RUNTIMES
+    {
+        let installed = ASI_LOADER_FOLDERS
+            .iter()
+            .any(|folder| game_root.join(folder).join(runtime.asi).is_file())
+            || super::super::compat::is_deployed_by_run(&targets, &ASI_LOADER_FOLDERS, runtime.asi);
+        if installed
+        {
+            continue;
+        }
+        let needing: Vec<&str> = deployed
+            .iter()
+            .filter(|(entry, config)| (runtime.needed_by)(config, &entry.root_overrides))
+            .map(|(entry, _)| entry.id.as_str())
+            .collect();
+        if needing.is_empty()
+        {
+            continue;
+        }
+        let sample: Vec<&str> = needing.iter().take(EVIDENCE_LIMIT).copied().collect();
+        outcome.warnings.push(format!(
+            "{} mod(s) install into {}/ (e.g. {}), but {} is not installed in this game (no {}): they will not load until it is",
+            needing.len(),
+            runtime.folder,
+            sample.join(", "),
+            runtime.name,
+            runtime.asi
+        ));
+    }
+    push_missing_asi_loader_warning(outcome, game_root, &deployed, &targets);
+    push_inherited_modloader_skip_warning(outcome, game_root, profile_name, &deployed);
+    return Ok(());
+}
+
+/// Every `.asi`, ModLoader's and CLEO's included, loads only through an ASI
+/// loader. A profile deploying plugins onto a game without one passed
+/// preflight, and none of them ever loaded.
+pub(super) fn push_missing_asi_loader_warning(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    deployed: &[(&ProfileModEntry, ModConfigJson)],
+    targets: &BTreeSet<String>,
+)
+{
+    if super::super::infrastructure::installed_asi_loader(game_root).is_some()
+    {
+        return;
+    }
+    let mut needing: Vec<String> = targets
+        .iter()
+        .filter(|target| target.ends_with(".asi"))
+        .map(|target| target.rsplit('/').next().unwrap_or(target).to_string())
+        .take(EVIDENCE_LIMIT)
+        .collect();
+    for runtime in &SA_RUNTIMES
+    {
+        let needed = deployed.iter().any(|(entry, config)| (runtime.needed_by)(config, &entry.root_overrides));
+        if needed
+        {
+            needing.push(runtime.name.to_string());
+        }
+    }
+    if needing.is_empty()
+    {
+        return;
+    }
+    let verb = if needing.len() == 1 { "needs" } else { "need" };
+    outcome.warnings.push(format!(
+        "{} {verb} an ASI loader, but there is no ASI loader in this game (Silent's keeps the game's vorbisFile.dll as vorbisHooked.dll; the Ultimate ASI Loader is a proxy such as dinput8.dll): no .asi loads until one is installed",
+        needing.join(", ")
+    ));
+}
+
+/// Warn when ModLoader skips enabled mod folders during a run. The run's
+/// ModLoader profile inherits the user's active one, and ModLoader adds a
+/// parent's IgnoreMods to its child's: no child loads a folder its parent
+/// ignores. A parent's `ExcludeAllMods` is inherited too, and then only the
+/// folders its IncludeMods name load. Either way every run copied the mod and
+/// ModLoader never loaded it.
+pub(super) fn push_inherited_modloader_skip_warning(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+    deployed: &[(&ProfileModEntry, ModConfigJson)],
+)
+{
+    let Some(ini) = crate::planning::read_modloader_ini(game_root) else {
+        return;
+    };
+    let active = crate::planning::modloader_active_profile(&ini);
+    let parent = crate::planning::modloader_managed_parent(&active);
+    let rules = crate::planning::ModLoaderLoadRules::for_child_of(&ini, &parent);
+    // A folder the profile switches off itself is skipped by its own choice.
+    let overrides = read_modloader_overrides(&state_directory(game_root), profile_name);
+    let mut skipped: Vec<String> = Vec::new();
+    let mut labels: Vec<String> = Vec::new();
+    for (entry, config) in deployed
+    {
+        for folder in crate::planning::modloader_folders_of(config, &entry.root_overrides)
+        {
+            let switched_off = overrides
+                .iter()
+                .any(|(name, priority)| *priority <= 0 && name.eq_ignore_ascii_case(&folder));
+            if rules.skips(&folder) && !switched_off
+            {
+                labels.push(format!("{folder} ({})", entry.id));
+                skipped.push(folder);
+            }
+        }
+    }
+    if skipped.is_empty()
+    {
+        return;
+    }
+    let cause = if rules.is_excluding()
+    {
+        format!(
+            "sets ExcludeAllMods (itself or through a profile it inherits), so only the folders [Profiles.{parent}.IncludeMods] names load; add them there to load them"
+        )
+    }
+    else
+    {
+        // The entries to remove, as written: a pattern can name several folders.
+        let entries = rules.ignores_naming(&skipped);
+        format!(
+            "lists them under [Profiles.{parent}.IgnoreMods] as `{}`, and an inherited ignore cannot be undone; remove those entries from modloader/modloader.ini to load them",
+            entries.join("`, `")
+        )
+    };
+    outcome.warnings.push(format!(
+        "ModLoader will not load {} during a run: your ModLoader profile `{parent}`, which the run's profile inherits, {cause}",
+        labels.join(", ")
+    ));
+}
+
+/// A San Andreas runtime library some mods need, and which of a mod's roots
+/// need it.
+pub(super) struct SaRuntime
+{
+    pub(super) name: &'static str,
+    pub(super) asi: &'static str,
+    pub(super) folder: &'static str,
+    pub(super) needed_by: fn(&ModConfigJson, &BTreeMap<String, ProfileRootOverride>) -> bool,
+}
+
+pub(super) const SA_RUNTIMES: [SaRuntime; 2] = [
+    SaRuntime { name: "ModLoader", asi: "modloader.asi", folder: "modloader", needed_by: is_modloader_mod },
+    SaRuntime { name: "CLEO", asi: "CLEO.asi", folder: "CLEO", needed_by: is_cleo_mod },
+];
+
+/// Where an ASI loader loads a runtime ASI from, relative to the game root.
+pub(super) const ASI_LOADER_FOLDERS: [&str; 3] = ["", "scripts", "plugins"];
+
+pub(super) fn is_modloader_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootOverride>) -> bool
+{
+    return !crate::planning::modloader_folders_of(config, overrides).is_empty();
+}
+
+pub(super) fn is_cleo_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootOverride>) -> bool
+{
+    return crate::planning::effective_install_roots(&config.install_roots, overrides)
+        .iter()
+        .any(|root| {
+            let target = normalize_path(&root.target);
+            return target.split('/').next().is_some_and(|first| first.eq_ignore_ascii_case("cleo"));
+        });
+}
