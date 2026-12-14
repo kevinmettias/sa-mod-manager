@@ -44,7 +44,6 @@ pub(crate) struct DevLinkReport
 /// without re-importing and nothing is duplicated into the library.
 pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkReport, AppError>
 {
-pub(crate)     use crate::workspace::compose::relative_target_path;
     // Linking writes a mod config and a profile entry: never under a live run.
     // Held here, so every caller (the command line and the UI alike) waits.
     let _run_lock = crate::planning::acquire_run_lock(request.game_root)?;
@@ -61,7 +60,8 @@ pub(crate)     use crate::workspace::compose::relative_target_path;
             source_path.display()
         )));
     }
-    relative_target_path(request.target)?;
+    refuse_game_as_dev_source(source_path, request.game_root)?;
+    let target = super::profiles::deployable_root_target(request.game_root, request.target)?;
     let source_subpath = relative_source_subpath(request.source_subpath.unwrap_or("."))?;
     let name = request
         .id
@@ -103,7 +103,7 @@ pub(crate)     use crate::workspace::compose::relative_target_path;
         "id": id,
         "name": name,
         "source": source_path.display().to_string(),
-        "target": normalize_path(request.target),
+        "target": target.clone(),
         "kind": "dev",
         "files": files,
         "bytes": bytes,
@@ -127,7 +127,7 @@ pub(crate)     use crate::workspace::compose::relative_target_path;
         "review": "auto",
         "install_roots": [{
             "source": source_subpath,
-            "target": normalize_path(request.target),
+            "target": target.clone(),
             "kind": "direct_managed",
             "enabled": true,
             "optional": false,
@@ -142,12 +142,40 @@ pub(crate)     use crate::workspace::compose::relative_target_path;
         id,
         profile: request.profile.to_string(),
         source: source_path.display().to_string(),
-        target: normalize_path(request.target),
+        target: target.clone(),
         files,
         bytes,
         config: config_path.display().to_string(),
         manifest: manifest_path.display().to_string(),
     });
+}
+
+/// Refuse a dev source a run must never copy from: the game folder, or a
+/// folder that holds it (a run would copy the whole game into it, the
+/// manager's journals and backups included), or a folder of the manager's own
+/// state.
+fn refuse_game_as_dev_source(source: &Path, game_root: &Path) -> Result<(), AppError>
+{
+    let game = std::path::absolute(game_root).unwrap_or_else(|_| game_root.to_path_buf());
+    let state = state_directory(&game);
+    let key = |path: &Path| path.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+    let holds_game = key(source) == key(&game) || super::integrity::is_inside_folder(&game, source);
+    if holds_game
+    {
+        return Err(AppError::Usage(format!(
+            "dev source {} is the game folder or holds it; a run would copy the game into itself. Link the mod's own working folder",
+            source.display()
+        )));
+    }
+    let in_state = key(source) == key(&state) || super::integrity::is_inside_folder(source, &state);
+    if in_state
+    {
+        return Err(AppError::Usage(format!(
+            "dev source {} is in the manager's own state folder; link the mod's own working folder",
+            source.display()
+        )));
+    }
+    return Ok(());
 }
 
 fn relative_source_subpath(value: &str) -> Result<String, AppError>

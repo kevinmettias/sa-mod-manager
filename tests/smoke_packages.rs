@@ -1822,3 +1822,41 @@ fn an_update_that_drops_the_chosen_option_says_so()
     assert!(text.contains("Opt/Option B") && text.contains("names nothing"), "{text}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn dev_link_takes_the_targets_a_root_can_have_and_never_the_game_as_its_source()
+{
+    // `dev-link --target .` (an ASI under development, which loads from the
+    // game folder) was refused as "compose target `.` names no file", while
+    // `--target C:/Windows` and `--target .sa-mod-manager/profiles` were
+    // accepted, for every later run to refuse or skip. A source of the game
+    // folder itself, or of the manager's state, was accepted too: a run
+    // would copy the whole game, its journals and backups included, into
+    // the target folder.
+    let root = temp_root("dev_link_paths");
+    let game = root.join("game");
+    fs::create_dir_all(&game).expect("create game");
+    fs::write(game.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game_text = game.display().to_string();
+    run(&root, &["init", "--game", &game_text]);
+    let work = root.join("work").join("Plugin");
+    fs::create_dir_all(&work).expect("create work folder");
+    fs::write(work.join("plugin.asi"), b"asi").expect("write plugin");
+    let work_text = work.display().to_string();
+
+    run(&root, &["dev-link", &work_text, "--profile", "default", "--target", ".", "--id", "rootplugin", "--game", &game_text]);
+
+    for target in ["C:/Windows", ".sa-mod-manager/profiles"]
+    {
+        run_failing(&root, &["dev-link", &work_text, "--profile", "default", "--target", target, "--id", "bad", "--game", &game_text]);
+    }
+    let state = game.join(".sa-mod-manager").display().to_string();
+    for source in [&game_text, &state]
+    {
+        run_failing(&root, &["dev-link", source, "--profile", "default", "--target", "CLEO", "--id", "self", "--game", &game_text]);
+    }
+    let plan = run(&root, &["plan-run", "default", "--game", &game_text]);
+    let plan = String::from_utf8_lossy(&plan.stdout);
+    assert!(plan.contains("would copy: 1 file(s)"), "only the plugin deploys: {plan}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

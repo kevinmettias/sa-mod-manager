@@ -371,15 +371,13 @@ pub(crate) fn set_profile_root_override(
     return Ok(());
 }
 
-pub(crate) fn set_profile_root_target(
-    game_root: &Path,
-    selector: ProfileRootSelector<'_>,
-    target: &str,
-) -> Result<(), AppError>
+/// A root target as a run deploys it, normalized; refused when the run would
+/// refuse it. Checked with the run's own rule, as a patch target is: a target
+/// the run would refuse must not be saved to fail every later run. The game
+/// folder itself (`.`) is a target.
+pub(crate) fn deployable_root_target(game_root: &Path, target: &str) -> Result<String, AppError>
 {
     let target = normalize_path(target);
-    // Checked with the run's own rule, as a patch target is: a target the run
-    // would refuse must not be saved to fail every later run of the profile.
     let relative = path_from_package_root(&target).map_err(|err| {
         AppError::Usage(format!(
             "root target `{target}` cannot be deployed; name a folder inside the game folder that Windows can create: {err}"
@@ -393,6 +391,16 @@ pub(crate) fn set_profile_root_target(
             "root target `{target}` is inside the manager's own state folder, which a run never writes; name a folder of the game"
         )));
     }
+    return Ok(target);
+}
+
+pub(crate) fn set_profile_root_target(
+    game_root: &Path,
+    selector: ProfileRootSelector<'_>,
+    target: &str,
+) -> Result<(), AppError>
+{
+    let target = deployable_root_target(game_root, target)?;
     update_profile_root_override(game_root, &selector, |over| {
         over.target = Some(target.clone());
     })?;
