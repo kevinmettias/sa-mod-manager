@@ -12,11 +12,7 @@ pub(crate) fn external_download_url(line: &str, continuation: Option<&str>) -> O
     }
     for word in text.split_whitespace()
     {
-        let cleaned = word.trim_matches(|character: char| {
-            !character.is_alphanumeric() && character != ':' && character != '/' && character != '.'
-                && character != '-' && character != '_' && character != '?' && character != '='
-                && character != '&'
-        });
+        let cleaned = without_trailing_punctuation(word.trim_start_matches(|character: char| !is_url_character(character)));
         let lower = cleaned.to_ascii_lowercase();
         if lower.starts_with("https://") || lower.starts_with("http://")
         {
@@ -24,6 +20,34 @@ pub(crate) fn external_download_url(line: &str, continuation: Option<&str>) -> O
         }
     }
     return None;
+}
+
+/// Punctuation a link may hold beside letters and digits.
+const URL_PUNCTUATION: &str = ":/.-_?=&";
+/// Punctuation that ends a sentence; some of it may sit inside a link, but
+/// at its end it is the sentence's.
+const SENTENCE_END: &str = ".,:;!?";
+
+/// A link without the sentence around its end: closing punctuation, quotes
+/// and a bracket the link did not open. `.` and `?` may sit inside a URL but
+/// end one only as the sentence's; a link's own `(…)` keeps its `)`.
+fn without_trailing_punctuation(word: &str) -> &str
+{
+    let mut end = word;
+    while let Some(last) = end.chars().next_back()
+    {
+        let closes_own_bracket = last == ')' && end.matches('(').count() >= end.matches(')').count();
+        let belongs_to_link = is_url_character(last) && !SENTENCE_END.contains(last);
+        if closes_own_bracket || belongs_to_link
+        {
+            break;
+        }
+        let Some(shorter) = end.strip_suffix(last) else {
+            break;
+        };
+        end = shorter;
+    }
+    return end;
 }
 
 /// Words that ask the reader to make a new folder for the content.
@@ -87,6 +111,11 @@ fn leading_name(text: &str) -> &str
     return &inner[..close];
 }
 
+fn is_url_character(character: char) -> bool
+{
+    return character.is_alphanumeric() || URL_PUNCTUATION.contains(character);
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -113,4 +142,5 @@ mod tests
     include!("sections/part_20.rs");
     include!("sections/part_21.rs");
     include!("sections/part_22.rs");
+    include!("sections/part_23.rs");
 }
