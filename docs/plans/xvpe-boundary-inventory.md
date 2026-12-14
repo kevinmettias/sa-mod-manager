@@ -13,12 +13,12 @@ out.
 
 | Area | Why it stays |
 |---|---|
-| `src/game.rs`, `src/game_parts/`, game adapter strategy modules | Executable names, variants, install detection, game-version detection |
-| `src/workspace/game_parts/` | Per-adapter launch/save/placement strategies |
+| `src/game.rs`, `src/game/`, game adapter strategy modules | Executable names, variants, install detection, game-version detection |
+| `src/workspace/game/` | Per-adapter launch/save/placement strategies |
 | `src/workspace/save_inspect.rs` | GTA SA save layout, checksum, semantic fields |
 | `src/workspace/asset_inspect.rs` | GTA SA VER2 IMG layout and transformations |
 | `src/workspace/bootstrap*.rs` game data | ModLoader/CLEO/runtime-layer file conventions |
-| `src/workspace/cleo_deps_parts/`, `special_k.rs` | CLEO and SA ecosystem diagnostics |
+| `src/workspace/cleo_deps/`, `special_k.rs` | CLEO and SA ecosystem diagnostics |
 | `src/workspace/modloader_priority.rs`, `modloader*` | ModLoader ecosystem conventions |
 | `src/workspace/game_compat.rs`, `src/workspace/compatibility*` | Per-game compatibility and catalogs |
 | `src/planning` game rules | Placement, load order and conflict semantics per adapter |
@@ -47,7 +47,7 @@ out.
 | `src/workspace/cow.rs`, `vfs_*`, deployment engines | XVPE deployment mechanisms; game placement rules adapter-side |
 | `src/workspace/preflight.rs`, `completion_gate.rs`, `doctor.rs` frameworks | XVPE generic gates/diagnostics; game checks adapter-side |
 | `src/workspace/trash.rs`, `gc.rs`, retention | XVPE generic state retention |
-| `src/workspace/profiles_parts/`, profile bundle/patch machinery | XVPE profile/config mechanism; game config targets adapter-side |
+| `src/workspace/profiles/`, profile bundle/patch machinery | XVPE profile/config mechanism; game config targets adapter-side |
 | `src/model/{profile,package,install,rules}` generic types | XVPE contracts; game-specific target kinds remain adapter |
 | `src/parsing/{archive*,package*,config,version,text_encoding}` generic parsing | XVPE package/format mechanisms; game formats and ecosystem manifest readers stay adapter-side |
 
@@ -55,8 +55,8 @@ out.
 
 | Area | Target |
 |---|---|
-| `src/main.rs`, `src/lib.rs` composition, `src/cli_parts/`, `src/ui/` shell | XVPE mod-manager host (CLI/UI/orchestration) |
-| `src/settings_parts/` generic settings UI/CLI | Host, unless a setting names a game |
+| `src/main.rs`, `src/lib.rs` composition, `src/cli/`, `src/ui/` shell | XVPE mod-manager host (CLI/UI/orchestration) |
+| `src/settings/` generic settings UI/CLI | Host, unless a setting names a game |
 | Generic support-bundle/reporting/status presentation | Host |
 | Adapter registry/composition | Host consumes adapter crates via a contract |
 

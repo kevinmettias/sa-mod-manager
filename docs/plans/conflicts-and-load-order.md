@@ -13,7 +13,7 @@ Working note for the stress-test loop. Two questions guide every change:
 ## What exists today
 
 - Content index maps every enabled mod's files to the one path a run would
-  write (`planning/content_parts`). Providers are listed in load order;
+  write (`planning/content`). Providers are listed in load order;
   `providers.last()` is the materialized winner.
 - `conflicts` lists every target with more than one provider, the winner, a
   profile `winners` override, and ModLoader mergeability.

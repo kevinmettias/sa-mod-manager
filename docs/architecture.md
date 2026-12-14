@@ -9,13 +9,29 @@ rewriting the install engine.
 
 | Layer | Modules | Responsibility |
 |---|---|---|
-| CLI | `src/cli_parts`, `src/cli.rs` | Argument parsing, global flags, dispatch, usage text |
+| CLI | `src/cli.rs`, `src/cli/` | Argument parsing, global flags, dispatch, usage text |
 | UI | `src/ui` | `eframe` desktop front end; calls the same domain functions as the CLI |
 | Planning | `src/planning` | Package analysis, option families, install plans, journals, rollback, ephemeral runs, content index, compatibility rules, load-order solver, line/key patch engine |
 | Parsing | `src/parsing` | Archive backends (native zip, 7-Zip), listings, extraction, config readers, documentation (RTF/HTML) extraction, manual-payload classification, external-tool formats (LOOT) |
 | Model | `src/model` | Plain data: package reports/shapes, profiles, install plans, save policy, load-order constraints |
 | Workspace | `src/workspace` | Longer-lived behaviour: import, profiles, doctor, bootstrap, saves, adopt, instances, dependencies (catalog and declared), patches (edit/preview/portable), load-order import, state report |
 | Game | `src/game.rs`, `src/game_launch.rs` | Install/variant discovery, strategy selection ids, executable resolution |
+
+## Module layout
+
+Every module is a real Rust module whose name says what it holds. A module
+that grows past about 500 lines becomes a facade file (`doctor.rs`) that
+declares named children in a folder of the same name (`doctor/report.rs`,
+`doctor/gta_iv.rs`, `doctor/tests/last_run.rs`) and re-exports what callers
+use, so paths outside the module do not change. Tests live apart from
+production code, in `<module>/tests.rs` or `<module>/tests/<topic>.rs`.
+
+Source is never spliced together with `include!`, and no file or folder is
+named for its position (`part_01.rs`, `impl01_02.rs`, `*_parts/`,
+`sections/`): a fragment shares its owner's namespace, so it divides nothing,
+and its name tells a reader nothing. `tests/architecture.rs` enforces both.
+A file stays over 500 lines only when it is one cohesive unit, such as a
+single long function, and then says why in a `file-size: allow:` comment.
 
 ## Game adapter seam
 
