@@ -2,17 +2,20 @@
 /// Make `root` match the manifest: remove files the manifest does not name,
 /// then copy every named file from `source_for` and verify its hash. Only files
 /// are touched; unrelated directories are left in place and empty ones are not
-/// removed.
+/// removed. The player's media, which a set does not own, are neither written
+/// (an earlier revision may list them) nor removed.
 pub(crate) fn replace_root_from_sources(
     root: &Path,
     manifest: &SaveRootManifest,
     source_for: impl Fn(&SaveFileManifest) -> PathBuf,
 ) -> Result<usize, AppError>
 {
+    let files: Vec<&SaveFileManifest> =
+        manifest.files.iter().filter(|file| !is_player_media_path(&file.path)).collect();
     // Verify every source against the manifest before touching the root. A
     // corrupt or missing object must fail the restore while the destination is
     // still the previous state, not after some files were already replaced.
-    for file in &manifest.files
+    for file in &files
     {
         if !is_manifest_path_safe(&file.path)
         {
@@ -39,7 +42,7 @@ pub(crate) fn replace_root_from_sources(
             )));
         }
     }
-    let keep: BTreeSet<&str> = manifest.files.iter().map(|file| file.path.as_str()).collect();
+    let keep: BTreeSet<&str> = files.iter().map(|file| file.path.as_str()).collect();
     if root.is_dir()
     {
         for file in collect_files_recursive(root)?
@@ -48,7 +51,7 @@ pub(crate) fn replace_root_from_sources(
                 continue;
             };
             let path = normalize_path(&relative.to_string_lossy());
-            if keep.contains(path.as_str())
+            if keep.contains(path.as_str()) || is_player_media_path(&path)
             {
                 continue;
             }
@@ -61,7 +64,7 @@ pub(crate) fn replace_root_from_sources(
         fs::create_dir_all(root)?;
     }
     let mut restored = 0usize;
-    for file in &manifest.files
+    for file in &files
     {
         let source = source_for(file);
         let destination = root.join(&file.path);
@@ -115,14 +118,18 @@ pub(crate) fn manifest_differences(
             ));
             continue;
         };
+        // A revision captured before the player's media were left out may
+        // still list them; they are no save change either way.
         let expected_files: BTreeMap<&str, &str> = expected_root
             .files
             .iter()
+            .filter(|file| !is_player_media_path(&file.path))
             .map(|file| (file.path.as_str(), file.sha256.as_str()))
             .collect();
         let actual_files: BTreeMap<&str, &str> = actual_root
             .files
             .iter()
+            .filter(|file| !is_player_media_path(&file.path))
             .map(|file| (file.path.as_str(), file.sha256.as_str()))
             .collect();
         for path in expected_files.keys()

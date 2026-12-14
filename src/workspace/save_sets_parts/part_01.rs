@@ -327,8 +327,26 @@ fn unique_suffix() -> String
     return format!("{}-{}-{}", std::process::id(), nanos, sequence);
 }
 
-/// Build a manifest of every file under `root`. Missing roots yield an empty
-/// manifest so a set can still be created before the game has written saves.
+/// Folders a save root can hold that are the player's media, not game state:
+/// GTA San Andreas keeps the radio's own tracks and the camera's photos in
+/// its user-files folder beside the saves and settings.
+const PLAYER_MEDIA_FOLDERS: [&str; 2] = ["User Tracks", "Gallery"];
+
+/// Whether a root-relative path lies in a player media folder. A set does not
+/// own those files: they stay in place through a session and are neither
+/// captured, compared nor replaced, so a new song or photo is not a save
+/// change and the music library is not copied into the vault.
+pub(crate) fn is_player_media_path(path: &str) -> bool
+{
+    let Some((folder, _)) = path.split_once('/') else {
+        return false;
+    };
+    return PLAYER_MEDIA_FOLDERS.iter().any(|media| media.eq_ignore_ascii_case(folder));
+}
+
+/// Build a manifest of every file under `root` but the player's media.
+/// Missing roots yield an empty manifest so a set can still be created before
+/// the game has written saves.
 pub(crate) fn manifest_for_root(
     root: &Path,
     label: &str,
@@ -344,7 +362,7 @@ pub(crate) fn manifest_for_root(
                 continue;
             };
             let path = normalize_path(&relative.to_string_lossy());
-            if path.is_empty()
+            if path.is_empty() || is_player_media_path(&path)
             {
                 continue;
             }
