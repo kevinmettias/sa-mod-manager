@@ -8,18 +8,22 @@
 pub(crate) mod address;
 pub(crate) mod copy;
 pub(crate) mod edit;
+pub(crate) mod families;
+pub(crate) mod garages;
 pub(crate) mod layout;
 pub(crate) mod presets;
 pub(crate) mod rebuild;
+pub(crate) mod schema;
 pub(crate) mod views;
+pub(crate) mod world;
 
 use crate::prelude::*;
 use std::path::Path;
 
 pub(crate) use address::{FieldEntry, FieldKind, enumerate, resolve};
-pub(crate) use copy::{CopyReport, copy_state};
+pub(crate) use copy::copy_state;
 pub(crate) use edit::edit_save;
-pub(crate) use presets::{PRESETS, PresetInfo, preset_edits, preset_list};
+pub(crate) use presets::{preset_edits, preset_list};
 pub(crate) use layout::SaSaveFile;
 pub(crate) use views::SaSaveDump;
 
@@ -558,5 +562,78 @@ mod reproduce_tests
         assert_eq!(resolve(&save, "stunt_jump.count").ok().and_then(|f| f.read(&save.bytes)), Some("4".to_string()));
         assert_eq!(resolve(&save, "stunt_jump.0.completed").ok().and_then(|f| f.read(&save.bytes)), Some("true".to_string()));
         assert_eq!(resolve(&save, "stunt_jump.3.completed").ok().and_then(|f| f.read(&save.bytes)), Some("true".to_string()));
+    }
+
+    #[test]
+    fn every_enumerated_address_resolves_and_family_fields_edit()
+    {
+        let fixture = super::tests::sample_save_for_editing();
+        let mut save = SaSaveFile::parse(fixture).fixture("parse");
+        let fields = enumerate(&save);
+        assert!(fields.len() > 1000, "the fixture enumerates all family fields");
+        for entry in &fields
+        {
+            assert!(resolve(&save, &entry.address).is_ok(), "{}", entry.address);
+        }
+        let edits = [
+            ("garage.free_resprays", "2"),
+            ("garage.0.name", "Hideout"),
+            ("garage.0.car.0.model", "411"),
+            ("stored_car.1.mod.0", "1001"),
+            ("pickup.0.model", "352"),
+            ("pickup.0.flags", "1"),
+            ("blip.0.icon_id", "21"),
+            ("zone.fog.0", "1"),
+            ("gang.0.weapon_a", "23"),
+            ("set_piece.0.trigger_type", "3"),
+            ("ped_relationship.0.respect", "7"),
+            ("ipl.flag.0", "1"),
+            ("shopping.flag.0", "1"),
+            ("radio.flag.0", "1"),
+            ("radio.updated_month", "12"),
+            ("marker.0.exists", "1"),
+            ("marker.0.x", "1.5"),
+            ("player_info.hidden_packages_left", "5"),
+            ("player.0.x", "10.5"),
+            ("script.max_mission_size", "100"),
+            ("restart.override.enabled", "true"),
+        ];
+        let batch: Vec<(String, String)> = edits
+            .iter()
+            .map(|(address, value)| (address.to_string(), value.to_string()))
+            .collect();
+        apply_edits(&mut save, &batch).fixture("apply family edits");
+        assert!(save.checksum_ok());
+        let expect = |address: &str, value: &str| {
+            let read = resolve(&save, address).ok().and_then(|field| field.read(&save.bytes));
+            assert_eq!(read.as_deref(), Some(value), "{address}");
+        };
+        expect("garage.0.name", "Hideout");
+        expect("stored_car.0.model", "411");
+        expect("stored_car.1.mod.0", "1001");
+        expect("pickup.0.model", "352");
+        expect("zone.fog.0", "1");
+        expect("set_piece.0.trigger_type", "3");
+        expect("ped_relationship.0.respect", "7");
+        expect("ipl.flag.0", "1");
+        expect("shopping.flag.0", "1");
+        expect("radio.updated_month", "12");
+        expect("marker.0.x", "1.5");
+        expect("player_info.hidden_packages_left", "5");
+        expect("player.0.x", "10.5");
+        expect("script.max_mission_size", "100");
+        expect("restart.override.enabled", "true");
+        for bad in [
+            "car_generator.0.model",
+            "zone.info.0.name",
+            "enex.record.0.source",
+            "stored_car.80.model",
+            "garage.50.type",
+            "pickup.620.model",
+            "numberplate.0.handle",
+        ]
+        {
+            assert!(resolve(&save, bad).is_err(), "{bad} should not resolve");
+        }
     }
 }

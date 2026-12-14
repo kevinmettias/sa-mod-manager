@@ -8,7 +8,10 @@
 
 use crate::prelude::*;
 
+use super::families;
+use super::garages;
 use super::layout::{SaSaveFile, read_f32, read_u16, read_u32};
+use super::world;
 
 /// The value representation of one addressable field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -225,6 +228,34 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
                 "month" => (0x84, FieldKind::U8, 0),
                 "day" => (0x85, FieldKind::U8, 0),
                 "weather" => (0xAA, FieldKind::U16, 0),
+                "previous_weather" => (0xA8, FieldKind::U16, 0),
+                "forced_weather" => (0xAC, FieldKind::U16, 0),
+                "weather_interpolation" => (0xB0, FieldKind::U32, 0),
+                "weather_type" => (0xB4, FieldKind::U32, 0),
+                "rain" => (0xB8, FieldKind::F32, 0),
+                "vehicle_camera" => (0xBC, FieldKind::U32, 0),
+                "onfoot_camera" => (0xC0, FieldKind::U32, 0),
+                "interior" => (0xC4, FieldKind::U32, 0),
+                "extra_color" => (0xCC, FieldKind::U32, 0),
+                "extra_color_toggle" => (0xD0, FieldKind::Bool, 0),
+                "extra_color_interpolation" => (0xD4, FieldKind::F32, 0),
+                "extra_color_weather" => (0xD8, FieldKind::U32, 0),
+                "water_configuration" => (0xDC, FieldKind::U32, 0),
+                "is_french" => (0xEC, FieldKind::Bool, 0),
+                "is_german" => (0xED, FieldKind::Bool, 0),
+                "censor_flag" => (0xEE, FieldKind::U8, 0),
+                "system_year" => (0x11E, FieldKind::U16, 0),
+                "system_month" => (0x120, FieldKind::U16, 0),
+                "system_day_of_week" => (0x122, FieldKind::U16, 0),
+                "system_day" => (0x124, FieldKind::U16, 0),
+                "system_hour" => (0x126, FieldKind::U16, 0),
+                "system_minute" => (0x128, FieldKind::U16, 0),
+                "system_second" => (0x12A, FieldKind::U16, 0),
+                "system_millisecond" => (0x12C, FieldKind::U16, 0),
+                "target_marker_handle" => (0x130, FieldKind::U32, 0),
+                "vehicle_steal_help_shown" => (0x134, FieldKind::Bool, 0),
+                "taxis_have_nitro" => (0x135, FieldKind::Bool, 0),
+                "prostitutes_pay" => (0x136, FieldKind::Bool, 0),
                 "game_speed" => (0x98, FieldKind::F32, 0),
                 "max_wanted_level" => (0xE4, FieldKind::U32, 0),
                 "riot_mode" => (0xE0, FieldKind::Bool, 0),
@@ -249,8 +280,45 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
             return match second
             {
                 "scm_size" => named(1, section_u32(0x8F2), FieldKind::U32, 0),
+                "max_mission_size" => named(1, section_u32(0x8F6), FieldKind::U32, 0),
                 "mission_count" => named(1, section_u32(0x8FA), FieldKind::U32, 0),
+                "highest_mission_local" => named(1, section_u32(0x8FE), FieldKind::U32, 0),
                 "thread_count" => named(1, section_u32(0x902), FieldKind::U32, 0),
+                "on_mission_flag_offset" => named(1, section_u32(0x578), FieldKind::U32, 0),
+                "last_mission_passed_time" => named(1, section_u32(0x57C), FieldKind::U32, 0),
+                "thread" =>
+                {
+                    let which = index(&parts, 2)?;
+                    let count = read_u32(&save.bytes, section_u32(0x902))
+                        .unwrap_or_default() as usize;
+                    if which >= count
+                    {
+                        return Err(AppError::Usage(format!(
+                            "thread {which} does not exist; the save holds {count}"
+                        )));
+                    }
+                    let thread = 4usize
+                        .saturating_add(globals)
+                        .saturating_add(0x906)
+                        .saturating_add(which.saturating_mul(0x106));
+                    let (offset, kind, len) = match parts.get(3).copied().unwrap_or("")
+                    {
+                        "handle" => (0x00, FieldKind::U16, 0),
+                        "name" => (0x0A, FieldKind::Text, 8),
+                        "base" => (0x12, FieldKind::U32, 0),
+                        "ip" => (0x16, FieldKind::U32, 0),
+                        "active" => (0xC6, FieldKind::Bool, 0),
+                        "if_result" => (0xC7, FieldKind::Bool, 0),
+                        "mission_cleanup" => (0xC8, FieldKind::Bool, 0),
+                        "is_external" => (0xC9, FieldKind::Bool, 0),
+                        "overrides_text_box" => (0xCA, FieldKind::Bool, 0),
+                        "attach_type" => (0xCB, FieldKind::U8, 0),
+                        "wakeup_time" => (0xCE, FieldKind::U32, 0),
+                        "is_mission" => (0xDE, FieldKind::Bool, 0),
+                        _ => return Err(unknown(address)),
+                    };
+                    return named(1, thread.saturating_add(offset), kind, len);
+                }
                 "global" =>
                 {
                     let which = index(&parts, 2)?;
@@ -282,6 +350,12 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
             {
                 "handle" => named(2, player, FieldKind::U32, 0),
                 "model" => named(2, player.saturating_add(4), FieldKind::U32, 0),
+                "ped_type" => named(2, player.saturating_add(8), FieldKind::U32, 0),
+                "x" => named(2, player.saturating_add(0x10), FieldKind::F32, 0),
+                "y" => named(2, player.saturating_add(0x14), FieldKind::F32, 0),
+                "z" => named(2, player.saturating_add(0x18), FieldKind::F32, 0),
+                "ped_ref" => named(2, player.saturating_add(0x190), FieldKind::U8, 0),
+                "current_weapon_slot" => named(2, player.saturating_add(0x191), FieldKind::U8, 0),
                 "health" => named(2, player.saturating_add(0x1C), FieldKind::F32, 0),
                 "armor" => named(2, player.saturating_add(0x20), FieldKind::F32, 0),
                 "wanted_level" => named(2, player.saturating_add(0x1A4), FieldKind::U8, 0),
@@ -311,6 +385,8 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
             {
                 "money" => (4, FieldKind::I32),
                 "money_on_screen" => (0x10, FieldKind::U32),
+                "hidden_packages_left" => (0x18, FieldKind::U32),
+                "hidden_packages_total" => (0x1C, FieldKind::U32),
                 "wasted_or_busted" => (0x0A, FieldKind::Bool),
                 "infinite_run" => (0x20, FieldKind::Bool),
                 "fast_reload" => (0x21, FieldKind::Bool),
@@ -377,9 +453,24 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
             {
                 "enabled" => (4, FieldKind::Bool),
                 "stage" => (8, FieldKind::U32),
+                "last_stage_time" => (0x0C, FieldKind::U32),
+                "warzone_pop_index" => (0x10, FieldKind::U32),
+                "warzone_info_index" => (0x14, FieldKind::U32),
+                "x" => (0x18, FieldKind::F32),
+                "y" => (0x1C, FieldKind::F32),
+                "z" => (0x20, FieldKind::F32),
                 "attack_gang" => (0x24, FieldKind::U32),
                 "second_gang" => (0x28, FieldKind::U32),
                 "strength" => (0x2C, FieldKind::U32),
+                "unknown_time" => (0x30, FieldKind::U32),
+                "hood_attack_stage" => (0x34, FieldKind::U32),
+                "next_attack_timer" => (0x38, FieldKind::F32),
+                "warzone_center_x" => (0x3C, FieldKind::F32),
+                "warzone_center_y" => (0x40, FieldKind::F32),
+                "warzone_center_z" => (0x44, FieldKind::F32),
+                "hood_attack_timeout" => (0x48, FieldKind::U32),
+                "hood_attack_marker" => (0x4C, FieldKind::U32),
+                "unknown_byte" => (0x50, FieldKind::U8),
                 "previous_territories" => (0x54, FieldKind::F32),
                 "current_territories" => (0x58, FieldKind::F32),
                 _ => return Err(unknown(address)),
@@ -449,7 +540,22 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
                 text_len,
             });
         }
-        _ => return Err(unknown(address)),
+        _ =>
+        {
+            if let Some(found) = garages::resolve(save, address, &parts)?
+            {
+                return Ok(found);
+            }
+            if let Some(found) = world::resolve(save, address, &parts)?
+            {
+                return Ok(found);
+            }
+            if let Some(found) = families::resolve(save, address, &parts)?
+            {
+                return Ok(found);
+            }
+            return Err(unknown(address));
+        }
     }
 }
 
@@ -475,21 +581,59 @@ pub(crate) fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
 {
     let mut out = Vec::new();
     for name in [
-        "version", "name", "hour", "minute", "month", "day", "weather", "game_speed",
-        "max_wanted_level", "riot_mode", "has_cheated", "money_drop", "in_game_minute_ms",
-        "weather_timer", "global_timer", "frames",
+        "version", "name", "hour", "minute", "month", "day", "weather", "previous_weather",
+        "forced_weather", "weather_interpolation", "weather_type", "rain", "vehicle_camera",
+        "onfoot_camera", "interior", "extra_color", "extra_color_toggle",
+        "extra_color_interpolation", "extra_color_weather", "water_configuration",
+        "is_french", "is_german", "censor_flag", "system_year", "system_month",
+        "system_day_of_week", "system_day", "system_hour", "system_minute", "system_second",
+        "system_millisecond", "target_marker_handle", "vehicle_steal_help_shown",
+        "taxis_have_nitro", "prostitutes_pay", "game_speed", "max_wanted_level", "riot_mode",
+        "has_cheated", "money_drop", "in_game_minute_ms", "weather_timer", "global_timer",
+        "frames",
     ]
     {
         push_field(save, &mut out, &format!("header.{name}"));
     }
-    for name in ["scm_size", "mission_count", "thread_count"]
+    for name in [
+        "scm_size", "max_mission_size", "mission_count", "highest_mission_local",
+        "thread_count", "on_mission_flag_offset", "last_mission_passed_time",
+    ]
     {
         push_field(save, &mut out, &format!("script.{name}"));
+    }
+    let globals_bytes = read_u32(save.payload(1), 0).unwrap_or_default();
+    let section = usize::try_from(globals_bytes)
+        .unwrap_or_default()
+        .saturating_add(4);
+    let thread_count = usize::try_from(
+        read_u32(save.payload(1), section.saturating_add(0x902)).unwrap_or_default(),
+    )
+    .unwrap_or_default()
+    .min(
+        save.payload(1)
+            .len()
+            .saturating_sub(section)
+            .saturating_sub(0x906)
+            / 0x106,
+    );
+    for which in 0..thread_count
+    {
+        for name in [
+            "handle", "name", "base", "ip", "active", "if_result", "mission_cleanup",
+            "is_external", "overrides_text_box", "attach_type", "wakeup_time", "is_mission",
+        ]
+        {
+            push_field(save, &mut out, &format!("script.thread.{which}.{name}"));
+        }
     }
     let players = read_u32(save.payload(2), 0).unwrap_or_default();
     for which in 0..players
     {
-        for name in ["handle", "model", "health", "armor", "wanted_level", "chaos"]
+        for name in [
+            "handle", "model", "ped_type", "x", "y", "z", "health", "armor", "ped_ref",
+            "current_weapon_slot", "wanted_level", "chaos",
+        ]
         {
             push_field(save, &mut out, &format!("player.{which}.{name}"));
         }
@@ -500,8 +644,9 @@ pub(crate) fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
         }
     }
     for name in [
-        "money", "money_on_screen", "wasted_or_busted", "infinite_run", "fast_reload",
-        "fireproof", "max_health", "max_armor", "free_busted", "free_wasted", "driveby",
+        "money", "money_on_screen", "hidden_packages_left", "hidden_packages_total",
+        "wasted_or_busted", "infinite_run", "fast_reload", "fireproof", "max_health",
+        "max_armor", "free_busted", "free_wasted", "driveby",
     ]
     {
         push_field(save, &mut out, &format!("player_info.{name}"));
@@ -533,7 +678,10 @@ pub(crate) fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
         push_field(save, &mut out, &format!("script.global.{which}"));
     }
     for name in [
-        "enabled", "stage", "attack_gang", "second_gang", "strength",
+        "enabled", "stage", "last_stage_time", "warzone_pop_index", "warzone_info_index",
+        "x", "y", "z", "attack_gang", "second_gang", "strength", "unknown_time",
+        "hood_attack_stage", "next_attack_timer", "warzone_center_x", "warzone_center_y",
+        "warzone_center_z", "hood_attack_timeout", "hood_attack_marker", "unknown_byte",
         "previous_territories", "current_territories",
     ]
     {
@@ -547,6 +695,14 @@ pub(crate) fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
         {
             push_field(save, &mut out, &format!("stunt_jump.{which}.{name}"));
         }
+    }
+    let mut extra = Vec::new();
+    garages::enumerate(save, &mut extra);
+    world::enumerate(save, &mut extra);
+    families::enumerate(save, &mut extra);
+    for address in &extra
+    {
+        push_field(save, &mut out, address);
     }
     return out;
 }

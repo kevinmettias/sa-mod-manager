@@ -316,9 +316,15 @@ no longer matches is reported rather than trusted.
 The manager reads the full PC save layout (all 28 blocks), exposes named typed
 addresses (`header.*`, `script.global.N`, `player.P.*`, `player_info.*`,
 `stats.*`, `tags.count`/`tags.N`, `gang_wars.*`,
-`stunt_jump.count`/`stunt_jump.N.*`) plus raw block views
-(`block.N.<u8|u16|u32|i32|f32|bool|text.offset[.len]>.offset`), and edits any
-of them while preserving untouched bytes and regenerating the checksum.
+`stunt_jump.count`/`stunt_jump.N.*`) plus named families for the other blocks:
+`garage.*` / `garage.G.*` / `garage.G.car.C.*` (and linear `stored_car.K.*`),
+`pickup.*`, `blip.*`, `zone.info.*` / `zone.pop.*` / `zone.map.*` / `zone.fog.*`,
+`gang.*`, `car_generator.*`, `numberplate.*`, `restart.*`, `path.*`,
+`set_piece.*`, `ped_relationship.*`, `ipl.*`, `shopping.*`, `enex.*`, `radio.*`,
+`game_logic.*`, `marker.*`, and script threads (`script.thread.N.*`). Every
+block also has raw views (`block.N.<u8|u16|u32|i32|f32|bool|text.offset[.len]>.offset`),
+and the editor edits any of them while preserving untouched bytes and
+regenerating the checksum.
 Writing `tags.count` or `stunt_jump.count` resizes that variable-length block and
 rebuilds the whole file (later blocks move; the echo padding and checksum are
 regenerated); other edits in the same batch resolve against the resized save, so
