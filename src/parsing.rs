@@ -23,7 +23,7 @@ pub(crate) use archive::{
     strip_os_metadata,
 };
 pub(crate) use classify::{classify_component, classify_context, classify_risk};
-pub(crate) use config::{read_mod_config_json, read_profile_json};
+pub(crate) use config::{read_mod_config_json, read_mod_config_value, read_profile_json};
 pub(crate) use detect::{
     detect_install_candidate, detect_option_group, is_conditional_folder_name,
 };

@@ -134,10 +134,7 @@ fn write_mod_json_fields(
         .join("mods")
         .join(safe_name(mod_id))
         .join("mod.json");
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read mod config {}", path.display()))?;
-    let mut value: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    let mut value = crate::parsing::read_mod_config_value(&path)?;
     let Some(object) = value.as_object_mut() else {
         return Err(AppError::Usage(format!(
             "mod json {} is not an object",

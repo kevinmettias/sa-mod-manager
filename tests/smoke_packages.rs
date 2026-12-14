@@ -1594,3 +1594,36 @@ fn an_install_preview_shows_the_content_of_an_inner_archive()
     assert!(leftovers.is_empty(), "a preview leaves no unpacked scratch: {leftovers:?}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_mistyped_mod_id_is_named_not_reported_as_a_missing_file()
+{
+    // Commands that read a mod's config by the id typed answered a typo
+    // with the operating system's error ("i/o error: open
+    // ...\mods\nosuch\mod.json: The system cannot find the path specified.
+    // (os error 3)"), where `mod info` and `mod remove` say which mod is not
+    // imported.
+    let root = temp_root("mistyped_mod_id");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &game]);
+    let output = root.join("out.wrap").display().to_string();
+    let commands: [&[&str]; 6] = [
+        &["mod", "version", "nosuch"],
+        &["update", "source", "nosuch", "--kind", "manual", "--latest", "1"],
+        &["wrap", "export", "nosuch", "--output", &output],
+        &["bootstrap-install", "nosuch"],
+        &["review", "nosuch", "approved"],
+        &["mod", "compat", "nosuch"],
+    ];
+    for command in commands
+    {
+        let mut arguments = command.to_vec();
+        arguments.extend(["--game", game.as_str()]);
+        let refused = run_expect_failure(&root, &arguments);
+        let message = String::from_utf8_lossy(&refused.stderr);
+        assert!(message.contains("no imported mod `nosuch`"), "{command:?}: {message}");
+        assert!(!message.contains("os error"), "{command:?}: {message}");
+    }
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

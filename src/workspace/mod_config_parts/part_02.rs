@@ -12,10 +12,7 @@ pub(crate) fn set_mod_config_review(
         .join("mods")
         .join(safe_name(mod_id))
         .join("mod.json");
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read mod config {}", path.display()))?;
-    let mut value: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    let mut value = crate::parsing::read_mod_config_value(&path)?;
     if review == "approved"
     {
         refuse_approval_that_installs_nothing(&value, mod_id)?;

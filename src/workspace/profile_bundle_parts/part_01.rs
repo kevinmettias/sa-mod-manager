@@ -102,10 +102,7 @@ pub(crate) fn export_profile_bundle(
     for entry in read_profile_json(&profile_path)?.mods
     {
         let path = absolute_config_path(game_root, &entry.config);
-        let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-            .with_context(|| format!("read mod config {}", path.display()))?;
-        let config: serde_json::Value = serde_json::from_str(&text)
-            .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+        let config = crate::parsing::read_mod_config_value(&path)?;
         let id = config
             .get("id")
             .and_then(serde_json::Value::as_str)

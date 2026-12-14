@@ -1,7 +1,7 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::{
-    AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, Path, PathBuf, StateWriteKind,
-    before_game_state_write, read_capped, safe_name, state_directory, write_text_atomic,
+    AppError, Path, PathBuf, StateWriteKind, before_game_state_write, safe_name, state_directory,
+    write_text_atomic,
 };
 
 /// Recover a path whose non-ASCII characters were double-encoded: the UTF-8
@@ -45,10 +45,7 @@ pub(crate) fn repair_mod_config_package(
         .join("mods")
         .join(safe_name(mod_id))
         .join("mod.json");
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read mod config {}", path.display()))?;
-    let mut value: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    let mut value = crate::parsing::read_mod_config_value(&path)?;
     let Some(object) = value.as_object_mut() else {
         return Err(AppError::Usage(format!(
             "mod json {} is not an object",

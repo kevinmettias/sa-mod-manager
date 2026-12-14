@@ -264,10 +264,7 @@ fn mod_source_root(game_root: &Path, mod_id: &str) -> Result<PathBuf, AppError>
         .join("mods")
         .join(safe_name(mod_id))
         .join("mod.json");
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read mod config {}", path.display()))?;
-    let value: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    let value = crate::parsing::read_mod_config_value(&path)?;
     let Some(source) = value.get("source_root").and_then(serde_json::Value::as_str) else {
         return Err(AppError::Usage(format!(
             "mod `{mod_id}` has no source_root; import it first"

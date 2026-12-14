@@ -201,6 +201,10 @@ fn root_override_from_file(raw: RootOverrideFile) -> ProfileRootOverride
 
 pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppError>
 {
+    if !path.exists()
+    {
+        return Err(missing_mod_config_error(path));
+    }
     let text = read_capped(path, MAX_CONTROL_FILE_BYTES)?;
     let raw: ModConfigJsonFile = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
@@ -369,6 +373,21 @@ fn stored_mod_config_state(path: &Path) -> Option<&Path>
     return (in_mods && in_state).then_some(state);
 }
 
+/// A mod config as JSON, for an edit that must keep every key it holds (hand
+/// edits, planner data). A missing config names the mod, as
+/// [`read_mod_config_json`] does.
+pub(crate) fn read_mod_config_value(path: &Path) -> Result<serde_json::Value, AppError>
+{
+    if !path.exists()
+    {
+        return Err(missing_mod_config_error(path));
+    }
+    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read mod config {}", path.display()))?;
+    return serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())));
+}
+
 fn mod_install_root_from_json(object: ModInstallRootJsonFile) -> ModInstallRootJson
 {
     let source = object.source.unwrap_or_else(|| ".".to_string());
@@ -382,6 +401,24 @@ fn mod_install_root_from_json(object: ModInstallRootJsonFile) -> ModInstallRootJ
         kind,
         enabled,
         optional,
+    };
+}
+
+/// The error for a mod config that is not there. In the state folder it is
+/// `mods/<id>/mod.json` for an id someone typed, so the error names the mod,
+/// not the operating system's "cannot find the path".
+fn missing_mod_config_error(path: &Path) -> AppError
+{
+    let is_state_config = path.file_name().is_some_and(|name| name.eq_ignore_ascii_case("mod.json"));
+    let id = path.parent().and_then(Path::file_name).filter(|_folder| is_state_config);
+    return match id
+    {
+        Some(id) => AppError::Usage(format!(
+            "no imported mod `{}` (`mod list` shows the imported ids): {} does not exist",
+            id.to_string_lossy(),
+            path.display()
+        )),
+        None => AppError::Usage(format!("mod config {} does not exist", path.display())),
     };
 }
 
