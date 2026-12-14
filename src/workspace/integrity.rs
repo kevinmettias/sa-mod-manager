@@ -160,7 +160,7 @@ fn missing_library_source(game_root: &Path, config: &ModConfigJson, source_root:
 
 /// Whether `path` lies inside `folder`, compared as Windows compares paths:
 /// without regard to case or to which separator is spelled.
-fn is_inside_folder(path: &Path, folder: &Path) -> bool
+pub(super) fn is_inside_folder(path: &Path, folder: &Path) -> bool
 {
     let path = path.to_string_lossy().replace('\\', "/").to_lowercase();
     let folder = folder.to_string_lossy().replace('\\', "/").to_lowercase();

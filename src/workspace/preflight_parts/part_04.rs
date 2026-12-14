@@ -306,6 +306,54 @@ fn push_applied_run_warning(outcome: &mut PreflightOutcome, game_root: &Path)
     ));
 }
 
+/// Name disabled mods whose files lie in the game folder where they were
+/// adopted. A run copies nothing for them either way, so the game goes on
+/// loading them however the profile sets them. A `ModLoader` folder is the
+/// exception: a run's `IgnoreMods` tells `ModLoader` to skip a disabled one.
+fn push_disabled_in_place_warning(outcome: &mut PreflightOutcome, game_root: &Path, profile_name: &str)
+{
+    let path = state_directory(game_root).join("profiles").join(format!("{profile_name}.json"));
+    let Ok(profile) = read_profile_json(&path) else {
+        return;
+    };
+    let loaded: Vec<&str> = profile
+        .mods
+        .iter()
+        .filter(|entry| !entry.enabled && is_loaded_where_it_lies(game_root, &entry.config))
+        .map(|entry| entry.id.as_str())
+        .collect();
+    if loaded.is_empty()
+    {
+        return;
+    }
+    let sample: Vec<&str> = loaded.iter().take(EVIDENCE_LIMIT).copied().collect();
+    outcome.warnings.push(format!(
+        "{} disabled mod(s) lie in the game folder where they were adopted ({}); a run cannot leave them out, so the game still loads them: move their files out of the game folder to stop that",
+        loaded.len(),
+        sample.join(", ")
+    ));
+}
+
+/// Whether a mod's files are the game folder's own outside `ModLoader`: its
+/// source lies in the game folder (not the manager's state) and a root
+/// places it somewhere other than `modloader/`.
+fn is_loaded_where_it_lies(game_root: &Path, config_path: &Path) -> bool
+{
+    let Ok(config) = read_mod_config_json(config_path) else {
+        return false;
+    };
+    let Some(source) = config.source_root.as_deref() else {
+        return false;
+    };
+    let in_game = super::integrity::is_inside_folder(source, game_root)
+        && !crate::reporting::is_in_state_directory(source, game_root);
+    let outside_modloader = config.install_roots.iter().any(|root| {
+        let target = normalize_path(&root.target).to_ascii_lowercase();
+        return root.enabled && target != "modloader" && !target.starts_with("modloader/");
+    });
+    return in_game && outside_modloader;
+}
+
 fn is_payload_inside_unselected_option(config: &ModConfigJson, payload: &ManualPayload) -> bool
 {
     let path = normalize_path(&payload.path).to_ascii_lowercase();
@@ -351,6 +399,7 @@ mod tests
     include!("sections/part_25.rs");
     include!("sections/part_26.rs");
     include!("sections/part_27.rs");
+    include!("sections/part_28.rs");
 }
 
 #[cfg(test)]

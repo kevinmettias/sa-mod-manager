@@ -37,6 +37,7 @@ fn push_sa_catalog_hazards(
     push_missing_runtime_warnings(outcome, game_root, profile_name)?;
     push_duplicate_plugin_warnings(outcome, game_root, profile_name);
     push_applied_run_warning(outcome, game_root);
+    push_disabled_in_place_warning(outcome, game_root, profile_name);
     return Ok(());
 }
 
