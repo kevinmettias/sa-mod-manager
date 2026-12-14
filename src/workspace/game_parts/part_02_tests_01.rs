@@ -26,6 +26,27 @@ mod tests
     }
 
     #[test]
+    fn a_left_over_cleo_plugins_folder_does_not_make_cleo_4_look_like_cleo_5()
+    {
+        // Every `.cleo` used to go into CLEO/cleo_plugins, CLEO 5's folder,
+        // CLEO 4's own plugins included. On a CLEO 4 game that folder alone
+        // then read as CLEO 5, so later plugins kept going where CLEO 4 never
+        // loads them. CLEO 5 ships its bundled `SA.*.cleo` plugins there.
+        let game = temporary_directory("runtime-left-over-plugins");
+        fs::write(game.join("CLEO.asi"), b"cleo4").expect("the test fixture is created before this assertion reads it");
+        let plugins = game.join("CLEO").join("cleo_plugins");
+        fs::create_dir_all(&plugins).expect("the test fixture is created before this assertion reads it");
+        fs::write(plugins.join("IniFiles.cleo"), b"plugin").expect("the test fixture is created before this assertion reads it");
+
+        assert_ne!(detect_cleo_runtime(&game), CleoRuntime::Cleo5);
+        assert!(is_legacy_cleo_runtime(&game), "plugins go where CLEO 4 loads them");
+
+        fs::write(plugins.join("SA.Math.cleo"), b"plugin").expect("the test fixture is created before this assertion reads it");
+        assert_eq!(detect_cleo_runtime(&game), CleoRuntime::Cleo5);
+        fs::remove_dir_all(&game).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn cleo_script_version_maps_extension_to_runtime()
     {
         assert_eq!(cleo_script_version(Path::new("a/speedo.cs")), "CLEO5");

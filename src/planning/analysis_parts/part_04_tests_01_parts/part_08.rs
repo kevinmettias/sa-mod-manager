@@ -178,3 +178,72 @@
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_cleo_distribution_keeps_its_own_plugin_layout()
+    {
+        // CLEO 4 itself ships its plugins as `cleo/IniFiles.cleo`, but every
+        // `.cleo` was sent to CLEO/cleo_plugins, CLEO 5's folder: installed on
+        // a game without CLEO, CLEO 4 then never loaded its own plugins. And on
+        // a CLEO 4 game the rule for that game moved CLEO 5's own plugins out
+        // of cleo_plugins, though the package replaces that CLEO with CLEO 5.
+        let cases = [
+            (
+                "cleo4_on_none",
+                Vec::new(),
+                vec![("CLEO.asi", "cleo4"), ("cleo/IniFiles.cleo", "p"), ("cleo/IntOperations.cleo", "p")],
+                ("cleo/IniFiles.cleo", vec!["CLEO", "IniFiles.cleo"]),
+            ),
+            (
+                "cleo5_on_cleo4",
+                vec!["CLEO.asi", "CLEO/cleo_text/x.fxt"],
+                vec![("cleo.asi", "cleo5"), ("cleo/cleo_plugins/SA.IniFiles.cleo", "p"), ("cleo/.cleo_config.ini", "c")],
+                ("cleo/cleo_plugins/SA.IniFiles.cleo", vec!["CLEO", "cleo_plugins", "SA.IniFiles.cleo"]),
+            ),
+        ];
+        for (name, installed, package_files, (plugin, expected)) in cases
+        {
+            let root = test_root(&format!("cleo_distribution_{name}"));
+            fs::write(root.join("gta_sa.exe"), b"exe")
+                .expect("the test fixture is created before this assertion reads it");
+            for file in installed
+            {
+                let path = root.join(file);
+                fs::create_dir_all(path.parent().expect("a fixture file has a folder"))
+                    .expect("the test fixture is created before this assertion reads it");
+                fs::write(&path, b"installed").expect("the test fixture is created before this assertion reads it");
+            }
+            let package = root.join("cleo.zip");
+            write_zip_package(&package, &package_files);
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let landed: Vec<PathBuf> = plan
+                .operations
+                .iter()
+                .filter_map(|operation| {
+                    let source = operation.source_root.trim_end_matches('/');
+                    let relative = if plugin == source
+                    {
+                        plugin.rsplit('/').next()
+                    }
+                    else
+                    {
+                        plugin.strip_prefix(&format!("{source}/"))
+                    };
+                    return relative.map(|relative| operation.target_root.join(relative));
+                })
+                .collect();
+            let expected_path = expected.iter().fold(root.clone(), |path, part| path.join(part));
+
+            assert_eq!(landed, vec![expected_path], "{name}");
+            fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        }
+    }

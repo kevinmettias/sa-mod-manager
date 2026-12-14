@@ -356,9 +356,11 @@ pub(crate) fn detect_cleo_runtime(game_root: &Path) -> CleoRuntime
     {
         return CleoRuntime::Absent;
     }
-    // CLEO5-only markers: the config file, the renamed plugin folder, the opcode_bytes DB.
+    // CLEO5-only markers: the config file, a bundled `SA.*.cleo` plugin in its
+    // plugin folder, the opcode_bytes DB. The folder alone is no marker: the
+    // manager once put CLEO 4's own plugins there too.
     let has_cleo5_config = cleo_dir.join(".cleo_config.ini").exists();
-    let has_cleo5_plugin_folder = cleo_dir.join("cleo_plugins").is_dir();
+    let has_cleo5_plugin_folder = has_bundled_cleo5_plugin(&cleo_dir.join("cleo_plugins"));
     let has_cleo5_opcode_db = cleo_dir.join(".config").join("sa.json").exists();
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if has_cleo5_config || has_cleo5_plugin_folder || has_cleo5_opcode_db
@@ -372,6 +374,18 @@ pub(crate) fn detect_cleo_runtime(game_root: &Path) -> CleoRuntime
         return CleoRuntime::Cleo4;
     }
     return CleoRuntime::Present;
+}
+
+/// Whether a plugin folder holds one of the plugins CLEO 5 ships (`SA.*.cleo`).
+fn has_bundled_cleo5_plugin(folder: &Path) -> bool
+{
+    let Ok(entries) = fs::read_dir(folder) else {
+        return false;
+    };
+    return entries.flatten().any(|entry| {
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        return name.starts_with("sa.") && Path::new(&name).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("cleo"));
+    });
 }
 
 /// Whether the game's CLEO loads `.cleo` plugins from `CLEO/` only: CLEO 4, or
