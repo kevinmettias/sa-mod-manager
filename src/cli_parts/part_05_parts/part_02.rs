@@ -103,6 +103,14 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
         println!("  profiles: {}", plan.profiles.join(", "));
     }
     println!("  bytes  : {}", human_bytes(plan.bytes));
+    if let Some(files) = &plan.bootstrap_files
+    {
+        println!(
+            "  bootstrap: {} file(s) installed in the game folder; `bootstrap-uninstall {}` must remove them first",
+            files.len(),
+            plan.id
+        );
+    }
     if !plan.unreadable_profiles.is_empty()
     {
         println!(

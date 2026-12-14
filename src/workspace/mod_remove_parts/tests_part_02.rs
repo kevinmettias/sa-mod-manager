@@ -62,3 +62,41 @@
         assert_eq!(removal.unreadable_profiles, vec!["broken".to_string()]);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_mod_with_a_bootstrap_install_is_kept_until_the_install_is_undone()
+    {
+        // `mod remove` removed a mod whose `bootstrap-install` had put
+        // dinput8.dll in the game folder, and said nothing of it: the loader
+        // stayed installed for a mod the manager no longer listed, and its
+        // record kept any later mod of that id from installing its own.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modremove-bootstrap-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("loader")).fixture("create fixture");
+        fs::write(
+            state.join("mods").join("loader").join("mod.json"),
+            r#"{"version":1,"id":"loader","package":"x","install_roots":[]}"#,
+        )
+        .fixture("write fixture");
+        fs::create_dir_all(state.join("bootstrap-installs")).fixture("create fixture");
+        let destination = root.join("dinput8.dll").display().to_string();
+        let record = serde_json::json!({
+            "version": 1,
+            "mod_id": "loader",
+            "installed_unix": 1,
+            "files": [{"destination": destination, "action": "copied"}],
+        });
+        fs::write(state.join("bootstrap-installs").join("loader.json"), record.to_string()).fixture("write fixture");
+
+        let refused = remove_mod(&root, "loader", LibraryRetention::Discard);
+
+        let message = refused.err().map_or_else(String::new, |err| err.to_string());
+        assert!(message.contains("bootstrap-uninstall loader"), "{message}");
+        assert!(message.contains("dinput8.dll"), "{message}");
+        assert!(state.join("mods").join("loader").is_dir(), "nothing is removed");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }

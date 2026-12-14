@@ -21,6 +21,9 @@ pub(crate) struct ModRemoval
     pub(crate) unreadable_profiles: Vec<String>,
     pub(crate) bytes: u64,
     pub(crate) trash_batches: Vec<PathBuf>,
+    /// The game-folder files a `bootstrap-install` of the mod put in place,
+    /// when one is recorded: removal waits for `bootstrap-uninstall`.
+    pub(crate) bootstrap_files: Option<Vec<String>>,
 }
 
 pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemoval, AppError>
@@ -39,6 +42,7 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
         unreadable_profiles: Vec::new(),
         bytes: 0,
         trash_batches: Vec::new(),
+        bootstrap_files: recorded_bootstrap_files(game_root, &id),
     };
     if let Some(path) = &removal.config_dir
     {
@@ -99,6 +103,25 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
     return Ok(removal);
 }
 
+/// The destinations a recorded `bootstrap-install` of the mod wrote, or
+/// `None` when it has none. A record that does not read still counts: its
+/// files can be in the game folder all the same.
+fn recorded_bootstrap_files(game_root: &Path, id: &str) -> Option<Vec<String>>
+{
+    let record = state_directory(game_root)
+        .join("bootstrap-installs")
+        .join(format!("{id}.json"));
+    if !record.is_file()
+    {
+        return None;
+    }
+    let files = super::collect_bootstrap_installs(game_root)
+        .into_iter()
+        .find(|install| install.mod_id == id)
+        .map_or_else(Vec::new, |install| install.files.into_iter().map(|file| file.destination).collect());
+    return Some(files);
+}
+
 /// Whether removal leaves the mod's extracted library source in place.
 #[derive(Clone, Copy)]
 pub(crate) enum LibraryRetention
@@ -138,6 +161,12 @@ pub(crate) fn remove_mod(
 {
     let keep_library = keep_library.is_keeping();
     let mut removal = plan_mod_removal(game_root, mod_id)?;
+    // The runtime files a bootstrap install put in the game folder outlive
+    // the mod's record otherwise: still loaded, and no longer listed.
+    if let Some(files) = &removal.bootstrap_files
+    {
+        return Err(bootstrap_still_installed(&removal.id, files));
+    }
     let state = state_directory(game_root);
     let profiles_dir = state.join("profiles");
     let profile_paths: Vec<PathBuf> = removal
@@ -210,6 +239,26 @@ pub(crate) fn remove_mod(
         removal.library_dir = None;
     }
     return Ok(removal);
+}
+
+/// The refusal for a mod whose bootstrap install is still in the game folder.
+fn bootstrap_still_installed(id: &str, files: &[String]) -> AppError
+{
+    let names: Vec<&str> = files
+        .iter()
+        .map(|file| Path::new(file).file_name().and_then(OsStr::to_str).unwrap_or(file.as_str()))
+        .collect();
+    let listed = if names.is_empty()
+    {
+        "its files".to_string()
+    }
+    else
+    {
+        names.join(", ")
+    };
+    return AppError::Usage(format!(
+        "mod `{id}` still has a bootstrap install in the game folder ({listed}); run `bootstrap-uninstall {id}` first, so those files leave with the mod"
+    ));
 }
 
 /// Drop the mod's presentation record and the owner's notes, which are keyed
