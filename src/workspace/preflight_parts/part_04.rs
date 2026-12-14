@@ -288,6 +288,24 @@ fn plugin_load_location(target: &str) -> Option<PluginLocation<'_>>
 /// Whether a manual payload lives inside an option folder the package has not
 /// selected. Such a step applies only if that option is chosen, so it does not
 /// make an otherwise empty package deployable today.
+/// Name the runs still applied to the game folder. Their mods stay there
+/// while another run is prepared over them, so this profile would play with
+/// them too. Runs stack (cleanup takes them out newest first), so this warns
+/// rather than refuses.
+fn push_applied_run_warning(outcome: &mut PreflightOutcome, game_root: &Path)
+{
+    let applied = super::gc::applied_runs(game_root);
+    if applied.is_empty()
+    {
+        return;
+    }
+    let (runs, their, them) = if applied.len() == 1 { ("a run is", "its", "it") } else { ("runs are", "their", "them") };
+    outcome.warnings.push(format!(
+        "{runs} still applied to the game folder ({}); {their} mods stay there and this profile would play with them: clean {them} up first with `cleanup-run`, newest first",
+        applied.join(", ")
+    ));
+}
+
 fn is_payload_inside_unselected_option(config: &ModConfigJson, payload: &ManualPayload) -> bool
 {
     let path = normalize_path(&payload.path).to_ascii_lowercase();
@@ -332,6 +350,7 @@ mod tests
     include!("sections/part_24.rs");
     include!("sections/part_25.rs");
     include!("sections/part_26.rs");
+    include!("sections/part_27.rs");
 }
 
 #[cfg(test)]
