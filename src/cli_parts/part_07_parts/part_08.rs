@@ -148,14 +148,19 @@ fn environment_verify_command(
 
 fn environment_refresh_command(context: EnvironmentCommandContext<'_>) -> Result<(), AppError>
 {
-    let entry = refresh_environment_modloader(context.game_root, context.profile)?;
+    let refreshed = refresh_environment_modloader(context.game_root, context.profile)?;
     if context.json
     {
-        print_json_report(&entry)?;
+        print_json_report(&refreshed)?;
         return Ok(());
     }
     println!("environment {}: refreshed ModLoader profile", context.profile);
-    println!("{} ({})", entry.path, human_bytes(entry.bytes));
+    println!("{} ({})", refreshed.entry.path, human_bytes(refreshed.entry.bytes));
+    match &refreshed.rebuild_reason
+    {
+        Some(reason) => println!("rebuild needed: {reason}"),
+        None => println!("the environment matches the profile"),
+    }
     return Ok(());
 }
 

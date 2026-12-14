@@ -324,17 +324,14 @@ fn build_environment_with_options_and_progress_locked(
         }
     }
     // A run patches after every mod copy and before ModLoader's priorities.
-    apply_environment_patches(
-        &EnvironmentBuild {
-            root: &staging,
-            game_root,
-            profile_name,
-        },
-        &mut manifest,
-        &mut overlay_paths,
-    )?;
-    if let Some(entry) =
-        activate_environment_modloader(&staging, game_root, profile_name)?
+    let environment = EnvironmentBuild {
+        root: &staging,
+        game_root,
+        profile_name,
+    };
+    apply_environment_patches(&environment, &mut manifest, &mut overlay_paths)?;
+    // A build copies only the profile's own folders: none to switch off.
+    if let Some(entry) = activate_environment_modloader(&environment, &[])?
     {
         overlay_paths.insert(entry_key(&entry.path));
         manifest.overlay.push(entry);

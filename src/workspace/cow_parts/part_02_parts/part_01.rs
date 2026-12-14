@@ -202,17 +202,31 @@ fn apply_environment_patches(
     return Ok(());
 }
 
+/// The re-rendered `modloader.ini`, and why the environment still needs a
+/// rebuild when a refresh cannot make it current.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct EnvironmentRefresh
+{
+    #[serde(flatten)]
+    pub(crate) entry: CowEntry,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) rebuild_reason: Option<String>,
+}
+
 /// Re-render the environment's ModLoader profile and record the new
 /// `modloader.ini` identity in the manifest.
 ///
 /// A profile's disabled/priority set can change without any game content
 /// changing, and rebuilding a multi-gigabyte environment to rewrite one ini is
 /// wasteful. The environment must already exist; only the manager-owned runtime
-/// file and its manifest entry are replaced.
+/// file and its manifest entry are replaced. A disabled `ModLoader` mod's folder
+/// stays in the environment and is switched off with `IgnoreMods`. When the
+/// environment then holds what a build would make of the profile, the profile
+/// is recorded as current; otherwise it stays stale, with the reason.
 pub(crate) fn refresh_environment_modloader(
     game_root: &Path,
     profile_name: &str,
-) -> Result<CowEntry, AppError>
+) -> Result<EnvironmentRefresh, AppError>
 {
     let _lock = acquire_run_lock(game_root)?;
     let root = environment_root(game_root, profile_name);
@@ -222,22 +236,44 @@ pub(crate) fn refresh_environment_modloader(
             "environment for `{profile_name}` is not built"
         )));
     }
-    let entry = activate_environment_modloader(&root, game_root, profile_name)?.ok_or_else(
+    let manifest = read_manifest(game_root, profile_name)?.ok_or_else(|| {
+        AppError::Usage(format!("environment manifest is missing for `{profile_name}`"))
+    })?;
+    let currency = refresh_currency(game_root, profile_name, &manifest)?;
+    let environment = EnvironmentBuild {
+        root: &root,
+        game_root,
+        profile_name,
+    };
+    let entry = activate_environment_modloader(&environment, &currency.ignore_folders)?.ok_or_else(
         || AppError::Tool("could not render the ModLoader profile".to_string()),
     )?;
     record_overlay_entry(game_root, profile_name, &entry)?;
-    return Ok(entry);
+    if currency.rebuild_reason.is_none()
+    {
+        record_current_profile(game_root, profile_name)?;
+    }
+    return Ok(EnvironmentRefresh {
+        entry,
+        rebuild_reason: currency.rebuild_reason,
+    });
 }
 
 /// Render the profile as a native ModLoader profile inside the environment and
 /// activate it, so per-folder priorities and load order apply exactly as in a
 /// base-install run. Falls back to `Default` if the profile is unreadable.
+/// `ignore_folders` are mod folders the environment holds that the profile no
+/// longer places: ignored whatever priority the profile pins for them.
 fn activate_environment_modloader(
-    root: &Path,
-    game_root: &Path,
-    profile_name: &str,
+    environment: &EnvironmentBuild<'_>,
+    ignore_folders: &[String],
 ) -> Result<Option<CowEntry>, AppError>
 {
+    let EnvironmentBuild {
+        root,
+        game_root,
+        profile_name,
+    } = *environment;
     let ini = root.join("modloader").join("modloader.ini");
     // A clean base has no ModLoader directory at all. The profile overlay can
     // bring the loader and its folders, so render the profile into a fresh ini
@@ -256,6 +292,15 @@ fn activate_environment_modloader(
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{}.json", safe_name(profile_name)));
+    let mut folder_overrides = super::modloader_priority::read_modloader_overrides(
+        &state_directory(game_root),
+        profile_name,
+    );
+    // An override of zero or less is ModLoader's IgnoreMods.
+    for folder in ignore_folders
+    {
+        folder_overrides.insert(folder.clone(), 0);
+    }
     let rendered = match read_profile_json(&profile_path)
     {
         Ok(profile) => {
@@ -271,10 +316,6 @@ fn activate_environment_modloader(
                         .collect()
                 })
                 .unwrap_or_default();
-            let folder_overrides = super::modloader_priority::read_modloader_overrides(
-                &state_directory(game_root),
-                profile_name,
-            );
             render_profile_modloader_ini(
         &text,
         profile_name,

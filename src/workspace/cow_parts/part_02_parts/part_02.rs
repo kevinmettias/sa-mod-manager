@@ -132,6 +132,27 @@ fn record_overlay_entry(
     return Ok(());
 }
 
+/// Record the profile as the one the environment now expresses, after a
+/// refresh found nothing a rebuild would change.
+fn record_current_profile(game_root: &Path, profile_name: &str) -> Result<(), AppError>
+{
+    let mut manifest = read_manifest(game_root, profile_name)?.ok_or_else(|| {
+        AppError::Usage(format!(
+            "environment manifest is missing for `{profile_name}`"
+        ))
+    })?;
+    manifest.profile_hash = profile_manifest_hash(game_root, profile_name).ok();
+    manifest.inputs_revision = super::profile_inputs_revision(game_root, profile_name).ok();
+    manifest.recipe_sha256 = recipe_digest(
+        manifest.profile_hash.as_deref(),
+        manifest.game_version.as_deref(),
+        &manifest.base,
+        &manifest.overlay,
+    );
+    write_manifest_file(game_root, profile_name, &manifest)?;
+    return Ok(());
+}
+
 /// Facts about one placed base file.
 struct BaseEntryFacts<'a>
 {

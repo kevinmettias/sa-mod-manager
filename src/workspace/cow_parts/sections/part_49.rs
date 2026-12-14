@@ -16,7 +16,12 @@
         bytes.extend(b" = 80\r\n");
         fs::write(&ini, &bytes).fixture("write fixture");
 
-        let entry = activate_environment_modloader(&environment, &root, "p").fixture("render the environment's profile");
+        let build = EnvironmentBuild {
+            root: &environment,
+            game_root: &root,
+            profile_name: "p",
+        };
+        let entry = activate_environment_modloader(&build, &[]).fixture("render the environment's profile");
 
         assert!(entry.is_some(), "the environment's ModLoader profile is rendered");
         let written = fs::read(&ini).fixture("read the rendered ini");
