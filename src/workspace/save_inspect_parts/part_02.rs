@@ -3,9 +3,11 @@ impl SaSaveDocument
 {
     pub(crate) fn name(&self) -> &str
     {
-        let raw = &self.bytes[self.name_offset..self.name_offset + SA_NAME_BYTES];
+        let start = self.name_offset;
+        let end = start.saturating_add(SA_NAME_BYTES);
+        let raw = self.bytes.get(start..end).unwrap_or_default();
         let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
-        return std::str::from_utf8(&raw[..end]).unwrap_or_default();
+        return std::str::from_utf8(raw.get(..end).unwrap_or_default()).unwrap_or_default();
     }
 
     pub(crate) fn money(&self) -> i64
@@ -27,12 +29,12 @@ impl SaSaveDocument
                 "a save name cannot be empty".to_string(),
             ));
         }
-        if name.len() > SA_NAME_BYTES - 1
+        if name.len() >= SA_NAME_BYTES
         {
             return Err(AppError::Usage(format!(
                 "save name is {} UTF-8 bytes; the field holds at most {}",
                 name.len(),
-                SA_NAME_BYTES - 1
+                SA_NAME_BYTES.saturating_sub(1)
             )));
         }
         if name.chars().any(char::is_control)
@@ -41,9 +43,21 @@ impl SaSaveDocument
                 "save name contains a control character".to_string(),
             ));
         }
-        let field = &mut self.bytes[self.name_offset..self.name_offset + SA_NAME_BYTES];
+        let field_end = self.name_offset.checked_add(SA_NAME_BYTES).ok_or_else(|| {
+            AppError::Usage("save name field offset overflows the document".to_string())
+        })?;
+        let Some(field) = self.bytes.get_mut(self.name_offset..field_end) else {
+            return Err(AppError::Usage(
+                "save name field lies outside the document".to_string(),
+            ));
+        };
         field.fill(0);
-        field[..name.len()].copy_from_slice(name.as_bytes());
+        let Some(destination) = field.get_mut(..name.len()) else {
+            return Err(AppError::Usage(
+                "save name does not fit the field".to_string(),
+            ));
+        };
+        destination.copy_from_slice(name.as_bytes());
         return Ok(());
     }
 
@@ -60,8 +74,15 @@ impl SaSaveDocument
         let value = i32::try_from(money).map_err(|err| {
             AppError::Usage(format!("money {money} does not fit the save's 32-bit field: {err}"))
         })?;
-        self.bytes[self.money_offset..self.money_offset + U32_BYTES]
-            .copy_from_slice(&value.to_le_bytes());
+        let field_end = self.money_offset.checked_add(U32_BYTES).ok_or_else(|| {
+            AppError::Usage("save money field offset overflows the document".to_string())
+        })?;
+        let Some(field) = self.bytes.get_mut(self.money_offset..field_end) else {
+            return Err(AppError::Usage(
+                "save money field lies outside the document".to_string(),
+            ));
+        };
+        field.copy_from_slice(&value.to_le_bytes());
         return Ok(());
     }
 
@@ -163,8 +184,15 @@ impl SaSaveDocument
         if let Err(err) = verified
         {
             // A derived file that did not verify is not left behind as if it
-            // were a usable artifact.
-            let _ = fs::remove_file(output);
+            // were a usable artifact. A failed cleanup is reported alongside
+            // the verification error.
+            if let Err(cleanup) = fs::remove_file(output)
+            {
+                return Err(AppError::Tool(format!(
+                    "{err}; the unverified derived save {} could not be removed: {cleanup}",
+                    output.display()
+                )));
+            }
             return Err(err);
         }
         return Ok(SaSaveEditReport {
