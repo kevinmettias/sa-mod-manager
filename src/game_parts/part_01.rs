@@ -133,15 +133,16 @@ impl GameAdapterId
     /// overloader, which ships its own `.img` archives under
     /// `update/GTAIV.EFLC.FusionFix/`) loads them as they are, so a file under
     /// it is a copy into that folder, not an archive edit for OpenIV. GTA V's
-    /// `update/` holds `update.rpf` and loads no loose files, so it declares
-    /// none.
+    /// `update/` holds `update.rpf` and loads no loose files; its loose folder
+    /// is Lenny's Mod Loader's `lml/`, which reads each mod's `install.xml`
+    /// and replacement files (`stream/*.yft`, `*.ytd`) from `lml/<mod>/`.
     pub(crate) fn loose_overlay_folder(self) -> Option<&'static str>
     {
         return match self
         {
             GameAdapterId::GtaIv => Some("update"),
+            GameAdapterId::GtaV => Some("lml"),
             GameAdapterId::GtaSa
-            | GameAdapterId::GtaV
             | GameAdapterId::SaintsRow2
             | GameAdapterId::SaintsRow3
             | GameAdapterId::SaintsRow3Remastered => None,

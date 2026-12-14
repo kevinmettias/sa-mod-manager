@@ -192,3 +192,41 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_lenny_mod_loader_package_installs_into_lml()
+    {
+        // Lenny's Mod Loader reads each mod's loose files from lml/<mod>/: an
+        // install.xml and replacement models and textures (`stream/*.yft`).
+        // GTA V declared no loose overlay folder, so the .yft read as archive
+        // content for OpenIV and install.xml as a manual placement: a typical
+        // LML mod imported with nothing to install.
+        let root = test_root("lml_package");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("lml.zip");
+        write_zip_package(
+            &package,
+            &[("lml/CoolMod/install.xml", "<xml/>"), ("lml/CoolMod/stream/car.yft", "yft")],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let targets: Vec<PathBuf> = plan.operations.iter().map(|operation| operation.target_root.clone()).collect();
+
+        let manual: Vec<&str> = report.manual_payloads.iter().map(|payload| payload.path.as_str()).collect();
+        assert!(manual.is_empty(), "nothing is left to OpenIV or by hand: {manual:?}");
+        assert!(!targets.is_empty(), "the mod installs");
+        assert!(
+            targets.iter().all(|target| target.starts_with(root.join("lml").join("CoolMod"))),
+            "{targets:?}"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
