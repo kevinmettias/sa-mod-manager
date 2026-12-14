@@ -1,6 +1,6 @@
 //! Findings for environment-mode profiles: their built tree, their save session and their local Special K wrapper.
 
-use super::{Path, Finding, load_profile_for_edit, profile_deployment, DeploymentMode, environment_status, Severity, SaveSession, list_sessions, DoctorReport, fs, UNIX_EPOCH, PathBuf, read_active_profile};
+use super::{state_directory, FindingDraft, human_bytes, Path, Finding, load_profile_for_edit, profile_deployment, DeploymentMode, environment_status, Severity, SaveSession, list_sessions, DoctorReport, fs, UNIX_EPOCH, PathBuf, read_active_profile};
 
 /// Environment-mode profiles are diagnosed before Play tries to use the
 /// environment: missing, stale, hardlink-based or recipe-less builds are named
@@ -227,4 +227,47 @@ pub(crate) fn environment_runtime_root(game_root: &Path) -> Option<PathBuf>
         return None;
     }
     return Some(PathBuf::from(status.environment_root));
+}
+
+/// A built environment whose profile no longer exists is a full copy of the
+/// game that nothing reaches again: no launch, rebuild or gc names it, and
+/// the environment views list only profiles that exist. A backup restore
+/// drops profiles created after the backup and leaves their environments; so
+/// did deleting or renaming a profile before its environment was retired with
+/// it, and so does removing a profile file by hand. Each is named with its
+/// size and the command that moves it to the trash.
+pub(super) fn collect_orphaned_environment_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let state = state_directory(game_root);
+    let Ok(entries) = fs::read_dir(state.join("deployments")) else {
+        return;
+    };
+    let profiles = state.join("profiles");
+    let mut orphaned: Vec<(String, PathBuf)> = entries
+        .filter_map(Result::ok)
+        .map(|entry| (entry.file_name().to_string_lossy().to_string(), entry.path()))
+        // A name starting with a dot is a build still staging.
+        .filter(|(name, path)| !name.starts_with('.') && path.join("root").is_dir())
+        .filter(|(name, _)| !profiles.join(format!("{name}.json")).is_file())
+        .collect();
+    orphaned.sort();
+    for (name, path) in orphaned
+    {
+        let bytes = super::super::snapshot_age::tree_bytes(&path);
+        FindingDraft::new(
+            "environment",
+            &format!("environment.{name}.orphaned"),
+            Severity::Warning,
+            &format!("environment `{name}` has no profile"),
+        )
+        .detail(format!(
+            "deployments/{name} holds a built environment ({}) whose profile no longer exists; nothing launches, rebuilds or cleans it up.",
+            human_bytes(bytes)
+        ))
+        .evidence(vec![path.display().to_string()])
+        .fix(format!(
+            "Run `environment delete {name} --yes` to move it to the trash, or restore its profile (`backup list`, `trash list`)."
+        ))
+        .push(findings);
+    }
 }

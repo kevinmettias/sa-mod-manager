@@ -23,7 +23,7 @@ mod last_run;
 pub(crate) use self::report::{Severity, Finding, DoctorReport};
 use self::report::{DoctorReportSeed, summarize_findings};
 use self::finding_draft::FindingDraft;
-use self::environment_profile::{
+use self::environment_profile::{collect_orphaned_environment_findings,
     collect_environment_deployment_findings,
     latest_environment_session,
     report_environment_session_as_last_run,
@@ -110,6 +110,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_bootstrap_install_findings(game_root, &mut report.findings);
     collect_game_compat_findings(game_root, &mut report.findings);
     collect_trash_findings(game_root, &mut report.findings);
+    collect_orphaned_environment_findings(game_root, &mut report.findings);
     collect_state_backup_findings(game_root, &mut report.findings);
     collect_save_session_findings(game_root, &mut report.findings);
     report.latest_session = latest_environment_session(game_root, &report.profile);
