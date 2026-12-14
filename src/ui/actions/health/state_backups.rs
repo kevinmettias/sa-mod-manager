@@ -1,0 +1,155 @@
+//! State backups of the game root: listing, creating, verifying, restoring and pruning them.
+
+use super::super::super::san_andreas_mod_ui::{
+    ConfirmAction, PendingConfirm, SanAndreasModUi,
+};
+use super::{StateBackupEntry, StateBackupRestoreReport, list_state_backups, StateBackupTarget, create_state_backup, verify_state_backup, restore_state_backup, prune_state_backups};
+
+impl SanAndreasModUi
+{
+
+    /// Show the state backups for this game root.
+    pub(in crate::ui::actions) fn show_state_backups(&mut self, backups: Vec<StateBackupEntry>)
+    {
+        self.last_error = None;
+        if self.state_backup_selected.is_empty()
+            && let Some(first) = backups.first()
+        {
+            self.state_backup_selected = first.id.clone();
+        }
+        self.state_backups = backups;
+        self.state_backups_checked = true;
+
+    }
+}
+
+impl SanAndreasModUi
+{
+
+    /// Show a newly created state backup.
+    pub(in crate::ui::actions) fn show_state_backup_created(&mut self, entry: &StateBackupEntry)
+    {
+        self.last_error = None;
+        self.state_backup_selected = entry.id.clone();
+        self.status = format!("state backup {} created ({} files)", entry.id, entry.files);
+        self.refresh_state_backups();
+
+    }
+}
+
+impl SanAndreasModUi
+{
+
+    /// Show a restored state backup.
+    pub(in crate::ui::actions) fn show_state_backup_restored(&mut self, id: &str, report: &StateBackupRestoreReport)
+    {
+        self.last_error = None;
+        self.status = format!(
+            "restored state backup {} ({} files; pre-restore {})",
+            id, report.restored, report.pre_restore
+        );
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+        self.refresh_state_backups();
+
+    }
+}
+
+impl SanAndreasModUi
+{
+    pub(in crate::ui) fn refresh_state_backups(&mut self)
+    {
+        let game_root = self.game_root();
+        match list_state_backups(StateBackupTarget::Game(&game_root))
+        {
+            Ok(backups)=> self.show_state_backups(backups),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(in crate::ui) fn create_state_backup_now(&mut self)
+    {
+        let game_root = self.game_root();
+        match create_state_backup(StateBackupTarget::Game(&game_root), "ui", "manual")
+        {
+            Ok(entry)=> self.show_state_backup_created(&entry),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(in crate::ui) fn verify_state_backup_selected(&mut self)
+    {
+        let id = self.state_backup_selected.clone();
+        if id.is_empty()
+        {
+            self.status = "select a state backup first".to_string();
+            return;
+        }
+        let game_root = self.game_root();
+        match verify_state_backup(StateBackupTarget::Game(&game_root), &id)
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.status = if report.ok
+                {
+                    format!("state backup {id}: ok")
+                }
+                else
+                {
+                    format!(
+                        "state backup {id}: {} missing, {} corrupt",
+                        report.missing.len(),
+                        report.corrupt.len()
+                    )
+                };
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(in crate::ui) fn request_restore_state_backup(&mut self, id: &str)
+    {
+        self.pending_confirm = Some(PendingConfirm {
+            title: "Restore manager state".to_string(),
+            message: format!(
+                "Replace profiles, mod configs and metadata with state backup {id}? \
+                 A pre-restore backup is taken first; game files and the mod library are \
+                 not changed by this restore."
+            ),
+            confirm_label: "Restore".to_string(),
+            action: ConfirmAction::RestoreStateBackup(id.to_string()),
+        });
+    }
+
+    pub(in crate::ui) fn restore_state_backup_now(&mut self, id: &str)
+    {
+        let game_root = self.game_root();
+        match restore_state_backup(StateBackupTarget::Game(&game_root), id)
+        {
+            Ok(report)=> self.show_state_backup_restored(id, &report),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(in crate::ui) fn prune_state_backups_now(&mut self)
+    {
+        let game_root = self.game_root();
+        match prune_state_backups(
+            StateBackupTarget::Game(&game_root),
+            crate::settings::state_backup_keep(),
+        )
+        {
+            Ok(moved) =>
+            {
+                self.last_error = None;
+                self.status = format!("pruned {moved} state backup(s)");
+                self.refresh_state_backups();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+}

@@ -1,0 +1,423 @@
+//! Native Play: run the selected target, materialize and launch the profile under the run lock, and hand Play back to a Steam launch prompt.
+
+use eframe::egui;
+use super::super::super::san_andreas_mod_ui::{
+    ActiveRun, LaunchSaveSet, SanAndreasModUi, SteamHandoff,
+    TaskResult,
+};
+use super::{log_warn, launch_external_tool_from_arguments, PathBuf, DeploymentMode, CowBuildOptions, ForceMode, rebuild_environment_with_options, build_environment_with_options, launch_environment, LaunchWait, set_active_profile, AppError, profile_launch_settings, profile_online_policy, online_launch_gate, profile_variant, profile_launch_executable, game_executable_path_for_launch, acquire_run_lock, Path, BTreeMap, RunLock, materialize_profile_for_run_preflighted_with_force, Activation, remember_pending_run, rollback_journal, resolve_save_policy, SavePolicyOverrides, snapshot_saves, unix_now, launch_game_executable_with_launcher, GameLaunch, txid_from_journal, forget_pending_run, RunOutcome, RUN_RESULT_LAUNCH_FAILED, MILLISECONDS_PER_SECOND, write_run_outcome, state_directory};
+
+impl SanAndreasModUi
+{
+    /// Run the selected target: index 0 plays the current profile (materialize +
+    /// launch + cleanup), any other index launches that external tool directly.
+    pub(in crate::ui) fn run_selected_target(&mut self, ctx: &egui::Context)
+    {
+        if self.selected_run_target == 0
+        {
+            self.launch_selected_profile(ctx);
+            return;
+        }
+        let Some(tool) = self.executables.get(self.selected_run_target - 1).cloned() else {
+            self.selected_run_target = 0;
+            return;
+        };
+        match launch_external_tool_from_arguments(&PathBuf::from(&tool.path), &tool.arg_list())
+        {
+            Ok(_child) => {
+                // The tool runs detached; we neither wait on nor clean up after it.
+                self.last_error = None;
+                self.status = format!("launched tool: {}", tool.name);
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+}
+
+impl SanAndreasModUi
+{
+    pub(in crate::ui) fn launch_selected_profile(&mut self, ctx: &egui::Context)
+    {
+        self.refresh_pending_runs();
+        if self.has_unsafe_pending_runs_for_launch()
+        {
+            self.tab = crate::ui::state::UiTab::Run;
+            self.status = "clean temporary files before playing another profile".to_string();
+            return;
+        }
+        if self.game_child.is_some()
+        {
+            self.status = "game is already running for this manager session".to_string();
+            return;
+        }
+        if self.steam_handoff.is_some()
+        {
+            self.hand_off_play_to_steam(ctx);
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.to_owned();
+        if self.deployment_mode() == DeploymentMode::Vfs
+        {
+            self.start_vfs_launch(ctx);
+            return;
+        }
+        if self.deployment_mode() == DeploymentMode::Environment
+        {
+            if self.try_request_managed_environment_launch(ctx)
+            {
+                return;
+            }
+            let (built, stale) = self
+                .environment
+                .as_ref()
+                .filter(|(name, _)| name == &profile)
+                .map(|(_, status)| (status.built, status.stale))
+                .unwrap_or((false, false));
+            if built && !stale
+            {
+                self.launch_environment_now();
+                return;
+            }
+            let rebuild = built;
+            let options = CowBuildOptions {
+                force: ForceMode::from_force(self.force_preflight),
+                ..CowBuildOptions::default()
+            };
+            let build_root = game_root.clone();
+            let build_profile = profile.clone();
+            self.spawn_task(ctx, "building and launching environment", move || {
+                let built = if rebuild
+                {
+                    rebuild_environment_with_options(&build_root, &build_profile, options)
+                }
+                else
+                {
+                    build_environment_with_options(&build_root, &build_profile, options)
+                };
+                match built
+                {
+                    Ok(_) =>
+                    {
+                        let launched = launch_environment(
+                            &build_root,
+                            &build_profile,
+                            LaunchWait::Detach,
+                        );
+                        TaskResult::EnvironmentLaunched(launched)
+                    }
+                    Err(err) => TaskResult::EnvironmentBuilt(Err(err)),
+                }
+            });
+            return;
+        }
+        // Native launches are shared by default; choosing a set in the Saves
+        // picker opts this launch into a managed session.
+        if let LaunchSaveSet::Named(save_set) = self.save_panel.launch.clone()
+        {
+            self.try_request_native_managed_launch(ctx, save_set);
+            return;
+        }
+        let activate = self.profile_panel.activate;
+        let force = self.force_preflight;
+        let variant = self.inputs.variant.trim().to_string();
+        // Materialize (extract + copy) can be slow; run it off the UI thread.
+        self.spawn_task(ctx, "preparing and launching", move || {
+            let variant = if variant.is_empty() { None } else { Some(variant.as_str()) };
+            let launch_result =
+                materialize_and_launch_profile(LaunchProfileRequest {
+        game_root: &game_root,
+        profile: &profile,
+        activate,
+        variant,
+        force,
+    });
+            TaskResult::Play(launch_result)
+        });
+    }
+
+    /// Play in a window the Steam prompt opened: make the selected profile
+    /// active and close. The prompt then launches the active profile and waits
+    /// for it, so Steam's session ends with the game, not with this window.
+    pub(in crate::ui::actions) fn hand_off_play_to_steam(&mut self, ctx: &egui::Context)
+    {
+        let Some(handoff) = self.steam_handoff.clone() else {
+            return;
+        };
+        let profile = self.selected_profile.clone();
+        if let Err(err) = set_active_profile(&self.game_root(), &profile)
+        {
+            self.record_error(err);
+            return;
+        }
+        handoff.request_play();
+        self.status = format!("closing so Steam launches `{profile}`");
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
+    /// Mark a window the Steam launch prompt opened, so its Play hands the
+    /// profile back to the prompt; see [`crate::ui::UiOpener::SteamPrompt`].
+    pub(in crate::ui) fn open_for_steam(&mut self, handoff: Option<SteamHandoff>)
+    {
+        if handoff.is_some()
+        {
+            self.status = "opened from Steam: Play makes the selected profile active, closes \
+                           this window, and Steam launches it"
+                .to_string();
+        }
+        self.steam_handoff = handoff;
+    }
+
+    pub(in crate::ui) fn apply_play(
+        &mut self,
+        result: Result<(ActiveRun, std::process::Child), AppError>,
+    )
+    {
+        match result
+        {
+            Ok((active, child)) => self.after_play_started(active, child),
+            Err(err) => {
+                self.record_error(err);
+                self.refresh_pending_runs();
+            }
+        }
+    }
+    pub(in crate::ui::actions) fn after_play_started(&mut self, active: ActiveRun, child: std::process::Child)
+    {
+        let journal = active.journal.clone();
+        self.pending_journal = Some(journal.clone());
+        self.active_run = Some(active);
+        self.game_child = Some(child);
+        self.last_error = None;
+        self.status = format!("playing profile; cleanup record {}", journal.display());
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+    }
+}
+
+pub(in crate::ui::actions) fn materialize_and_launch_profile(
+    request: LaunchProfileRequest<'_>,
+) -> Result<(ActiveRun, std::process::Child), AppError>
+{
+    let LaunchProfileRequest {
+        game_root,
+        profile,
+        activate,
+        variant,
+        force,
+    } = request;
+    let (mut launch_args, launch_env) = profile_launch_settings(game_root, profile)?;
+    // Fail closed before materializing: a single-player profile needs a
+    // verified offline launch, which the adapter either supplies or the gate
+    // refuses.
+    let online_policy = profile_online_policy(game_root, profile)?;
+    let online_launch_gate_value = online_launch_gate(game_root, profile, online_policy);
+    launch_args.extend(online_launch_gate_value?);
+    let fallback_variant = profile_variant(game_root, profile)?;
+    let variant = variant
+        .map(str::to_string)
+        .or(fallback_variant);
+    let fallback_launcher = profile_launch_executable(game_root, profile)?;
+    let launcher = crate::settings::selected_launcher()
+        .map(str::to_string)
+        .or(fallback_launcher);
+    // Fail before materializing when the chosen variant/launcher cannot resolve;
+    // otherwise the whole profile is copied and only then the launch fails.
+    if game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())?
+        .is_none()
+    {
+        return Err(AppError::Usage(format!(
+            "game executable not found under {}",
+            game_root.display()
+        )));
+    }
+    // Hold the run lock across materialization *and* the game session, matching
+    // `prepare-run --launch`. The lock moves into ActiveRun on success.
+    let run_lock = acquire_run_lock(game_root)?;
+    return launch_prepared_profile(PreparedLaunch {
+        game_root,
+        profile,
+        activate,
+        force,
+        launch_args,
+        launch_env,
+        variant,
+        launcher,
+        run_lock,
+    });
+}
+
+/// Everything a locked UI launch needs after the executable checks passed.
+pub(in crate::ui::actions) struct PreparedLaunch<'a>
+{
+    pub(in crate::ui::actions) game_root: &'a Path,
+    pub(in crate::ui::actions) profile: &'a str,
+    pub(in crate::ui::actions) activate: bool,
+    pub(in crate::ui::actions) force: bool,
+    pub(in crate::ui::actions) launch_args: Vec<String>,
+    pub(in crate::ui::actions) launch_env: BTreeMap<String, String>,
+    pub(in crate::ui::actions) variant: Option<String>,
+    pub(in crate::ui::actions) launcher: Option<String>,
+    pub(in crate::ui::actions) run_lock: RunLock,
+}
+
+/// Materialize, record and launch under the run lock, moving the lock into the
+/// active run on success.
+pub(in crate::ui::actions) fn launch_prepared_profile(
+    prepared: PreparedLaunch<'_>,
+) -> Result<(ActiveRun, std::process::Child), AppError>
+{
+    let PreparedLaunch {
+        game_root,
+        profile,
+        activate,
+        force,
+        launch_args,
+        launch_env,
+        variant,
+        launcher,
+        run_lock,
+    } = prepared;
+    let journal = materialize_profile_for_run_preflighted_with_force(
+        game_root,
+        profile,
+        if activate
+        {
+            Activation::Activate
+        }
+        else
+        {
+            Activation::LeaveInactive
+        },
+        ForceMode::from_force(force),
+    )?;
+    let launch_args = launch_arguments_after_run(game_root, profile, launch_args);
+    // Record the pending run first, before anything slower: it is how a later
+    // session finds and cleans this run if this one dies. Without it the
+    // materialization must not stay in the game folder untracked.
+    if let Err(record_error) = remember_pending_run(game_root, &journal, None)
+    {
+        return Err(match rollback_journal(&journal, game_root)
+        {
+            Ok(()) => record_error.context("record the pending run; the profile was rolled back"),
+            Err(rollback_error) => AppError::Usage(format!(
+                "could not record the pending run ({record_error}) and the rollback also failed: {rollback_error}; journal: {}",
+                journal.display()
+            )),
+        });
+    }
+    // The materialization already recorded the run in the deploy history.
+    // Capture the saves before the session starts. The manual button exists, but
+    // a launch must not depend on remembering it; the snapshot is taken only
+    // after materialization succeeded, and unchanged saves reuse the newest one.
+    let save_policy = resolve_save_policy(game_root, profile, &SavePolicyOverrides::default());
+    if let Err(err) = snapshot_saves(game_root, profile, &save_policy, "launch")
+    {
+        log_warn!("save snapshot failed (continuing): {err}");
+    }
+    let started_unix = unix_now();
+    return match launch_game_executable_with_launcher(GameLaunch {
+        game_root,
+        variant: variant.as_deref(),
+        launcher: launcher.as_deref(),
+        args: &launch_args,
+        env: &launch_env,
+    })
+    {
+        Ok(child) => {
+            // The game is running: never drop its handle (and the run lock)
+            // over a failed record update. The record without a pid remains,
+            // and this session keeps watching the child, which is what keeps
+            // Clean from rolling back under the game.
+            if let Err(err) = remember_pending_run(game_root, &journal, Some(child.id()))
+            {
+                log_warn!("could not record the game's pid for the pending run: {err}");
+            }
+            let active = ActiveRun {
+                txid: txid_from_journal(&journal),
+                journal,
+                profile: profile.to_string(),
+                launch_args,
+                started_unix,
+                _run_lock: Some(run_lock),
+            };
+            Ok((active, child))
+        }
+        Err(launch_error) => {
+            // The executable never started: record a launch-failed outcome so
+            // this rolled-back attempt is not later counted as a run.
+            record_launch_failed_outcome(LaunchFailedOutcomeContext {
+                game_root,
+                journal: &journal,
+                profile,
+                launch_args: &launch_args,
+                started_unix,
+            });
+            let rollback_result = rollback_journal(&journal, game_root)
+                .and_then(|_| forget_pending_run(game_root, &journal));
+            match rollback_result
+            {
+                Ok(()) => Err(launch_error),
+                Err(rollback_error) => Err(AppError::Usage(format!(
+                    "failed to launch game: {launch_error}; rollback also failed: {rollback_error}; journal: {}",
+                    journal.display()
+                ))),
+            }
+        }
+    };
+}
+
+/// A profile to materialize and launch.
+pub(in crate::ui::actions) struct LaunchProfileRequest<'a>
+{
+    pub(in crate::ui::actions) game_root: &'a Path,
+    pub(in crate::ui::actions) profile: &'a str,
+    pub(in crate::ui::actions) activate: bool,
+    pub(in crate::ui::actions) variant: Option<&'a str>,
+    pub(in crate::ui::actions) force: bool,
+}
+
+/// The arguments a UI launch passes once the run has materialized `profile`:
+/// the managed ModLoader profile the run wrote is activated the same way
+/// `prepare-run --launch` activates it.
+pub(in crate::ui::actions) fn launch_arguments_after_run(game_root: &Path, profile: &str, mut launch_args: Vec<String>) -> Vec<String>
+{
+    crate::planning::add_modloader_profile_argument(game_root, profile, &mut launch_args);
+    return launch_args;
+}
+
+pub(in crate::ui::actions) fn record_launch_failed_outcome(context: LaunchFailedOutcomeContext<'_>)
+{
+    let finished_unix = unix_now();
+    let outcome = RunOutcome {
+        version: 1,
+        txid: txid_from_journal(context.journal),
+        profile: context.profile.to_string(),
+        result: RUN_RESULT_LAUNCH_FAILED.to_string(),
+        exit_code: None,
+        duration_ms: Some(
+            finished_unix
+                .saturating_sub(context.started_unix)
+                .saturating_mul(MILLISECONDS_PER_SECOND),
+        ),
+        launch_args: context.launch_args.to_vec(),
+        started_unix: context.started_unix,
+        finished_unix,
+    };
+    if let Err(err) = write_run_outcome(&state_directory(context.game_root), &outcome)
+    {
+        log_warn!("could not record launch-failed outcome: {err}");
+    }
+}
+
+pub(in crate::ui::actions) struct LaunchFailedOutcomeContext<'a>
+{
+    pub(in crate::ui::actions) game_root: &'a Path,
+    pub(in crate::ui::actions) journal: &'a Path,
+    pub(in crate::ui::actions) profile: &'a str,
+    pub(in crate::ui::actions) launch_args: &'a [String],
+    pub(in crate::ui::actions) started_unix: u64,
+}
