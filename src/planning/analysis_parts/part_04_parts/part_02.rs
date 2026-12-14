@@ -118,6 +118,7 @@ fn classify_entries(report: &mut PackageReport)
         .unwrap_or(&[]);
     mark_edition_option_families(&report.entries, variant_tokens, &mut state);
     mark_shared_payload_options(&roots, variant_tokens, &mut state);
+    mark_identical_payload_siblings(&report.entries, adapter, &mut state);
     release_own_architecture_build(adapter, &mut state);
     let preset_choices = crate::planning::graphics_overlay::mark_graphics_overlay_root_files(&report.entries, &mut roots);
     state.option_roots.extend(preset_choices);

@@ -392,3 +392,52 @@
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn sibling_folders_holding_the_same_files_are_a_choice()
+    {
+        // `Pack/Chrome/wheels.dff` beside `Pack/Black/wheels.dff` are two
+        // versions of one model. Only folders whose names marked a variant
+        // (`Option`, `2K`/`4K`, `x86`/`x64`) were a choice; these installed
+        // together into one ModLoader folder, where both copies load and which
+        // one shows is chance. A readme's "copy Chrome or Black" picked
+        // Chrome without offering Black. Folders that only share a readme, or
+        // a data file ModLoader merges, are not versions of each other.
+        let root = test_root("identical_sibling_folders");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let cases = [
+            (
+                "wheels.zip",
+                vec![("Pack/Chrome/wheels.dff", "a"), ("Pack/Black/wheels.dff", "b"), ("Pack/body.dff", "c")],
+                vec!["Pack/Black", "Pack/Chrome"],
+            ),
+            (
+                "cars.zip",
+                vec![
+                    ("Pack/CarA/a.dff", "a"),
+                    ("Pack/CarA/readme.txt", "car a"),
+                    ("Pack/CarB/b.dff", "b"),
+                    ("Pack/CarB/readme.txt", "car b"),
+                ],
+                Vec::new(),
+            ),
+            (
+                "handling.zip",
+                vec![("Pack/Sport/handling.cfg", "s"), ("Pack/Drift/handling.cfg", "d")],
+                Vec::new(),
+            ),
+        ];
+        for (name, files, choice) in cases
+        {
+            let package = root.join(name);
+            write_zip_package(&package, &files);
+
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+
+            let options: Vec<&str> = report.option_groups.iter().map(String::as_str).collect();
+            assert_eq!(options, choice, "{name}");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
