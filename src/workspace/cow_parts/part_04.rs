@@ -131,6 +131,9 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
     // Refused before the current environment goes to the trash, so it stays.
     super::baseline::ensure_no_mods_in_place(game_root, "rebuilding an environment")?;
     ensure_environment_preflight(game_root, profile_name, options.force)?;
+    // The player's data the game wrote into the environment (CLEO's script
+    // saves) is not the build's to discard: it moves into the new one.
+    let carried = stash_environment_user_data(game_root, profile_name)?;
     // Only a built environment goes to trash; a failed build's leftover
     // folder is reused by the build below.
     if has_environment_hold(game_root, profile_name)
@@ -144,6 +147,12 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
         options,
         progress,
     )?;
+    if let Err(err) = restore_environment_user_data(game_root, profile_name, &carried)
+    {
+        log_warn!(
+            "the rebuilt environment of `{profile_name}` lacks some of the player's data the old one held ({err}); it is in the trash with the previous environment"
+        );
+    }
     // The new environment verified before `build_...` returned. Only now is it
     // safe to discard older environments beyond the configured keep count; a
     // failed build above left the previous environment in trash restorable.

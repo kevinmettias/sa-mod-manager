@@ -44,3 +44,28 @@ const SA_MODLOADER_FREE_PHRASES: [&str; 11] = [
 
 /// How San Andreas readmes name `ModLoader`, lowercased.
 const SA_MODLOADER_NAMES: [&str; 4] = ["modloader", "mod loader", "mod-loader", "модлоадер"];
+
+/// Where San Andreas keeps the player's data inside the game tree: CLEO's
+/// per-save-slot script state.
+const SA_GAME_TREE_USER_DATA: [&str; 1] = ["CLEO/cleo_saves"];
+
+impl GameAdapterId
+{
+    /// Folders inside the game tree, relative to its root, where the game or
+    /// its script runtime writes the player's data during play. A game save
+    /// lives outside the game tree; these do not. An environment is a copy of
+    /// the game tree, so a rebuild carries them into the new copy instead of
+    /// discarding them with the old one.
+    pub(crate) fn game_tree_user_data_folders(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => &SA_GAME_TREE_USER_DATA,
+            GameAdapterId::GtaIv
+            | GameAdapterId::GtaV
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => &[],
+        };
+    }
+}
