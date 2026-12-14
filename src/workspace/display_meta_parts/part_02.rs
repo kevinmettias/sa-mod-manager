@@ -125,8 +125,8 @@ fn is_instruction_shaped(lower: &str) -> bool
         || trimmed.starts_with("step ")
         || trimmed.starts_with("if you")
         || trimmed.contains("instruction")
-        || trimmed.contains("Ð¸Ð½ÑÑ‚Ñ€ÑƒÐºÑ†Ð¸Ñ")
-        || trimmed.contains("Ð¿Ð¾ÑˆÐ°Ð³Ð¾Ð²Ð°Ñ")
+        || trimmed.contains("инструкция")
+        || trimmed.contains("пошаговая")
         || trimmed.starts_with("don't ")
         || trimmed.starts_with("do not ")
         || trimmed.starts_with("author")
@@ -317,6 +317,32 @@ mod tests
         let record = local_record(&root, &config, None);
         assert_eq!(record.title.as_deref(), Some("Ragdoll Physics"));
         assert!(record.description.as_deref().is_some_and(|text| text.contains("physics overhaul")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_russian_instruction_heading_is_not_the_description()
+    {
+        let root = state_root_fixture("russian-instruction");
+        let source = root.join("source");
+        fs::create_dir_all(&source).expect("create source");
+        fs::write(
+            source.join("readme.txt"),
+            "Пошаговая инструкция по установке мода в игру\n\nНовая машина для Сан Андреаса с хорошими текстурами и звуком.\n",
+        )
+        .expect("write readme");
+        let config = ModConfigJson {
+            id: "russian_car".to_string(),
+            package: source.clone(),
+            source_root: Some(source),
+            ..ModConfigJson::default()
+        };
+        let record = local_record(&root, &config, None);
+        assert!(
+            record.description.as_deref().is_some_and(|text| text.starts_with("Новая машина")),
+            "the description is the readme's step-by-step heading: {:?}",
+            record.description
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
