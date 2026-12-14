@@ -6,15 +6,19 @@
 //! keeps the untouched bytes, the padding and the additive checksum intact.
 
 pub(crate) mod address;
+pub(crate) mod copy;
 pub(crate) mod edit;
 pub(crate) mod layout;
+pub(crate) mod presets;
 pub(crate) mod views;
 
 use crate::prelude::*;
 use std::path::Path;
 
 pub(crate) use address::{FieldEntry, enumerate, resolve};
+pub(crate) use copy::{CopyReport, copy_state};
 pub(crate) use edit::edit_save;
+pub(crate) use presets::{PRESETS, PresetInfo, preset_edits, preset_list};
 pub(crate) use layout::SaSaveFile;
 pub(crate) use views::SaSaveDump;
 
@@ -375,6 +379,146 @@ mod edit_tests
         assert_eq!(resolve(&source, "tags.0").ok().and_then(|f| f.read(&source.bytes)), Some("255".to_string()), "the source is untouched by a derived edit");
         let derived_save = SaSaveFile::parse(std::fs::read(&output).fixture("read derived")).fixture("parse derived");
         assert_eq!(resolve(&derived_save, "tags.0").ok().and_then(|f| f.read(&derived_save.bytes)), Some("0".to_string()));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod reproduce_tests
+{
+    use super::*;
+    use crate::prelude::FixtureValue;
+    use crate::prelude::unix_now;
+    use crate::workspace::sa_save::copy::copy_state;
+    use crate::workspace::sa_save::edit::{apply_edits, refresh_checksum};
+    use crate::workspace::sa_save::layout::{CHECKSUM_OFFSET, MARKER, SaSaveFile};
+    use crate::workspace::sa_save::presets::preset_edits;
+
+    fn sample_file(name: &str) -> std::path::PathBuf
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-sa-reproduce-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).fixture("create fixture dir");
+        return root;
+    }
+
+    /// Build a fixture variant holding `count` gang tags.
+    fn fixture_with_tags(count: usize) -> Vec<u8>
+    {
+        let base = super::tests::sample_save_for_editing();
+        let save = SaSaveFile::parse(base).fixture("parse base fixture");
+        let mut bytes = Vec::new();
+        for (number, entry) in save.blocks.iter().enumerate()
+        {
+            let mut payload = save.payload(number).to_vec();
+            if number == 20
+            {
+                payload = vec![0u8; 4usize.saturating_add(count)];
+                if let Some(head) = payload.get_mut(..4)
+                {
+                    head.copy_from_slice(&u32::try_from(count).unwrap_or_default().to_le_bytes());
+                }
+                if let Some(body) = payload.get_mut(4..)
+                {
+                    body.fill(200);
+                }
+            }
+            bytes.extend_from_slice(MARKER);
+            bytes.extend_from_slice(&payload);
+            bytes.extend_from_slice(&entry.gap_after);
+        }
+        bytes.resize(CHECKSUM_OFFSET.saturating_add(4), 0);
+        refresh_checksum(&mut bytes).fixture("refresh fixture checksum");
+        return bytes;
+    }
+
+    #[test]
+    fn presets_expand_to_explicit_writes_and_apply()
+    {
+        let fixture = super::tests::sample_save_for_editing();
+        let save = SaSaveFile::parse(fixture).fixture("parse");
+        let tags = preset_edits(&save, "tags-complete").fixture("tags preset");
+        assert_eq!(tags.len(), 5, "one write per tag");
+        assert!(tags.iter().all(|(address, value)| address.starts_with("tags.") && value == "255"));
+        let loadout = preset_edits(&save, "weapons-loadout").fixture("loadout preset");
+        assert_eq!(loadout.len(), 26, "two writes per weapon slot");
+        let jumps = preset_edits(&save, "stunt-jumps-complete").fixture("jumps preset");
+        assert_eq!(jumps.len(), 4, "completed and found for both jumps");
+        assert!(preset_edits(&save, "no-such-preset").is_err());
+        let mut edited = SaSaveFile::parse(sample_for_presets()).fixture("parse editable");
+        let clear = preset_edits(&edited, "tags-clear").fixture("clear");
+        apply_edits(&mut edited, &clear).fixture("apply clear");
+        let rich = preset_edits(&edited, "money-rich").fixture("rich");
+        apply_edits(&mut edited, &rich).fixture("apply rich");
+        let wanted = preset_edits(&edited, "wanted-clear").fixture("wanted");
+        apply_edits(&mut edited, &wanted).fixture("apply wanted");
+        assert!(edited.checksum_ok());
+        assert_eq!(resolve(&edited, "tags.0").ok().and_then(|f| f.read(&edited.bytes)), Some("0".to_string()));
+        assert_eq!(resolve(&edited, "player_info.money").ok().and_then(|f| f.read(&edited.bytes)), Some("999999999".to_string()));
+        assert_eq!(resolve(&edited, "player.0.wanted_level").ok().and_then(|f| f.read(&edited.bytes)), Some("0".to_string()));
+    }
+
+    fn sample_for_presets() -> Vec<u8>
+    {
+        return super::tests::sample_save_for_editing();
+    }
+
+    #[test]
+    fn copy_state_copies_a_block_and_named_prefix_into_a_new_file()
+    {
+        let root = sample_file("copy");
+        let source = root.join("source.b");
+        let target = root.join("target.b");
+        let output = root.join("output.b");
+        let fixture = super::tests::sample_save_for_editing();
+        std::fs::write(&source, &fixture).fixture("write source");
+        let mut target_save = SaSaveFile::parse(fixture.clone()).fixture("parse target");
+        apply_edits(
+            &mut target_save,
+            &[
+                ("player_info.money".to_string(), "1".to_string()),
+                ("header.weather".to_string(), "3".to_string()),
+            ],
+        )
+        .fixture("edit target");
+        std::fs::write(&target, &target_save.bytes).fixture("write target");
+        let report = copy_state(
+            &source,
+            &target,
+            &output,
+            &[],
+            &["player_info".to_string()],
+        )
+        .fixture("copy prefix");
+        assert!(report.checksum_ok);
+        let copied = SaSaveFile::parse(std::fs::read(&output).fixture("read output")).fixture("parse output");
+        assert_eq!(resolve(&copied, "player_info.money").ok().and_then(|f| f.read(&copied.bytes)), Some("123456".to_string()), "the prefix copy replaced money");
+        assert_eq!(resolve(&copied, "header.weather").ok().and_then(|f| f.read(&copied.bytes)), Some("3".to_string()), "fields outside the prefix are untouched");
+        let target_after = SaSaveFile::parse(std::fs::read(&target).fixture("read target")).fixture("parse target after");
+        assert_eq!(resolve(&target_after, "player_info.money").ok().and_then(|f| f.read(&target_after.bytes)), Some("1".to_string()), "the target file is not modified");
+        assert!(copy_state(&source, &target, &source, &[15], &[]).is_err(), "writing over the source is refused");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn copy_state_rebuilds_the_layout_when_a_variable_block_changes_length()
+    {
+        let root = sample_file("resize");
+        let source = root.join("source.b");
+        let target = root.join("target.b");
+        let output = root.join("output.b");
+        std::fs::write(&source, super::tests::sample_save_for_editing()).fixture("write source");
+        std::fs::write(&target, fixture_with_tags(3)).fixture("write target");
+        let report = copy_state(&source, &target, &output, &[20], &[]).fixture("copy resized block");
+        assert!(report.checksum_ok);
+        assert!(report.notes.iter().any(|note| note.contains("changed length")), "the rebuild is reported: {:?}", report.notes);
+        let copied = SaSaveFile::parse(std::fs::read(&output).fixture("read output")).fixture("parse output");
+        assert_eq!(copied.payload(20).len(), 4 + 5, "the output carries the five source tags");
+        assert_eq!(resolve(&copied, "tags.4").ok().and_then(|f| f.read(&copied.bytes)), Some("136".to_string()));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

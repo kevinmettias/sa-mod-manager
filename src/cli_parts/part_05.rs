@@ -9,3 +9,4 @@ include!("part_05_parts/part_08.rs");
 include!("part_05_parts/part_09.rs");
 include!("part_05_parts/part_10.rs");
 include!("part_05_parts/part_11.rs");
+include!("part_05_parts/part_12.rs");

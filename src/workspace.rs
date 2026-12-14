@@ -370,7 +370,10 @@ pub(crate) use runtime_bridge::{
     run_runtime_hook, runtime_bridge_status,
 };
 pub(crate) use save_inspect::{inspect_save_file, open_save_document};
-pub(crate) use sa_save::{dump_save, edit_save, enumerate, read_save, resolve};
+pub(crate) use sa_save::{
+    copy_state, dump_save, edit_save, enumerate, preset_edits, preset_list, read_save,
+    resolve,
+};
 pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
     LiveSaves, begin_save_session, end_save_session, list_sessions, preflight_save_session,

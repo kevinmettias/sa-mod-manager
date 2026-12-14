@@ -35,6 +35,14 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             return handle_save_diff_command(arguments.into_iter().skip(1).collect());
         }
+        if first == "copy"
+        {
+            return handle_save_copy_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "preset"
+        {
+            return handle_save_preset_command(arguments.into_iter().skip(1).collect());
+        }
         if first == "edit"
         {
             return handle_save_edit_command(arguments.into_iter().skip(1).collect());
