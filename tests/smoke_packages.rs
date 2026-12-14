@@ -1718,3 +1718,37 @@ fn an_update_that_renames_its_wrapper_folder_keeps_the_profiles_root_choices()
     assert!(!preflight.contains("matches no root"), "no setting is left behind: {preflight}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn rolling_an_update_back_keeps_the_profiles_root_choices()
+{
+    // A rollback restores the captured version's roots, named by the old
+    // wrapper folder (`Wrapped v1/`). Each profile's switch had moved to
+    // the update's names (`Wrapped v2/scripts`), and the rollback left it
+    // there: the switched-off root came back on, as an update once did.
+    let root = temp_root("rollback_renamed_wrapper");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &game]);
+    for version in ["1", "2"]
+    {
+        let folder = root.join(format!("v{version}"));
+        fs::create_dir_all(&folder).expect("create version folder");
+        let cleo = format!("Wrapped v{version}/CLEO/a.cs");
+        let scripts = format!("Wrapped v{version}/scripts/b.asi");
+        write_zip(&folder.join("Wrapped.zip"), &[(cleo.as_str(), b"cleo"), (scripts.as_str(), b"asi")]);
+    }
+    let package = |version: &str| root.join(format!("v{version}")).join("Wrapped.zip").display().to_string();
+    run(&root, &["import", &package("1"), "--game", &game]);
+    run(&root, &["profile-add", "default", "wrapped", "--game", &game]);
+    run(&root, &["profile-root", "default", "wrapped", "Wrapped v1/scripts", "off", "--game", &game]);
+    run(&root, &["import", &package("2"), "--game", &game]);
+
+    run(&root, &["mod", "rollback", "wrapped", "--yes", "--game", &game]);
+
+    let plan = run(&root, &["plan-run", "default", "--game", &game]);
+    let plan = String::from_utf8_lossy(&plan.stdout);
+    assert!(plan.contains("Wrapped v1/CLEO"), "the captured version is back: {plan}");
+    assert!(!plan.contains("Wrapped v1/scripts"), "the switched-off root stays off: {plan}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

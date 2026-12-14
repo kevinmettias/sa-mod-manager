@@ -289,6 +289,7 @@ pub(crate)     use super::import::PendingSourceSwap;
         mod_id,
         &[library.join("import.json"), config_path.clone()],
     )?;
+    let mut replaced_roots: Vec<(String, String)> = Vec::new();
     let finished = (|| -> Result<(), AppError> {
         if version_import.is_file()
         {
@@ -306,7 +307,12 @@ pub(crate)     use super::import::PendingSourceSwap;
                 .ok()
                 .and_then(|current| serde_json::from_str::<serde_json::Value>(&current).ok())
             {
-                Some(current) => super::mod_config::merge_restored_mod_config(&current, captured),
+                Some(current) =>
+                {
+                    let merged = super::mod_config::merge_restored_mod_config(&current, captured);
+                    replaced_roots = merged.replaced_roots;
+                    merged.value
+                }
                 None => captured,
             };
             let text = serde_json::to_string_pretty(&restored)
@@ -317,7 +323,16 @@ pub(crate)     use super::import::PendingSourceSwap;
     })();
     match finished
     {
-        Ok(()) => swap.commit(),
+        Ok(()) =>
+        {
+            swap.commit();
+            // Each profile's switch for a root the restored version names
+            // differently follows it, as an import's does.
+            if let Err(err) = super::mod_config::carry_split_root_settings(game_root, mod_id, &replaced_roots)
+            {
+                log_warn!("could not carry profile root settings to the restored roots of {mod_id}: {err}");
+            }
+        }
         Err(err) => {
             if let Err(restore) = swap.abandon()
             {

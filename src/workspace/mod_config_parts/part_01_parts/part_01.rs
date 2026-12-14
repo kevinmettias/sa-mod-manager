@@ -221,7 +221,7 @@ fn merged_config_text(
     return Ok((text, merging.splits));
 }
 
-fn carry_split_root_settings(
+pub(super) fn carry_split_root_settings(
     game_root: &Path,
     mod_id: &str,
     splits: &[(String, String)],
@@ -300,13 +300,25 @@ fn try_carry_split_into_member(member: &mut ProfileModEntry, splits: &[(String, 
 /// package-derived fields (roots, options, release version) with the user's
 /// current decisions (review, update source, enabled, requires...) kept, as
 /// an import of that version would keep them. Roots are refreshed from the
-/// captured copy because they describe the captured source.
+/// captured copy because they describe the captured source. Also returns each
+/// restored root that replaced a current one (a part of a split root, a root
+/// under the captured version's wrapper folder) as (restored, current), for
+/// the profiles' switches to follow once the rollback is committed.
 pub(crate) fn merge_restored_mod_config(
     current: &serde_json::Value,
     captured: serde_json::Value,
-) -> serde_json::Value
+) -> RestoredModConfig
 {
-    return merge_mod_config(current, captured, RootRefresh::Refresh).value;
+    let merging = merge_mod_config(current, captured, RootRefresh::Refresh);
+    return RestoredModConfig { value: merging.value, replaced_roots: merging.splits };
+}
+
+/// A version rollback's mod.json and the roots that change name with it.
+pub(crate) struct RestoredModConfig
+{
+    pub(crate) value: serde_json::Value,
+    /// Each restored root that replaced a current one, as (restored, current).
+    pub(crate) replaced_roots: Vec<(String, String)>,
 }
 
 /// Carry over each root the planner never generated: the fresh plan cannot
