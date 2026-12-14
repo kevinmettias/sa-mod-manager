@@ -1681,3 +1681,40 @@ fn profile_add_takes_an_imported_mod_id_like_the_other_profile_commands()
     assert!(profile.contains("\"byid\""), "{profile}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn an_update_that_renames_its_wrapper_folder_keeps_the_profiles_root_choices()
+{
+    // A package's roots are named by their path in it, and an update that
+    // renames its wrapper folder (`Wrapped v1/` to `Wrapped v2/`) renames
+    // every root. A profile that had switched `Wrapped v1/scripts` off then
+    // held a setting for a root the mod no longer had, and the update
+    // switched that content back on.
+    let root = temp_root("renamed_wrapper");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &game]);
+    for version in ["1", "2"]
+    {
+        let folder = root.join(format!("v{version}"));
+        fs::create_dir_all(&folder).expect("create version folder");
+        let cleo = format!("Wrapped v{version}/CLEO/a.cs");
+        let scripts = format!("Wrapped v{version}/scripts/b.asi");
+        write_zip(&folder.join("Wrapped.zip"), &[(cleo.as_str(), b"cleo"), (scripts.as_str(), b"asi")]);
+    }
+    let package = |version: &str| root.join(format!("v{version}")).join("Wrapped.zip").display().to_string();
+    run(&root, &["import", &package("1"), "--game", &game]);
+    run(&root, &["profile-add", "default", "wrapped", "--game", &game]);
+    run(&root, &["profile-root", "default", "wrapped", "Wrapped v1/scripts", "off", "--game", &game]);
+
+    run(&root, &["import", &package("2"), "--game", &game]);
+
+    let plan = run(&root, &["plan-run", "default", "--game", &game]);
+    let plan = String::from_utf8_lossy(&plan.stdout);
+    assert!(plan.contains("Wrapped v2/CLEO"), "{plan}");
+    assert!(!plan.contains("Wrapped v2/scripts"), "the switched-off root stays off: {plan}");
+    let preflight = run(&root, &["preflight", "default", "--game", &game]);
+    let preflight = String::from_utf8_lossy(&preflight.stdout);
+    assert!(!preflight.contains("matches no root"), "no setting is left behind: {preflight}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

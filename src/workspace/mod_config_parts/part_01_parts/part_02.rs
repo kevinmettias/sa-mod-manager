@@ -159,14 +159,16 @@ fn merge_mod_config(
             let Some(&old_index) = planner_roots.get(&source_key) else {
                 // A part of a previous root the planner now splits (`models`
                 // out of the package root) keeps the user's choice for that
-                // root: switched off, its parts stay off.
-                let whole = enclosing_split_root(SplitRootLookup {
+                // root: switched off, its parts stay off. So does a root an
+                // update renamed with its wrapper folder.
+                let lookup = SplitRootLookup {
                     old_roots: &old_roots,
                     snapshot: &old_generated,
                     planner_roots: &planner_roots,
                     fresh_sources: &fresh_sources,
                     part: &source_key,
-                });
+                };
+                let whole = enclosing_split_root(lookup).or_else(|| renamed_wrapper_root(lookup));
                 let Some(whole) = whole else {
                     continue;
                 };
@@ -257,6 +259,7 @@ fn planner_root_per_source(
 }
 
 /// Where to look for the previous root a fresh root is a part of.
+#[derive(Clone, Copy)]
 struct SplitRootLookup<'a>
 {
     old_roots: &'a [&'a serde_json::Value],
@@ -284,6 +287,32 @@ fn enclosing_split_root<'a>(lookup: SplitRootLookup<'a>) -> Option<&'a serde_jso
         })
         .max_by_key(|(key, _)| if whole_package(key) { 0 } else { key.len() })
         .map(|(_, &index)| lookup.old_roots[index]);
+}
+
+/// The previous planner root a fresh one replaces when an update renamed the
+/// package's wrapper folder (`Wrapped v1/scripts` is now `Wrapped v2/scripts`):
+/// the same path below a first folder the fresh plan no longer has, matched
+/// by exactly one previous root.
+fn renamed_wrapper_root(lookup: SplitRootLookup<'_>) -> Option<&serde_json::Value>
+{
+    let (wrapper, rest) = lookup.part.split_once('/')?;
+    let mut previous = lookup.planner_roots.iter().filter(|(key, _)| {
+        let Some((old_wrapper, old_rest)) = key.split_once('/') else {
+            return false;
+        };
+        let wrapper_prefix = format!("{old_wrapper}/");
+        let wrapper_gone = !lookup.fresh_sources.iter().any(|fresh| fresh.starts_with(&wrapper_prefix));
+        return old_wrapper != wrapper
+            && old_rest == rest
+            && wrapper_gone
+            && lookup.snapshot.contains_key(*key);
+    });
+    let (_, &index) = previous.next()?;
+    if previous.next().is_some()
+    {
+        return None;
+    }
+    return lookup.old_roots.get(index).copied();
 }
 
 /// Whether a previous root is the planner's: one it generated as written, or
