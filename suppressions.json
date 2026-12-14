@@ -34,6 +34,14 @@
       "expires": "2027-05-31"
     },
     {
+      "check": "check-parameter-count",
+      "path": "src/bin/sa-mod-manager-shim/win32.rs",
+      "message": "DialogBoxIndirectParamW",
+      "reason": "DialogBoxIndirectParamW is an `extern \"system\"` declaration; its five parameters are the Win32 ABI and cannot be grouped into a Rust struct without breaking the call.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
       "check": "check-field-grouping",
       "path": "src/workspace/cow/link_count.rs",
       "message": "ByHandleFileInformation",
