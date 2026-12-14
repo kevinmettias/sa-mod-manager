@@ -8,8 +8,6 @@ mod harness;
 mod preset_mix;
 #[path = "smoke_presets/profile_mix.rs"]
 mod profile_mix;
-#[path = "smoke_presets/profile_online_policy.rs"]
-mod profile_online_policy;
 #[path = "smoke_presets/enb_engine_files.rs"]
 mod enb_engine_files;
 #[path = "smoke_presets/reshade_shaders.rs"]

@@ -11,6 +11,8 @@ mod config_listing;
 mod declared_dependencies;
 #[path = "smoke_workbench/profile_patches.rs"]
 mod profile_patches;
+#[path = "smoke_workbench/profile_online_policy.rs"]
+mod profile_online_policy;
 #[path = "smoke_workbench/import_refusals.rs"]
 mod import_refusals;
 #[path = "smoke_workbench/load_order_rules.rs"]
