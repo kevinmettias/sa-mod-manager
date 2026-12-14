@@ -4,7 +4,6 @@ use crate::prelude::*;
 const LOCK_ATTEMPTS: u32 = 10_000;
 const EVIDENCE_LIMIT: usize = 5;
 const DISK_RESERVE_BYTES: u64 = 4 * 1024 * 1024 * 1024;
-use super::update_check::{DownloadInfo, UpdateCheckItem, check_updates};
 use super::transaction::Journal;
 use super::update_history::restore_mod_version;
 

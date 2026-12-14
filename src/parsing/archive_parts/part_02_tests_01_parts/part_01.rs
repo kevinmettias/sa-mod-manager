@@ -1,6 +1,5 @@
     use super::{ArchiveBackend, ExtractBudget, PARALLEL_ZIP_TEST_DIRECTORY_MODULUS, PARALLEL_ZIP_TEST_FILE_COUNT, archive_backend, collect_listing_name, ensure_contained_entry, entry_name_hazard, extract_archive_to_directory, extract_zip_to_directory, is_symlink_mode, list_archive_entries_native, missing_7zip_error_for_package, read_package_text_file, seven_zip_extract_error, validate_archive_entry_paths};
     use crate::prelude::*;
-    use zip::write::SimpleFileOptions;
 
     #[test]
     fn extraction_leaves_out_what_the_operating_system_added()

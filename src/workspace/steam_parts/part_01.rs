@@ -2,9 +2,7 @@
 /// still needs an update.
 const KEY_VALUE_TOKENS: usize = 2;
 const STEAM_STATE_UPDATE_REQUIRED: u64 = 4;
-use crate::prelude::{AppError, Path, PathBuf, Serialize};
 use std::collections::BTreeMap;
-use std::env;
 use std::fs;
 
 /// What Steam's own files say about one registered game install. The manager

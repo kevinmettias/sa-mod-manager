@@ -271,7 +271,6 @@ mod tests
     const SAMPLE_TOTAL_BYTES: u64 = 30;
     const BACKSLASH_BYTE: u8 = 92;
     const QUOTE_BYTE: u8 = 34;
-    use std::env;
 
     #[test]
     fn a_steam_client_installed_outside_program_files_is_found()

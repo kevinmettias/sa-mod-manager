@@ -1,10 +1,13 @@
 /// Fixture values: the deduped plan under judgment is what this names.
 #[cfg(test)]
 const SAMPLE_COUNT: usize = 2;
-use crate::prelude::{
-    BTreeMap, BTreeSet, InstallOperation, PackageReport, PathBuf, TargetKind, file_name,
-    normalize_path,
-};
+use crate::prelude::BTreeMap;
+use crate::prelude::BTreeSet;
+use crate::prelude::InstallOperation;
+use crate::prelude::PackageReport;
+use crate::prelude::TargetKind;
+use crate::prelude::file_name;
+use crate::prelude::normalize_path;
 
 /// A plan can carry both a whole-folder operation and narrower operations for
 /// content inside it. Two shapes produce this: ENB's readme sentence copies
@@ -287,6 +290,7 @@ fn split_folder(
     parts: &mut Vec<InstallOperation>,
 )
 {
+    use crate::prelude::PathBuf;
     let base = normalize_path(&operation.source_root);
     let base_parts = if base == "." || base.is_empty() { 0 } else { base.split('/').count() };
     let folder_parts = if folder.is_empty() { 0 } else { folder.split('/').count() };

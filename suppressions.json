@@ -259,22 +259,6 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/workspace/bootstrap_install_parts/part_01.rs",
-      "anchor": "fs::remove",
-      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-error-info",
-      "path": "src/workspace/bootstrap_install_parts/part_02.rs",
-      "anchor": "fs::remove",
-      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-error-info",
       "path": "src/workspace/content_store.rs",
       "anchor": "fs::remove",
       "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
@@ -790,113 +774,73 @@
     },
     {
       "check": "check-import-scope",
-      "path": "crates/sa-mod-manager-record-log/src/lib.rs",
-      "anchor": "Journal",
-      "reason": "This is a public re-export that forms the crate's API surface, so it cannot be scoped to a function body.",
+      "path": "src/workspace/bootstrap_install_parts/part_01_parts/part_01.rs",
+      "anchor": "BTreeMap",
+      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan cannot see: the sibling fragment and the test fragments use these names. Scoping any of them to install_bootstrap fails to compile; they must stay at module scope.",
       "owner": "kmett",
       "expires": "2027-05-31"
     },
     {
       "check": "check-import-scope",
-      "path": "src/parsing/archive_parts/part_01_parts/part_01_parts/part_01.rs",
-      "anchor": "Read",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
+      "path": "src/workspace/bootstrap_install_parts/part_01_parts/part_01.rs",
+      "anchor": "unix_now",
+      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan cannot see: the sibling fragment and the test fragments use these names. Scoping any of them to install_bootstrap fails to compile; they must stay at module scope.",
       "owner": "kmett",
       "expires": "2027-05-31"
     },
     {
       "check": "check-import-scope",
-      "path": "src/parsing/archive_parts/part_02_tests_01_parts/part_01.rs",
-      "anchor": "SimpleFileOptions",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
+      "path": "src/workspace/bootstrap_install_parts/part_01_parts/part_01.rs",
+      "anchor": "acquire_run_lock",
+      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan cannot see: the sibling fragment and the test fragments use these names. Scoping any of them to install_bootstrap fails to compile; they must stay at module scope.",
       "owner": "kmett",
       "expires": "2027-05-31"
     },
     {
       "check": "check-import-scope",
-      "path": "src/planning/graphics_overlay.rs",
-      "anchor": "prelude",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-import-scope",
-      "path": "src/planning/plan_dedupe_parts/part_01.rs",
-      "anchor": "prelude",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-import-scope",
-      "path": "src/platform/process.rs",
-      "anchor": "process",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-import-scope",
-      "path": "src/ui/san_andreas_mod_ui_parts/part_01_parts/part_01.rs",
-      "anchor": "egui",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-import-scope",
-      "path": "src/workspace/bootstrap_install_parts/part_01.rs",
-      "anchor": "prelude",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-import-scope",
-      "path": "src/workspace/declared_dependencies_parts/part_01.rs",
+      "path": "src/workspace/bootstrap_install_parts/part_01_parts/part_01.rs",
       "anchor": "fs",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
+      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan cannot see: the sibling fragment and the test fragments use these names. Scoping any of them to install_bootstrap fails to compile; they must stay at module scope.",
       "owner": "kmett",
       "expires": "2027-05-31"
     },
     {
       "check": "check-import-scope",
-      "path": "src/workspace/experiment_parts/part_01.rs",
-      "anchor": "sha256_bytes",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
+      "path": "src/workspace/bootstrap_install_parts/part_01_parts/part_01.rs",
+      "anchor": "safe_name",
+      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan cannot see: the sibling fragment and the test fragments use these names. Scoping any of them to install_bootstrap fails to compile; they must stay at module scope.",
       "owner": "kmett",
       "expires": "2027-05-31"
     },
     {
       "check": "check-import-scope",
-      "path": "src/workspace/saves_reconstruction_parts/part_01.rs",
-      "anchor": "saves",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
+      "path": "src/workspace/bootstrap_install_parts/part_01_parts/part_01.rs",
+      "anchor": "state_directory",
+      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan cannot see: the sibling fragment and the test fragments use these names. Scoping any of them to install_bootstrap fails to compile; they must stay at module scope.",
       "owner": "kmett",
       "expires": "2027-05-31"
     },
     {
-      "check": "check-import-scope",
-      "path": "src/workspace/steam_parts/part_01.rs",
-      "anchor": "prelude",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
+      "check": "check-error-info",
+      "path": "src/workspace/bootstrap_install_parts/part_01_parts/part_01.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
       "expires": "2027-05-31"
     },
     {
-      "check": "check-import-scope",
-      "path": "src/workspace/steam_parts/part_01.rs",
-      "anchor": "env",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
+      "check": "check-error-info",
+      "path": "src/workspace/bootstrap_install_parts/part_01_parts/part_01.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
       "expires": "2027-05-31"
     },
     {
-      "check": "check-import-scope",
-      "path": "src/workspace/update_apply_parts/part_01.rs",
-      "anchor": "update_check",
-      "reason": "This module is assembled from include! fragments, so the module-scope import is shared by code the checker's single-file scan does not see. Scoping the import to the named function fails to compile; the import must stay at module scope.",
+      "check": "check-error-info",
+      "path": "src/workspace/bootstrap_install_parts/part_01_parts/part_02.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
       "expires": "2027-05-31"
     }

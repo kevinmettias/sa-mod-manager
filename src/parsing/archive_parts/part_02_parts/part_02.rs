@@ -90,6 +90,7 @@ fn collect_files_recursive_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result
 #[cfg(test)]
 mod tests
 {
+    use zip::write::SimpleFileOptions;
     use crate::prelude::FixtureValue;
 /// Fixture values: the archive under judgment is what these name.
 const SAMPLE_READ_LIMIT: usize = 1024;

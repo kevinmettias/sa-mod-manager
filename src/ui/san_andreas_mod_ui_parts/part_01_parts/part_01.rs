@@ -1,7 +1,6 @@
 /// A window size is a width and a height.
 const WINDOW_DIMENSIONS: usize = 2;
 use crate::prelude::*;
-use eframe::egui;
 
 use super::preferences::UiPreferences;
 use super::state::{ThumbnailCache, UiState, UiTab, load_ui_state};

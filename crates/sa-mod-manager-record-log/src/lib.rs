@@ -11,7 +11,7 @@ pub use journal_error::JournalError;
 #[cfg(test)]
 mod tests
 {
-    use super::*;
+    use crate::Journal;
 
     /// Fixture values: the journal read under judgment is what these name.
     const SAMPLE_CAP: u64 = 1024;

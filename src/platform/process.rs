@@ -14,7 +14,9 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
-use std::process::{Child, Command, Output, Stdio};
+use std::process::Child;
+use std::process::Command;
+use std::process::Output;
 
 /// One configured external program invocation.
 #[derive(Clone, Debug)]
@@ -78,6 +80,7 @@ impl Tool
 
     fn command(&self) -> Command
     {
+        use std::process::Stdio;
         #[cfg(windows)]
         use std::os::windows::process::CommandExt;
         let mut command = Command::new(&self.program);

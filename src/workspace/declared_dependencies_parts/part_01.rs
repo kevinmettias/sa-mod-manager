@@ -12,7 +12,6 @@ use crate::workspace::{
 };
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::Path;
 #[cfg(test)]
 use std::env;

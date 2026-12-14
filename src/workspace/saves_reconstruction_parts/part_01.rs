@@ -4,7 +4,6 @@ use crate::prelude::{
     GameAdapterId, collect_files_recursive, copy_file_atomic, fs, read_capped, scan_saves_for_adapter,
     sha256_file, state_directory, unix_now, Write,
 };
-use crate::workspace::saves::{SaveSnapshot, SnapshotRequest, snapshot_saves_keeping};
 
 /// A recorded save→run provenance match.
 #[derive(Clone, Debug, Serialize)]

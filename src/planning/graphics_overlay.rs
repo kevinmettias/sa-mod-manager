@@ -1,8 +1,12 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
-use crate::prelude::{
-    BTreeMap, BTreeSet, InstallCandidate, InstallOperation, PackageEntry, PackageReport, Path,
-    TargetKind, normalize_path,
-};
+use crate::prelude::BTreeMap;
+use crate::prelude::BTreeSet;
+use crate::prelude::InstallCandidate;
+use crate::prelude::InstallOperation;
+use crate::prelude::PackageEntry;
+use crate::prelude::PackageReport;
+use crate::prelude::Path;
+use crate::prelude::normalize_path;
 
 /// The target strategy of ENB's own engine folder, which installs by name
 /// beside the game executable.
@@ -132,6 +136,7 @@ pub(crate) fn reshade_shader_operations(
     game_root: &Path,
 ) -> Vec<InstallOperation>
 {
+    use crate::prelude::TargetKind;
     let has_shader = report
         .entries
         .iter()

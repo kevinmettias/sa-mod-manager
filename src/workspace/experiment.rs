@@ -6,6 +6,7 @@
 //! provenance), each mod's imported source identity, and the installed game
 //! version. A digest over the canonical record makes two environments
 //! comparable without shipping their files.
+use super::content_identity::sha256_bytes;
 include!("experiment_parts/part_01.rs");
 include!("experiment_parts/part_02.rs");
 include!("experiment_parts/part_03.rs");
