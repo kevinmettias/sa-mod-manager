@@ -77,7 +77,7 @@ pub(crate) fn prepare_run(
     options: PrepareRunOptions,
 ) -> Result<PrepareRunReport, AppError>
 {
-pub(crate)     use super::rollback::rollback_journal;
+pub(crate)     use super::rollback::{RollbackOptions, rollback_journal_with_options};
     let preflight = preflight_profile(game_root, profile_name, ForceMode::from_force(options.force))?;
     if preflight.is_blocked()
     {
@@ -205,7 +205,11 @@ pub(crate)     use super::rollback::rollback_journal;
     };
     record_run_outcome(outcome_context, &status_result);
     let launch_result = interpret_launch_status(status_result);
-    let rollback_result = rollback_journal(&journal_path, game_root);
+    let rollback_result = rollback_journal_with_options(
+        &journal_path,
+        game_root,
+        RollbackOptions::after_play(),
+    );
     let report = PrepareRunReport {
         profile: profile_name.to_string(),
         journal: journal_path.display().to_string(),

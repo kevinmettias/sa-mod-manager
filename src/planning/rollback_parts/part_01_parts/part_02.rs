@@ -275,24 +275,28 @@ fn remove_created_directories(game_root: &Path, directories: &[PathBuf])
     }
 }
 
-fn ensure_current_hash_matches(dest: &Path, expected: Option<&str>) -> Result<(), AppError>
+/// `dest` as a changed destination when its bytes differ from the hash the
+/// transaction recorded after writing it; `None` when they match, when no
+/// hash was recorded, or when the file is gone.
+fn changed_destination(dest: &Path, expected: Option<&str>) -> Result<Option<ChangedDestination>, AppError>
 {
     let Some(expected) = expected else {
-        return Ok(());
+        return Ok(None);
     };
     if !dest.exists()
     {
-        return Ok(());
+        return Ok(None);
     }
     let actual = file_hash(dest)?;
-    if actual != expected
+    if actual == expected
     {
-        return Err(AppError::Usage(format!(
-            "rollback conflict: {} changed after this transaction (expected {expected}, found {actual})",
-            dest.display()
-        )));
+        return Ok(None);
     }
-    return Ok(());
+    return Ok(Some(ChangedDestination {
+        dest: dest.to_path_buf(),
+        expected: expected.to_string(),
+        actual,
+    }));
 }
 
 #[cfg(test)]

@@ -198,7 +198,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-all-on <profile>         Enable every mod in a profile",
     "  plan-run [profile] [--check-identical] [--json] [--game]   Preview files, sizes and overwrites without writing; --check-identical also reports destinations a run would skip or replace",
     "  prepare-run [profile] [--launch] [--no-modloader-profile] [--activate] [--force] [--json] [--game]   Materialize a profile (default: active); --activate sets the managed ModLoader profile; --force overrides preflight blockers; --json reports the journal and overrides",
-    "  cleanup-run <journal> [--keep-ini] [--game]   Remove temporary materialized files",
+    "  cleanup-run <journal> [--keep-ini] [--game]   Remove temporary materialized files; files changed during play are kept in the trash",
     "  extract-stage <package> [options] Extract package into managed staging only",
     "  rollback <journal> [--game path] Restore a recorded install transaction",
     "  recover [game-root]              Recover an interrupted permanent install and interrupted managed save sessions",

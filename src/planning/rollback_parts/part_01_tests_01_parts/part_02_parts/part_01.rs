@@ -147,6 +147,7 @@
             &game_root,
             RollbackOptions {
                 keep_modloader_ini: true,
+                ..RollbackOptions::default()
             },
         )
         .fixture("keep-ini must not abort on the rewritten ini");
@@ -210,6 +211,7 @@
             &game_root,
             RollbackOptions {
                 keep_modloader_ini: true,
+                ..RollbackOptions::default()
             },
         )
         .fixture("keep-ini must not abort on the rewritten ini");

@@ -250,4 +250,8 @@ action it describes. Prefixes the readers understand:
 Rollback restores `backup=` originals, removes `new=` files and leaves skip
 lines alone. A journal rolls back once: its records would still match a later
 run that deployed the same files, so cleaning it up again would undo that run. `cleanup-run` reverses a materialized run in reverse order;
-`--keep-ini` leaves `modloader.ini` as-is.
+`--keep-ini` leaves `modloader.ini` as-is. A file whose bytes changed since the
+run deployed it (a mod or overlay saving its settings during play) is copied
+to a `run-changes` trash batch before it is restored or removed, so cleanup
+never refuses over it and `trash restore` brings it back. `rollback` of a
+permanent install still refuses such a file: an install or edit since owns it.

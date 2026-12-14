@@ -28,7 +28,39 @@ const ROLLED_BACK_RECORD: &str = "rolled_back=";
 pub(crate) struct RollbackOptions
 {
     pub(crate) keep_modloader_ini: bool,
+    pub(crate) changed_files: ChangedFiles,
 }
+
+impl RollbackOptions
+{
+    /// How a run is cleaned up once the game has been played on it: the game
+    /// and its mods rewrite their own settings while they run.
+    pub(crate) fn after_play() -> Self
+    {
+        return Self {
+            keep_modloader_ini: false,
+            changed_files: ChangedFiles::KeepInTrash,
+        };
+    }
+}
+
+/// What a rollback does with a destination whose bytes changed after the
+/// transaction wrote it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ChangedFiles
+{
+    /// Refuse the whole rollback: something installed or edited since owns
+    /// the file now. A permanent install rolls back this way.
+    #[default]
+    Refuse,
+    /// Copy the changed bytes to the trash, then restore. A run is temporary,
+    /// and a CLEO script's ini, ReShade's preset or ENB's enbseries.ini is
+    /// rewritten while the game plays; refusing left the run in the game.
+    KeepInTrash,
+}
+
+/// The trash kind of the files a run cleanup keeps.
+const CHANGED_FILES_TRASH_KIND: &str = "run-changes";
 
 pub(crate) fn rollback_journal(journal_path: &Path, game_root: &Path) -> Result<(), AppError>
 {
@@ -90,8 +122,12 @@ pub(crate) fn rollback_journal_with_options(
         skipped.keep(&game_root.join("modloader").join("modloader.ini"));
     }
 
-    preflight_new_files(game_root, &rollback.new_files, &skipped)?;
-    preflight_backups(game_root, &rollback.backups, &skipped)?;
+    // A destination whose bytes differ from what this transaction wrote is
+    // collected, not refused at once: the options decide what becomes of it.
+    let mut changed = Vec::new();
+    preflight_new_files(game_root, &rollback.new_files, &skipped, &mut changed)?;
+    preflight_backups(game_root, &rollback.backups, &skipped, &mut changed)?;
+    settle_changed_destinations(game_root, &changed, options.changed_files)?;
 
     apply_rollback_actions(game_root, &rollback, &skipped)?;
     // Before the created directories go: a staged copy would keep one.
@@ -189,6 +225,7 @@ fn preflight_new_files(
     game_root: &Path,
     new_files: &[NewFileEntry],
     skipped: &KeptDestinations,
+    changed: &mut Vec<ChangedDestination>,
 ) -> Result<(), AppError>
 {
     for new_file in new_files
@@ -198,7 +235,8 @@ fn preflight_new_files(
             continue;
         }
         ensure_destination_allowed(game_root, &new_file.dest)?;
-        ensure_current_hash_matches(&new_file.dest, new_file.copied_hash.as_deref())?;
+        let change = changed_destination(&new_file.dest, new_file.copied_hash.as_deref())?;
+        changed.extend(change);
     }
     return Ok(());
 }
@@ -207,6 +245,7 @@ fn preflight_backups(
     game_root: &Path,
     backups: &[BackupEntry],
     skipped: &KeptDestinations,
+    changed: &mut Vec<ChangedDestination>,
 ) -> Result<(), AppError>
 {
     for backup in backups
@@ -232,7 +271,8 @@ fn preflight_backups(
         {
             continue;
         }
-        ensure_current_hash_matches(&backup.dest, backup.copied_hash.as_deref())?;
+        let change = changed_destination(&backup.dest, backup.copied_hash.as_deref())?;
+        changed.extend(change);
         ensure_backup_hash_matches(&backup.backup, backup.backup_hash.as_deref())?;
     }
     return Ok(());
@@ -252,6 +292,50 @@ fn destination_already_matches_backup(dest: &Path, expected: Option<&str>) -> Re
         return Ok(false);
     }
     return Ok(file_hash(dest)? == expected);
+}
+
+/// A destination whose bytes differ from the hash the transaction recorded
+/// after writing it.
+struct ChangedDestination
+{
+    dest: PathBuf,
+    expected: String,
+    actual: String,
+}
+
+/// Decide what becomes of the destinations that changed after the transaction
+/// wrote them. Refusing names the first. Keeping copies their current bytes
+/// into one trash batch before the rollback replaces or removes them, so
+/// nothing the game or the player saved in them is lost.
+fn settle_changed_destinations(
+    game_root: &Path,
+    changed: &[ChangedDestination],
+    policy: ChangedFiles,
+) -> Result<(), AppError>
+{
+    let Some(first) = changed.first() else {
+        return Ok(());
+    };
+    if policy == ChangedFiles::Refuse
+    {
+        return Err(AppError::Usage(format!(
+            "rollback conflict: {} changed after this transaction (expected {}, found {})",
+            first.dest.display(),
+            first.expected,
+            first.actual
+        )));
+    }
+    let paths: Vec<PathBuf> = changed.iter().map(|change| change.dest.clone()).collect();
+    let batch = crate::workspace::copy_paths_to_trash(game_root, CHANGED_FILES_TRASH_KIND, &paths)?;
+    if let Some(batch) = batch
+    {
+        log_warn!(
+            "kept {} file(s) changed since the run deployed them in the trash ({}); `trash restore` brings them back",
+            paths.len(),
+            batch.display()
+        );
+    }
+    return Ok(());
 }
 
 /// Remove the staged copies (`<dest>.sa-tmp`) a transaction killed mid-copy

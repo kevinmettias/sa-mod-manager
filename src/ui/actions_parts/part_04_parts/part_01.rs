@@ -495,6 +495,6 @@ fn mark_pending_run_handed_off(game_root: &Path, journal: &Path) -> Result<(), A
 fn cleanup_journal_for_game_root(game_root: &Path, journal: &Path) -> Result<(), AppError>
 {
     return validate_pending_journal(game_root, journal)
-        .and_then(|_| rollback_journal(journal, game_root))
+        .and_then(|_| rollback_journal_with_options(journal, game_root, RollbackOptions::after_play()))
         .and_then(|_| forget_pending_run(game_root, journal));
 }

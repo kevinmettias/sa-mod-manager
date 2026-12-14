@@ -1579,3 +1579,61 @@ fn a_mistyped_game_folder_is_refused_not_created()
     assert!(message.contains("not found"), "{message}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_file_the_game_changed_during_a_run_is_kept_and_the_run_cleaned_up()
+{
+    // Mods rewrite their own settings while the game runs: a CLEO script its
+    // ini, ReShade its ReShade.ini and preset, ENB its enbseries.ini. Cleanup
+    // compared every deployed file with the bytes the run copied and refused
+    // on the first that differed, so after a play session the run stayed in
+    // the game folder and every retry refused the same way. The changed bytes
+    // now go to the trash, where `trash restore` gets them back, and the game
+    // folder is restored.
+    let root = temp_root("changed_during_run");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    fs::create_dir_all(root.join("CLEO")).expect("create the CLEO folder");
+    fs::write(root.join("CLEO").join("tuner.ini"), b"original settings").expect("write the game's own ini");
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("tuner.zip");
+    write_zip(
+        &package,
+        &[
+            ("CLEO/tuner.cs", b"script"),
+            ("CLEO/tuner.ini", b"mod defaults"),
+            ("CLEO/extra.ini", b"extra defaults"),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+    let config = root.join(".sa-mod-manager").join("mods").join("tuner").join("mod.json");
+    run(&root, &["profile-add", "tuner", &config.display().to_string(), "--game", &game]);
+    run(&root, &["prepare-run", "tuner", "--game", &game]);
+    let replaced = root.join("CLEO").join("tuner.ini");
+    let created = root.join("CLEO").join("extra.ini");
+    assert_eq!(fs::read(&replaced).expect("the run deployed the ini"), b"mod defaults");
+    fs::write(&replaced, b"settings saved in game").expect("the game rewrites the replaced ini");
+    fs::write(&created, b"extra saved in game").expect("the game rewrites the created ini");
+
+    let journal = latest_journal(&root);
+    run(&root, &["cleanup-run", &journal.display().to_string(), "--game", &game]);
+
+    assert_eq!(fs::read(&replaced).expect("the original is back"), b"original settings");
+    assert!(!created.exists(), "the file the run created is removed");
+    assert!(!root.join("CLEO").join("tuner.cs").exists(), "the run is cleaned up");
+    let listing = run(&root, &["trash", "list", "--json", "--game", &game]);
+    let batches: serde_json::Value = serde_json::from_slice(&listing.stdout).expect("parse the trash listing");
+    let mut kept = Vec::new();
+    for batch in batches.as_array().expect("a list of batches")
+    {
+        let folder = PathBuf::from(batch["path"].as_str().expect("a batch path"));
+        for entry in batch["entries"].as_array().expect("batch entries")
+        {
+            let trashed = folder.join(entry["trashed"].as_str().expect("a trashed path"));
+            kept.push(fs::read(trashed).expect("read a kept file"));
+        }
+    }
+    kept.sort();
+    assert_eq!(kept, vec![b"extra saved in game".to_vec(), b"settings saved in game".to_vec()]);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

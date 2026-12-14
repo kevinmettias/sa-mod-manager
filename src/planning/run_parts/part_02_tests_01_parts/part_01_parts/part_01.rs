@@ -7,10 +7,10 @@ const SAMPLE_IGNORED_NUMBER: u32 = 42;
     #[test]
     fn a_failed_cleanup_is_reported_even_when_the_game_exits_with_an_error()
     {
-        // The "game" (cmd.exe as the profile's launcher) rewrites a deployed
-        // file, so the rollback refuses with a conflict, then exits with 3.
-        // The user must hear that the folder is still modded, and where the
-        // journal is, not only that the game failed.
+        // The "game" (cmd.exe as the profile's launcher) deletes the run's
+        // backups, so the rollback cannot put the original back, then exits
+        // with 3. The user must hear that the folder is still modded, and
+        // where the journal is, not only that the game failed.
         let game_root = test_root("launch_cleanup_failure");
         let source = game_root.join("sources").join("m");
         fs::create_dir_all(source.join("payload")).expect("create fixture");
@@ -34,13 +34,16 @@ const SAMPLE_IGNORED_NUMBER: u32 = 42;
             &game_root,
             &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
+        let mod_folder = game_root.join("modloader").join("m");
+        fs::create_dir_all(&mod_folder).expect("create the mod folder");
+        fs::write(mod_folder.join("m.txt"), "original").expect("a file the run backs up");
         let shell = env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
         crate::workspace::set_profile_launch_executable(&game_root, "default", Some(shell))
             .expect("set launcher");
         crate::workspace::set_profile_launch_args(
             &game_root,
             "default",
-            vec!["/C".to_string(), r"echo changed>modloader\m\m.txt&exit 3".to_string()],
+            vec!["/C".to_string(), r"rmdir /s /q .sa-mod-manager\backups&exit 3".to_string()],
         )
         .expect("set launch args");
 
