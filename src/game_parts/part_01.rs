@@ -280,6 +280,23 @@ impl GameAdapterId
         };
     }
 
+    /// Folders of the install the game reads loose files from, whatever their
+    /// extension: GTA IV keeps its HUD, font and loading-screen textures as
+    /// loose `.wtd` files in `pc/textures/`, so a package mirroring that path
+    /// replaces them by copying, with no archive to edit.
+    pub(crate) fn loose_game_folders(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => &["pc/textures"],
+            GameAdapterId::GtaSa
+            | GameAdapterId::GtaV
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => &[],
+        };
+    }
+
     /// Which asset family a file extension belongs to, for asset-level
     /// composition (`compose --take-family`) and asset tooling. Evidence-scoped:
     /// only extensions the stress run saw as texture/model payloads on that

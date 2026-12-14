@@ -75,6 +75,10 @@ fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<Ins
 /// (`update/common/data/…`) still count for every adapter.
 fn has_known_game_directory(parts: &[&str], adapter: Option<GameAdapterId>) -> bool
 {
+    if loose_game_folder_start(parts, adapter).is_some()
+    {
+        return true;
+    }
     let gta_iv_or_v = adapter
         .map(|adapter| adapter.is_game_directories_below_root_only())
         .unwrap_or(false);
@@ -96,6 +100,14 @@ fn root_before_known_game_directory(path: &str, adapter: Option<GameAdapterId>) 
         .map(|adapter| adapter.is_game_directories_below_root_only())
         .unwrap_or(false);
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    // A loose game folder (GTA IV's `pc/textures`) keeps the tree it starts:
+    // the source runs through its first folder, which the game's overlay maps.
+    let lower_parts: Vec<String> = parts.iter().map(|part| part.to_ascii_lowercase()).collect();
+    let lower_refs: Vec<&str> = lower_parts.iter().map(String::as_str).collect();
+    if let Some(start) = loose_game_folder_start(&lower_refs, adapter)
+    {
+        return parts.get(..=start).map_or_else(|| path.to_string(), |tree| tree.join("/"));
+    }
     for (idx, part) in parts.iter().enumerate()
     {
         let lower = part.to_ascii_lowercase();
@@ -361,6 +373,22 @@ fn install_candidate_from_detection(
 fn top_install_root(path: &str) -> &str
 {
     return path.split('/').find(|part| !part.is_empty()).unwrap_or(path);
+}
+
+/// Where in a path's (lower-case) segments one of the adapter's loose game
+/// folders starts, at any depth below a wrapper. A path inside the adapter's
+/// loose overlay folder (GTA IV's `update/`) is that overlay's, not the
+/// game folder's.
+fn loose_game_folder_start(parts: &[&str], adapter: Option<GameAdapterId>) -> Option<usize>
+{
+    let adapter = adapter?;
+    let overlay = adapter.loose_overlay_folder();
+    let start = adapter.loose_game_folders().iter().find_map(|folder| {
+        let segments: Vec<&str> = folder.split('/').collect();
+        return parts.windows(segments.len()).position(|window| window == segments.as_slice());
+    })?;
+    let in_overlay = parts.get(..start).is_some_and(|before| before.iter().any(|part| Some(*part) == overlay));
+    return (!in_overlay).then_some(start);
 }
 
 #[cfg(test)]

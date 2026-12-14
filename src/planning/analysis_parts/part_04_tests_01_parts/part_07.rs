@@ -230,3 +230,33 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_gta_iv_loose_texture_replacement_is_copied_into_pc_textures()
+    {
+        // GTA IV keeps its HUD, font and loading-screen textures loose in
+        // pc/textures/, and a mod replacing one ships it at that path. The
+        // .wtd fell to the OpenIV rule ("game archive content must be inserted
+        // with OpenIV") though no archive is involved, and nothing installed.
+        let root = test_root("iv_loose_textures");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("screens.zip");
+        write_zip_package(&package, &[("Screens/pc/textures/loadingscreens.wtd", "wtd")]);
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+
+        let manual: Vec<&str> = report.manual_payloads.iter().map(|payload| payload.path.as_str()).collect();
+        assert!(manual.is_empty(), "no OpenIV step for a loose file: {manual:?}");
+        let targets: Vec<PathBuf> = plan.operations.iter().map(|operation| operation.target_root.clone()).collect();
+        assert_eq!(targets, vec![root.join("pc")], "the package's pc/ tree lands on the game's");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
