@@ -220,4 +220,53 @@ mod tests
         analyze_package(&output, &san_andreas).fixture("the same game reads it");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn an_imported_wrap_installs_into_its_own_modloader_folder()
+    {
+        // A wrap records its roots as the exporting game resolved them, the
+        // mod's ModLoader folder by that game's id (`modloader/100_car`).
+        // Imported under another id, the mod still deployed into 100_car: a
+        // different mod of that id shared the folder, its priority and its
+        // ignore rule. A deeper part of the folder keeps its place.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-wrap-folder-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = state_directory(&root).join("library").join("car").join("source");
+        fs::create_dir_all(source.join("Car")).fixture("create source");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
+        fs::write(source.join("Car").join("car.dff"), b"model").fixture("write model");
+        fs::write(source.join("Car").join("car.txd"), b"texture").fixture("write texture");
+        let config_dir = state_directory(&root).join("mods").join("car");
+        fs::create_dir_all(&config_dir).fixture("create config");
+        let config = serde_json::json!({
+            "version": 1, "id": "car", "package": "x", "source_root": source.display().to_string(), "enabled": true,
+            "install_roots": [
+                {"source": "Car/car.dff", "target": "modloader/100_car", "kind": "modloader", "enabled": true, "optional": false},
+                {"source": "Car/car.txd", "target": "modloader/100_car/gta3.img", "kind": "modloader", "enabled": true, "optional": false}
+            ]
+        });
+        fs::write(config_dir.join("mod.json"), config.to_string()).fixture("write config");
+        let exported = export_wrap(&root, "car", None).fixture("export");
+        let renamed = root.join("other.wrap");
+        fs::copy(&exported, &renamed).fixture("save the wrap under another name");
+        let report = analyze_package(&renamed, &root).fixture("analyze the wrap");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+
+        let plan = build_install_plan(&report, &options);
+
+        let own = root.join("modloader").join(crate::settings::modloader_folder_name("other"));
+        let mut targets: Vec<PathBuf> = plan.operations.iter().map(|operation| operation.target_root.clone()).collect();
+        targets.sort();
+        assert_eq!(targets, vec![own.clone(), own.join("gta3.img")]);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }

@@ -148,7 +148,12 @@ fn build_install_plan_with_thresholds(
     let index = SourceStatsIndex::new(report);
     if !report.manifest_roots.is_empty()
     {
-        add_manifest_operations(report, &index, options, &mut collections);
+        let manifest = ManifestPlanContext {
+            index: &index,
+            options,
+            package_id: &package_id,
+        };
+        add_manifest_operations(report, &manifest, &mut collections);
     }
     else
     {
@@ -269,25 +274,33 @@ fn build_plan_warnings(report: &PackageReport) -> Vec<String>
     return warnings;
 }
 
+/// What turning a wrap's recorded roots into operations needs: the package's
+/// file sizes, the install, and the id the import gives the mod.
+struct ManifestPlanContext<'a>
+{
+    index: &'a SourceStatsIndex,
+    options: &'a CommandOptions,
+    package_id: &'a str,
+}
+
 fn add_manifest_operations(
     report: &PackageReport,
-    index: &SourceStatsIndex,
-    options: &CommandOptions,
+    context: &ManifestPlanContext<'_>,
     collections: &mut PlanBuildCollections,
 )
 {
     for root in &report.manifest_roots
     {
-        push_manifest_operation(root, index, options, collections);
+        push_manifest_operation(root, context, collections);
     }
 }
 fn push_manifest_operation(
     root: &ManifestInstallRoot,
-    index: &SourceStatsIndex,
-    options: &CommandOptions,
+    context: &ManifestPlanContext<'_>,
     collections: &mut PlanBuildCollections,
 )
 {
+    let options = context.options;
     let source = normalize_path(&root.source);
     if path_from_package_root(&source).is_err()
     {
@@ -317,7 +330,18 @@ fn push_manifest_operation(
             return;
         }
     };
-    let stats = index.stats(&source);
+    // A wrap records the mod's ModLoader folder by the exporting game's id;
+    // imported, the mod owns the folder its own id names, or two mods of
+    // different ids would share one.
+    let target_rel = if root.kind == TargetKind::ModLoader
+    {
+        own_modloader_folder(&target_rel, context.package_id)
+    }
+    else
+    {
+        target_rel
+    };
+    let stats = context.index.stats(&source);
     let target_root = options.game_root.join(target_rel);
     collections.operations.push(InstallOperation {
         source_root: source,
@@ -328,6 +352,23 @@ fn push_manifest_operation(
         notes: root.notes.clone(),
         optional: root.optional,
     });
+}
+
+/// A target under `modloader/<folder>` with the mod's own folder in place of
+/// `<folder>`; any deeper part (`gta3.img`) keeps its place. Other targets
+/// are returned as they are.
+fn own_modloader_folder(target: &Path, package_id: &str) -> PathBuf
+{
+    let mut parts = target.components();
+    let first = parts.next().map(|part| part.as_os_str().to_string_lossy().to_ascii_lowercase());
+    let has_folder = parts.next().is_some();
+    if first.as_deref() != Some("modloader") || !has_folder
+    {
+        return target.to_path_buf();
+    }
+    let mut own = PathBuf::from("modloader").join(crate::settings::modloader_folder_name(package_id));
+    own.extend(parts);
+    return own;
 }
 
 /// Build the `mod.json` install root a readme "copy source -> target" instruction
@@ -401,71 +442,4 @@ fn readme_folder_roots(context: &PlanReadmeContext<'_>) -> Vec<ReadmeFolderRoot>
         });
     }
     return roots;
-}
-
-/// Send `.cleo` plugins where the CLEO that will run loads them.
-/// `CLEO/cleo_plugins` is CLEO 5's plugin folder; CLEO 4 reads plugins from
-/// `CLEO/` only, and CLEO 5 still reads `CLEO/` as its legacy location.
-/// A package that ships CLEO itself (`cleo.asi`) replaces the game's CLEO, so
-/// its own layout decides: a plugin it keeps directly in its `cleo/` folder,
-/// CLEO 4's layout, goes to `CLEO/`; one in `cleo/cleo_plugins` stays there.
-/// Any other package follows the game's CLEO: on an older one, a root bound
-/// for `cleo_plugins` goes to `CLEO/`. A game with CLEO 5, or with no CLEO
-/// yet, keeps CLEO 5's layout.
-fn place_cleo_plugins_for_runtime(placement: &CleoPluginPlacement<'_>, operations: &mut [InstallOperation], warnings: &mut Vec<String>)
-{
-    let cleo = placement.game_root.join("CLEO");
-    let plugins = cleo.join("cleo_plugins");
-    let ships_cleo = placement.entries.iter().any(|entry| {
-        let path = normalize_path(&entry.path).to_ascii_lowercase();
-        return !entry.is_dir && path.rsplit('/').next() == Some("cleo.asi");
-    });
-    let bound_for_plugins = operations
-        .iter_mut()
-        .filter(|operation| is_same_target_root(&operation.target_root, &plugins));
-    if ships_cleo
-    {
-        for operation in bound_for_plugins.filter(|operation| is_cleo4_layout_plugin(&operation.source_root))
-        {
-            operation.target_root.clone_from(&cleo);
-        }
-        return;
-    }
-    if !crate::workspace::is_legacy_cleo_runtime(placement.game_root)
-    {
-        return;
-    }
-    let mut moved = 0usize;
-    for operation in bound_for_plugins
-    {
-        operation.target_root.clone_from(&cleo);
-        moved = moved.saturating_add(1);
-    }
-    if moved > 0
-    {
-        warnings.push(format!(
-            "this game runs CLEO 4, which loads plugins from CLEO/ only: {moved} plugin root(s) install there instead of CLEO/cleo_plugins"
-        ));
-    }
-}
-
-/// The game a plan installs into and the package's own files, which say
-/// whether it ships CLEO itself.
-struct CleoPluginPlacement<'a>
-{
-    game_root: &'a Path,
-    entries: &'a [PackageEntry],
-}
-
-/// Whether a root bound for the plugin folder holds plugins kept directly in
-/// a `cleo/` folder, the CLEO 4 layout: one such plugin, or the `cleo/`
-/// folder itself when every file in it is a plugin.
-fn is_cleo4_layout_plugin(source: &str) -> bool
-{
-    let source = normalize_path(source).to_ascii_lowercase();
-    let mut parts = source.rsplit('/');
-    let name = parts.next().unwrap_or_default();
-    let parent = parts.next().unwrap_or_default();
-    let is_plugin = Path::new(name).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("cleo"));
-    return name == "cleo" || (is_plugin && parent == "cleo");
 }
