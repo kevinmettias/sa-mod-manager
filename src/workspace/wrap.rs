@@ -269,4 +269,50 @@ mod tests
         assert_eq!(targets, vec![own.clone(), own.join("gta3.img")]);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn an_imported_wrap_keeps_the_option_its_roots_install()
+    {
+        // A wrap carries the mod's roots, so the option chosen before export
+        // installs, but the choice itself was not recorded: the imported mod
+        // listed no option chosen and the installed one as skipped, and
+        // `option <mod> <installed option> off` refused it as not selected.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-wrap-option-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let chrome = "Rims/Option A - Chrome";
+        let black = "Rims/Option B - Black";
+        let source = state_directory(&root).join("library").join("rims").join("source");
+        for option in [chrome, black]
+        {
+            fs::create_dir_all(source.join(option)).fixture("create option");
+            fs::write(source.join(option).join("wheels.dff"), option).fixture("write model");
+        }
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
+        let config_dir = state_directory(&root).join("mods").join("rims");
+        fs::create_dir_all(&config_dir).fixture("create config");
+        let config = serde_json::json!({
+            "version": 1, "id": "rims", "package": "x", "source_root": source.display().to_string(), "enabled": true,
+            "available_options": [chrome, black], "included_options": [chrome],
+            "install_roots": [{"source": chrome, "target": "modloader/100_rims", "kind": "modloader", "enabled": true, "optional": false}]
+        });
+        fs::write(config_dir.join("mod.json"), config.to_string()).fixture("write config");
+        let exported = export_wrap(&root, "rims", None).fixture("export");
+        let report = analyze_package(&exported, &root).fixture("analyze the wrap");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+
+        let plan = build_install_plan(&report, &options);
+
+        assert_eq!(plan.included_options, vec![chrome.to_string()]);
+        assert_eq!(plan.skipped_options, vec![black.to_string()]);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }

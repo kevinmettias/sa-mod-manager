@@ -72,14 +72,15 @@ fn make_install_plan(
             .map(crate::planning::plan_dedupe::option_collision_message),
     );
     order_overlay_operations(&mut operations);
+    let includes = includes_with_recorded_choices(report, &operations, &options.includes);
     return InstallPlan {
         package_id: parts.package_id,
         package: report.package.clone(),
         game_root: options.game_root.clone(),
         profile: options.profile.clone(),
         operations,
-        skipped_options: skipped_options(report, options),
-        included_options: options.includes.iter().cloned().collect(),
+        skipped_options: skipped_options(report, &includes),
+        included_options: includes.into_iter().collect(),
         warnings,
         selection_warnings: Vec::new(),
     };
@@ -195,12 +196,41 @@ fn order_overlay_operations(operations: &mut [InstallOperation])
 /// The option groups the plan leaves out, judged by the same rule that
 /// decides whether it installs them: an include in any case, or one of a
 /// parent folder, selects an option.
-fn skipped_options(report: &PackageReport, options: &CommandOptions) -> Vec<String>
+/// The caller's includes, and for a wrap the options its recorded roots
+/// install: the wrap carries the choice the exporting game made as roots,
+/// not as includes, and an imported mod must still list it as chosen.
+fn includes_with_recorded_choices(
+    report: &PackageReport,
+    operations: &[InstallOperation],
+    includes: &BTreeSet<String>,
+) -> BTreeSet<String>
+{
+    let mut chosen = includes.clone();
+    if report.manifest_roots.is_empty()
+    {
+        return chosen;
+    }
+    for option in &report.option_groups
+    {
+        let option_key = normalize_path(option).to_ascii_lowercase();
+        let installed = operations.iter().any(|operation| {
+            let source = normalize_path(&operation.source_root).to_ascii_lowercase();
+            return source == option_key || source.starts_with(&format!("{option_key}/"));
+        });
+        if installed
+        {
+            chosen.insert(option.clone());
+        }
+    }
+    return chosen;
+}
+
+fn skipped_options(report: &PackageReport, includes: &BTreeSet<String>) -> Vec<String>
 {
     return report
         .option_groups
         .iter()
-        .filter(|option| !is_option_selected(&options.includes, option, &report.option_groups))
+        .filter(|option| !is_option_selected(includes, option, &report.option_groups))
         .cloned()
         .collect();
 }
