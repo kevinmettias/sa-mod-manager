@@ -138,3 +138,57 @@
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn the_folder_a_readme_copies_from_is_not_copied_itself()
+    {
+        // "2. Copy the models folder from Main to your GTA folder" was read as
+        // two copies, `Main/models -> models` and `Main -> Main`. The second
+        // overruled the readme's other steps, and the plan copied all of Main
+        // into a new Main folder in the game, where nothing loads.
+        let root = test_root("copy_from_folder");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("hd.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Main/gta_sa_hd.asi", "asi"),
+                ("Main/models/hd.txd", "txd"),
+                (
+                    "readme.txt",
+                    "Installation:\n1. Copy gta_sa_hd.asi to your GTA folder.\n2. Copy the models folder from Main to your GTA folder, overwrite.\n",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let placements: Vec<(String, PathBuf)> = plan
+            .operations
+            .iter()
+            .map(|operation| (operation.source_root.clone(), operation.target_root.clone()))
+            .collect();
+        assert!(
+            placements.contains(&("Main/gta_sa_hd.asi".to_string(), root.clone())),
+            "the plugin goes to the game folder: {placements:?}"
+        );
+        // San Andreas keeps the originals: models go to the mod's ModLoader
+        // folder as `models`, not over the game's own.
+        assert!(
+            placements.iter().any(|(source, target)| source == "Main/models" && target.ends_with("models")),
+            "the models folder stays models: {placements:?}"
+        );
+        assert!(
+            !placements.iter().any(|(_, target)| target.starts_with(root.join("Main"))),
+            "nothing lands in a Main folder: {placements:?}"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

@@ -52,6 +52,17 @@ fn readme_multi_folder_instructions(
             MultiSource::File(path) => push_named_file(&mut items, path),
         }
     }
+    // "Copy the models folder from Main": the folder another named one comes
+    // from is where that source is, not a second source.
+    let origins: Vec<String> = items
+        .iter()
+        .filter_map(|item| match item
+        {
+            MultiSource::Folder(name) if is_origin_of_named_folder(lower, name, &items, entries) => Some(name.clone()),
+            _ => None,
+        })
+        .collect();
+    items.retain(|item| !matches!(item, MultiSource::Folder(name) if origins.contains(name)));
     if items.len() < MATCH_MIN_ITEMS
     {
         return Vec::new();
@@ -208,6 +219,40 @@ fn package_sources_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<Mu
     }
     return named;
 }
+
+/// Whether a line names `folder` only as where another named folder comes
+/// from ("copy the models folder from Main"): the package keeps that other
+/// folder inside it, so it is the container of a source, not one itself.
+fn is_origin_of_named_folder(line: &str, folder: &str, items: &[MultiSource], entries: &[PackageEntry]) -> bool
+{
+    let words = name_words(&folder.to_ascii_lowercase());
+    let names_origin = ORIGIN_LEADS.iter().any(|lead| {
+        let phrase = format!("{lead}{words}");
+        return line.match_indices(&phrase).any(|(start, _)| {
+            let after = line.get(start.saturating_add(phrase.len())..).and_then(|rest| rest.chars().next());
+            return after.is_none_or(|character| character == ' ');
+        });
+    });
+    if !names_origin
+    {
+        return false;
+    }
+    let container = format!("{}/", folder.to_ascii_lowercase());
+    return items.iter().any(|item| {
+        let MultiSource::Folder(other) = item else {
+            return false;
+        };
+        let inner = format!("/{}/", other.to_ascii_lowercase());
+        return other != folder
+            && entries.iter().any(|entry| {
+                let path = normalize_path(&entry.path).to_ascii_lowercase();
+                return path.starts_with(&container) && path.contains(&inner);
+            });
+    });
+}
+
+/// The words a line uses to say where named content comes from.
+const ORIGIN_LEADS: [&str; 4] = ["from ", "from the ", "out of ", "out of the "];
 
 /// Package files the line names by file name, at any depth.
 fn multi_folder_target(line: &str, aliases: &[String], adapter: Option<GameAdapterId>) -> MultiFolderTarget
