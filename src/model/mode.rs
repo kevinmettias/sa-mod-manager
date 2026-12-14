@@ -36,11 +36,12 @@ impl HashDepth
     }
 }
 
-/// Whether a safety refusal may be overridden.
-#[derive(Clone, Copy, Debug)]
+/// Whether a safety refusal may be overridden. Unforced unless asked for.
+#[derive(Clone, Copy, Debug, Default)]
 pub(crate) enum ForceMode
 {
     Forced,
+    #[default]
     Unforced,
 }
 

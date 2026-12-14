@@ -10,6 +10,14 @@ pub(crate) fn launch_profile_via_vfs(
     options: VfsLaunchOptions,
 ) -> Result<VfsLaunchReport, AppError>
 {
+    // The mounts serve the same content a native run copies, so the profile
+    // a run refuses (a library that lost files, a mod awaiting review, an
+    // unmet requirement) is refused here too, before anything is mounted.
+    let preflight = super::preflight_profile(game_root, profile_name, options.force)?;
+    if preflight.is_blocked()
+    {
+        return Err(AppError::Usage(preflight.blocker_message()));
+    }
     let api = super::vfs_provider::api::open()?;
     if api.capabilities & (CAP_MOUNT | CAP_LAUNCH) != (CAP_MOUNT | CAP_LAUNCH)
     {

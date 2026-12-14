@@ -195,6 +195,78 @@ mod tests
         assert!(drift[0].contains("changed during the session"));
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    /// The fixture mod's library at import: two files, eight bytes. One of
+    /// them is gone by the launch.
+    const IMPORTED_FILES: usize = 2;
+    const IMPORTED_BYTES: u64 = 8;
+
+    #[test]
+    fn a_vfs_launch_runs_the_profiles_preflight_first()
+    {
+        // A native run, and an environment build, refuse a profile its
+        // preflight blocks. A VFS launch ran no preflight: it mounted a mod
+        // whose library had lost files since its import, and a mod awaiting
+        // review or missing a requirement launched the same way.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-preflight-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let library = state.join("library").join("m");
+        let source = library.join("source");
+        fs::create_dir_all(source.join("payload")).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
+        fs::write(source.join("payload").join("kept.dat"), b"kept").fixture("write fixture");
+        let record = serde_json::json!({
+            "version": 1,
+            "id": "m",
+            "package": "x",
+            "file_count": IMPORTED_FILES,
+            "total_bytes": IMPORTED_BYTES,
+        });
+        fs::write(library.join("import.json"), record.to_string()).fixture("write fixture");
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config_path.parent().fixture("config parent")).fixture("create fixture");
+        let config = serde_json::json!({
+            "version": 1,
+            "id": "m",
+            "package": "x",
+            "source_root": source,
+            "enabled": true,
+            "install_roots": [
+                {"source": "payload", "target": "data", "kind": "modloader", "enabled": true, "optional": false}
+            ],
+        });
+        fs::write(&config_path, config.to_string()).fixture("write fixture");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "m".to_string(),
+            enabled: true,
+            config: config_path,
+            ..Default::default()
+        });
+        write_profile_json(&root, &profile).fixture("write profile");
+        let options = VfsLaunchOptions {
+            accept_live: false,
+            allow_cloud: false,
+            verify: false,
+            allow_existing_writes: true,
+            manage_saves: false,
+            save_set: None,
+            force: ForceMode::Unforced,
+        };
+
+        let refused = launch_profile_via_vfs(&root, "p", options);
+
+        let message = refused.err().map_or_else(String::new, |err| err.to_string());
+        assert!(message.contains("library drifted"), "{message}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }
 
 #[cfg(not(windows))]

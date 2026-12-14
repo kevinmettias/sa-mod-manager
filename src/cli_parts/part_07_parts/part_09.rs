@@ -220,6 +220,8 @@ struct VfsCommandOptions
     allow_existing_writes: bool,
     shared: bool,
     game_root: PathBuf,
+    /// Override the profile's preflight blockers, as `prepare-run --force` does.
+    force: ForceMode,
 }
 
 /// One `vfs status` invocation.
@@ -300,6 +302,7 @@ fn vfs_launch(options: VfsCommandOptions) -> Result<(), AppError>
                     allow_existing_writes,
                     manage_saves: !shared,
                     save_set: vfs_save_set,
+                    force: options.force,
                 },
             )?;
             if json

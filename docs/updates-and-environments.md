@@ -428,7 +428,9 @@ check against a disposable directory: it mounts virtual files and launches both
 a 64-bit and a 32-bit hooked `cmd.exe` to read them, then checks that a new file
 was redirected to the overwrite directory. The 32-bit check requires the x86
 USVFS DLL and proxy beside the provider; GTA SA, IV and SR2 are 32-bit. It does
-not start the game. `vfs launch <profile>` mounts
+not start the game. `vfs launch <profile>` first runs the profile's preflight,
+as `prepare-run` and an environment build do (`--force` overrides its
+blockers), then mounts
 the profile's overlay plan, stages file-level overlays, mounts a per-profile
 overwrite directory at the root with create-target, launches the profile
 executable through the provider and waits for it; a bound save set runs inside a

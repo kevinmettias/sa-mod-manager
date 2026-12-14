@@ -11,6 +11,7 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut verify = true;
     let mut allow_existing_writes = false;
     let mut shared = false;
+    let mut force = false;
     let mut vfs_save_set: Option<String> = None;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
@@ -24,6 +25,7 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
             "--no-verify" => verify = false,
             "--allow-existing-writes" => allow_existing_writes = true,
             "--shared" => shared = true,
+            "--force" => force = true,
             "--save-set" =>
             {
                 vfs_save_set = Some(
@@ -56,13 +58,13 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return match subcommand.as_str()
     {
-        "status" => vfs_status(VfsCommandOptions { vfs_save_set, profile, json, accept_live, allow_cloud, verify, allow_existing_writes, shared, game_root }),
+        "status" => vfs_status(VfsCommandOptions { vfs_save_set, profile, json, accept_live, allow_cloud, verify, allow_existing_writes, shared, game_root, force: ForceMode::from_force(force) }),
 
-        "launch" => vfs_launch(VfsCommandOptions { vfs_save_set, profile, json, accept_live, allow_cloud, verify, allow_existing_writes, shared, game_root }),
+        "launch" => vfs_launch(VfsCommandOptions { vfs_save_set, profile, json, accept_live, allow_cloud, verify, allow_existing_writes, shared, game_root, force: ForceMode::from_force(force) }),
 
-        "probe" => vfs_probe(VfsCommandOptions { vfs_save_set, profile, json, accept_live, allow_cloud, verify, allow_existing_writes, shared, game_root }),
+        "probe" => vfs_probe(VfsCommandOptions { vfs_save_set, profile, json, accept_live, allow_cloud, verify, allow_existing_writes, shared, game_root, force: ForceMode::from_force(force) }),
 
-        "plan" => vfs_plan(VfsCommandOptions { vfs_save_set, profile, json, accept_live, allow_cloud, verify, allow_existing_writes, shared, game_root }),
+        "plan" => vfs_plan(VfsCommandOptions { vfs_save_set, profile, json, accept_live, allow_cloud, verify, allow_existing_writes, shared, game_root, force: ForceMode::from_force(force) }),
 
         other =>
         {

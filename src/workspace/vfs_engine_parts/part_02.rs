@@ -94,6 +94,9 @@ pub(crate) struct VfsLaunchOptions
     /// Use this save set for this launch only (an explicit per-run selection)
     /// instead of the profile's binding or its default vault.
     pub(crate) save_set: Option<String>,
+    /// Whether the profile's preflight blockers are overridden, as
+    /// `prepare-run --force` overrides them for a native run.
+    pub(crate) force: ForceMode,
 }
 
 /// The executable a VFS launch of `profile_name` starts. `explicit_variant` is

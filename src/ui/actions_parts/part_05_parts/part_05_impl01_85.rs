@@ -82,6 +82,7 @@ impl SanAndreasModUi
             LaunchSaveSet::Named(name) => (true, Some(name)),
         };
         let allow_cloud = self.allow_cloud;
+        let force = ForceMode::from_force(self.force_preflight);
         let (sender, receiver) = std::sync::mpsc::channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
@@ -95,6 +96,7 @@ impl SanAndreasModUi
                     allow_existing_writes: true,
                     manage_saves,
                     save_set: vfs_save_set,
+                    force,
                 },
             );
             let _ = sender.send(result);
