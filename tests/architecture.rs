@@ -1,7 +1,8 @@
 //! Architectural boundaries that are easy to erode and cheap to check:
 //! the engine modules must not depend on the UI or CLI layers, the
-//! extracted XVPE crates must not depend on the application, and no two
-//! tests share a fixture folder.
+//! extracted XVPE crates must not depend on the application, no two tests
+//! share a fixture folder, and no module is spliced together from fragments
+//! named by their position.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -265,4 +266,93 @@ fn windows_1252_byte(character: char) -> Option<u8>
     }
     let position = WINDOWS_1252_HIGH.chars().position(|high| high == character)?;
     return u8::try_from(position).ok().map(|offset| FIRST_HIGH_BYTE + offset);
+}
+
+/// Words that name a place in a sequence rather than what a file holds.
+const POSITION_WORDS: [&str; 5] = ["part", "impl", "section", "chunk", "piece"];
+
+/// Every Rust source file the crate and its tests compile from.
+fn source_files(root: &Path) -> Vec<PathBuf>
+{
+    return ["src", "tests", "crates"]
+        .into_iter()
+        .flat_map(|directory| rust_files(&root.join(directory)))
+        .collect();
+}
+
+#[test]
+fn no_source_is_spliced_in_with_include()
+{
+    // The modules were once cut into fragments pasted back with include!. A
+    // fragment shares its owner's namespace, so it divides nothing, and it
+    // hid the owner's real size from the file-size gate. Divide a module into
+    // child modules instead. The token is built in two halves so this file
+    // does not match itself.
+    let token = concat!("include", "!(");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut spliced = Vec::new();
+    for file in source_files(root)
+    {
+        let text = fs::read_to_string(&file).expect("read source file");
+        for (index, line) in text.lines().enumerate()
+        {
+            if line.contains(token)
+            {
+                spliced.push(format!("{}:{}", file.display(), index.saturating_add(1)));
+            }
+        }
+    }
+    assert!(spliced.is_empty(), "source spliced in with include!: {spliced:#?}");
+}
+
+#[test]
+fn no_source_path_is_named_by_its_position()
+{
+    // part_01.rs, impl01_02.rs, *_parts/ and sections/ said where a fragment
+    // sat, not what it held. A file or folder is named for its responsibility.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut positional = Vec::new();
+    for file in source_files(root)
+    {
+        let relative = file
+            .strip_prefix(root)
+            .expect("source file under the manifest")
+            .to_string_lossy()
+            .replace('\\', "/");
+        let path = relative.trim_end_matches(".rs");
+        let (folders, file_name) = path.rsplit_once('/').unwrap_or(("", path));
+        let names_a_position = is_ordinal_name(file_name)
+            || folders
+                .split('/')
+                .any(|folder| is_fragment_folder(folder) || is_ordinal_name(folder));
+        if names_a_position
+        {
+            positional.push(relative);
+        }
+    }
+    assert!(positional.is_empty(), "files or folders named by position: {positional:#?}");
+}
+
+/// A folder that held a module's include! fragments.
+fn is_fragment_folder(name: &str) -> bool
+{
+    return name == "sections" || name.ends_with("_parts");
+}
+
+/// A name built from a position word and its number: `part_01`, `impl01_02`,
+/// `tests_part_1`.
+fn is_ordinal_name(name: &str) -> bool
+{
+    let words: Vec<&str> = name.split('_').collect();
+    let starts_with_digit = |word: &str| word.starts_with(|character: char| character.is_ascii_digit());
+    let followed_by_number = words
+        .iter()
+        .zip(words.iter().skip(1))
+        .any(|(word, next)| POSITION_WORDS.contains(word) && starts_with_digit(next));
+    let fused_with_number = words.iter().any(|word| {
+        return POSITION_WORDS
+            .iter()
+            .any(|position| word.strip_prefix(position).is_some_and(starts_with_digit));
+    });
+    return followed_by_number || fused_with_number;
 }
