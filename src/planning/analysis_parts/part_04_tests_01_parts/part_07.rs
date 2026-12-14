@@ -414,3 +414,54 @@
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_portuguese_or_spanish_readme_places_the_files_it_names()
+    {
+        // Spanish and Portuguese are language packs the readme reader knows,
+        // but only "copiar", "copie" and "instalar" counted as install verbs.
+        // "Coloque o arquivo Script.cs na pasta CLEO" and "Pon la carpeta
+        // Coche dentro de modloader" were not read at all: the whole wrapper
+        // was installed, the readme copied into CLEO beside the script.
+        let root = test_root("portuguese_spanish_readmes");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let cases = [
+            (
+                "script.zip",
+                vec![
+                    ("Pack/Script.cs", "cs"),
+                    ("Pack/Leia-me.txt", "Coloque o arquivo Script.cs na pasta CLEO.\n"),
+                ],
+                "Pack/Script.cs",
+            ),
+            (
+                "car.zip",
+                vec![
+                    ("Pack/Coche/coche.dff", "d"),
+                    ("Pack/Coche/coche.txd", "t"),
+                    ("Pack/Leeme.txt", "Pon la carpeta \"Coche\" dentro de modloader.\n"),
+                ],
+                "Pack/Coche",
+            ),
+        ];
+        for (name, files, named) in cases
+        {
+            let package = root.join(name);
+            write_zip_package(&package, &files);
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+
+            assert_eq!(sources, vec![named], "{name}");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
