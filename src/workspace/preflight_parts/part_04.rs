@@ -89,8 +89,9 @@ fn push_missing_asi_loader_warning(
     {
         return;
     }
+    let verb = if needing.len() == 1 { "needs" } else { "need" };
     outcome.warnings.push(format!(
-        "{} need an ASI loader, but there is no ASI loader in this game (Silent's keeps the game's vorbisFile.dll as vorbisHooked.dll; the Ultimate ASI Loader is a proxy such as dinput8.dll): no .asi loads until one is installed",
+        "{} {verb} an ASI loader, but there is no ASI loader in this game (Silent's keeps the game's vorbisFile.dll as vorbisHooked.dll; the Ultimate ASI Loader is a proxy such as dinput8.dll): no .asi loads until one is installed",
         needing.join(", ")
     ));
 }
@@ -330,6 +331,7 @@ mod tests
     include!("sections/part_23.rs");
     include!("sections/part_24.rs");
     include!("sections/part_25.rs");
+    include!("sections/part_26.rs");
 }
 
 #[cfg(test)]
