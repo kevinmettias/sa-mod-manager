@@ -1,0 +1,210 @@
+//! `games`, `game` and `game version`: discovered installs, the installed mod infrastructure and the game version.
+
+use crate::prelude::{AppError, discover_installs, discovery_roots, env, evaluate_all_game_compat, GameCompatStatus, inspect_game, load_instances, PathBuf, refresh_game_version, register_installs, unregister_instance};
+use super::{optional_game_root_from_raw_arguments, usage_error, default_game_root_path, GAME_FLAG, GAME_FLAG_REQUIRES_PATH, print_json_report};
+
+pub(super) fn handle_game_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    // Only the `version` subcommand is consumed here: any other first
+    // argument is the game folder (`game <game-root>`) and must reach the
+    // game-root parser, not be dropped while it is checked.
+    if arguments.first().map(String::as_str) == Some("version")
+    {
+        return handle_game_version_command(arguments.into_iter().skip(1).collect());
+    }
+    let game_root = optional_game_root_from_raw_arguments(arguments)?;
+    return inspect_game(&game_root);
+}
+
+pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut register = false;
+    let mut forget: Option<String> = None;
+    let mut roots = Vec::new();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--register" => register = true,
+            "--forget" => {
+                forget = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--forget requires an instance id"))?,
+                );
+            }
+            "--roots" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--roots requires a path-separated list"));
+                };
+                roots.extend(env::split_paths(&value));
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    if let Some(id) = forget
+    {
+        if unregister_instance(&id)?
+        {
+            println!("forgot registered instance {id}");
+        }
+        else
+        {
+            println!("no registered instance {id}");
+        }
+        return Ok(());
+    }
+    if roots.is_empty()
+    {
+        roots = discovery_roots(&default_game_root_path(), &load_instances());
+    }
+    let installs = discover_installs(&roots);
+    if json
+    {
+        let text = serde_json::to_string_pretty(&installs)
+            .map_err(|err| AppError::Tool(format!("serialize game installs: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if installs.is_empty()
+    {
+        println!("No supported game installs found. Pass --roots <steam common folder>.");
+        return Ok(());
+    }
+    if register
+    {
+        match register_installs(&installs)?
+        {
+            Some(path) => println!("registered {} installs in {}", installs.len(), path.display()),
+            None => println!("could not determine a registry location; set a config path"),
+        }
+    }
+    for install in installs
+    {
+        println!(
+            "{} [{}] {}",
+            install.display_name,
+            install.adapter.as_str(),
+            install.root
+        );
+        println!("  instance id: {}", install.id);
+        for variant in &install.variants
+        {
+            println!(
+                "  {} ({}): {}",
+                variant.display_name,
+                variant.id,
+                variant.executables.join(", ")
+            );
+            if !variant.episodes.is_empty()
+            {
+                println!("    episodes: {}", variant.episodes.join(", "));
+            }
+            println!(
+                "    strategies: placement={} deployment={} load-order={} conflict={} launch={} saves={} bootstrap={}",
+                variant.strategies.placement,
+                variant.strategies.deployment,
+                variant.strategies.load_order,
+                variant.strategies.conflict,
+                variant.strategies.launch,
+                variant.strategies.saves,
+                variant.strategies.bootstrap
+            );
+        }
+    }
+    return Ok(());
+}
+
+/// `update check` / `update status`: the offline update core plus (later)
+/// network providers. Both print the same report.
+pub(super) fn handle_game_version_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--refresh" => {}
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other => {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+        }
+    }
+    let refresh = refresh_game_version(&game_root)?;
+    let evaluated = if refresh.changed
+    {
+        evaluate_all_game_compat(&game_root, &refresh.info)
+    }
+    else
+    {
+        Vec::new()
+    };
+    let incompatible = evaluated
+        .iter()
+        .filter(|(_, evaluation)| {
+            evaluation.status == GameCompatStatus::ExplicitIncompatible
+        })
+        .count();
+    if json
+    {
+        let mut value = serde_json::to_value(&refresh)
+            .map_err(|err| AppError::Tool(format!("serialize game version: {err}")))?;
+        if refresh.changed
+        {
+            value["compatibility_rechecked"] = serde_json::json!(evaluated.len());
+            value["explicitly_incompatible"] = serde_json::json!(incompatible);
+        }
+        print_json_report(&value)?;
+        return Ok(());
+    }
+    println!("game version: {}", refresh.info.display);
+    println!("adapter: {}", refresh.info.adapter);
+    println!("variant: {}", refresh.info.variant);
+    if let Some(numeric) = &refresh.info.numeric_version
+    {
+        println!("numeric version: {numeric}");
+    }
+    if let Some(build) = refresh.info.build_id
+    {
+        println!("steam build: {build}");
+    }
+    println!("generation: {}", refresh.info.generation);
+    if refresh.changed
+    {
+        println!(
+            "game updated from {}",
+            refresh
+                .previous_display
+                .clone()
+                .unwrap_or_else(|| "(unknown)".to_string())
+        );
+        println!(
+            "compatibility re-evaluated for {} mod(s){}",
+            evaluated.len(),
+            if incompatible > 0
+            {
+                format!("; {incompatible} explicitly incompatible")
+            }
+            else
+            {
+                String::new()
+            }
+        );
+    }
+    return Ok(());
+}

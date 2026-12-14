@@ -1,0 +1,205 @@
+//! `saves`: save files, save sets, save sessions and the runtime bridge.
+
+use crate::prelude::{acquire_run_lock, AppError, begin_save_session, BeginSaveSession, branch_save_set, BranchSaveSet, capture_provider_descriptors, capture_save_set, CaptureOptions, CaptureRequest, create_save_set, diff_save_revisions, discover_save_root_for_adapter, DryRun, dump_save, end_save_session, ForceMode, human_bytes, import_save_revision, ImportSaveRevision, ingest_runtime_response, inspect_artifact, inspect_save_file, is_save_set_present, label_save_revision, link_save_artifact, list_save_sets, list_sessions, LiveSaves, NewSaveSetSource, open_save_document, Path, PathBuf, prune_save_objects, prune_save_snapshots, read_active_profile, read_replay_trace, read_save, read_save_set_index, record_current_saves, recover_save_sessions, replay_report, request_runtime_capture, resolve_save_policy, ResolvedSavePolicy, restore_history, restore_save_snapshot, RevisionLabel, runtime_bridge_status, RuntimeCaptureSpec, safe_name, save_history, SaveArtifactKey, SaveArtifactLink, SaveBackupMode, SavePolicyOverrides, SaveRevisionTarget, SaveRootSource, scan_saves_for_adapter, set_profile_save_set, simulate_replay, snapshot_saves, unlink_save_artifact, write_replay_jsonl};
+use super::{usage_error, print_json_report, default_game_root_path, GAME_FLAG, GAME_FLAG_REQUIRES_PATH, OutputMode, PROFILE_FLAG, PROFILE_FLAG_REQUIRES_NAME};
+
+mod inspect;
+mod dump;
+mod edit;
+mod replay;
+mod artifact;
+mod runtime_bridge;
+mod snapshots;
+mod policy;
+mod roots;
+mod sets;
+mod session;
+mod fields;
+mod copy;
+mod presets;
+
+pub(super) use self::inspect::handle_save_inspect_command;
+pub(super) use self::dump::handle_save_dump_command;
+pub(super) use self::edit::handle_save_edit_command;
+pub(super) use self::replay::handle_save_replay_command;
+pub(super) use self::artifact::handle_save_artifact_command;
+pub(super) use self::runtime_bridge::handle_save_runtime_command;
+pub(super) use self::snapshots::SaveRestoreCommandOptions;
+pub(super) use self::snapshots::restore_saves_command;
+pub(super) use self::snapshots::print_saves_history;
+pub(super) use self::policy::print_saves_policy;
+pub(super) use self::policy::print_saves_discovery;
+pub(super) use self::roots::save_roots_for_command;
+pub(super) use self::roots::save_root_sources;
+pub(super) use self::sets::handle_save_set_command;
+pub(super) use self::session::handle_save_session_command;
+use self::fields::{handle_save_get_command, handle_save_patch_command, handle_save_diff_command};
+use self::copy::handle_save_copy_command;
+use self::presets::handle_save_preset_command;
+
+pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    // Save sets and managed sessions have their own flag grammar; dispatch them
+    // before the legacy save-policy parser so new flags are not rejected.
+    if let Some(first) = arguments.first()
+    {
+        if first == "inspect"
+        {
+            return handle_save_inspect_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "dump"
+        {
+            return handle_save_dump_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "get"
+        {
+            return handle_save_get_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "patch"
+        {
+            return handle_save_patch_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "diff"
+        {
+            return handle_save_diff_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "copy"
+        {
+            return handle_save_copy_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "preset"
+        {
+            return handle_save_preset_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "edit"
+        {
+            return handle_save_edit_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "artifact"
+        {
+            return handle_save_artifact_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "runtime"
+        {
+            return handle_save_runtime_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "replay"
+        {
+            return handle_save_replay_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "set"
+        {
+            return handle_save_set_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "session"
+        {
+            return handle_save_session_command(arguments.into_iter().skip(1).collect());
+        }
+    }
+    let mut subcommand = "history".to_string();
+    let mut game_root = None;
+    let mut profile = None;
+    let mut overrides = SavePolicyOverrides::default();
+    let mut positional = Vec::new();
+    let mut force = false;
+    let mut yes = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--force" => force = true,
+            "--yes" => yes = true,
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = Some(PathBuf::from(value));
+            }
+            PROFILE_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(PROFILE_FLAG_REQUIRES_NAME));
+                };
+                profile = Some(safe_name(&value));
+            }
+            "--save-root" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--save-root requires a path"));
+                };
+                overrides.save_root = Some(PathBuf::from(value));
+            }
+            "--save-backup" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--save-backup requires off|snapshot|prompt"));
+                };
+                overrides.mode = Some(SaveBackupMode::from_name(&value).ok_or_else(|| {
+                    usage_error("--save-backup requires off|snapshot|prompt")
+                })?);
+            }
+            "--save-backup-dir" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--save-backup-dir requires a path"));
+                };
+                overrides.backup_dir = Some(PathBuf::from(value));
+            }
+            "--save-retention" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--save-retention requires a count"));
+                };
+                overrides.retention = Some(value.parse::<usize>().map_err(|err| {
+                    usage_error(&format!("--save-retention requires a positive integer: {err}"))
+                })?);
+            }
+            other if other.starts_with("--") => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => positional.push(other.to_string()),
+        }
+    }
+    if let Some(first) = positional.first()
+    {
+        subcommand = first.clone();
+    }
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let policy = resolve_save_policy(&game_root, &profile, &overrides);
+    return match subcommand.as_str()
+    {
+        "discover" => return print_saves_discovery(&policy),
+        "snapshot" => {
+            let snapshot = snapshot_saves(&game_root, &profile, &policy, "manual")?;
+            match snapshot
+            {
+                Some(snapshot) => println!("snapshot: {}", snapshot.directory),
+                None => println!("snapshot: none (disabled or no save files)"),
+            }
+            return Ok(());
+        }
+        "history" => return print_saves_history(&game_root),
+        "record" => {
+            let recorded = record_current_saves(&game_root, &profile, &policy)?;
+            println!("recorded {recorded} save(s) for profile {profile}");
+            return Ok(());
+        }
+        "restore" => restore_saves_command(SaveRestoreCommandOptions {
+            game_root: &game_root,
+            policy: &policy,
+            positional: &positional,
+            yes,
+            force,
+        }),
+
+        "prune" => {
+            prune_save_snapshots(&policy, &profile)?;
+            println!("pruned profile {profile}: {}", policy.backup_dir.display());
+            return Ok(());
+        }
+        "policy" => print_saves_policy(&profile, &policy),
+
+        other => {
+            return Err(AppError::Usage(format!(
+                "unknown saves subcommand `{other}`; expected discover, snapshot, history, record, restore, prune, or policy"
+            )));
+        }
+    };
+}

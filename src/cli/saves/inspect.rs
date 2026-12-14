@@ -1,0 +1,72 @@
+//! `saves inspect`: read-only GTA SA save metadata (size, checksum, version, name, money, missions).
+
+use super::{AppError, PathBuf, usage_error, inspect_save_file, print_json_report};
+
+pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut json = false;
+    for argument in arguments
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_some()
+                {
+                    return Err(usage_error("saves inspect takes one save file"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("saves inspect needs a save file"))?;
+    let info = inspect_save_file(&path)?;
+    if json
+    {
+        print_json_report(&info)?;
+        return Ok(());
+    }
+    println!("save: {}", info.file);
+    if let Some(slot) = info.slot
+    {
+        println!("slot: {slot}");
+    }
+    if let Some(name) = &info.save_name
+    {
+        if !name.is_empty()
+        {
+            println!("name: {name}");
+        }
+    }
+    println!(
+        "size: {} byte(s), checksum: {}",
+        info.bytes,
+        if info.checksum_ok { "ok" } else { "mismatch" }
+    );
+    println!("version: {:#010x}", info.version);
+    if let Some(money) = info.money
+    {
+        println!("money: ${money}");
+    }
+    if let Some(missions) = info.mission_count
+    {
+        println!("missions: {missions}");
+    }
+    if let Some(address) = info.on_mission_address
+    {
+        println!("on-mission variable address: {address:#010x}");
+    }
+    for note in &info.confidence
+    {
+        println!("  {note}");
+    }
+    return Ok(());
+}

@@ -1,0 +1,53 @@
+//! The `profile-*` and `step-*` verbs: create, edit, export and patch profiles.
+
+use crate::prelude::{acquire_run_lock, add_mod_to_profile_json, add_profile_patch, AddProfilePatch, AppError, apply_step_suggestions, BundleImportRequest, clear_profile_patches, clear_step_choice, copy_profile, create_profile, delete_profile, export_profile_bundle, export_profile_patches, import_profile_bundle, import_profile_patches, LineAt, list_profile_patches, list_profiles, log_warn, OnlinePolicy, PatchMerge, PatchPreview, Path, PathBuf, PinReach, preview_profile_patch, ProfileModActivation, read_active_profile, read_profile_display, remove_mod_from_profile_json, rename_profile, safe_name, safe_profile_name, SaveBackupMode, SavePolicyOverrides, set_active_profile, set_all_profile_mods, set_profile_display, set_profile_folder_priority, set_profile_ignore_file, set_profile_launch_args, set_profile_launch_executable, set_profile_mod_activation, set_profile_mod_order, set_profile_online_policy, set_profile_online_risk_acknowledged, set_profile_root_override, set_profile_root_target, set_profile_save_policy, set_profile_skip_file, set_profile_variant, set_profile_winner, set_step_choice, show_profile_json, suggest_step_choices};
+use super::{CliArguments, optional_game_root_from_cli_arguments, game_root_from_cli_arguments, optional_game_root_from_raw_arguments, default_game_root_path, usage_error, GAME_FLAG, GAME_FLAG_REQUIRES_PATH, print_json_report, Toggle, END_OF_OPTIONS, parse_on_off};
+
+mod lifecycle;
+mod display;
+mod mod_selection;
+mod diff;
+mod patches;
+mod export_import;
+mod decisions;
+mod launch_settings;
+mod install_roots;
+mod save_policy;
+
+pub(super) use self::lifecycle::handle_profile_json_command;
+pub(super) use self::lifecycle::handle_profile_show_command;
+pub(super) use self::lifecycle::handle_profile_use_command;
+pub(super) use self::lifecycle::handle_profile_copy_command;
+pub(super) use self::lifecycle::handle_profile_rename_command;
+pub(super) use self::lifecycle::handle_profile_delete_command;
+pub(super) use self::lifecycle::handle_profiles_command;
+pub(super) use self::lifecycle::handle_profile_new_command;
+pub(super) use self::display::handle_profile_display_command;
+pub(super) use self::mod_selection::handle_profile_add_command;
+pub(super) use self::mod_selection::handle_profile_enable_command;
+pub(super) use self::mod_selection::handle_profile_disable_command;
+pub(super) use self::mod_selection::handle_profile_order_command;
+pub(super) use self::mod_selection::handle_profile_remove_command;
+pub(super) use self::mod_selection::handle_profile_priority_command;
+pub(super) use self::mod_selection::handle_profile_all_off_command;
+pub(super) use self::mod_selection::handle_profile_all_on_command;
+pub(super) use self::diff::handle_profile_diff_command;
+pub(super) use self::patches::handle_profile_patch_command;
+pub(super) use self::patches::handle_profile_export_patches_command;
+pub(super) use self::patches::handle_profile_import_patches_command;
+pub(super) use self::patches::handle_profile_patches_command;
+pub(super) use self::patches::handle_profile_unpatch_command;
+pub(super) use self::export_import::handle_profile_export_command;
+pub(super) use self::export_import::handle_profile_import_command;
+pub(super) use self::decisions::handle_profile_ignore_command;
+pub(super) use self::decisions::handle_profile_skip_command;
+pub(super) use self::decisions::handle_profile_winner_command;
+pub(super) use self::decisions::handle_step_choice_command;
+pub(super) use self::decisions::handle_step_suggest_command;
+pub(super) use self::launch_settings::handle_profile_args_command;
+pub(super) use self::launch_settings::handle_profile_variant_command;
+pub(super) use self::launch_settings::handle_profile_launcher_command;
+pub(super) use self::launch_settings::handle_profile_online_command;
+pub(super) use self::install_roots::handle_profile_root_command;
+pub(super) use self::install_roots::handle_profile_root_target_command;
+pub(super) use self::save_policy::handle_profile_save_policy_command;
