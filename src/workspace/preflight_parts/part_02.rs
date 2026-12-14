@@ -434,6 +434,7 @@ pub(crate) fn preflight_profile_verified(
 
     push_declared_findings(&mut outcome, game_root, profile_name);
     push_readme_conflict_warnings(&mut outcome, &profile);
+    push_broken_order_rules(&mut outcome, game_root, profile_name);
 
     outcome.blockers.sort();
     outcome.blockers.dedup();

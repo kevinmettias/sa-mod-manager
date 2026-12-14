@@ -8,7 +8,7 @@ const LOAD_ORDER_CONSTRAINT_LOOT: &str = "loot";
 const LOAD_ORDER_CONSTRAINT_README: &str = "readme";
 /// LOOT assigns every plugin to its `default` group unless a rule names one.
 const LOOT_DEFAULT_GROUP: &str = "default";
-const LOAD_ORDER_STATUS_APPLIED: &str = "applied";
+pub(crate) const LOAD_ORDER_STATUS_APPLIED: &str = "applied";
 const LOAD_ORDER_STATUS_IN_CYCLE: &str = "in-cycle";
 const LOAD_ORDER_STATUS_BLOCKED: &str = "blocked-by-cycle";
 pub(crate) const LOAD_ORDER_STATUS_MISSING: &str = "missing-mod";

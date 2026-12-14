@@ -323,6 +323,13 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         println!("profile: {}", report.profile);
         print_load_order_body(&report.order, &report.constraints, &report.cycle);
+        // A rule shown as applied shapes this suggestion; a run deploys the
+        // profile's own order until the suggestion is written.
+        let is_unwritten = !apply && report.order.iter().any(|entry| entry.current_order != entry.suggested_order);
+        if is_unwritten
+        {
+            println!("suggested order only; `load-order {profile} --apply` writes it to the profile");
+        }
     }
     if !report.cycle.is_empty()
     {
