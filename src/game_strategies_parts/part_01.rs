@@ -107,13 +107,7 @@ impl GameAdapterId
     {
         return match self
         {
-            GameAdapterId::GtaSa => &[
-                "not compatible with modloader",
-                "not compatible with mod loader",
-                "not compatible with mod-loader",
-                "do not use modloader",
-                "don't use modloader",
-            ],
+            GameAdapterId::GtaSa => &SA_MODLOADER_VETO_PHRASES,
             GameAdapterId::GtaIv
             | GameAdapterId::GtaV
             | GameAdapterId::SaintsRow2
@@ -131,15 +125,7 @@ impl GameAdapterId
     {
         return match self
         {
-            // The readme language packs (Portuguese, Spanish, Polish,
-            // Russian) name the method without the loader their own way.
-            GameAdapterId::GtaSa => &[
-                "without modloader", "without mod loader",
-                "sem modloader", "sem mod loader",
-                "sin modloader", "sin mod loader",
-                "bez modloadera", "bez modloader",
-                "без modloader", "без mod loader", "без модлоадер",
-            ],
+            GameAdapterId::GtaSa => &SA_MODLOADER_FREE_PHRASES,
             GameAdapterId::GtaIv
             | GameAdapterId::GtaV
             | GameAdapterId::SaintsRow2
@@ -153,7 +139,7 @@ impl GameAdapterId
     {
         return match self
         {
-            GameAdapterId::GtaSa => &["modloader", "mod loader", "mod-loader", "модлоадер"],
+            GameAdapterId::GtaSa => &SA_MODLOADER_NAMES,
             GameAdapterId::GtaIv
             | GameAdapterId::GtaV
             | GameAdapterId::SaintsRow2

@@ -41,3 +41,48 @@
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_that_rejects_modloader_is_heeded_in_every_readme_language()
+    {
+        // "not compatible with ModLoader" and "do not use ModLoader" place a
+        // package in the game tree instead of a ModLoader folder, but the
+        // phrases were English only. "não é compatível com o ModLoader", "no
+        // es compatible con ModLoader" and "не совместим с ModLoader" left the
+        // package in modloader/, which its author said it does not work from.
+        let root = test_root("modloader_veto_languages");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let readmes = [
+            ("pt.zip", "Extraia os arquivos na pasta do GTA SA (não é compatível com o ModLoader).\n"),
+            ("es.zip", "Extrae los archivos en la carpeta del GTA SA (no es compatible con ModLoader).\n"),
+            ("ru.zip", "Распакуйте файлы в папку с игрой (не совместим с ModLoader).\n"),
+        ];
+        for (name, readme) in readmes
+        {
+            let package = root.join(name);
+            write_zip_package(
+                &package,
+                &[
+                    ("Readme.txt", readme),
+                    ("FirstPerson.asi", "asi"),
+                    ("FirstPerson.ini", "ini"),
+                    ("data/fonts/fp_font.dat", "dat"),
+                ],
+            );
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let strategies: Vec<&str> = report
+                .install_candidates
+                .iter()
+                .map(|candidate| candidate.target_strategy.as_str())
+                .collect();
+
+            assert!(!strategies.is_empty(), "{name}: the payload is planned");
+            assert!(
+                strategies.iter().all(|strategy| !strategy.contains("modloader")),
+                "{name}: the readme veto removes every loader root: {strategies:?}"
+            );
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
