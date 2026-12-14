@@ -77,3 +77,6 @@ pub(crate) fn repair_mod_config_package(
     write_text_atomic(&path, &format!("{formatted}\n"))?;
     return Ok(repaired);
 }
+
+#[cfg(test)]
+mod tests;
