@@ -169,3 +169,88 @@ fn fixture_folder_names(text: &str) -> Vec<String>
     }
     return names;
 }
+
+/// Position N of this string is the character Windows-1252 decodes byte
+/// 0x80 + N to; the five bytes it leaves undefined stay C1 controls.
+const WINDOWS_1252_HIGH: &str = "\u{20ac}\u{81}\u{201a}\u{192}\u{201e}\u{2026}\u{2020}\u{2021}\u{2c6}\u{2030}\u{160}\u{2039}\u{152}\u{8d}\u{17d}\u{8f}\u{90}\u{2018}\u{2019}\u{201c}\u{201d}\u{2022}\u{2013}\u{2014}\u{2dc}\u{2122}\u{161}\u{203a}\u{153}\u{9d}\u{17e}\u{178}";
+const FIRST_HIGH_BYTE: u8 = 0x80;
+const LONGEST_UTF8_SEQUENCE: usize = 4;
+
+#[test]
+fn no_source_text_is_double_encoded()
+{
+    // A tool that reads a source file as Windows-1252 and writes it back as
+    // UTF-8 turns every em dash in a message into three characters. That
+    // reached the UI again after it had been repaired, so every line is checked.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let deliberate = deliberate_double_encoded_cases();
+    let mut found = Vec::new();
+    for file in ["src", "tests", "crates"].into_iter().flat_map(|directory| rust_files(&root.join(directory)))
+    {
+        let relative = file
+            .strip_prefix(root)
+            .expect("source file under the manifest")
+            .to_string_lossy()
+            .replace('\\', "/");
+        let text = fs::read_to_string(&file).expect("read source file");
+        for (index, line) in text.lines().enumerate()
+        {
+            let runs = double_encoded_runs(line);
+            found.extend(
+                runs.into_iter()
+                    .filter(|run| !deliberate.contains(&(relative.as_str(), run.as_str())))
+                    .map(|run| format!("{relative}:{}: `{run}`", index + 1)),
+            );
+        }
+    }
+    assert!(found.is_empty(), "text decoded as Windows-1252 and saved again as UTF-8: {found:#?}");
+}
+
+/// Double-encoded words a comment quotes on purpose, to show the defect its code repairs.
+fn deliberate_double_encoded_cases() -> Vec<(&'static str, &'static str)>
+{
+    return vec![
+        ("src/workspace/package_repair.rs", "\u{c3}\u{a7}"),
+        ("src/workspace/package_repair.rs", "\u{c3}\u{a3}"),
+        ("src/workspace/display_meta_parts/part_02.rs", "\u{c3}\u{90}"),
+        ("src/workspace/display_meta_parts/part_02.rs", "\u{c3}\u{2018}"),
+        ("src/workspace/display_meta_parts/part_02.rs", "\u{c3}\u{192}"),
+    ];
+}
+
+/// Runs of characters that are the UTF-8 bytes of one other character read
+/// back as Windows-1252: an em dash saved through the wrong decoder.
+fn double_encoded_runs(line: &str) -> Vec<String>
+{
+    let characters: Vec<char> = line.chars().collect();
+    let mut runs = Vec::new();
+    for start in 0..characters.len()
+    {
+        let found = (2..=LONGEST_UTF8_SEQUENCE)
+            .filter_map(|width| characters.get(start..start + width))
+            .find(|window| narrows_to_one_character(window));
+        if let Some(window) = found
+        {
+            runs.push(window.iter().collect());
+        }
+    }
+    return runs;
+}
+
+fn narrows_to_one_character(window: &[char]) -> bool
+{
+    let bytes: Option<Vec<u8>> = window.iter().map(|character| windows_1252_byte(*character)).collect();
+    return bytes
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .is_some_and(|text| text.chars().count() == 1);
+}
+
+fn windows_1252_byte(character: char) -> Option<u8>
+{
+    if let Ok(byte) = u8::try_from(character)
+    {
+        return Some(byte);
+    }
+    let position = WINDOWS_1252_HIGH.chars().position(|high| high == character)?;
+    return u8::try_from(position).ok().map(|offset| FIRST_HIGH_BYTE + offset);
+}

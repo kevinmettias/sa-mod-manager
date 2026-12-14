@@ -34,7 +34,7 @@ impl SanAndreasModUi
         }
         ui.horizontal(|ui| {
             if ui
-                .button("ï¼‹ Separator")
+                .button("+ Separator")
                 .on_hover_text("Add a labeled group divider at the top; move it with ▲/▼")
                 .clicked()
             {

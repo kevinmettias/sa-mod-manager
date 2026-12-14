@@ -20,7 +20,7 @@ fn note_unverified_environment(notes: &mut Vec<String>, verify: &CowVerifyReport
         sample,
         if verify.missing.len() + verify.changed.len() > EVIDENCE_LIMIT
         {
-            ", â€¦"
+            ", …"
         }
         else
         {

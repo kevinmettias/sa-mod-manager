@@ -62,7 +62,7 @@ impl SanAndreasModUi
                         egui::TextEdit::singleline(&mut self.new_tool_path)
                             .hint_text("full path to a .exe"),
                     );
-                    if ui.button("Browseâ€¦").clicked()
+                    if ui.button("Browse…").clicked()
                     {
                         self.browse_tool_path();
                     }
