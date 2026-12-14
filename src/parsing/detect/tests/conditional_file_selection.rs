@@ -1,3 +1,5 @@
+//! Tests that a file a readme says to copy only if needed is a selectable option, not default content.
+
 use crate::prelude::{CommandOptions, analyze_package, build_install_plan, unix_now};
 use std::collections::BTreeSet;
 use std::fs;

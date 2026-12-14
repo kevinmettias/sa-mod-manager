@@ -1,0 +1,107 @@
+//! Loose override files and loose overlay content the adapter's game loads from its install folder.
+
+use super::{CandidateDetection, InstallCandidate, BTreeSet, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget};
+
+pub(super) const MIN_PATH_PARTS: usize = 2;
+
+/// A loose override file the adapter's game loads from its install folder
+/// (Saints Row's `.xtbl`/`.str2_pc`/`.asm_pc`). The file itself is the source
+/// at the package's top level; inside a payload folder the folder is, so the
+/// planner copies just that content and sibling delivery folders stay
+/// mutually exclusive options.
+pub(super) fn detect_loose_content_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    let adapter = detection.adapter?;
+    let extensions = adapter.loose_content_extensions();
+    if extensions.is_empty()
+    {
+        return None;
+    }
+    let extension = detection.lower.rsplit_once('.')?.1;
+    if !extensions.contains(&extension)
+    {
+        return None;
+    }
+    let source_root = loose_content_source_root(detection.original_parts);
+    let component_paths = BTreeSet::new();
+    let mut notes = BTreeSet::new();
+    notes.insert(format!(
+        "Loose .{extension} override; the game loads it from the install folder"
+    ));
+    let metadata = CandidateMetadata { component_paths, notes };
+    return Some(install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root: &source_root,
+            target: "loose content",
+        },
+        detection.size,
+        metadata,
+    ));
+}
+
+/// The file for a top-level loose override (beside the package wrapper or at
+/// the package root), or the containing folder for nested payloads.
+pub(super) fn loose_content_source_root(parts: &[&str]) -> String
+{
+    if parts.len() <= MIN_PATH_PARTS
+    {
+        return parts.join("/");
+    }
+    return parts[..parts.len() - 1].join("/");
+}
+
+/// A file inside the adapter's loose overlay folder (GTA IV `update/`) is a
+/// copy into that folder: the overlay loads replacement files and whole `.img`
+/// archives as they are, so an uncovered `.img`/`.wtd` there is not an OpenIV
+/// step. Only files no game-tree detector claimed reach this rule, so
+/// `update/common/data/...` keeps its existing root. The source is the
+/// containing folder (or the file itself when it sits directly in the overlay
+/// folder), so the planner keeps the tree below `update/` and a copy never
+/// widens to the whole overlay. An OpenIV package or a binary patch there is
+/// still a tool step.
+pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    let adapter = detection.adapter?;
+    let folder = adapter.loose_overlay_folder()?;
+    let file_index = detection.parts.len().checked_sub(1)?;
+    let overlay_index = detection.parts.iter().position(|part| *part == folder)?;
+    if overlay_index >= file_index
+    {
+        return None;
+    }
+    let extension = detection
+        .lower
+        .rsplit_once('.')
+        .map(|(_, extension)| extension)
+        .unwrap_or("");
+    if adapter.is_tool_step_extension(extension)
+    {
+        return None;
+    }
+    let directly_in_overlay = overlay_index + 1 == file_index;
+    let source_end = if directly_in_overlay
+    {
+        detection.original_parts.len()
+    }
+    else
+    {
+        file_index
+    };
+    let source_root = detection.original_parts[..source_end].join("/");
+    let mut notes = BTreeSet::new();
+    notes.insert(format!(
+        "Loose {folder}/ overlay content; the game loads it, whole archives included, from there"
+    ));
+    let metadata = CandidateMetadata {
+        component_paths: BTreeSet::new(),
+        notes,
+    };
+    return Some(install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root: &source_root,
+            target: "loose overlay",
+        },
+        detection.size,
+        metadata,
+    ));
+}
