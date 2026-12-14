@@ -1,9 +1,8 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-/// Latin-1 text tops out at 0xFF; a numeric id token has at least eight digits;
-/// a summary ends at the first sentence once one third of its budget is spent.
-const LATIN1_MAX: u32 = 0xFF;
+/// A numeric id token has at least eight digits; a summary ends at the first
+/// sentence once one third of its budget is spent.
 const MIN_ID_DIGITS: usize = 8;
 const SENTENCE_EARLY_FRACTION: usize = 3;
 
@@ -246,21 +245,19 @@ fn humanize_mod_name_fallback(raw: &str) -> String
     return if cleaned.is_empty() { raw.to_string() } else { cleaned };
 }
 
-/// Undo the common UTF-8-decoded-as-Latin-1 mix-up found in old readmes.
-/// Legitimate Latin-1 text (for example `café`) does not form valid UTF-8 when
-/// its characters are narrowed to bytes, so it is left untouched.
+/// Undo the common mix-up in old readmes and hosted pages: UTF-8 text decoded
+/// as Windows-1252 or Latin-1 and saved again, so a curly quote reads as `â`,
+/// `€` and `™`. Legitimate text (for example `café` or `5 €`) does not form
+/// valid UTF-8 when its characters are narrowed to those bytes, so it is left
+/// untouched.
 pub(crate) fn repair_mojibake(text: &str) -> String
 {
-    let mut bytes = Vec::with_capacity(text.len());
-    for character in text.chars()
+    // Windows-1252 holds every Latin-1 byte as well, so both mix-ups narrow back.
+    let Ok(bytes) = encode_text_strict(text, TextEncoding::Windows1252)
+    else
     {
-        let value = character as u32;
-        if value > LATIN1_MAX
-        {
-            return text.to_string();
-        }
-        bytes.push(value as u8);
-    }
+        return text.to_string();
+    };
     if let Ok(repaired) = String::from_utf8(bytes)
         && repaired != text
         && !repaired.is_ascii()
@@ -479,6 +476,17 @@ mod tests
         assert_eq!(repair_mojibake(&mojibake), original);
         // Legitimate Latin-1 text is not valid UTF-8 when narrowed and stays put.
         assert_eq!(repair_mojibake("café"), "café");
+    }
+
+    #[test]
+    fn repairs_utf8_text_read_as_windows_1252()
+    {
+        // `It’s fast — really…` read as Windows-1252: each of the quote, the
+        // dash and the ellipsis became `â`, `€` and one more character.
+        let mojibake = "It\u{e2}\u{20ac}\u{2122}s fast \u{e2}\u{20ac}\u{201d} really\u{e2}\u{20ac}\u{a6}";
+        assert_eq!(repair_mojibake(mojibake), "It\u{2019}s fast \u{2014} really\u{2026}");
+        let legitimate = "5 \u{20ac} for the Brand\u{2122} caf\u{e9}";
+        assert_eq!(repair_mojibake(legitimate), legitimate);
     }
 
     #[test]
