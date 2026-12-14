@@ -2,7 +2,8 @@
 use crate::prelude::{
     ProfileModActivation,
     AppError, Deserialize, GameAdapterId, Serialize, command_word, discover_install_at,
-    load_profile_for_edit, read_profile_json, state_directory, write_profile_json,
+    has_extension_equal_to, list_matching, load_profile_for_edit, read_profile_json, state_directory,
+    write_profile_json,
 };
 use std::path::Path;
 
@@ -372,5 +373,32 @@ fn deployed_content(game_root: &Path) -> Vec<String>
     {
         content.push("an interrupted install (`recover`)".to_string());
     }
+    content.extend(
+        code_loading_files(game_root)
+            .iter()
+            .map(|file| format!("`{file}`, which loads code into the game (move it out of the game folder)")),
+    );
     return content;
+}
+
+/// The script hook a GTA V game loads its script mods through.
+const SCRIPT_HOOK_V: &str = "ScriptHookV.dll";
+
+/// Files in the game folder that load code into the game, wherever they came
+/// from: an ASI loader, the script hook and every `.asi`. Most modded games
+/// had them copied in by hand before any manager; the baseline tracks none
+/// of them.
+fn code_loading_files(game_root: &Path) -> Vec<String>
+{
+    let mut files: Vec<String> = super::infrastructure::installed_asi_loader(game_root)
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    if game_root.join(SCRIPT_HOOK_V).is_file()
+    {
+        files.push(SCRIPT_HOOK_V.to_string());
+    }
+    let scripts = list_matching(game_root, |path| has_extension_equal_to(path, "asi")).unwrap_or_default();
+    files.extend(scripts.iter().filter_map(|path| path.file_name()).map(|name| name.to_string_lossy().to_string()));
+    return files;
 }

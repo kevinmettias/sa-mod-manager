@@ -182,4 +182,43 @@ mod tests
         assert!(refusal.contains("rollback"), "an online launch asks first and names the install: {refusal}");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_script_loader_copied_in_by_hand_is_not_a_clean_online_game()
+    {
+        // The most common modded setup was put in place before the manager:
+        // an ASI loader and a menu `.asi` copied into the game folder by hand.
+        // Neither is a file the baseline tracks and neither was installed by
+        // the manager, so an online profile with no mods was declared
+        // verified-clean and launched online with them loaded.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-online-hand-loader-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("data")).fixture("create game");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
+        fs::write(root.join("data").join("handling.cfg"), b"vanilla").fixture("write data");
+        for file in ["dinput8.dll", "menu.asi"]
+        {
+            fs::write(root.join(file), b"hand-installed").fixture("copy in a mod by hand");
+        }
+        create_baseline(&root).fixture("baseline");
+        fs::write(
+            state_directory(&root).join("profiles").join("q.json"),
+            r#"{"version":1,"name":"q","mods":[]}"#,
+        )
+        .fixture("write the online profile");
+
+        assert_ne!(
+            profile_online_readiness(&root, "q", OnlinePolicy::Online),
+            OnlineReadiness::VerifiedClean,
+            "a script loader is in the game folder"
+        );
+        let refusal = online_launch_gate(&root, "q", OnlinePolicy::Online)
+            .err()
+            .map_or_else(String::new, |err| err.to_string());
+        assert!(refusal.contains("menu.asi"), "the refusal names what loads: {refusal}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }
