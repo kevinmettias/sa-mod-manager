@@ -23,6 +23,18 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             return handle_save_dump_command(arguments.into_iter().skip(1).collect());
         }
+        if first == "get"
+        {
+            return handle_save_get_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "patch"
+        {
+            return handle_save_patch_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "diff"
+        {
+            return handle_save_diff_command(arguments.into_iter().skip(1).collect());
+        }
         if first == "edit"
         {
             return handle_save_edit_command(arguments.into_iter().skip(1).collect());
