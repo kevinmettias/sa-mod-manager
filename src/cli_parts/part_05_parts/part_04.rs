@@ -374,6 +374,10 @@ pub(crate) fn print_dependencies(
         println!("{text}");
         return Ok(());
     }
+    if statuses.is_empty()
+    {
+        println!("no dependencies to check: the built-in catalog covers GTA San Andreas; list this game's in a dependency catalog (`deps --write-catalog <path>`)");
+    }
     for status in statuses
     {
         let state = if status.found { "present" } else { "missing" };

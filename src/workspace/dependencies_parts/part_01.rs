@@ -261,9 +261,24 @@ fn override_supplied_fields(existing: &mut Dependency, entry: CatalogEntry)
 
 pub(crate) fn collect_dependency_status(game_root: &Path) -> Vec<DependencyStatus>
 {
+    return dependency_status_from(game_root, dependency_catalog());
+}
+
+/// The built-in entries are San Andreas runtimes (CLEO, limit adjusters,
+/// `SkyGfx`), so another game is checked against the user catalog's own
+/// entries alone. A folder no game is detected in keeps San Andreas, as a
+/// plan does.
+fn dependency_status_from(game_root: &Path, catalog: Vec<Dependency>) -> Vec<DependencyStatus>
+{
+    let is_sa = discover_install_at(game_root).is_none_or(|install| install.adapter.has_sa_runtime_mechanics());
+    let builtin: BTreeSet<String> = builtin_dependencies().into_iter().map(|dependency| dependency.id).collect();
     let mut statuses = Vec::new();
-    for dependency in dependency_catalog()
+    for dependency in catalog
     {
+        if !is_sa && builtin.contains(&dependency.id)
+        {
+            continue;
+        }
         let mut evidence = Vec::new();
         for file in &dependency.files
         {
