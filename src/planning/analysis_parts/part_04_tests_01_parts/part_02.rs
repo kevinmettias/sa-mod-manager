@@ -425,3 +425,54 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn the_steps_for_players_without_modloader_are_offered_in_every_readme_language()
+    {
+        // Portuguese, Spanish and Russian install steps are read, but "without
+        // ModLoader" was known only in English. A readme with both methods had
+        // its second one applied over the first, as English readmes once did:
+        // the folder went into modloader/<mod>/gta3.img, the archive route for
+        // players who do not use ModLoader. The Russian heading keeps its
+        // Cyrillic capital ("Без"), which ASCII-only lowercasing left alone.
+        let root = test_root("without_modloader_languages");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let readmes = [
+            (
+                "ru.zip",
+                "Установка с ModLoader:\n- скопируйте папку \"Better Roads\" в modloader\n\nБез ModLoader:\n- замените файлы в gta3.img\n",
+            ),
+            (
+                "pt.zip",
+                "Instalação com ModLoader:\n- coloque a pasta \"Better Roads\" na pasta modloader\n\nInstalação sem ModLoader:\n- substitua os arquivos no gta3.img\n",
+            ),
+            (
+                "es.zip",
+                "Instalación con ModLoader:\n- pon la carpeta \"Better Roads\" en modloader\n\nInstalación sin ModLoader:\n- reemplaza los archivos en gta3.img\n",
+            ),
+        ];
+        for (name, readme) in readmes
+        {
+            let package = root.join(name);
+            write_zip_package(
+                &package,
+                &[("Pack/readme.txt", readme), ("Pack/Better Roads/road.txd", "t"), ("Pack/Better Roads/road.dff", "d")],
+            );
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let id = name.trim_end_matches(".zip");
+            let targets: Vec<PathBuf> = plan.operations.iter().map(|operation| operation.target_root.clone()).collect();
+
+            assert_eq!(targets, vec![root.join("modloader").join(format!("100_{id}"))], "{name}");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

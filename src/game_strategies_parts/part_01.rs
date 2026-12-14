@@ -131,7 +131,15 @@ impl GameAdapterId
     {
         return match self
         {
-            GameAdapterId::GtaSa => &["without modloader", "without mod loader"],
+            // The readme language packs (Portuguese, Spanish, Polish,
+            // Russian) name the method without the loader their own way.
+            GameAdapterId::GtaSa => &[
+                "without modloader", "without mod loader",
+                "sem modloader", "sem mod loader",
+                "sin modloader", "sin mod loader",
+                "bez modloadera", "bez modloader",
+                "без modloader", "без mod loader", "без модлоадер",
+            ],
             GameAdapterId::GtaIv
             | GameAdapterId::GtaV
             | GameAdapterId::SaintsRow2
@@ -145,7 +153,7 @@ impl GameAdapterId
     {
         return match self
         {
-            GameAdapterId::GtaSa => &["modloader", "mod loader", "mod-loader"],
+            GameAdapterId::GtaSa => &["modloader", "mod loader", "mod-loader", "модлоадер"],
             GameAdapterId::GtaIv
             | GameAdapterId::GtaV
             | GameAdapterId::SaintsRow2

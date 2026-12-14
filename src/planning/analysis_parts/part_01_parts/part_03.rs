@@ -144,7 +144,7 @@ fn apply_readme_placement_vetoes(report: &mut PackageReport)
     let vetoed = report
         .readme_documents
         .iter()
-        .any(|document| is_loader_ruled_out(&document.text.to_ascii_lowercase(), adapter));
+        .any(|document| is_loader_ruled_out(&document.text.to_lowercase(), adapter));
     if !vetoed
     {
         return;
@@ -329,7 +329,9 @@ fn readme_document_instructions(
 ) -> Vec<ReadmeInstruction>
 {
     let mut instructions = Vec::new();
-    let document_lower = document.text.to_ascii_lowercase();
+    // Lowercased in full: a Cyrillic heading ("Без ModLoader") keeps its
+    // capital through ASCII-only lowercasing and misses its phrase.
+    let document_lower = document.text.to_lowercase();
     for context in readme_line_contexts(&document.text)
     {
         let multi =
@@ -360,7 +362,7 @@ fn is_loader_free_alternative(context: &ReadmeLineContext, document_lower: &str,
     let Some(adapter) = adapter else {
         return false;
     };
-    let scope = format!("{} {}", context.section.as_deref().unwrap_or_default(), context.paragraph).to_ascii_lowercase();
+    let scope = format!("{} {}", context.section.as_deref().unwrap_or_default(), context.paragraph).to_lowercase();
     let names_loader_free = adapter.loader_free_phrases().iter().any(|phrase| scope.contains(phrase));
     return names_loader_free && !is_loader_ruled_out(document_lower, adapter);
 }
