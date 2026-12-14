@@ -221,4 +221,36 @@ mod tests
         assert!(refusal.contains("menu.asi"), "the refusal names what loads: {refusal}");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
+
+    #[test]
+    fn a_script_in_the_loader_search_folders_is_not_a_clean_online_game()
+    {
+        // The Ultimate ASI Loader loads plugins from scripts/ and plugins/ as
+        // well as the game folder, and can be named dxgi.dll, which the loader
+        // list does not hold. A menu there, with such a loader, left an online
+        // profile verified-clean.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-online-plugins-folder-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("data")).fixture("create game");
+        fs::create_dir_all(root.join("plugins")).fixture("create plugins");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
+        fs::write(root.join("data").join("handling.cfg"), b"vanilla").fixture("write data");
+        fs::write(root.join("dxgi.dll"), b"loader").fixture("copy in a loader");
+        fs::write(root.join("plugins").join("menu.asi"), b"menu").fixture("copy in a menu");
+        create_baseline(&root).fixture("baseline");
+        fs::write(
+            state_directory(&root).join("profiles").join("q.json"),
+            r#"{"version":1,"name":"q","mods":[]}"#,
+        )
+        .fixture("write the online profile");
+
+        let refusal = online_launch_gate(&root, "q", OnlinePolicy::Online)
+            .err()
+            .map_or_else(String::new, |err| err.to_string());
+        assert!(refusal.contains("plugins/menu.asi"), "the refusal names the plugin: {refusal}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }

@@ -383,11 +383,15 @@ fn deployed_content(game_root: &Path) -> Vec<String>
 
 /// The script hook a GTA V game loads its script mods through.
 const SCRIPT_HOOK_V: &str = "ScriptHookV.dll";
+/// The folders an ASI loader loads `.asi` plugins from, beside the game
+/// folder itself (the Ultimate ASI Loader searches `scripts` and `plugins`).
+const ASI_SEARCH_FOLDERS: [&str; 3] = ["", "scripts", "plugins"];
 
 /// Files in the game folder that load code into the game, wherever they came
-/// from: an ASI loader, the script hook and every `.asi`. Most modded games
-/// had them copied in by hand before any manager; the baseline tracks none
-/// of them.
+/// from: an ASI loader, the script hook and every `.asi` where a loader looks
+/// for one. Most modded games had them copied in by hand before any manager;
+/// the baseline tracks none of them. A loader can take names (`dxgi.dll`) a
+/// list of loaders does not hold, so the plugins it loads count on their own.
 fn code_loading_files(game_root: &Path) -> Vec<String>
 {
     let mut files: Vec<String> = super::infrastructure::installed_asi_loader(game_root)
@@ -398,7 +402,10 @@ fn code_loading_files(game_root: &Path) -> Vec<String>
     {
         files.push(SCRIPT_HOOK_V.to_string());
     }
-    let scripts = list_matching(game_root, |path| has_extension_equal_to(path, "asi")).unwrap_or_default();
-    files.extend(scripts.iter().filter_map(|path| path.file_name()).map(|name| name.to_string_lossy().to_string()));
+    for folder in ASI_SEARCH_FOLDERS
+    {
+        let scripts = list_matching(&game_root.join(folder), |path| has_extension_equal_to(path, "asi")).unwrap_or_default();
+        files.extend(scripts.iter().filter_map(|path| path.strip_prefix(game_root).ok()).map(|relative| relative.to_string_lossy().replace('\\', "/")));
+    }
     return files;
 }
