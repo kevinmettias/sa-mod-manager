@@ -106,8 +106,39 @@ impl GameAdapterId
                 "not compatible with mod-loader",
                 "do not use modloader",
                 "don't use modloader",
-                "without modloader",
             ],
+            GameAdapterId::GtaIv
+            | GameAdapterId::GtaV
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => &[],
+        };
+    }
+
+    /// Phrases naming an install without this adapter's loader. Alone they rule
+    /// the loader layout out like [`Self::placement_veto_phrases`]; beside
+    /// another mention of the loader (copy the `With ModLoader` folder into
+    /// modloader, or use the files in `Without ModLoader`) they name an
+    /// alternative method, and the loader layout stands.
+    pub(crate) fn loader_free_phrases(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => &["without modloader", "without mod loader"],
+            GameAdapterId::GtaIv
+            | GameAdapterId::GtaV
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => &[],
+        };
+    }
+
+    /// How a readme names this adapter's loader, lowercased.
+    pub(crate) fn loader_readme_names(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => &["modloader", "mod loader", "mod-loader"],
             GameAdapterId::GtaIv
             | GameAdapterId::GtaV
             | GameAdapterId::SaintsRow2

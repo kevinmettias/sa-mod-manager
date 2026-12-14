@@ -141,15 +141,10 @@ fn apply_readme_placement_vetoes(report: &mut PackageReport)
     {
         return;
     };
-    let phrases = adapter.placement_veto_phrases();
-    if phrases.is_empty()
-    {
-        return;
-    }
-    let vetoed = report.readme_documents.iter().any(|document| {
-        let lower = document.text.to_ascii_lowercase();
-        phrases.iter().any(|phrase| lower.contains(phrase))
-    });
+    let vetoed = report
+        .readme_documents
+        .iter()
+        .any(|document| is_loader_ruled_out(&document.text.to_ascii_lowercase(), adapter));
     if !vetoed
     {
         return;
@@ -191,6 +186,29 @@ fn apply_readme_placement_vetoes(report: &mut PackageReport)
         "readme rules out the loader layout; the payload is planned directly in the game tree"
             .to_string(),
     );
+}
+
+/// Whether a lowercased readme rules out the adapter's loader layout: it says
+/// so outright, or names an install without the loader and the loader nowhere
+/// else. Beside another mention of the loader, "without ModLoader" names the
+/// second of two methods the readme offers.
+fn is_loader_ruled_out(lower: &str, adapter: GameAdapterId) -> bool
+{
+    if adapter.placement_veto_phrases().iter().any(|phrase| lower.contains(phrase))
+    {
+        return true;
+    }
+    let loader_free = adapter.loader_free_phrases();
+    if !loader_free.iter().any(|phrase| lower.contains(phrase))
+    {
+        return false;
+    }
+    let mut rest = lower.to_string();
+    for phrase in loader_free
+    {
+        rest = rest.replace(phrase, " ");
+    }
+    return !adapter.loader_readme_names().iter().any(|name| rest.contains(name));
 }
 
 /// Target strategy for a package whose readme vetoes the loader: not
