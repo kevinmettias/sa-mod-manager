@@ -3,7 +3,7 @@
   "waivers": [
     {
       "check": "check-parameter-count",
-      "path": "src/workspace/steam.rs",
+      "path": "src/workspace/steam/windows_registry.rs",
       "message": "RegGetValueW",
       "reason": "RegGetValueW is an `extern \"system\"` declaration; its seven parameters are the Win32 ABI and cannot be grouped into a Rust struct without breaking the call.",
       "owner": "kmett",
@@ -19,7 +19,7 @@
     },
     {
       "check": "check-parameter-count",
-      "path": "src/workspace/transaction.rs",
+      "path": "src/workspace/transaction/process_identity.rs",
       "message": "GetProcessTimes",
       "reason": "GetProcessTimes is an `extern \"system\"` declaration; its five parameters are the Win32 ABI and cannot be grouped into a Rust struct without breaking the call.",
       "owner": "kmett",
@@ -171,7 +171,31 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/planning/readme_prose.rs",
+      "path": "src/planning/readme_prose/tests/copy_destinations.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/planning/readme_prose/tests/dependency_instructions.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/planning/readme_prose/tests/download_links.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/planning/readme_prose/tests/non_copy_prose.rs",
       "anchor": "fs::remove",
       "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
@@ -219,7 +243,7 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/workspace/artifact_inspect.rs",
+      "path": "src/workspace/artifact_inspect/pcsx2_state.rs",
       "anchor": "read_to_string",
       "reason": "The archive marker text is best effort; an unreadable marker leaves an empty string and the format check follows.",
       "owner": "kmett",
@@ -227,7 +251,31 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/workspace/asset_inspect.rs",
+      "path": "src/workspace/asset_inspect/extraction.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/asset_inspect/removal.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/asset_inspect/replacement.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/asset_inspect/tests.rs",
       "anchor": "fs::remove",
       "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
@@ -275,7 +323,15 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/workspace/dependencies.rs",
+      "path": "src/workspace/dependencies/fetch.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/dependencies/tests.rs",
       "anchor": "fs::remove",
       "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
@@ -403,7 +459,7 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/workspace/transaction.rs",
+      "path": "src/workspace/transaction/lock_publication.rs",
       "anchor": "fs::remove",
       "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
@@ -419,7 +475,7 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/workspace/update_history.rs",
+      "path": "src/workspace/update_history/restore.rs",
       "anchor": "fs::remove",
       "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
@@ -435,7 +491,15 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/workspace/vfs_engine.rs",
+      "path": "src/workspace/vfs_engine/profile_launch.rs",
+      "anchor": "fs::remove",
+      "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-error-info",
+      "path": "src/workspace/vfs_engine/provider_probe.rs",
       "anchor": "fs::remove",
       "reason": "Cleanup removes a temp or staging path the caller has already abandoned; a leftover path is harmless and the next run removes it. Its own failure is deliberately not propagated because the original error already explains what went wrong.",
       "owner": "kmett",
@@ -555,7 +619,7 @@
     },
     {
       "check": "check-error-info",
-      "path": "src/workspace/foreign.rs",
+      "path": "src/workspace/foreign/tests.rs",
       "anchor": "fs::remove_dir_all",
       "reason": "The test temp tree is already abandoned; a failed cleanup leaves an OS temp path only.",
       "owner": "kmett",
@@ -571,7 +635,7 @@
     },
     {
       "check": "check-error-values",
-      "path": "src/workspace/profile_diff.rs",
+      "path": "src/workspace/profile_diff/relative_order.rs",
       "anchor": "the id came from the left map",
       "reason": "The sort key is an id already taken from the left map; absence is impossible and the message states why.",
       "owner": "kmett",
@@ -579,7 +643,7 @@
     },
     {
       "check": "check-error-values",
-      "path": "src/workspace/profile_diff.rs",
+      "path": "src/workspace/profile_diff/relative_order.rs",
       "anchor": "the id came from the right map",
       "reason": "The sort key is an id already taken from the right map; absence is impossible and the message states why.",
       "owner": "kmett",
@@ -587,7 +651,7 @@
     },
     {
       "check": "check-error-values",
-      "path": "src/workspace/profile_diff.rs",
+      "path": "src/workspace/profile_diff/relative_order.rs",
       "anchor": "rank input comes from the same profile",
       "reason": "The rank input is the same profile's id list; absence is impossible and the message states why.",
       "owner": "kmett",
@@ -596,6 +660,14 @@
     {
       "check": "check-field-grouping",
       "path": "src/workspace/profile_diff.rs",
+      "anchor": "ProfileDiffReport",
+      "reason": "ProfileDiffReport is the JSON DTO the CLI emits; its flat left/right field names are the wire contract and must not be nested.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-field-grouping",
+      "path": "src/workspace/profile_diff/text_rendering.rs",
       "anchor": "ProfileDiffReport",
       "reason": "ProfileDiffReport is the JSON DTO the CLI emits; its flat left/right field names are the wire contract and must not be nested.",
       "owner": "kmett",
