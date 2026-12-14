@@ -351,10 +351,19 @@ sa-mod-manager environment delete vanilla-fixes --yes
   `--from-set`), `--save-root` and `--shared` control the choice; see
   [save-sets.md](save-sets.md).
 - The manifest records the profile's hash (`enabled mods`, load order, configs,
-  imported tree hashes) at build time. If the profile changes afterwards the
-  environment is reported `stale`, Play rebuilds it automatically in
-  environment mode, and `environment launch` refuses until it is rebuilt. A
-  manifest written by an older build has no hash and is rebuilt once.
+  imported tree hashes) and its inputs revision (everything else a run reads:
+  skips, winners, root overrides, patches, each mod's config and the ModLoader
+  priorities) at build time. If what the profile deploys changes afterwards
+  the environment is reported `stale`. Play and `launch-active` build an
+  environment that was never built and rebuild a stale one before launching;
+  `environment launch` refuses until it is built or rebuilt. Launch settings
+  (arguments, environment variables, variant, launcher, the bound save set,
+  save and online policy) and the profile's display name and description
+  deploy nothing, so changing one leaves the environment current. That
+  includes the first vaulted launch binding `vault-<profile>`. A manifest
+  written by an older build has no hash and is rebuilt once. One whose
+  revision still covered the launch settings counts while the profile is
+  unchanged, and is rebuilt once before its next launch.
 - The manifest also records a `recipe_sha256`: a stable digest of the profile
   hash, the base file layout (path and size), and every overlay file's content
   hash and owning mod. It ignores build mode (hardlink/copy/clone), timestamps

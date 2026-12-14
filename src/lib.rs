@@ -162,7 +162,7 @@ mod prelude
         require_authorized_rollback, require_authorized_update,
         CowBuildOptions, CowBuildProgress, build_environment, build_environment_with_options,
         build_environment_with_progress, rebuild_environment_with_options,
-        rebuild_environment_with_progress,
+        prepare_environment_for_launch, rebuild_environment_with_progress,
         build_update_plan, UpdatePlanRequest, UpdateApplyRequest, check_updates, check_updates_in_profile,
         check_updates_matching, clear_nexus_api_key, collect_overwrite_states,
         confirm_mod_update_source, delete_environment,

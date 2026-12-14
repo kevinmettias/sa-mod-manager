@@ -7,6 +7,43 @@ impl LaunchWait
     }
 }
 
+/// Build the environment a launch needs: one never built is built, one gone
+/// stale (the profile or the game changed since) is rebuilt, and a current one
+/// is launched as it is (`None`). The UI's Play and `launch-active` prepare an
+/// environment the same way.
+pub(crate) fn prepare_environment_for_launch(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Option<CowBuildReport>, AppError>
+{
+    let status = environment_status(game_root, profile_name)?;
+    if !status.built
+    {
+        return build_environment(game_root, profile_name).map(Some);
+    }
+    if status.stale || is_recorded_in_earlier_form(game_root, profile_name)
+    {
+        return rebuild_environment(game_root, profile_name).map(Some);
+    }
+    return Ok(None);
+}
+
+/// Whether the environment's inputs revision was recorded in the earlier form,
+/// which hashed the profile's launch settings too. It is current only until
+/// the launch binds a save vault to the profile, so a launch rebuilds it
+/// first, recording the revision that binding leaves alone.
+fn is_recorded_in_earlier_form(game_root: &Path, profile_name: &str) -> bool
+{
+    let recorded = read_manifest(game_root, profile_name)
+        .ok()
+        .flatten()
+        .and_then(|manifest| manifest.inputs_revision);
+    let Some(recorded) = recorded else {
+        return false;
+    };
+    return super::profile_inputs_revision(game_root, profile_name).is_ok_and(|current| current != recorded);
+}
+
 /// Launch the environment's own executable. The environment must verify first,
 /// so a tampered tree is never started. `wait` holds the manager until the game
 /// exits (the usual play session); otherwise it reports the pid and returns.
@@ -32,6 +69,14 @@ pub(crate) fn launch_environment_with_pid_hook(
 {
     let wait = wait.is_waiting();
     let status = environment_status(game_root, profile_name)?;
+    // Verified, a tree that was never built reads as one that "does not
+    // verify: no file details".
+    if !status.built
+    {
+        return Err(AppError::Usage(format!(
+            "environment for `{profile_name}` is not built yet; build it with `environment build {profile_name}`"
+        )));
+    }
     if status.stale
     {
         let reason = if status.game_version_changed
@@ -236,9 +281,8 @@ pub(crate) fn environment_status(
         .as_ref()
         .and_then(|manifest| manifest.inputs_revision.as_deref())
         .is_some_and(|expected| {
-            return super::integrity::profile_inputs_revision(game_root, profile_name)
-                .map(|current| current != expected)
-                .unwrap_or(false);
+            return super::profile_inputs_revision(game_root, profile_name).is_ok()
+                && !super::is_profile_inputs_revision_current(game_root, profile_name, expected);
         });
     let now_version = current_game_version(game_root);
     let game_version_changed = manifest
@@ -359,4 +403,6 @@ mod tests
     include!("sections/part_48.rs");
     include!("sections/part_49.rs");
     include!("sections/part_50.rs");
+    include!("sections/part_51.rs");
+    include!("sections/part_52.rs");
 }

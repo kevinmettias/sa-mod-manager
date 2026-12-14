@@ -24,4 +24,5 @@ mod tests
     include!("sections/part_19.rs");
     include!("sections/part_20.rs");
     include!("sections/part_21.rs");
+    include!("sections/part_22.rs");
 }

@@ -201,48 +201,7 @@ enum ConfigIdentity
     Absolute,
 }
 
-/// A revision of everything a run reads to decide what a profile deploys:
-/// the profile itself (membership, order, skip_files, winners, root
-/// overrides, patches), each member's `mod.json` and imported source tree,
-/// and the profile's ModLoader priority overrides. The manager writes these
-/// files deterministically, so saving one unchanged is not a change.
-pub(crate) fn profile_inputs_revision(
-    game_root: &Path,
-    profile_name: &str,
-) -> Result<String, AppError>
-{
-    let state = state_directory(game_root);
-    let path = state.join("profiles").join(format!("{profile_name}.json"));
-    let bytes = fs::read(&path).with_context(|| format!("read profile {}", path.display()))?;
-    let profile = read_profile_json(&path)?;
-    let mut hasher = Sha256::new();
-    hasher.update(&bytes);
-    for entry in &profile.mods
-    {
-        let import_manifest = state
-            .join("library")
-            .join(safe_name(&entry.id))
-            .join("import.json");
-        for file in [&entry.config, &import_manifest]
-        {
-            hasher.update(b"\n");
-            match fs::read(file)
-            {
-                Ok(bytes) => hasher.update(&bytes),
-                Err(_) => hasher.update(b"missing"),
-            }
-        }
-    }
-    hasher.update(b"\nmodloader-priority\n");
-    let overrides_path_value = super::modloader_priority::overrides_path(&state, profile_name);
-    if let Ok(bytes) = fs::read(overrides_path_value)
-    {
-        hasher.update(&bytes);
-    }
-    return Ok(format!("sha256:{}", hex_lower(&hasher.finalize())));
-}
-
-fn hex_lower(bytes: &[u8]) -> String
+pub(super) fn hex_lower(bytes: &[u8]) -> String
 {
     let mut out = String::with_capacity(bytes.len() * HEX_CHARS_PER_BYTE);
     for byte in bytes

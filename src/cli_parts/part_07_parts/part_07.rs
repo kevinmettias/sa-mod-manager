@@ -159,6 +159,16 @@ fn handle_launch_active_command(arguments: Vec<String>) -> Result<(), AppError>
         }
         return Ok(());
     }
+    // As the UI's Play does: an environment never built is built, and one the
+    // profile or the game changed since is rebuilt, before it launches.
+    if matches!(mode, DeploymentMode::Environment)
+        && let Some(report) = prepare_environment_for_launch(&game_root, &profile)?
+    {
+        println!(
+            "built environment: {} ({} overlay files)",
+            report.environment_root, report.stats.overlay_files
+        );
+    }
     command.args(&child_arguments);
     let status = command
         .status()

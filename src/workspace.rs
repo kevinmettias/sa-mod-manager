@@ -41,6 +41,7 @@ mod import;
 mod infrastructure;
 mod instances;
 mod integrity;
+mod inputs_revision;
 mod live_package;
 mod load_order;
 mod load_order_export;
@@ -225,8 +226,9 @@ pub(crate) use instances::{
     resolve_instance_root, unregister_instance,
 };
 pub(crate) use integrity::{
-    is_profile_manifest_current, profile_inputs_revision, profile_manifest_hash, verify_library,
+    is_profile_manifest_current, profile_manifest_hash, verify_library,
 };
+pub(crate) use inputs_revision::{is_profile_inputs_revision_current, profile_inputs_revision};
 pub(crate) use membership::ProfileModSelection;
 pub(crate) use membership::{
     remove_mod_from_profile_json, set_all_profile_mods, set_profile_mod_activation,
@@ -265,7 +267,7 @@ pub(crate) use cow::{
     build_environment, build_environment_with_options, build_environment_with_progress,
     rebuild_environment_with_options, rebuild_environment_with_progress,
     delete_environment, environment_status, launch_environment, LaunchWait,
-    launch_environment_with_pid_hook, rebuild_environment,
+    launch_environment_with_pid_hook, prepare_environment_for_launch, rebuild_environment,
     refresh_environment_modloader, verify_environment,
 };
 pub(crate) use credentials::{

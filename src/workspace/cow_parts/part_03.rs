@@ -123,7 +123,7 @@ fn build_environment_with_options_and_progress_locked(
         environment_root: root.display().to_string(),
         created_unix: unix_now(),
         profile_hash: profile_manifest_hash(game_root, profile_name).ok(),
-        inputs_revision: super::integrity::profile_inputs_revision(game_root, profile_name).ok(),
+        inputs_revision: super::profile_inputs_revision(game_root, profile_name).ok(),
         game_version: current_game_version(game_root),
         game_generation: current_game_generation(game_root),
         write_isolated: true,

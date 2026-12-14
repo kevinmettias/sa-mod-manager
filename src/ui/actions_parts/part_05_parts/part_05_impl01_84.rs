@@ -29,24 +29,6 @@ impl SanAndreasModUi
             }
             ManagedBackend::Native => format!("{profile_name} natively"),
         };
-        let (built, stale) = self
-            .environment
-            .as_ref()
-            .filter(|(name, _)| name == &profile)
-            .map(|(_, status)| (status.built, status.stale))
-            .unwrap_or((false, false));
-        let build_mode = if !built
-        {
-            Some(false)
-        }
-        else if stale
-        {
-            Some(true)
-        }
-        else
-        {
-            None
-        };
         let (sender, receiver) = std::sync::mpsc::channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
@@ -62,16 +44,9 @@ impl SanAndreasModUi
                 {
                     ManagedBackend::Environment =>
                     {
-                        match build_mode
-                        {
-                            Some(true) => {
-                                rebuild_environment(&game_root, &profile)?;
-                            }
-                            Some(false) => {
-                                build_environment(&game_root, &profile)?;
-                            }
-                            None => {}
-                        }
+                        // Read now, not from the status the window last showed,
+                        // which can be another profile's.
+                        prepare_environment_for_launch(&game_root, &profile)?;
                         let outcome = run_managed_save_session(
                             BeginSaveSession {
                                 game_root: &game_root,
