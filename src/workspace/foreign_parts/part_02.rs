@@ -50,12 +50,16 @@ pub(crate) fn parse_installed_ini(text: &str) -> Vec<ForeignInstalledMod>
     return mods;
 }
 
-/// Read and parse a Fluffy Manager `installed.ini`. A Mod Organizer modlist is
-/// refused with the command that does read it: parsing it as an ini would
-/// otherwise yield an empty, silently wrong state.
+/// Read and parse a Fluffy Manager `installed.ini`. It is another program's
+/// file, read in whatever encoding it was saved in (UTF-8, UTF-16 with a byte
+/// order mark, or the Windows code page), not as one of our UTF-8 control
+/// files. A Mod Organizer modlist is refused with the command that does read
+/// it: parsing it as an ini would otherwise yield an empty, silently wrong
+/// state.
 pub(crate) fn read_installed_ini(path: &Path) -> Result<Vec<ForeignInstalledMod>, AppError>
 {
-    let text = crate::prelude::read_capped(path, crate::prelude::MAX_CONTROL_FILE_BYTES)?;
+    let (text, _encoding) =
+        crate::prelude::read_text_any_encoding_capped(path, crate::prelude::MAX_CONTROL_FILE_BYTES)?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     if is_mod_organizer_list_shaped(text)
     {

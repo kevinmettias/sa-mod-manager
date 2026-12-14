@@ -238,6 +238,27 @@ ModName=Other
     }
 
     #[test]
+    fn an_installed_ini_saved_in_another_encoding_still_reads()
+    {
+        // The reader took the other manager's file for one of our own control
+        // files, which are UTF-8 only: saved as Notepad's "Unicode" or in the
+        // Windows code page with an accented mod name, it refused the file.
+        let directory = fixture_root("ini-encoding");
+        let text = "[Mod]\r\nModName=Caf\u{e9} Racer\r\nfile=natives\\a.tex\r\n";
+        // Little-endian UTF-16 behind its byte order mark, as Notepad saves "Unicode".
+        let utf16: Vec<u8> = format!("\u{feff}{text}").encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let windows_1252: Vec<u8> = text.chars().map(|character| u8::try_from(character).unwrap_or(b'?')).collect();
+        for (name, bytes) in [("unicode.ini", utf16), ("ansi.ini", windows_1252)]
+        {
+            let path = directory.join(name);
+            fs::write(&path, bytes).fixture("write fixture");
+            let mods = read_installed_ini(&path).fixture("read ini");
+            assert_eq!(mods.first().and_then(|installed| installed.name.as_deref()), Some("Caf\u{e9} Racer"), "{name}");
+        }
+        fs::remove_dir_all(&directory).fixture("remove fixture");
+    }
+
+    #[test]
     fn foreign_archives_report_their_declared_metadata()
     {
         let directory = fixture_root("scan");
