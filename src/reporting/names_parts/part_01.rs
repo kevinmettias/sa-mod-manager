@@ -134,7 +134,8 @@ pub(crate) fn is_change_log_name(name: &str) -> bool
 
 pub(crate) fn is_readme_name(name: &str) -> bool
 {
-    let lower = name.trim().to_ascii_lowercase();
+    // Lowercased beyond ASCII: `Инструкция` is matched as `инструкция`.
+    let lower = name.trim().to_lowercase();
     // License text is never installation guidance. GPL prose contains both
     // "installation" and "incompatible", so reading it as a readme invents
     // requirements and conflicts the author never wrote.
@@ -158,6 +159,8 @@ pub(crate) fn is_readme_name(name: &str) -> bool
         || lower.contains("leia me")
         || lower.contains("leia-me")
         || lower.contains("install")
+        || lower.contains("instruction")
+        || is_localized_readme_name(&lower)
         || lower.contains("changelog")
         || lower.contains("compatibility")
         // Packages often ship the author's incompatibility list as its own
@@ -183,6 +186,22 @@ fn is_text_document_extension(extension: &str) -> bool
         "txt" | "text" | "md" | "markdown" | "rtf" | "html" | "htm" | "nfo" | "url"
     );
 }
+
+/// Whether a lowercased name is a readme or install notes in a language mods
+/// ship in besides English and Portuguese (`Leia-me` above).
+fn is_localized_readme_name(lower: &str) -> bool
+{
+    return LOCALIZED_README_WORDS.iter().any(|word| lower.contains(word));
+}
+
+/// Readme and instruction words, lowercased: Russian (Инструкция, Установка,
+/// Прочти, Читать), Spanish (Léeme, Instrucciones), German (Liesmich), French
+/// (Lisez-moi), Italian (Leggimi), Polish (Przeczytaj, Instrukcja), Portuguese
+/// instructions (Instruções) and Turkish (Beni oku).
+const LOCALIZED_README_WORDS: [&str; 18] = [
+    "инструкц", "установк", "прочти", "прочитай", "читать", "читай", "léeme", "leeme", "instrucc",
+    "liesmich", "lies mich", "lisez-moi", "lisezmoi", "leggimi", "przeczytaj", "instrukcj", "instruç", "beni oku",
+];
 
 /// Whether a file name is a text document the readme scanner can read. Used to
 /// probe documents whose names carry no readme keyword.

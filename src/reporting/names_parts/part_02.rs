@@ -247,6 +247,30 @@ mod tests
 
 
     #[test]
+    fn instructions_and_readmes_in_other_languages_are_readmes()
+    {
+        // `Instructions.txt` is as common an English readme name as any, and
+        // modders write theirs in their own language (`Инструкция.txt`,
+        // `Liesmich.txt`, `Léeme.txt`). None was read as a readme: its install
+        // lines were ignored, and a handling row in it was not flagged, though
+        // ModLoader scans a mod folder's .txt files and applies such rows.
+        for name in instructions_and_readmes_in_other_languages_are_readmes_cases()
+        {
+            assert!(is_readme_name(name), "{name} is a readme");
+        }
+    }
+
+    /// Cases for `instructions_and_readmes_in_other_languages_are_readmes`, declared apart from the logic that reads them.
+    fn instructions_and_readmes_in_other_languages_are_readmes_cases() -> Vec<&'static str>
+    {
+        return vec![
+            "Instructions.txt", "INSTRUCTION.txt", "Инструкция.txt", "Установка.txt", "Прочти меня.txt", "ЧИТАТЬ!.txt",
+            "Liesmich.txt", "Léeme.txt", "Instrucciones.txt", "Lisez-moi.txt", "Leggimi.txt", "Przeczytaj.txt",
+            "Instrukcja.txt", "Instruções.txt", "Beni Oku.txt",
+        ];
+    }
+
+    #[test]
     fn legal_documents_are_not_readmes()
     {
         for name in legal_documents_are_not_readmes_cases()
