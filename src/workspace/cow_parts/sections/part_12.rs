@@ -1,1 +1,0 @@
-    const SAMPLE_MTIME_SKEW_SECS: u64 = 5;

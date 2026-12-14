@@ -198,7 +198,11 @@ fn no_source_text_is_double_encoded()
             let runs = double_encoded_runs(line);
             found.extend(
                 runs.into_iter()
-                    .filter(|run| !deliberate.contains(&(relative.as_str(), run.as_str())))
+                    .filter(|run| {
+                        !deliberate
+                            .iter()
+                            .any(|(module, word)| word == run && is_in_module(&relative, module))
+                    })
                     .map(|run| format!("{relative}:{}: `{run}`", index + 1)),
             );
         }
@@ -207,15 +211,23 @@ fn no_source_text_is_double_encoded()
 }
 
 /// Double-encoded words a comment quotes on purpose, to show the defect its code repairs.
+/// Each names a module root; the word may sit in the root file or any of its submodules.
 fn deliberate_double_encoded_cases() -> Vec<(&'static str, &'static str)>
 {
     return vec![
         ("src/workspace/package_repair.rs", "\u{c3}\u{a7}"),
         ("src/workspace/package_repair.rs", "\u{c3}\u{a3}"),
-        ("src/workspace/display_meta_parts/part_02.rs", "\u{c3}\u{90}"),
-        ("src/workspace/display_meta_parts/part_02.rs", "\u{c3}\u{2018}"),
-        ("src/workspace/display_meta_parts/part_02.rs", "\u{c3}\u{192}"),
+        ("src/workspace/display_meta.rs", "\u{c3}\u{90}"),
+        ("src/workspace/display_meta.rs", "\u{c3}\u{2018}"),
+        ("src/workspace/display_meta.rs", "\u{c3}\u{192}"),
     ];
+}
+
+/// Whether a source file is a module root's own file or lies in its submodule folder.
+fn is_in_module(file: &str, module_root: &str) -> bool
+{
+    let folder = format!("{}/", module_root.trim_end_matches(".rs"));
+    return file == module_root || file.starts_with(&folder);
 }
 
 /// Runs of characters that are the UTF-8 bytes of one other character read

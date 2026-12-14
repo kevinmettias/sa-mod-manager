@@ -1,1 +1,0 @@
-    const SAMPLE_MTIME_AGE_SECS: u64 = 700;
