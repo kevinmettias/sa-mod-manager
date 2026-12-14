@@ -1,0 +1,121 @@
+//! Bethesda TES4 plugin header reader: master files become `after` declarations and HEDR supplies the version.
+
+use super::{log_warn, Path, PackageMetadata, read_package_bytes_file, DeclaredDependency};
+
+/// A TES4 plugin opens with its magic, data size and flags before records.
+pub(super) const U32_BYTES: usize = 4;
+
+pub(super) const TES4_MAGIC_BYTES: usize = 4;
+
+pub(super) const TES4_HEADER_BYTES: usize = 24;
+
+pub(super) const TES4_DATA_SIZE_AT: usize = 4;
+
+pub(super) const TES4_FLAGS_AT: usize = 8;
+
+pub(super) const TES4_COMPRESSED_FLAG: u32 = 0x0004_0000;
+
+pub(super) const TES4_RECORD_HEADER_BYTES: usize = 6;
+
+pub(super) const TES4_FIELD_SIZE_AT: usize = 4;
+
+pub(super) const MAX_PLUGIN_HEADER_BYTES: usize = 1024 * 1024;
+
+/// Presentation metadata parsed from one Bethesda plugin file.
+pub(super) fn bethesda_plugin_metadata(package: &Path, path: &str) -> Option<PackageMetadata>
+{
+    return match read_package_bytes_file(package, path, MAX_PLUGIN_HEADER_BYTES)
+    {
+        Ok(Some(bytes)) => parse_bethesda_plugin(&bytes, path),
+        Ok(None) => None,
+        Err(err) =>
+        {
+            log_warn!("could not read plugin {path}: {err}");
+            None
+        }
+    };
+}
+
+/// Bethesda plugin headers declare their master files. A master must load
+/// before the plugin that needs it, so each master becomes an `after`
+/// declaration (this plugin loads after that file).
+pub(super) fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
+{
+    if bytes.len() < TES4_HEADER_BYTES || &bytes[0..TES4_MAGIC_BYTES] != b"TES4"
+    {
+        return None;
+    }
+    let data_size = u32::from_le_bytes(bytes[TES4_DATA_SIZE_AT..TES4_FLAGS_AT].try_into().ok()?) as usize;
+    let flags = u32::from_le_bytes(bytes[TES4_FLAGS_AT..TES4_FLAGS_AT + U32_BYTES].try_into().ok()?);
+    // Compressed header data (rare) is not decoded here; report nothing rather
+    // than guessing at the master list.
+    if flags & TES4_COMPRESSED_FLAG != 0
+    {
+        return None;
+    }
+    let mut offset = TES4_HEADER_BYTES;
+    let end = TES4_HEADER_BYTES
+        .saturating_add(data_size)
+        .min(bytes.len());
+    let mut masters = Vec::new();
+    let mut version = None;
+    while offset + TES4_RECORD_HEADER_BYTES <= end
+    {
+        let kind = &bytes[offset..offset + U32_BYTES];
+        let size = u16::from_le_bytes(
+            bytes[offset + TES4_FIELD_SIZE_AT..offset + TES4_RECORD_HEADER_BYTES]
+                .try_into()
+                .ok()?,
+        ) as usize;
+        let start = offset + TES4_RECORD_HEADER_BYTES;
+        let Some(data) = bytes.get(start..start.saturating_add(size)) else {
+            break;
+        };
+        if kind == b"MAST"
+        {
+            let name = String::from_utf8_lossy(data)
+                .trim_matches('\0')
+                .trim()
+                .to_string();
+            if !name.is_empty()
+            {
+                masters.push(name);
+            }
+        }
+        else if kind == b"HEDR" && data.len() >= U32_BYTES
+        {
+            let value = f32::from_le_bytes(data[..U32_BYTES].try_into().ok()?);
+            version = Some(format!("{value}"));
+        }
+        offset = start.saturating_add(size);
+    }
+    let file_name = source.rsplit('/').next().unwrap_or(source);
+    let id = file_name
+        .rsplit_once('.')
+        .map(|(stem, _)| stem.to_string())
+        .unwrap_or_else(|| file_name.to_string());
+    let dependencies = masters
+        .into_iter()
+        .map(|master| DeclaredDependency {
+            id: master,
+            version: None,
+            kind: "after".to_string(),
+            mandatory: true,
+        })
+        .collect::<Vec<_>>();
+    if dependencies.is_empty() && version.is_none()
+    {
+        return None;
+    }
+    return Some(PackageMetadata {
+        source: source.to_string(),
+        format: "bethesda".to_string(),
+        id: Some(id),
+        name: Some(file_name.to_string()),
+        version,
+        description: None,
+        author: None,
+        dependencies,
+        screenshot: None,
+    });
+}
