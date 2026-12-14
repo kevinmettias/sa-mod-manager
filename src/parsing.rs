@@ -15,7 +15,7 @@ mod text_encoding;
 mod version;
 
 pub(crate) use archive::{
-    ExtractBudget, collect_files_recursive, copy_tree_contents, deployed_package_report,
+    ExtractBudget, collect_files_following_links, collect_files_recursive, copy_tree_contents, deployed_package_report,
     extract_archive_entry_to_file,
     extract_archive_to_directory, extract_archive_to_named_staging, is_nested_archive_entry,
     list_archive_entries_native, list_archive_failed_error_detail, missing_7zip_error_for_package,

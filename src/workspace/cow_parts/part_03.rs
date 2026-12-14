@@ -140,7 +140,9 @@ fn build_environment_with_options_and_progress_locked(
         .filter_map(|destination| destination.strip_prefix(game_root).ok())
         .map(base_relative_key)
         .collect();
-    let mut base_files = collect_files_recursive(game_root)?;
+    // What the game reads: a folder moved elsewhere behind a junction is part
+    // of the game. A link into the manager's own state is not followed.
+    let mut base_files = collect_files_following_links(game_root, std::slice::from_ref(&state))?;
     base_files.retain(|source| {
         if source.starts_with(&state)
         {

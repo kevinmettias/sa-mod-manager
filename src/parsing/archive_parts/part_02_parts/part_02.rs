@@ -128,6 +128,61 @@ fn collect_files_recursive_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result
     return Ok(());
 }
 
+/// Every file under `root` as a program reading the tree sees it: a junction
+/// or symbolic link is followed to its target, and its files are listed under
+/// the link's own path. [`collect_files_recursive`] does not follow links,
+/// which is what a walk that deletes or replaces files must do. A folder
+/// already walked (a link back to an ancestor) is not walked again, a link
+/// into one of `excluded` is not followed, and a dangling link is skipped.
+pub(crate) fn collect_files_following_links(root: &Path, excluded: &[PathBuf]) -> Result<Vec<PathBuf>, AppError>
+{
+    let mut walk = LinkFollowingWalk {
+        excluded: excluded.iter().filter_map(|path| fs::canonicalize(path).ok()).collect(),
+        visited: BTreeSet::new(),
+        files: Vec::new(),
+    };
+    walk_following_links(root, &mut walk)?;
+    walk.files.sort();
+    return Ok(walk.files);
+}
+
+/// What a link-following walk has seen and found so far.
+struct LinkFollowingWalk
+{
+    excluded: Vec<PathBuf>,
+    visited: BTreeSet<PathBuf>,
+    files: Vec<PathBuf>,
+}
+
+fn walk_following_links(dir: &Path, walk: &mut LinkFollowingWalk) -> Result<(), AppError>
+{
+    let Ok(canonical) = fs::canonicalize(dir) else {
+        return Ok(());
+    };
+    let excluded = walk.excluded.iter().any(|folder| canonical.starts_with(folder));
+    if excluded || !walk.visited.insert(canonical)
+    {
+        return Ok(());
+    }
+    for entry in fs::read_dir(dir)?
+    {
+        let path = entry?.path();
+        // `fs::metadata` follows a link; a dangling one has none.
+        let Ok(metadata) = fs::metadata(&path) else {
+            continue;
+        };
+        if metadata.is_dir()
+        {
+            walk_following_links(&path, walk)?;
+        }
+        else if metadata.is_file()
+        {
+            walk.files.push(path);
+        }
+    }
+    return Ok(());
+}
+
 #[cfg(test)]
 mod tests
 {
