@@ -22,6 +22,12 @@ pub(crate) fn modloader_conflicts(
         {
             continue;
         }
+        // ModLoader never loads a readme, licence or manual: two mods that
+        // each ship one do not contend for it.
+        if crate::workspace::is_documentation_target(&entry.target)
+        {
+            continue;
+        }
         by_asset.entry(asset).or_default().insert(folder);
     }
 

@@ -445,3 +445,30 @@ ImVehFt = 20
         assert!(activated.contains("Profile = SAMM_x"));
         assert!(activated.contains("[Profiles.X.Priority]"));
     }
+
+    #[test]
+    fn documentation_in_two_modloader_folders_is_not_an_asset_conflict()
+    {
+        // Each mod's readme deployed into its own ModLoader folder was listed
+        // as an asset conflict whose "highest priority wins when the game
+        // starts". ModLoader never loads a readme, and a file conflict over
+        // documentation was already left out.
+        let entries = [
+            modloader_entry("modloader/ModA/readme.txt"),
+            modloader_entry("modloader/ModB/readme.txt"),
+            modloader_entry("modloader/ModA/Docs/Manual.pdf"),
+            modloader_entry("modloader/ModB/Docs/Manual.pdf"),
+            modloader_entry("modloader/ModA/infernus.dff"),
+            modloader_entry("modloader/ModB/infernus.dff"),
+        ];
+        let refs: Vec<&ContentEntry> = entries.iter().collect();
+        let priorities = ModLoaderPriorities {
+            default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
+            by_folder: BTreeMap::new(),
+        };
+
+        let conflicts = modloader_conflicts(&refs, &priorities);
+
+        let assets: Vec<&str> = conflicts.iter().map(|conflict| conflict.asset.as_str()).collect();
+        assert_eq!(assets, vec!["infernus.dff"]);
+    }
