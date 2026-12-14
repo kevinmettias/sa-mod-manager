@@ -1,0 +1,302 @@
+//! Scanning library import manifests and install/run journals into the telemetry summary's per-mod rows and recent events.
+
+use super::{Path, TelemetrySummary, AppError, fs, read_import_manifest, TelemetryEvent, read_capped, read_run_outcome_for_journal, RUN_RESULT_LAUNCH_FAILED, file_name, RunOutcome, unescape_value, RUN_RESULT_SUCCESS, ModTelemetry};
+
+/// The UI reads a log file up to 64 MiB and renders milliseconds as seconds.
+pub(in crate::ui::san_andreas_mod_ui) const MAX_LOG_BYTES: u64 = 64 * 1024 * 1024;
+
+pub(in crate::ui::san_andreas_mod_ui) const MILLIS_PER_SECOND: u64 = 1000;
+
+pub(in crate::ui::san_andreas_mod_ui) fn load_import_telemetry(
+    state_root: &Path,
+    summary: &mut TelemetrySummary,
+) -> Result<(), AppError>
+{
+    let library_root = state_root.join("library");
+    if !library_root.exists()
+    {
+        return Ok(());
+    }
+    for entry in fs::read_dir(library_root)?
+    {
+        let manifest = entry?.path().join("import.json");
+        if !manifest.exists()
+        {
+            continue;
+        }
+        let import = read_import_manifest(&manifest)?;
+        summary.imports += 1;
+        let id = if import.id.is_empty() {
+            "imported mod".to_string()
+        } else {
+            import.id
+        };
+        let created_unix = import.imported_unix;
+        let operations = import.operation_count;
+        upsert_mod_telemetry(summary, &id, |mod_row| {
+            mod_row.imports += 1;
+            mod_row.copied_files += operations;
+            mod_row.last_seen_unix = mod_row.last_seen_unix.max(created_unix);
+        });
+        summary.recent_events.push(TelemetryEvent {
+            created_unix,
+            kind: "import".to_string(),
+            title: id,
+            detail: format!(
+                "{} entries, {} operations",
+                import.entry_count, import.operation_count
+            ),
+        });
+    }
+    return Ok(());
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn load_journal_telemetry(
+    state_root: &Path,
+    summary: &mut TelemetrySummary,
+) -> Result<(), AppError>
+{
+    let journals_root = state_root.join("journals");
+    if !journals_root.exists()
+    {
+        return Ok(());
+    }
+    for entry in fs::read_dir(journals_root)?
+    {
+        let path = entry?.path();
+        if !path.is_file()
+        {
+            continue;
+        }
+        // Journals are `key=value` lines, one per installed file; cap the read so
+        // a corrupt/oversized journal can't blow up telemetry aggregation.
+        let text = read_capped(&path, MAX_LOG_BYTES)?;
+        summary.journals += 1;
+        let mode = telemetry_line_value(TelemetryLineKey { text: &text, key: "mode" }).unwrap_or_default();
+        let created_unix = telemetry_line_value(TelemetryLineKey { text: &text, key: "created_unix" })
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0);
+        let title = journal_title(&text, &path);
+        if mode == "ephemeral-run"
+        {
+            let outcome = read_run_outcome_for_journal(state_root, &path);
+            if outcome
+                .as_ref()
+                .map(|record| record.result == RUN_RESULT_LAUNCH_FAILED)
+                .unwrap_or(false)
+            {
+                // A launch that never started was rolled back: count it as a
+                // failed launch, not a run, and leave its undone file operations
+                // out of the aggregates.
+                summary.failed_launches += 1;
+                summary.recent_events.push(TelemetryEvent {
+                    created_unix,
+                    kind: "launch failed".to_string(),
+                    title,
+                    detail: launch_failed_detail(outcome.as_ref()),
+                });
+                continue;
+            }
+            summary.run_journals += 1;
+            add_run_mod_telemetry(summary, &text, created_unix);
+            accumulate_journal_file_counts(summary, &text);
+            summary.recent_events.push(TelemetryEvent {
+                created_unix,
+                kind: "run".to_string(),
+                title,
+                detail: run_event_detail(&text, outcome.as_ref()),
+            });
+        }
+        else
+        {
+            summary.install_journals += 1;
+            add_install_mod_telemetry(summary, &text, created_unix);
+            accumulate_journal_file_counts(summary, &text);
+            summary.recent_events.push(TelemetryEvent {
+                created_unix,
+                kind: "install".to_string(),
+                title,
+                detail: journal_event_detail(&text),
+            });
+        }
+    }
+    return Ok(());
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn journal_title(text: &str, path: &Path) -> String
+{
+    return telemetry_line_value(TelemetryLineKey { text, key: "profile" })
+        .or_else(|| telemetry_line_value(TelemetryLineKey { text, key: "package_id" }))
+        .unwrap_or_else(|| file_name(&path.display().to_string()).to_string());
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn launch_failed_detail(outcome: Option<&RunOutcome>) -> String
+{
+    return match outcome
+    {
+        Some(record) if !record.launch_args.is_empty() => {
+            format!(
+                "launch never started (args: {})",
+                record.launch_args.join(" ")
+            )
+        }
+        _ => "launch never started".to_string(),
+    };
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn add_run_mod_telemetry(summary: &mut TelemetrySummary, text: &str, created_unix: u64)
+{
+    let mut current_mod = None;
+    for line in text.lines()
+    {
+        if let Some(value) = line.strip_prefix("profile_mod=")
+        {
+            let id = value
+                .split('|')
+                .next()
+                .map(unescape_value)
+                .unwrap_or_default();
+            upsert_mod_telemetry(summary, &id, |mod_row| {
+                mod_row.runs += 1;
+                mod_row.last_seen_unix = mod_row.last_seen_unix.max(created_unix);
+            });
+            current_mod = Some(id);
+            continue;
+        }
+        let Some(id) = current_mod.as_deref() else {
+            continue;
+        };
+        if line.starts_with("copy=")
+        {
+            upsert_mod_telemetry(summary, id, |mod_row| mod_row.copied_files += 1);
+        }
+        else if line.starts_with("backup=")
+        {
+            upsert_mod_telemetry(summary, id, |mod_row| mod_row.overwritten_files += 1);
+        }
+        else if line.starts_with("missing_source=")
+        {
+            upsert_mod_telemetry(summary, id, |mod_row| mod_row.missing_sources += 1);
+        }
+        else if line.starts_with("blocked_bootstrap=")
+        {
+            upsert_mod_telemetry(summary, id, |mod_row| mod_row.blocked_bootstrap += 1);
+        }
+    }
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn accumulate_journal_file_counts(summary: &mut TelemetrySummary, text: &str)
+{
+    summary.copied_files += line_count(TelemetryLinePattern { text, pattern: "copy=" });
+    summary.new_files += line_count(TelemetryLinePattern { text, pattern: "new=" });
+    summary.overwritten_files += line_count(TelemetryLinePattern { text, pattern: "backup=" });
+    summary.blocked_bootstrap += line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
+    summary.missing_sources += line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
+}
+
+/// Append the recorded exit status and duration to a run's event detail, when an
+/// outcome was captured. Runs launched before outcome tracking (or from another
+/// manager session) simply show the file-operation summary.
+pub(in crate::ui::san_andreas_mod_ui) fn run_event_detail(text: &str, outcome: Option<&RunOutcome>) -> String
+{
+    let base = journal_event_detail(text);
+    return match outcome
+    {
+        Some(record) => format!("{base}; {}", outcome_status_phrase(record)),
+        None => base,
+    };
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn add_install_mod_telemetry(summary: &mut TelemetrySummary, text: &str, created_unix: u64)
+{
+    let Some(package_id) = telemetry_line_value(TelemetryLineKey { text, key: "package_id" }) else {
+        return;
+    };
+    let copies = line_count(TelemetryLinePattern { text, pattern: "copy=" });
+    let backups = line_count(TelemetryLinePattern { text, pattern: "backup=" });
+    let missing = line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
+    let blocked = line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
+    upsert_mod_telemetry(summary, &package_id, |mod_row| {
+        mod_row.installs += 1;
+        mod_row.copied_files += copies;
+        mod_row.overwritten_files += backups;
+        mod_row.missing_sources += missing;
+        mod_row.blocked_bootstrap += blocked;
+        mod_row.last_seen_unix = mod_row.last_seen_unix.max(created_unix);
+    });
+}
+
+/// A short human phrase for a run's exit status and duration, e.g.
+/// "exited 0 after 42s" or "exited with code 3 after 5s".
+pub(in crate::ui::san_andreas_mod_ui) fn outcome_status_phrase(outcome: &RunOutcome) -> String
+{
+    let status = match (outcome.result.as_str(), outcome.exit_code) {
+        (RUN_RESULT_SUCCESS, _) => "exited 0".to_string(),
+        (_, Some(code)) => format!("exited with code {code}"),
+        (_, None) => "exit status unknown".to_string(),
+    };
+    return match outcome.duration_ms
+    {
+        Some(ms) => format!("{status} after {}s", ms / MILLIS_PER_SECOND),
+        None => status,
+    };
+}
+
+pub(in crate::ui::san_andreas_mod_ui) struct TelemetryLinePattern<'a>
+{
+    pub(in crate::ui::san_andreas_mod_ui) text: &'a str,
+    pub(in crate::ui::san_andreas_mod_ui) pattern: &'a str,
+}
+
+pub(in crate::ui::san_andreas_mod_ui) struct TelemetryLineKey<'a>
+{
+    pub(in crate::ui::san_andreas_mod_ui) text: &'a str,
+    pub(in crate::ui::san_andreas_mod_ui) key: &'a str,
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn upsert_mod_telemetry(
+    summary: &mut TelemetrySummary,
+    id: &str,
+    update: impl FnOnce(&mut ModTelemetry),
+)
+{
+    if let Some(row) = summary.mod_history.iter_mut().find(|row| row.id == id)
+    {
+        update(row);
+        return;
+    }
+    let mut row = ModTelemetry {
+        id: id.to_string(),
+        ..ModTelemetry::default()
+    };
+    update(&mut row);
+    summary.mod_history.push(row);
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn journal_event_detail(text: &str) -> String
+{
+    let copies = line_count(TelemetryLinePattern { text, pattern: "copy=" });
+    let new_files = line_count(TelemetryLinePattern { text, pattern: "new=" });
+    let backups = line_count(TelemetryLinePattern { text, pattern: "backup=" });
+    let blocked = line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
+    let missing = line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
+    return format!(
+        "{copies} copied, {new_files} new, {backups} overwritten, {blocked} blocked, {missing} missing"
+    );
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn line_count(pattern: TelemetryLinePattern<'_>) -> usize
+{
+    let text = pattern.text;
+    let prefix = pattern.pattern;
+    return text.lines().filter(|line| line.starts_with(prefix)).count();
+}
+
+pub(in crate::ui::san_andreas_mod_ui) fn telemetry_line_value(query: TelemetryLineKey<'_>) -> Option<String>
+{
+    let text = query.text;
+    let key = query.key;
+    let prefix = format!("{key}=");
+    return text.lines()
+        .find_map(|line| line.strip_prefix(&prefix).map(unescape_value));
+}
