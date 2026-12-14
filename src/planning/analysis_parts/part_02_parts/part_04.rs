@@ -277,16 +277,55 @@ const DESTINATION_MARKERS: [&str; 7] = ["to", "into", "para", "na", "em", "dentr
 /// the CLEO folder") is not taken for the payload.
 fn line_named_source(line: &str, candidates: &[String], document_folder: &str) -> Option<String>
 {
-    let destination = DESTINATION_MARKERS
-        .iter()
-        .filter_map(|word| {
-            let needle = format!(" {word} ");
-            return line.find(&needle);
-        })
-        .min();
-    let payload = destination.map_or(line, |position| &line[..position]);
+    let payload = line_payload(line);
     return infer_source_from_line(payload, candidates, document_folder);
 }
+
+/// The runtime a step into the game folder installs, when the step names one
+/// as its object ("install Ultimate ASI Loader | into your game folder") and
+/// the package does not ship it: a prerequisite, not a copy of the package.
+fn runtime_step_requirement(line: &str, target: Option<&str>, entries: &[PackageEntry]) -> Option<&'static str>
+{
+    if target != Some(".")
+    {
+        return None;
+    }
+    let object = line_payload(line);
+    let runtime = RUNTIME_STEPS
+        .iter()
+        .find(|runtime| runtime.names.iter().any(|name| object.contains(name)))?;
+    let shipped = entries.iter().any(|entry| {
+        let name = file_name(&entry.path);
+        return !entry.is_dir && runtime.files.iter().any(|file| name.eq_ignore_ascii_case(file));
+    });
+    if shipped
+    {
+        return None;
+    }
+    return Some(runtime.label);
+}
+
+/// A runtime a readme may tell the user to install first: how a step names
+/// it, and the files that ship it.
+struct RuntimeStep
+{
+    label: &'static str,
+    names: &'static [&'static str],
+    files: &'static [&'static str],
+}
+
+const RUNTIME_STEPS: [RuntimeStep; 5] = [
+    RuntimeStep {
+        label: "ASI Loader",
+        names: &["asi loader", "asiloader"],
+        files: &["dinput8.dll", "vorbisFile.dll", "vorbisHooked.dll", "version.dll", "winmm.dll", "dsound.dll"],
+    },
+    RuntimeStep { label: "CLEO", names: &["cleo"], files: &["CLEO.asi"] },
+    RuntimeStep { label: "Mod Loader", names: &["modloader", "mod loader"], files: &["modloader.asi"] },
+    RuntimeStep { label: "SilentPatch", names: &["silentpatch", "silent patch"], files: &["SilentPatchSA.asi"] },
+    RuntimeStep { label: "ScriptHook", names: &["scripthook", "script hook"], files: &["ScriptHookV.dll", "ScriptHook.dll"] },
+];
+
 
 /// The destination an instruction's own line states ("… to your GTA SA
 /// directory"), when it states one. A line naming only where its content
@@ -305,6 +344,20 @@ fn line_stated_target(
         return None;
     }
     return infer_target_from_line(line, source, aliases, adapter);
+}
+
+/// The words of an instruction before it says where its content goes: the
+/// whole line when it names no destination.
+fn line_payload(line: &str) -> &str
+{
+    let destination = DESTINATION_MARKERS
+        .iter()
+        .filter_map(|word| {
+            let needle = format!(" {word} ");
+            return line.find(&needle);
+        })
+        .min();
+    return destination.map_or(line, |position| &line[..position]);
 }
 
 fn is_quote_character(character: char) -> bool

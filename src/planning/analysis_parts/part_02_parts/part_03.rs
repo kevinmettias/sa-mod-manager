@@ -250,12 +250,11 @@ fn readme_instruction_from_line(
     // folder …" names a folder earlier in the paragraph.
     let line_context = readme_local_context(context, lower);
     let candidates = inputs.source_candidates;
-    let mut source = match quoted_source
-    {
-        Some(source) => Some(source),
-        None => line_named_source(&line_context, candidates, &document_folder)
-            .or_else(|| infer_source_from_line(&evidence_context, candidates, &document_folder)),
-    };
+    let named_source = quoted_source.or_else(|| line_named_source(&line_context, candidates, &document_folder));
+    // A source read from the rest of the paragraph is another step's object,
+    // not this line's.
+    let names_own_source = named_source.is_some();
+    let mut source = named_source.or_else(|| infer_source_from_line(&evidence_context, candidates, &document_folder));
     let absolute_target = inputs.adapter
         .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
         .and_then(|path| relative_game_target(&report.game_root, &path));
@@ -349,6 +348,31 @@ fn readme_instruction_from_line(
     if let Some(mirrored) = mirrored_destination_source(&report.entries, lower, source.as_deref(), target.as_deref())
     {
         source = Some(mirrored);
+    }
+    // "Install Ultimate ASI Loader into your game folder" installs a runtime
+    // the package does not ship. Taken for a copy (of the package, or of what
+    // the next step names), it planned that content where the runtime goes
+    // and outranked the step that places it.
+    let names_no_payload = !names_own_source && conditional_source.is_none();
+    let mut runtime = None;
+    if names_no_payload
+    {
+        runtime = runtime_step_requirement(lower, target.as_deref(), &report.entries);
+    }
+    if let Some(runtime) = runtime
+    {
+        return Some(readme_instruction(
+            &instruction_context,
+            ReadmeInstructionDraft {
+                action: ReadmeAction::Requires,
+                source: None,
+                target: Some(runtime.to_string()),
+                confidence: ConfidenceScore {
+                    value: GTA3_IMG_CONFIDENCE,
+                    reasons: vec!["installs a runtime the package does not ship".to_string()],
+                },
+            },
+        ));
     }
     if source.is_none()
     {

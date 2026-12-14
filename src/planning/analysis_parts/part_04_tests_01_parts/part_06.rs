@@ -256,3 +256,53 @@
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_step_installing_a_runtime_the_package_lacks_is_a_requirement()
+    {
+        // "1. Install Ultimate ASI Loader into your game folder. 2. Copy
+        // MyMod.asi into the scripts folder." The first step names no
+        // package content, so the whole package became its source: the
+        // plugin was planned where the loader goes, and that plan outranked
+        // the second step, which places the plugin.
+        let root = test_root("readme_runtime_step");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("MyMod.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Pack/MyMod.asi", "asi"),
+                (
+                    "Pack/readme.txt",
+                    "1. Install Ultimate ASI Loader (dinput8.dll) into your game folder.\n2. Copy MyMod.asi into the scripts folder.\n",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report.readme_instructions.iter().any(|instruction| {
+                instruction.action == ReadmeAction::Requires && instruction.target.as_deref() == Some("ASI Loader")
+            }),
+            "the loader step is a requirement"
+        );
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let targets: Vec<String> = plan
+            .operations
+            .iter()
+            .map(|operation| format!("{} -> {}", operation.source_root, operation.target_root.display()))
+            .collect();
+        assert!(
+            plan.operations.iter().any(|operation| operation.target_root == root.join("scripts")),
+            "the plugin goes where its own step places it: {targets:?}"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
