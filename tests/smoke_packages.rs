@@ -1752,3 +1752,41 @@ fn rolling_an_update_back_keeps_the_profiles_root_choices()
     assert!(!plan.contains("Wrapped v1/scripts"), "the switched-off root stays off: {plan}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn an_update_that_renames_its_wrapper_folder_keeps_the_chosen_option()
+{
+    // The option a mod was imported with is stored by its path in the
+    // package (`Opt v1/Option B - Blue`). An update that renamed the
+    // wrapper folder (`Opt v2/`) re-imported with the stored v1 path, which
+    // named nothing: the mod kept no install root and installed nothing.
+    let root = temp_root("renamed_wrapper_option");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &game]);
+    for version in ["1", "2"]
+    {
+        let folder = root.join(format!("v{version}"));
+        fs::create_dir_all(&folder).expect("create version folder");
+        let red = format!("Opt v{version}/Option A - Red/CLEO/car.cs");
+        let blue = format!("Opt v{version}/Option B - Blue/CLEO/car.cs");
+        write_zip(&folder.join("Opt.zip"), &[(red.as_str(), b"red"), (blue.as_str(), b"blue")]);
+    }
+    let package = |version: &str| root.join(format!("v{version}")).join("Opt.zip").display().to_string();
+    run(&root, &["import", &package("1"), "--include", "Opt v1/Option B - Blue", "--game", &game]);
+
+    run(&root, &["import", &package("2"), "--game", &game]);
+
+    let config = fs::read_to_string(root.join(".sa-mod-manager").join("mods").join("opt").join("mod.json"))
+        .expect("read mod config");
+    let config: serde_json::Value = serde_json::from_str(&config).expect("parse mod config");
+    let sources: Vec<&str> = config["install_roots"]
+        .as_array()
+        .expect("roots")
+        .iter()
+        .filter_map(|root| root["source"].as_str())
+        .collect();
+    assert_eq!(sources, vec!["Opt v2/Option B - Blue/CLEO"], "the chosen option installs: {config}");
+    assert_eq!(config["included_options"], serde_json::json!(["Opt v2/Option B - Blue"]), "{config}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

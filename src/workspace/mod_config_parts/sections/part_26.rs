@@ -16,10 +16,10 @@
         )
         .expect("write fixture");
         let mut includes = BTreeSet::new();
-        apply_stored_includes(&mut includes, &root, &package_id(&package));
+        apply_stored_includes(&mut includes, &root, &package_id(&package), &[]);
         assert_eq!(includes, BTreeSet::from(["en".to_string()]));
         let mut chosen = BTreeSet::from(["Optionals/HD".to_string()]);
-        apply_stored_includes(&mut chosen, &root, &package_id(&package));
+        apply_stored_includes(&mut chosen, &root, &package_id(&package), &[]);
         assert_eq!(chosen, BTreeSet::from(["Optionals/HD".to_string()]));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
