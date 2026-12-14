@@ -93,6 +93,14 @@ fn inputs_revision_by(game_root: &Path, profile_name: &str, form: ProfileForm) -
                 Err(_) => hasher.update(b"missing"),
             }
         }
+        // A source used where it lies (a dev link, an adopted folder) is edited
+        // without any import record changing: its files, sizes and times
+        // stand for its content.
+        if let Some(source) = in_place_source(game_root, &entry.config)
+        {
+            hasher.update(b"\nin-place\n");
+            hasher.update(in_place_fingerprint(&source).as_bytes());
+        }
     }
     hasher.update(b"\nmodloader-priority\n");
     let overrides_path_value = super::modloader_priority::overrides_path(&state, profile_name);
@@ -120,4 +128,46 @@ fn deployment_keys(path: &Path) -> Result<Vec<u8>, AppError>
     }
     return serde_json::to_vec(&profile)
         .map_err(|err| AppError::Tool(format!("serialize profile {}: {err}", path.display())));
+}
+
+/// The source of a mod used where it lies: its `source_root` when that is not
+/// in the manager's state folder, whose library holds every imported source.
+fn in_place_source(game_root: &Path, config_path: &Path) -> Option<PathBuf>
+{
+    let config = read_mod_config_json(config_path).ok()?;
+    return config
+        .source_root
+        .filter(|source| !crate::reporting::is_in_state_directory(source, game_root));
+}
+
+/// Each file of an in-place source with its size and modification time, in
+/// path order: cheap to read, and any edit changes it.
+fn in_place_fingerprint(source: &Path) -> String
+{
+    let files = if source.is_file()
+    {
+        vec![source.to_path_buf()]
+    }
+    else
+    {
+        let Ok(files) = collect_files_recursive(source) else {
+            return "unreadable".to_string();
+        };
+        files
+    };
+    let mut lines: Vec<String> = files
+        .iter()
+        .filter_map(|file| {
+            let metadata = fs::metadata(file).ok()?;
+            let modified = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |since| since.as_nanos());
+            let relative = file.strip_prefix(source).unwrap_or(file);
+            return Some(format!("{}|{}|{modified}", relative.display(), metadata.len()));
+        })
+        .collect();
+    lines.sort();
+    return lines.join("\n");
 }

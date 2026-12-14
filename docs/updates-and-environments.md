@@ -352,8 +352,9 @@ sa-mod-manager environment delete vanilla-fixes --yes
   [save-sets.md](save-sets.md).
 - The manifest records the profile's hash (`enabled mods`, load order, configs,
   imported tree hashes) and its inputs revision (everything else a run reads:
-  skips, winners, root overrides, patches, each mod's config and the ModLoader
-  priorities) at build time. If what the profile deploys changes afterwards
+  skips, winners, root overrides, patches, each mod's config, the ModLoader
+  priorities, and the files of a mod used where it lies: a dev link or an
+  adopted folder) at build time. If what the profile deploys changes afterwards
   the environment is reported `stale`. Play and `launch-active` build an
   environment that was never built and rebuild a stale one before launching;
   `environment launch` refuses until it is built or rebuilt. Launch settings
