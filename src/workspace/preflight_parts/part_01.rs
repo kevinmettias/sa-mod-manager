@@ -92,6 +92,9 @@ struct InstallRootCheck<'a>
     config: &'a ModConfigJson,
     entry: &'a ProfileModEntry,
     game_root: &'a Path,
+    profile_name: &'a str,
+    /// The game runs a CLEO that loads plugins from `CLEO/` only.
+    legacy_cleo: bool,
 }
 
 /// How many of a mod's install roots are enabled, and how many of those are
@@ -163,6 +166,13 @@ fn check_install_roots(check: &InstallRootCheck<'_>, outcome: &mut PreflightOutc
                 source.display()
             )));
         }
+        if check.legacy_cleo && is_cleo5_plugin_target(&root.target)
+        {
+            outcome.warnings.push(format!(
+                "{}: install root `{}` installs into CLEO/cleo_plugins, but this game runs CLEO 4, which loads plugins from CLEO/ only; `profile-root-target {} {} {} CLEO` moves it there",
+                config.id, root.source, check.profile_name, config.id, root.source
+            ));
+        }
         if !source.exists()
         {
             outcome.warnings.push(format!(
@@ -174,6 +184,12 @@ fn check_install_roots(check: &InstallRootCheck<'_>, outcome: &mut PreflightOutc
         }
     }
     return Ok(counts);
+}
+
+/// Whether an install root targets CLEO 5's plugin folder.
+fn is_cleo5_plugin_target(target: &str) -> bool
+{
+    return normalize_path(target).trim_end_matches('/').eq_ignore_ascii_case("cleo/cleo_plugins");
 }
 
 /// Name each ordering rule the profile's load order breaks. The solver

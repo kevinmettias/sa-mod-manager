@@ -374,6 +374,17 @@ pub(crate) fn detect_cleo_runtime(game_root: &Path) -> CleoRuntime
     return CleoRuntime::Present;
 }
 
+/// Whether the game's CLEO loads `.cleo` plugins from `CLEO/` only: CLEO 4, or
+/// a CLEO runtime (its `CLEO.asi`) with none of CLEO 5's markers. CLEO 5 keeps
+/// plugins in `CLEO/cleo_plugins` and still reads `CLEO/` as its legacy
+/// location; a `CLEO/` folder without `CLEO.asi` is only a mod's scripts.
+pub(crate) fn is_legacy_cleo_runtime(game_root: &Path) -> bool
+{
+    let has_cleo_asi = game_root.join("CLEO.asi").exists() || game_root.join("cleo.asi").exists();
+    let runtime = detect_cleo_runtime(game_root);
+    return runtime == CleoRuntime::Cleo4 || (has_cleo_asi && runtime == CleoRuntime::Present);
+}
+
 /// Gather the CLEO diagnostics for an installed game folder: blacklisted plugins,
 /// FXT text-key conflicts, and per-script missing-plugin / capability issues.
 pub(crate) fn collect_cleo_diagnostics(game_root: &Path) -> CleoDiagnostics

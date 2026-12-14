@@ -86,3 +86,48 @@
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_cleo_plugin_goes_where_the_installed_cleo_loads_it()
+    {
+        // `.cleo` plugins always went to CLEO/cleo_plugins, CLEO 5's folder.
+        // CLEO 4 loads plugins only from CLEO/ itself, so on a CLEO 4 game the
+        // plugin never loaded and every script needing it failed. CLEO 5
+        // still reads CLEO/ as its legacy location, but keeps cleo_plugins
+        // as its own; a game without CLEO yet gets CLEO 5's layout.
+        let cases = [
+            ("cleo4", vec!["CLEO.asi", "CLEO/cleo_text/x.fxt"], vec!["CLEO"]),
+            ("cleo5", vec!["cleo.asi", "CLEO/cleo_plugins/SA.Math.cleo"], vec!["CLEO", "cleo_plugins"]),
+            ("none", Vec::new(), vec!["CLEO", "cleo_plugins"]),
+        ];
+        for (name, installed, expected) in cases
+        {
+            let root = test_root(&format!("cleo_plugin_target_{name}"));
+            fs::write(root.join("gta_sa.exe"), b"exe")
+                .expect("the test fixture is created before this assertion reads it");
+            for file in installed
+            {
+                let path = root.join(file);
+                fs::create_dir_all(path.parent().expect("a fixture file has a folder"))
+                    .expect("the test fixture is created before this assertion reads it");
+                fs::write(&path, b"installed").expect("the test fixture is created before this assertion reads it");
+            }
+            let package = root.join("plugin.zip");
+            write_zip_package(&package, &[("IniFiles.cleo", "plugin")]);
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let targets: Vec<PathBuf> = plan.operations.iter().map(|operation| operation.target_root.clone()).collect();
+            let expected_target = expected.iter().fold(root.clone(), |path, part| path.join(part));
+
+            assert_eq!(targets, vec![expected_target], "{name}");
+            fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        }
+    }

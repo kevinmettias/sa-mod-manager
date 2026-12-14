@@ -103,6 +103,8 @@ pub(crate) fn preflight_profile_verified(
     }
     let dependencies = super::dependencies::collect_dependency_status(game_root);
 
+    // Asked once: whether the game's CLEO reads plugins from `CLEO/` only.
+    let legacy_cleo = super::is_legacy_cleo_runtime(game_root);
     for entry in profile.mods.iter().filter(|entry| entry.enabled)
     {
         let Ok(config) = read_mod_config_json(&entry.config) else {
@@ -262,6 +264,8 @@ pub(crate) fn preflight_profile_verified(
                 config: &config,
                 entry,
                 game_root,
+                profile_name,
+                legacy_cleo,
             },
             &mut outcome,
         )?;

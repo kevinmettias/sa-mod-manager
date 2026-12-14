@@ -169,6 +169,7 @@ fn build_install_plan_with_thresholds(
             &mut collections,
         );
     }
+    place_cleo_plugins_for_runtime(&options.game_root, &mut operations, &mut warnings);
 
     warnings.sort();
     warnings.dedup();
@@ -395,4 +396,31 @@ fn readme_folder_roots(context: &PlanReadmeContext<'_>) -> Vec<ReadmeFolderRoot>
         });
     }
     return roots;
+}
+
+/// Send `.cleo` plugins where the game's CLEO loads them. `CLEO/cleo_plugins`
+/// is CLEO 5's plugin folder; CLEO 4 reads plugins from `CLEO/` only, and
+/// CLEO 5 still reads `CLEO/` as its legacy location. On a game running an
+/// older CLEO, a root bound for `cleo_plugins` goes to `CLEO/`, where it
+/// loads; a game with CLEO 5, or with no CLEO yet, keeps CLEO 5's layout.
+fn place_cleo_plugins_for_runtime(game_root: &Path, operations: &mut [InstallOperation], warnings: &mut Vec<String>)
+{
+    if !crate::workspace::is_legacy_cleo_runtime(game_root)
+    {
+        return;
+    }
+    let cleo = game_root.join("CLEO");
+    let plugins = cleo.join("cleo_plugins");
+    let mut moved = 0usize;
+    for operation in operations.iter_mut().filter(|operation| is_same_target_root(&operation.target_root, &plugins))
+    {
+        operation.target_root.clone_from(&cleo);
+        moved = moved.saturating_add(1);
+    }
+    if moved > 0
+    {
+        warnings.push(format!(
+            "this game runs CLEO 4, which loads plugins from CLEO/ only: {moved} plugin root(s) install there instead of CLEO/cleo_plugins"
+        ));
+    }
 }
