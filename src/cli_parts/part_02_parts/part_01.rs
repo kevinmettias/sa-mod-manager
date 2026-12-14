@@ -424,8 +424,11 @@ fn handle_profile_delete_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn handle_profile_args_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    // Optional `--game <path>` must lead; the profile name follows, then every
-    // remaining token becomes a launch argument (so args may start with `-`).
+    // `--game <path>` may lead, or end the command as it does every other
+    // command; the profile name follows, and the remaining tokens are launch
+    // arguments (so they may start with `-`). Taken as arguments, a trailing
+    // `--game <path>` reached the game and left the default game's profile
+    // edited. After `--` every token is the game's, `--game` included.
     let mut iter = arguments.into_iter();
     let mut game_root = default_game_root_path();
     let mut next = iter.next();
@@ -438,7 +441,37 @@ fn handle_profile_args_command(arguments: Vec<String>) -> Result<(), AppError>
         next = iter.next();
     }
     let profile = next.ok_or_else(|| usage_error("missing profile name"))?;
-    let launch_args: Vec<String> = iter.collect();
+    let mut launch_args: Vec<String> = Vec::new();
+    let mut verbatim: Vec<String> = Vec::new();
+    let mut after_separator = false;
+    for token in iter
+    {
+        if after_separator
+        {
+            verbatim.push(token);
+        }
+        else if token == END_OF_OPTIONS
+        {
+            after_separator = true;
+        }
+        else
+        {
+            launch_args.push(token);
+        }
+    }
+    let trailing_game = match launch_args.as_slice()
+    {
+        [.., flag, path] if flag.as_str() == GAME_FLAG => Some(PathBuf::from(path)),
+        [.., flag] if flag.as_str() == GAME_FLAG => return Err(usage_error(GAME_FLAG_REQUIRES_PATH)),
+        _ => None,
+    };
+    if let Some(path) = trailing_game
+    {
+        game_root = path;
+        launch_args.pop();
+        launch_args.pop();
+    }
+    launch_args.extend(verbatim);
     return set_profile_launch_args(&game_root, &safe_name(&profile), launch_args);
 }
 

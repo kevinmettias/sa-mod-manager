@@ -1637,3 +1637,31 @@ fn a_file_the_game_changed_during_a_run_is_kept_and_the_run_cleaned_up()
     assert_eq!(kept, vec![b"extra saved in game".to_vec(), b"settings saved in game".to_vec()]);
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn launch_arguments_end_where_the_game_option_follows_them()
+{
+    // Every command takes `--game <path>` at the end; `profile-args` took
+    // everything after the profile name as a launch argument, so
+    // `profile-args racing -windowed --game <path>` gave the game
+    // `--game <path>` as arguments and edited the profile of whatever game
+    // was the default. `--` still passes what follows verbatim.
+    let root = temp_root("profile_args_game");
+    let game = root.display().to_string();
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &game]);
+    run(&root, &["profile-new", "racing", "--game", &game]);
+    let read_args = || {
+        let path = root.join(".sa-mod-manager").join("profiles").join("racing.json");
+        let profile: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(path).expect("read profile")).expect("parse profile");
+        return profile["launch_args"].clone();
+    };
+
+    run(&root, &["profile-args", "racing", "-windowed", "-fps", "60", "--game", &game]);
+    assert_eq!(read_args(), serde_json::json!(["-windowed", "-fps", "60"]));
+
+    run(&root, &["profile-args", "--game", &game, "racing", "--", "-windowed", "--game", "x"]);
+    assert_eq!(read_args(), serde_json::json!(["-windowed", "--game", "x"]), "after `--` every word is the game's");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

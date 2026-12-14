@@ -50,6 +50,7 @@ pub(crate) fn main()
 fn run() -> Result<(), AppError>
 {
     let mut shell_arguments: Vec<String> = env::args().skip(1).collect();
+    let verbatim = split_verbatim_from_arguments(&mut shell_arguments);
     normalize_game_flag_arguments(&mut shell_arguments)?;
     let cli_level = extract_verbosity_from_arguments(&mut shell_arguments);
     // Resolve `--config`/`--7z`/`--mod-roots` before any command touches settings,
@@ -110,6 +111,7 @@ fn run() -> Result<(), AppError>
     let level = cli_level.unwrap_or_else(crate::settings::configured_log_level);
     crate::logging::set_console_level(level);
 
+    shell_arguments.extend(verbatim);
     let mut shell_arguments = shell_arguments.into_iter();
     let Some(command) = shell_arguments.next() else {
         print_usage();
@@ -362,13 +364,6 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
             Err(AppError::Usage(message))
         }
     };
-}
-
-fn should_arguments_request_help(arguments: &[String]) -> bool
-{
-    return arguments
-        .iter()
-        .any(|arg| arg == HELP_FLAG || arg == HELP_SHORT_FLAG);
 }
 
 fn handle_scan_command(arguments: Vec<String>) -> Result<(), AppError>

@@ -154,7 +154,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-rename <old> <new>       Rename a profile",
     "  profile-display <profile> [--title TEXT] [--description TEXT] [--clear] [--json]   Show or set the profile's display title and description",
     "  profile-delete <name>            Delete a profile",
-    "  profile-args [--game p] <name> ..  Set profile launch arguments",
+    "  profile-args <name> <arg>... [--game p]  Set profile launch arguments; after `--` every word is the game's, `--game` included",
     "  profile-root <name> <mod> <src> on|off  Toggle a mod's install root for a profile",
     "  profile-root-target <name> <mod> <src> <target>  Retarget a mod's install root for a profile",
     "  option <mod-id> <option> on|off  Select or clear one of an imported package's option groups without re-importing it (the library source is re-analysed)",

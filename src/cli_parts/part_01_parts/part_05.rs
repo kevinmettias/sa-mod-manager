@@ -1,3 +1,28 @@
+/// Ends the manager's options: every word after it (a game's launch
+/// arguments) is passed on as it is.
+const END_OF_OPTIONS: &str = "--";
+
+/// Remove and return the words from the first `--` on, `--` included, so no
+/// option the manager reads anywhere on the line (`--game`, `--variant`,
+/// `-v`) is taken from them.
+fn split_verbatim_from_arguments(arguments: &mut Vec<String>) -> Vec<String>
+{
+    let start = arguments
+        .iter()
+        .position(|argument| argument == END_OF_OPTIONS)
+        .unwrap_or(arguments.len());
+    return arguments.split_off(start);
+}
+
+/// Whether a command's own words ask for its help; what follows `--` is the
+/// game's, not the manager's.
+fn should_arguments_request_help(arguments: &[String]) -> bool
+{
+    return arguments
+        .iter()
+        .take_while(|arg| *arg != END_OF_OPTIONS)
+        .any(|arg| arg == HELP_FLAG || arg == HELP_SHORT_FLAG);
+}
 
 fn handle_report_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -107,7 +132,6 @@ fn handle_report_command(arguments: Vec<String>) -> Result<(), AppError>
     println!("{text}");
     return Ok(());
 }
-
 
 /// List the runtime/bootstrap files a run will not copy, with their exact
 /// source and destination, so the manual layer can be installed deliberately.
