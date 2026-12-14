@@ -109,25 +109,6 @@ fn text_from_bytes(bytes: &[u8], max_bytes: usize) -> String
     return crate::parsing::decode_document_text(&bytes[..end]);
 }
 
-fn collect_files_recursive_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), AppError>
-{
-    for entry in fs::read_dir(dir)?
-    {
-        let entry = entry?;
-        let path = entry.path();
-        let metadata = entry.metadata()?;
-        if metadata.is_dir()
-        {
-            collect_files_recursive_inner(&path, files)?;
-        }
-        else if metadata.is_file()
-        {
-            files.push(path);
-        }
-    }
-    return Ok(());
-}
-
 /// Every file under `root` as a program reading the tree sees it: a junction
 /// or symbolic link is followed to its target, and its files are listed under
 /// the link's own path. [`collect_files_recursive`] does not follow links,
@@ -136,6 +117,11 @@ fn collect_files_recursive_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result
 /// into one of `excluded` is not followed, and a dangling link is skipped.
 pub(crate) fn collect_files_following_links(root: &Path, excluded: &[PathBuf]) -> Result<Vec<PathBuf>, AppError>
 {
+    // A single file is a one-file tree, as for `collect_files_recursive`.
+    if root.is_file()
+    {
+        return Ok(vec![root.to_path_buf()]);
+    }
     let mut walk = LinkFollowingWalk {
         excluded: excluded.iter().filter_map(|path| fs::canonicalize(path).ok()).collect(),
         visited: BTreeSet::new(),
@@ -178,6 +164,25 @@ fn walk_following_links(dir: &Path, walk: &mut LinkFollowingWalk) -> Result<(), 
         else if metadata.is_file()
         {
             walk.files.push(path);
+        }
+    }
+    return Ok(());
+}
+
+fn collect_files_recursive_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), AppError>
+{
+    for entry in fs::read_dir(dir)?
+    {
+        let entry = entry?;
+        let path = entry.path();
+        let metadata = entry.metadata()?;
+        if metadata.is_dir()
+        {
+            collect_files_recursive_inner(&path, files)?;
+        }
+        else if metadata.is_file()
+        {
+            files.push(path);
         }
     }
     return Ok(());

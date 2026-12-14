@@ -163,10 +163,10 @@ fn package_entries(package: &Path) -> Result<Vec<PackageEntry>, AppError>
 
 fn list_folder_entries(root: &Path) -> Result<Vec<PackageEntry>, AppError>
 {
-    let mut entries = Vec::new();
-    list_folder_entries_inner(root, root, &mut entries)?;
-    entries.sort_by(|left, right| left.path.cmp(&right.path));
-    return Ok(entries);
+    let mut listing = FolderListing { root, visited: BTreeSet::new(), entries: Vec::new() };
+    list_folder_entries_inner(root, &mut listing)?;
+    listing.entries.sort_by(|left, right| left.path.cmp(&right.path));
+    return Ok(listing.entries);
 }
 
 fn empty_package_report(

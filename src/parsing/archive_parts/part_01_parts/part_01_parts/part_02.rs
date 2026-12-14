@@ -58,10 +58,14 @@ fn stderr_snippet(text: &str) -> String
     };
 }
 
+/// Copy everything `source` shows into `target`, a self-contained copy: a
+/// folder reached through a junction or link is copied as a real folder
+/// (the library, the trash and a save snapshot must not depend on a link
+/// staying in place). Nothing is deleted, so following links is safe here.
 pub(crate) fn copy_tree_contents(source: &Path, target: &Path) -> Result<(), AppError>
 {
     fs::create_dir_all(target)?;
-    let files = collect_files_recursive(source)?;
+    let files = collect_files_following_links(source, &[])?;
     for file in files
     {
         let rel = file.strip_prefix(source).unwrap_or(&file);
