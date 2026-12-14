@@ -67,6 +67,11 @@ fn import_package_with_options_as_inner(
     // are compared with it; as typed, a relative one named another folder
     // once read from anywhere else.
     let package = &crate::reporting::absolute_path(package.to_path_buf());
+    // A mod imported before names in other scripts were read keeps the id it
+    // got then (`unnamed` for `Машина.zip`): importing its package again
+    // updates it, rather than adding a second copy under today's reading.
+    let earlier_id = earlier_reading_id(&options.game_root, package);
+    let as_id = as_id.or(earlier_id.as_deref());
     ensure_state(&options.game_root)?;
     let option_selection = if include_all_options
     {
@@ -251,7 +256,6 @@ fn stage_import_source(
 
     return Ok(staged_source);
 }
-
 
 fn unique_import_staging_path(library_root: &Path, package_id: &str) -> PathBuf
 {

@@ -184,7 +184,85 @@ pub(crate) fn safe_profile_name(input: &str) -> SafeProfileName
     return SafeProfileName { name: safe, note };
 }
 
+/// The id a profile or mod name stands for: ASCII letters and digits, with
+/// other characters folded into `_`. Cyrillic is read in Latin letters first
+/// (`Машина` is `mashina`); a name with no reading in ASCII (Chinese, Greek…)
+/// keeps an id of its own, stable for the name, instead of the `unnamed` every
+/// such name shared.
 pub(crate) fn safe_name(value: &str) -> String
+{
+    let readable = transliterate_cyrillic(value);
+    let id = ascii_safe_name(&readable);
+    if id.is_empty()
+    {
+        return unreadable_name_id(value);
+    }
+    return id;
+}
+
+/// Cyrillic letters (Russian, Ukrainian, Belarusian) as they read in Latin
+/// letters; everything else as it is.
+fn transliterate_cyrillic(value: &str) -> String
+{
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars()
+    {
+        let lower = ch.to_lowercase().next().unwrap_or(ch);
+        match CYRILLIC_LATIN.iter().find(|(letter, _latin)| *letter == lower)
+        {
+            Some((_letter, latin)) => out.push_str(latin),
+            None => out.push(ch),
+        }
+    }
+    return out;
+}
+
+/// How each lowercase Cyrillic letter reads in Latin letters.
+const CYRILLIC_LATIN: [(char, &str); 38] = [
+    ('а', "a"), ('б', "b"), ('в', "v"), ('г', "g"), ('д', "d"), ('е', "e"), ('ё', "yo"), ('ж', "zh"),
+    ('з', "z"), ('и', "i"), ('й', "y"), ('к', "k"), ('л', "l"), ('м', "m"), ('н', "n"), ('о', "o"),
+    ('п', "p"), ('р', "r"), ('с', "s"), ('т', "t"), ('у', "u"), ('ф', "f"), ('х', "kh"), ('ц', "ts"),
+    ('ч', "ch"), ('ш', "sh"), ('щ', "shch"), ('ъ', ""), ('ы', "y"), ('ь', ""), ('э', "e"), ('ю', "yu"),
+    ('я', "ya"), ('є', "ye"), ('і', "i"), ('ї', "yi"), ('ґ', "g"), ('ў', "u"),
+];
+
+/// The id of a name with nothing readable in ASCII. Punctuation alone is
+/// `unnamed`, as always; the letters of a script without a Latin reading
+/// give an id of their own, the same every time the name is given.
+fn unreadable_name_id(value: &str) -> String
+{
+    let name = value.trim().to_lowercase();
+    if !name.chars().any(char::is_alphanumeric)
+    {
+        return UNNAMED.to_string();
+    }
+    let digest = sa_mod_manager_content_identity::sha256_bytes(name.as_bytes());
+    let hex = digest.trim_start_matches("sha256:");
+    let short = hex.get(..UNREADABLE_ID_HEX_CHARS).unwrap_or(hex);
+    return format!("{UNNAMED}_{short}");
+}
+
+/// The id of a name that has none of its own.
+const UNNAMED: &str = "unnamed";
+/// How much of the name's digest tells two unreadable names apart.
+const UNREADABLE_ID_HEX_CHARS: usize = 8;
+
+/// The id `value` had before names in other scripts were read: Cyrillic
+/// dropped like any other non-ASCII letter, and every fully non-ASCII name
+/// `unnamed`. Mods imported then keep these ids.
+pub(crate) fn ascii_only_safe_name(value: &str) -> String
+{
+    let id = ascii_safe_name(value);
+    if id.is_empty()
+    {
+        return UNNAMED.to_string();
+    }
+    return id;
+}
+
+/// `value` reduced to ASCII letters, digits and separators, lowercased, with
+/// runs of other characters folded into one `_`; empty when nothing is left.
+fn ascii_safe_name(value: &str) -> String
 {
     let mut out = String::new();
     let mut last_sep = false;
@@ -211,12 +289,7 @@ pub(crate) fn safe_name(value: &str) -> String
         }
         out.push(mapped);
     }
-    let trimmed = out.trim_matches(['_', '-', '.']).to_string();
-    return if trimmed.is_empty() {
-        "unnamed".to_string()
-    } else {
-        trimmed
-    };
+    return out.trim_matches(['_', '-', '.']).to_string();
 }
 
 /// Characters a normalized profile/mod name keeps unchanged between
@@ -248,6 +321,34 @@ mod tests
     /// Fixture values: the control file under judgment is what these name.
     const SMALL_CAP: u64 = 5;
     const READ_CAP: u64 = 64;
+
+    #[test]
+    fn a_name_in_another_script_keeps_an_id_of_its_own()
+    {
+        // Ids keep ASCII letters and digits only, so every name written in
+        // Cyrillic (or Chinese, Greek…) became `unnamed`: a second Russian
+        // profile could not be created ("profile already exists: unnamed"),
+        // and a second Russian-named archive could not be imported without
+        // a hand-picked --as-id. A Cyrillic name now reads as itself in Latin
+        // letters; a script with no reading keeps a stable id of its own.
+        assert_eq!(safe_name("Машина"), "mashina");
+        assert_eq!(safe_name("Самолёт"), "samolyot");
+        assert_eq!(safe_name("Мой профиль"), "moy_profil");
+        assert_ne!(safe_name("Машина v2"), safe_name("Самолёт v2"));
+        assert!(safe_name("改装车").starts_with("unnamed_"), "{}", safe_name("改装车"));
+        assert_ne!(safe_name("改装车"), safe_name("赛车"));
+        assert_eq!(safe_name("改装车"), safe_name("改装车"), "the id is stable");
+        for name in ["Машина v2", "改装车", "Мой профиль"]
+        {
+            let id = safe_name(name);
+            assert_eq!(safe_name(&id), id, "{name}: an id stays itself");
+        }
+        // Names already in ASCII, accented Latin and punctuation-only names
+        // keep the ids they always had.
+        assert_eq!(safe_name("My Profile!"), "my_profile");
+        assert_eq!(safe_name("Café Racer"), "caf_racer");
+        assert_eq!(safe_name("!!!"), "unnamed");
+    }
 
     #[test]
     fn a_recorded_state_path_follows_the_state_folder_of_its_record()

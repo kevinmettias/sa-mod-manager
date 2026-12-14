@@ -266,10 +266,28 @@ pub(crate) fn import_package_with_options_as_preserving_capture(
     return import_package_with_options_as_inner(request, CaptureMode::AlreadyCaptured);
 }
 
+/// The id this package's mod was imported under before names in other
+/// scripts were read, when it differs from today's and the mod there is
+/// this package's.
+fn earlier_reading_id(game_root: &Path, package: &Path) -> Option<String>
+{
+    let stem = package.file_stem().and_then(OsStr::to_str).unwrap_or("package");
+    let earlier = crate::reporting::ascii_only_safe_name(stem);
+    if earlier == package_id(package)
+    {
+        return None;
+    }
+    let config_path = state_directory(game_root).join("mods").join(&earlier).join("mod.json");
+    let config = read_mod_config_json(&config_path).ok()?;
+    let same_package = package_identity_name(&config.package) == package_identity_name(package);
+    return same_package.then_some(earlier);
+}
+
 /// Refuse an import whose derived id already belongs to a differently named
-/// package. Ids are `safe_name` of the package name, which is lossy: every
-/// fully non-ASCII name becomes `unnamed`, and `Cars v2` and `Guns v2` both end
-/// in `v2`. Importing under an existing id is an update of that mod (its
+/// package. Ids are `safe_name` of the package name, which is lossy: a name in
+/// a script ids cannot read keeps only its ASCII part (`Αυτοκίνητα v2` and
+/// `Όπλα v2` are both `v2`), and accented letters drop out (`Café`, `Cafè`).
+/// Importing under an existing id is an update of that mod (its
 /// library source is swapped and its mod.json merged), so a second, unrelated
 /// package would silently replace the first and inherit its settings. An
 /// explicit `--as-id` id skips this check: the caller has said which mod it is.
