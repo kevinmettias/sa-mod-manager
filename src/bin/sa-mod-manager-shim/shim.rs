@@ -22,9 +22,7 @@ use self::win32::{
     WS_SYSMENU, WS_CHILD, WS_VISIBLE, WS_TABSTOP, DS_MODALFRAME, SS_LEFT, BS_PUSHBUTTON, Rect, SystemTime,
     JobExtendedLimitInformation,
 };
-use self::configuration::{Choice, Configuration, parse_configuration};
-#[cfg(test)]
-use self::configuration::parse_choice;
+use self::configuration::{Choice, Configuration, parse_choice, parse_configuration};
 use self::resolved_command::{ResolvedCommand, resolve_command};
 use self::manager_state::{has_pending_journal, read_active_profile, profile_display_name};
 use self::dry_run_plan::print_plan;
@@ -34,24 +32,30 @@ use self::manager_window::run_manager;
 use self::manager_window::{PLAY_ACTIVE_PROFILE_EXIT_CODE, open_manager_window};
 use self::last_profile_launch::run_last_profile;
 #[cfg(test)]
-use self::last_profile_launch::launch_active_profile;
+use self::last_profile_launch::{launch_active_profile, launch_error_text};
 use self::error_dialog::{fail, show_error};
+#[cfg(test)]
+use self::error_dialog::is_error_shown_in_manager;
 use self::job_guard::JobGuard;
-use self::choice_dialog::{BUTTON_NO_MODS, BUTTON_MANAGER, BUTTON_LAST, show_dialog};
+use self::choice_dialog::{BUTTON_NO_MODS, BUTTON_MANAGER, BUTTON_LAST, PromptContent, show_dialog};
+#[cfg(test)]
+use self::choice_dialog::{choose_in_manager, window_choice};
 use self::dialog_template::dialog_template;
 use self::launch_log::append_log;
+#[cfg(test)]
+use self::launch_log::{LOG_FILE, log_directory};
 
 pub(super) fn run() -> i32
 {
     let configuration = match parse_configuration(std::env::args().skip(1).collect())
     {
         Ok(configuration) => configuration,
-        Err(error) => return fail(&error),
+        Err(error) => return fail(None, &error),
     };
     let resolved = match resolve_command(&configuration)
     {
         Ok(resolved) => resolved,
-        Err(error) => return fail(&error),
+        Err(error) => return fail(Some(&configuration), &error),
     };
     let active_profile = read_active_profile(&configuration.game_root);
     let active_profile_label = active_profile
@@ -74,11 +78,11 @@ pub(super) fn run() -> i32
         Some(choice) => choice,
         None =>
         {
-            match show_dialog(
-                &configuration.display_name,
-                active_profile_label.as_deref(),
-                has_pending_journal(&configuration.game_root),
-            )
+            let content = PromptContent {
+                profile: active_profile_label.as_deref(),
+                is_run_pending: has_pending_journal(&configuration.game_root),
+            };
+            match show_dialog(&configuration, &content)
             {
                 Some(choice) => choice,
                 None =>

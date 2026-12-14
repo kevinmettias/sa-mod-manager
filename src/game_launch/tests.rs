@@ -67,6 +67,19 @@ fn resolves_variant_executable_and_rejects_unknown_variant()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+#[test]
+fn a_game_that_plays_itself_is_waited_on_briefly_and_a_launcher_long()
+{
+    // Saints Row 2 starts no launcher: a session it ran for 30 seconds was
+    // the play session, not a hand-off to wait 45 seconds more for.
+    assert!(quick_exit_for(Some("SR2_pc.exe")) < quick_exit_for(Some("PlayGTAIV.exe")));
+    assert_eq!(quick_exit_for(Some("sr2_pc.EXE")), quick_exit_for(Some("gta_sa.exe")));
+    // The Rockstar launcher signs in before GTA V appears; an unknown program
+    // keeps the long window too.
+    assert_eq!(quick_exit_for(Some("GTA5.exe")), quick_exit_for(Some("PlayGTAV.exe")));
+    assert_eq!(quick_exit_for(None), quick_exit_for(Some("PlayGTAV.exe")));
+}
+
 fn temporary_root(name: &str) -> PathBuf
 {
     let root = env::temp_dir().join(format!(

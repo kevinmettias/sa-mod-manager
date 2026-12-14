@@ -47,6 +47,7 @@ mod operation;
 mod update;
 mod environment;
 mod launch_active;
+mod launch_dialog;
 mod vfs;
 mod compose;
 mod content_listing;
@@ -209,6 +210,7 @@ use self::update::handle_update_command;
 use self::update::parse_archives;
 use self::environment::handle_environment_command;
 use self::launch_active::handle_launch_active_command;
+use self::launch_dialog::handle_launch_dialog_command;
 use self::vfs::handle_vfs_command;
 use self::compose::handle_compose_command;
 use self::content_listing::handle_assets_command;
@@ -228,10 +230,15 @@ use crate::prelude::*;
 
 pub(crate) fn main()
 {
+    crate::logging::install_panic_recorder();
     let result = run();
     if let Err(err) = result
     {
         report_error(&err);
+        // Every failure also lands in the shared log, whichever game folder it
+        // was for and whether or not that folder's log was open yet: a failed
+        // Steam launch reported nothing anywhere a reader could find it.
+        crate::logging::record_command_failure(&err);
         std::process::exit(1);
     }
 }

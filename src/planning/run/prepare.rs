@@ -1,7 +1,7 @@
 //! Preparing a run: materializing a profile, and when asked launching the game, waiting, recording the outcome and rolling back.
 
 use super::managed_launch::{
-    HandoffWait, RunOutcomeContext, finish_launched_run, interpret_launch_status,
+    HandoffWait, RunOutcomeContext, finish_launched_run, game_executable, interpret_launch_status,
     launch_game_and_wait_from_arguments, record_run_outcome, wait_for_handoff,
 };
 use super::materialization::materialize_profile_for_run_inner;
@@ -204,7 +204,10 @@ pub(crate)     use super::super::rollback::{RollbackOptions, rollback_journal_wi
     {
         HandoffWait::Skip
     };
-    wait_for_handoff(wait, game_root, launched);
+    let program = game_executable(game_root, launch_variant.as_deref(), launch_launcher.as_deref())
+        .ok()
+        .and_then(|executable| executable.file_name().map(|name| name.to_string_lossy().to_string()));
+    wait_for_handoff(wait, game_root, launched, program.as_deref());
     // Record how the launch actually went before rolling the run back, so a
     // failed launch is distinguishable from a real play session in telemetry.
     let outcome_context = RunOutcomeContext {

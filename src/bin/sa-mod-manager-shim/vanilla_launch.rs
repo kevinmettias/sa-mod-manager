@@ -14,7 +14,7 @@ pub(super) fn run_vanilla(configuration: &Configuration, resolved: &ResolvedComm
     {
         Ok(child) => child,
         Err(error) => {
-            return fail(&format!(
+            return fail(Some(configuration), &format!(
                 "could not start {}: {error}",
                 resolved.executable.display()
             ));
@@ -39,7 +39,7 @@ pub(super) fn run_vanilla(configuration: &Configuration, resolved: &ResolvedComm
         }
         Err(error) =>
         {
-            fail(&format!("the game process could not be waited for: {error}"))
+            fail(Some(configuration), &format!("the game process could not be waited for: {error}"))
         }
     };
 }

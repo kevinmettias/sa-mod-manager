@@ -379,7 +379,7 @@ pub(crate) use save_session::{
     LiveSaves, begin_save_session, end_save_session, list_sessions, preflight_save_session,
     SessionPreflight,
     recover_save_sessions, record_session_game_exit, record_session_game_pid,
-    run_managed_save_session,
+    run_managed_save_session, read_session,
     SaveSessionRecovery,
 };
 pub(crate) use save_sets::{

@@ -30,7 +30,7 @@ pub(super) fn run_manager(configuration: &Configuration) -> i32
     {
         Ok(WindowClosed::Play) => run_last_profile(configuration),
         Ok(WindowClosed::Done) => 0,
-        Err(message) => fail(&message),
+        Err(message) => fail(Some(configuration), &message),
     };
 }
 

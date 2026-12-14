@@ -7,6 +7,7 @@ mod preflight;
 mod recovery;
 mod locks;
 mod game_process;
+mod abandoned;
 
 /// Fixture values: the save session under judgment is what these name.
 const SAMPLE_ROOT_COUNT: usize = 2;
@@ -87,6 +88,8 @@ fn session_record(
         external_changes: Vec::new(),
         result_diff: None,
         pending_capture_id: None,
+        owner_pid: None,
+        owner_pid_start: None,
         notes: Vec::new(),
     };
 }

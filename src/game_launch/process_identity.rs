@@ -54,3 +54,19 @@ pub(crate) fn current_program_start_ticks() -> Option<u64>
         None;
     };
 }
+
+/// The file name of the program `pid` runs (`SR2_pc.exe`), while it runs.
+/// `None` once it has exited, when it cannot be queried, and off Windows.
+pub(crate) fn program_image_name(pid: u32) -> Option<String>
+{
+    #[cfg(windows)]
+    {
+        return winproc::program_image_path(pid)
+            .and_then(|path| path.file_name().map(|name| name.to_string_lossy().to_string()));
+    }
+    #[cfg(not(windows))]
+    return {
+        let _ = pid;
+        None
+    };
+}

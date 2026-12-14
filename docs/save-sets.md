@@ -155,6 +155,17 @@ in the user config makes the UI recover on startup (progress is still captured
 before the live set is restored). It is off by default because it assumes no
 other managed session or game is running.
 
+A session whose launch was killed before it could end it is different: every
+journal records the manager process that began the session (`owner_pid`, with
+its creation time) and the game process it ran. When neither still runs (Steam's
+Stop, or the launch prompt closed while the run was cleaning up), nothing is
+left to end the session, so the next managed launch recovers it automatically
+before it begins, with the same capture-then-restore steps, and records the
+recovery in the shared log (see [Steam launch prompt](steam-launch-prompt.md)).
+A session whose game or owner is still running is never recovered this way;
+the launch is refused with the process that holds it. Journals written before
+owners were recorded are judged by the process id in their session id.
+
 `saves set import <set> <directory>` brings in a snapshot produced elsewhere —
 a runtime checkpoint, an emulator save state or a manual export — as a new
 revision with source `import` and an optional label/tags. `--provider

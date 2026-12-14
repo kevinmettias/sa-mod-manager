@@ -230,6 +230,11 @@ macro_rules! log_debug {
 
 pub(crate) use {log_debug, log_error, log_info, log_warn};
 
+mod shared_log;
+pub(crate) use shared_log::{
+    install_panic_recorder, record_command_failure, record_shared_problem, shared_log_directory,
+};
+
 #[cfg(test)]
 mod tests
 {

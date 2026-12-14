@@ -3,17 +3,59 @@
 The manager can wrap the Steam launch of every supported game it discovers. The
 game still launches from the Steam library, but a small shim asks first:
 
-1. **No mods** — starts Steam's exact original command for the game.
-2. **Open manager** — opens `sa-mod-manager ui` at that game root.
-3. **Last profile** — runs `launch-active`, which dispatches to the active
-   profile's deployment mode:
+1. **Play with <active profile>** — runs `launch-active`, which dispatches to the
+   active profile's deployment mode:
    - environment: managed isolated environment launch;
    - native: `prepare-run --launch` with the journaled rollback;
    - VFS: the configured VFS provider.
+2. **Open the mod manager** — opens `sa-mod-manager ui` at that game root.
+3. **Play without mods** — starts Steam's exact original command for the game.
 
-The shim is a separate `sa-mod-manager-shim.exe` with a Windows GUI subsystem and
-a native dialog, so no console flashes. It holds a kill-on-close Job Object
-around the child, so Steam's Stop button terminates the game as well.
+Enter plays the active profile; Esc closes the prompt without launching.
+
+The shim is a separate `sa-mod-manager-shim.exe` with a Windows GUI subsystem, so
+no console flashes. The prompt and any error report are drawn by the manager
+itself (`sa-mod-manager launch-dialog choose|error`) in the manager window's
+light or dark palette, centered and kept above Steam and the game. When the
+manager cannot show them (missing executable, no GPU device), the shim falls
+back to its built-in Windows dialog and message box. It holds a kill-on-close
+Job Object around the child, so Steam's Stop button terminates the game as well.
+
+## Errors and logs
+
+A failed launch opens the manager's error window: the full message in a box
+whose text can be selected and copied (mouse or Ctrl+C), **Copy all** (the
+title, message, game, time and log folder as one block), **Open log folder**
+and **Close**.
+
+Every failure is also written down, whichever game folder it was for:
+
+| File | What it holds |
+|---|---|
+| `%APPDATA%\sa-mod-manager\logs\errors.log` | Every manager command that failed (with its command line, passwords hidden), every panic, and every save session recovered automatically. |
+| `%APPDATA%\sa-mod-manager\logs\shim.log` | Each Steam launch: the choice made, the processes started, their exit codes and the full text of any error shown. |
+| `<game>\.sa-mod-manager\logs\sa-mod-manager.log` | The per-game diagnostic log. |
+
+Each file rolls over to `<name>.1` past its size limit. `SA_MOD_MANAGER_LOG_DIR`
+moves the shared folder; the test harness points it at a fixture so test runs
+never write into these files.
+
+## After the game closes
+
+A managed launch ends its save session once the game has closed. A launcher
+such as `PlayGTAIV.exe` hands the game to another process and exits, and Steam
+restarts a game started outside it, so a program that exits soon after starting
+is given up to 45 seconds for the game it handed off to. A program that plays
+the game itself (`SR2_pc.exe`, `gta_sa.exe`, the Saints Row: The Third
+programs) only hands off when Steam restarts it, within seconds, so after 15
+seconds of play it is the session and the run ends as soon as it closes. GTA IV
+and GTA V programs keep the 90-second window: the Rockstar launcher signs in
+before the game appears. The wait is logged.
+
+If the launch is stopped while it is still ending the session (Steam's Stop,
+the prompt killed), the next managed launch recovers that session
+automatically before it starts: see
+[Save sets and managed save sessions](save-sets.md).
 
 ## Install
 

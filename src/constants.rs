@@ -98,6 +98,23 @@ pub(crate) fn game_executable_names() -> &'static [&'static str]
     ];
 }
 
+/// The game programs that play the game themselves, with no launcher in front
+/// of them: a launch of one of these hands off only when Steam restarts it.
+/// GTA IV and GTA V programs stay out: their launchers and the Rockstar
+/// launcher sign in first and can take a minute before the game appears.
+pub(crate) fn direct_game_program_names() -> &'static [&'static str]
+{
+    return &[
+        "gta_sa.exe",
+        "gta-sa.exe",
+        "sr2_pc.exe",
+        "sr3_pc.exe",
+        "saintsrowthethird.exe",
+        "saintsrowthethird_dx11.exe",
+        "srttr.exe",
+    ];
+}
+
 /// The built-in component-classification rules. Users can add more via the
 /// config file; those are appended to these (see [`crate::settings`]).
 pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>

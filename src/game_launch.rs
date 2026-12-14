@@ -8,10 +8,10 @@ mod external_tool;
 
 pub(crate) use self::install_guard::ensure_gta_install;
 pub(crate) use self::executable_resolution::{game_executable_path, game_executable_path_for_launch, game_executable_path_for_variant};
-pub(crate) use self::process_identity::{is_program_running_as, program_start_ticks, current_program_start_ticks};
+pub(crate) use self::process_identity::{is_program_running_as, program_image_name, program_start_ticks, current_program_start_ticks};
 pub(crate) use self::launcher_handoff::{wait_for_handed_off_game, running_install_programs, handoff_grace, is_ended_quickly};
 #[cfg(test)]
-pub(crate) use self::launcher_handoff::quick_exit_window;
+pub(crate) use self::launcher_handoff::{quick_exit_for, quick_exit_window};
 pub(crate) use self::external_tool::launch_external_tool_from_arguments;
 
 /// Launch with an explicit launcher preference (profile > CLI > config is

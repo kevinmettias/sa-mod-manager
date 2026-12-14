@@ -39,6 +39,16 @@ pub(crate) struct SaveSession
     /// recovery instead of creating a duplicate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) pending_capture_id: Option<String>,
+    /// The manager process that began the session and is to end it. With the
+    /// game's process, it tells a session still in progress from one whose
+    /// launch was killed before it could end it (Steam's Stop, a closed
+    /// prompt), which the next launch then recovers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) owner_pid: Option<u32>,
+    /// Creation timestamp of the owner process, so a recycled PID is not
+    /// mistaken for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) owner_pid_start: Option<u64>,
     pub(crate) notes: Vec<String>,
 }
 
@@ -60,6 +70,11 @@ pub(crate) struct SessionGame
     /// mistaken for the game during finalization or recovery.
     #[serde(rename = "game_pid_start", skip_serializing_if = "Option::is_none")]
     pub(crate) pid_start: Option<u64>,
+    /// The file name of the program the launch started (`SR2_pc.exe`,
+    /// `PlayGTAIV.exe`), read while it ran. It decides how long the end of the
+    /// run waits for a game the program may have handed off to.
+    #[serde(rename = "game_program", skip_serializing_if = "Option::is_none")]
+    pub(crate) program: Option<String>,
     /// The launched game's exit code, recorded when the process is waited on.
     #[serde(rename = "game_exit_code", skip_serializing_if = "Option::is_none")]
     pub(crate) exit_code: Option<i64>,

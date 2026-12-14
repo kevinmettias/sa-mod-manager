@@ -26,6 +26,7 @@ pub(crate) fn record_session_game_pid(
     let mut session = read_session(game_root, session_id)?;
     session.game.pid = Some(pid);
     session.game.pid_start = process_start_ticks(pid);
+    session.game.program = crate::game_launch::program_image_name(pid);
     session.updated_unix = unix_now();
     write_session(game_root, &session)?;
     return Ok(());
@@ -71,7 +72,14 @@ pub(crate) fn run_managed_save_session<RunOutput>(
     // saves back under a game that is still saving.
     if run_result.is_ok()
     {
-        crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed());
+        let program = read_session(game_root, &session.session_id)
+            .ok()
+            .and_then(|session| session.game.program);
+        crate::game_launch::wait_for_handed_off_game(
+            game_root,
+            launched.elapsed(),
+            program.as_deref(),
+        );
     }
     let ended = end_save_session(game_root, Some(&session.session_id), LiveSaves::Restore);
     return Ok(ManagedRunOutcome {

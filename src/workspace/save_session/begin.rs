@@ -4,7 +4,7 @@ use super::super::save_sets::{
     CaptureOptions, CaptureRequest, SaveRootSource,
     capture_save_set, manifest_for_root, materialize_revision,
 };
-use super::{Path, SaveSession, AppError, profile_launch_executable, launch_variant, game_executable_path_for_variant, preflight_save_session, SessionPreflight, new_session_id, SaveSessionLock, SaveRootLocks, root_lock_directory, session_directory, fs, pre_root_directory, SaveSessionRoot, profile_manifest_hash, unix_now, SessionGame, SessionRevisions, profile_configuration_hash, write_session, OsStr, SessionState};
+use super::{recover_abandoned_sessions, Path, SaveSession, AppError, profile_launch_executable, launch_variant, game_executable_path_for_variant, preflight_save_session, SessionPreflight, new_session_id, SaveSessionLock, SaveRootLocks, root_lock_directory, session_directory, fs, pre_root_directory, SaveSessionRoot, profile_manifest_hash, unix_now, SessionGame, SessionRevisions, profile_configuration_hash, write_session, OsStr, SessionState};
 
 pub(crate) struct BeginSaveSession<'a>
 {
@@ -66,6 +66,10 @@ pub(crate) fn begin_save_session(
             )));
         }
     }
+    // A launch killed between the game's exit and the end of its session
+    // (Steam's Stop, a closed prompt) leaves the session open with nobody to
+    // end it. Recover such a session now rather than refuse every later launch.
+    recover_abandoned_sessions(game_root)?;
     let preflight = preflight_save_session(SessionPreflight {
         game_root,
         save_set: request.save_set,
@@ -165,6 +169,7 @@ pub(crate) fn begin_save_session(
             variant: game_variant,
             pid: None,
             pid_start: None,
+            program: None,
             exit_code: None,
         },
         revisions: SessionRevisions {
@@ -182,6 +187,8 @@ pub(crate) fn begin_save_session(
         external_changes: external_changes.clone(),
         result_diff: None,
         pending_capture_id: None,
+        owner_pid: Some(std::process::id()),
+        owner_pid_start: crate::game_launch::current_program_start_ticks(),
         notes: warnings,
     };
     if !external_changes.is_empty()

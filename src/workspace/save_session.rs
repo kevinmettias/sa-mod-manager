@@ -25,7 +25,11 @@ pub(crate) use self::preflight::{SessionPreflight, preflight_save_session};
 use self::preflight::profile_configuration_hash;
 pub(crate) use self::begin::{BeginSaveSession, begin_save_session};
 pub(crate) use self::end::{LiveSaves, SaveSessionEnd, end_save_session};
-pub(crate) use self::recovery::{SaveSessionRecovery, recover_save_sessions};
+pub(crate) use self::recovery::{
+    SaveSessionRecovery, recover_abandoned_sessions, recover_save_sessions,
+};
+#[cfg(test)]
+use self::recovery::is_session_abandoned;
 pub(crate) use self::managed_run::{
     record_session_game_exit, record_session_game_pid, run_managed_save_session,
 };

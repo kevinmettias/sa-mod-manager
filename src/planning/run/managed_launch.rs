@@ -56,11 +56,12 @@ pub(super) fn game_executable(
 }
 
 /// Wait for a handed-off game when the launch itself succeeded.
-pub(super) fn wait_for_handoff(wait: HandoffWait, game_root: &Path, launched: Instant)
+/// `program` is the file name of the program the launch started, when known.
+pub(super) fn wait_for_handoff(wait: HandoffWait, game_root: &Path, launched: Instant, program: Option<&str>)
 {
     if matches!(wait, HandoffWait::Wait)
     {
-        crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed());
+        crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed(), program);
     }
 }
 

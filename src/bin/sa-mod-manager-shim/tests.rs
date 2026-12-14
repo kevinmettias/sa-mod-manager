@@ -56,6 +56,99 @@ fn a_failed_launch_reports_the_managers_error_text()
     std::fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// A stand-in manager in its own folder that runs `script` (a batch body).
+fn scripted_manager(name: &str, script: &str) -> Configuration
+{
+    let root = std::env::temp_dir().join(format!(
+        "sa-mod-manager-shim-{name}-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&root).expect("create fixture");
+    let manager = root.join("manager.bat");
+    std::fs::write(&manager, script).expect("write the stand-in manager");
+    return Configuration {
+        game_root: root,
+        manager,
+        display_name: "Saints Row 2".to_string(),
+        command: Vec::new(),
+        choice: None,
+        dry_run: false,
+    };
+}
+
+#[test]
+fn the_prompt_asks_the_manager_for_its_launch_window()
+{
+    // The prompt was a plain Windows dialog; it is now the manager's own
+    // window, which prints the choice it was given.
+    let configuration = scripted_manager(
+        "choose",
+        "@(echo %*)>>\"%~dp0calls.txt\"\r\n@echo last-profile\r\n@exit /b 0\r\n",
+    );
+
+    let content = PromptContent {
+        profile: Some("Full"),
+        is_run_pending: true,
+    };
+
+    let choice = choose_in_manager(&configuration, &content).expect("the window answered");
+
+    assert_eq!(choice, Some(Choice::LastProfile));
+    let calls = manager_calls(&configuration);
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert!(calls[0].starts_with("launch-dialog choose --name "), "{calls:?}");
+    assert!(calls[0].ends_with("--profile Full --run-pending"), "{calls:?}");
+    std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");
+}
+
+#[test]
+fn a_launch_error_leaves_out_the_command_line_help_hint()
+{
+    let text = launch_error_text("usage error: busy\nrun `sa-mod-manager help` for usage\n");
+    assert_eq!(text, "usage error: busy");
+}
+
+#[test]
+fn the_launch_windows_answer_is_read_back()
+{
+    assert_eq!(window_choice("manager\r\n"), Ok(Some(Choice::Manager)));
+    assert_eq!(window_choice("no-mods"), Ok(Some(Choice::NoMods)));
+    assert_eq!(window_choice("  \r\n"), Ok(None), "closed without a choice");
+    assert!(window_choice("bogus").is_err());
+}
+
+#[test]
+fn an_error_goes_to_the_managers_window_in_full_and_into_the_launch_log()
+{
+    // A failed launch showed only a message box whose text could not be
+    // selected, and the log kept only its title.
+    let configuration = scripted_manager(
+        "error-window",
+        "@(echo %*)>>\"%~dp0calls.txt\"\r\n@more > \"%~dp0message.txt\"\r\n@exit /b 0\r\n",
+    );
+    let marker = format!("session busy {}", std::process::id());
+    let message = format!("usage error: {marker}\nsecond line of the error");
+
+    assert!(is_error_shown_in_manager(&configuration, "The active profile could not be launched", &message));
+    append_log(&format!("error shown: test\n{message}"));
+
+    let shown = std::fs::read_to_string(configuration.game_root.join("message.txt")).expect("read the message");
+    assert!(shown.contains(&marker) && shown.contains("second line of the error"), "{shown}");
+    let calls = manager_calls(&configuration);
+    assert!(calls[0].starts_with("launch-dialog error --name "), "{calls:?}");
+    let log = std::fs::read_to_string(log_directory().join(LOG_FILE)).expect("read the launch log");
+    assert!(log.contains(&format!("usage error: {marker}\n    second line of the error")), "{log}");
+    std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");
+}
+
+#[test]
+fn a_manager_that_cannot_show_the_error_falls_back_to_the_message_box()
+{
+    let configuration = scripted_manager("error-fallback", "@exit /b 1\r\n");
+    assert!(!is_error_shown_in_manager(&configuration, "title", "message"));
+    std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");
+}
+
 /// A stand-in manager in its own folder: it records each call in
 /// `calls.txt`, closes its window with `window_code`, and exits 0 for
 /// everything else.

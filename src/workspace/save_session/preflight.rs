@@ -6,7 +6,7 @@ use super::super::save_sets::{
     manifest_for_roots, read_save_set_index,
     is_revision_present,
 };
-use super::{Serialize, AppError, active_session, find_reparse_points, Path, list_sessions, state_directory, fs, read_profile_json};
+use super::{SaveSession, Serialize, AppError, active_session, find_reparse_points, Path, list_sessions, state_directory, fs, read_profile_json};
 
 pub(crate) fn preflight_save_session(
     request: SessionPreflight<'_>,
@@ -35,10 +35,7 @@ pub(crate) fn preflight_save_session(
     }
     if let Some(active) = active_session(game_root)
     {
-        return Err(AppError::Usage(format!(
-            "another managed save session is active (`{}`); finish or recover it first",
-            active.session_id
-        )));
+        return Err(AppError::Usage(busy_session_message(&active)));
     }
     // Cloud-sync clients materialize placeholders as reparse points even when
     // the path itself has no cloud-specific name, so inspect the trees too.
@@ -68,6 +65,38 @@ pub(crate) fn preflight_save_session(
         external_changes,
         warnings,
     });
+}
+
+/// Why an open session blocks a new one and what ends it. An abandoned session
+/// is recovered before this check, so one still open has a process behind it.
+pub(super) fn busy_session_message(active: &SaveSession) -> String
+{
+    use super::super::transaction::is_process_alive_with_identity;
+    let game_running = active
+        .game
+        .pid
+        .filter(|pid| is_process_alive_with_identity(*pid, active.game.pid_start));
+    let owner_running = active
+        .owner_pid
+        .filter(|pid| is_process_alive_with_identity(*pid, active.owner_pid_start));
+    let reason = match (game_running, owner_running)
+    {
+        (Some(pid), _) => format!(
+            "the game an earlier launch started is still running (process {pid}); close it, \
+             and its saves are put back when it exits"
+        ),
+        (None, Some(pid)) => format!(
+            "the manager process {pid} that started it is still closing it; wait a moment and \
+             launch again"
+        ),
+        (None, None) => "it could not be recovered automatically; run `sa-mod-manager saves \
+                         session recover` for this game and launch again"
+            .to_string(),
+    };
+    return format!(
+        "another managed save session is active (`{}`): {reason}",
+        active.session_id
+    );
 }
 
 pub(super) fn is_cloud_path(path: &str) -> bool

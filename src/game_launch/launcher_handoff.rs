@@ -20,17 +20,52 @@ const QUICK_EXIT: Duration = Duration::from_secs(90);
 #[cfg(test)]
 const QUICK_EXIT: Duration = Duration::from_secs(2);
 
+/// A game program that plays the game itself (no launcher in front of it)
+/// hands off only when Steam restarts it, seconds after it starts; one that
+/// ran longer than this was the play session. A 30-second session that waited
+/// out the launcher window instead kept Steam showing the game as running
+/// after it closed, and the player stopped it before its saves were put back.
+#[cfg(not(test))]
+const DIRECT_GAME_QUICK_EXIT: Duration = Duration::from_secs(15);
+#[cfg(test)]
+const DIRECT_GAME_QUICK_EXIT: Duration = Duration::from_secs(1);
+
 const HANDOFF_POLL: Duration = Duration::from_millis(500);
+
+/// How long a launched program must run to count as the play session itself:
+/// short for a program that is the game, long for a launcher or a program that
+/// hands off to one, and long when the program is not known.
+pub(crate) fn quick_exit_for(program: Option<&str>) -> Duration
+{
+    let direct = program.is_some_and(|name| {
+        crate::constants::direct_game_program_names()
+            .iter()
+            .any(|direct| direct.eq_ignore_ascii_case(name))
+    });
+    return if direct { DIRECT_GAME_QUICK_EXIT } else { QUICK_EXIT };
+}
 
 /// Return once no game program of this install runs. The process a launch
 /// started is not always the game: a launcher (`PlayGTAIV.exe`,
 /// `PlayGTAV.exe`) starts it and exits, and a game started outside Steam or
 /// the Rockstar launcher has them restart it and exits. A run must not be
-/// rolled back until the game it handed off to has closed too.
-pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration)
+/// rolled back until the game it handed off to has closed too. `program` is
+/// the file name of the program the launch waited on, when it is known.
+pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration, program: Option<&str>)
 {
     let waiting = Instant::now();
     let mut seen = false;
+    let quick_exit = quick_exit_for(program);
+    let is_nothing_running = running_install_programs(game_root).is_empty();
+    if launched_for < quick_exit && is_nothing_running
+    {
+        log_info!(
+            "{} exited after {}s; waiting up to {}s in case it handed the game to a launcher or Steam restarts it",
+            program.unwrap_or("the launched program"),
+            launched_for.as_secs(),
+            HANDOFF_GRACE.as_secs()
+        );
+    }
     // unbounded-loop: allow: it waits for a game session the user ends; with no game running it stops after the grace period
     loop
     {
@@ -38,7 +73,7 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration)
         if running.is_empty()
         {
             // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
-            if seen || launched_for >= QUICK_EXIT || waiting.elapsed() >= HANDOFF_GRACE
+            if seen || launched_for >= quick_exit || waiting.elapsed() >= HANDOFF_GRACE
             {
                 return;
             }

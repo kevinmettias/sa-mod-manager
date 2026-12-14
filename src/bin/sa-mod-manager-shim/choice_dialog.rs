@@ -1,8 +1,83 @@
-//! The launch prompt: the three-button dialog and its window procedure.
+//! The launch prompt: the manager's launch window, with the built-in three-button dialog and its window procedure for when the manager cannot show it.
 
+use std::os::windows::process::CommandExt;
+use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
-use super::{Choice, dialog_template, append_log, Hwnd, WM_INITDIALOG, Rect, SM_CXSCREEN, SM_CYSCREEN, WM_COMMAND, WM_CLOSE};
+use super::{Choice, Configuration, CREATE_NO_WINDOW, dialog_template, append_log, parse_choice, Hwnd, WM_INITDIALOG, Rect, SM_CXSCREEN, SM_CYSCREEN, WM_COMMAND, WM_CLOSE};
 use super::win32::{DialogBoxIndirectParamW, EnableWindow, EndDialog, GetDlgItem, GetLastError, GetModuleHandleW, GetSystemMetrics, GetWindowRect, SetWindowPos};
+
+/// What the launch prompt shows besides the game's name.
+pub(super) struct PromptContent<'a>
+{
+    /// The active profile's display name, when one is selected.
+    pub(super) profile: Option<&'a str>,
+    /// A native run is still applied to the game folder, so "no mods" does
+    /// not start the game unmodded.
+    pub(super) is_run_pending: bool,
+}
+
+/// Ask how to launch: in the manager's launch window, drawn like the manager
+/// itself, or in the built-in dialog when that window cannot be shown.
+pub(super) fn show_dialog(configuration: &Configuration, content: &PromptContent<'_>) -> Option<Choice>
+{
+    match choose_in_manager(configuration, content)
+    {
+        Ok(choice) => return choice,
+        Err(reason) => append_log(&format!(
+            "the manager's launch window could not be used ({reason}); showing the built-in prompt"
+        )),
+    }
+    return show_native_dialog(&configuration.display_name, content);
+}
+
+/// Run `launch-dialog choose` and read back the choice it printed.
+pub(super) fn choose_in_manager(
+    configuration: &Configuration,
+    content: &PromptContent<'_>,
+) -> Result<Option<Choice>, String>
+{
+    let mut command = Command::new(&configuration.manager);
+    command
+        .args(["launch-dialog", "choose", "--name"])
+        .arg(&configuration.display_name);
+    if let Some(profile) = content.profile
+    {
+        command.arg("--profile").arg(profile);
+    }
+    if content.is_run_pending
+    {
+        command.arg("--run-pending");
+    }
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW);
+    let output = command
+        .output()
+        .map_err(|error| format!("could not start it: {error}"))?;
+    if !output.status.success()
+    {
+        return Err(format!(
+            "it ended with {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    return window_choice(&String::from_utf8_lossy(&output.stdout));
+}
+
+/// The choice the launch window printed: nothing when it was closed without
+/// one.
+pub(super) fn window_choice(output: &str) -> Result<Option<Choice>, String>
+{
+    let word = output.trim();
+    if word.is_empty()
+    {
+        return Ok(None);
+    }
+    return parse_choice(word).map(Some);
+}
 
 pub(super) const BUTTON_NO_MODS: i32 = 100;
 
@@ -15,12 +90,11 @@ pub(super) struct DialogState
     pub(super) has_profile: bool,
 }
 
-pub(super) fn show_dialog(
-    display_name: &str,
-    profile: Option<&str>,
-    pending_journal: bool,
-) -> Option<Choice>
+/// The built-in three-button dialog.
+pub(super) fn show_native_dialog(display_name: &str, content: &PromptContent<'_>) -> Option<Choice>
 {
+    let profile = content.profile;
+    let pending_journal = content.is_run_pending;
     let title = format!("SA Mod Manager - {display_name}");
     let mut body = match profile
     {

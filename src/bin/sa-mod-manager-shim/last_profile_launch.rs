@@ -18,6 +18,7 @@ pub(super) fn run_last_profile(configuration: &Configuration) -> i32
                 // died. Saying "could not be launched" sends the user to
                 // the wrong place.
                 show_error(
+                    Some(configuration),
                     "The game exited unexpectedly",
                     &format!(
                         "The active profile was launched, but the game exited with code {code}.\n\nRun `{} last-run --game \"{}\"` for the latest session and log tails.",
@@ -29,14 +30,26 @@ pub(super) fn run_last_profile(configuration: &Configuration) -> i32
             else
             {
                 show_error(
+                    Some(configuration),
                     "The active profile could not be launched",
-                    &truncate(&error_text, 4000),
+                    &truncate(&launch_error_text(&error_text), 4000),
                 );
             }
             code
         }
-        Err(message) => fail(&message),
+        Err(message) => fail(Some(configuration), &message),
     };
+}
+
+/// The manager's error report as a Steam player reads it: without the hint to
+/// run the command-line help, which a launch from Steam has no use for.
+pub(super) fn launch_error_text(stderr: &str) -> String
+{
+    return stderr
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("run `sa-mod-manager help`"))
+        .collect::<Vec<_>>()
+        .join("\n");
 }
 
 /// Run the manager's `launch-active` for the game and wait for it: the

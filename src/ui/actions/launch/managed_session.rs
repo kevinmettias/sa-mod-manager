@@ -325,7 +325,10 @@ pub(in crate::ui::actions) fn run_native_session_launch(
     // The process started may have handed the game off (a launcher, a game
     // Steam or the Rockstar launcher restarts) and exited while the game runs
     // on; its mods stay until that game has closed too.
-    crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed());
+    let program = crate::workspace::read_session(game_root, session_id)
+        .ok()
+        .and_then(|session| session.game.program);
+    crate::game_launch::wait_for_handed_off_game(game_root, launched.elapsed(), program.as_deref());
     let cleanup = cleanup_journal_for_game_root(game_root, &active.journal);
     drop(active);
     cleanup?;
