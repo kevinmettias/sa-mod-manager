@@ -25,3 +25,30 @@ fn game_inspects_the_folder_it_is_given()
     assert!(stdout.contains(&format!("game: {game_arg}")), "{stdout}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_preset_mix_never_writes_over_the_preset_it_reads()
+{
+    // `preset mix base overlay --output base` replaced the base preset in
+    // place, with no backup: a ReShade preset mixed "into itself" lost its
+    // original values. Naming the overlay as the output lost every overlay
+    // setting the mix did not pick. A derived file goes to a new path.
+    let root = temp_root("preset-mix-over-input");
+    fs::create_dir_all(&root).expect("create fixture");
+    let base = root.join("Base.ini");
+    let overlay = root.join("Overlay.ini");
+    fs::write(&base, "[Effect]\nStrength=1\n").expect("write base");
+    fs::write(&overlay, "[Effect]\nStrength=2\nRadius=5\n").expect("write overlay");
+    let base_arg = base.display().to_string();
+    let overlay_arg = overlay.display().to_string();
+
+    for output in [base.display().to_string(), overlay.display().to_string().to_uppercase()]
+    {
+        let ran = run_failing(&root, &["preset", "mix", &base_arg, &overlay_arg, "--output", &output]);
+        assert!(!ran.status.success(), "writing over {output} is refused");
+    }
+
+    assert_eq!(fs::read_to_string(&base).expect("read base"), "[Effect]\nStrength=1\n");
+    assert_eq!(fs::read_to_string(&overlay).expect("read overlay"), "[Effect]\nStrength=2\nRadius=5\n");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
