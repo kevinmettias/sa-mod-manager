@@ -457,6 +457,8 @@ fn has_optional_marker(line: &str) -> bool
         || line.contains("for rosa")
         || line.contains("compatibility patch")
         || line.contains("if you want")
+        || has_localized_conditional_offer(line)
+        || localized_optional_start(line).is_some()
 }
 
 /// Whether a compatibility paragraph declares named incompatibilities, so its

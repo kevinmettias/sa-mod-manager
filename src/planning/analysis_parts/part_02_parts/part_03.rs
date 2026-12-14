@@ -137,13 +137,15 @@ fn readme_instruction_from_line(
     // its destination but is never installed unless explicitly included.
     let phrases = ["if you need ", "if you want ", "if you'd like", "if needed",
         "if you are having this problem", "if you have this problem", "if you are experiencing"];
-    let conditional = has_install_verb(lower) && phrases.iter().any(|phrase| lower.contains(phrase));
+    let conditional = has_install_verb(lower)
+        && (phrases.iter().any(|phrase| lower.contains(phrase)) || has_localized_conditional_offer(lower));
     // "Optionally, copy the Night folder" and "(Optional) Copy the Night
     // folder" offer what follows the word; "copy the Main folder; optionally
     // edit the ini" still installs the Main folder.
     let optional_clause = ["optionally ", "optional "]
         .iter()
         .filter_map(|word| lower.find(word))
+        .chain(localized_optional_start(lower))
         .min()
         .filter(|_| has_install_verb(lower))
         .map(|start| &lower[start..]);
