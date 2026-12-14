@@ -104,6 +104,7 @@ fn has_game_asset_folder_mention(mention: GameAssetFolderMention<'_>) -> bool
         && (line.contains("folder") || line.contains("directory") || line.contains("copy"));
 }
 
+#[derive(Clone, Copy)]
 struct LineNeedle<'a>
 {
     line: &'a str,

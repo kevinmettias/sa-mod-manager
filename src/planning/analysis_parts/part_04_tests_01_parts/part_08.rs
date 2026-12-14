@@ -131,3 +131,50 @@
             fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         }
     }
+
+    #[test]
+    fn a_step_naming_two_files_installs_both()
+    {
+        // "Put bmyst.dff and bmyst.txd in gta3.img" and "Replace infernus.dff
+        // and infernus.txd" name two files, but a step whose target the list
+        // reader could not place fell back to one instruction for its first
+        // file, and the plan narrowed the install to it: the model went in
+        // without its texture.
+        let root = test_root("step_naming_two_files");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let cases = [
+            (
+                "skin.zip",
+                "Skin/readme.txt",
+                "Put bmyst.dff and bmyst.txd in gta3.img using IMG Tool.\n",
+                ["Skin/bmyst.dff", "Skin/bmyst.txd"],
+            ),
+            (
+                "car.zip",
+                "Infernus/readme.txt",
+                "Installation:\n1. Open gta3.img with IMG Tool 2.0\n2. Replace infernus.dff and infernus.txd\n3. Rebuild the archive\n",
+                ["Infernus/infernus.dff", "Infernus/infernus.txd"],
+            ),
+        ];
+        for (name, readme_path, readme, files) in cases
+        {
+            let package = root.join(name);
+            write_zip_package(&package, &[(readme_path, readme), (files[0], "d"), (files[1], "t")]);
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let mut sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+            sources.sort_unstable();
+
+            assert_eq!(sources, files.to_vec(), "{name}: both files install");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

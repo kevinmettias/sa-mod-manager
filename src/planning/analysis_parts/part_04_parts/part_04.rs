@@ -154,6 +154,21 @@ fn is_name_matched_payload(path: &str) -> bool
         && !crate::planning::is_mergeable_game_resource_file(path);
 }
 
+/// Whether the line holds `token` as whole words. A one-word token is one of
+/// the line's words; a phrase (`infernus txd`, how `infernus.txd` reads once
+/// punctuation is normalized) stands between spaces, and the line's own start
+/// and end count as spaces: a phrase that began or ended the line was missed.
+fn has_line_token(needle: LineNeedle<'_>) -> bool
+{
+    let line = needle.line;
+    let token = needle.needle;
+    return line
+        .split_whitespace()
+        .map(trim_name_edges)
+        .any(|part| part == token)
+        || format!(" {line} ").contains(&format!(" {token} "));
+}
+
 fn list_folder_entries_inner(
     root: &Path,
     dir: &Path,

@@ -396,6 +396,55 @@ fn readme_line_continuation(lines: &[&str], index: usize) -> Option<String>
     return None;
 }
 
+/// "Put bmyst.dff and bmyst.txd in gta3.img" names two package files, but a
+/// step whose target the list reader cannot place falls back to one
+/// instruction for its first file, and the plan narrowed the install to that
+/// file: the model went in without its texture. Every other file the line
+/// names gets the same placement.
+fn with_other_named_files(
+    instruction: ReadmeInstruction,
+    context: &ReadmeLineContext,
+    entries: &[PackageEntry],
+) -> Vec<ReadmeInstruction>
+{
+    let source = instruction.source.clone().unwrap_or_default();
+    let is_file_copy = matches!(instruction.action, ReadmeAction::Copy)
+        && instruction.target.is_some()
+        && entries
+            .iter()
+            .any(|entry| !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case(&source));
+    if !is_file_copy
+    {
+        return vec![instruction];
+    }
+    let others: Vec<String> = package_sources_named_in_line(entries, &context.normalized)
+        .into_iter()
+        .filter_map(|named| match named
+        {
+            MultiSource::File(path) => Some(path),
+            MultiSource::Folder(_) => None,
+        })
+        .filter(|path| !path.eq_ignore_ascii_case(&source))
+        .collect();
+    let mut instructions = Vec::with_capacity(others.len().saturating_add(1));
+    for path in others
+    {
+        instructions.push(ReadmeInstruction {
+            source_readme: instruction.source_readme.clone(),
+            line_number: instruction.line_number,
+            action: instruction.action,
+            source: Some(path),
+            target: instruction.target.clone(),
+            confidence: instruction.confidence,
+            text: instruction.text.clone(),
+            normalized_text: instruction.normalized_text.clone(),
+            confidence_reasons: instruction.confidence_reasons.clone(),
+        });
+    }
+    instructions.insert(0, instruction);
+    return instructions;
+}
+
 fn has_readme_line_paragraph_text(line: &str) -> bool
 {
     return !line.trim().is_empty();

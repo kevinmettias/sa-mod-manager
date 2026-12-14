@@ -338,7 +338,8 @@ fn readme_document_instructions(
             readme_multi_folder_instructions(document, &context, inputs, &report.entries);
         let mut found: Vec<ReadmeInstruction> = if multi.is_empty()
         {
-            readme_instruction_from_line(document, &context, inputs, report).into_iter().collect()
+            readme_instruction_from_line(document, &context, inputs, report)
+                .map_or_else(Vec::new, |instruction| with_other_named_files(instruction, &context, &report.entries))
         }
         else
         {

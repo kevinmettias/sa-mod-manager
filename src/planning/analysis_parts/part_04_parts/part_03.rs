@@ -450,17 +450,6 @@ fn mark_loader_distribution(
     );
 }
 
-fn has_line_token(needle: LineNeedle<'_>) -> bool
-{
-    let line = needle.line;
-    let token = needle.needle;
-    return line
-        .split_whitespace()
-        .map(trim_name_edges)
-        .any(|part| part == token)
-        || line.contains(&format!(" {token} "));
-}
-
 fn merge_install_candidate(
     roots: &mut BTreeMap<String, InstallCandidate>,
     candidate: InstallCandidate,
