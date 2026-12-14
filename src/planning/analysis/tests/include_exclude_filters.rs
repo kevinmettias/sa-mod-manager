@@ -1,0 +1,137 @@
+//! Tests for `--include` and `--exclude` filters over a package's install roots.
+
+use crate::prelude::*;
+use super::*;
+
+#[test]
+fn an_excluded_folder_is_left_out_whichever_operation_would_install_it()
+{
+    // `--exclude` matched an operation's root exactly, and an operation a
+    // readme sentence planned ("copy the modloader folder") never checked
+    // it: excluding the root `dry-install` showed still installed every
+    // file. Without the readme, excluding `modloader` left
+    // `modloader/CarA` and `modloader/CarB` installing.
+    let root = test_root("exclude_whole_folder");
+    fs::write(root.join("gta_sa.exe"), b"exe")
+        .expect("the test fixture is created before this assertion reads it");
+    let files = an_excluded_folder_is_left_out_whichever_operation_would_install_it_cases_2();
+    let readme = ("readme.txt", "Copy the modloader folder into your GTA San Andreas folder.");
+    let options = CommandOptions {
+        game_root: root.clone(),
+        profile: "default".to_string(),
+        includes: BTreeSet::new(),
+        excludes: BTreeSet::from(["modloader".to_string()]),
+        write_manifest: false,
+    };
+    for (name, with_readme) in an_excluded_folder_is_left_out_whichever_operation_would_install_it_cases()
+    {
+        let package = root.join(name);
+        let mut entries = files.to_vec();
+        if with_readme
+        {
+            entries.push(readme);
+        }
+        write_zip_package(&package, &entries);
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let plan = build_install_plan(&report, &options);
+        let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+        assert!(sources.is_empty(), "{name}: nothing under modloader installs: {sources:?}");
+    }
+    fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+}
+
+/// Cases for `an_excluded_folder_is_left_out_whichever_operation_would_install_it`, declared apart from the logic that reads them.
+pub(super) fn an_excluded_folder_is_left_out_whichever_operation_would_install_it_cases_2() -> Vec<(&'static str, &'static str)>
+{
+    return vec![("modloader/CarA/a.dff", "a"), ("modloader/CarB/b.dff", "b")];
+}
+
+/// Cases for `an_excluded_folder_is_left_out_whichever_operation_would_install_it`, declared apart from the logic that reads them.
+pub(super) fn an_excluded_folder_is_left_out_whichever_operation_would_install_it_cases() -> Vec<(&'static str, bool)>
+{
+    return vec![("with-readme.zip", true), ("without-readme.zip", false)];
+}
+
+#[test]
+fn an_exclude_inside_a_root_installed_whole_is_reported()
+{
+    // The readme's folder root installs `modloader` whole, so excluding
+    // one of the folders `plan` lists inside it cannot take effect; it
+    // was dropped without a word and the folder installed anyway.
+    let root = test_root("exclude_inside_root");
+    fs::write(root.join("gta_sa.exe"), b"exe")
+        .expect("the test fixture is created before this assertion reads it");
+    let package = root.join("pack.zip");
+    write_zip_package(
+        &package,
+        &[
+            ("modloader/CarA/a.dff", "a"),
+            ("modloader/CarB/b.dff", "b"),
+            ("readme.txt", "Copy the modloader folder into your GTA San Andreas folder."),
+        ],
+    );
+    let report = analyze_package(&package, &root)
+        .expect("the test fixture is created before this assertion reads it");
+    let options = CommandOptions {
+        game_root: root.clone(),
+        profile: "default".to_string(),
+        includes: BTreeSet::new(),
+        excludes: BTreeSet::from(["modloader/CarB".to_string()]),
+        write_manifest: false,
+    };
+    let plan = build_install_plan(&report, &options);
+    assert!(
+        plan.selection_warnings
+            .iter()
+            .any(|warning| warning.contains("modloader/CarB") && warning.contains("not excluded")),
+        "the ignored exclude is reported: {:?}",
+        plan.selection_warnings
+    );
+    fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+}
+
+#[test]
+fn an_include_naming_nothing_in_the_package_is_reported()
+{
+    // Option names keep the package's own folders (`Car Pack v2/...`).
+    // `--include Optional/HD` named no folder of it, selected nothing,
+    // and said nothing, so an import stored the choice without the option.
+    let root = test_root("include_names_nothing");
+    fs::write(root.join("gta_sa.exe"), b"exe")
+        .expect("the test fixture is created before this assertion reads it");
+    let package = root.join("pack.zip");
+    write_zip_package(
+        &package,
+        &[
+            ("Car Pack v2/Main/modloader/Car/a.dff", "a"),
+            ("Car Pack v2/Optional/HD/modloader/CarHD/a.txd", "hd"),
+            ("Car Pack v2/Optional/SD/modloader/CarSD/a.txd", "sd"),
+        ],
+    );
+    let report = analyze_package(&package, &root)
+        .expect("the test fixture is created before this assertion reads it");
+    let plan_with = |include: &str| {
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::from([include.to_string()]),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        return build_install_plan(&report, &options);
+    };
+    let names_nothing = |plan: &InstallPlan| {
+        return plan.selection_warnings.iter().any(|warning| warning.contains("names nothing"));
+    };
+    let missed = plan_with("Optional/HD");
+    assert!(names_nothing(&missed), "the include is reported: {:?}", missed.warnings);
+    assert!(
+        missed.warnings.iter().any(|warning| warning.contains("Car Pack v2/Optional/HD")),
+        "the report names the options there are: {:?}",
+        missed.warnings
+    );
+    let chosen = plan_with("Car Pack v2/Optional/HD");
+    assert!(!names_nothing(&chosen), "a real option is not reported: {:?}", chosen.warnings);
+    fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+}
