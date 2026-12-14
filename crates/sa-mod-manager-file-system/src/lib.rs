@@ -51,12 +51,17 @@ fn extended_path(path: &Path) -> PathBuf
     if wide.starts_with(&[b'\\' as u16, b'\\' as u16])
     {
         let mut name = OsString::from("\\\\?\\UNC\\");
-        name.push(OsString::from_wide(&wide[DRIVE_PREFIX_CHARS..]));
+        name.push(OsString::from_wide(
+            wide.get(DRIVE_PREFIX_CHARS..).unwrap_or_default(),
+        ));
         return PathBuf::from(name);
     }
     let absolute_drive = wide.len() >= MIN_DRIVE_PATH_CHARS
-        && wide[1] == b':' as u16
-        && (wide[DRIVE_PREFIX_CHARS] == b'\\' as u16 || wide[DRIVE_PREFIX_CHARS] == b'/' as u16);
+        && wide.get(1) == Some(&(b':' as u16))
+        && matches!(
+            wide.get(DRIVE_PREFIX_CHARS),
+            Some(&unit) if unit == b'\\' as u16 || unit == b'/' as u16
+        );
     if absolute_drive
     {
         let mut name = OsString::from("\\\\?\\");

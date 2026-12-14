@@ -37,7 +37,11 @@ pub fn sha256_file(path: &Path) -> std::io::Result<String>
         {
             break;
         }
-        hasher.update(&buffer[..read]);
+        hasher.update(
+            buffer
+                .get(..read)
+                .expect("File::read returns at most the length of the buffer it was given"),
+        );
     }
     return Ok(format_hash(hasher.finalize()));
 }
@@ -71,7 +75,9 @@ pub fn tree_digest(entries: &mut [TreeFile]) -> String
 fn format_hash(digest: impl AsRef<[u8]>) -> String
 {
     let bytes = digest.as_ref();
-    let mut out = String::with_capacity("sha256:".len() + bytes.len() * HEX_CHARS_PER_BYTE);
+    let mut out = String::with_capacity(
+        "sha256:".len().saturating_add(bytes.len().saturating_mul(HEX_CHARS_PER_BYTE)),
+    );
     out.push_str("sha256:");
     for byte in bytes
     {

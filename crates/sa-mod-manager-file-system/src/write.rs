@@ -147,15 +147,17 @@ pub fn replace_with_staged(staging: &Path, destination: &Path) -> io::Result<()>
 pub fn remove_file_retrying(path: &Path) -> io::Result<()>
 {
     let path = extended_path(path);
-    let mut attempt = 0;
+    let mut attempt: usize = 0;
     let outcome = loop
     {
         match fs::remove_file(&path)
         {
             Ok(()) => break Ok(()),
-            Err(err) if attempt + 1 < REPLACE_ATTEMPTS && is_transient_rename(&err) =>
+            Err(err)
+                if attempt.saturating_add(1) < REPLACE_ATTEMPTS
+                    && is_transient_rename(&err) =>
             {
-                attempt += 1;
+                attempt = attempt.saturating_add(1);
                 std::thread::sleep(REPLACE_RETRY_DELAY);
             }
             Err(err) => break Err(err),
@@ -223,15 +225,17 @@ const REPLACE_RETRY_DELAY: std::time::Duration =
 /// the write-through rename provides that flush.
 fn replace_file(staging: &Path, destination: &Path) -> io::Result<()>
 {
-    let mut attempt = 0;
+    let mut attempt: usize = 0;
     loop
     {
         match rename_replace(staging, destination)
         {
             Ok(()) => break,
-            Err(err) if attempt + 1 < REPLACE_ATTEMPTS && is_transient_rename(&err) =>
+            Err(err)
+                if attempt.saturating_add(1) < REPLACE_ATTEMPTS
+                    && is_transient_rename(&err) =>
             {
-                attempt += 1;
+                attempt = attempt.saturating_add(1);
                 std::thread::sleep(REPLACE_RETRY_DELAY);
             }
             Err(err) => return Err(err),

@@ -4,6 +4,5 @@ version = "0.1.0"
 edition = "2024"
 description = "Atomic write and copy primitives for the mod manager"
 
-[lints.clippy]
-# Match the manager's house style: explicit `return expr;` at exit points.
-needless_return = "allow"
+[lints]
+workspace = true
