@@ -188,29 +188,6 @@ fn apply_readme_placement_vetoes(report: &mut PackageReport)
     );
 }
 
-/// Whether a lowercased readme rules out the adapter's loader layout: it says
-/// so outright, or names an install without the loader and the loader nowhere
-/// else. Beside another mention of the loader, "without ModLoader" names the
-/// second of two methods the readme offers.
-fn is_loader_ruled_out(lower: &str, adapter: GameAdapterId) -> bool
-{
-    if adapter.placement_veto_phrases().iter().any(|phrase| lower.contains(phrase))
-    {
-        return true;
-    }
-    let loader_free = adapter.loader_free_phrases();
-    if !loader_free.iter().any(|phrase| lower.contains(phrase))
-    {
-        return false;
-    }
-    let mut rest = lower.to_string();
-    for phrase in loader_free
-    {
-        rest = rest.replace(phrase, " ");
-    }
-    return !adapter.loader_readme_names().iter().any(|name| rest.contains(name));
-}
-
 /// Target strategy for a package whose readme vetoes the loader: not
 /// `game root`, which maps to the bootstrap kind and never runs.
 const README_VETO_TARGET_STRATEGY: &str = "game directory (loader layout vetoed)";
@@ -352,21 +329,55 @@ fn readme_document_instructions(
 ) -> Vec<ReadmeInstruction>
 {
     let mut instructions = Vec::new();
+    let document_lower = document.text.to_ascii_lowercase();
     for context in readme_line_contexts(&document.text)
     {
         let multi =
             readme_multi_folder_instructions(document, &context, inputs, &report.entries);
-        if !multi.is_empty()
+        let mut found: Vec<ReadmeInstruction> = if multi.is_empty()
         {
-            instructions.extend(multi);
-            continue;
+            readme_instruction_from_line(document, &context, inputs, report).into_iter().collect()
         }
-        if let Some(instruction) = readme_instruction_from_line(document, &context, inputs, report)
+        else
         {
-            instructions.push(instruction);
+            multi
+        };
+        if is_loader_free_alternative(&context, &document_lower, inputs.adapter)
+        {
+            found.iter_mut().for_each(offer_without_applying);
         }
+        instructions.extend(found);
     }
     return instructions;
+}
+
+/// Whether a line belongs to the method for players without the loader (its
+/// heading or paragraph says "without Mod Loader") in a readme that also
+/// installs through it: the manager installs through the loader, so that
+/// method is the other one, not this install's.
+fn is_loader_free_alternative(context: &ReadmeLineContext, document_lower: &str, adapter: Option<GameAdapterId>) -> bool
+{
+    let Some(adapter) = adapter else {
+        return false;
+    };
+    let scope = format!("{} {}", context.section.as_deref().unwrap_or_default(), context.paragraph).to_ascii_lowercase();
+    let names_loader_free = adapter.loader_free_phrases().iter().any(|phrase| scope.contains(phrase));
+    return names_loader_free && !is_loader_ruled_out(document_lower, adapter);
+}
+
+/// Keep a copy step as an offer below the automatic threshold, with the
+/// reason it is not applied.
+fn offer_without_applying(instruction: &mut ReadmeInstruction)
+{
+    if !matches!(instruction.action, ReadmeAction::Copy)
+    {
+        return;
+    }
+    let below_auto = crate::settings::readme_auto_confidence() - MATCH_CONFIDENCE_STEP;
+    instruction.confidence = instruction.confidence.min(below_auto);
+    instruction
+        .confidence_reasons
+        .push("the readme's method for players without the loader; the loader's method installs".to_string());
 }
 
 fn collect_readme_insights(report: &mut PackageReport)
@@ -440,4 +451,27 @@ fn add_option_set_insights(report: &PackageReport, insights: &mut Vec<ReadmeInsi
         );
         insights.push(insight);
     }
+}
+
+/// Whether a lowercased readme rules out the adapter's loader layout: it says
+/// so outright, or names an install without the loader and the loader nowhere
+/// else. Beside another mention of the loader, "without `ModLoader`" names the
+/// second of two methods the readme offers.
+fn is_loader_ruled_out(lower: &str, adapter: GameAdapterId) -> bool
+{
+    if adapter.placement_veto_phrases().iter().any(|phrase| lower.contains(phrase))
+    {
+        return true;
+    }
+    let loader_free = adapter.loader_free_phrases();
+    if !loader_free.iter().any(|phrase| lower.contains(phrase))
+    {
+        return false;
+    }
+    let mut rest = lower.to_string();
+    for phrase in loader_free
+    {
+        rest = rest.replace(phrase, " ");
+    }
+    return !adapter.loader_readme_names().iter().any(|name| rest.contains(name));
 }

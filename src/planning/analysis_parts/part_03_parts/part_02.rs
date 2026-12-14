@@ -391,6 +391,10 @@ fn has_install_verb(line: &str) -> bool
         "drop",
         "transfer",
         "install",
+        // "Replace handling.dat in your common/data folder": a readme that
+        // overwrites a game file says where the copy goes, as "copy" does.
+        "replace",
+        "overwrite",
         "copiar",
         "copie",
         "skopiuj",

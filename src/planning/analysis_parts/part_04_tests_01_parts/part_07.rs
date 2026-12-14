@@ -291,3 +291,126 @@
         assert!(targets.iter().all(|target| target.starts_with(root.join("modloader"))), "{targets:?}");
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_that_says_replace_or_overwrite_places_the_file()
+    {
+        // "Copy handling.dat to your GTA IV\common\data folder" installed the
+        // file; "Replace handling.dat in your GTA IV\common\data folder" and
+        // "Overwrite carcols.dat in GTAIV/common/data" were not read as
+        // instructions at all, and on GTA IV, with no ModLoader to find a
+        // loose data file by name, the mod installed nothing.
+        let root = test_root("replace_verbs");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let cases = [
+            ("replace.zip", "handling.dat", "Replace handling.dat in your GTA IV\\common\\data folder.\n"),
+            ("overwrite.zip", "carcols.dat", "Overwrite carcols.dat in GTAIV/common/data with this file.\n"),
+        ];
+        for (name, file, readme) in cases
+        {
+            let package = root.join(name);
+            write_zip_package(&package, &[(file, "data"), ("readme.txt", readme)]);
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let placements: Vec<(String, PathBuf)> = plan
+                .operations
+                .iter()
+                .map(|operation| (operation.source_root.clone(), operation.target_root.clone()))
+                .collect();
+            assert_eq!(placements, vec![(file.to_string(), root.join("common").join("data"))], "{readme}");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn the_steps_for_players_without_modloader_are_not_applied()
+    {
+        // A readme offering two methods ("Installation (Mod Loader): copy
+        // the folder to modloader" and "Installation (without Mod Loader):
+        // replace the files in gta3.img") had its second method applied over
+        // the first: the folder went into modloader/<mod>/gta3.img, the
+        // archive route for players who do not use ModLoader.
+        let root = test_root("without_modloader_section");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("roads.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Pack/readme.txt",
+                    "Installation (Mod Loader):\n- copy the \"Better Roads\" folder to modloader\n\nInstallation (without Mod Loader):\n- replace the files in gta3.img\n",
+                ),
+                ("Pack/Better Roads/road.txd", "t"),
+                ("Pack/Better Roads/road.dff", "d"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let targets: Vec<PathBuf> = plan.operations.iter().map(|operation| operation.target_root.clone()).collect();
+
+        assert_eq!(targets, vec![root.join("modloader").join("100_roads")], "the ModLoader method applies");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_readme_naming_one_loader_data_file_keeps_the_rest_of_the_mod_folder()
+    {
+        // "Copy handling.cfg to your GTA SA data folder" in a handling mod
+        // that also ships vehicles.ide narrowed the install to handling.cfg
+        // alone: vehicles.ide was dropped from the plan, though ModLoader
+        // reads both by name from the mod folder the layout already chose.
+        let root = test_root("named_loader_data_file");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let cases = [
+            ("copy.zip", "Copy handling.cfg to your GTA SA data folder.\n"),
+            ("replace.zip", "Replace handling.cfg in your GTA SA data folder with the one included.\n"),
+        ];
+        for (name, readme) in cases
+        {
+            let package = root.join(name);
+            write_zip_package(
+                &package,
+                &[
+                    ("Realistic Handling/handling.cfg", "; handling"),
+                    ("Realistic Handling/vehicles.ide", "cars"),
+                    ("Realistic Handling/readme.txt", readme),
+                ],
+            );
+            let report = analyze_package(&package, &root)
+                .expect("the test fixture is created before this assertion reads it");
+            let options = CommandOptions {
+                game_root: root.clone(),
+                profile: "default".to_string(),
+                includes: BTreeSet::new(),
+                excludes: BTreeSet::new(),
+                write_manifest: false,
+            };
+            let plan = build_install_plan(&report, &options);
+            let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
+            let loader = root.join("modloader");
+            let in_loader = plan.operations.iter().all(|operation| operation.target_root.starts_with(&loader));
+
+            assert_eq!(sources, vec!["Realistic Handling"], "{readme}");
+            assert!(in_loader, "{readme}");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

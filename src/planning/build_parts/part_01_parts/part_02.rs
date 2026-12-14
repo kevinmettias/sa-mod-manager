@@ -296,6 +296,25 @@ fn should_push_readme_operation(
                 is_strictly_contained_by_source(&collections.operations[*index].source_root, &source)
             })
             .collect();
+        let restated = RefinedSandboxCheck {
+            refined: &refined,
+            source: &source,
+            target_root: &target_root,
+        };
+        if !refined.is_empty() && is_loaded_by_name_where_it_lies(context, collections.operations, &restated)
+        {
+            let confirmed = collections
+                .operations
+                .iter_mut()
+                .enumerate()
+                .filter(|(index, _)| refined.contains(index));
+            confirmed.for_each(|(_, coarse)| coarse.notes.extend(notes.iter().cloned()));
+            collections.warnings.push(format!(
+                "readme instruction confirms package layout: {}",
+                instruction.text
+            ));
+            return true;
+        }
         if !refined.is_empty()
         {
             let rescued = runtime_files_left_by_refinement(

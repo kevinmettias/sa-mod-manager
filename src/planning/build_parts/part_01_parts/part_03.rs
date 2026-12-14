@@ -390,6 +390,38 @@ fn selected_option_sources(source: &str, context: &PlanBuildContext<'_>) -> Vec<
         .collect();
 }
 
+/// The coarse roots a readme sentence would narrow, and the one file and
+/// destination it names.
+struct RefinedSandboxCheck<'a>
+{
+    refined: &'a [usize],
+    source: &'a str,
+    target_root: &'a Path,
+}
+
+/// Whether a sentence naming one file inside coarse `ModLoader` roots restates
+/// where those roots already load it ("copy handling.cfg to your data
+/// folder"): the loader reads that file by name anywhere in the mod folder,
+/// and the sentence's destination is inside the same folder. Narrowing the
+/// install to the named file would drop the folder's other files.
+fn is_loaded_by_name_where_it_lies(
+    context: &PlanReadmeContext<'_>,
+    operations: &[InstallOperation],
+    check: &RefinedSandboxCheck<'_>,
+) -> bool
+{
+    let adapter = plan_adapter(&context.options.game_root);
+    if !is_source_file(check.source, &context.report.entries) || !adapter.is_loose_loader_data_file(check.source)
+    {
+        return false;
+    }
+    return check.refined.iter().all(|index| {
+        return operations.get(*index).is_some_and(|coarse| {
+            return coarse.target_kind == TargetKind::ModLoader && check.target_root.starts_with(&coarse.target_root);
+        });
+    });
+}
+
 fn is_optional_source(source: &str, option_groups: &[String]) -> bool
 {
     let source_lower = source.to_ascii_lowercase();
