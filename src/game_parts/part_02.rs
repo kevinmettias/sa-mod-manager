@@ -354,7 +354,26 @@ impl GameAdapterId
         }
         return addon_package_reason(path);
     }
+
+    /// Whether `path` is an add-on pack the game loads only once `dlclist.xml`
+    /// lists it. Copying its `dlc.rpf` into place does not list it, so that
+    /// stays a manual step. A pack the install already ships under the name
+    /// replaces an official pack, which the list names already.
+    pub(crate) fn needs_pack_listing(self, game_root: &Path, path: &str) -> bool
+    {
+        if !matches!(self, GameAdapterId::GtaV)
+        {
+            return false;
+        }
+        let Some(folder) = addon_package_folder(path) else {
+            return false;
+        };
+        return !game_root.join(GTA_V_OFFICIAL_PACKS).join(folder).is_dir();
+    }
 }
+
+/// Where a GTA V install keeps its official DLC packs.
+const GTA_V_OFFICIAL_PACKS: &str = "update/x64/dlcpacks";
 
 /// The dlc pack name of an add-on archive: `<name>/dlc.rpf` or
 /// `.../dlcpacks/<name>/dlc.rpf`. A generic `Files/dlc.rpf` names no pack, so

@@ -136,14 +136,15 @@ pub(crate) fn manual_payloads_not_planned<'a>(
     plan: &InstallPlan,
 ) -> Vec<&'a ManualPayload>
 {
+    let adapter = discover_install_at(&plan.game_root).map_or(GameAdapterId::GtaSa, |install| install.adapter);
     return report
         .manual_payloads
         .iter()
-        .filter(|payload| !is_payload_planned(payload, plan))
+        .filter(|payload| !is_payload_planned(payload, plan, adapter))
         .collect();
 }
 
-fn is_payload_planned(payload: &ManualPayload, plan: &InstallPlan) -> bool
+fn is_payload_planned(payload: &ManualPayload, plan: &InstallPlan, adapter: GameAdapterId) -> bool
 {
     // Save data is never materialized by an operation (copy-time guard), so it
     // stays a manual step even when a readme root names the folder.
@@ -157,6 +158,11 @@ fn is_payload_planned(payload: &ManualPayload, plan: &InstallPlan) -> bool
     // (the game never reads it loose), and a game executable is a protected
     // file no run copies.
     if path.ends_with(".oiv") || payload.tool == "game executable"
+    {
+        return false;
+    }
+    // A copied GTA V add-on pack still has to be listed in dlclist.xml.
+    if adapter.needs_pack_listing(&plan.game_root, &path)
     {
         return false;
     }
