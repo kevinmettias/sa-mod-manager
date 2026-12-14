@@ -1,0 +1,86 @@
+//! Tests that each game's save slots are found and other files ignored.
+
+use crate::prelude::FixtureValue;
+use super::super::slot_scan::scan_saves;
+use super::*;
+
+#[test]
+fn scans_save_slots_and_ignores_other_files()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-saves-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    fs::write(root.join("GTASAsf2.b"), b"save")
+        .expect("the test fixture is created before this assertion reads it");
+    fs::write(root.join("notes.txt"), b"x")
+        .expect("the test fixture is created before this assertion reads it");
+
+    let saves = scan_saves(&root).expect("scan the fixture");
+    assert_eq!(saves.len(), 1);
+    assert_eq!(saves[0].name, "GTASAsf2.b");
+    assert_eq!(saves[0].slot, Some(SAMPLE_SLOT));
+
+    fs::remove_dir_all(&root).expect("remove the test fixture");
+}
+
+#[test]
+fn saints_row3_remastered_saves_are_found_in_steam_remote()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-sr3-saves-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).fixture("create fixture");
+    fs::write(root.join("sr3save_00.sr3s_pc"), b"one").fixture("write fixture");
+    fs::write(root.join("sr3save_01.sr3s_pc"), b"two").fixture("write fixture");
+    fs::write(root.join("savedir.sr3d_pc"), b"dir").fixture("write fixture");
+
+    let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::SaintsRow3Remastered))
+        .fixture("scan");
+    assert_eq!(saves.len(), SAMPLE_COUNT);
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn saints_row2_bbsave_saves_are_found()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-sr2-saves-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).fixture("create fixture");
+    fs::write(root.join("_100.bbsave"), b"one").fixture("write fixture");
+    fs::write(root.join("_101.bbsave"), b"two").fixture("write fixture");
+    fs::write(root.join("settings.dat"), b"settings").fixture("write fixture");
+
+    let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::SaintsRow2))
+        .fixture("scan");
+    assert_eq!(saves.len(), SAMPLE_COUNT);
+    assert!(saves.iter().all(|save| save.slot.is_none()));
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn gta_v_saves_are_found_under_profiles()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-gta-v-saves-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let profiles = root.join("Profiles").join("abc123");
+    fs::create_dir_all(&profiles).fixture("create fixture");
+    fs::write(profiles.join("SGTA50001"), b"save-one").fixture("write fixture");
+    fs::write(profiles.join("SGTA50002"), b"save-two").fixture("write fixture");
+    fs::write(profiles.join("cfg.dat"), b"settings").fixture("write fixture");
+
+    let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::GtaV)).fixture("scan");
+    assert_eq!(saves.len(), SAMPLE_COUNT);
+    assert_eq!(saves[0].slot, Some(1));
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
