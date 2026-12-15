@@ -101,14 +101,15 @@ fn an_update_that_renames_its_wrapper_folder_keeps_the_chosen_option()
     let config = fs::read_to_string(root.join(".sa-mod-manager").join("mods").join("opt").join("mod.json"))
         .expect("read mod config");
     let config: serde_json::Value = serde_json::from_str(&config).expect("parse mod config");
-    let sources: Vec<&str> = config["install_roots"]
-        .as_array()
+    let sources: Vec<&str> = config
+        .pointer("/install_roots")
+        .and_then(serde_json::Value::as_array)
         .expect("roots")
         .iter()
         .filter_map(|root| root["source"].as_str())
         .collect();
     assert_eq!(sources, vec!["Opt v2/Option B - Blue/CLEO"], "the chosen option installs: {config}");
-    assert_eq!(config["included_options"], serde_json::json!(["Opt v2/Option B - Blue"]), "{config}");
+    assert_eq!(config.pointer("/included_options"), Some(&serde_json::json!(["Opt v2/Option B - Blue"])), "{config}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

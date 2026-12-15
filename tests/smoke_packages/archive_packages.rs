@@ -42,7 +42,7 @@ fn a_nested_archive_package_imports_its_flattened_content()
     );
     let listed = run(&root, &["mod", "list", "--json", "--game", &game]);
     let listed: serde_json::Value = serde_json::from_slice(&listed.stdout).expect("parse mods");
-    let id = listed[0]["id"].as_str().expect("mod id");
+    let id = listed.pointer("/0/id").and_then(serde_json::Value::as_str).expect("mod id");
     let config: serde_json::Value = serde_json::from_str(
         &fs::read_to_string(
             root.join(".sa-mod-manager")
@@ -53,12 +53,12 @@ fn a_nested_archive_package_imports_its_flattened_content()
         .expect("read config"),
     )
     .expect("parse config");
-    let roots = config["install_roots"].as_array().expect("roots");
+    let roots = config.pointer("/install_roots").and_then(serde_json::Value::as_array).expect("roots");
     assert_eq!(roots.len(), 1, "the flattened CLEO folder is a root: {config}");
-    assert_eq!(roots[0]["source"], "Pack/CLEO");
-    assert_eq!(roots[0]["target"], "CLEO");
+    assert_eq!(config.pointer("/install_roots/0/source"), Some(&serde_json::json!("Pack/CLEO")));
+    assert_eq!(config.pointer("/install_roots/0/target"), Some(&serde_json::json!("CLEO")));
     assert!(
-        config["manual_payloads"].as_array().expect("steps").is_empty(),
+        config.pointer("/manual_payloads").and_then(serde_json::Value::as_array).expect("steps").is_empty(),
         "the carrier is no longer a manual step: {config}"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
@@ -98,9 +98,10 @@ fn drivev_style_package_imports_as_manual_archive_steps()
 
     let info = run(&root, &["mod", "info", "drivev", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    assert_eq!(info["roots"].as_array().expect("roots").len(), 0);
-    let payloads = info["manual_payloads"]
-        .as_array()
+    assert_eq!(info.pointer("/roots").and_then(serde_json::Value::as_array).expect("roots").len(), 0);
+    let payloads = info
+        .pointer("/manual_payloads")
+        .and_then(serde_json::Value::as_array)
         .expect("manual payloads");
     let payload = |suffix: &str| {
         payloads
@@ -121,8 +122,9 @@ fn drivev_style_package_imports_as_manual_archive_steps()
     assert_eq!(payload("Install.oiv")["tool"], "OpenIV");
     assert_eq!(payload("Uninstall.oiv")["tool"], "uninstall");
     assert_eq!(payload("FiveM")["tool"], "manual placement");
-    let options: Vec<&str> = info["available_options"]
-        .as_array()
+    let options: Vec<&str> = info
+        .pointer("/available_options")
+        .and_then(serde_json::Value::as_array)
         .expect("options")
         .iter()
         .filter_map(|option| option.as_str())
@@ -134,7 +136,7 @@ fn drivev_style_package_imports_as_manual_archive_steps()
     );
     let info = run(&root, &["mod", "info", "drivev", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let payloads = info["manual_payloads"].as_array().expect("manual payloads");
+    let payloads = info.pointer("/manual_payloads").and_then(serde_json::Value::as_array).expect("manual payloads");
     assert_eq!(payloads.len(), 5, "the traffic edit adds its install/restore pair");
     let payload = |suffix: &str| {
         payloads

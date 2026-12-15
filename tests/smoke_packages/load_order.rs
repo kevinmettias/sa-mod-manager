@@ -29,11 +29,12 @@ fn loot_order_import_applies_rules_and_reports_a_missing_target()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse LOOT import report");
-    assert_eq!(report["applied"], true);
-    assert_eq!(report["order"][0]["id"], "base_mod");
-    assert_eq!(report["order"][1]["id"], "extension_mod");
-    let statuses: Vec<&str> = report["constraints"]
-        .as_array()
+    assert_eq!(report.pointer("/applied"), Some(&serde_json::json!(true)));
+    assert_eq!(report.pointer("/order/0/id"), Some(&serde_json::json!("base_mod")));
+    assert_eq!(report.pointer("/order/1/id"), Some(&serde_json::json!("extension_mod")));
+    let statuses: Vec<&str> = report
+        .pointer("/constraints")
+        .and_then(serde_json::Value::as_array)
         .expect("constraints list")
         .iter()
         .map(|constraint| constraint["status"].as_str().expect("status"))
@@ -41,13 +42,14 @@ fn loot_order_import_applies_rules_and_reports_a_missing_target()
     assert!(statuses.contains(&"applied"));
     assert!(statuses.contains(&"missing-requirement"));
     assert!(
-        report["unmatched_groups"]
-            .as_array()
+        report
+            .pointer("/unmatched_groups")
+            .and_then(serde_json::Value::as_array)
             .expect("unmatched groups")
             .iter()
             .any(|group| group == "ui"),
-        "a group defined only in a masterlist is named: {}",
-        report["unmatched_groups"]
+        "a group defined only in a masterlist is named: {:?}",
+        report.pointer("/unmatched_groups")
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
@@ -102,14 +104,15 @@ fn repeated_loot_imports_merge_into_one_order()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse LOOT import report");
-    let ids: Vec<&str> = report["order"]
-        .as_array()
+    let ids: Vec<&str> = report
+        .pointer("/order")
+        .and_then(serde_json::Value::as_array)
         .expect("order")
         .iter()
         .map(|entry| entry["id"].as_str().expect("id"))
         .collect();
     assert_eq!(ids, vec!["middle", "high", "low"]);
-    assert_eq!(report["rules"], 2);
+    assert_eq!(report.pointer("/rules"), Some(&serde_json::json!(2)));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
@@ -165,15 +168,17 @@ fn a_user_catalog_can_order_mods_for_another_game()
         ],
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse order");
-    let ids: Vec<&str> = report["order"]
-        .as_array()
+    let ids: Vec<&str> = report
+        .pointer("/order")
+        .and_then(serde_json::Value::as_array)
         .expect("order")
         .iter()
         .map(|entry| entry["id"].as_str().expect("id"))
         .collect();
     assert_eq!(ids, vec!["b", "a"]);
-    assert!(report["constraints"]
-        .as_array()
+    assert!(report
+        .pointer("/constraints")
+        .and_then(serde_json::Value::as_array)
         .expect("constraints")
         .iter()
         .any(|constraint| constraint["source"] == "catalog"));
@@ -222,13 +227,13 @@ fn an_applied_loot_order_survives_a_later_solve()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse LOOT import report");
-    assert!(report["persisted_rules"].as_u64().unwrap_or(0) >= 1);
+    assert!(report.pointer("/persisted_rules").and_then(serde_json::Value::as_u64).unwrap_or(0) >= 1);
 
     document = serde_json::from_str(
         &fs::read_to_string(&profile_path).expect("read updated profile"),
     )
     .expect("parse updated profile");
-    for entry in document["mods"].as_array_mut().expect("mods")
+    for entry in document.pointer_mut("/mods").and_then(serde_json::Value::as_array_mut).expect("mods")
     {
         let id = entry["id"].as_str().expect("id");
         entry["load_order"] = serde_json::json!(match id
@@ -248,8 +253,9 @@ fn an_applied_loot_order_survives_a_later_solve()
         &["load-order", "kept", "--game", game, "--apply", "--json"],
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse order");
-    let ids: Vec<&str> = report["order"]
-        .as_array()
+    let ids: Vec<&str> = report
+        .pointer("/order")
+        .and_then(serde_json::Value::as_array)
         .expect("order")
         .iter()
         .map(|entry| entry["id"].as_str().expect("id"))

@@ -64,8 +64,9 @@ fn preflight_warns_when_a_readme_conflict_names_an_enabled_mod()
     let output = run(&root, &["preflight", "rc", "--game", &game, "--json", "--force"]);
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse preflight");
-    let warnings: Vec<&str> = report["warnings"]
-        .as_array()
+    let warnings: Vec<&str> = report
+        .pointer("/warnings")
+        .and_then(serde_json::Value::as_array)
         .expect("warnings")
         .iter()
         .filter_map(|warning| warning.as_str())
@@ -81,11 +82,12 @@ fn preflight_warns_when_a_readme_conflict_names_an_enabled_mod()
     let info = run(&root, &["mod", "info", "alpha", "--json", "--game", &game]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
     assert_eq!(
-        info["readme_conflicts"][0]["text"],
-        "These mods are NOT compatible with Alpha: -Beta Blocker Mod"
+        info.pointer("/readme_conflicts/0/text"),
+        Some(&serde_json::json!("These mods are NOT compatible with Alpha: -Beta Blocker Mod"))
     );
-    assert!(info["readme_conflicts"][0]["evidence"]
-        .as_str()
+    assert!(info
+        .pointer("/readme_conflicts/0/evidence")
+        .and_then(serde_json::Value::as_str)
         .expect("evidence")
         .contains("Incompatible Mods.txt"));
     fs::remove_dir_all(&root).expect("remove fixture");
@@ -118,8 +120,9 @@ fn conditional_readme_advice_is_not_stored_as_a_named_conflict()
 
     let info = run(&root, &["mod", "info", "advice", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let conflicts = info["readme_conflicts"]
-        .as_array()
+    let conflicts = info
+        .pointer("/readme_conflicts")
+        .and_then(serde_json::Value::as_array)
         .expect("readme conflicts");
     assert!(
         conflicts

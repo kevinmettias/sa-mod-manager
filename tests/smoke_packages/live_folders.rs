@@ -55,7 +55,9 @@ fn a_live_folder_mod_is_not_copied_into_the_library_again()
     let config_text = fs::read_to_string(&config_path).expect("read config");
     let mut config: serde_json::Value =
         serde_json::from_str(&config_text).expect("parse config");
-    config["install_roots"][0]["source"] = serde_json::Value::String("gone".to_string());
+    *config
+        .pointer_mut("/install_roots/0/source")
+        .expect("the first root's source") = serde_json::Value::String("gone".to_string());
     fs::write(
         &config_path,
         serde_json::to_string_pretty(&config).expect("serialize config"),

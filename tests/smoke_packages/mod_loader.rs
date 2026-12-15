@@ -29,8 +29,9 @@ fn a_loader_distribution_is_runtime_but_a_bundle_stays_mod_content()
     run(&root, &["import", &loader.display().to_string(), "--game", &game]);
     let info = run(&root, &["mod", "info", "loader", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse loader");
-    let tree = info["roots"]
-        .as_array()
+    let tree = info
+        .pointer("/roots")
+        .and_then(serde_json::Value::as_array)
         .expect("roots")
         .iter()
         .find(|listed| listed["source"] == "modloader")
@@ -50,7 +51,7 @@ fn a_loader_distribution_is_runtime_but_a_bundle_stays_mod_content()
     run(&root, &["import", &bundle.display().to_string(), "--game", &game]);
     let info = run(&root, &["mod", "info", "bundle", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse bundle");
-    let roots = info["roots"].as_array().expect("roots");
+    let roots = info.pointer("/roots").and_then(serde_json::Value::as_array).expect("roots");
     let tree = roots
         .iter()
         .find(|listed| listed["source"] == "modloader/.data")
@@ -95,11 +96,12 @@ fn a_quoted_destination_after_your_is_not_a_source()
     run(&root, &["import", &package.display().to_string(), "--game", &game]);
     let info = run(&root, &["mod", "info", "weapon-sounds", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let roots = info["roots"].as_array().expect("roots");
+    let roots = info.pointer("/roots").and_then(serde_json::Value::as_array).expect("roots");
     assert_eq!(roots.len(), 1, "{roots:?}");
-    assert_eq!(roots[0]["source"], "modloader/REAL WEAPON SOUNDS");
-    assert!(roots[0]["target"]
-        .as_str()
+    assert_eq!(info.pointer("/roots/0/source"), Some(&serde_json::json!("modloader/REAL WEAPON SOUNDS")));
+    assert!(info
+        .pointer("/roots/0/target")
+        .and_then(serde_json::Value::as_str)
         .expect("target")
         .starts_with("modloader/100_"));
     fs::remove_dir_all(&root).expect("remove fixture");

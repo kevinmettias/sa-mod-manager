@@ -29,13 +29,14 @@ fn saints_row_2_unrecognised_payload_imports_as_manual_placement()
 
     let info = run(&root, &["mod", "info", "no-intro", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    assert_eq!(info["roots"].as_array().expect("roots").len(), 0);
-    let payloads = info["manual_payloads"]
-        .as_array()
+    assert_eq!(info.pointer("/roots").and_then(serde_json::Value::as_array).expect("roots").len(), 0);
+    let payloads = info
+        .pointer("/manual_payloads")
+        .and_then(serde_json::Value::as_array)
         .expect("manual payloads");
     assert_eq!(payloads.len(), 1);
-    assert_eq!(payloads[0]["path"], "videos");
-    assert_eq!(payloads[0]["tool"], "manual placement");
+    assert_eq!(info.pointer("/manual_payloads/0/path"), Some(&serde_json::json!("videos")));
+    assert_eq!(info.pointer("/manual_payloads/0/tool"), Some(&serde_json::json!("manual placement")));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
@@ -73,7 +74,7 @@ fn saints_row_3_loose_overrides_import_as_game_root_content()
         &["mod", "info", "female-nude", "--game", &game, "--json"],
     );
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let roots = info["roots"].as_array().expect("roots");
+    let roots = info.pointer("/roots").and_then(serde_json::Value::as_array).expect("roots");
     assert_eq!(roots.len(), 2);
     let sources: Vec<&str> = roots
         .iter()
@@ -86,20 +87,22 @@ fn saints_row_3_loose_overrides_import_as_game_root_content()
         "loose overrides land in the install folder"
     );
     assert_eq!(
-        info["manual_payloads"].as_array().expect("payloads").len(),
+        info.pointer("/manual_payloads").and_then(serde_json::Value::as_array).expect("payloads").len(),
         0,
         "known loose formats are content, not manual steps"
     );
-    let options: Vec<&str> = info["available_options"]
-        .as_array()
+    let options: Vec<&str> = info
+        .pointer("/available_options")
+        .and_then(serde_json::Value::as_array)
         .expect("options")
         .iter()
         .filter_map(|option| option.as_str())
         .collect();
     assert!(options.iter().any(|option| option.starts_with("Pubic Hair/")));
     assert!(options.iter().any(|option| option.starts_with("Waxed/")));
-    let notes: Vec<&str> = info["notes"]
-        .as_array()
+    let notes: Vec<&str> = info
+        .pointer("/notes")
+        .and_then(serde_json::Value::as_array)
         .expect("notes")
         .iter()
         .filter_map(|note| note.as_str())
@@ -158,13 +161,13 @@ fn saints_row2_adopt_cli_creates_identity_roots()
         serde_json::from_str(&fs::read_to_string(&profile_path).expect("read profile"))
             .expect("parse profile");
     let mut targets: Vec<String> = Vec::new();
-    for entry in profile["mods"].as_array().expect("profile mods")
+    for entry in profile.pointer("/mods").and_then(serde_json::Value::as_array).expect("profile mods")
     {
         let config_path = entry["config"].as_str().expect("config path");
         let config: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(config_path).expect("read mod config"))
                 .expect("parse mod config");
-        for root in config["install_roots"].as_array().expect("install roots")
+        for root in config.pointer("/install_roots").and_then(serde_json::Value::as_array).expect("install roots")
         {
             assert_ne!(root["kind"].as_str(), Some("modloader"));
             targets.push(root["target"].as_str().unwrap_or_default().to_string());
@@ -210,7 +213,7 @@ fn saints_row2_mods_archive_keeps_the_mods_tree()
     let document: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
             .expect("parse config");
-    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    let mod_id = document.pointer("/id").and_then(serde_json::Value::as_str).expect("mod id").to_string();
     run(&root, &["review", &mod_id, "approved", "--game", &game]);
     run(
         &root,
@@ -267,7 +270,7 @@ fn saints_row2_vpp_package_requires_review_before_it_runs()
     let document: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
             .expect("parse config");
-    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    let mod_id = document.pointer("/id").and_then(serde_json::Value::as_str).expect("mod id").to_string();
     run(
         &root,
         &[
@@ -330,7 +333,7 @@ fn saints_row3_packfiles_archive_keeps_its_tree()
     let document: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
             .expect("parse config");
-    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    let mod_id = document.pointer("/id").and_then(serde_json::Value::as_str).expect("mod id").to_string();
     run(
         &root,
         &[
@@ -389,7 +392,7 @@ fn saints_row3_remastered_cache_archive_keeps_its_folder()
     let document: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
             .expect("parse config");
-    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    let mod_id = document.pointer("/id").and_then(serde_json::Value::as_str).expect("mod id").to_string();
     run(
         &root,
         &[

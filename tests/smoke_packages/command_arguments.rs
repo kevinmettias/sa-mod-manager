@@ -19,7 +19,10 @@ fn profile_json_never_overwrites_an_existing_profile()
         .join("racing.json");
     let mut profile: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&path).expect("read profile")).expect("parse profile");
-    profile["launch_args"] = serde_json::json!(["-windowed"]);
+    profile
+        .as_object_mut()
+        .expect("profile object")
+        .insert("launch_args".to_string(), serde_json::json!(["-windowed"]));
     fs::write(&path, profile.to_string()).expect("write profile");
 
     let failure = run_expect_failure(&root, &["profile-json", "racing", &game]);
@@ -28,7 +31,7 @@ fn profile_json_never_overwrites_an_existing_profile()
     assert!(message.contains("already exists"), "{message}");
     let after: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&path).expect("read profile")).expect("parse profile");
-    assert_eq!(after["launch_args"], serde_json::json!(["-windowed"]));
+    assert_eq!(after.pointer("/launch_args"), Some(&serde_json::json!(["-windowed"])));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

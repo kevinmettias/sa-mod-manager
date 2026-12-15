@@ -81,9 +81,10 @@ screenshot: SS.png
         &["mod", "info", "pink-sherry", "--game", &game, "--json"],
     );
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    assert_eq!(info["shape"], "wrapper-folder");
-    let metadata = info["package_metadata"]
-        .as_array()
+    assert_eq!(info.pointer("/shape"), Some(&serde_json::json!("wrapper-folder")));
+    let metadata = info
+        .pointer("/package_metadata")
+        .and_then(serde_json::Value::as_array)
         .expect("package metadata")
         .iter()
         .find(|metadata| metadata["format"] == "fluffy-modinfo")
@@ -151,15 +152,17 @@ fn a_wrap_exported_by_the_manager_imports_back_with_its_root_kinds()
         &["mod", "info", "wrapped", "--game", &import_game, "--json"],
     );
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let kinds: Vec<&str> = info["roots"]
-        .as_array()
+    let kinds: Vec<&str> = info
+        .pointer("/roots")
+        .and_then(serde_json::Value::as_array)
         .expect("roots")
         .iter()
         .filter_map(|root| root["kind"].as_str())
         .collect();
     assert_eq!(kinds, vec!["direct-managed", "scripts"], "{kinds:?}");
-    let manual = info["manual_payloads"]
-        .as_array()
+    let manual = info
+        .pointer("/manual_payloads")
+        .and_then(serde_json::Value::as_array)
         .expect("manual payloads");
     assert!(
         !manual.iter().any(|payload| payload["path"] == "wrap.json"),

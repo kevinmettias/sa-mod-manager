@@ -29,7 +29,7 @@ fn an_option_can_be_selected_and_cleared_without_reimporting()
 
     let listed = run(&root, &["mod", "list", "--json", "--game", &game]);
     let listed: serde_json::Value = serde_json::from_slice(&listed.stdout).expect("parse mods");
-    let id = listed[0]["id"].as_str().expect("mod id").to_string();
+    let id = listed.pointer("/0/id").and_then(serde_json::Value::as_str).expect("mod id").to_string();
     let config = root
         .join(".sa-mod-manager")
         .join("mods")
@@ -41,21 +41,21 @@ fn an_option_can_be_selected_and_cleared_without_reimporting()
     };
     let before = read_config();
     assert_eq!(
-        before["available_options"].as_array().expect("options").len(),
+        before.pointer("/available_options").and_then(serde_json::Value::as_array).expect("options").len(),
         2
     );
-    assert!(before["included_options"].as_array().expect("options").is_empty());
-    assert!(before["install_roots"].as_array().expect("roots").is_empty());
+    assert!(before.pointer("/included_options").and_then(serde_json::Value::as_array).expect("options").is_empty());
+    assert!(before.pointer("/install_roots").and_then(serde_json::Value::as_array).expect("roots").is_empty());
 
     run(&root, &["option", &id, "AsiVersion", "on", "--game", &game]);
     let selected = read_config();
-    assert_eq!(selected["included_options"][0], "AsiVersion");
-    let roots = selected["install_roots"].as_array().expect("roots");
+    assert_eq!(selected.pointer("/included_options/0"), Some(&serde_json::json!("AsiVersion")));
+    let roots = selected.pointer("/install_roots").and_then(serde_json::Value::as_array).expect("roots");
     assert_eq!(roots.len(), 1);
-    assert_eq!(roots[0]["source"], "AsiVersion");
-    assert_eq!(roots[0]["target"], ".");
-    assert_eq!(selected["enabled"], true);
-    assert_eq!(selected["review"], "auto");
+    assert_eq!(selected.pointer("/install_roots/0/source"), Some(&serde_json::json!("AsiVersion")));
+    assert_eq!(selected.pointer("/install_roots/0/target"), Some(&serde_json::json!(".")));
+    assert_eq!(selected.pointer("/enabled"), Some(&serde_json::json!(true)));
+    assert_eq!(selected.pointer("/review"), Some(&serde_json::json!("auto")));
     let info = run(&root, &["mod", "info", &id, "--game", &game]);
     let info = String::from_utf8_lossy(&info.stdout);
     assert!(
@@ -65,10 +65,10 @@ fn an_option_can_be_selected_and_cleared_without_reimporting()
 
     run(&root, &["option", &id, "AsiVersion", "off", "--game", &game]);
     let cleared = read_config();
-    assert!(cleared["included_options"].as_array().expect("options").is_empty());
-    assert!(cleared["install_roots"].as_array().expect("roots").is_empty());
+    assert!(cleared.pointer("/included_options").and_then(serde_json::Value::as_array).expect("options").is_empty());
+    assert!(cleared.pointer("/install_roots").and_then(serde_json::Value::as_array).expect("roots").is_empty());
     assert_eq!(
-        cleared["enabled"], true,
+        cleared.pointer("/enabled"), Some(&serde_json::json!(true)),
         "clearing an option does not disable the package"
     );
     let info = run(&root, &["mod", "info", &id, "--game", &game]);
@@ -148,8 +148,8 @@ fn selecting_two_variants_that_write_the_same_file_is_refused()
     .expect("read mod config");
     let config: serde_json::Value = serde_json::from_str(&config).expect("parse mod config");
     assert_eq!(
-        config["included_options"],
-        serde_json::json!(["Loadscreens 2K Definitive"]),
+        config.pointer("/included_options"),
+        Some(&serde_json::json!(["Loadscreens 2K Definitive"])),
         "the refused selection is not written"
     );
     fs::remove_dir_all(&root).expect("remove fixture");

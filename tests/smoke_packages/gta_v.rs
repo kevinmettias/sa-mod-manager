@@ -41,10 +41,11 @@ fn naturalvision_style_package_imports_as_manual_openiv_steps()
 
     let info = run(&root, &["mod", "info", "nve", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    assert_eq!(info["shape"], "mixed");
-    assert_eq!(info["roots"].as_array().expect("roots").len(), 0);
-    let payloads = info["manual_payloads"]
-        .as_array()
+    assert_eq!(info.pointer("/shape"), Some(&serde_json::json!("mixed")));
+    assert_eq!(info.pointer("/roots").and_then(serde_json::Value::as_array).expect("roots").len(), 0);
+    let payloads = info
+        .pointer("/manual_payloads")
+        .and_then(serde_json::Value::as_array)
         .expect("manual payloads");
     let payload = |suffix: &str| {
         payloads
@@ -68,8 +69,9 @@ fn naturalvision_style_package_imports_as_manual_openiv_steps()
         payload("PART ONE.oiv").get("choice_group").is_none(),
         "installer parts are cumulative, not a choice"
     );
-    let options: Vec<&str> = info["available_options"]
-        .as_array()
+    let options: Vec<&str> = info
+        .pointer("/available_options")
+        .and_then(serde_json::Value::as_array)
         .expect("options")
         .iter()
         .filter_map(|option| option.as_str())
@@ -87,7 +89,7 @@ fn naturalvision_style_package_imports_as_manual_openiv_steps()
     );
     let info = run(&root, &["mod", "info", "nve", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let payloads = info["manual_payloads"].as_array().expect("manual payloads");
+    let payloads = info.pointer("/manual_payloads").and_then(serde_json::Value::as_array).expect("manual payloads");
     assert_eq!(
         payloads.len(),
         4,
@@ -167,7 +169,7 @@ fn gta_v_lml_overlay_keeps_its_tree()
     let document: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
             .expect("parse config");
-    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    let mod_id = document.pointer("/id").and_then(serde_json::Value::as_str).expect("mod id").to_string();
     run(&root, &["review", &mod_id, "approved", "--game", &game]);
     run(
         &root,

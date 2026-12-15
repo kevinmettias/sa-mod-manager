@@ -33,7 +33,7 @@ fn a_readme_folder_root_installs_files_outside_the_specific_roots()
         &["mod", "info", "pack", "--game", &game, "--json"],
     );
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let roots = info["roots"].as_array().expect("roots");
+    let roots = info.pointer("/roots").and_then(serde_json::Value::as_array).expect("roots");
     assert!(
         roots.iter().any(|root| root["source"]
             .as_str()
@@ -47,8 +47,9 @@ fn a_readme_folder_root_installs_files_outside_the_specific_roots()
             .is_some_and(|source| source.contains("modloader"))),
         "the loader subtree keeps its own root: {info}"
     );
-    assert!(info["manual_payloads"]
-        .as_array()
+    assert!(info
+        .pointer("/manual_payloads")
+        .and_then(serde_json::Value::as_array)
         .expect("steps")
         .is_empty());
     fs::remove_dir_all(&root).expect("remove fixture");
@@ -85,7 +86,7 @@ fn an_unmentioned_game_directory_keeps_its_files_after_readme_refinement()
         &["mod", "info", "pack", "--game", &game, "--json"],
     );
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let roots = info["roots"].as_array().expect("roots");
+    let roots = info.pointer("/roots").and_then(serde_json::Value::as_array).expect("roots");
     assert!(
         roots.iter().any(|root| root["source"] == "text"
             && root["target"]
@@ -93,8 +94,9 @@ fn an_unmentioned_game_directory_keeps_its_files_after_readme_refinement()
                 .is_some_and(|target| target.ends_with("/text"))),
         "the unmentioned text directory keeps its files: {info}"
     );
-    assert!(info["manual_payloads"]
-        .as_array()
+    assert!(info
+        .pointer("/manual_payloads")
+        .and_then(serde_json::Value::as_array)
         .expect("steps")
         .is_empty());
     fs::remove_dir_all(&root).expect("remove fixture");
