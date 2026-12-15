@@ -181,12 +181,12 @@ pub(super) fn collect_run_plan_with_options(
             // files are previewed separately, not as planned copies.
             if config.review.as_deref() == Some("needs-review")
             {
-                plan.files.review_blocked += planned_files.len();
+                plan.files.review_blocked = plan.files.review_blocked.saturating_add(planned_files.len());
                 planned_files.clear();
             }
             else if root.kind.eq_ignore_ascii_case("bootstrap") && !include_runtime
             {
-                plan.files.runtime += planned_files.len();
+                plan.files.runtime = plan.files.runtime.saturating_add(planned_files.len());
                 planned_files.clear();
             }
             else
@@ -211,15 +211,15 @@ pub(super) fn collect_run_plan_with_options(
                     match decision
                     {
                         RunFileDecision::Copy => return true,
-                        RunFileDecision::Runtime => plan.files.runtime += 1,
-                        RunFileDecision::Save => plan.files.save += 1,
-                        RunFileDecision::ManagerState => plan.files.manager_state += 1,
+                        RunFileDecision::Runtime => plan.files.runtime = plan.files.runtime.saturating_add(1),
+                        RunFileDecision::Save => plan.files.save = plan.files.save.saturating_add(1),
+                        RunFileDecision::ManagerState => plan.files.manager_state = plan.files.manager_state.saturating_add(1),
                         RunFileDecision::InPlace => {
-                            plan.files.already_present += 1;
+                            plan.files.already_present = plan.files.already_present.saturating_add(1);
                             plan.in_place.push(destination);
                         }
-                        RunFileDecision::Skipped => plan.files.skipped += 1,
-                        RunFileDecision::Suppressed => plan.files.suppressed += 1,
+                        RunFileDecision::Skipped => plan.files.skipped = plan.files.skipped.saturating_add(1),
+                        RunFileDecision::Suppressed => plan.files.suppressed = plan.files.suppressed.saturating_add(1),
                     }
                     return false;
                 });
@@ -241,8 +241,8 @@ pub(super) fn collect_run_plan_with_options(
                 .map(|metadata| metadata.len())
                 .sum();
             let file_count = planned_files.len();
-            plan.files.total += file_count;
-            plan.total_bytes += bytes;
+            plan.files.total = plan.files.total.saturating_add(file_count);
+            plan.total_bytes = plan.total_bytes.saturating_add(bytes);
             // Track which root claims each destination for overwrite detection.
             if source_exists
             {
@@ -317,12 +317,12 @@ pub(super) fn classify_plan_destinations(
         let destination = install_root_destination(&file, check.source, check.target_root, if check.single_file { RootShape::SingleFile } else { RootShape::Tree });
         if destination_is_identical(&file, &destination, check.game_root).unwrap_or(false)
         {
-            plan.files.identical += 1;
+            plan.files.identical = plan.files.identical.saturating_add(1);
             continue;
         }
         if destination.exists()
         {
-            plan.files.existing += 1;
+            plan.files.existing = plan.files.existing.saturating_add(1);
         }
         remaining.push(file);
     }

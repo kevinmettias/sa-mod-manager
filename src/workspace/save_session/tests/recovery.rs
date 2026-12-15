@@ -31,14 +31,15 @@ fn recovery_captures_progress_and_restores_the_pre_session_set()
     fs::write(live.join("GTASAsf3.b"), b"progress").fixture("write progress");
     let reports = recover_save_sessions(&root).fixture("recover");
     assert_eq!(reports.len(), 1);
-    assert!(reports[0].live_restored);
+    let report = reports.first().fixture("the recovered session");
+    assert!(report.live_restored);
     assert!(!live.join("GTASAsf3.b").exists());
     assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre");
     let index = read_save_set_index(&root, "main").fixture("index");
     assert!(index
         .revisions
         .iter()
-        .any(|revision| revision.id == reports[0].recovered_revision.clone().fixture("the test fixture is present")));
+        .any(|revision| revision.id == report.recovered_revision.clone().fixture("the test fixture is present")));
     let recovered = read_session(&root, &session.session_id).fixture("session");
     assert_eq!(recovered.state, "finalized");
     fs::remove_dir_all(&root).fixture("remove fixture");
@@ -76,12 +77,13 @@ fn recovery_captures_progress_when_the_shared_folder_started_empty()
 
     let reports = recover_save_sessions(&root).fixture("recover");
     assert_eq!(reports.len(), 1);
+    let report = reports.first().fixture("the recovered session");
     assert!(
-        reports[0].recovered_revision.is_some(),
+        report.recovered_revision.is_some(),
         "the session's progress is captured: {:?}",
-        reports[0].notes
+        report.notes
     );
-    assert!(reports[0].live_restored, "the shared folder is restored");
+    assert!(report.live_restored, "the shared folder is restored");
     let remaining: Vec<_> = fs::read_dir(&live).fixture("read live").flatten().collect();
     assert!(remaining.is_empty(), "the shared folder is empty again: {remaining:?}");
     fs::remove_dir_all(&root).fixture("remove fixture");
@@ -117,8 +119,9 @@ fn recovery_of_an_older_empty_session_without_a_snapshot_directory_still_capture
     fs::write(live.join("GTASAsf3.b"), b"progress").fixture("write progress");
 
     let reports = recover_save_sessions(&root).fixture("recover");
-    assert!(reports[0].recovered_revision.is_some(), "{:?}", reports[0].notes);
-    assert!(reports[0].live_restored);
+    let report = reports.first().fixture("the recovered session");
+    assert!(report.recovered_revision.is_some(), "{:?}", report.notes);
+    assert!(report.live_restored);
     assert!(!live.join("GTASAsf3.b").exists());
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -184,7 +187,8 @@ fn recovery_handles_every_durable_session_state()
         write_session(&root, &record).fixture("write state");
         let reports = recover_save_sessions(&root).fixture("recover");
         assert_eq!(reports.len(), 1, "{state}");
-        assert!(reports[0].live_restored, "{state}");
+        let report = reports.first().fixture("the recovered session");
+        assert!(report.live_restored, "{state}");
         assert_eq!(
             fs::read(live.join("GTASAsf1.b")).fixture("read"),
             b"pre",
@@ -258,8 +262,9 @@ fn recovery_adopts_a_capture_recorded_before_the_crash()
     write_session(&root, &record).fixture("write interrupted state");
 
     let reports = recover_save_sessions(&root).fixture("recover");
+    let report = reports.first().fixture("the recovered session");
     assert_eq!(
-        reports[0].recovered_revision.as_deref(),
+        report.recovered_revision.as_deref(),
         Some(capture_id.as_str())
     );
     assert_eq!(
@@ -311,8 +316,9 @@ fn recovery_from_a_prepared_session_restores_without_capturing()
     record.state = "prepared".to_string();
     write_session(&root, &record).fixture("write prepared");
     let reports = recover_save_sessions(&root).fixture("recover");
-    assert!(reports[0].live_restored);
-    assert!(reports[0].recovered_revision.is_none());
+    let report = reports.first().fixture("the recovered session");
+    assert!(report.live_restored);
+    assert!(report.recovered_revision.is_none());
     assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre");
     let index = read_save_set_index(&root, "main").fixture("index");
     assert!(
@@ -361,11 +367,12 @@ fn recovery_finishes_a_restore_without_recapturing_the_mixture()
     // A crash during restore left a mixture of captured and pre-session files.
     fs::write(live.join("GTASAsf1.b"), b"partial").fixture("partial restore");
     let reports = recover_save_sessions(&root).fixture("recover");
+    let report = reports.first().fixture("the recovered session");
     assert_eq!(
-        reports[0].recovered_revision.as_deref(),
+        report.recovered_revision.as_deref(),
         Some(captured.id.as_str())
     );
-    assert!(reports[0].live_restored);
+    assert!(report.live_restored);
     assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre");
     let index = read_save_set_index(&root, "main").fixture("index");
     assert!(
@@ -401,7 +408,8 @@ fn an_interrupted_vfs_session_recovers_progress_and_restores_live()
     fs::write(live.join("GTASAsf1.b"), b"progress").fixture("write");
     let reports = recover_save_sessions(&root).fixture("recover");
     assert_eq!(reports.len(), 1);
-    assert!(reports[0].live_restored);
+    let report = reports.first().fixture("the recovered session");
+    assert!(report.live_restored);
     let index = read_save_set_index(&root, "main").fixture("index");
     assert!(
         index.revisions.iter().any(|revision| revision.source == "recovered"),

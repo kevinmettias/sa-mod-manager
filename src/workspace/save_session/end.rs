@@ -169,7 +169,7 @@ pub(crate) fn end_save_session(
                 &manifest,
             )
             {
-                Ok(files) => restored_files += files,
+                Ok(files) => restored_files = restored_files.saturating_add(files),
                 Err(err) => return record_restore_failure(SessionRestoreFailure {
                     game_root,
                     session_id: &session_id,

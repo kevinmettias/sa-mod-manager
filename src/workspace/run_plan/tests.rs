@@ -76,7 +76,7 @@ fn identity_roots_are_reported_as_already_present()
     let plan = collect_run_plan(&root, "p").fixture("plan");
     assert_eq!(plan.files.total, 0);
     assert_eq!(plan.files.already_present, 1);
-    assert_eq!(plan.roots[0].files, 0);
+    assert_eq!(plan.roots.first().fixture("the install root").files, 0);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -128,7 +128,7 @@ fn run_plan_counts_files_and_detects_overwrites()
     assert_eq!(plan.files.total, SAMPLE_TWO);
     assert_eq!(plan.roots.len(), SAMPLE_TWO);
     assert_eq!(plan.overwrites.len(), 1);
-    assert!(plan.overwrites[0].ends_with("cleo/same.cs"));
+    assert!(plan.overwrites.first().fixture("the overwrite").ends_with("cleo/same.cs"));
     assert_eq!(plan.files.skipped, 0);
     assert_eq!(plan.files.suppressed, 0);
     assert_eq!(
@@ -241,13 +241,14 @@ fn single_file_roots_preview_their_real_destination()
     let plan = collect_run_plan(&root, "p").fixture("plan");
     assert_eq!(plan.files.total, SAMPLE_TWO);
     assert_eq!(plan.overwrites.len(), 1);
+    let overwrite = plan.overwrites.first().fixture("the overwrite");
     assert!(
-        plan.overwrites[0].ends_with("shared.asi"),
+        overwrite.ends_with("shared.asi"),
         "the overwritten destination is the file, not the game root: {:?}",
         plan.overwrites
     );
     assert_ne!(
-        plan.overwrites[0],
+        *overwrite,
         root.to_string_lossy()
             .replace('\\', "/")
             .to_ascii_lowercase()

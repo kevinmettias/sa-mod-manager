@@ -205,7 +205,7 @@ pub(crate) fn collect_vfs_mount_plan(
                 "{}: {} mounted file by file; {} file(s) a run does not copy are left out",
                 entry.id,
                 root.source,
-                tree.len() - copied.len()
+                tree.len().saturating_sub(copied.len())
             ));
             for (file, destination) in copied
             {

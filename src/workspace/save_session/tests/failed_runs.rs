@@ -92,7 +92,8 @@ fn ending_a_session_that_never_ran_the_game_does_not_capture_its_live_saves()
         "the set's active revision is untouched"
     );
     let reports = recover_save_sessions(&root).fixture("recover finishes it");
-    assert!(reports[0].recovered_revision.is_none());
+    let report = reports.first().fixture("the recovered session");
+    assert!(report.recovered_revision.is_none());
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

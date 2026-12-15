@@ -77,14 +77,17 @@ fn plans_mounts_in_load_order_and_applies_root_overrides()
     )
     .fixture("write profile");
     let plan = collect_vfs_mount_plan(&root, "p").fixture("plan");
-    assert_eq!(plan.mounts.len(), SAMPLE_MOUNT_COUNT);
-    assert_eq!(plan.mounts[0].mod_id, "first");
-    assert_eq!(plan.mounts[0].target, "data");
-    assert_eq!(plan.mounts[1].mod_id, "second");
-    assert_eq!(plan.mounts[1].target, "models");
-    assert!(plan.mounts[0].load_order < plan.mounts[1].load_order);
+    let [first, second] = plan.mounts.as_slice() else
+    {
+        panic!("expected {SAMPLE_MOUNT_COUNT} mounts, got {:?}", plan.mounts);
+    };
+    assert_eq!(first.mod_id, "first");
+    assert_eq!(first.target, "data");
+    assert_eq!(second.mod_id, "second");
+    assert_eq!(second.target, "models");
+    assert!(first.load_order < second.load_order);
     assert_eq!(plan.files.len(), 1);
-    assert_eq!(plan.files[0].target, "second.asi");
+    assert_eq!(plan.files.first().fixture("the loose file").target, "second.asi");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

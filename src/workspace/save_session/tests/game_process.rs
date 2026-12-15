@@ -61,15 +61,16 @@ fn recovery_refuses_while_the_game_process_is_alive()
         .fixture("record the game process");
     let reports = recover_save_sessions(&root).fixture("recover");
     assert_eq!(reports.len(), 1);
+    let report = reports.first().fixture("the recovered session");
     assert!(
-        reports[0]
+        report
             .notes
             .iter()
             .any(|note| note.contains("still running")),
         "{:?}",
-        reports[0].notes
+        report.notes
     );
-    assert!(!reports[0].live_restored);
+    assert!(!report.live_restored);
     // The session is untouched and remains recoverable after the game exits.
     assert!(active_session(&root).is_some());
     fs::remove_dir_all(&root).fixture("remove fixture");
