@@ -275,8 +275,8 @@ pub(crate) fn apply_patch_operation(
             patch.profile, patch.target
         )));
     };
-    if stored.len() != previous + patch.operations.len()
-        || stored[previous..] != patch.operations[..]
+    // The appended tail equals the proposal exactly, so the length matches too.
+    if stored.get(previous..) != Some(patch.operations.as_slice())
     {
         return Err(AppError::Tool(format!(
             "profile `{}` did not retain the proposed patch operations",

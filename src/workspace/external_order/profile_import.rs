@@ -57,7 +57,7 @@ pub(crate)     use super::super::separators::replace_separators;
                                    {
         (0, 0)
                                    };
-    if activated + deactivated > 0 && !options.dry_run
+    if activated.saturating_add(deactivated) > 0 && !options.dry_run
     {
         write_profile_json(game_root, &profile)?;
     }
@@ -190,8 +190,8 @@ fn apply_import_activation(
 {
     let references: Vec<&ProfileModEntry> = profile.mods.iter().collect();
     let matchable = matchable_mods(game_root, &references);
-    let mut activated = 0;
-    let mut deactivated = 0;
+    let mut activated = 0usize;
+    let mut deactivated = 0usize;
     for entry in entries
     {
         if entry.separator
@@ -217,11 +217,11 @@ fn apply_import_activation(
             target.enabled = marker;
             if marker
             {
-                activated += 1;
+                activated = activated.saturating_add(1);
             }
             else
             {
-                deactivated += 1;
+                deactivated = deactivated.saturating_add(1);
             }
         }
     }

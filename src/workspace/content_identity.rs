@@ -93,7 +93,7 @@ mod tests
         let second = hash_tree(&root).expect("hash the fixture again");
         assert_eq!(first, second);
         assert_eq!(first.files.len(), SAMPLE_FILE_COUNT);
-        assert_eq!(first.files[0].path, "nested/a.txt");
+        assert_eq!(first.files.first().expect("the fixture's first file").path, "nested/a.txt");
         assert_eq!(first.total_bytes, SAMPLE_TOTAL_BYTES);
 
         fs::write(root.join("nested/a.txt"), "changed")

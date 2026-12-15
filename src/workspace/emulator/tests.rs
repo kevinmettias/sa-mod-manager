@@ -100,8 +100,12 @@ fn a_validated_pcsx2_state_launches_dry_run_with_its_path()
     zip.finish().fixture("finish state");
     let report = launch_emulator_state(&root, &state, None, DryRun::Check).fixture("dry run");
     assert!(report.state_loaded);
-    assert_eq!(report.arguments[0], "-state");
-    assert_eq!(report.arguments[1], state.display().to_string());
+    let [flag, state_argument, ..] = report.arguments.as_slice() else
+    {
+        panic!("expected `-state <file>` arguments, got {:?}", report.arguments);
+    };
+    assert_eq!(flag, "-state");
+    assert_eq!(state_argument, &state.display().to_string());
     assert_eq!(report.pid, None);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

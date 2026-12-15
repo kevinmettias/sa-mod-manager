@@ -50,12 +50,14 @@ pub(crate) fn launch_emulator_state(
                     AppError::Usage(format!("no emulator profile named `{id}`"))
                 })?
         }
-        None if profiles.len() == 1 => profiles[0].clone(),
         None =>
         {
-            return Err(AppError::Usage(
-                "several emulator profiles are registered; pass --profile".to_string(),
-            ));
+            let [only] = profiles.as_slice() else {
+                return Err(AppError::Usage(
+                    "several emulator profiles are registered; pass --profile".to_string(),
+                ));
+            };
+            only.clone()
         }
     };
     let inspection = inspect_artifact("emulator", None, state)?;

@@ -83,12 +83,16 @@ fn conflicting_mods_are_reported_before_a_run()
         .expect("write fixture");
         configs.push(config_path);
     }
+    let [config_a, config_b] = configs.as_slice() else
+    {
+        panic!("expected the two mod configs, got {configs:?}");
+    };
     fs::write(
         profiles.join("p.json"),
         format!(
             r#"{{"version":1,"name":"p","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}},{{"id":"b","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
-            configs[0].display().to_string().replace('\\', "\\\\"),
-            configs[1].display().to_string().replace('\\', "\\\\")
+            config_a.display().to_string().replace('\\', "\\\\"),
+            config_b.display().to_string().replace('\\', "\\\\")
         ),
     )
     .expect("write fixture");
@@ -145,12 +149,16 @@ fn preflight_reasons_about_the_mods_the_run_actually_deploys()
         .fixture("write fixture");
         configs.push(config_path);
     }
+    let [config_a, config_b] = configs.as_slice() else
+    {
+        panic!("expected the two mod configs, got {configs:?}");
+    };
     fs::write(
         profiles.join("p.json"),
         format!(
             r#"{{"version":1,"name":"p","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}},{{"id":"b","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
-            configs[0].display().to_string().replace('\\', "\\\\"),
-            configs[1].display().to_string().replace('\\', "\\\\")
+            config_a.display().to_string().replace('\\', "\\\\"),
+            config_b.display().to_string().replace('\\', "\\\\")
         ),
     )
     .fixture("write fixture");

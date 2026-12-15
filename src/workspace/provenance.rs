@@ -217,7 +217,7 @@ mod tests
         .fixture("import");
         let report = collect_provenance_report(&root).fixture("report");
         assert_eq!(report.mods.len(), 1);
-        let item = &report.mods[0];
+        let item = report.mods.first().fixture("the reported mod");
         assert_eq!(item.release_version.as_deref(), Some("1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(item.source_tree_sha256.as_deref(), Some("sha256:tree"));
         assert_eq!(

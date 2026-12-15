@@ -44,7 +44,7 @@ pub(crate) fn export_profile_order(
             .then_with(|| right.id.cmp(&left.id))
     });
     let enabled = entries.iter().filter(|entry| entry.enabled).count();
-    let disabled = entries.len() - enabled;
+    let disabled = entries.iter().filter(|entry| !entry.enabled).count();
     let mut lines = Vec::new();
     if mo2
     {
@@ -61,9 +61,8 @@ pub(crate) fn export_profile_order(
         {
             lines.push(format!("+{}_separator", separator.name));
         }
-        for index in (0..ascending.len()).rev()
+        for (index, entry) in ascending.iter().enumerate().rev()
         {
-            let entry = ascending[index];
             let marker = if entry.enabled
                          {
                 '+'

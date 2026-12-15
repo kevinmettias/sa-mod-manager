@@ -66,11 +66,17 @@ pub(crate) fn parse_import_entries(
         }
         let mut separator = false;
         let mut name = name.to_string();
-        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        if format == ExternalOrderFormat::Mo2 && name.to_ascii_lowercase().ends_with("_separator")
+        // Lowercasing ASCII keeps every byte offset, so the stem's length is
+        // where the suffix starts in `name` as well.
+        let separator_stem = name
+            .to_ascii_lowercase()
+            .strip_suffix("_separator")
+            .map(str::len);
+        if format == ExternalOrderFormat::Mo2
+            && let Some(stem_len) = separator_stem
         {
             separator = true;
-            name.truncate(name.len() - "_separator".len());
+            name.truncate(stem_len);
             name = name.trim().to_string();
         }
         entries.push(ImportListEntry {

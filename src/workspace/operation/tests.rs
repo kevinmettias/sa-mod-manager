@@ -17,7 +17,7 @@ fn proposes_and_authorizes_a_batch_rollback()
     assert_eq!(report.operation.subject.target, "update-batch");
     let proposal = report.operation.proposal.as_ref().fixture("proposal");
     assert_eq!(proposal.items.len(), 1);
-    assert_eq!(proposal.items[0].source_kind, "rollback");
+    assert_eq!(proposal.items.first().fixture("the proposed item").source_kind, "rollback");
     let digest = proposal.authorization_digest.clone();
     let error = require_authorized_update(&root, &report.operation.id, "batch-1")
         .expect_err("an update permission does not authorize a rollback");
@@ -229,7 +229,7 @@ fn proposes_and_rechecks_a_library_import()
     assert_eq!(report.operation.kind, "propose-import");
     assert_eq!(report.operation.subject.target, "import-package");
     let proposal = report.operation.proposal.as_ref().fixture("proposal");
-    assert_eq!(proposal.items[0].mod_id, "demo");
+    assert_eq!(proposal.items.first().fixture("the proposed item").mod_id, "demo");
     let digest = proposal.authorization_digest.clone();
     let error = require_authorized_import(AuthorizedImportQuery {
         game_root: &game_root,
@@ -284,7 +284,7 @@ fn proposes_authorizes_and_refuses_a_changed_plan()
     assert_eq!(report.operation.state, OperationState::PendingAuthorization);
     let listed = list_operations(&root);
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].id, report.operation.id);
+    assert_eq!(listed.first().fixture("the listed operation").id, report.operation.id);
     // A damaged record is skipped instead of hiding the readable ones.
     fs::write(
         state_directory(&root)
@@ -295,7 +295,7 @@ fn proposes_authorizes_and_refuses_a_changed_plan()
     .fixture("damaged record");
     let listed = list_operations(&root);
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].id, report.operation.id);
+    assert_eq!(listed.first().fixture("the listed operation").id, report.operation.id);
     let proposal = report.operation.proposal.as_ref().fixture("proposal");
     assert_eq!(proposal.items.len(), 1);
     assert!(proposal.items_requiring_archive.is_empty());
@@ -329,7 +329,7 @@ fn proposes_authorizes_and_refuses_a_changed_plan()
 
     // Editing the plan after authorization invalidates the permission.
     let mut plan = read_update_plan(&root, "plan-1").fixture("plan");
-    plan.items[0].download.sha256 = Some("sha256:other".to_string());
+    plan.items.first_mut().fixture("the planned item").download.sha256 = Some("sha256:other".to_string());
     write_update_plan(&root, &plan).fixture("tamper plan");
     let error = require_authorized_update(&root, &report.operation.id, "plan-1")
         .expect_err("tampered plan");
