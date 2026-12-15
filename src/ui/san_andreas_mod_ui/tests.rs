@@ -84,14 +84,16 @@ fn telemetry_summary_aggregates_imports_and_journals()
     assert_eq!(summary.missing_sources, 1);
     assert_eq!(summary.pending_cleanup, 1);
     assert_eq!(summary.recent_events.len(), SAMPLE_EVENT_COUNT);
-    assert_eq!(summary.recent_events[0].kind, "run");
-    assert_eq!(summary.mod_history.len(), 1);
-    assert_eq!(summary.mod_history[0].id, "test_mod");
-    assert_eq!(summary.mod_history[0].imports, 1);
-    assert_eq!(summary.mod_history[0].runs, 1);
-    assert_eq!(summary.mod_history[0].copied_files, SAMPLE_COPIED_FILES);
-    assert_eq!(summary.mod_history[0].overwritten_files, 1);
-    assert_eq!(summary.mod_history[0].missing_sources, 1);
+    assert_eq!(summary.recent_events.first().expect("a recent event").kind, "run");
+    let [mod_row] = summary.mod_history.as_slice() else {
+        panic!("expected one mod row, got {}", summary.mod_history.len());
+    };
+    assert_eq!(mod_row.id, "test_mod");
+    assert_eq!(mod_row.imports, 1);
+    assert_eq!(mod_row.runs, 1);
+    assert_eq!(mod_row.copied_files, SAMPLE_COPIED_FILES);
+    assert_eq!(mod_row.overwritten_files, 1);
+    assert_eq!(mod_row.missing_sources, 1);
     let export = export_telemetry_summary(&game_root, &summary).fixture("the test fixture is created before this assertion reads it");
     let export_text = fs::read_to_string(export).fixture("the test fixture is created before this assertion reads it");
     assert!(export_text.contains("\"mods\""));

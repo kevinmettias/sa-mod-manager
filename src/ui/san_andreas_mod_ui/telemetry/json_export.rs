@@ -75,7 +75,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn write_mod_history_json(file: &mut fs::F
         )?;
         writeln!(file, "      \"last_seen_unix\": {}", row.last_seen_unix)?;
         write!(file, "    }}")?;
-        if idx + 1 == rows.len()
+        if idx.saturating_add(1) == rows.len()
         {
             writeln!(file)?;
         }
@@ -102,7 +102,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn write_recent_events_json(
         writeln!(file, "      \"title\": \"{}\",", json_escape(&event.title))?;
         writeln!(file, "      \"detail\": \"{}\"", json_escape(&event.detail))?;
         write!(file, "    }}")?;
-        if idx + 1 == events.len()
+        if idx.saturating_add(1) == events.len()
         {
             writeln!(file)?;
         }

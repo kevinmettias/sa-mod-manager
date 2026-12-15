@@ -25,7 +25,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn load_import_telemetry(
             continue;
         }
         let import = read_import_manifest(&manifest)?;
-        summary.imports += 1;
+        summary.imports = summary.imports.saturating_add(1);
         let id = if import.id.is_empty() {
             "imported mod".to_string()
         } else {
@@ -34,8 +34,8 @@ pub(in crate::ui::san_andreas_mod_ui) fn load_import_telemetry(
         let created_unix = import.imported_unix;
         let operations = import.operation_count;
         upsert_mod_telemetry(summary, &id, |mod_row| {
-            mod_row.imports += 1;
-            mod_row.copied_files += operations;
+            mod_row.imports = mod_row.imports.saturating_add(1);
+            mod_row.copied_files = mod_row.copied_files.saturating_add(operations);
             mod_row.last_seen_unix = mod_row.last_seen_unix.max(created_unix);
         });
         summary.recent_events.push(TelemetryEvent {
@@ -71,7 +71,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn load_journal_telemetry(
         // Journals are `key=value` lines, one per installed file; cap the read so
         // a corrupt/oversized journal can't blow up telemetry aggregation.
         let text = read_capped(&path, MAX_LOG_BYTES)?;
-        summary.journals += 1;
+        summary.journals = summary.journals.saturating_add(1);
         let mode = telemetry_line_value(TelemetryLineKey { text: &text, key: "mode" }).unwrap_or_default();
         let created_unix = telemetry_line_value(TelemetryLineKey { text: &text, key: "created_unix" })
             .and_then(|value| value.parse().ok())
@@ -88,7 +88,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn load_journal_telemetry(
                 // A launch that never started was rolled back: count it as a
                 // failed launch, not a run, and leave its undone file operations
                 // out of the aggregates.
-                summary.failed_launches += 1;
+                summary.failed_launches = summary.failed_launches.saturating_add(1);
                 summary.recent_events.push(TelemetryEvent {
                     created_unix,
                     kind: "launch failed".to_string(),
@@ -97,7 +97,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn load_journal_telemetry(
                 });
                 continue;
             }
-            summary.run_journals += 1;
+            summary.run_journals = summary.run_journals.saturating_add(1);
             add_run_mod_telemetry(summary, &text, created_unix);
             accumulate_journal_file_counts(summary, &text);
             summary.recent_events.push(TelemetryEvent {
@@ -109,7 +109,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn load_journal_telemetry(
         }
         else
         {
-            summary.install_journals += 1;
+            summary.install_journals = summary.install_journals.saturating_add(1);
             add_install_mod_telemetry(summary, &text, created_unix);
             accumulate_journal_file_counts(summary, &text);
             summary.recent_events.push(TelemetryEvent {
@@ -157,7 +157,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn add_run_mod_telemetry(summary: &mut Tel
                 .map(unescape_value)
                 .unwrap_or_default();
             upsert_mod_telemetry(summary, &id, |mod_row| {
-                mod_row.runs += 1;
+                mod_row.runs = mod_row.runs.saturating_add(1);
                 mod_row.last_seen_unix = mod_row.last_seen_unix.max(created_unix);
             });
             current_mod = Some(id);
@@ -168,30 +168,30 @@ pub(in crate::ui::san_andreas_mod_ui) fn add_run_mod_telemetry(summary: &mut Tel
         };
         if line.starts_with("copy=")
         {
-            upsert_mod_telemetry(summary, id, |mod_row| mod_row.copied_files += 1);
+            upsert_mod_telemetry(summary, id, |mod_row| mod_row.copied_files = mod_row.copied_files.saturating_add(1));
         }
         else if line.starts_with("backup=")
         {
-            upsert_mod_telemetry(summary, id, |mod_row| mod_row.overwritten_files += 1);
+            upsert_mod_telemetry(summary, id, |mod_row| mod_row.overwritten_files = mod_row.overwritten_files.saturating_add(1));
         }
         else if line.starts_with("missing_source=")
         {
-            upsert_mod_telemetry(summary, id, |mod_row| mod_row.missing_sources += 1);
+            upsert_mod_telemetry(summary, id, |mod_row| mod_row.missing_sources = mod_row.missing_sources.saturating_add(1));
         }
         else if line.starts_with("blocked_bootstrap=")
         {
-            upsert_mod_telemetry(summary, id, |mod_row| mod_row.blocked_bootstrap += 1);
+            upsert_mod_telemetry(summary, id, |mod_row| mod_row.blocked_bootstrap = mod_row.blocked_bootstrap.saturating_add(1));
         }
     }
 }
 
 pub(in crate::ui::san_andreas_mod_ui) fn accumulate_journal_file_counts(summary: &mut TelemetrySummary, text: &str)
 {
-    summary.copied_files += line_count(TelemetryLinePattern { text, pattern: "copy=" });
-    summary.new_files += line_count(TelemetryLinePattern { text, pattern: "new=" });
-    summary.overwritten_files += line_count(TelemetryLinePattern { text, pattern: "backup=" });
-    summary.blocked_bootstrap += line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
-    summary.missing_sources += line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
+    summary.copied_files = summary.copied_files.saturating_add(line_count(TelemetryLinePattern { text, pattern: "copy=" }));
+    summary.new_files = summary.new_files.saturating_add(line_count(TelemetryLinePattern { text, pattern: "new=" }));
+    summary.overwritten_files = summary.overwritten_files.saturating_add(line_count(TelemetryLinePattern { text, pattern: "backup=" }));
+    summary.blocked_bootstrap = summary.blocked_bootstrap.saturating_add(line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" }));
+    summary.missing_sources = summary.missing_sources.saturating_add(line_count(TelemetryLinePattern { text, pattern: "missing_source=" }));
 }
 
 /// Append the recorded exit status and duration to a run's event detail, when an
@@ -217,11 +217,11 @@ pub(in crate::ui::san_andreas_mod_ui) fn add_install_mod_telemetry(summary: &mut
     let missing = line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
     let blocked = line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
     upsert_mod_telemetry(summary, &package_id, |mod_row| {
-        mod_row.installs += 1;
-        mod_row.copied_files += copies;
-        mod_row.overwritten_files += backups;
-        mod_row.missing_sources += missing;
-        mod_row.blocked_bootstrap += blocked;
+        mod_row.installs = mod_row.installs.saturating_add(1);
+        mod_row.copied_files = mod_row.copied_files.saturating_add(copies);
+        mod_row.overwritten_files = mod_row.overwritten_files.saturating_add(backups);
+        mod_row.missing_sources = mod_row.missing_sources.saturating_add(missing);
+        mod_row.blocked_bootstrap = mod_row.blocked_bootstrap.saturating_add(blocked);
         mod_row.last_seen_unix = mod_row.last_seen_unix.max(created_unix);
     });
 }
