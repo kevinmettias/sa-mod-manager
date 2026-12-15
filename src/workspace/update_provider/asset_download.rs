@@ -133,7 +133,13 @@ pub(crate) fn download_asset_with_progress(
         {
             break;
         }
-        total += read as u64;
+        let Some(chunk) = buffer.get(..read) else {
+            return Err(AppError::Tool(format!(
+                "read {url}: the reader reported more bytes than its buffer holds"
+            )));
+        };
+        // Saturating: an overflowing total cannot wrap back under the limit.
+        total = total.saturating_add(read as u64);
         if total > max_bytes
         {
             let _ = fs::remove_file(&partial);
@@ -141,10 +147,10 @@ pub(crate) fn download_asset_with_progress(
                 "update download exceeded the {max_bytes}-byte limit"
             )));
         }
-        hasher.update(&buffer[..read]);
-        file.write_all(&buffer[..read])
+        hasher.update(chunk);
+        file.write_all(chunk)
             .with_context(|| format!("write {}", partial.display()))?;
-        if total - last_reported >= PROGRESS_REPORT_BYTES
+        if total.saturating_sub(last_reported) >= PROGRESS_REPORT_BYTES
         {
             last_reported = total;
             progress(DownloadProgress {

@@ -87,7 +87,8 @@ pub(crate) fn fetch_page_version(
     }
     let etag = response.header("ETag").map(str::to_string);
     let last_modified = response.header("Last-Modified").map(str::to_string);
-    let mut reader = response.into_reader().take(MAX_PAGE_BYTES as u64 + 1);
+    // One byte past the limit is enough to tell an oversized page.
+    let mut reader = response.into_reader().take((MAX_PAGE_BYTES as u64).saturating_add(1));
     let mut bytes = Vec::new();
     reader
         .read_to_end(&mut bytes)

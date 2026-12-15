@@ -55,7 +55,7 @@ fn parses_release_and_prefers_an_archive()
     assert_eq!(release.tag, "v1.2.3"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert_eq!(release.page_url.as_deref(), Some("https://github.com/owner/repo/releases/tag/v1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert_eq!(release.assets.len(), SAMPLE_ASSET_COUNT);
-    assert_eq!(release.assets[1].sha256.as_deref(), Some("abc123"));
+    assert_eq!(release.assets.get(1).fixture("the second asset").sha256.as_deref(), Some("abc123"));
     let asset = select_github_asset(&release, None).fixture("asset");
     assert_eq!(asset.name, "mod-1.2.3.zip"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     let selected = select_github_asset(&release, Some("source")).fixture("pattern");

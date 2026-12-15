@@ -21,41 +21,29 @@ pub(crate) fn extract_page_version(
     if let Some(pattern) = pattern.map(str::trim).filter(|pattern| !pattern.is_empty())
     {
         let marker = pattern.to_ascii_lowercase();
-        let mut search = 0;
-        while let Some(found) = lower[search..].find(&marker)
+        // Each search resumes after the previous match, so the matches never
+        // overlap. Lowercasing ASCII keeps every offset valid in `text`.
+        for (found, matched) in lower.match_indices(marker.as_str())
         {
-            let value_start = search + found + marker.len();
+            let value_start = found.checked_add(matched.len())?;
             if let Some((end, token)) = read_version_token(text, value_start)
             {
                 return Some((token, page_evidence(text, value_start, end)));
             }
-            search = value_start;
-            if search >= lower.len()
-            {
-                break;
-            }
         }
         return None;
     }
-    let mut search = 0;
-    while let Some(found) = lower[search..].find("version")
+    for (label_start, label) in lower.match_indices("version")
     {
-        let label_start = search + found;
-        let value_start = label_start + "version".len();
+        let value_start = label_start.checked_add(label.len())?;
         if let Some((end, token)) = read_version_token(text, value_start)
         {
             if let Some(tag) = containing_tag_name(text, label_start)
                 && is_markup_noise_tag(&tag)
             {
-                search = value_start;
                 continue;
             }
             return Some((token, page_evidence(text, value_start, end)));
-        }
-        search = value_start;
-        if search >= lower.len()
-        {
-            break;
         }
     }
     return None;
@@ -64,9 +52,8 @@ pub(crate) fn extract_page_version(
 pub(super) fn read_version_token(text: &str, start: usize) -> Option<(usize, String)>
 {
     let mut index = start;
-    while index < text.len()
+    while let Some(ch) = text.get(index..).and_then(|rest| rest.chars().next())
     {
-        let ch = text[index..].chars().next()?;
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if ch.is_ascii_digit() || ch == 'v' || ch == 'V'
         {
@@ -77,15 +64,14 @@ pub(super) fn read_version_token(text: &str, start: usize) -> Option<(usize, Str
         {
             return None;
         }
-        index += ch.len_utf8();
+        index = index.checked_add(ch.len_utf8())?;
     }
     let mut end = index;
-    while end < text.len()
+    while let Some(ch) = text.get(end..).and_then(|rest| rest.chars().next())
     {
-        let ch = text[end..].chars().next()?;
         if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '_' | '+')
         {
-            end += ch.len_utf8();
+            end = end.checked_add(ch.len_utf8())?;
         }
         else
         {
@@ -96,7 +82,8 @@ pub(super) fn read_version_token(text: &str, start: usize) -> Option<(usize, Str
     {
         return None;
     }
-    let token = text[index..end]
+    let token = text
+        .get(index..end)?
         .trim_end_matches(['.', '-', '_', '+'])
         .to_string();
     if token.is_empty() || token.len() > API_KEY_MAX_BYTES
@@ -124,17 +111,14 @@ pub(super) fn read_version_token(text: &str, start: usize) -> Option<(usize, Str
 
 pub(super) fn page_evidence(text: &str, start: usize, end: usize) -> String
 {
-    let mut from = start.saturating_sub(SNIPPET_BEFORE_BYTES);
-    while from > 0 && !text.is_char_boundary(from)
-    {
-        from -= 1;
-    }
-    let mut to = (end + SNIPPET_AFTER_BYTES).min(text.len());
-    while to < text.len() && !text.is_char_boundary(to)
-    {
-        to += 1;
-    }
-    let snippet = text[from..to].split_whitespace().collect::<Vec<_>>().join(" ");
+    let from = text.floor_char_boundary(start.saturating_sub(SNIPPET_BEFORE_BYTES));
+    let to = text.ceil_char_boundary(end.saturating_add(SNIPPET_AFTER_BYTES).min(text.len()));
+    let snippet = text
+        .get(from..to)
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     let mut snippet = snippet.chars().take(SNIPPET_MAX_CHARS).collect::<String>();
     if to < text.len()
     {
@@ -150,12 +134,13 @@ pub(super) fn containing_tag_name(text: &str, position: usize) -> Option<String>
 {
     let prefix = text.get(..position)?;
     let open = prefix.rfind('<')?;
-    if prefix.get(open..)?.contains('>')
+    let tag = prefix.get(open..)?;
+    if tag.contains('>')
     {
         return None;
     }
-    let name = prefix
-        .get(open + 1..)?
+    let name = tag
+        .strip_prefix('<')?
         .trim_start_matches('/')
         .chars()
         .take_while(|ch| ch.is_ascii_alphanumeric() || matches!(ch, ':' | '-'))

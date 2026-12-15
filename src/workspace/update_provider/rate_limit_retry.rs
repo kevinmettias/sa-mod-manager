@@ -15,7 +15,7 @@ pub(super) fn retry_rate_limited<Response>(
     mut call: impl FnMut() -> Result<Response, Box<ureq::Error>>,
 ) -> Result<Response, Box<ureq::Error>>
 {
-    let mut attempt = 0;
+    let mut attempt = 0u32;
     return loop
     {
         match call()
@@ -26,7 +26,7 @@ pub(super) fn retry_rate_limited<Response>(
                 match *err
                 {
                     ureq::Error::Status(HTTP_TOO_MANY_REQUESTS, limited)
-                        if attempt + 1 < NEXUS_MAX_ATTEMPTS =>
+                        if attempt.saturating_add(1) < NEXUS_MAX_ATTEMPTS =>
                     {
                         let delay = throttle_backoff_seconds(
                             limited.header("Retry-After"),
@@ -34,7 +34,7 @@ pub(super) fn retry_rate_limited<Response>(
                             attempt,
                         );
                         std::thread::sleep(std::time::Duration::from_secs(delay));
-                        attempt += 1;
+                        attempt = attempt.saturating_add(1);
                     }
                     other => return Err(Box::new(other)),
                 }
