@@ -144,7 +144,7 @@ fn status_links_a_nested_game_root_to_its_manifest_and_workshop()
 
     let statuses = collect_steam_status(&[("probe".to_string(), root)]);
     assert_eq!(statuses.len(), 1);
-    let status = &statuses[0];
+    let status = statuses.first().expect("one status");
     assert_eq!(status.app_id.as_deref(), Some("42"));
     assert_eq!(status.name.as_deref(), Some("Probe Game"));
     assert_eq!(status.state_flags, Some(SAMPLE_STATE_FLAGS));
@@ -168,9 +168,10 @@ fn a_root_outside_steam_is_reported_honestly()
     ));
     fs::create_dir_all(&root).fixture("create fixture");
     let statuses = collect_steam_status(&[("plain".to_string(), root.clone())]);
-    assert!(statuses[0].library.is_none());
-    assert!(statuses[0].app_id.is_none());
-    assert!(steam_status_line(&statuses[0]).contains("not inside a Steam library"));
+    let status = statuses.first().expect("one status");
+    assert!(status.library.is_none());
+    assert!(status.app_id.is_none());
+    assert!(steam_status_line(status).contains("not inside a Steam library"));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -180,12 +181,14 @@ fn workshop_items_parse_only_the_installed_block()
     let text = "\"AppWorkshop\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"WorkshopItemsInstalled\"\n\t{\n\t\t\"111\"\n\t\t{\n\t\t\t\"size\"\t\t\"10\"\n\t\t\t\"timeupdated\"\t\t\"5\"\n\t\t\t\"manifest\"\t\t\"m1\"\n\t\t}\n\t\t\"222\"\n\t\t{\n\t\t\t\"size\"\t\t\"20\"\n\t\t}\n\t}\n\t\"WorkshopItemDetails\"\n\t{\n\t\t\"999\"\n\t\t{\n\t\t\t\"size\"\t\t\"30\"\n\t\t}\n\t}\n}\n";
     let items = parse_workshop_items(text);
     assert_eq!(items.len(), SAMPLE_COUNT);
-    assert_eq!(items[0].id, "111");
-    assert_eq!(items[0].bytes, SAMPLE_SMALL_BYTES);
-    assert_eq!(items[0].updated_unix, SAMPLE_ITEM_UPDATED_UNIX);
-    assert_eq!(items[0].manifest.as_deref(), Some("m1"));
-    assert_eq!(items[1].id, "222");
-    assert_eq!(items[1].bytes, SAMPLE_LARGE_BYTES);
+    let first = items.first().expect("item 111");
+    let second = items.get(1).expect("item 222");
+    assert_eq!(first.id, "111");
+    assert_eq!(first.bytes, SAMPLE_SMALL_BYTES);
+    assert_eq!(first.updated_unix, SAMPLE_ITEM_UPDATED_UNIX);
+    assert_eq!(first.manifest.as_deref(), Some("m1"));
+    assert_eq!(second.id, "222");
+    assert_eq!(second.bytes, SAMPLE_LARGE_BYTES);
 }
 
 #[test]
@@ -211,9 +214,11 @@ fn workshop_inventory_marks_downloaded_content()
     let inventory = collect_workshop_inventory(&library, "42").fixture("inventory");
     assert_eq!(inventory.items.len(), SAMPLE_COUNT);
     assert_eq!(inventory.total_bytes, SAMPLE_TOTAL_BYTES);
-    assert!(inventory.items[0].content_folder.is_some());
-    assert!(inventory.items[1].content_folder.is_none());
-    assert!(workshop_item_line(&inventory.items[0]).contains("downloaded"));
+    let downloaded = inventory.items.first().expect("item 111");
+    let missing = inventory.items.get(1).expect("item 222");
+    assert!(downloaded.content_folder.is_some());
+    assert!(missing.content_folder.is_none());
+    assert!(workshop_item_line(downloaded).contains("downloaded"));
     fs::remove_dir_all(&library).fixture("remove fixture");
 }
 
@@ -230,10 +235,10 @@ fn library_folders_manifest_paths_are_unescaped()
     let paths = parse_library_paths(&text);
     assert_eq!(paths.len(), SAMPLE_COUNT);
     assert_eq!(
-        paths[0],
-        PathBuf::from(format!("C:{backslash}Program Files (x86){backslash}Steam"))
+        paths.first(),
+        Some(&PathBuf::from(format!("C:{backslash}Program Files (x86){backslash}Steam")))
     );
-    assert_eq!(paths[1], PathBuf::from(format!("G:{backslash}SteamLibrary")));
+    assert_eq!(paths.get(1), Some(&PathBuf::from(format!("G:{backslash}SteamLibrary"))));
     assert_eq!(
         comparable_path(&format!("F:/SteamLibrary{backslash}steamapps/")),
         "f:/steamlibrary/steamapps"

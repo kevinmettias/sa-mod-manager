@@ -86,12 +86,13 @@ pub(super) fn parse_workshop_items(text: &str) -> Vec<WorkshopItem>
         }
         if line == "{"
         {
-            depth += 1;
+            depth = depth.saturating_add(1);
             continue;
         }
+        let item_depth = installed_depth.saturating_add(1);
         if line == "}"
         {
-            if in_installed && depth == installed_depth + 1
+            if in_installed && depth == item_depth
             {
                 items.extend(current.take());
             }
@@ -108,15 +109,16 @@ pub(super) fn parse_workshop_items(text: &str) -> Vec<WorkshopItem>
             if is_workshop_installed_header(depth, &tokens)
             {
                 in_installed = true;
-                installed_depth = depth + 1;
+                installed_depth = depth.saturating_add(1);
             }
             continue;
         }
-        if depth == installed_depth && tokens.len() == 1
+        if depth == installed_depth
+            && let [id] = tokens.as_slice()
         {
             items.extend(current.take());
             current = Some(WorkshopItem {
-                id: tokens[0].clone(),
+                id: id.clone(),
                 bytes: 0,
                 updated_unix: 0,
                 manifest: None,
@@ -124,7 +126,7 @@ pub(super) fn parse_workshop_items(text: &str) -> Vec<WorkshopItem>
             });
             continue;
         }
-        if depth == installed_depth + 1 && tokens.len() >= KEY_VALUE_TOKENS
+        if depth == item_depth && tokens.len() >= KEY_VALUE_TOKENS
         {
             apply_workshop_field(current.as_mut(), &tokens);
         }
@@ -136,10 +138,11 @@ pub(super) fn parse_workshop_items(text: &str) -> Vec<WorkshopItem>
 pub(super) fn is_workshop_installed_header(depth: usize, tokens: &[String]) -> bool
 {
     let at_workshop_level = depth == 1;
-    let names_the_block = tokens.len() == 1;
-    return at_workshop_level
-        && names_the_block
-        && tokens[0].eq_ignore_ascii_case("WorkshopItemsInstalled");
+    let [name] = tokens else
+    {
+        return false;
+    };
+    return at_workshop_level && name.eq_ignore_ascii_case("WorkshopItemsInstalled");
 }
 
 /// Apply one `size`/`timeupdated`/`manifest` field line to the open item.
@@ -149,11 +152,15 @@ pub(super) fn apply_workshop_field(item: Option<&mut WorkshopItem>, tokens: &[St
     {
         return;
     };
-    match tokens[0].to_ascii_lowercase().as_str()
+    let [key, value, ..] = tokens else
     {
-        "size" => item.bytes = tokens[1].parse().unwrap_or(0),
-        "timeupdated" => item.updated_unix = tokens[1].parse().unwrap_or(0),
-        "manifest" => item.manifest = Some(tokens[1].clone()),
+        return;
+    };
+    match key.to_ascii_lowercase().as_str()
+    {
+        "size" => item.bytes = value.parse().unwrap_or(0),
+        "timeupdated" => item.updated_unix = value.parse().unwrap_or(0),
+        "manifest" => item.manifest = Some(value.clone()),
         _ =>
         {}
     }

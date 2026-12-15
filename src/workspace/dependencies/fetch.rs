@@ -131,7 +131,10 @@ pub(crate) fn fetch_dependency(
         {
             break;
         }
-        total += read as u64;
+        let chunk = buffer.get(..read).ok_or_else(|| AppError::Tool(format!(
+            "download reader reported {read} bytes for a {DOWNLOAD_BUFFER_BYTES}-byte buffer"
+        )))?;
+        total = total.saturating_add(read as u64);
         if total > MAX_DOWNLOAD_BYTES
         {
             drop(out);
@@ -141,8 +144,8 @@ pub(crate) fn fetch_dependency(
                 MAX_DOWNLOAD_BYTES / BYTES_PER_GIB
             )));
         }
-        hasher.update(&buffer[..read]);
-        out.write_all(&buffer[..read])?;
+        hasher.update(chunk);
+        out.write_all(chunk)?;
     }
     out.sync_all()?;
     drop(out);
@@ -268,7 +271,7 @@ pub(super) struct FetchRecord<'a>
 
 pub(super) fn hex_lower(bytes: &[u8]) -> String
 {
-    let mut out = String::with_capacity(bytes.len() * HEX_CHARS_PER_BYTE);
+    let mut out = String::with_capacity(bytes.len().saturating_mul(HEX_CHARS_PER_BYTE));
     for byte in bytes
     {
         out.push_str(&format!("{byte:02x}"));

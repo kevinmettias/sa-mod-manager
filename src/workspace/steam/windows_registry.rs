@@ -57,6 +57,7 @@ pub(super) fn registry_string(hive: isize, key: &str, value: &str) -> Option<Str
     {
         return None;
     }
-    let length = buffer.iter().position(|&unit| unit == 0).unwrap_or(buffer.len());
-    return Some(String::from_utf16_lossy(&buffer[..length]));
+    // The value ends at its first NUL, or fills the buffer.
+    let text = buffer.split(|&unit| unit == 0).next().unwrap_or_default();
+    return Some(String::from_utf16_lossy(text));
 }

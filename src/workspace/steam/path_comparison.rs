@@ -31,5 +31,5 @@ pub(super) fn has_ignoring_case_prefix(path: &Path, folder: &Path) -> bool
     };
     let path = fold(path);
     let folder = fold(folder);
-    return path.len() >= folder.len() && path[..folder.len()] == folder[..];
+    return path.starts_with(&folder);
 }

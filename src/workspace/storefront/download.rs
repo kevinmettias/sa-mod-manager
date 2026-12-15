@@ -139,9 +139,12 @@ pub(super) fn download_to_file(
             {
                 break;
             }
-            hasher.update(&buffer[..read]);
-            writer.write_all(&buffer[..read])?;
-            bytes += read as u64;
+            let chunk = buffer.get(..read).ok_or_else(|| AppError::Tool(format!(
+                "package download reader reported {read} bytes for a {COPY_BUFFER_BYTES}-byte buffer"
+            )))?;
+            hasher.update(chunk);
+            writer.write_all(chunk)?;
+            bytes = bytes.saturating_add(read as u64);
             if bytes > limit
             {
                 return Err(AppError::Usage(format!(

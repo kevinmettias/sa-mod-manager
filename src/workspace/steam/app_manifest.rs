@@ -3,7 +3,7 @@
 use crate::prelude::Path;
 use std::collections::BTreeMap;
 use std::fs;
-use super::{quoted_tokens, KEY_VALUE_TOKENS};
+use super::quoted_tokens;
 
 /// The manifest whose `installdir` matches the common folder, with its fields.
 pub(super) fn find_app_manifest(
@@ -69,7 +69,7 @@ pub(super) fn parse_app_state(text: &str) -> BTreeMap<String, String>
         }
         if line == "{"
         {
-            depth += 1;
+            depth = depth.saturating_add(1);
             continue;
         }
         if line == "}"
@@ -82,13 +82,13 @@ pub(super) fn parse_app_state(text: &str) -> BTreeMap<String, String>
             continue;
         }
         let tokens = quoted_tokens(line);
-        if tokens.len() < KEY_VALUE_TOKENS
+        let [key, value, ..] = tokens.as_slice() else
         {
             continue;
-        }
+        };
         fields
-            .entry(tokens[0].to_ascii_lowercase())
-            .or_insert_with(|| tokens[1].clone());
+            .entry(key.to_ascii_lowercase())
+            .or_insert_with(|| value.clone());
     }
     return fields;
 }

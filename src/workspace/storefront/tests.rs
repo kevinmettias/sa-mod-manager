@@ -41,8 +41,9 @@ fn persists_and_merges_external_catalog_entries()
     save_external_catalog(&root, &[changed]).fixture("merge");
     let catalog = read_storefront_catalog(&root).fixture("read");
     assert_eq!(catalog.entries.len(), 1);
-    assert_eq!(catalog.entries[0].stars, SAMPLE_NEW_STARS);
-    assert_eq!(catalog.entries[0].license.as_deref(), Some("MIT"));
+    let merged = catalog.entries.first().expect("one merged entry");
+    assert_eq!(merged.stars, SAMPLE_NEW_STARS);
+    assert_eq!(merged.license.as_deref(), Some("MIT"));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -93,11 +94,12 @@ fn parses_nexus_search_results()
     ]);
     let entries = parse_nexus_search(&value, "gtasanandreas", SAMPLE_SEARCH_LIMIT);
     assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].provider, "nexus");
-    assert_eq!(entries[0].version.as_deref(), Some("0.3.7")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
-    assert_eq!(entries[0].downloads, SAMPLE_DOWNLOADS);
+    let entry = entries.first().expect("one Nexus entry");
+    assert_eq!(entry.provider, "nexus");
+    assert_eq!(entry.version.as_deref(), Some("0.3.7")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+    assert_eq!(entry.downloads, SAMPLE_DOWNLOADS);
     assert!(
-        entries[0]
+        entry
             .url
             .starts_with("https://www.nexusmods.com/gtasanandreas/mods/2474")
     );
@@ -125,10 +127,11 @@ fn parses_external_repository_search_results()
     });
     let entries = parse_github_search(&value, SAMPLE_SEARCH_LIMIT);
     assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].name, "example/mod");
-    assert_eq!(entries[0].stars, SAMPLE_GITHUB_STARS);
-    assert_eq!(entries[0].license.as_deref(), Some("MIT"));
-    assert!(entries[0].url.starts_with("https://"));
+    let entry = entries.first().expect("the one https repository");
+    assert_eq!(entry.name, "example/mod");
+    assert_eq!(entry.stars, SAMPLE_GITHUB_STARS);
+    assert_eq!(entry.license.as_deref(), Some("MIT"));
+    assert!(entry.url.starts_with("https://"));
 }
 
 #[test]

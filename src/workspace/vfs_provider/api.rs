@@ -85,11 +85,9 @@ impl Drop for VfsProviderApi
 
 fn decode_error(buffer: &[u16]) -> String
 {
-    let end = buffer
-        .iter()
-        .position(|unit| *unit == 0)
-        .unwrap_or(buffer.len());
-    return String::from_utf16_lossy(&buffer[..end]);
+    // The message ends at its first NUL, or fills the buffer.
+    let message = buffer.split(|unit| *unit == 0).next().unwrap_or_default();
+    return String::from_utf16_lossy(message);
 }
 
 pub(crate) fn open() -> Result<VfsProviderApi, AppError>
