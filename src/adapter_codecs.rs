@@ -4,6 +4,7 @@
 //! engines. There is no global or static lookup.
 
 pub(crate) mod gta_sa;
+pub(crate) mod gta_v;
 pub(crate) mod saints_row_2;
 
 use crate::capabilities::world_map::MapImage;
@@ -13,6 +14,7 @@ use crate::prelude::{AppError, Path};
 pub(crate) struct CodecSet
 {
     gta_sa: gta_sa::GtaSaCodecs,
+    gta_v: gta_v::GtaVCodecs,
     saints_row_2: saints_row_2::SaintsRow2Codecs,
 }
 
@@ -22,6 +24,7 @@ impl CodecSet
     {
         return Self {
             gta_sa: gta_sa::GtaSaCodecs::new(),
+            gta_v: gta_v::GtaVCodecs::new(),
             saints_row_2: saints_row_2::SaintsRow2Codecs::new(),
         };
     }
@@ -99,6 +102,21 @@ impl CodecSet
         if codec_id == "saints-row-2.peg-pc"
         {
             return self.saints_row_2.map_image(install_root, name);
+        }
+        return Ok(None);
+    }
+
+    /// Decode a save body for codecs that wrap an encrypted save format.
+    pub(crate) fn decrypt_save(
+        &self,
+        codec_id: &str,
+        install_root: &Path,
+        bytes: &[u8],
+    ) -> Result<Option<Vec<u8>>, AppError>
+    {
+        if codec_id == "gta-v.save"
+        {
+            return self.gta_v.decrypt_save(install_root, bytes).map(Some);
         }
         return Ok(None);
     }

@@ -51,11 +51,15 @@ Sources:
   decrypting an owner save read-only; algorithm cross-checked against
   community tooling.* *Source: HTOS Rockstar save crypto notes; local
   verification 2026-12-15.*
-- The 32-byte PC save key is embedded in the user's own `GTA5.exe` /
-  `GTA5_Enhanced.exe`; per OD4 no key bytes are committed here and any key
-  must be located at run time from the user's game files. *Confidence:
-  verified by scanning both executables read-only.* *Source: OD4 in
-  `docs/plans/save-progress-map.md`; local verification 2026-12-15.*
+- The 32-byte PC save key is embedded in the `.data` section of the user's
+  own `GTA5.exe` / `GTA5_Enhanced.exe`; per OD4 no key bytes are committed
+  here. The `gta-v.save` codec locates it at run time by matching a SHA-256
+  fingerprint of the key while scanning that section, verifies the title
+  checksum (JOOAT over the byte-swapped version word and title, big-endian
+  u32 at `0x104`), and decrypts the body to `PSIN`. *Confidence: verified
+  by decrypting both legacy and Enhanced real saves read-only.* *Source:
+  OD4 in `docs/plans/save-progress-map.md`; HTOS crypto notes; local
+  verification 2026-12-15.*
 
 ## Collectibles and progress state
 
