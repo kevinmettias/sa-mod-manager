@@ -67,54 +67,61 @@ pub(crate) fn solve_load_order(
     let mut indegree = vec![0usize; count];
     for &(_, to) in &edges
     {
-        indegree[to] += 1;
+        if let Some(degree) = indegree.get_mut(to)
+        {
+            *degree = degree.saturating_add(1);
+        }
     }
     let mut emitted = vec![false; count];
     let mut order = Vec::with_capacity(count);
     while order.len() < count
     {
-        let Some(next) = (0..count).find(|&index| !emitted[index] && indegree[index] == 0) else {
+        let ready = emitted
+            .iter()
+            .zip(&indegree)
+            .position(|(&done, &degree)| !done && degree == 0);
+        let Some(next) = ready else {
             break;
         };
-        emitted[next] = true;
-        order.push(ordered_ids[next].clone());
-        for &(from, to) in &edges
+        let (Some(done), Some(id)) = (emitted.get_mut(next), ordered_ids.get(next)) else {
+            break;
+        };
+        *done = true;
+        order.push(id.clone());
+        for &(_, to) in edges.iter().filter(|&&(from, _)| from == next)
         {
-            if from == next && !emitted[to]
+            if emitted.get(to) == Some(&false)
+                && let Some(degree) = indegree.get_mut(to)
             {
-                indegree[to] = indegree[to].saturating_sub(1);
+                *degree = degree.saturating_sub(1);
             }
         }
     }
 
     // Nodes Kahn cannot emit are a cycle plus whatever is blocked behind it.
     // Only a node that can reach itself is a cycle member; naming the blocked
-    // dependants as cycles made the diagnostic overstate the problem.
+    // dependants as cycles made the diagnostic overstate the problem. They are
+    // appended to the order in their original order.
     let mut cyclic = vec![false; count];
     let mut cycle = Vec::new();
     let mut blocked = Vec::new();
-    for index in 0..count
+    let unresolved = ordered_ids.iter().zip(&emitted).zip(cyclic.iter_mut()).enumerate();
+    for (index, ((id, &done), in_cycle)) in unresolved
     {
-        if emitted[index]
+        if done
         {
             continue;
         }
         if is_reaching_itself(index, &edges, &emitted)
         {
-            cyclic[index] = true;
-            cycle.push(ordered_ids[index].clone());
+            *in_cycle = true;
+            cycle.push(id.clone());
         }
         else
         {
-            blocked.push(ordered_ids[index].clone());
+            blocked.push(id.clone());
         }
-    }
-    for index in 0..count
-    {
-        if !emitted[index]
-        {
-            order.push(ordered_ids[index].clone());
-        }
+        order.push(id.clone());
     }
     // `applied` means the emitted order actually satisfies the constraint.
     // An edge touching a cycle is unsatisfiable even if the appended order
@@ -139,7 +146,8 @@ pub(crate) fn solve_load_order(
         ) else {
             continue;
         };
-        let cyclic_edge = cyclic[original_before] || cyclic[original_after];
+        let cyclic_edge = cyclic.get(original_before) == Some(&true)
+            || cyclic.get(original_after) == Some(&true);
         if !cyclic_edge && before < after
         {
             applied.push(constraint.id.clone());
@@ -163,18 +171,21 @@ fn is_reaching_itself(start: usize, edges: &BTreeSet<(usize, usize)>, emitted: &
         .filter(|(from, _)| *from == start)
         .map(|(_, to)| *to)
         .collect();
-    let mut seen = vec![false; emitted.len()];
+    let mut seen: BTreeSet<usize> = BTreeSet::new();
     while let Some(node) = stack.pop()
     {
         if node == start
         {
             return true;
         }
-        if emitted[node] || seen[node]
+        if emitted.get(node).is_none_or(|&done| done)
         {
             continue;
         }
-        seen[node] = true;
+        if !seen.insert(node)
+        {
+            continue;
+        }
         stack.extend(
             edges
                 .iter()
@@ -298,11 +309,13 @@ mod tests
                 .collect();
             for constraint in &constraints
             {
-                assert!(
-                    position[constraint.before.as_str()] < position[constraint.after.as_str()],
-                    "seed {seed}: {:?}",
-                    constraint
-                );
+                let before = position
+                    .get(constraint.before.as_str())
+                    .expect("the order holds every constrained id");
+                let after = position
+                    .get(constraint.after.as_str())
+                    .expect("the order holds every constrained id");
+                assert!(before < after, "seed {seed}: {:?}", constraint);
             }
             assert_eq!(solution.applied.len(), constraints.len(), "seed {seed}");
             let repeated = solve_load_order(&ordered, &constraints);
@@ -315,9 +328,9 @@ mod tests
     fn random_dag_edges(ordered: &[String], state: &mut u64) -> Vec<LoadOrderConstraint>
     {
         let mut constraints = Vec::new();
-        for before in 0..ordered.len()
+        for (before, before_id) in ordered.iter().enumerate()
         {
-            for after in (before + 1)..ordered.len()
+            for (after, after_id) in ordered.iter().enumerate().skip(before.saturating_add(1))
             {
                 if !next_seed(state).is_multiple_of(EVERY_FOURTH)
                 {
@@ -325,8 +338,8 @@ mod tests
                 }
                 let constraint_value_3 = load_constraint(
                     &format!("e{before}-{after}"),
-                    &ordered[before],
-                    &ordered[after],
+                    before_id,
+                    after_id,
                 );
                 constraints.push(constraint_value_3);
             }
@@ -341,21 +354,16 @@ mod tests
     {
         let ordered: Vec<String> = (0..NODE_COUNT).map(|index| format!("m{index}")).collect();
         let mut constraints = Vec::new();
-        for index in 0..NODE_COUNT - 1
+        for (index, (from, next)) in ordered.iter().zip(ordered.iter().skip(1)).enumerate()
         {
-            let constraint_value_2 = load_constraint(
-                &format!("chain{index}"),
-                &ordered[index],
-                &ordered[index + 1],
-            );
+            let constraint_value_2 = load_constraint(&format!("chain{index}"), from, next);
             constraints.push(constraint_value_2);
-            if index + THIRD_OFFSET < NODE_COUNT
+            let skip_target = index
+                .checked_add(THIRD_OFFSET)
+                .and_then(|third_index| ordered.get(third_index));
+            if let Some(third) = skip_target
             {
-                let constraint_value = load_constraint(
-                    &format!("skip{index}"),
-                    &ordered[index],
-                    &ordered[index + THIRD_OFFSET],
-                );
+                let constraint_value = load_constraint(&format!("skip{index}"), from, third);
                 constraints.push(constraint_value);
             }
         }

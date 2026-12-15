@@ -116,7 +116,7 @@ fn a_legacy_encoded_modloader_ini_keeps_the_users_settings()
     let bytes = fs::read(&ini_path).fixture("read ini");
     let contains = |needle: &[u8]| bytes.windows(needle.len()).any(|window| window == needle);
     assert!(contains(b"Profile = Mine\r\n"), "keeps its CRLF lines: {}", String::from_utf8_lossy(&bytes));
-    assert!(!bytes.windows(PAIR_WINDOW).any(|pair| pair[1] == b'\n' && pair[0] != b'\r'), "no bare LF");
+    assert!(!bytes.windows(PAIR_WINDOW).any(|pair| matches!(pair, [before, b'\n'] if *before != b'\r')), "no bare LF");
     assert!(contains(b"[Profiles.Mine.IgnoreMods]"), "{}", String::from_utf8_lossy(&bytes));
     assert!(contains(b"Carros \xC7"), "the name keeps its code page bytes");
     assert!(contains(b"[Profiles.SAMM_default.Priority]"), "{}", String::from_utf8_lossy(&bytes));

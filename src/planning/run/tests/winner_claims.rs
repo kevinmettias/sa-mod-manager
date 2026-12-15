@@ -44,7 +44,7 @@ fn a_winner_rule_never_drops_a_file_its_winner_does_not_provide()
     }
     // b loads last, so load order alone would also pick b for x.dat; put
     // a last to show the rule, not the order, decides the shared file.
-    entries[0].load_order = THIRD_LOAD_ORDER;
+    entries.first_mut().fixture("the first profile entry").load_order = THIRD_LOAD_ORDER;
     let mut extra = BTreeMap::new();
     extra.insert(
         "winners".to_string(),

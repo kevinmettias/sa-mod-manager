@@ -196,7 +196,10 @@ fn a_held_modloader_folder_already_in_place_is_ignored_not_ranked()
     );
     let mut config: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&held_config).fixture("read config")).fixture("parse config");
-    config["review"] = serde_json::Value::String("needs-review".to_string());
+    config
+        .as_object_mut()
+        .fixture("the mod config is a JSON object")
+        .insert("review".to_string(), serde_json::Value::String("needs-review".to_string()));
     fs::write(&held_config, config.to_string()).fixture("hold the mod for review");
     write_profile_entries(
         &game_root,

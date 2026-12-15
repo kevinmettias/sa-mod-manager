@@ -119,7 +119,7 @@ fn compacted_lines(lines: Vec<String>, cap: usize) -> Vec<String>
     {
         if dropped < excess && !still_applied(event)
         {
-            dropped += 1;
+            dropped = dropped.saturating_add(1);
             continue;
         }
         kept.push(line.clone());
@@ -204,13 +204,15 @@ pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String
         .iter()
         .rposition(|event| event.kind == "prepared" && transaction_id(&event.journal) == txid)
     {
-        Some(prepared_at) => &history[prepared_at + 1..],
+        Some(prepared_at) => history
+            .get(prepared_at.saturating_add(1)..)
+            .unwrap_or_default(),
         None => {
             let Some(created) = journal_created_unix(journal) else {
                 return Vec::new();
             };
             let first_later = history.iter().position(|event| event.unix >= created).unwrap_or(history.len());
-            &history[first_later..]
+            history.get(first_later..).unwrap_or_default()
         }
     };
     let still_applied = applied_runs(game_root);
@@ -383,7 +385,7 @@ mod tests
         assert!(evidence.rolled_back, "the rollback pairs with its prepare");
 
         let mut lines = read_lines(&history_path(&root));
-        let prepared = lines[0].clone();
+        let prepared = lines.first().fixture("the recorded prepare line").clone();
         for later in a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases()
         {
             for kind in a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases_2()

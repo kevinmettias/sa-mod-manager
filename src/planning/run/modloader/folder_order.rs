@@ -99,7 +99,10 @@ pub(in crate::planning::run) fn solve_folder_order_with(
     let mut indegree = vec![0usize; count];
     for &(_, to) in &edges
     {
-        indegree[to] += 1;
+        if let Some(degree) = indegree.get_mut(to)
+        {
+            *degree = degree.saturating_add(1);
+        }
     }
     let mut emitted = vec![false; count];
     let mut order: Vec<String> = Vec::new();
@@ -107,7 +110,14 @@ pub(in crate::planning::run) fn solve_folder_order_with(
     {
         // Ready nodes keep their original position as the tiebreak, so a profile
         // without constraints is unchanged.
-        let Some(next) = (0..count).find(|&idx| !emitted[idx] && indegree[idx] == 0) else {
+        let ready = emitted
+            .iter()
+            .zip(&indegree)
+            .position(|(&done, &degree)| !done && degree == 0);
+        let (Some(done), Some(folder)) = (
+            ready.and_then(|next| emitted.get_mut(next)),
+            ready.and_then(|next| original.get(next)),
+        ) else {
             return Err(AppError::Usage(format!(
                 "priority constraints are unsatisfiable (cycle) at {}; fix the profile load order",
                 constraints
@@ -116,13 +126,14 @@ pub(in crate::planning::run) fn solve_folder_order_with(
                     .unwrap_or("priority constraints")
             )));
         };
-        emitted[next] = true;
-        order.push(original[next].clone());
-        for &(from, to) in &edges
+        *done = true;
+        order.push(folder.clone());
+        for &(_, to) in edges.iter().filter(|&&(from, _)| Some(from) == ready)
         {
-            if from == next && !emitted[to]
+            if emitted.get(to) == Some(&false)
+                && let Some(degree) = indegree.get_mut(to)
             {
-                indegree[to] = indegree[to].saturating_sub(1);
+                *degree = degree.saturating_sub(1);
             }
         }
     }

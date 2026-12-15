@@ -182,7 +182,7 @@ fn more_modloader_folders_than_the_priority_limit_keep_their_order()
         .map(|entry| priorities.by_folder.get(&entry.id).copied().unwrap_or_default())
         .collect();
     assert!(
-        in_load_order.windows(PAIR_WINDOW).all(|pair| pair[0] < pair[1]),
+        in_load_order.windows(PAIR_WINDOW).all(|pair| matches!(pair, [lower, higher] if lower < higher)),
         "every later folder outranks the one before it: {in_load_order:?}"
     );
     assert!(

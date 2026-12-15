@@ -39,7 +39,7 @@ fn print_plan_operation(idx: usize, operation: &InstallOperation)
 {
     println!(
         "  {}. {} -> {}",
-        idx + 1,
+        idx.saturating_add(1),
         operation.source_root,
         operation.target_root.display()
     );
@@ -76,13 +76,11 @@ fn print_plan_skipped_options(plan: &InstallPlan)
             // literal: allow domain threshold is documented by the surrounding code
             println!("  {option}");
         }
-        if plan.skipped_options.len() > MAX_PRINTED_SKIPPED_OPTIONS
+        let more = plan.skipped_options.len().saturating_sub(MAX_PRINTED_SKIPPED_OPTIONS);
+        if more > 0
         {
             // literal: allow domain threshold is documented by the surrounding code
-            println!(
-                "  ... {} more",
-                plan.skipped_options.len() - MAX_PRINTED_SKIPPED_OPTIONS
-            ); // literal: allow domain threshold is documented by the surrounding code
+            println!("  ... {more} more"); // literal: allow domain threshold is documented by the surrounding code
         }
     }
     println!();
