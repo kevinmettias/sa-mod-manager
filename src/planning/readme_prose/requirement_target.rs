@@ -38,8 +38,11 @@ pub(super) fn requirement_tool_from_raw(raw: &str) -> Option<String>
         let Some(index) = lower.find(marker) else {
             continue;
         };
+        let Some(rest) = index.checked_add(marker.len()).and_then(|start| raw.get(start..)) else {
+            continue;
+        };
         let mut words: Vec<&str> = Vec::new();
-        for word in raw[index + marker.len()..].split_whitespace()
+        for word in rest.split_whitespace()
         {
             // A file token is the fallback's job; keeping it here would lose
             // its extension to punctuation trimming.
@@ -169,14 +172,18 @@ pub(super) fn file_noun_in_requirement_line(raw: &str) -> Option<String>
     let words: Vec<&str> = raw.split_whitespace().collect();
     for pair in words.windows(PAIR_WINDOW)
     {
-        let next = pair[1]
+        let [noun, next] = pair else
+        {
+            continue;
+        };
+        let next = next
             .trim_matches(|character: char| !character.is_alphanumeric())
             .to_ascii_lowercase();
         if next != "file"
         {
             continue;
         }
-        let candidate = pair[0].trim_matches(|character: char| {
+        let candidate = noun.trim_matches(|character: char| {
             !character.is_alphanumeric() && character != '-' && character != '_'
         });
         let lower = candidate.to_ascii_lowercase();

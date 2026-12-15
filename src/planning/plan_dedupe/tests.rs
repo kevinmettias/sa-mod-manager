@@ -74,7 +74,7 @@ fn a_broader_folder_operation_drops_an_identically_placed_child()
         "the broader `update` root already places the children: {:?}",
         operations.iter().map(|op| &op.source_root).collect::<Vec<_>>()
     );
-    assert_eq!(operations[0].source_root, "update");
+    assert_eq!(operations.first().expect("one operation kept").source_root, "update");
 
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -102,7 +102,7 @@ fn a_folder_operation_covers_file_operations_it_places_at_the_same_destination()
     ];
     collapse_covered_operations(&mut operations, &report);
     assert_eq!(operations.len(), 1);
-    assert_eq!(operations[0].source_root, "WrapperVersion");
+    assert_eq!(operations.first().expect("one operation kept").source_root, "WrapperVersion");
 
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

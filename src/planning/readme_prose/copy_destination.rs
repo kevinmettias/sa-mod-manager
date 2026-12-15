@@ -112,7 +112,7 @@ pub(super) fn created_folder_name(line: &str) -> Option<String>
     let lower = line.to_ascii_lowercase();
     let end = CREATED_FOLDER_MARKERS
         .iter()
-        .find_map(|marker| lower.find(marker).map(|start| start + marker.len()))?;
+        .find_map(|marker| lower.find(marker).and_then(|start| start.checked_add(marker.len())))?;
     let rest = line.get(end..)?.trim_start();
     let name = leading_name(rest).trim();
     let is_path_like = name.contains(['/', '\\']) || name == "." || name == "..";

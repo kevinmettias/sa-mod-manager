@@ -31,19 +31,19 @@ pub(crate) fn split_enclosing_operations(
         })
         .collect();
     let mut kept = Vec::with_capacity(operations.len());
-    for (index, operation) in operations.drain(..).enumerate()
+    for (operation, (placement, source)) in operations.drain(..).zip(placements.iter().zip(&sources))
     {
-        let Some(own) = &placements[index] else {
+        let Some(own) = placement else {
             kept.push(operation);
             continue;
         };
         let elsewhere: Vec<String> = placements
             .iter()
-            .enumerate()
-            .filter(|(other, inner)| {
-                let enclosed = sources[*other] != sources[index]
-                    && (sources[index] == "."
-                        || sources[*other].starts_with(&(sources[index].clone() + "/")));
+            .zip(&sources)
+            .filter(|(inner, other_source)| {
+                let enclosed = *other_source != source
+                    && (source == "."
+                        || other_source.starts_with(&(source.clone() + "/")));
                 return enclosed
                     && inner.as_ref().is_some_and(|inner| {
                         inner
@@ -51,14 +51,14 @@ pub(crate) fn split_enclosing_operations(
                             .any(|(file, destination)| own.get(file).is_some_and(|placed| placed != destination))
                     });
             })
-            .map(|(other, _)| sources[other].clone())
+            .map(|(_, other_source)| other_source.clone())
             .collect();
         if elsewhere.is_empty()
         {
             kept.push(operation);
             continue;
         }
-        let folder = if sources[index] == "." { String::new() } else { normalize_path(&operation.source_root) };
+        let folder = if source == "." { String::new() } else { normalize_path(&operation.source_root) };
         split_folder(&operation, &folder, SplitScope { elsewhere: &elsewhere, report }, &mut kept);
     }
     *operations = kept;
@@ -92,14 +92,17 @@ fn split_folder(
     {
         let path = normalize_path(&entry.path);
         let segments: Vec<&str> = path.split('/').collect();
-        let under = segments.len() > folder_parts
-            && (folder.is_empty() || path.to_ascii_lowercase().starts_with(&(folder.to_ascii_lowercase() + "/")));
+        let under = folder.is_empty() || path.to_ascii_lowercase().starts_with(&(folder.to_ascii_lowercase() + "/"));
         if !under
         {
             continue;
         }
-        let child = segments[..=folder_parts].join("/");
-        let is_file = segments.len() == folder_parts + 1 && !entry.is_dir;
+        let Some(child_segments) = segments.get(..=folder_parts) else
+        {
+            continue;
+        };
+        let child = child_segments.join("/");
+        let is_file = child_segments.len() == segments.len() && !entry.is_dir;
         children
             .entry(child.to_ascii_lowercase())
             .and_modify(|(_, file)| *file &= is_file)
@@ -136,9 +139,9 @@ fn split_folder(
         }
         // Below the operation's source; a file lands in the folder holding it.
         let relative: Vec<&str> = child.split('/').skip(base_parts).collect();
-        let kept = if is_file { &relative[..relative.len().saturating_sub(1)] } else { &relative[..] };
+        let depth = if is_file { relative.len().saturating_sub(1) } else { relative.len() };
         let mut target: PathBuf = operation.target_root.clone();
-        for segment in kept
+        for segment in relative.iter().take(depth)
         {
             target.push(segment);
         }

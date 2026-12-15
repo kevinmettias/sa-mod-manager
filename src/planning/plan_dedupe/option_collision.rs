@@ -30,12 +30,12 @@ pub(crate) fn selected_option_collisions(
         })
         .collect();
     let mut collisions = Vec::new();
-    for left in 0..sources.len()
+    let mut remaining = sources.as_slice();
+    while let Some((first, later)) = remaining.split_first()
     {
-        for right in (left + 1)..sources.len()
+        remaining = later;
+        for second in later
         {
-            let first = &sources[left];
-            let second = &sources[right];
             let overlay = first.overlay || second.overlay;
             let same_destination = first.target == second.target;
             if overlay || !same_destination
@@ -136,9 +136,10 @@ pub(crate) fn option_collision_message(collision: &OptionCollision) -> String
         .map(String::as_str)
         .collect();
     let mut files = shown.join("`, `");
-    if collision.shared.len() > EXAMPLES
+    let hidden = collision.shared.len().saturating_sub(EXAMPLES);
+    if hidden > 0
     {
-        files.push_str(&format!("` and {} more", collision.shared.len() - EXAMPLES));
+        files.push_str(&format!("` and {hidden} more"));
     }
     let mut message = "selected options `".to_string();
     message.push_str(&collision.first);

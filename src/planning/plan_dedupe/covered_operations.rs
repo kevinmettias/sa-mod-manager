@@ -36,19 +36,19 @@ pub(crate) fn collapse_covered_operations(
         .collect();
     let sources: Vec<String> = operations.iter().map(operation_source_key).collect();
     let mut kept = Vec::with_capacity(operations.len());
-    for (index, operation) in operations.drain(..).enumerate()
+    for (operation, (placement, source)) in operations.drain(..).zip(placements.iter().zip(&sources))
     {
-        let Some(own) = &placements[index] else {
+        let Some(own) = placement else {
             kept.push(operation);
             continue;
         };
-        let covered = placements.iter().enumerate().any(|(other, candidate)| {
+        let covered = placements.iter().zip(&sources).any(|(candidate, other_source)| {
             let Some(candidate) = candidate else {
                 return false;
             };
-            let encloses = sources[other] != sources[index]
-                && (sources[other] == "."
-                    || sources[index].starts_with(&(sources[other].clone() + "/")));
+            let encloses = other_source != source
+                && (other_source == "."
+                    || source.starts_with(&(other_source.clone() + "/")));
             if !encloses
             {
                 return false;
