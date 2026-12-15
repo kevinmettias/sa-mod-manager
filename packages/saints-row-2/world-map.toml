@@ -1,0 +1,17 @@
+# Saints Row 2 world-map data (G9): the pause-map texture codec and CD
+# marker positions from the effective navpoint file. The transform bounds are
+# calibrated from the game's pause-map bounds when measured; the identity
+# bounds below keep the schema valid until calibration pairs are supplied.
+
+[image]
+source = { codec = "saints-row-2.peg-pc" }
+
+[transform]
+world_min = [-1.0, -1.0]
+world_max = [1.0, 1.0]
+image_y_down = true
+calibration = []
+
+[[layer]]
+category = "cds"
+position = { codec = "saints-row-2.cds-positions" }

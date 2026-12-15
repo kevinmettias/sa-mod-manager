@@ -1,5 +1,6 @@
 //! `progress`: evaluate a package's checklist data against a save file.
 
+use crate::adapter_codecs::CodecSet;
 use crate::capabilities::progress::{
     ProgressReport, evaluate_progress, load_progress_for_save,
     ManualMarks,
@@ -42,7 +43,9 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
     };
     let bytes = fs::read(&path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    let Some((annotated, progress)) = load_progress_for_save(&path, &bytes)? else
+    let codecs = CodecSet::new();
+    let install_root = default_game_root_path();
+    let Some((annotated, progress)) = load_progress_for_save(&path, &bytes, &codecs, &install_root)? else
     {
         return Err(AppError::Usage(format!(
             "no loaded package save layout matches {}",

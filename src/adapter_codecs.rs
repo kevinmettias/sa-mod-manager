@@ -4,6 +4,7 @@
 //! engines. There is no global or static lookup.
 
 pub(crate) mod gta_sa;
+pub(crate) mod saints_row_2;
 
 use crate::capabilities::world_map::MapImage;
 use crate::prelude::{AppError, Path};
@@ -12,6 +13,7 @@ use crate::prelude::{AppError, Path};
 pub(crate) struct CodecSet
 {
     gta_sa: gta_sa::GtaSaCodecs,
+    saints_row_2: saints_row_2::SaintsRow2Codecs,
 }
 
 impl CodecSet
@@ -20,7 +22,24 @@ impl CodecSet
     {
         return Self {
             gta_sa: gta_sa::GtaSaCodecs::new(),
+            saints_row_2: saints_row_2::SaintsRow2Codecs::new(),
         };
+    }
+
+    /// Item names read by a codec from one effective game file.
+    pub(crate) fn item_names(
+        &self,
+        codec_id: &str,
+        install_root: &Path,
+        file: &str,
+        prefix: &str,
+    ) -> Result<Option<Vec<(String, String)>>, AppError>
+    {
+        if self.saints_row_2.knows_item_codec(codec_id)
+        {
+            return self.saints_row_2.item_names(codec_id, install_root, file, prefix);
+        }
+        return Ok(None);
     }
 
     /// Content identity of a codec's source files, when available.
@@ -39,6 +58,22 @@ impl CodecSet
         {
             return self.gta_sa.position_source_identity(install_root);
         }
+        if codec_id == "saints-row-2.cts-navpoints"
+        {
+            return self
+                .saints_row_2
+                .file_source_identity(install_root, "cds_sr2_city.cts");
+        }
+        if codec_id == "saints-row-2.cds-positions"
+        {
+            return self
+                .saints_row_2
+                .file_source_identity(install_root, "cds_sr2_city.cts");
+        }
+        if codec_id == "saints-row-2.peg-pc"
+        {
+            return self.saints_row_2.texture_source_identity(install_root);
+        }
         return Ok(None);
     }
 
@@ -54,6 +89,10 @@ impl CodecSet
         {
             return self.gta_sa.radar_image(install_root, grid);
         }
+        if codec_id == "saints-row-2.peg-pc"
+        {
+            return self.saints_row_2.map_image(install_root);
+        }
         return Ok(None);
     }
 
@@ -67,6 +106,10 @@ impl CodecSet
         if self.gta_sa.knows_position_codec(codec_id)
         {
             return self.gta_sa.marker_positions(codec_id, install_root);
+        }
+        if codec_id.starts_with("saints-row-2.")
+        {
+            return self.saints_row_2.marker_positions(codec_id, install_root);
         }
         return Ok(None);
     }

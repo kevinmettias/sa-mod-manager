@@ -2,7 +2,7 @@
 
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::progress::{
-    ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, parse_progress,
+    ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, parse_progress_with_codecs,
 };
 use crate::capabilities::package_store::{PackageOutcome, load_packages, platform_package_roots};
 use crate::capabilities::save_layout::{UsedPackage, parse_save_layout};
@@ -130,7 +130,7 @@ pub(crate) fn load_world_map_model(
             continue;
         };
         let progress_text = read_package_text(&record.directory.join("progress.toml"), &record.id)?;
-        let progress = parse_progress(&progress_text)
+        let progress = parse_progress_with_codecs(&progress_text, Some(codecs), Some(install_root))
             .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
         let world_map_text = read_package_text(&record.directory.join("world-map.toml"), &record.id)?;
         let world_map = parse_world_map(&world_map_text)

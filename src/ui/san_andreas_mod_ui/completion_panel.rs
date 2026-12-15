@@ -1,7 +1,8 @@
 //! The Completion panel's state: the loaded save's report and manual marks
 //! for items the save does not record, kept apart from save-derived state.
 
-use super::{PathBuf, fs};
+use super::{Path, PathBuf, fs};
+use crate::adapter_codecs::CodecSet;
 use crate::capabilities::AnnotatedLayout;
 use crate::capabilities::progress::{
     ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save,
@@ -26,7 +27,7 @@ pub(in crate::ui) struct CompletionPanelState
 
 impl CompletionPanelState
 {
-    pub(in crate::ui) fn load(&mut self, path: &str)
+    pub(in crate::ui) fn load(&mut self, path: &str, install_root: &Path)
     {
         let trimmed = path.trim();
         if trimmed.is_empty()
@@ -48,7 +49,8 @@ impl CompletionPanelState
                 return;
             }
         };
-        match load_progress_for_save(&path_buf, &bytes)
+        let codecs = CodecSet::new();
+        match load_progress_for_save(&path_buf, &bytes, &codecs, install_root)
         {
             Ok(Some((annotated, progress))) =>
             {

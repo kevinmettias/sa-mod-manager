@@ -1,0 +1,15 @@
+# Saints Row 2 progress checklist data (G8).
+#
+# CDs are read from the effective cds_sr2_city.cts navpoints. The save state
+# for CDs (and the other categories) is open question 2 in
+# docs/formats/saints-row-2-save.md, so their save state is recorded only by
+# manual marks until it is mapped; no field is guessed here.
+
+[game_percent]
+field = "progress.percent_complete"
+
+[[category]]
+id = "cds"
+name = "CDs"
+items = { from = "codec", codec = "saints-row-2.cts-navpoints", file = "cds_sr2_city.cts", prefix = "cds_sr2_city_" }
+state = { array = "collectibles.cds" }

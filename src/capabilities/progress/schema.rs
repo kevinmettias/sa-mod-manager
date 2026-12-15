@@ -1,6 +1,7 @@
 //! The `progress.toml` schema (G8): categories, item definitions and state
 //! expressions, strictly parsed with no game knowledge.
 
+use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 
 /// A literal condition value declared in package data.
@@ -227,11 +228,16 @@ struct CategorySchema
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ItemsSchema
+pub(super) struct ItemsSchema
 {
-    count: Option<usize>,
-    id_format: Option<String>,
-    name_format: Option<String>,
+    pub(super) count: Option<usize>,
+    pub(super) id_format: Option<String>,
+    pub(super) name_format: Option<String>,
+    pub(super) from: Option<String>,
+    pub(super) codec: Option<String>,
+    pub(super) file: Option<String>,
+    pub(super) prefix: Option<String>,
+
 }
 
 #[derive(Debug, Deserialize)]
@@ -246,7 +252,17 @@ struct StateSchema
     bit: Option<u8>,
 }
 
+#[cfg(test)]
 pub(crate) fn parse_progress(text: &str) -> Result<ProgressLayout, AppError>
+{
+    return parse_progress_with_codecs(text, None, None);
+}
+
+pub(crate) fn parse_progress_with_codecs(
+    text: &str,
+    codecs: Option<&CodecSet>,
+    install_root: Option<&Path>,
+) -> Result<ProgressLayout, AppError>
 {
     let parsed: ProgressFile = toml::from_str(text)
         .map_err(|err| AppError::Usage(format!("invalid progress.toml: {err}")))?;
@@ -274,7 +290,7 @@ pub(crate) fn parse_progress(text: &str) -> Result<ProgressLayout, AppError>
     let mut categories = Vec::with_capacity(parsed.categories.len());
     for schema in parsed.categories
     {
-        let category = validate_category(&schema, &mut seen_ids)?;
+        let category = validate_category(&schema, &mut seen_ids, codecs, install_root)?;
         categories.push(category);
     }
     return Ok(ProgressLayout {
@@ -286,6 +302,8 @@ pub(crate) fn parse_progress(text: &str) -> Result<ProgressLayout, AppError>
 fn validate_category(
     schema: &CategorySchema,
     seen_ids: &mut BTreeSet<String>,
+    codecs: Option<&CodecSet>,
+    install_root: Option<&Path>,
 ) -> Result<ProgressCategory, AppError>
 {
     if schema.id.is_empty() || schema.name.is_empty()
@@ -301,7 +319,7 @@ fn validate_category(
             schema.id
         )));
     }
-    let items = build_items(schema)?;
+    let items = super::items::build_items(&schema.id, &schema.items, codecs, install_root)?;
     let state = normalize_state(&schema.state, &schema.id)?;
     let weight = schema.weight.map_or(1.0, |weight| weight.0);
     if weight.total_cmp(&0.0) == std::cmp::Ordering::Less
@@ -318,84 +336,6 @@ fn validate_category(
         state,
         weight,
     });
-}
-
-fn build_items(schema: &CategorySchema) -> Result<Vec<ProgressItem>, AppError>
-{
-    let Some(count) = schema.items.count else
-    {
-        return Err(AppError::Usage(format!(
-            "progress.toml category `{}` items need `count`",
-            schema.id
-        )));
-    };
-    if count == 0
-    {
-        return Err(AppError::Usage(format!(
-            "progress.toml category `{}` items count must be positive",
-            schema.id
-        )));
-    }
-    let id_format = schema.items.id_format.as_deref().unwrap_or("");
-    let name_format = schema.items.name_format.as_deref().unwrap_or(id_format);
-    let mut items = Vec::with_capacity(count);
-    for index in 0..count
-    {
-        let id = format_item(id_format, index).map_err(|reason| {
-            AppError::Usage(format!(
-                "progress.toml category `{}` id_format: {reason}",
-                schema.id
-            ))
-        })?;
-        let name = format_item(name_format, index).map_err(|reason| {
-            AppError::Usage(format!(
-                "progress.toml category `{}` name_format: {reason}",
-                schema.id
-            ))
-        })?;
-        items.push(ProgressItem { id, name });
-    }
-    return Ok(items);
-}
-
-pub(super) fn format_item(pattern: &str, index: usize) -> Result<String, String>
-{
-    let Some((prefix, rest)) = pattern.split_once('{') else
-    {
-        return Err(format!("`{pattern}` has no {{...}} placeholder"));
-    };
-    let Some((spec, suffix)) = rest.split_once('}') else
-    {
-        return Err(format!("`{pattern}` has an unclosed placeholder"));
-    };
-    let rendered = format_placeholder(spec, index)?;
-    return Ok(format!("{prefix}{rendered}{suffix}"));
-}
-
-fn format_placeholder(spec: &str, index: usize) -> Result<String, String>
-{
-    if spec.is_empty()
-    {
-        return Ok(index.to_string());
-    }
-    let Some(rest) = spec.strip_prefix(':') else
-    {
-        return Err(format!("unsupported placeholder `{{{spec}}}`"));
-    };
-    let zero_padded = rest.starts_with('0');
-    let width_text = rest.strip_prefix('0').unwrap_or(rest);
-    if width_text.is_empty() || !width_text.chars().all(|character| character.is_ascii_digit())
-    {
-        return Err(format!("unsupported placeholder `{{{spec}}}`"));
-    }
-    let width = width_text
-        .parse::<usize>()
-        .map_err(|err| format!("placeholder width `{width_text}`: {err}"))?;
-    if zero_padded
-    {
-        return Ok(format!("{index:0width$}"));
-    }
-    return Ok(format!("{index:width$}"));
 }
 
 fn normalize_state(state: &StateSchema, category_id: &str) -> Result<StateSpec, AppError>

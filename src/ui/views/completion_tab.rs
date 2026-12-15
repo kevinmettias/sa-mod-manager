@@ -21,7 +21,8 @@ impl SanAndreasModUi
             if ui.button("Load progress").clicked()
             {
                 let path = self.completion.save_path.clone();
-                self.completion.load(&path);
+                let install_root = self.game_root();
+                self.completion.load(&path, &install_root);
             }
         });
         if let Some(error) = &self.completion.error

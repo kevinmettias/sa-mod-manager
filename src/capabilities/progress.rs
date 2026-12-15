@@ -1,12 +1,14 @@
 //! The generic progress engine (G8): package checklist data evaluated against
 //! one annotated save into per-category counts and true completion figures.
 
+mod items;
 mod marks;
 mod report;
 mod schema;
 #[cfg(test)]
 mod tests;
 
+use crate::adapter_codecs::CodecSet;
 use crate::capabilities::AnnotatedLayout;
 use crate::capabilities::package_store::{PackageOutcome, load_packages, platform_package_roots};
 use crate::capabilities::save_layout::{UsedPackage, parse_save_layout};
@@ -14,12 +16,16 @@ use crate::prelude::{AppError, Path, fs};
 
 pub(crate) use self::marks::ManualMarks;
 pub(crate) use self::report::{ProgressReport, evaluate_progress};
-pub(crate) use self::schema::{ProgressLayout, parse_progress};
+#[cfg(test)]
+pub(crate) use self::schema::parse_progress;
+pub(crate) use self::schema::{ProgressLayout, parse_progress_with_codecs};
 
 /// Load the package layouts and progress data matching one save file.
 pub(crate) fn load_progress_for_save(
     path: &Path,
     bytes: &[u8],
+    codecs: &CodecSet,
+    install_root: &Path,
 ) -> Result<Option<(AnnotatedLayout, ProgressLayout)>, AppError>
 {
     let file_name = path
@@ -58,7 +64,7 @@ pub(crate) fn load_progress_for_save(
         }
         let progress_text = fs::read_to_string(&progress_path)
             .map_err(|err| AppError::Usage(format!("read {}: {err}", progress_path.display())))?;
-        let progress = parse_progress(&progress_text)
+        let progress = parse_progress_with_codecs(&progress_text, Some(codecs), Some(install_root))
             .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
         let mut annotated = save_format
             .interpret(bytes)
