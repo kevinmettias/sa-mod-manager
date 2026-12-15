@@ -33,13 +33,14 @@ pub(super) fn backup_localconfig(localconfig: &Path, base: &Path) -> Result<Path
 pub(super) fn retain_localconfig_backups(base: &Path, keep: usize) -> Result<(), AppError>
 {
     let backups = localconfig_backups(base);
-    if backups.len() <= keep
+    let excess = backups.len().saturating_sub(keep);
+    if excess == 0
     {
         return Ok(());
     }
     let trash = base.join("trash");
     fs::create_dir_all(&trash)?;
-    for backup in backups.iter().take(backups.len() - keep)
+    for backup in backups.iter().take(excess)
     {
         let name = backup
             .file_name()

@@ -62,9 +62,9 @@ pub(super) fn most_recent_account_from_loginusers(text: &str) -> Option<String>
             && let Some(steam_id) = candidate.as_deref()
         {
             let numeric: u64 = steam_id.parse().ok()?;
-            if numeric > STEAM_ID64_BASE
+            if let Some(account_id) = numeric.checked_sub(STEAM_ID64_BASE).filter(|account_id| *account_id > 0)
             {
-                return Some((numeric - STEAM_ID64_BASE).to_string());
+                return Some(account_id.to_string());
             }
         }
     }

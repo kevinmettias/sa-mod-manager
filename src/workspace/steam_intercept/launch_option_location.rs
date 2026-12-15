@@ -92,7 +92,7 @@ pub(super) fn parse_vdf_object(
             open.start
         )));
     }
-    *index += 1;
+    *index = index.saturating_add(1);
     while let Some(token) = tokens.get(*index)
     {
         if token.kind == VdfTokenKind::Close
@@ -101,7 +101,7 @@ pub(super) fn parse_vdf_object(
             {
                 location.apps_close = Some(token.start);
             }
-            *index += 1;
+            *index = index.saturating_add(1);
             return Ok(());
         }
         if token.kind != VdfTokenKind::Str && token.kind != VdfTokenKind::Bare
@@ -112,7 +112,7 @@ pub(super) fn parse_vdf_object(
             )));
         }
         let key = token.value.clone();
-        *index += 1;
+        *index = index.saturating_add(1);
         let Some(next) = tokens.get(*index) else {
             return Err(AppError::Usage("truncated Steam config".to_string()));
         };
@@ -144,7 +144,7 @@ pub(super) fn parse_vdf_object(
                 location.value = Some((next.start, next.end));
                 location.property_start = Some(key_start);
             }
-            *index += 1;
+            *index = index.saturating_add(1);
             continue;
         }
         return Err(AppError::Usage(format!(

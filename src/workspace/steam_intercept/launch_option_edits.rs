@@ -1,6 +1,7 @@
 //! Byte edits that set, insert or remove one app's `LaunchOptions` value, and applying them to the text.
 
 use super::{AppError, locate_launch_option};
+use super::vdf_tokens::offset_past;
 
 /// Return the byte edit that sets one app's LaunchOptions value.
 pub(super) fn launch_option_edit(
@@ -18,7 +19,8 @@ pub(super) fn launch_option_edit(
     {
         let indent = line_indent(text, open);
         let insertion = format!("\n{indent}\t\"LaunchOptions\"\t\t{}", quote_vdf(value));
-        return Ok((open + 1, open + 1, insertion));
+        let after_open = offset_past(open, 1)?;
+        return Ok((after_open, after_open, insertion));
     }
     if let Some(close) = location.apps_close
     {
@@ -55,8 +57,9 @@ pub(super) fn quote_vdf(value: &str) -> String
 
 pub(super) fn line_indent(text: &str, offset: usize) -> String
 {
-    let line_start = text[..offset].rfind('\n').map(|index| index + 1).unwrap_or(0);
-    return text[line_start..offset]
+    let before = text.get(..offset).unwrap_or_default();
+    let line = before.rsplit_once('\n').map_or(before, |(_, line)| line);
+    return line
         .chars()
         .take_while(|character| *character == '\t' || *character == ' ')
         .collect();
@@ -73,14 +76,23 @@ pub(super) fn launch_option_removal_edit(
     let Some(property_start) = location.property_start else {
         return Ok(None);
     };
-    let line_start = text[..property_start]
-        .rfind('\n')
-        .map(|index| index + 1)
-        .unwrap_or(0);
-    let line_end = text[property_start..]
-        .find('\n')
-        .map(|index| property_start + index + 1)
-        .unwrap_or(text.len());
+    let (before, from_property) = text.split_at_checked(property_start).ok_or_else(|| {
+        AppError::Usage("LaunchOptions lies outside the Steam config text".to_string())
+    })?;
+    let line_start = match before.rfind('\n')
+    {
+        Some(newline) => offset_past(newline, 1)?,
+        None => 0,
+    };
+    let line_end = match from_property.find('\n')
+    {
+        Some(newline) =>
+        {
+            let at_newline = offset_past(property_start, newline)?;
+            offset_past(at_newline, 1)?
+        }
+        None => text.len(),
+    };
     return Ok(Some((line_start, line_end, String::new())));
 }
 

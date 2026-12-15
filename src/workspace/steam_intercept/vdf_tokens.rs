@@ -6,38 +6,40 @@ pub(super) fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
 {
     let bytes = text.as_bytes();
     let mut tokens = Vec::new();
-    let mut index = 0;
-    while index < bytes.len()
+    let mut index = 0usize;
+    while let Some(&byte) = bytes.get(index)
     {
-        match bytes[index]
+        match byte
         {
-            b' ' | b'\t' | b'\r' | b'\n' => index += 1,
-            b'/' if bytes.get(index + 1) == Some(&b'/') =>
+            b' ' | b'\t' | b'\r' | b'\n' => index = offset_past(index, 1)?,
+            b'/' if bytes.get(index..).is_some_and(|rest| rest.starts_with(b"//")) =>
             {
-                while index < bytes.len() && bytes[index] != b'\n'
+                while bytes.get(index).is_some_and(|next| *next != b'\n')
                 {
-                    index += 1;
+                    index = offset_past(index, 1)?;
                 }
             }
             b'{' =>
             {
+                let end = offset_past(index, 1)?;
                 tokens.push(VdfToken {
                     kind: VdfTokenKind::Open,
                     start: index,
-                    end: index + 1,
+                    end,
                     value: String::new(),
                 });
-                index += 1;
+                index = end;
             }
             b'}' =>
             {
+                let end = offset_past(index, 1)?;
                 tokens.push(VdfToken {
                     kind: VdfTokenKind::Close,
                     start: index,
-                    end: index + 1,
+                    end,
                     value: String::new(),
                 });
-                index += 1;
+                index = end;
             }
             b'"' =>
             {
@@ -53,10 +55,11 @@ pub(super) fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
             _ =>
             {
                 let start = index;
-                while index < bytes.len()
-                    && !matches!(bytes[index], b' ' | b'\t' | b'\r' | b'\n' | b'{' | b'}')
+                while bytes
+                    .get(index)
+                    .is_some_and(|next| !matches!(next, b' ' | b'\t' | b'\r' | b'\n' | b'{' | b'}'))
                 {
-                    index += 1;
+                    index = offset_past(index, 1)?;
                 }
                 tokens.push(VdfToken {
                     kind: VdfTokenKind::Bare,
@@ -77,34 +80,34 @@ pub(super) fn read_vdf_string(
     index: &mut usize,
 ) -> Result<String, AppError>
 {
-    *index += 1;
+    *index = offset_past(*index, 1)?;
     let mut value = String::new();
-    while *index < bytes.len()
+    while let Some(&byte) = bytes.get(*index)
     {
-        match bytes[*index]
+        match byte
         {
             b'"' => break,
             b'\\' => push_escaped_char(text, index, &mut value)?,
             _ =>
             {
-                let character = text[*index..]
-                    .chars()
-                    .next()
+                let character = text
+                    .get(*index..)
+                    .and_then(|rest| rest.chars().next())
                     .ok_or_else(|| {
                         AppError::Usage("invalid UTF-8 in Steam config".to_string())
                     })?;
                 value.push(character);
-                *index += character.len_utf8();
+                *index = offset_past(*index, character.len_utf8())?;
             }
         }
     }
-    if *index >= bytes.len() || bytes[*index] != b'"'
+    if bytes.get(*index) != Some(&b'"')
     {
         return Err(AppError::Usage(
             "unterminated string in Steam config".to_string(),
         ));
     }
-    *index += 1;
+    *index = offset_past(*index, 1)?;
     return Ok(value);
 }
 
@@ -114,7 +117,7 @@ pub(super) fn read_vdf_string(
 /// then panicked.
 pub(super) fn push_escaped_char(text: &str, index: &mut usize, value: &mut String) -> Result<(), AppError>
 {
-    *index += 1;
+    *index = offset_past(*index, 1)?;
     let escaped = text
         .get(*index..)
         .and_then(|rest| rest.chars().next())
@@ -126,8 +129,17 @@ pub(super) fn push_escaped_char(text: &str, index: &mut usize, value: &mut Strin
         'r' => '\r',
         other => other,
                });
-    *index += escaped.len_utf8();
+    *index = offset_past(*index, escaped.len_utf8())?;
     return Ok(());
+}
+
+/// The byte offset `count` bytes past `index`. Text cannot reach past
+/// `usize::MAX`, so an overflow is reported as a malformed config.
+pub(super) fn offset_past(index: usize, count: usize) -> Result<usize, AppError>
+{
+    return index
+        .checked_add(count)
+        .ok_or_else(|| AppError::Usage("Steam config offset overflows".to_string()));
 }
 
 /// A quoted VDF string with the value span recorded.
