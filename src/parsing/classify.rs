@@ -45,17 +45,11 @@ fn has_content_at_component_boundary(haystack: &str, needle: &str) -> bool
     {
         return false;
     }
-    let mut search_start = 0;
-    while let Some(offset) = haystack[search_start..].find(needle)
-    {
-        let position = search_start + offset;
-        if is_component_boundary(haystack, position)
-        {
-            return true;
-        }
-        search_start = position + 1;
-    }
-    return false;
+    return haystack
+        .char_indices()
+        .map(|(position, _)| position)
+        .filter(|position| haystack.get(*position..).is_some_and(|rest| rest.starts_with(needle)))
+        .any(|position| is_component_boundary(haystack, position));
 }
 
 fn is_component_boundary(haystack: &str, position: usize) -> bool

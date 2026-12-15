@@ -152,28 +152,33 @@ pub(crate) fn tighten_path_segments(relative: &str) -> String
 /// inside `driver` and `mods` does not match inside `modsets`.
 pub(super) fn word_boundary_index(lower: &str, word: &str) -> Option<usize>
 {
-    let mut from = 0;
-    while let Some(offset) = lower[from..].find(word)
+    return lower
+        .char_indices()
+        .map(|(start, _)| start)
+        .find(|start| is_whole_word_at(lower, word, *start));
+}
+
+/// Whether `word` starts at byte `start` of `lower` with no letter or digit
+/// touching it on either side.
+fn is_whole_word_at(lower: &str, word: &str, start: usize) -> bool
+{
+    let Some((before, rest)) = lower.split_at_checked(start) else
     {
-        let start = from + offset;
-        let end = start + word.len();
-        let before_ok = lower[..start]
-            .chars()
-            .next_back()
-            .map(|character| !character.is_ascii_alphanumeric())
-            .unwrap_or(true);
-        let after_ok = lower[end..]
-            .chars()
-            .next()
-            .map(|character| !character.is_ascii_alphanumeric())
-            .unwrap_or(true);
-        if before_ok && after_ok
-        {
-            return Some(start);
-        }
-        from = start + 1;
-    }
-    return None;
+        return false;
+    };
+    let Some(after) = rest.strip_prefix(word) else
+    {
+        return false;
+    };
+    let before_ok = !before
+        .chars()
+        .next_back()
+        .is_some_and(|character| character.is_ascii_alphanumeric());
+    let after_ok = !after
+        .chars()
+        .next()
+        .is_some_and(|character| character.is_ascii_alphanumeric());
+    return before_ok && after_ok;
 }
 
 /// Strip prose punctuation a readme puts after a path (`…\dlcpacks).`) and

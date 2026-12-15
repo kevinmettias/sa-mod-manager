@@ -1,9 +1,8 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-/// UTF-16 code units are two bytes; its BOM is one code unit.
+/// UTF-16 code units are two bytes.
 const CODE_UNIT_BYTES: usize = 2;
-const UTF16_BOM_BYTES: usize = 2;
 /// UTF-32's BOM is one code point.
 const UTF32_BOM_BYTES: usize = 4;
 const UTF16LE_BOM_FIRST: u8 = 0xFF;
@@ -61,12 +60,9 @@ pub(crate) struct DecodedText
 /// [`encode_text`].
 pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
 {
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if bytes.len() >= UTF16_BOM_BYTES
-        && bytes[0] == UTF16LE_BOM_FIRST
-        && bytes[1] == UTF16LE_BOM_SECOND
+    if let Some(body) = bytes.strip_prefix(&[UTF16LE_BOM_FIRST, UTF16LE_BOM_SECOND])
     {
-        let units: Vec<u16> = bytes[UTF16_BOM_BYTES..]
+        let units: Vec<u16> = body
             .as_chunks::<CODE_UNIT_BYTES>()
             .0
             .iter()
@@ -77,12 +73,9 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
             encoding: TextEncoding::Utf16LeBom,
         };
     }
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if bytes.len() >= UTF16_BOM_BYTES
-        && bytes[0] == UTF16BE_BOM_FIRST
-        && bytes[1] == UTF16BE_BOM_SECOND
+    if let Some(body) = bytes.strip_prefix(&[UTF16BE_BOM_FIRST, UTF16BE_BOM_SECOND])
     {
-        let units: Vec<u16> = bytes[UTF16_BOM_BYTES..]
+        let units: Vec<u16> = body
             .as_chunks::<CODE_UNIT_BYTES>()
             .0
             .iter()
@@ -96,7 +89,7 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
     if bytes.len() >= UTF32_BOM_BYTES
         // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         && bytes.iter().skip(1).step_by(CODE_UNIT_BYTES).filter(|byte| **byte == 0).count()
-            * CODE_UNIT_BYTES
+            .saturating_mul(CODE_UNIT_BYTES)
             > bytes.len() / CODE_UNIT_BYTES
     {
         // UTF-16LE without a BOM.
