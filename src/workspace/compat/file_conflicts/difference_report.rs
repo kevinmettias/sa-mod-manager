@@ -71,26 +71,26 @@ pub(crate) fn collect_conflict_differences(
     let adapter = discover_install_at(game_root).map(|install| install.adapter);
     let mut entries = Vec::new();
     let mut undecided = Vec::new();
-    let mut conflicts = 0;
-    let mut identical = 0;
-    let mut protected = 0;
-    let mut documentation = 0;
-    let mut without_line_review = 0;
+    let mut conflicts = 0usize;
+    let mut identical = 0usize;
+    let mut protected = 0usize;
+    let mut documentation = 0usize;
+    let mut without_line_review = 0usize;
     for entry in &index.entries
     {
         if entry.providers.len() < MIN_PROVIDERS_FOR_CONFLICT
         {
             continue;
         }
-        conflicts += 1;
+        conflicts = conflicts.saturating_add(1);
         if protected_target_kind(adapter, &entry.target).is_some()
         {
-            protected += 1;
+            protected = protected.saturating_add(1);
             continue;
         }
         if is_documentation_target(&entry.target)
         {
-            documentation += 1;
+            documentation = documentation.saturating_add(1);
             continue;
         }
         let claims = winner_claims(&winners, &entry.target);
@@ -107,7 +107,7 @@ pub(crate) fn collect_conflict_differences(
         let differences = provider_differences(&mods, &entry.target, &entry.providers, &winner_id);
         if is_all_copies_identical(&differences)
         {
-            identical += 1;
+            identical = identical.saturating_add(1);
             continue;
         }
         let has_line_evidence = differences
@@ -115,7 +115,7 @@ pub(crate) fn collect_conflict_differences(
             .any(|difference| difference.comparison == "text");
         if !has_line_evidence
         {
-            without_line_review += 1;
+            without_line_review = without_line_review.saturating_add(1);
             continue;
         }
         entries.push(TextConflictDifference {

@@ -153,7 +153,10 @@ pub(super) fn write_profile_row(root: &Path, id: &str, state: ProfileRowState)
             "mods": []
         })
     };
-    let mods = profile["mods"].as_array_mut().fixture("mods array");
+    let mods = profile
+        .get_mut("mods")
+        .and_then(serde_json::Value::as_array_mut)
+        .fixture("mods array");
     mods.push(serde_json::json!({
         "id": id,
         "enabled": state.is_enabled(),

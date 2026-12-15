@@ -240,7 +240,7 @@ pub(super) fn finalize_stats(manifest: &mut CowManifest)
         },
         cloned_bytes,
         overlay_files,
-        copied_bytes: base_bytes + overlay_bytes,
+        copied_bytes: base_bytes.saturating_add(overlay_bytes),
     };
 }
 

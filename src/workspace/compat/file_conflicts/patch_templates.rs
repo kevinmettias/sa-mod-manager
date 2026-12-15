@@ -57,9 +57,9 @@ pub(crate) fn patch_template_for_target(
                 "key": key,
                 "value": value,
             });
-            if let Some(section) = &loser.section
+            if let (Some(section), Some(fields)) = (&loser.section, operation.as_object_mut())
             {
-                operation["section"] = serde_json::Value::String(section.clone());
+                fields.insert("section".to_string(), serde_json::Value::String(section.clone()));
             }
             operations.push(operation);
         }
@@ -81,9 +81,9 @@ pub(crate) fn single_value_patch_document(
 ) -> serde_json::Value
 {
     let mut operation = serde_json::json!({ "op": "set-key", "key": key, "value": value });
-    if let Some(section) = section
+    if let (Some(section), Some(fields)) = (section, operation.as_object_mut())
     {
-        operation["section"] = serde_json::Value::String(section.to_string());
+        fields.insert("section".to_string(), serde_json::Value::String(section.to_string()));
     }
     let mut targets = serde_json::Map::new();
     targets.insert(

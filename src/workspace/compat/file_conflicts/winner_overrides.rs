@@ -137,7 +137,7 @@ pub(crate) fn winner_override_problems(
         {
             continue;
         }
-        disagreements += 1;
+        disagreements = disagreements.saturating_add(1);
         if disagreements <= MAX_DISAGREEMENTS
         {
             problems.push(format!(
@@ -147,11 +147,11 @@ pub(crate) fn winner_override_problems(
             ));
         }
     }
-    if disagreements > MAX_DISAGREEMENTS
+    let unlisted = disagreements.saturating_sub(MAX_DISAGREEMENTS);
+    if unlisted > 0
     {
         problems.push(format!(
-            "{} more target(s) have disagreeing winner patterns",
-            disagreements - MAX_DISAGREEMENTS
+            "{unlisted} more target(s) have disagreeing winner patterns"
         ));
     }
     return Ok(problems);

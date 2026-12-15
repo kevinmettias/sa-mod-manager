@@ -124,13 +124,15 @@ pub(super) fn enable_providers(
         return Ok(Vec::new());
     }
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    // Saturating: a load order set near the integer limit must not wrap a new
+    // provider to a negative order, which would load it first.
     let mut next_order = profile
         .mods
         .iter()
         .map(|entry| entry.load_order)
         .max()
         .unwrap_or(0)
-        + LOAD_ORDER_STEP;
+        .saturating_add(LOAD_ORDER_STEP);
     let mut enabled = Vec::new();
     for (provider, pairs) in by_provider
     {
@@ -149,7 +151,7 @@ pub(super) fn enable_providers(
                         .join("mod.json"),
                     ..Default::default()
                 });
-                next_order += LOAD_ORDER_STEP;
+                next_order = next_order.saturating_add(LOAD_ORDER_STEP);
             }
         }
         enabled.extend(pairs.iter().cloned());

@@ -90,7 +90,7 @@ fn a_mandatory_forge_dependency_with_an_ordering_is_still_required()
     );
     let report = satisfy_declared_dependencies(&root, "test").fixture("satisfy");
     assert_eq!(report.enabled.len(), 1);
-    assert_eq!(report.enabled[0].provider, "library");
+    assert_eq!(report.enabled.first().fixture("one enabled provider").provider, "library");
     crate::test_support::remove_fixture_tree(&root);
 }
 
@@ -107,7 +107,9 @@ fn a_mod_the_run_skips_declares_nothing_the_run_needs()
     let config = state_directory(&root).join("mods").join("app").join("mod.json");
     let mut app: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config).fixture("read app")).fixture("parse app");
-    app["enabled"] = serde_json::json!(false);
+    app.as_object_mut()
+        .fixture("app config object")
+        .insert("enabled".to_string(), serde_json::json!(false));
     fs::write(&config, app.to_string()).fixture("turn app off in its mod.json");
     write_profile_row(&root, "app", ProfileRowState::Enabled);
     write_profile_row(&root, "rival", ProfileRowState::Enabled);

@@ -144,7 +144,7 @@ fn status_detects_a_profile_changed_since_the_build()
     assert!(!environment_status(&root, "p").fixture("status").stale);
     let path = state_directory(&root).join("profiles").join("p.json");
     let mut profile = read_profile_json(&path).fixture("read profile");
-    profile.mods[0].load_order = SAMPLE_SECOND_LOAD_ORDER;
+    profile.mods.first_mut().fixture("the profile's mod").load_order = SAMPLE_SECOND_LOAD_ORDER;
     write_profile_json(&root, &profile).fixture("write profile");
     let status = environment_status(&root, "p").fixture("status");
     assert!(status.stale);

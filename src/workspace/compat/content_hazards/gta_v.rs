@@ -29,11 +29,11 @@ pub(crate) fn collect_gta_v_warnings(
         let target = entry.target.to_ascii_lowercase();
         if target.ends_with(".asi")
         {
-            asi_files += 1;
+            asi_files = asi_files.saturating_add(1);
         }
         if target.ends_with(".net.dll")
         {
-            net_scripts += 1;
+            net_scripts = net_scripts.saturating_add(1);
         }
         let providers = copying_providers(entry);
         if providers.is_empty()

@@ -32,7 +32,7 @@ pub(crate) fn collect_saints_row_warnings(
         {
             // Identity (adopted) Mods content also needs Juiced to load, so the
             // Juiced check counts every provider, not just copying ones.
-            mods_files += 1;
+            mods_files = mods_files.saturating_add(1);
         }
         let providers = copying_providers(entry);
         if providers.is_empty()

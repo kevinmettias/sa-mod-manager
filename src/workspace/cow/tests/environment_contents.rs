@@ -108,7 +108,10 @@ fn a_mod_disabled_in_its_own_config_stays_out_of_the_environment()
     let mut config: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config_path).fixture("read config"))
             .fixture("parse config");
-    config["enabled"] = serde_json::Value::Bool(false);
+    config
+        .as_object_mut()
+        .fixture("config object")
+        .insert("enabled".to_string(), serde_json::Value::Bool(false));
     fs::write(&config_path, config.to_string()).fixture("write config");
 
     build_environment(&root, "p").fixture("build");

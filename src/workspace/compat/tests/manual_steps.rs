@@ -55,7 +55,7 @@ fn shared_external_tool_paths_are_reported_as_collisions()
     let collisions = manual_step_collisions_from(&mods);
     assert_eq!(collisions.len(), 1, "only the shared install path collides");
     assert_eq!(
-        collisions[0].providers,
+        collisions.first().fixture("one collision").providers,
         vec!["a".to_string(), "b".to_string()],
         "uninstallers are removal steps, not shared targets"
     );
@@ -93,12 +93,13 @@ fn a_copied_file_and_an_external_step_on_the_same_target_collide()
         1,
         "only a game file both claimed by a copy and a step collides"
     );
-    assert_eq!(collisions[0].target, "PC/Data/TimecycleModifiers2.dat");
+    let collision = collisions.first().fixture("one collision");
+    assert_eq!(collision.target, "PC/Data/TimecycleModifiers2.dat");
     assert_eq!(
-        collisions[0].copies,
+        collision.copies,
         vec!["simple_enb".to_string(), "responsive_plus_gta_iv".to_string()]
     );
-    assert_eq!(collisions[0].steps, vec!["rivers_of_blood".to_string()]);
+    assert_eq!(collision.steps, vec!["rivers_of_blood".to_string()]);
 }
 
 #[test]
@@ -123,16 +124,17 @@ fn duplicate_bootstrap_files_are_reported_once_per_provider()
     ];
     let mut collisions = bootstrap_collisions_from(&per_mod);
     assert_eq!(collisions.len(), SAMPLE_FILE_COUNT, "a single-provider file is not a collision");
-    assert_eq!(collisions[0].target, "vorbisFile.dll");
+    let vorbis_file = collisions.first().fixture("the vorbisFile.dll collision");
+    assert_eq!(vorbis_file.target, "vorbisFile.dll");
     assert_eq!(
-        collisions[0].providers,
+        vorbis_file.providers,
         vec![
             "sa_essentials_pack".to_string(),
             "silents_asi_loader_13".to_string()
         ],
         "providers stay in load order and are not repeated"
     );
-    assert_eq!(collisions[1].target, "vorbisHooked.dll");
+    assert_eq!(collisions.get(1).fixture("the vorbisHooked.dll collision").target, "vorbisHooked.dll");
 
     let mut choices = BTreeMap::new();
     choices.insert(
@@ -141,11 +143,15 @@ fn duplicate_bootstrap_files_are_reported_once_per_provider()
     );
     apply_bootstrap_choices(&mut collisions, &choices);
     assert_eq!(
-        collisions[0].chosen.as_deref(),
+        collisions.first().fixture("the vorbisFile.dll collision").chosen.as_deref(),
         Some("silents_asi_loader_13"),
         "the recorded provider is canonicalized"
     );
-    assert_eq!(collisions[1].chosen, None, "an unchecked file stays undecided");
+    assert_eq!(
+        collisions.get(1).fixture("the vorbisHooked.dll collision").chosen,
+        None,
+        "an unchecked file stays undecided"
+    );
 }
 
 #[test]
@@ -158,7 +164,7 @@ fn recorded_choices_apply_to_copy_and_step_collisions()
         chosen: None,
     }];
     assert_eq!(
-        collisions[0].providers(),
+        collisions.first().fixture("one collision").providers(),
         vec!["earlier".to_string(), "stepper".to_string()],
         "a choice may name either half"
     );
@@ -169,7 +175,7 @@ fn recorded_choices_apply_to_copy_and_step_collisions()
     );
     apply_cross_kind_choices(&mut collisions, &choices);
     assert_eq!(
-        collisions[0].chosen.as_deref(),
+        collisions.first().fixture("one collision").chosen.as_deref(),
         Some("stepper"),
         "the stored decision uses the provider's canonical spelling"
     );
@@ -178,7 +184,11 @@ fn recorded_choices_apply_to_copy_and_step_collisions()
         "gone".to_string(),
     );
     apply_cross_kind_choices(&mut collisions, &choices);
-    assert_eq!(collisions[0].chosen, None, "a stale provider name is not applied");
+    assert_eq!(
+        collisions.first().fixture("one collision").chosen,
+        None,
+        "a stale provider name is not applied"
+    );
 }
 
 fn payload_shape(path: &str, tool: &str) -> ManualPayload
@@ -203,12 +213,13 @@ fn shared_external_tool_paths_collide_after_normalization()
     ];
     let collisions = manual_step_collisions_from(&mods);
     assert_eq!(collisions.len(), 1);
+    let collision = collisions.first().fixture("one collision");
     assert_eq!(
-        collisions[0].path.to_ascii_lowercase(),
+        collision.path.to_ascii_lowercase(),
         "update/update.rpf/common/data/x.ymt"
     );
     assert_eq!(
-        collisions[0].providers,
+        collision.providers,
         vec!["alpha".to_string(), "beta".to_string()]
     );
 }
@@ -259,11 +270,12 @@ fn shared_install_targets_are_reported_once_per_mod()
     let everything = manual_step_targets_from(&per_mod, SingleProviderFilter::Include);
     assert_eq!(everything.len(), SAMPLE_FILE_COUNT);
     assert_eq!(shared.len(), 1);
+    let target = shared.first().fixture("one shared target");
     assert_eq!(
-        shared[0].providers,
+        target.providers,
         vec!["alpha".to_string(), "beta".to_string()]
     );
-    assert!(shared[0]
+    assert!(target
         .target
         .to_ascii_lowercase()
         .starts_with("update/update.rpf::"));
@@ -314,12 +326,16 @@ fn step_suggestions_pick_the_load_order_latest_provider()
         .fixture("write fixture");
         configs.push(config);
     }
+    let [alpha_config, beta_config] = configs.as_slice() else
+    {
+        panic!("expected the alpha and beta configs, got {configs:?}");
+    };
     let profile = serde_json::json!({
         "version": 1,
         "name": "p",
         "mods": [
-            {"id": "alpha", "enabled": true, "load_order": SAMPLE_FIRST_LOAD_ORDER, "config": configs[0].display().to_string()},
-            {"id": "beta", "enabled": true, "load_order": SAMPLE_NEXT_LOAD_ORDER, "config": configs[1].display().to_string()},
+            {"id": "alpha", "enabled": true, "load_order": SAMPLE_FIRST_LOAD_ORDER, "config": alpha_config.display().to_string()},
+            {"id": "beta", "enabled": true, "load_order": SAMPLE_NEXT_LOAD_ORDER, "config": beta_config.display().to_string()},
         ]
     });
     let profiles = state_directory(&root).join("profiles");
@@ -333,7 +349,7 @@ fn step_suggestions_pick_the_load_order_latest_provider()
     let report = suggest_step_choices(&root, "p").fixture("suggest");
     assert_eq!(report.shared, 1);
     assert_eq!(report.undecided, 1);
-    assert_eq!(report.suggestions[0].suggested, "beta");
+    assert_eq!(report.suggestions.first().fixture("one suggestion").suggested, "beta");
 
     let recorded =
         apply_step_suggestions(&root, "p", &report.suggestions).fixture("apply suggestions");
@@ -341,7 +357,10 @@ fn step_suggestions_pick_the_load_order_latest_provider()
     let after = suggest_step_choices(&root, "p").fixture("suggest again");
     assert_eq!(after.undecided, 0);
     let decided = collect_manual_step_targets(&root, "p").fixture("read targets");
-    assert_eq!(decided.targets[0].chosen.as_deref(), Some("beta"));
+    assert_eq!(
+        decided.targets.first().fixture("the decided target").chosen.as_deref(),
+        Some("beta")
+    );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -376,7 +395,10 @@ fn stale_step_choices_are_reported()
     write_profile_json(&root, &profile).fixture("write fixture");
     let problems = stale_step_choices(&root, "p").fixture("check choices");
     assert_eq!(problems.len(), 1);
-    assert!(problems[0].contains("names no shared external-tool target"));
+    assert!(problems
+        .first()
+        .fixture("one problem")
+        .contains("names no shared external-tool target"));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -394,5 +416,5 @@ fn recorded_choices_attach_case_insensitively()
         "beta".to_string(),
     );
     apply_step_choices(&mut targets, &choices);
-    assert_eq!(targets[0].chosen.as_deref(), Some("beta"));
+    assert_eq!(targets.first().fixture("one target").chosen.as_deref(), Some("beta"));
 }

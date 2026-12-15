@@ -132,7 +132,7 @@ fn fast_verification_hashes_a_same_size_change_when_the_mtime_moved()
     build_environment(&root, "p").fixture("build");
     let path = environment_root(&root, "p").join("data").join("mod.dat");
     let mut tampered = fs::read(&path).fixture("read overlay");
-    tampered[0] ^= SAMPLE_TAMPER_XOR;
+    *tampered.first_mut().fixture("the overlay's first byte") ^= SAMPLE_TAMPER_XOR;
     fs::write(&path, &tampered).fixture("tamper same size");
     let file = fs::OpenOptions::new()
         .write(true)

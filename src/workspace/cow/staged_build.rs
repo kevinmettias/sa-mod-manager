@@ -131,7 +131,10 @@ pub(super) fn build_environment_with_options_and_progress_locked(
             )));
         }
     }
-    let total_files = base_files.len() + plan.placements.len() + 1;
+    let total_files = base_files
+        .len()
+        .saturating_add(plan.placements.len())
+        .saturating_add(1);
     let mut done_files = 0usize;
     let report_progress = |phase: &str, done: usize| {
         if let Some(callback) = progress
@@ -183,22 +186,22 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         );
         entry.sha256 = sha256;
         manifest.base.push(entry);
-        manifest.stats.base.files += 1;
+        manifest.stats.base.files = manifest.stats.base.files.saturating_add(1);
         if kind == "link"
         {
-            manifest.stats.base.linked += 1;
+            manifest.stats.base.linked = manifest.stats.base.linked.saturating_add(1);
         }
         else if kind == "clone"
         {
-            manifest.stats.base.cloned += 1;
-            manifest.stats.cloned_bytes += bytes;
+            manifest.stats.base.cloned = manifest.stats.base.cloned.saturating_add(1);
+            manifest.stats.cloned_bytes = manifest.stats.cloned_bytes.saturating_add(bytes);
         }
         else
         {
-            manifest.stats.base.copied += 1;
-            manifest.stats.copied_bytes += bytes;
+            manifest.stats.base.copied = manifest.stats.base.copied.saturating_add(1);
+            manifest.stats.copied_bytes = manifest.stats.copied_bytes.saturating_add(bytes);
         }
-        done_files += 1;
+        done_files = done_files.saturating_add(1);
         if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
         {
             report_progress("base", done_files);
@@ -223,7 +226,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
                 sha256: None,
                 mod_id: Some(placement.mod_id.clone()),
             });
-            done_files += 1;
+            done_files = done_files.saturating_add(1);
             if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
             {
                 report_progress("overlay", done_files);
@@ -247,7 +250,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
                 sha256: None,
                 mod_id: Some(placement.mod_id.clone()),
             });
-            done_files += 1;
+            done_files = done_files.saturating_add(1);
             if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
             {
                 report_progress("overlay", done_files);
@@ -268,7 +271,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
             mod_id: Some(placement.mod_id.clone()),
         });
         overlay_paths.insert(entry_key(&relative_string(relative)));
-        done_files += 1;
+        done_files = done_files.saturating_add(1);
         if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
         {
             report_progress("overlay", done_files);
@@ -286,7 +289,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
     {
         overlay_paths.insert(entry_key(&entry.path));
         manifest.overlay.push(entry);
-        done_files += 1;
+        done_files = done_files.saturating_add(1);
     }
     report_progress("finalizing", done_files.max(total_files));
     // An overlay replaces its base file; the base entry would otherwise claim a

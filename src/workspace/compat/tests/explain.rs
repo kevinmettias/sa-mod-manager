@@ -47,7 +47,7 @@ fn a_target_typed_from_the_game_folder_is_explained()
         let explanation = explain_target_with_diff(&root, "default", query, DifferenceDetail::Omit)
             .fixture("explain");
         assert_eq!(explanation.matches.len(), 1, "{query} names the deployed file");
-        assert_eq!(explanation.matches[0].winner, "m", "{query}");
+        assert_eq!(explanation.matches.first().fixture("one match").winner, "m", "{query}");
     }
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -99,7 +99,12 @@ fn a_modloader_priority_is_explained_as_the_run_writes_it()
         .fixture("explain");
 
     assert_eq!(explanation.matches.len(), 1);
-    assert_eq!(explanation.matches[0].providers[0].modloader_priority, Some(PINNED_PRIORITY));
+    let provider = explanation
+        .matches
+        .first()
+        .and_then(|found| found.providers.first())
+        .fixture("the match's provider");
+    assert_eq!(provider.modloader_priority, Some(PINNED_PRIORITY));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

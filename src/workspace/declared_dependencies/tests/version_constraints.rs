@@ -70,7 +70,11 @@ fn a_version_requirement_reads_the_chosen_providers_version()
     let zeta = state_directory(&root).join("mods").join("zeta").join("mod.json");
     let mut config: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&zeta).fixture("read")).fixture("parse");
-    config["package_metadata"][0]["version"] = serde_json::json!("2.0.0");
+    config
+        .pointer_mut("/package_metadata/0")
+        .and_then(serde_json::Value::as_object_mut)
+        .fixture("the first package metadata entry")
+        .insert("version".to_string(), serde_json::json!("2.0.0"));
     write_json(&zeta, &config);
     write_profile_row(&root, "app", ProfileRowState::Enabled);
     write_profile_row(&root, "alpha", ProfileRowState::Disabled);
@@ -113,7 +117,7 @@ fn a_disabled_provider_with_the_wrong_version_is_not_enabled()
     let report = satisfy_declared_dependencies(&root, "test").fixture("satisfy");
     assert!(report.enabled.is_empty(), "enabling would not satisfy it");
     assert_eq!(report.refused.len(), 1);
-    assert_eq!(report.refused[0].dependency, "librarymod");
+    assert_eq!(report.refused.first().fixture("one refused dependency").dependency, "librarymod");
     let profile = load_profile_for_edit(&root, "test").fixture("read profile");
     assert!(profile
         .mods

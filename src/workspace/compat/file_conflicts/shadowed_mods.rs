@@ -35,28 +35,30 @@ pub(in crate::workspace::compat) fn shadowed_mods(
         }
         for provider in &entry.providers
         {
-            *provided.entry(provider.clone()).or_default() += 1;
+            count_one(provided.entry(provider.clone()).or_default());
         }
         let claims = winner_claims(winners, &entry.target);
         match pick_effective_winner(&entry.providers, &claims)
         {
             Some(winner) =>
             {
-                *won.entry(winner.clone()).or_default() += 1;
+                count_one(won.entry(winner.clone()).or_default());
                 for provider in &entry.providers
                 {
-                    *winner_counts
-                        .entry(provider.clone())
-                        .or_default()
-                        .entry(winner.clone())
-                        .or_default() += 1;
+                    count_one(
+                        winner_counts
+                            .entry(provider.clone())
+                            .or_default()
+                            .entry(winner.clone())
+                            .or_default(),
+                    );
                 }
             }
             None =>
             {
                 for provider in &entry.providers
                 {
-                    *undecided.entry(provider.clone()).or_default() += 1;
+                    count_one(undecided.entry(provider.clone()).or_default());
                 }
             }
         }
@@ -93,6 +95,12 @@ pub(in crate::workspace::compat) fn shadowed_mods(
             .then_with(|| left.mod_id.cmp(&right.mod_id))
     });
     return shadowed;
+}
+
+/// Adds one target to a tally.
+fn count_one(tally: &mut usize)
+{
+    *tally = tally.saturating_add(1);
 }
 
 /// A mod is shadowed when it provides at least one copyable target and wins

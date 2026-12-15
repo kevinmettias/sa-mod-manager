@@ -107,9 +107,10 @@ pub(in crate::workspace::compat) fn summarize_conflict_pairs(conflicts: &[Profil
             {
                 continue;
             }
-            *counts
+            let files = counts
                 .entry((conflict.winner.clone(), provider.clone()))
-                .or_insert(0) += 1;
+                .or_insert(0);
+            *files = files.saturating_add(1);
         }
     }
     let mut pairs: Vec<ConflictPairSummary> = counts
@@ -143,7 +144,8 @@ pub(in crate::workspace::compat) fn summarize_step_suggestions(report: &StepSugg
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for suggestion in &report.suggestions
     {
-        *counts.entry(suggestion.suggested.clone()).or_insert(0) += 1;
+        let targets = counts.entry(suggestion.suggested.clone()).or_insert(0);
+        *targets = targets.saturating_add(1);
     }
     let mut suggested_providers: Vec<SuggestedProvider> = counts
         .into_iter()
@@ -187,15 +189,15 @@ pub(in crate::workspace::compat) fn summarize_conflicts(conflicts: &[ProfileConf
                 });
             if conflict.winner.is_empty()
             {
-                entry.undecided += 1;
+                entry.undecided = entry.undecided.saturating_add(1);
             }
             else if conflict.winner == *provider
             {
-                entry.wins += 1;
+                entry.wins = entry.wins.saturating_add(1);
             }
             else
             {
-                entry.losses += 1;
+                entry.losses = entry.losses.saturating_add(1);
             }
         }
     }

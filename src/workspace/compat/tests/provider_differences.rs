@@ -53,9 +53,10 @@ fn provider_differences_report_the_lines_each_copy_sets()
     );
 
     assert_eq!(differences.len(), SAMPLE_FILE_COUNT);
-    assert_eq!(differences[0].role, "winner");
-    assert_eq!(differences[0].mod_id, "new");
-    let loser = &differences[1];
+    let winner = differences.first().fixture("the winner's entry");
+    assert_eq!(winner.role, "winner");
+    assert_eq!(winner.mod_id, "new");
+    let loser = differences.get(1).fixture("the loser's entry");
     assert_eq!(loser.mod_id, "old");
     assert_eq!(loser.comparison, "text");
     assert!(
@@ -117,7 +118,7 @@ fn byte_identical_copies_are_classified_as_identical()
     );
 
     assert_eq!(differences.len(), SAMPLE_FILE_COUNT);
-    let loser = &differences[1];
+    let loser = differences.get(1).fixture("the loser's entry");
     assert_eq!(loser.comparison, "identical");
     assert!(loser.winner_lines.is_empty());
     assert!(loser.loser_lines.is_empty());
@@ -131,7 +132,7 @@ fn byte_identical_copies_are_classified_as_identical()
         &["old".to_string(), "new".to_string()],
         "new",
     );
-    assert_eq!(changed[1].comparison, "text");
+    assert_eq!(changed.get(1).fixture("the loser's entry").comparison, "text");
     assert!(!is_all_copies_identical(&changed));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -176,11 +177,11 @@ fn binary_copies_are_compared_for_identity()
     let providers = ["old".to_string(), "new".to_string()];
 
     let same = provider_differences(&mods, "probe.asi", &providers, "new");
-    assert_eq!(same[1].comparison, "identical");
+    assert_eq!(same.get(1).fixture("the loser's entry").comparison, "identical");
     assert!(is_all_copies_identical(&same));
 
     let differing = provider_differences(&mods, "other.asi", &providers, "new");
-    assert_eq!(differing[1].comparison, "binary");
+    assert_eq!(differing.get(1).fixture("the loser's entry").comparison, "binary");
     assert!(!is_all_copies_identical(&differing));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
@@ -248,8 +249,10 @@ fn patch_template_keeps_the_losing_providers_values()
         },
     ];
     let document = patch_template_for_target("data/x.dat", &differences);
-    let operations = document["patches"]["data/x.dat"]
-        .as_array()
+    let operations = document
+        .get("patches")
+        .and_then(|patches| patches.get("data/x.dat"))
+        .and_then(serde_json::Value::as_array)
         .fixture("operations array");
     assert_eq!(operations.len(), SAMPLE_FILE_COUNT);
     assert!(operations.iter().any(|operation| {
@@ -314,7 +317,7 @@ fn losing_differences_are_the_requested_mods_loser_entries()
         "MODLOADER/SHARED/SETTINGS.INI",
     );
     assert_eq!(differences.len(), 1);
-    assert_eq!(differences[0].mod_id, "a");
+    assert_eq!(differences.first().fixture("one losing entry").mod_id, "a");
     let winner_differences =
         losing_differences_for_mod(&explanation, "b", "modloader/shared/settings.ini");
     assert!(winner_differences.is_empty(), "the winner is not a loser");
@@ -340,7 +343,11 @@ fn a_single_value_patch_is_a_valid_set_key_document()
         .unwrap_or_default();
     let patches = parse_profile_patches(&extra).fixture("parses as profile patches");
     assert!(patches.contains_key("modloader/shared/settings.ini"));
-    let operation = &document["patches"]["modloader/shared/settings.ini"][0];
+    let operation = document
+        .get("patches")
+        .and_then(|patches| patches.get("modloader/shared/settings.ini"))
+        .and_then(|operations| operations.get(0))
+        .fixture("the patch operation");
     assert_eq!(operation["op"], "set-key");
     assert_eq!(operation["key"], "quality");
     assert_eq!(operation["value"], "2");

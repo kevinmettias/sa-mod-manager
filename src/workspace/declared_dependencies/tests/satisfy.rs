@@ -55,8 +55,9 @@ fn satisfy_enables_the_imported_provider_once()
     write_profile_row(&root, "library", ProfileRowState::Disabled);
     let report = satisfy_declared_dependencies(&root, "test").fixture("satisfy");
     assert_eq!(report.enabled.len(), 1);
-    assert_eq!(report.enabled[0].provider, "library");
-    assert_eq!(report.enabled[0].dependent, "app");
+    let enabled = report.enabled.first().fixture("one enabled provider");
+    assert_eq!(enabled.provider, "library");
+    assert_eq!(enabled.dependent, "app");
     assert!(report.missing.is_empty());
     let requirements = collect_declared_requirements(&root, "test").fixture("recollect");
     assert_eq!(

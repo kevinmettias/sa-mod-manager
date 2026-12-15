@@ -65,14 +65,16 @@ fn conflict_summary_counts_wins_and_losses_per_mod()
 
     assert_eq!(summary.len(), SAMPLE_FILE_COUNT);
     // The mod that only loses sorts first: it is the ordering candidate.
-    assert_eq!(summary[0].mod_id, "b");
-    assert_eq!(summary[0].wins, 0);
-    assert_eq!(summary[0].losses, SAMPLE_FILE_COUNT);
-    assert_eq!(summary[0].undecided, 1);
-    assert_eq!(summary[1].mod_id, "a");
-    assert_eq!(summary[1].wins, SAMPLE_FILE_COUNT);
-    assert_eq!(summary[1].losses, 0);
-    assert_eq!(summary[1].undecided, 1);
+    let loser = summary.first().fixture("the losing mod's summary");
+    assert_eq!(loser.mod_id, "b");
+    assert_eq!(loser.wins, 0);
+    assert_eq!(loser.losses, SAMPLE_FILE_COUNT);
+    assert_eq!(loser.undecided, 1);
+    let winner = summary.get(1).fixture("the winning mod's summary");
+    assert_eq!(winner.mod_id, "a");
+    assert_eq!(winner.wins, SAMPLE_FILE_COUNT);
+    assert_eq!(winner.losses, 0);
+    assert_eq!(winner.undecided, 1);
 
     let pairs = summarize_conflict_pairs(&[
         conflict("a", &["a", "b"]),
@@ -81,12 +83,14 @@ fn conflict_summary_counts_wins_and_losses_per_mod()
         conflict("", &["a", "b"]),
     ]);
     assert_eq!(pairs.len(), SAMPLE_PAIR_COUNT);
-    assert_eq!(pairs[0].winner, "a");
-    assert_eq!(pairs[0].loser, "b");
-    assert_eq!(pairs[0].files, SAMPLE_FILE_COUNT);
-    assert_eq!(pairs[1].winner, "c");
-    assert_eq!(pairs[1].loser, "a");
-    assert_eq!(pairs[1].files, 1);
+    let larger = pairs.first().fixture("the pair with more files");
+    assert_eq!(larger.winner, "a");
+    assert_eq!(larger.loser, "b");
+    assert_eq!(larger.files, SAMPLE_FILE_COUNT);
+    let smaller = pairs.get(1).fixture("the pair with one file");
+    assert_eq!(smaller.winner, "c");
+    assert_eq!(smaller.loser, "a");
+    assert_eq!(smaller.files, 1);
 
     // A target fixed by a `winners` override cannot be flipped by order, so
     // it is not counted in a pair; it still counts in the mod wins/losses.
@@ -96,12 +100,14 @@ fn conflict_summary_counts_wins_and_losses_per_mod()
         overridden("b", &["a", "b"]),
     ]);
     assert_eq!(pairs.len(), 1);
-    assert_eq!(pairs[0].files, SAMPLE_FILE_COUNT);
+    assert_eq!(pairs.first().fixture("one orderable pair").files, SAMPLE_FILE_COUNT);
     let summary = summarize_conflicts(&[overridden("b", &["a", "b"])]);
-    assert_eq!(summary[0].mod_id, "a");
-    assert_eq!(summary[0].losses, 1);
-    assert_eq!(summary[1].mod_id, "b");
-    assert_eq!(summary[1].wins, 1);
+    let loser = summary.first().fixture("the overridden loser's summary");
+    assert_eq!(loser.mod_id, "a");
+    assert_eq!(loser.losses, 1);
+    let winner = summary.get(1).fixture("the override winner's summary");
+    assert_eq!(winner.mod_id, "b");
+    assert_eq!(winner.wins, 1);
 }
 
 #[test]
@@ -134,10 +140,12 @@ fn step_summary_reports_decided_and_suggested_counts()
     assert_eq!(summary.decided, 1);
     assert_eq!(summary.undecided, SAMPLE_UNDECIDED);
     assert_eq!(summary.suggested_providers.len(), SAMPLE_FILE_COUNT);
-    assert_eq!(summary.suggested_providers[0].mod_id, "b");
-    assert_eq!(summary.suggested_providers[0].targets, SAMPLE_FILE_COUNT);
-    assert_eq!(summary.suggested_providers[1].mod_id, "c");
-    assert_eq!(summary.suggested_providers[1].targets, 1);
+    let most = summary.suggested_providers.first().fixture("the most suggested provider");
+    assert_eq!(most.mod_id, "b");
+    assert_eq!(most.targets, SAMPLE_FILE_COUNT);
+    let next = summary.suggested_providers.get(1).fixture("the next suggested provider");
+    assert_eq!(next.mod_id, "c");
+    assert_eq!(next.targets, 1);
 }
 
 #[test]
@@ -172,7 +180,7 @@ fn preferring_a_pair_moves_the_loser_after_the_winner()
     let written: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&profile_path).fixture("read profile"))
             .fixture("parse profile");
-    let mods = written["mods"].as_array().fixture("mods");
+    let mods = written.get("mods").and_then(serde_json::Value::as_array).fixture("mods");
     let a_order = mods
         .iter()
         .find(|entry| entry["id"] == "a")
@@ -186,7 +194,10 @@ fn preferring_a_pair_moves_the_loser_after_the_winner()
         .as_i64()
         .fixture("b order");
     assert!(b_order > a_order, "b must load after a: {written}");
-    let rules = written["load_order_rules"].as_array().fixture("rules");
+    let rules = written
+        .get("load_order_rules")
+        .and_then(serde_json::Value::as_array)
+        .fixture("rules");
     assert!(
         rules
             .iter()
@@ -356,10 +367,11 @@ fn only_a_mod_that_wins_none_of_its_copyable_targets_is_shadowed()
     ];
     let shadowed = shadowed_mods(&entries, &BTreeMap::new(), None);
     assert_eq!(shadowed.len(), 1, "only `old` wins nothing: {shadowed:?}");
-    assert_eq!(shadowed[0].mod_id, "old");
-    assert_eq!(shadowed[0].provided, SAMPLE_FILE_COUNT, "documentation does not count");
-    assert_eq!(shadowed[0].winner, "new");
-    assert_eq!(shadowed[0].won_by_winner, SAMPLE_FILE_COUNT);
+    let old = shadowed.first().fixture("one shadowed mod");
+    assert_eq!(old.mod_id, "old");
+    assert_eq!(old.provided, SAMPLE_FILE_COUNT, "documentation does not count");
+    assert_eq!(old.winner, "new");
+    assert_eq!(old.won_by_winner, SAMPLE_FILE_COUNT);
 }
 
 #[test]

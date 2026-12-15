@@ -25,7 +25,7 @@ fn provider_selection_is_deterministic_when_two_mods_declare_it()
 
     let report = satisfy_declared_dependencies(&root, "test").fixture("satisfy");
     assert_eq!(report.enabled.len(), 1);
-    assert_eq!(report.enabled[0].provider, "alpha");
+    assert_eq!(report.enabled.first().fixture("one enabled provider").provider, "alpha");
     let profile = load_profile_for_edit(&root, "test").fixture("read profile");
     assert!(profile
         .mods

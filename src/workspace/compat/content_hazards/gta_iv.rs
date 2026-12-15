@@ -28,7 +28,7 @@ pub(crate) fn collect_gta_iv_warnings(
         let target = entry.target.to_ascii_lowercase();
         if target.starts_with("plugins/")
         {
-            plugin_files += 1;
+            plugin_files = plugin_files.saturating_add(1);
         }
         let providers = copying_providers(entry);
         if providers.is_empty()
