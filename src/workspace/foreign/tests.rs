@@ -25,14 +25,16 @@ ModName=Other
 "#;
     let mods = parse_installed_ini(text);
     assert_eq!(mods.len(), SAMPLE_TWO);
+    let first = mods.first().expect("the Style Switch section");
+    let second = mods.get(1).expect("the Other section");
     assert_eq!(
-        mods[0].name.as_deref(),
+        first.name.as_deref(),
         Some("Style Switch Text Effects - Short")
     );
-    assert_eq!(mods[0].install_type.as_deref(), Some("invalidate"));
-    assert_eq!(mods[0].files.len(), SAMPLE_TWO);
-    assert_eq!(mods[0].files[0], r"natives\a.efx.7");
-    assert!(mods[1].files.is_empty());
+    assert_eq!(first.install_type.as_deref(), Some("invalidate"));
+    assert_eq!(first.files.len(), SAMPLE_TWO);
+    assert_eq!(first.files.first().map(String::as_str), Some(r"natives\a.efx.7"));
+    assert!(second.files.is_empty());
 }
 
 #[test]
@@ -61,7 +63,7 @@ fn bom_prefixed_installed_ini_still_parses()
     fs::write(&path, "\u{feff}[Mod]\nModName=Mod\n").fixture("write fixture");
     let mods = read_installed_ini(&path).fixture("read ini");
     assert_eq!(mods.len(), 1);
-    assert_eq!(mods[0].name.as_deref(), Some("Mod"));
+    assert_eq!(mods.first().expect("one mod").name.as_deref(), Some("Mod"));
     fs::remove_dir_all(&directory).fixture("remove fixture");
 }
 

@@ -35,7 +35,7 @@ pub(crate) fn prune_state_backups(
             let _ = fs::remove_dir_all(&destination);
         }
         fs::rename(&source, &destination)?;
-        moved += 1;
+        moved = moved.saturating_add(1);
     }
     gc_objects(target)?;
     return Ok(moved);
@@ -72,7 +72,7 @@ pub(crate) fn prune_orphan_state_backups() -> Result<usize, AppError>
         let name = entry.file_name().to_string_lossy().to_string();
         let destination = trash.join(format!("{name}-{}", unix_now()));
         fs::rename(entry.path(), destination)?;
-        moved += 1;
+        moved = moved.saturating_add(1);
     }
     return Ok(moved);
 }

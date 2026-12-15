@@ -53,10 +53,13 @@ pub(super) fn resolved_location(path: &Path) -> PathBuf
     let components: Vec<Component<'_>> = absolute.components().collect();
     for existing in (1..=components.len()).rev()
     {
-        let Ok(mut resolved) = components[..existing].iter().collect::<PathBuf>().canonicalize() else {
+        let Some((present, missing)) = components.split_at_checked(existing) else {
             continue;
         };
-        for component in &components[existing..]
+        let Ok(mut resolved) = present.iter().collect::<PathBuf>().canonicalize() else {
+            continue;
+        };
+        for component in missing
         {
             match component
             {

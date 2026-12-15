@@ -151,11 +151,7 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
 /// the profile's managed name, then a subsection such as `.Priority`.
 fn managed_section(line: &str) -> Option<&str>
 {
-    if !(line.starts_with('[') && line.ends_with(']'))
-    {
-        return None;
-    }
-    let inner = &line[1..line.len() - 1];
+    let inner = line.strip_prefix('[')?.strip_suffix(']')?;
     let (root, rest) = inner.split_once('.')?;
     if !root.eq_ignore_ascii_case("Profiles")
         // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer

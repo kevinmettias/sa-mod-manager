@@ -169,7 +169,7 @@ fn compose_takes_the_file_the_winner_rule_deploys()
     .fixture("compose");
 
     assert_eq!(report.files.len(), 1);
-    assert_eq!(report.files[0].mod_id, "early");
+    assert_eq!(report.files.first().expect("one composed file").mod_id, "early");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -236,7 +236,7 @@ fn a_mod_the_run_skips_provides_no_config()
     .fixture("configs");
 
     assert_eq!(configs.len(), 1);
-    assert_eq!(configs[0].providers, vec!["early".to_string()]);
+    assert_eq!(configs.first().expect("one config").providers, vec!["early".to_string()]);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -266,10 +266,12 @@ fn a_plan_round_trips_through_its_document()
         round_tripped.push(plan_pick_to_compose(index, pick).fixture("valid pick"));
     }
     assert_eq!(round_tripped.len(), SAMPLE_COUNT);
-    assert_eq!(round_tripped[0].pattern, "models/txd/*.txd");
-    assert_eq!(round_tripped[0].from.as_deref(), Some("alpha"));
-    assert_eq!(round_tripped[0].skip, vec!["*_n.txd".to_string()]);
-    assert_eq!(round_tripped[1].family.as_deref(), Some("texture"));
+    let first = round_tripped.first().expect("the pattern pick");
+    let second = round_tripped.get(1).expect("the family pick");
+    assert_eq!(first.pattern, "models/txd/*.txd");
+    assert_eq!(first.from.as_deref(), Some("alpha"));
+    assert_eq!(first.skip, vec!["*_n.txd".to_string()]);
+    assert_eq!(second.family.as_deref(), Some("texture"));
 }
 
 #[test]

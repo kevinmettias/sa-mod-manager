@@ -137,7 +137,7 @@ fn verify_reports_a_corrupt_object()
     let manifest = read_manifest(&snapshot_directory_value)
     .fixture("read");
     let object = object_store(StateBackupTarget::Game(&root))
-        .object_path(&manifest.files[0].sha256);
+        .object_path(&manifest.files.first().expect("a backed-up file").sha256);
     fs::write(&object, b"damaged").fixture("damage object");
     let verify = verify_state_backup(StateBackupTarget::Game(&root), &backup.id)
         .fixture("verify");
@@ -188,7 +188,8 @@ fn a_snapshot_of_unchanged_state_repairs_the_snapshot_it_reuses()
     let first = create_state_backup(target, "test", "manual").fixture("create");
     let snapshot = snapshot_directory(target, &first.id);
     let manifest = read_manifest(&snapshot).fixture("read");
-    let object = object_store(target).object_path(&manifest.files[0].sha256);
+    let object = object_store(target)
+        .object_path(&manifest.files.first().expect("a backed-up file").sha256);
     fs::write(&object, b"damaged").fixture("damage object");
 
     let again = create_state_backup(target, "test", "manual").fixture("snapshot again");
@@ -291,9 +292,9 @@ fn a_state_backup_cannot_restore_a_file_outside_the_game_root()
 fn escaping_name(outside: &Path, parent_hops: &str) -> String
 {
     let text = outside.display().to_string();
-    return match text.find(':')
+    return match text.split_once(':')
     {
-        Some(colon) if cfg!(windows) => text[colon + 1..].to_string(),
+        Some((_, after_drive)) if cfg!(windows) => after_drive.to_string(),
         _ => format!("{parent_hops}{}", outside.file_name().fixture("file name").to_string_lossy()),
     };
 }

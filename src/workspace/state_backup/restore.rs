@@ -102,7 +102,7 @@ pub(super) fn apply_manifest(
     for file in manifest.files.iter().filter(|file| is_restorable(target, file))
     {
         apply_file(target, file)?;
-        restored += 1;
+        restored = restored.saturating_add(1);
     }
     return Ok(restored);
 }

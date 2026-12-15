@@ -122,7 +122,7 @@ mod tests
         let mut outcome = PreflightOutcome::default();
         record_declared_finding(&mut outcome, &requirement_entry(DECLARED_STATUS_VERSION_MISMATCH));
         assert_eq!(outcome.blockers.len(), 1);
-        let blocker = &outcome.blockers[0];
+        let blocker = outcome.blockers.first().expect("one blocker");
         assert!(blocker.contains(">=2.0"), "{blocker}");
         assert!(blocker.contains("1.0.0"), "{blocker}");
         assert!(blocker.contains("`library`"), "{blocker}");
@@ -138,9 +138,10 @@ mod tests
         record_declared_finding(&mut outcome, &idle);
         assert!(outcome.blockers.is_empty());
         assert_eq!(outcome.warnings.len(), 1);
-        assert!(outcome.warnings[0].contains("would not satisfy"));
+        let warning = outcome.warnings.first().expect("one warning");
+        assert!(warning.contains("would not satisfy"));
         assert!(
-            !outcome.warnings[0].contains("deps --satisfy"),
+            !warning.contains("deps --satisfy"),
             "the remedy is not a command that cannot help"
         );
     }

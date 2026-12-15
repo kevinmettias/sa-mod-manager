@@ -89,11 +89,11 @@ fn windows_split(line: &str) -> Vec<String>
     {
         // SAFETY: `list` holds `count` pointers to NUL-terminated UTF-16 strings until LocalFree below.
         let pointer = unsafe { *list.add(index) };
-        let mut length = 0;
+        let mut length: usize = 0;
         // SAFETY: each pointer is NUL-terminated, so reading up to the terminator stays inside it.
         while unsafe { *pointer.add(length) } != 0
         {
-            length += 1;
+            length = length.saturating_add(1);
         }
         // SAFETY: `pointer` is valid for `length` UTF-16 units, as counted above.
         let units = unsafe { std::slice::from_raw_parts(pointer, length) };
@@ -192,7 +192,7 @@ fn verifies_mounted_library_sources_and_reports_drift()
     fs::write(source.join("overlay.txt"), b"changed").fixture("change");
     let drift = verify_vfs_drift(&root, &plan, &[]);
     assert_eq!(drift.len(), 1);
-    assert!(drift[0].contains("changed during the session"));
+    assert!(drift.first().expect("one drift finding").contains("changed during the session"));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

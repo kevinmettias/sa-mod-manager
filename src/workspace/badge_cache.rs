@@ -155,7 +155,7 @@ mod tests
         };
         store_badge_cache(&root, "p", &cache).fixture("store");
         let loaded = load_badge_cache(&root, "p", &revision).fixture("load");
-        assert_eq!(loaded.overwrite["m"].wins, 1);
+        assert_eq!(loaded.overwrite.get("m").expect("an overwrite entry for m").wins, 1);
         assert!(load_badge_cache(&root, "p", "sha256:other").is_none());
 
         // Changing the profile invalidates the revision.

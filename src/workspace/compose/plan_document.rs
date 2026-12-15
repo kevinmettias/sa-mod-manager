@@ -81,7 +81,7 @@ pub(super) fn plan_pick_to_compose(index: usize, pick: ComposePlanPick) -> Resul
         }),
         _ => Err(AppError::Usage(format!(
             "compose plan pick {} must have exactly one of `take` or `family`",
-            index + 1
+            index.saturating_add(1)
         ))),
     };
 }

@@ -43,8 +43,8 @@ pub(crate) fn activate_profile_from_foreign(
         .collect();
     let mut matched = Vec::new();
     let mut unmatched = Vec::new();
-    let mut activated = 0;
-    let mut already_enabled = 0;
+    let mut activated: usize = 0;
+    let mut already_enabled: usize = 0;
     for foreign in &foreign_mods
     {
         let token = foreign
@@ -80,11 +80,11 @@ pub(crate) fn activate_profile_from_foreign(
             };
             if target.enabled
             {
-                already_enabled += 1;
+                already_enabled = already_enabled.saturating_add(1);
                 continue;
             }
             target.enabled = true;
-            activated += 1;
+            activated = activated.saturating_add(1);
         }
     }
     if apply && activated > 0

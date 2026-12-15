@@ -83,8 +83,9 @@ mod tests
         fs::write(root.join("model.dff"), b"\x00\x01").expect("write binary");
         let documents = readme_documents(&root);
         assert_eq!(documents.len(), 1);
-        assert_eq!(documents[0].0, "readme.txt");
-        assert_eq!(documents[0].1, "hello");
+        let (name, text) = documents.first().expect("one readme document");
+        assert_eq!(name, "readme.txt");
+        assert_eq!(text, "hello");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
