@@ -180,8 +180,9 @@ mod tests
         assert!(output.extension().and_then(OsStr::to_str) == Some("wrap"));
         let report = analyze_package(&output, &root).fixture("analyze exported wrap");
         assert_eq!(report.manifest_roots.len(), 1);
-        assert_eq!(report.manifest_roots[0].source, "files");
-        assert_eq!(report.manifest_roots[0].target, "CLEO");
+        let manifest_root = report.manifest_roots.first().fixture("one manifest root");
+        assert_eq!(manifest_root.source, "files");
+        assert_eq!(manifest_root.target, "CLEO");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 

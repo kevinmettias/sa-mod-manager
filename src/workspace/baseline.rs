@@ -205,7 +205,7 @@ pub(crate) fn diff_baseline(game_root: &Path) -> Result<Option<BaselineDiff>, Ap
         let hash = cached_content_hash(game_root, &live)?;
         if hash == file.sha256
         {
-            diff.unchanged += 1;
+            diff.unchanged = diff.unchanged.saturating_add(1);
         }
         else
         {

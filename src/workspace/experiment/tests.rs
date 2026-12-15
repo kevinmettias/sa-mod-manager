@@ -18,7 +18,7 @@ fn records_identity_provenance_and_a_stable_digest()
     assert_eq!(first.profile, "p");
     assert_eq!(first.mods.len(), 1);
     assert_eq!(
-        first.mods[0].source_tree_sha256.as_deref(),
+        first.mods.first().fixture("one recorded mod").source_tree_sha256.as_deref(),
         Some("sha256:probe")
     );
     assert_eq!(first.environment.mode, "native");
@@ -36,7 +36,7 @@ fn records_identity_provenance_and_a_stable_digest()
         "the specification digest covers inputs, not when it was written"
     );
     let mut specification_changed = specification.clone();
-    specification_changed.mods[0].source_tree_sha256 =
+    specification_changed.mods.first_mut().fixture("one specified mod").source_tree_sha256 =
         Some("sha256:different".to_string());
     assert_ne!(
         experiment_specification_digest(&specification_changed).fixture("spec digest"),
@@ -123,7 +123,7 @@ fn records_identity_provenance_and_a_stable_digest()
         "timestamps, paths and the manager version do not change identity"
     );
     let mut changed = first.clone();
-    changed.mods[0].source_tree_sha256 = Some("sha256:different".to_string());
+    changed.mods.first_mut().fixture("one recorded mod").source_tree_sha256 = Some("sha256:different".to_string());
     assert_ne!(
         experiment_digest(&changed).fixture("digest"),
         first.digest,
@@ -203,7 +203,9 @@ fn record_includes_external_artifacts_linked_to_the_active_revision()
         .fixture("create set");
     let revision = read_save_set_index(&root, "main")
         .fixture("index")
-        .revisions[0]
+        .revisions
+        .first()
+        .fixture("the created revision")
         .id
         .clone();
     let recording = root.join("input-recording.json");
@@ -231,8 +233,9 @@ fn record_includes_external_artifacts_linked_to_the_active_revision()
         .fixture("export");
     let set = export.record.save_set.fixture("save set");
     assert_eq!(set.linked_artifacts.len(), 1);
-    assert_eq!(set.linked_artifacts[0].provider, "input-lab");
-    assert!(set.linked_artifacts[0].sha256.starts_with("sha256:"));
+    let artifact = set.linked_artifacts.first().fixture("one linked artifact");
+    assert_eq!(artifact.provider, "input-lab");
+    assert!(artifact.sha256.starts_with("sha256:"));
     assert!(
         set.content_sha256
             .as_deref()

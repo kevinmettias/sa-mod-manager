@@ -40,8 +40,9 @@ pub(super) fn is_readme_title_shaped(line: &str) -> bool
         .chars()
         .filter(|character| character.is_alphanumeric())
         .count();
-    if alphanumeric + line.chars().filter(|character| character.is_whitespace()).count()
-        < (count * PROSE_LETTER_PERCENT) / PERCENT_DENOMINATOR
+    let whitespace = line.chars().filter(|character| character.is_whitespace()).count();
+    if alphanumeric.saturating_add(whitespace)
+        < count.saturating_mul(PROSE_LETTER_PERCENT) / PERCENT_DENOMINATOR
     {
         return false;
     }
@@ -158,7 +159,7 @@ pub(super) fn is_mojibake_shaped(line: &str) -> bool
         .chars()
         .filter(|character| matches!(*character as u32, LATIN1_EXTENDED_FIRST..=LATIN1_EXTENDED_LAST))
         .count();
-    return suspicious * SUSPICIOUS_CHAR_MULTIPLIER > count;
+    return suspicious.saturating_mul(SUSPICIOUS_CHAR_MULTIPLIER) > count;
 }
 
 /// Readmes are full of ASCII banners, separator rules, file lists and install
@@ -176,7 +177,7 @@ pub(super) fn is_prose_shaped(line: &str, minimum_chars: usize) -> bool
         .filter(|character| character.is_alphanumeric())
         .count();
     let whitespace = line.chars().filter(|character| character.is_whitespace()).count();
-    if alphanumeric + whitespace < (count * ALPHANUMERIC_PERCENT) / PERCENT_DENOMINATOR
+    if alphanumeric.saturating_add(whitespace) < count.saturating_mul(ALPHANUMERIC_PERCENT) / PERCENT_DENOMINATOR
     {
         return false;
     }

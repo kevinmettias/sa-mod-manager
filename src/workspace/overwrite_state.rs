@@ -49,14 +49,16 @@ pub(crate) fn collect_overwrite_states(
         }
         for provider in &conflict.providers
         {
-            *provided.entry(provider.clone()).or_insert(0) += 1;
+            let count = provided.entry(provider.clone()).or_insert(0);
+            *count = count.saturating_add(1);
         }
         let winner = conflict.winner.trim();
         if winner.is_empty()
         {
             for provider in &conflict.providers
             {
-                states.entry(provider.clone()).or_default().undecided += 1;
+                let state = states.entry(provider.clone()).or_default();
+                state.undecided = state.undecided.saturating_add(1);
             }
             continue;
         }
@@ -65,12 +67,12 @@ pub(crate) fn collect_overwrite_states(
             let state = states.entry(provider.clone()).or_default();
             if provider.as_str() == winner
             {
-                state.wins += 1;
+                state.wins = state.wins.saturating_add(1);
                 push_example(&mut state.win_examples, &conflict.target);
             }
             else
             {
-                state.losses += 1;
+                state.losses = state.losses.saturating_add(1);
                 push_example(&mut state.loss_examples, &conflict.target);
             }
         }

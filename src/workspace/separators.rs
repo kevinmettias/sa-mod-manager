@@ -139,7 +139,7 @@ pub(crate) fn shift_separators_after_removal(
                 .iter()
                 .filter(|slot| **slot < separator.position)
                 .count();
-            separator.position -= above;
+            separator.position = separator.position.saturating_sub(above);
             return separator;
         })
         .collect();
@@ -181,7 +181,7 @@ mod tests
         // Read back sorted by position.
         let names: Vec<&str> = read.iter().map(|sep| sep.name.as_str()).collect();
         assert_eq!(names, vec!["Graphics", "Vehicles"]);
-        assert_eq!(read[0].position, 0);
+        assert_eq!(read.first().map(|sep| sep.position), Some(0));
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
     }

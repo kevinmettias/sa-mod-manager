@@ -66,11 +66,11 @@ fn reports_membership_enabled_and_order_changes()
     );
     let report = collect_profile_diff(&root, "left", "right").fixture("diff");
     assert_eq!(report.only_left.len(), 1);
-    assert_eq!(report.only_left[0].id, "left-only");
+    assert_eq!(report.only_left.first().map(|entry| entry.id.as_str()), Some("left-only"));
     assert_eq!(report.only_right.len(), 1);
-    assert_eq!(report.only_right[0].id, "right-only");
+    assert_eq!(report.only_right.first().map(|entry| entry.id.as_str()), Some("right-only"));
     assert_eq!(report.enabled_changes.len(), 1);
-    assert_eq!(report.enabled_changes[0].id, "toggle");
+    assert_eq!(report.enabled_changes.first().map(|change| change.id.as_str()), Some("toggle"));
     let shared = report
         .load_order_changes
         .iter()
@@ -81,8 +81,9 @@ fn reports_membership_enabled_and_order_changes()
     // literal: allow: the fixture value is the specimen under judgment
     assert_eq!(shared.right, 15);
     assert_eq!(report.relative_order_changes.len(), 1);
-    assert_eq!(report.relative_order_changes[0].first, "first");
-    assert_eq!(report.relative_order_changes[0].second, "second");
+    let relative = report.relative_order_changes.first().fixture("one relative order change");
+    assert_eq!(relative.first, "first");
+    assert_eq!(relative.second, "second");
     assert!(report.has_differences());
     let text = render_profile_diff(&report);
     assert!(text.contains("only in left (1)"), "{text}");

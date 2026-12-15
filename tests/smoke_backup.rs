@@ -57,8 +57,12 @@ fn backups_restore_control_state_and_move_new_files_aside()
     );
     let created: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse create");
-    let id = created["id"].as_str().expect("snapshot id").to_string();
-    assert!(!created["in_progress"].as_bool().expect("progress"));
+    let id = created
+        .get("id")
+        .and_then(serde_json::Value::as_str)
+        .expect("snapshot id")
+        .to_string();
+    assert!(!created.get("in_progress").and_then(serde_json::Value::as_bool).expect("progress"));
 
     fs::write(&profile, "changed").expect("mutate profile");
     fs::write(state.join("profiles").join("new.json"), "new").expect("add profile");
@@ -77,7 +81,7 @@ fn backups_restore_control_state_and_move_new_files_aside()
     );
     let restored: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse restore");
-    assert!(restored["restored"].as_u64().expect("restored") >= 1);
+    assert!(restored.get("restored").and_then(serde_json::Value::as_u64).expect("restored") >= 1);
     assert_eq!(
         fs::read_to_string(&profile).expect("read profile"),
         "{\"version\":1,\"name\":\"p\",\"game_root\":\"G\",\"mods\":[]}\n"
@@ -97,7 +101,7 @@ fn backups_restore_control_state_and_move_new_files_aside()
     );
     let verified: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse verify");
-    assert!(verified["ok"].as_bool().expect("verified"));
+    assert!(verified.get("ok").and_then(serde_json::Value::as_bool).expect("verified"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
@@ -121,7 +125,7 @@ fn restore_refuses_an_incomplete_snapshot()
     );
     let created: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse create");
-    let id = created["id"].as_str().expect("snapshot id");
+    let id = created.get("id").and_then(serde_json::Value::as_str).expect("snapshot id");
     let games = fs::read_dir(backup_root.join("games")).expect("games dir");
     let manifest = games
         .flatten()
@@ -131,7 +135,10 @@ fn restore_refuses_an_incomplete_snapshot()
     let mut value: serde_json::Value =
         serde_json::from_slice(&fs::read(&manifest).expect("read manifest"))
             .expect("parse manifest");
-    value["in_progress"] = serde_json::json!(true);
+    value
+        .as_object_mut()
+        .expect("the snapshot manifest is a JSON object")
+        .insert("in_progress".to_string(), serde_json::json!(true));
     fs::write(
         &manifest,
         serde_json::to_string_pretty(&value).expect("serialize manifest"),

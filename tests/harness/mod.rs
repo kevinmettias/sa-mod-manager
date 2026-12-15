@@ -203,7 +203,10 @@ pub fn write_profile_with_skip(
     });
     if !skip_files.is_empty()
     {
-        document["skip_files"] = serde_json::json!(skip_files);
+        document
+            .as_object_mut()
+            .expect("the profile document is a JSON object")
+            .insert("skip_files".to_string(), serde_json::json!(skip_files));
     }
     fs::write(
         profiles.join(format!("{name}.json")),

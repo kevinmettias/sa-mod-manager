@@ -97,7 +97,7 @@ pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkRepo
     while taken(&id)
     {
         id = format!("{base}_{suffix}");
-        suffix += 1;
+        suffix = suffix.saturating_add(1);
     }
     let files = collect_files_recursive(source_path)?
         .iter()

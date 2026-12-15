@@ -41,7 +41,7 @@ pub(super) fn rank_map(
     return ordered
         .into_iter()
         .enumerate()
-        .map(|(index, id)| (id.to_string(), index + 1))
+        .map(|(index, id)| (id.to_string(), index.saturating_add(1)))
         .collect();
 }
 
@@ -52,12 +52,10 @@ pub(super) fn relative_order_changes(
 ) -> Vec<RelativeOrderChange>
 {
     let mut changes = Vec::new();
-    for first_index in 0..ids.len()
+    for (first_index, first) in ids.iter().enumerate()
     {
-        for second_index in (first_index + 1)..ids.len()
+        for second in ids.iter().skip(first_index.saturating_add(1))
         {
-            let first = &ids[first_index];
-            let second = &ids[second_index];
             let left_first = left.get(first.as_str()).expect("the id came from the left map");
             let left_second = left.get(second.as_str()).expect("the id came from the left map");
             let right_first = right.get(first.as_str()).expect("the id came from the right map");

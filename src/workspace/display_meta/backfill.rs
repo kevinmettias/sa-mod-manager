@@ -44,7 +44,7 @@ pub(crate) fn backfill_display_metadata(
         live_ids.insert(config.id.clone());
         let record = local_record(&state_root, &config, records.get(&config.id));
         records.insert(config.id.clone(), record);
-        report.updated += 1;
+        report.updated = report.updated.saturating_add(1);
     }
     let stale: Vec<String> = records
         .keys()
@@ -54,7 +54,7 @@ pub(crate) fn backfill_display_metadata(
     for id in stale
     {
         records.remove(&id);
-        report.skipped += 1;
+        report.skipped = report.skipped.saturating_add(1);
     }
     write_display_meta(&state_root, &records)?;
     return Ok(report);

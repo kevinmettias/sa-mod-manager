@@ -18,10 +18,9 @@ pub(super) fn folder_file_totals(path: &Path) -> FolderFileTotals
     let mut bytes = 0u64;
     for file in files.iter().filter(|file| file.is_file())
     {
-        count += 1;
-        bytes += fs::metadata(file)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        count = count.saturating_add(1);
+        let size = fs::metadata(file).map_or(0, |metadata| metadata.len());
+        bytes = bytes.saturating_add(size);
     }
     return FolderFileTotals { files: count, bytes };
 }

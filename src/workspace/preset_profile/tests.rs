@@ -104,7 +104,7 @@ fn claimed_fixture(name: &str) -> std::path::PathBuf
     ));
     let state = state_directory(&root);
     let mut entries = Vec::new();
-    for (index, id) in ["early", "late"].into_iter().enumerate()
+    for (position, id) in (1i32..).zip(["early", "late"])
     {
         let source = state.join("library").join(id).join("source");
         fs::create_dir_all(source.join("payload")).fixture("create fixture");
@@ -128,7 +128,7 @@ fn claimed_fixture(name: &str) -> std::path::PathBuf
         entries.push(serde_json::json!({
             "id": id,
             "enabled": true,
-            "load_order": BASE_LOAD_ORDER * (index as i32 + 1),
+            "load_order": BASE_LOAD_ORDER.saturating_mul(position),
             "config": config.display().to_string()
         }));
     }
