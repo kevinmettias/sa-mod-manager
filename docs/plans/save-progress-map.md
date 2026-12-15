@@ -1,6 +1,9 @@
 # Save layouts, raw view, completion and world maps
 
-Status: designed 2026-12-14 (owner direction, MM-D23 to MM-D26); not started.
+Status: designed 2026-12-14 (owner direction, MM-D23 to MM-D26). M5 to M13
+were committed on 2026-12-14. The audit of 2026-12-15 (below) found that their
+tests pass but the features fail on the owner's real saves and install; M14 to
+M18 correct that, and they come before any new game or feature.
 
 Authority:
 
@@ -8,9 +11,11 @@ Authority:
   owns the contract families these features add (MM-D23 to MM-D26). If this
   page and §5c disagree, §5c wins and this page is corrected.
 - [`xvpe-migration-plan.md`](xvpe-migration-plan.md) owns phase and gate order;
-  its M5 to M13 are the steps below.
+  its M5 to M18 are the steps below.
 - [`../formats/saints-row-2-save.md`](../formats/saints-row-2-save.md) holds the
-  Saints Row 2 save facts and their evidence.
+  Saints Row 2 save facts and their evidence;
+  [`../formats/saints-row-2-packfiles.md`](../formats/saints-row-2-packfiles.md)
+  holds the archive, texture and CD-file facts the codecs read.
 
 ## What the owner asked for (2026-12-14)
 
@@ -45,11 +50,13 @@ shape the XVPE split will move unchanged (MM-D18):
 
 `tests/architecture.rs` enforces the two boundary rules (M5).
 
-Packages are loaded at run time from, in order of precedence,
-`%APPDATA%\sa-mod-manager\packages\<id>\` (installed, overrides) and
-`<executable folder>\packages\<id>\` (bundled). A package's `contract` is
-checked as MM-D20 says: older loads, newer is refused as `Skew`, an unknown key
-under the host's own version is refused.
+Packages are loaded at run time from, in order of precedence, the folders the
+`package_roots` config key lists (configured; a local build points it at the
+repository's `packages/`), `%APPDATA%\sa-mod-manager\packages\<id>\`
+(installed) and `<executable folder>\packages\<id>\` (bundled; the release zip
+ships the repository's `packages/` there). M17 adds the configured root and the
+shipping. A package's `contract` is checked as MM-D20 says: older loads, newer
+is refused as `Skew`, an unknown key under the host's own version is refused.
 
 ### `package.toml` (interim envelope; S6 replaces the envelope, S5 the payload)
 
@@ -58,7 +65,7 @@ id = "saints-row-2"
 version = "0.1.0"
 contract = "1.0-draft"
 adapter = "saints-row-2"          # the existing GameAdapterId string
-capabilities = ["save-layout"]    # later "progress", "world-map"
+capabilities = ["save-layout", "progress", "world-map"]   # exactly the capability files present (M17)
 depends = []                      # engine/developer packages by version range (MM-D18)
 ```
 
@@ -116,6 +123,21 @@ description = "Persistent world object bits (one per persistent chunk object)."
 source = "SR2-Decomp 13"
 ```
 
+Two additions, both from the 2026-12-15 audit:
+
+- **`add` on an anchor-relative location** (M15). A block whose size varies
+  places later fields after variable data, as GTA SA's script block does after
+  its global variables:
+  `at = { anchor = "block", index = 1, plus = 0x90a, add = [ { field = "script.globals_bytes", mul = 1 } ] }`.
+  Each term adds `mul` (default 1) times the value of an integer field resolved
+  before it. A term naming a field that is unknown, not an integer, not yet
+  resolved, or that depends back on this location is refused when the layout
+  loads.
+- **`route` on a format** (M16). `route = true` sends the `saves inspect`,
+  `get` and `patch` commands for that format through the interpreter. Without it
+  (the default) only `saves layout`, `saves raw`, progress and the map read the
+  layout, and the game's built-in reader keeps the saves commands (MM-D12).
+
 The interpreter produces an **annotated layout**: every field with its path,
 byte range, type, raw bytes, decoded value, unit, category, description,
 confidence and source; every region; the checksum's covered range, stored
@@ -151,7 +173,7 @@ equally; and the game's own percentage.
 
 ```toml
 [image]
-source = { codec = "gta-sa.radar-tiles", grid = [12, 12] }   # or { owner_file = true }
+source = { codec = "gta-sa.radar-tiles", grid = [12, 12] }   # or { codec = "…", name = "<texture>" } or { owner_file = true }
 [transform]
 world_min = [-3000.0, -3000.0]
 world_max = [3000.0, 3000.0]
@@ -161,6 +183,11 @@ calibration = []                 # optional { world = [x, y], pixel = [u, v] } p
 category = "tags"                # a progress category; markers carry its items' positions
 position = { codec = "gta-sa.tag-positions" }
 ```
+
+A transform needs either sourced `world_min`/`world_max` (with the source in a
+comment) or two or more `calibration` pairs. Without either, the map is
+**uncalibrated**: it shows the image and lists every marker with its state, but
+draws none and says why. Placeholder bounds are not allowed (M14, OD6).
 
 The host renders a tile pyramid cached under
 `<game>\.sa-mod-manager\cache\map\<source identity>\`, never shipped or
@@ -206,6 +233,52 @@ value (in its stored form, e.g. cents), field path or byte pattern.
   user's own game files and never committed. Research (M13) first.
 - **OD5, editing completion %.** `+0x78` in a Saints Row 2 save stays read-only
   until the owner confirms in game, on a copy, what loading restores.
+- **OD6, the Saints Row 2 map transform.** The world-to-pause-map transform is
+  in engine code (packfiles page, open question 1). Until it is found in
+  SR2-Decomp and cited, or the owner supplies two or more calibration pairs
+  (landmarks read in game), the Saints Row 2 map is uncalibrated. Never fit the
+  bounds to the extent of the CD positions.
+- **OD7, routing GTA SA saves through the interpreter.** GTA SA's `.b` saves
+  keep the Rust reader for the saves commands until M15's real-save parity
+  passes and the owner agrees to switch (setting `route = true`).
+
+## Audit 2026-12-15 (Fable)
+
+All tests passed (1,507 library tests plus every integration suite), and the
+boundary rules held: no game names in `src/capabilities/`, no global lookups,
+synthetic fixtures only, the GTA SA Rust reader unchanged. Saints Row 2 save
+reading is right on real saves (tonight's save: 46%, $61,791, CRC ok; the
+M8 real-save check passes), and the raw HTML is self-contained. Measured on the
+owner's real data, these failed:
+
+1. **M12's codecs read invented formats.** The archive reader expects a `VPPC`
+   magic and a `packfiles\pc` folder. Real archives start `CE 0A 89 51`
+   (version 4) and sit in the game folder. The texture reader expects `PEGC`;
+   real textures are `GEKV` version 10, split into `.peg_pc` and `.g_peg_pc`.
+   The CD reader takes the name token after `$Navpoint` as `:`, and fails on
+   `$Pos: <x y z>`, so it finds no CDs even in a loose file. `progress` and
+   `map` fail for Saints Row 2 with a misleading "unknown item codec" error.
+   M12's predicate ("on synthetic archives") allowed this: the fixtures were
+   written in the same invented formats. Inventing a format should have stopped
+   the step.
+2. **M7's parity fails on real saves.** The GTA SA layout anchors the script
+   block's later fields at fixed offsets, but they follow the variable-size
+   global variables. On the owner's `GTASAsf1.b` it reads a thread count of
+   1,508,917,726. M7 required an opt-in real-save run; it fails, so it was not
+   run.
+3. **M8 routed GTA SA saves through the interpreter.** M8 asked for `.bbsave`
+   only, and MM-D12 keeps the GTA SA reader. With the packages loaded,
+   `saves inspect` and `saves get` fail on the owner's real GTA SA save.
+4. **Nothing ships the packages.** No root holds them on the owner's machine,
+   so `packages` prints nothing; the release zip leaves them out. With no
+   package, a `.bbsave` falls through to the GTA SA reader and prints
+   "checksum: mismatch" and zeroed values. (A plan gap: no step covered it.)
+5. Minor: both `package.toml` files declare only `save-layout` although both
+   ship progress and map data; the Saints Row 2 map uses placeholder ±1 bounds;
+   a `scale = 0.01` value prints as `61791.0`.
+
+No step authorizes packages for GTA IV, GTA V or any other game yet; such a
+package needs a step on this page first.
 
 ## Steps
 
@@ -215,6 +288,24 @@ finding from the Rust gate checks (`gates/rust.json`) in the changed files.
 Never run `cargo fmt`. MM-D12 holds throughout: existing commands and the
 existing GTA SA save reader keep their behaviour; new behaviour is new commands
 and new panels.
+
+**Done means it works on the owner's real data** (added after the 2026-12-15
+audit):
+
+- Every step that reads saves or game files has an opt-in real-data check: an
+  environment variable naming a folder of save copies or an install. Before the
+  commit, run it on the owner's machine, read-only. Copy saves to
+  `F:\build\<step>-real-data\` first (never read the live save folder for a
+  test, never copy into the repository), and delete the copies afterwards.
+- The commit message names each real-data check, how many files it covered
+  and its result. A skipped or failing check means the step is not done:
+  stop and report.
+- Synthetic test files use the real format's framing (magic, version, header
+  and section layout) with made-up content, built by a test helper from
+  literals. A second, invented format kept for tests is forbidden.
+- A format detail no page under `docs/formats/` documents is a stop, not a
+  guess. Measure it read-only, add it to the format page with its confidence
+  and evidence, then use it.
 
 ### M5 - package loading and the boundary guard
 
@@ -279,6 +370,7 @@ and new panels.
 - *Forbidden:* changing or removing the Rust reader (it is the oracle); copying
   real saves into the repository.
 - *Predicate:* `cargo test sa_layout_parity`.
+- *Reopened 2026-12-15:* the real-save run fails; M15 completes this step.
 
 ### M8 - Saints Row 2 save layout, view and safe edits
 
@@ -299,6 +391,8 @@ and new panels.
 - *Forbidden:* editing an `inferred` field; committing a real save.
 - *Predicate:* `cargo test sr2_save_layout`; `cargo test --test smoke_saves`
   if a smoke test is added.
+- *Reopened 2026-12-15:* GTA SA saves were routed too, against MM-D12; M16
+  corrects the routing.
 
 ### M9 - the raw view
 
@@ -350,6 +444,7 @@ and new panels.
   bounds, or calibration.
 - *Forbidden:* guessing a field the format page does not document; it waits.
 - *Predicate:* `cargo test sr2_codecs` on synthetic archives.
+- *Reopened 2026-12-15:* the codecs read invented formats; M14 replaces them.
 
 ### M13 - GTA IV and GTA V research (documents only)
 
@@ -359,6 +454,151 @@ and new panels.
   map image and world bounds; every fact with its source and confidence.
 - *Forbidden:* code; committing keys or saves (OD4).
 - *Predicate:* the documents exist and cite a source for every fact.
+
+M14 to M18 correct the 2026-12-15 audit's findings. Uncommitted work in the
+canonical checkout on 2026-12-15 (an `add` location term, a GTA SA layout using
+it, Saints Row 2 codec rewrites) is the start of M14 and M15; it is done when it
+meets these steps, including the real-data rule.
+
+### M14 - Saints Row 2 codecs on the real formats (replaces M12's codecs)
+
+- *Territory:* `src/adapter_codecs/saints_row_2/`; `src/adapter_codecs.rs`
+  (passing the effective root and image name only);
+  `packages/saints-row-2/progress.toml` and `world-map.toml`;
+  `src/cli/progress.rs`, `src/cli/map.rs`,
+  `src/ui/san_andreas_mod_ui/completion_panel.rs` and `map_panel.rs` (choice
+  of game root only); `src/capabilities/world_map/` (the image source's
+  `name` key and the uncalibrated state only);
+  `docs/formats/saints-row-2-packfiles.md` (corrections with evidence only).
+- *Required:*
+  - Read `.vpp_pc` version 4 exactly as the packfiles page documents. Refuse
+    anything else with an error that names the file and the reason: a wrong
+    magic or version, or a compressed entry (`0x16C` not `0xFFFFFFFF`, or an
+    entry whose compressed size is set).
+  - Archives are found in the game folder. Effective-file precedence: loose
+    under `Mods\`, then `patch.vpp_pc`, then the base archives, as the page
+    records.
+  - The game root the codecs read is the active profile's environment root
+    (`environment_root`, `src/workspace/cow/deployment_paths.rs`) when that
+    environment exists, otherwise the install. `--install` selects the
+    install. The CLI and both panels choose the root the same way.
+  - CTS: `$Navpoint:` with a quoted name; `$Pos: <x y z>`; the map plane is
+    x/z.
+  - Texture: the image is named in `world-map.toml`
+    (`source = { codec = "saints-row-2.peg-pc", name = "ui_map_world_city" }`),
+    read from the `GEKV` version 10 header in `<name>.peg_pc` and the pixel
+    data in `<name>.g_peg_pc`, and DXT1 (format `400`) decoded. Any other
+    pixel format is refused with an error until the page documents it.
+  - A codec failure reports its cause (file not found in loose files or
+    archives, not a version 4 packfile, unsupported pixel format). "Unknown
+    codec" is reported only for a codec id the set does not register.
+  - Remove the placeholder `world_min`/`world_max`; the Saints Row 2 map is
+    uncalibrated until OD6 is decided.
+- *Real-data check:* `SA_MOD_MANAGER_REAL_SR2_ROOTS` lists game roots. For
+  each, print the effective source of `cds_sr2_city.cts`, the CD count, and
+  the decoded map size; assert 50 CDs and a 2048 × 2048 image. On the owner's
+  machine the expected sources are:
+  - the Steam folder: `common.vpp_pc`;
+  - the `full` environment: the loose `Mods\cds_sr2_city.cts`, sha256 starting
+    `fd321f9e`.
+- *Forbidden:* the `VPPC` and `PEGC` layouts anywhere, product or test code;
+  finding the map texture by searching names for "map"; bounds fitted to
+  marker positions; committing any extracted file, texture or image (OD3).
+- *Predicate:* `cargo test sr2_codecs`, and the real-data check.
+
+### M15 - GTA SA's layout at parity on real saves (completes M7)
+
+- *Territory:* `packages/gta-sa/save-layout.toml`;
+  `src/capabilities/save_layout/` (the `add` location term only);
+  `src/workspace/sa_save/layout_parity.rs`.
+- *Required:*
+  - The `add` term exactly as the save-layout section specifies, with its
+    refusals tested.
+  - Every script-block location after the global variables adds the globals
+    size; any other variable-size block found by the real-save run gets the
+    same treatment.
+  - On a mismatch the parity test names the save, the address, and both
+    values; it does not panic on an `expect`.
+- *Real-data check:* `SA_MOD_MANAGER_REAL_SA_SAVES` names a folder holding
+  copies of the owner's `GTASAsf1.b` and `GTASAsf2.b`; every address the Rust
+  reader resolves matches in offset, kind and value.
+- *Forbidden:* changing the Rust reader (the oracle); skipping addresses or
+  loosening value equality to pass.
+- *Predicate:* `cargo test sa_layout_parity`, and the real-data check.
+
+### M16 - saves routing by format (corrects M8)
+
+- *Territory:* `src/cli/saves.rs`, `src/cli/saves/` (routing, inspect, fields,
+  value display); `src/capabilities/save_layout/` (the `route` key only);
+  `packages/saints-row-2/save-layout.toml` (`route = true`).
+- *Required:*
+  - The saves commands (`inspect`, `get`, `patch`) go through the
+    interpreter only for a format with `route = true`. GTA SA's `.b` keeps the
+    Rust reader for every saves command, with or without packages loaded
+    (MM-D12, OD7).
+  - A `.bbsave` with no loaded package that matches it is refused with an
+    error naming the package id and the roots searched. It never falls through
+    to the GTA SA reader.
+  - A value with `scale = 0.01` prints with two decimals (`61791.00`).
+- *Real-data check:* with packages loaded, `saves inspect` on copies of the
+  owner's GTA SA saves prints the same name, money and mission count as with no
+  packages; with no packages, a `.bbsave` gets the refusal; with packages, the
+  owner's `.bbsave` copies print a verified CRC.
+- *Forbidden:* choosing a reader from the file name or size outside the
+  package `match` rules; setting `route = true` for GTA SA (OD7).
+- *Predicate:* `cargo test sr2_save_layout`, `cargo test --test smoke_saves`,
+  and the real-data check.
+
+### M17 - shipping and finding the packages
+
+- *Territory:* `.github/workflows/ci.yml` (the release zip);
+  `src/capabilities/package_store.rs`; `src/cli/packages.rs`; `src/settings/`
+  (the `package_roots` key); `packages/*/package.toml`; `README.md` (one
+  paragraph on package roots).
+- *Required:*
+  - The release zip holds `packages\<id>\` beside `sa-mod-manager.exe`, without
+    the `fixtures\` folders.
+  - A `package_roots` config key (a list of folders) is searched before the
+    installed and bundled roots, so a local build can point at the
+    repository's `packages/` and a package edit needs no rebuild. `packages`
+    shows each package's source (configured, installed, bundled) and any
+    package it shadows.
+  - With nothing loaded, `packages` prints the roots it searched and how to
+    add one, instead of empty output.
+  - A `package.toml`'s `capabilities` must name exactly the capability files
+    present. A file without its capability, or a capability without its file,
+    is refused like an unknown key (MM-D20). Both packages declare
+    `save-layout`, `progress` and `world-map`.
+- *Real-data check:* with a scratch config (`--config`, so the owner's config
+  is unchanged) whose `package_roots` names the repository's `packages/`,
+  `packages` lists `gta-sa` and `saints-row-2` with three capabilities each.
+  Running the release step's `Compress-Archive` into `F:\build\` gives a zip
+  holding `packages\gta-sa\package.toml` and no `fixtures\`.
+- *Forbidden:* embedding package data in the binary (`include_str!`,
+  `include_bytes!`, `build.rs`), which would make a game update need a host
+  rebuild; copying packages anywhere at run time.
+- *Predicate:* `cargo test package_store`, `cargo test --test architecture`,
+  and the real-data check.
+
+### M18 - end-to-end acceptance on the owner's data
+
+- *Territory:* `tests/real_data.rs` (new, opt-in), plus any fix the run exposes
+  that lies inside M14 to M17's territory. Anything else is a stop.
+- *Required:* with the M14 to M17 environment variables set and a scratch
+  config pointing `package_roots` at the repository's `packages/`, run the
+  built binary on copies of the owner's saves and check:
+  - Saints Row 2: `saves layout` verifies every CRC. `progress` reports 50 CDs,
+    each `unknown` because their save state is unmapped (format page, open
+    question 2), and a game percentage equal to the save's `+0x78` value.
+    `map --json` lists 50 CD markers and says uncalibrated.
+  - GTA SA: `progress` evaluates every category in `progress.toml` with
+    totals from the package. `map --json` places markers with done or missing
+    state from the save.
+  - The Completion and Map panels show the same numbers as the CLI for the
+    same save; check them with a screenshot of each panel.
+- *Forbidden:* committing a save, a screenshot or a game-derived image.
+- *Predicate:* `cargo test --test real_data`, run with the variables set and
+  with them unset (it then reports each check as skipped).
 
 Launch and deployment move into the adapter packages through the existing M3
 and M4 (GTA SA adapter package; engine and developer packages), unchanged by

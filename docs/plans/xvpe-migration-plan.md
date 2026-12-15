@@ -11,9 +11,10 @@ Where the authority lies:
   MM-D14 to MM-D17, MM-D19 to MM-D22 and MM-D23 to MM-D26, and corrections C1
   to C4. It is `f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`.
 - MM-D12, MM-D13 and MM-D18 are this file's.
-- Steps M5 to M13 (save layouts, raw view, completion, world maps) are
-  specified in full in `docs/plans/save-progress-map.md`; the Saints Row 2 save
-  facts are in `docs/formats/saints-row-2-save.md`.
+- Steps M5 to M18 (save layouts, raw view, completion, world maps) are
+  specified in full in `docs/plans/save-progress-map.md`; the Saints Row 2
+  facts are in `docs/formats/saints-row-2-save.md` and
+  `docs/formats/saints-row-2-packfiles.md`.
 - The decision record is `docs/plans/xvpe-migration.md`; the module
   classification is `docs/plans/xvpe-boundary-inventory.md`; the progress
   record is `docs/plans/xvpe-parallel-bootstrap.md`.
@@ -168,8 +169,8 @@ links XVPE crates during Phases 1 and 2. Adapter packages need no XVPE edge
 - **M4 - engine and developer packages** (for example RAGE for GTA IV and V),
   created when a second adapter would otherwise duplicate data (MM-D7). With M3
   they follow MM-D18, and M4 adds its dependency guard.
-- **M5 to M13 - save layouts, raw view, completion and world maps**
-  (MM-D23 to MM-D26). Ready now; they need no XVPE edge and do not wait on S5:
+- **M5 to M18 - save layouts, raw view, completion and world maps**
+  (MM-D23 to MM-D26). They need no XVPE edge and do not wait on S5:
   they write `packages/<game>/` in the MM-D18 shape with a `contract =
   "1.0-draft"` envelope that S5 and S6 later replace, and keep the generic
   engines in `src/capabilities/` for Phase 2 to move. Full territory,
@@ -183,7 +184,13 @@ links XVPE crates during Phases 1 and 2. Adapter packages need no XVPE edge
   - M10 the progress engine and GTA SA's checklist;
   - M11 the world map and save sync;
   - M12 Saints Row 2's codecs, checklist and map;
-  - M13 GTA IV and GTA V save research (documents only).
+  - M13 GTA IV and GTA V save research (documents only);
+  - M14 to M18, from the 2026-12-15 audit (M5 to M13 committed, green on
+    synthetic data, failing on the owner's real data): Saints Row 2's codecs
+    on the real formats, GTA SA's layout at parity on real saves, saves routing
+    by format, shipping and finding the packages, and end-to-end acceptance on
+    the owner's data. They come before any new game or feature, and a step is
+    done only when its real-data check passes.
 
   Launch and deployment reach the packages through M3 and M4; the owner
   confirmed on 2026-12-14 that everything game-specific, launch and deployment
