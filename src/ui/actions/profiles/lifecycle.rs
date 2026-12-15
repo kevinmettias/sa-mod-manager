@@ -216,7 +216,7 @@ impl SanAndreasModUi
             .any(|existing| existing == &name)
         {
             name = format!("{base}-{suffix}");
-            suffix += 1;
+            suffix = suffix.saturating_add(1);
         }
         let game_root = self.game_root();
         let result = create_profile(&game_root, &name).and_then(|()| {

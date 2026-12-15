@@ -11,7 +11,11 @@ impl SanAndreasModUi
     /// Show a newly detected (unconfirmed) update source.
     pub(in crate::ui::actions) fn show_detected_update_source(&mut self, mod_id: &str, report: &UpdateDetectReport)
     {
-        let candidate = &report.candidates[0];
+        // The caller reports a scan that found no candidate itself.
+        let Some(candidate) = report.candidates.first() else
+        {
+            return;
+        };
         self.status = format!(
             "detected {} source for {mod_id} from {} (unconfirmed); confirm it before checking",
             candidate.source.kind, candidate.evidence

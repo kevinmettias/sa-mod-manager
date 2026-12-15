@@ -13,12 +13,12 @@ impl SanAndreasModUi
     /// launch + cleanup), any other index launches that external tool directly.
     pub(in crate::ui) fn run_selected_target(&mut self, ctx: &egui::Context)
     {
-        if self.selected_run_target == 0
+        let Some(tool_index) = self.selected_run_target.checked_sub(1) else
         {
             self.launch_selected_profile(ctx);
             return;
-        }
-        let Some(tool) = self.executables.get(self.selected_run_target - 1).cloned() else {
+        };
+        let Some(tool) = self.executables.get(tool_index).cloned() else {
             self.selected_run_target = 0;
             return;
         };

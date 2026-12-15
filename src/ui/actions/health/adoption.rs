@@ -13,7 +13,7 @@ impl SanAndreasModUi
         self.inputs.profiles.adopt = result.profile.clone();
         self.status = format!(
             "adopted {} folder(s) into profile {} ({} local package(s), {} already present)",
-            result.matched + result.local,
+            result.matched.saturating_add(result.local),
             result.profile,
             result.local,
             result.skipped_existing

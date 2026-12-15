@@ -70,7 +70,7 @@ impl SanAndreasModUi
             return;
         }
 
-        let mut cleaned = 0;
+        let mut cleaned: usize = 0;
         let mut first_error = None;
         for record in stale_runs
         {
@@ -79,7 +79,7 @@ impl SanAndreasModUi
             let result = self.cleanup_journal(&record.journal);
             match result
             {
-                Ok(()) => cleaned += 1,
+                Ok(()) => cleaned = cleaned.saturating_add(1),
                 Err(err) => {
                     first_error = Some(err);
                     break;
@@ -349,13 +349,13 @@ impl SanAndreasModUi
             return;
         }
 
-        let mut cleaned = 0;
+        let mut cleaned: usize = 0;
         let mut first_error = None;
         for record in stale_runs
         {
             match self.cleanup_journal(&record.journal)
             {
-                Ok(()) => cleaned += 1,
+                Ok(()) => cleaned = cleaned.saturating_add(1),
                 Err(err) => {
                     first_error = Some(err);
                     break;

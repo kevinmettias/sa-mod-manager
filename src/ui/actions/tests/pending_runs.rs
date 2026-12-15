@@ -42,8 +42,9 @@ fn pending_run_records_survive_reload_and_can_be_forgotten()
     let records = load_pending_run_records(&game_root).fixture("the test fixture is created before this assertion reads it");
 
     assert_eq!(records.len(), 1);
-    assert_eq!(records[0].journal, journal);
-    assert_eq!(records[0].pid, Some(TEST_PID));
+    let record = records.first().fixture("the remembered run");
+    assert_eq!(record.journal, journal);
+    assert_eq!(record.pid, Some(TEST_PID));
 
     forget_pending_run(&game_root, &journal).fixture("the test fixture is created before this assertion reads it");
     assert!(load_pending_run_records(&game_root).fixture("the test fixture is created before this assertion reads it").is_empty());
@@ -74,7 +75,7 @@ fn stale_pending_runs_are_bulk_cleaned_after_validation()
 
     let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
     assert_eq!(ui.pending_runs.len(), 1);
-    assert_eq!(ui.pending_runs[0].status, PendingRunStatus::Stale);
+    assert_eq!(ui.pending_runs.first().fixture("the stale run").status, PendingRunStatus::Stale);
 
     ui.cleanup_stale_pending_runs();
 
@@ -248,9 +249,9 @@ fn a_pending_run_whose_process_id_was_reused_can_be_cleaned_up()
     fs::write(&record_path, record).fixture("the record names the reused id");
 
     let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
-    let status = ui.pending_runs[0].status;
-    let detail = ui.pending_runs[0].detail.clone();
-    let pending = ui.pending_runs[0].clone();
+    let pending = ui.pending_runs.first().fixture("the pending run").clone();
+    let status = pending.status;
+    let detail = pending.detail.clone();
     ui.cleanup_pending_run_record(pending);
     let cleaned = !materialized.exists();
     let ui_status = ui.status.clone();

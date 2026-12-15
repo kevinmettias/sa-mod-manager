@@ -214,10 +214,10 @@ fn config_merge_preserves_unmodeled_keys()
             "update_stop_on_error": true,
         }),
     );
-    assert_eq!(root["update_check_scope"], "profile");
-    assert_eq!(root["update_stop_on_error"], true);
-    assert_eq!(root["game_root"], "G");
-    assert_eq!(root["custom_extension"]["keep"], true);
+    assert_eq!(root.pointer("/update_check_scope"), Some(&serde_json::json!("profile")));
+    assert_eq!(root.pointer("/update_stop_on_error"), Some(&serde_json::json!(true)));
+    assert_eq!(root.pointer("/game_root"), Some(&serde_json::json!("G")));
+    assert_eq!(root.pointer("/custom_extension/keep"), Some(&serde_json::json!(true)));
 }
 
 #[test]
