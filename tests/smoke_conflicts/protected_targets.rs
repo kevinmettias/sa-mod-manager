@@ -59,7 +59,7 @@ fn conflicts_label_protected_targets_a_run_never_copies()
     let output = run(&root, &["conflicts", "protected", "--game", game, "--json"]);
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflicts");
-    let conflicts = report["conflicts"].as_array().expect("conflicts");
+    let conflicts = report.pointer("/conflicts").and_then(serde_json::Value::as_array).expect("conflicts");
     assert_eq!(conflicts.len(), 3);
     let exe = conflicts
         .iter()
@@ -95,19 +95,19 @@ fn conflicts_label_protected_targets_a_run_never_copies()
         &["conflicts", "protected", "--game", game, "--by-mod", "--json"],
     );
     let by_mod: serde_json::Value = serde_json::from_slice(&by_mod.stdout).expect("parse by-mod");
-    assert!(by_mod["mods"].as_array().expect("mods").is_empty(), "{by_mod}");
-    assert!(by_mod["pairs"].as_array().expect("pairs").is_empty(), "{by_mod}");
+    assert!(by_mod.pointer("/mods").and_then(serde_json::Value::as_array).expect("mods").is_empty(), "{by_mod}");
+    assert!(by_mod.pointer("/pairs").and_then(serde_json::Value::as_array).expect("pairs").is_empty(), "{by_mod}");
 
     let diff = run(
         &root,
         &["conflicts", "protected", "--game", game, "--diff", "--json"],
     );
     let diff: serde_json::Value = serde_json::from_slice(&diff.stdout).expect("parse diff");
-    assert_eq!(diff["conflicts"], 3);
-    assert_eq!(diff["protected"], 2);
-    assert_eq!(diff["documentation"], 1);
-    assert_eq!(diff["without_line_review"], 0);
-    assert!(diff["entries"].as_array().expect("entries").is_empty());
+    assert_eq!(diff.pointer("/conflicts"), Some(&serde_json::json!(3)));
+    assert_eq!(diff.pointer("/protected"), Some(&serde_json::json!(2)));
+    assert_eq!(diff.pointer("/documentation"), Some(&serde_json::json!(1)));
+    assert_eq!(diff.pointer("/without_line_review"), Some(&serde_json::json!(0)));
+    assert!(diff.pointer("/entries").and_then(serde_json::Value::as_array).expect("entries").is_empty());
 
     let explained = run(
         &root,
@@ -123,7 +123,7 @@ fn conflicts_label_protected_targets_a_run_never_copies()
     );
     let explained: serde_json::Value =
         serde_json::from_slice(&explained.stdout).expect("parse explanation");
-    assert_eq!(explained["matches"][0]["protected"], "runtime-layer");
+    assert_eq!(explained.pointer("/matches/0/protected"), Some(&serde_json::json!("runtime-layer")));
 
     let explained = run(
         &root,
@@ -149,7 +149,7 @@ fn conflicts_label_protected_targets_a_run_never_copies()
     );
     let explained: serde_json::Value =
         serde_json::from_slice(&explained.stdout).expect("parse readme explanation");
-    assert_eq!(explained["matches"][0]["documentation"], true);
+    assert_eq!(explained.pointer("/matches/0/documentation"), Some(&serde_json::json!(true)));
 
     let explained = run(
         &root,
@@ -164,8 +164,9 @@ fn conflicts_label_protected_targets_a_run_never_copies()
     );
     let preflight: serde_json::Value =
         serde_json::from_slice(&preflight.stdout).expect("parse preflight");
-    let warnings: Vec<&str> = preflight["warnings"]
-        .as_array()
+    let warnings: Vec<&str> = preflight
+        .pointer("/warnings")
+        .and_then(serde_json::Value::as_array)
         .expect("warnings")
         .iter()
         .filter_map(|warning| warning.as_str())

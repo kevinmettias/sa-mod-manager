@@ -37,7 +37,7 @@ fn conflicts_lists_a_model_two_modloader_folders_both_replace()
     );
     let json = run(&root, &["conflicts", "cars", "--json", "--game", &game]);
     let document: serde_json::Value = serde_json::from_slice(&json.stdout).expect("parse conflicts json");
-    assert_eq!(document["modloader_conflicts"][0]["asset"], "infernus.dff", "{document}");
+    assert_eq!(document.pointer("/modloader_conflicts/0/asset"), Some(&serde_json::json!("infernus.dff")), "{document}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
@@ -54,8 +54,9 @@ fn conflicts_leaves_out_a_model_the_profile_hides_from_modloader()
 
     let json = run(&root, &["conflicts", "cars", "--json", "--game", &game]);
     let document: serde_json::Value = serde_json::from_slice(&json.stdout).expect("parse conflicts json");
-    let assets: Vec<&str> = document["modloader_conflicts"]
-        .as_array()
+    let assets: Vec<&str> = document
+        .pointer("/modloader_conflicts")
+        .and_then(serde_json::Value::as_array)
         .expect("modloader conflicts")
         .iter()
         .filter_map(|conflict| conflict["asset"].as_str())
@@ -76,14 +77,14 @@ fn explain_names_the_folder_modloader_loads_an_asset_from()
 
     let json = run(&root, &["explain", "infernus.txd", "--profile", "cars", "--json", "--game", &game]);
     let document: serde_json::Value = serde_json::from_slice(&json.stdout).expect("parse explain json");
-    assert_eq!(document["modloader_conflicts"][0]["asset"], "infernus.txd", "{document}");
-    assert_eq!(document["modloader_conflicts"][0]["contenders"][0]["folder"], "carb", "{document}");
+    assert_eq!(document.pointer("/modloader_conflicts/0/asset"), Some(&serde_json::json!("infernus.txd")), "{document}");
+    assert_eq!(document.pointer("/modloader_conflicts/0/contenders/0/folder"), Some(&serde_json::json!("carb")), "{document}");
     let text = run(&root, &["explain", "infernus.txd", "--profile", "cars", "--game", &game]);
     let text = String::from_utf8_lossy(&text.stdout);
     assert!(text.contains("ModLoader loads infernus.txd from carb"), "{text}");
     let ignored = run(&root, &["explain", "infernus.dff", "--profile", "cars", "--json", "--game", &game]);
     let document: serde_json::Value = serde_json::from_slice(&ignored.stdout).expect("parse explain json");
-    assert_eq!(document["modloader_ignored"], serde_json::json!(["infernus.dff"]), "{document}");
+    assert_eq!(document.pointer("/modloader_ignored"), Some(&serde_json::json!(["infernus.dff"])), "{document}");
     assert!(document.get("modloader_conflicts").is_none(), "no folder loads it: {document}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
@@ -108,8 +109,9 @@ fn conflicts_reads_a_code_page_modloader_ini()
 
     let json = run(&root, &["conflicts", "cars", "--json", "--game", &game]);
     let document: serde_json::Value = serde_json::from_slice(&json.stdout).expect("parse conflicts json");
-    let assets: Vec<&str> = document["modloader_conflicts"]
-        .as_array()
+    let assets: Vec<&str> = document
+        .pointer("/modloader_conflicts")
+        .and_then(serde_json::Value::as_array)
         .expect("modloader conflicts")
         .iter()
         .filter_map(|conflict| conflict["asset"].as_str())

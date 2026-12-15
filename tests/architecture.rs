@@ -153,20 +153,22 @@ fn fixture_folder_names(text: &str) -> Vec<String>
     let mut rest = text;
     while let Some(start) = rest.find(OPENING)
     {
-        let literal_start = &rest[start + 1..];
-        let Some(end) = literal_start.find('"')
+        // The literal starts after the opening quote and runs to the next one.
+        let Some((literal, after)) = rest
+            .get(start..)
+            .and_then(|opening| opening.strip_prefix('"'))
+            .and_then(|literal_start| literal_start.split_once('"'))
         else
         {
             break;
         };
-        let literal = &literal_start[..end];
         if literal
             .strip_suffix(PROCESS_AND_SECOND)
             .is_some_and(|name| !name.contains('{'))
         {
             names.push(literal.to_string());
         }
-        rest = &literal_start[end + 1..];
+        rest = after;
     }
     return names;
 }
@@ -240,7 +242,7 @@ fn double_encoded_runs(line: &str) -> Vec<String>
     for start in 0..characters.len()
     {
         let found = (2..=LONGEST_UTF8_SEQUENCE)
-            .filter_map(|width| characters.get(start..start + width))
+            .filter_map(|width| characters.get(start..)?.get(..width))
             .find(|window| narrows_to_one_character(window));
         if let Some(window) = found
         {
@@ -265,7 +267,7 @@ fn windows_1252_byte(character: char) -> Option<u8>
         return Some(byte);
     }
     let position = WINDOWS_1252_HIGH.chars().position(|high| high == character)?;
-    return u8::try_from(position).ok().map(|offset| FIRST_HIGH_BYTE + offset);
+    return u8::try_from(position).ok().and_then(|offset| FIRST_HIGH_BYTE.checked_add(offset));
 }
 
 /// Words that name a place in a sequence rather than what a file holds.

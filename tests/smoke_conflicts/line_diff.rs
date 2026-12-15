@@ -59,11 +59,11 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     let output = run(&root, &["conflicts", "cdiff", "--game", game, "--diff", "--json"]);
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflict diff");
-    assert_eq!(report["conflicts"], 1);
-    assert_eq!(report["with_differences"], 1);
-    assert_eq!(report["identical"], 0);
-    assert_eq!(report["without_line_review"], 0);
-    let entry = &report["entries"][0];
+    assert_eq!(report.pointer("/conflicts"), Some(&serde_json::json!(1)));
+    assert_eq!(report.pointer("/with_differences"), Some(&serde_json::json!(1)));
+    assert_eq!(report.pointer("/identical"), Some(&serde_json::json!(0)));
+    assert_eq!(report.pointer("/without_line_review"), Some(&serde_json::json!(0)));
+    let entry = report.pointer("/entries/0").expect("the conflict entry");
     assert_eq!(entry["target"], "modloader/shared/settings.ini");
     assert_eq!(entry["winner"], "b");
     let loser = entry["differences"]
@@ -104,8 +104,9 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     );
     let complete: serde_json::Value =
         serde_json::from_slice(&complete.stdout).expect("parse diff json");
-    let complete_loser = complete["entries"][0]["differences"]
-        .as_array()
+    let complete_loser = complete
+        .pointer("/entries/0/differences")
+        .and_then(serde_json::Value::as_array)
         .expect("differences")
         .iter()
         .find(|difference| difference["role"] == "loser")
@@ -190,7 +191,7 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     );
     let summary: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflict summary");
-    let mods = summary["mods"].as_array().expect("mod summaries");
+    let mods = summary.pointer("/mods").and_then(serde_json::Value::as_array).expect("mod summaries");
     let loser = mods
         .iter()
         .find(|entry| entry["mod_id"] == "a")
@@ -203,11 +204,11 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
         .expect("winner summary");
     assert_eq!(winner["wins"], 1);
     assert_eq!(winner["losses"], 0);
-    let pair = &summary["pairs"][0];
+    let pair = summary.pointer("/pairs/0").expect("the mod pair");
     assert_eq!(pair["winner"], "b");
     assert_eq!(pair["loser"], "a");
     assert_eq!(pair["files"], 1);
-    assert_eq!(summary["steps"]["shared"], 0);
+    assert_eq!(summary.pointer("/steps/shared"), Some(&serde_json::json!(0)));
     let text = run(&root, &["conflicts", "cdiff", "--game", game, "--by-mod"]);
     let printed = String::from_utf8_lossy(&text.stdout);
     assert!(printed.contains("b: wins 1, loses 0"), "{printed}");
@@ -228,9 +229,9 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     );
     let flipped: serde_json::Value =
         serde_json::from_slice(&flipped_raw.stdout).expect("parse flipped summary");
-    assert_eq!(flipped["pairs"][0]["winner"], "a");
-    assert_eq!(flipped["pairs"][0]["loser"], "b");
-    assert_eq!(flipped["pairs"][0]["files"], 1);
+    assert_eq!(flipped.pointer("/pairs/0/winner"), Some(&serde_json::json!("a")));
+    assert_eq!(flipped.pointer("/pairs/0/loser"), Some(&serde_json::json!("b")));
+    assert_eq!(flipped.pointer("/pairs/0/files"), Some(&serde_json::json!(1)));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
@@ -289,11 +290,11 @@ fn conflicts_diff_separates_identical_copies()
     let output = run(&root, &["conflicts", "same", "--game", game, "--diff", "--json"]);
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflict diff");
-    assert_eq!(report["conflicts"], 3);
-    assert_eq!(report["with_differences"], 0);
-    assert_eq!(report["identical"], 2);
-    assert_eq!(report["without_line_review"], 1);
-    assert!(report["entries"].as_array().expect("entries").is_empty());
+    assert_eq!(report.pointer("/conflicts"), Some(&serde_json::json!(3)));
+    assert_eq!(report.pointer("/with_differences"), Some(&serde_json::json!(0)));
+    assert_eq!(report.pointer("/identical"), Some(&serde_json::json!(2)));
+    assert_eq!(report.pointer("/without_line_review"), Some(&serde_json::json!(1)));
+    assert!(report.pointer("/entries").and_then(serde_json::Value::as_array).expect("entries").is_empty());
 
     let output = run(&root, &["conflicts", "same", "--game", game, "--diff"]);
     let printed = String::from_utf8_lossy(&output.stdout);

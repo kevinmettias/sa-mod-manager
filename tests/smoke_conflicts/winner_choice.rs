@@ -61,15 +61,16 @@ fn conflicts_diff_names_a_target_whose_winner_claims_disagree()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflict diff");
-    assert_eq!(report["conflicts"], 1);
-    assert_eq!(report["with_differences"], 0);
-    assert_eq!(report["without_line_review"], 0, "not a binary target");
-    assert_eq!(report["entries"].as_array().expect("entries").len(), 0);
-    let undecided = report["undecided"].as_array().expect("undecided list");
+    assert_eq!(report.pointer("/conflicts"), Some(&serde_json::json!(1)));
+    assert_eq!(report.pointer("/with_differences"), Some(&serde_json::json!(0)));
+    assert_eq!(report.pointer("/without_line_review"), Some(&serde_json::json!(0)), "not a binary target");
+    assert_eq!(report.pointer("/entries").and_then(serde_json::Value::as_array).expect("entries").len(), 0);
+    let undecided = report.pointer("/undecided").and_then(serde_json::Value::as_array).expect("undecided list");
     assert_eq!(undecided.len(), 1);
-    assert_eq!(undecided[0]["target"], "modloader/shared/settings.ini");
-    let claims: Vec<&str> = undecided[0]["claims"]
-        .as_array()
+    assert_eq!(report.pointer("/undecided/0/target"), Some(&serde_json::json!("modloader/shared/settings.ini")));
+    let claims: Vec<&str> = report
+        .pointer("/undecided/0/claims")
+        .and_then(serde_json::Value::as_array)
         .expect("claims")
         .iter()
         .filter_map(|claim| claim.as_str())
@@ -90,8 +91,9 @@ fn conflicts_diff_names_a_target_whose_winner_claims_disagree()
     );
     let preflight: serde_json::Value =
         serde_json::from_slice(&preflight.stdout).expect("parse preflight");
-    let overrides: Vec<&str> = preflight["overrides"]
-        .as_array()
+    let overrides: Vec<&str> = preflight
+        .pointer("/overrides")
+        .and_then(serde_json::Value::as_array)
         .expect("overrides")
         .iter()
         .filter_map(|override_line| override_line.as_str())
@@ -102,8 +104,9 @@ fn conflicts_diff_names_a_target_whose_winner_claims_disagree()
             .any(|override_line| override_line.contains("winner patterns disagree")),
         "{overrides:?}"
     );
-    let warnings: Vec<&str> = preflight["warnings"]
-        .as_array()
+    let warnings: Vec<&str> = preflight
+        .pointer("/warnings")
+        .and_then(serde_json::Value::as_array)
         .expect("warnings")
         .iter()
         .filter_map(|warning| warning.as_str())
