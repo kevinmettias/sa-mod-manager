@@ -59,7 +59,7 @@ fn a_dotted_profile_name_stays_one_modloader_profile()
     {
         let parts: Vec<&str> = header.trim_matches(['[', ']']).split('.').collect();
         assert_eq!(parts.len(), MODLOADER_PROFILE_HEADER_PARTS, "ModLoader reads {header} as a profile section");
-        assert_eq!(parts[1], managed, "{header} names the profile -modprof activates");
+        assert_eq!(parts.get(1).copied(), Some(managed.as_str()), "{header} names the profile -modprof activates");
     }
 }
 

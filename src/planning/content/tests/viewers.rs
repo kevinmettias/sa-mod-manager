@@ -16,15 +16,16 @@ fn cleo_view_pairs_scripts_with_their_companions()
     let view = cleo_view(&refs);
     assert!(view.plugins.is_empty());
     assert_eq!(view.scripts.len(), 1);
-    assert_eq!(view.scripts[0].script.target, "cleo/speedo.cs");
-    let companions: Vec<&str> = view.scripts[0]
+    let script_view = view.scripts.first().expect("the speedo.cs script");
+    assert_eq!(script_view.script.target, "cleo/speedo.cs");
+    let companions: Vec<&str> = script_view
         .companions
         .iter()
         .map(|companion| companion.target.as_str())
         .collect();
     assert_eq!(companions, vec!["cleo/speedo.fxt", "cleo/speedo.ini"]);
     assert_eq!(view.loose.len(), 1);
-    assert_eq!(view.loose[0].target, "cleo/shared_data.dat");
+    assert_eq!(view.loose.first().expect("the orphan data file").target, "cleo/shared_data.dat");
 }
 
 #[test]
@@ -37,7 +38,7 @@ fn cleo_view_separates_plugins_from_scripts()
 
     let view = cleo_view(&refs);
     assert_eq!(view.plugins.len(), 1);
-    assert_eq!(view.plugins[0].target, "cleo/cleo_plugins/SA.IniFiles.cleo");
+    assert_eq!(view.plugins.first().expect("the CLEO plugin").target, "cleo/cleo_plugins/SA.IniFiles.cleo");
     let scripts: Vec<&str> = view
         .scripts
         .iter()
@@ -56,11 +57,11 @@ fn asi_view_separates_plugins_from_loader_libraries()
 
     let view = asi_view(&refs);
     assert_eq!(view.plugins.len(), 1);
-    assert_eq!(view.plugins[0].target, "scripts/CLEO.asi");
+    assert_eq!(view.plugins.first().expect("the ASI plugin").target, "scripts/CLEO.asi");
     assert_eq!(view.loaders.len(), 1);
-    assert_eq!(view.loaders[0].target, "dinput8.dll");
+    assert_eq!(view.loaders.first().expect("the loader library").target, "dinput8.dll");
     assert_eq!(view.other.len(), 1);
-    assert_eq!(view.other[0].target, "scripts/CLEO.ini");
+    assert_eq!(view.other.first().expect("the plugin config").target, "scripts/CLEO.ini");
 }
 
 #[test]
@@ -96,7 +97,7 @@ fn non_modloader_entries_group_by_winning_mod()
     let refs = vec![&entry];
     let groups = group_entries(ContentCategory::Data, &refs);
     assert_eq!(groups.len(), 1);
-    assert_eq!(groups[0].0, "late");
+    assert_eq!(groups.first().expect("the winning mod's group").0, "late");
 }
 
 pub(super) fn content_entry_fixture(target: &str) -> ContentEntry

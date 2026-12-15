@@ -19,9 +19,15 @@ pub(crate) fn spread_priority(rank: usize, count: usize, limit: i32) -> i32
     {
         return (limit / MODLOADER_PRIORITY_PAIR_DIVISOR_I32).clamp(1, limit);
     }
-    let numer = rank as i64 * (limit as i64 - 1);
-    let denom = (count - 1) as i64;
-    let value = 1 + ((numer + denom / MODLOADER_PRIORITY_PAIR_DIVISOR_I64) / denom) as i32;
+    // Saturating steps keep an out-of-range rank at the top of the range.
+    let rank = i64::try_from(rank).unwrap_or(i64::MAX);
+    let denom = i64::try_from(count.saturating_sub(1)).unwrap_or(i64::MAX);
+    let numer = rank.saturating_mul(i64::from(limit).saturating_sub(1));
+    let step = numer
+        .saturating_add(denom / MODLOADER_PRIORITY_PAIR_DIVISOR_I64)
+        .checked_div(denom)
+        .unwrap_or(0);
+    let value = i32::try_from(step).unwrap_or(i32::MAX).saturating_add(1);
     return value.clamp(1, limit);
 }
 

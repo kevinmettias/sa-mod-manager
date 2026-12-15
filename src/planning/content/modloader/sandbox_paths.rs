@@ -58,8 +58,9 @@ pub(crate) fn modloader_virtual_asset(target: &str) -> Option<String>
         return None;
     }
     // Drop the sandbox folder itself, then any archive-container segments.
-    let tail: Vec<&str> = rest[1..]
+    let tail: Vec<&str> = rest
         .iter()
+        .skip(1)
         .copied()
         .filter(|segment| !segment.to_ascii_lowercase().ends_with(".img"))
         .collect();

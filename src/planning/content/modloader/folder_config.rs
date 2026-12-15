@@ -62,12 +62,12 @@ pub(in crate::planning::content) fn set_folder_config_value(edit: FolderConfigEd
             if in_folder_config
             {
                 seen_folder_config = true;
-                insert_at = Some(out.len() + 1);
+                insert_at = Some(out.len().saturating_add(1));
             }
         }
         else if in_folder_config && !trimmed.is_empty()
         {
-            insert_at = Some(out.len() + 1);
+            insert_at = Some(out.len().saturating_add(1));
         }
         let key = trimmed.split('=').next().unwrap_or("").trim();
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it

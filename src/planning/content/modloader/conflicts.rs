@@ -153,9 +153,10 @@ pub(crate) fn modloader_conflicts(
                 .cmp(&left.priority)
                 .then_with(|| left.folder.cmp(&right.folder))
         });
-        let ambiguous = contenders
-            .get(1)
-            .is_some_and(|second| second.priority == contenders[0].priority);
+        let ambiguous = matches!(
+            contenders.as_slice(),
+            [first, second, ..] if second.priority == first.priority
+        );
         let mergeable = is_mergeable_game_resource_file(&asset);
         conflicts.push(ModLoaderConflict {
             asset,

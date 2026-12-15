@@ -27,7 +27,7 @@ Could not open archive gta3.img
     assert!(summary.errors.iter().any(|l| l.contains("Failed to read")));
     assert!(summary.errors.iter().any(|l| l.contains("Could not open")));
     assert_eq!(summary.warnings.len(), 1);
-    assert!(summary.warnings[0].contains("ignoring"));
+    assert!(summary.warnings.first().expect("one warning").contains("ignoring"));
     assert!(!summary.is_clean());
 }
 

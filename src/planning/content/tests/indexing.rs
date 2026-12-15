@@ -84,8 +84,9 @@ fn spellings_of_one_target_folder_index_as_one_target()
     let index = build_content_index(&mods);
 
     assert_eq!(index.entries.len(), 1, "{:?}", index.entries);
-    assert_eq!(index.entries[0].target, "data/handling.cfg");
-    assert_eq!(index.entries[0].providers.len(), SAMPLE_PROVIDER_COUNT);
+    let entry = index.entries.first().expect("the shared entry");
+    assert_eq!(entry.target, "data/handling.cfg");
+    assert_eq!(entry.providers.len(), SAMPLE_PROVIDER_COUNT);
     fs::remove_dir_all(&base).expect("remove fixture");
 }
 
@@ -119,7 +120,7 @@ fn later_mod_wins_a_conflicting_target_and_is_flagged()
 
     let index = build_content_index(&mods);
     assert_eq!(index.entries.len(), 1);
-    let entry = &index.entries[0];
+    let entry = index.entries.first().expect("the shared entry");
     assert_eq!(entry.target, "data/handling.cfg");
     assert_eq!(entry.category, ContentCategory::Data);
     assert_eq!(entry.providers, vec!["early", "late"]);
@@ -162,7 +163,7 @@ fn case_variant_targets_are_one_conflict()
         "Windows paths differing only by case name the same file"
     );
     assert_eq!(
-        index.entries[0].providers,
+        index.entries.first().expect("the conflicting entry").providers,
         vec!["a".to_string(), "b".to_string()]
     );
     fs::remove_dir_all(&base).expect("the test fixture is created before this assertion reads it");
@@ -289,6 +290,9 @@ fn targets_differing_only_in_non_ascii_case_are_one_conflict()
     let index = build_content_index(&mods);
 
     assert_eq!(index.conflict_count(), 1, "one file under two spellings");
-    assert_eq!(index.entries[0].providers, vec!["a".to_string(), "b".to_string()]);
+    assert_eq!(
+        index.entries.first().fixture("the file under two spellings").providers,
+        vec!["a".to_string(), "b".to_string()]
+    );
     fs::remove_dir_all(&base).fixture("the test fixture is created before this assertion reads it");
 }

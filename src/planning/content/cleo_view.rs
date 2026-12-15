@@ -107,13 +107,7 @@ pub(super) struct CleoTargetKey<'a>
 
 pub(super) fn directory_and_stem(target: &str) -> CleoTargetKey<'_>
 {
-    let (dir, name) = match target.rfind('/') {
-        Some(index) => (&target[..index], &target[index + 1..]),
-        None => ("", target),
-    };
-    let stem = match name.rfind('.') {
-        Some(index) => &name[..index],
-        None => name,
-    };
+    let (dir, name) = target.rsplit_once('/').unwrap_or(("", target));
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     return CleoTargetKey { dir, stem };
 }

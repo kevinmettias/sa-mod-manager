@@ -26,7 +26,7 @@ fn modloader_conflicts_detected_across_sandbox_folders_with_priority_winner()
 
     let conflicts = modloader_conflicts(&refs, &priorities);
     assert_eq!(conflicts.len(), 1);
-    let conflict = &conflicts[0];
+    let conflict = conflicts.first().expect("the infernus.dff conflict");
     assert_eq!(conflict.asset, "infernus.dff");
     // Higher priority wins.
     assert_eq!(conflict.winner(), "ModB");
@@ -58,7 +58,7 @@ fn equal_priority_conflict_is_flagged_ambiguous()
     let conflicts = modloader_conflicts(&refs, &priorities);
     assert_eq!(conflicts.len(), 1);
     assert!(
-        conflicts[0].ambiguous,
+        conflicts.first().expect("the equal-priority conflict").ambiguous,
         "equal priorities are non-deterministic"
     );
     // A single-folder asset is never a conflict.
@@ -104,14 +104,14 @@ fn conflict_marks_merge_against_override()
     let b = modloader_entry("modloader/ModB/data/handling.cfg");
     let merged = modloader_conflicts(&[&a, &b], &priorities);
     assert_eq!(merged.len(), 1);
-    assert!(merged[0].mergeable, "handling.cfg is merged by ModLoader");
+    assert!(merged.first().expect("the handling.cfg conflict").mergeable, "handling.cfg is merged by ModLoader");
 
     // Two mods both ship an .ipl -> override (hard).
     let c = modloader_entry("modloader/ModA/data/maps/city.ipl");
     let d = modloader_entry("modloader/ModB/data/maps/city.ipl");
     let overridden = modloader_conflicts(&[&c, &d], &priorities);
     assert_eq!(overridden.len(), 1);
-    assert!(!overridden[0].mergeable, ".ipl is override-only");
+    assert!(!overridden.first().expect("the .ipl conflict").mergeable, ".ipl is override-only");
 }
 
 #[test]

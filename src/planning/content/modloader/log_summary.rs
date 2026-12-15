@@ -81,9 +81,10 @@ pub(crate) fn parse_modloader_log(text: &str) -> ModLoaderLogSummary
 /// Extract a `Mod Loader X.Y.Z` version from a banner line, if present.
 pub(in crate::planning::content) fn parse_modloader_log_version(line: &str) -> Option<String>
 {
+    let banner = "mod loader ";
     let lower = line.to_ascii_lowercase();
-    let idx = lower.find("mod loader ")?;
-    let after = line[idx + "mod loader ".len()..].trim_start();
+    let idx = lower.find(banner)?;
+    let after = line.get(idx..)?.get(banner.len()..)?.trim_start();
     let token: String = after
         .chars()
         .take_while(|character| character.is_ascii_digit() || *character == '.')
