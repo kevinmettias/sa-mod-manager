@@ -406,12 +406,13 @@ mod tests
 
         let plan = collect_bootstrap_plan(&root, "p").fixture("plan");
         assert_eq!(plan.files.len(), 1, "only the proxy DLL is runtime content");
+        let file = plan.files.first().expect("the proxy DLL");
         assert_eq!(
-            plan.files[0].destination, "d3d9.dll",
+            file.destination, "d3d9.dll",
             "the loader searches beside the executable, never inside modloader"
         );
-        assert!(plan.files[0].reason.contains("game root"));
-        assert!(!plan.files[0].exists);
+        assert!(file.reason.contains("game root"));
+        assert!(!file.exists);
         assert_eq!(plan.missing, 1);
         let mut removed = false;
         for _ in 0..WAIT_ATTEMPTS

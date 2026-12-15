@@ -50,15 +50,15 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
     };
     if let Some(path) = &removal.config_dir
     {
-        removal.bytes += directory_size(path);
+        removal.bytes = removal.bytes.saturating_add(directory_size(path));
     }
     if let Some(path) = &removal.library_dir
     {
-        removal.bytes += directory_size(path);
+        removal.bytes = removal.bytes.saturating_add(directory_size(path));
     }
     if let Some(path) = &removal.local_package_dir
     {
-        removal.bytes += directory_size(path);
+        removal.bytes = removal.bytes.saturating_add(directory_size(path));
     }
 
     let profiles_dir = state.join("profiles");

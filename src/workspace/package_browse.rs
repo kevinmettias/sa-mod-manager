@@ -287,10 +287,10 @@ mod tests
 
         let github = browse_packages(&root, Some("GITHUB")).fixture("query");
         assert_eq!(github.matched, 1);
-        assert_eq!(github.entries[0].id, "alpha");
+        assert_eq!(github.entries.first().fixture("the github entry").id, "alpha");
         let beta = browse_packages(&root, Some("Beta Tweak")).fixture("query");
         assert_eq!(beta.matched, 1);
-        assert_eq!(beta.entries[0].id, "beta");
+        assert_eq!(beta.entries.first().fixture("the beta entry").id, "beta");
         assert_eq!(browse_packages(&root, Some("nothing")).fixture("query").matched, 0);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }

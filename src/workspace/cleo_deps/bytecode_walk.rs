@@ -61,10 +61,12 @@ pub(super) fn should_collect_opcodes(bytes: &[u8], db: &ScriptOpcodeDatabase, us
 {
     let mut pos = 0usize;
     // A trailing 0/1 byte is a clean end (an opcode_bytes needs two bytes).
-    while pos + OPCODE_BYTE_WIDTH <= bytes.len()
+    while let Some(opcode_word) = bytes
+        .get(pos..)
+        .and_then(|rest| rest.first_chunk::<OPCODE_BYTE_WIDTH>())
     {
-        let opcode_bytes = u16::from_le_bytes([bytes[pos], bytes[pos + 1]]);
-        pos += OPCODE_BYTE_WIDTH;
+        let opcode_bytes = u16::from_le_bytes(*opcode_word);
+        pos = pos.saturating_add(OPCODE_BYTE_WIDTH);
         // The high bit is the "not" flag on conditional opcodes; mask for lookup.
         let masked = opcode_bytes & OPCODE_NOT_FLAG_MASK;
         let Some(sig) = db.get(masked) else {
@@ -89,10 +91,9 @@ pub(super) fn should_collect_opcodes(bytes: &[u8], db: &ScriptOpcodeDatabase, us
 /// Skip a variadic parameter list, terminated by a `0x00` (EOL) type byte.
 pub(super) fn should_skip_variadic_parameters(bytes: &[u8], pos: &mut usize) -> bool
 {
-    while *pos < bytes.len()
+    while let Some(&type_byte) = bytes.get(*pos)
     {
-        let type_byte = bytes[*pos];
-        *pos += 1;
+        *pos = pos.saturating_add(1);
         if type_byte == 0x00
         {
             return true;
@@ -125,7 +126,7 @@ pub(super) fn should_skip_one_parameter(bytes: &[u8], pos: &mut usize) -> bool
     let Some(&type_byte) = bytes.get(*pos) else {
         return false;
     };
-    *pos += 1;
+    *pos = pos.saturating_add(1);
     return should_skip_parameter_payload(type_byte, bytes, pos);
 }
 
@@ -160,6 +161,10 @@ pub(super) fn should_skip_parameter_payload(type_byte: u8, bytes: &[u8], pos: &m
         } // global / local long-string array
         _ => return false, // unknown/unsupported type: bail
     };
-    *pos += size;
-    return *pos <= bytes.len();
+    let Some(end) = pos.checked_add(size) else
+    {
+        return false;
+    };
+    *pos = end;
+    return end <= bytes.len();
 }

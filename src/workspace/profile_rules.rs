@@ -101,7 +101,7 @@ pub(crate) fn persist_loot_rules(
 ) -> Result<usize, AppError>
 {
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
-    let mut added = 0;
+    let mut added: usize = 0;
     for constraint in constraints
     {
         if constraint.before == constraint.after
@@ -122,7 +122,7 @@ pub(crate) fn persist_loot_rules(
             source: Some("loot".to_string()),
             evidence: Some(evidence.to_string()),
         });
-        added += 1;
+        added = added.saturating_add(1);
     }
     if added > 0
     {
@@ -284,12 +284,13 @@ mod tests
         assert_eq!(added, 1, "the duplicate edge is stored once");
         let stored = load_profile_for_edit(&root, "loot").fixture("read profile");
         assert_eq!(stored.load_order_rules.len(), 1);
+        let rule = stored.load_order_rules.first().fixture("the stored rule");
         assert_eq!(
-            stored.load_order_rules[0].source.as_deref(),
+            rule.source.as_deref(),
             Some("loot")
         );
         assert_eq!(
-            stored.load_order_rules[0].evidence.as_deref(),
+            rule.evidence.as_deref(),
             Some("masterlist.yaml")
         );
         let repeat = vec![LoadOrderConstraint {
@@ -319,8 +320,9 @@ mod tests
         add_profile_rule_constraints(&rules, &mods, &mut constraints, &mut reports);
         assert!(constraints.is_empty());
         assert_eq!(reports.len(), 1);
-        assert_eq!(reports[0].status, LOAD_ORDER_STATUS_MISSING);
-        assert_eq!(reports[0].source, "user");
+        let report = reports.first().fixture("the rule report");
+        assert_eq!(report.status, LOAD_ORDER_STATUS_MISSING);
+        assert_eq!(report.source, "user");
     }
 
     #[test]
@@ -387,7 +389,7 @@ mod tests
         assert_eq!(added, 0, "the user's stored direction for the pair stands");
         let stored = load_profile_for_edit(&root, "loot").fixture("read profile");
         assert_eq!(stored.load_order_rules.len(), 1);
-        assert_eq!(stored.load_order_rules[0].before, "a");
+        assert_eq!(stored.load_order_rules.first().fixture("the stored rule").before, "a");
         std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
 

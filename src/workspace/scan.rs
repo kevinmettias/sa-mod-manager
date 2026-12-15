@@ -73,7 +73,10 @@ fn summarize_packages(packages: &[PackageRef]) -> PackageSummary
     for package in packages
     {
         let package_kind = package.kind.to_string();
-        *by_kind.entry(package_kind).or_default() += 1;
+        by_kind
+            .entry(package_kind)
+            .and_modify(|count| *count = count.saturating_add(1))
+            .or_insert(1);
         total_bytes = total_bytes.saturating_add(package.size);
     }
     return PackageSummary {

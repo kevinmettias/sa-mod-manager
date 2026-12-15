@@ -67,8 +67,8 @@ fn repairing_a_mod_config_updates_only_the_package_path()
         &fs::read_to_string(&config_path).fixture("read config"),
     )
     .fixture("parse config");
-    assert_eq!(written["package"], real.display().to_string());
-    assert_eq!(written["hand_note"], "keep me");
-    assert_eq!(written["install_roots"][0]["target"], "CLEO");
+    assert_eq!(written.pointer("/package"), Some(&serde_json::json!(real.display().to_string())));
+    assert_eq!(written.pointer("/hand_note"), Some(&serde_json::json!("keep me")));
+    assert_eq!(written.pointer("/install_roots/0/target"), Some(&serde_json::json!("CLEO")));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

@@ -233,7 +233,7 @@ enum ConfigIdentity
 
 pub(super) fn hex_lower(bytes: &[u8]) -> String
 {
-    let mut out = String::with_capacity(bytes.len() * HEX_CHARS_PER_BYTE);
+    let mut out = String::with_capacity(bytes.len().saturating_mul(HEX_CHARS_PER_BYTE));
     for byte in bytes
     {
         out.push_str(&format!("{byte:02x}"));

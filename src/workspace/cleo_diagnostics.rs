@@ -108,7 +108,7 @@ pub(crate) fn parse_cleo_log(text: &str) -> CleoLogSummary
 {
     let mut failed_scripts = Vec::new();
     let mut errors = Vec::new();
-    let mut total_lines = 0;
+    let mut total_lines: usize = 0;
     for raw in text.lines()
     {
         let line = strip_log_timestamp(raw).trim();
@@ -116,7 +116,7 @@ pub(crate) fn parse_cleo_log(text: &str) -> CleoLogSummary
         {
             continue;
         }
-        total_lines += 1;
+        total_lines = total_lines.saturating_add(1);
         if let Some(name) = script_load_failure(line)
         {
             failed_scripts.push(name);
@@ -138,15 +138,16 @@ pub(crate) fn parse_cleo_log(text: &str) -> CleoLogSummary
 fn strip_log_timestamp(line: &str) -> &str
 {
     let bytes = line.as_bytes();
+    let byte_is = |at: usize, expected: u8| bytes.get(at) == Some(&expected);
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if bytes.len() > TIMESTAMP_BYTES
-        && bytes[TIMESTAMP_FIRST_SLASH] == b'/'
-        && bytes[TIMESTAMP_SECOND_SLASH] == b'/'
-        && bytes[TIMESTAMP_DATE_SPACE] == b' '
-        && bytes[TIMESTAMP_TRAILING_SPACE] == b' '
+        && byte_is(TIMESTAMP_FIRST_SLASH, b'/')
+        && byte_is(TIMESTAMP_SECOND_SLASH, b'/')
+        && byte_is(TIMESTAMP_DATE_SPACE, b' ')
+        && byte_is(TIMESTAMP_TRAILING_SPACE, b' ')
     // literal: allow external format or runtime boundary value means itself here
     {
-        &line[TIMESTAMP_BYTES..]
+        line.get(TIMESTAMP_BYTES..).unwrap_or(line)
     } else {
         line
     };
@@ -198,7 +199,7 @@ pub(crate) struct CleoConfig
 pub(crate) fn parse_cleo_config(text: &str) -> CleoConfig
 {
     let mut highlights = Vec::new();
-    let mut key_count = 0;
+    let mut key_count: usize = 0;
     for raw in text.lines()
     {
         let line = raw.trim();
@@ -214,7 +215,7 @@ pub(crate) fn parse_cleo_config(text: &str) -> CleoConfig
             continue;
         };
         let key = key.trim();
-        key_count += 1;
+        key_count = key_count.saturating_add(1);
         if let Some(note) = annotate_config_key(key)
         {
             let value = rest.split(';').next().unwrap_or("").trim();
@@ -270,7 +271,7 @@ mod tests
         let summary = parse_cleo_log(log);
         assert_eq!(summary.failed_scripts, vec!["brokenmod.cs"]);
         assert_eq!(summary.errors.len(), 1);
-        assert!(summary.errors[0].starts_with("Invalid"));
+        assert!(summary.errors.first().expect("one error line").starts_with("Invalid"));
         assert!(!summary.is_clean());
         assert_eq!(summary.total_lines, SAMPLE_LINE_COUNT);
     }
@@ -334,7 +335,7 @@ StrictValidation = 0";
             keys,
             vec!["PluginBlacklist", "DebugMode", "StrictValidation"]
         );
-        let blacklist = &config.highlights[0];
+        let blacklist = config.highlights.first().expect("the PluginBlacklist highlight");
         assert_eq!(blacklist.value, "IniFiles.cleo,GxtHook.cleo");
     }
 }

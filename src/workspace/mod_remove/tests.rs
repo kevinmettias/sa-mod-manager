@@ -106,7 +106,12 @@ fn removing_a_mod_keeps_each_separator_above_the_same_mod()
             .cmp(&right.load_order)
             .then_with(|| left.id.cmp(&right.id))
     });
-    assert_eq!(shown[separators[0].position].id, "c", "Graphics stays above c");
+    let separator = separators.first().fixture("the Graphics separator");
+    assert_eq!(
+        shown.get(separator.position).fixture("the mod below the separator").id,
+        "c",
+        "Graphics stays above c"
+    );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
