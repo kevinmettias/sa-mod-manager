@@ -81,8 +81,9 @@ fn lists_only_game_buckets_not_extensions_by_default()
     let downloads =
         list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Exclude).fixture("list");
     assert_eq!(downloads.len(), 1);
-    assert_eq!(downloads[0].game_id, "gta4");
-    assert_eq!(downloads[0].nexus_mod_id, Some(SAMPLE_DOWNLOAD_ID));
+    let download = downloads.first().fixture("one game download");
+    assert_eq!(download.game_id, "gta4");
+    assert_eq!(download.nexus_mod_id, Some(SAMPLE_DOWNLOAD_ID));
     let with_extensions =
         list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Include).fixture("list extensions");
     assert_eq!(with_extensions.len(), SAMPLE_DOWNLOAD_COUNT);
@@ -117,10 +118,11 @@ fn dry_run_selects_the_game_bucket_and_reports_the_filename_identity()
     )
     .fixture("dry run");
     assert_eq!(report.imported, 1);
-    assert_eq!(report.entries[0].status, "would import");
-    assert_eq!(report.entries[0].display_name, "Prop Vehicles Project");
+    let entry = report.entries.first().fixture("one import entry");
+    assert_eq!(entry.status, "would import");
+    assert_eq!(entry.display_name, "Prop Vehicles Project");
     assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
-        report.entries[0].mod_id.as_deref(),
+        entry.mod_id.as_deref(),
         Some("prop_vehicles_project-233008-1.4-1700000000")
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
@@ -162,7 +164,7 @@ fn imports_a_vortex_archive_and_seeds_its_display_name()
     )
     .fixture("import");
     assert_eq!(report.imported, 1, "{:?}", report.entries);
-    assert_eq!(report.entries[0].display_name, "Test Mod");
+    assert_eq!(report.entries.first().map(|entry| entry.display_name.as_str()), Some("Test Mod"));
     let state = state_directory(&game_root);
     let config_path = state.join("mods").join("test_mod-123-1.0-1700000000").join("mod.json");
     assert!(config_path.is_file(), "mod config written");

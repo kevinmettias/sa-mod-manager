@@ -57,9 +57,10 @@ pub(super) fn parse_vortex_file_name(file_name: &str) -> ParsedVortexName
             nexus_mod_id: None,
         };
     };
-    let name_tokens: Vec<&str> = tokens[..mod_index].to_vec();
-    let mut version_tokens: Vec<&str> = tokens[mod_index + 1..]
+    let name_tokens: Vec<&str> = tokens.iter().take(mod_index).copied().collect();
+    let mut version_tokens: Vec<&str> = tokens
         .iter()
+        .skip(mod_index.saturating_add(1))
         .copied()
         .filter(|token| !token.is_empty())
         .collect();
@@ -73,13 +74,13 @@ pub(super) fn parse_vortex_file_name(file_name: &str) -> ParsedVortexName
     // the version field, not the title.
     let mut name_text = name_tokens.join(" ");
     let mut trailing_version: Option<String> = None;
-    if let Some(space) = name_text.rfind(' ')
+    if let Some((head, word)) = name_text.rsplit_once(' ')
     {
-        let word = &name_text[space + 1..];
         if has_version_prefix(word)
         {
             trailing_version = Some(word.trim_start_matches(['v', 'V']).to_string());
-            name_text.truncate(space);
+            let kept = head.len();
+            name_text.truncate(kept);
         }
     }
     let name = humanize_mod_name(name_text.trim());
@@ -100,9 +101,11 @@ pub(super) fn strip_archive_extension(file_name: &str) -> String
     let lower = file_name.to_ascii_lowercase();
     for extension in [".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".tbz2", ".txz"]
     {
-        if lower.ends_with(extension)
+        // ASCII lowercasing keeps every byte offset, so the stem's length in
+        // `lower` is its length in `file_name`.
+        if let Some(stem) = lower.strip_suffix(extension)
         {
-            return file_name[..file_name.len() - extension.len()].to_string();
+            return file_name[..stem.len()].to_string();
         }
     }
     return Path::new(file_name)

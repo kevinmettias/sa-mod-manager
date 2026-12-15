@@ -136,7 +136,7 @@ pub(super) fn import_vortex_downloads_from(
                 .is_file();
         if already_imported
         {
-            report.skipped += 1;
+            report.skipped = report.skipped.saturating_add(1);
             report.entries.push(VortexImportEntry {
                 file: download.file_name,
                 game_id: download.game_id,
@@ -157,7 +157,7 @@ pub(super) fn import_vortex_downloads_from(
                 mod_id: Some(target_id),
                 error: None,
             });
-            report.imported += 1;
+            report.imported = report.imported.saturating_add(1);
             continue;
         }
         let options_for_import = CommandOptions {
@@ -187,7 +187,7 @@ pub(super) fn import_vortex_downloads_from(
             ),
             Err(err) =>
             {
-                report.failed += 1;
+                report.failed = report.failed.saturating_add(1);
                 report.entries.push(VortexImportEntry {
                     file: download.file_name,
                     game_id: download.game_id,
@@ -249,5 +249,5 @@ pub(super) fn record_vortex_import(record: VortexImportRecord<'_>, report: &mut 
         mod_id: Some(record.mod_id.to_string()),
         error: display_result.err().map(|err| err.to_string()),
     });
-    report.imported += 1;
+    report.imported = report.imported.saturating_add(1);
 }

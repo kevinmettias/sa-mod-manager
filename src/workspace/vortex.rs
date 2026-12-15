@@ -75,10 +75,11 @@ pub(crate) fn vortex_status() -> VortexStatus
     };
     let downloads_root = root.join("downloads");
     let downloads = list_vortex_downloads(false).unwrap_or_default();
-    let mut by_game = BTreeMap::new();
+    let mut by_game: BTreeMap<String, usize> = BTreeMap::new();
     for download in &downloads
     {
-        *by_game.entry(download.game_id.clone()).or_insert(0) += 1;
+        let count = by_game.entry(download.game_id.clone()).or_insert(0);
+        *count = count.saturating_add(1);
     }
     return VortexStatus {
         root: root.display().to_string(),

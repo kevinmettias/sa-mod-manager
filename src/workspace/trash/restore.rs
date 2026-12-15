@@ -17,7 +17,7 @@ pub(crate) fn restore_trash(
     let manifest: TrashManifest = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid trash manifest: {err}")))?;
     preflight_trash_restore(game_root, &batch, &manifest, force)?;
-    let mut restored = 0;
+    let mut restored = 0usize;
     for entry in &manifest.entries
     {
         let source = batch.join(&entry.trashed);
@@ -42,7 +42,7 @@ pub(crate) fn restore_trash(
         }
         fs::rename(&source, &destination)
             .with_context(|| format!("restore {}", destination.display()))?;
-        restored += 1;
+        restored = restored.saturating_add(1);
     }
     fs::remove_dir_all(&batch)
         .with_context(|| format!("remove restored trash batch {}", batch.display()))?;

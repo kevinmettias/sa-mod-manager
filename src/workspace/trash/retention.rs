@@ -44,15 +44,15 @@ pub(crate) fn prune_trash_kind(
             .cmp(&left.created_unix)
             .then_with(|| right.name.cmp(&left.name))
     });
-    let mut removed = 0;
-    let mut bytes = 0;
+    let mut removed = 0usize;
+    let mut bytes = 0u64;
     for batch in batches.into_iter().skip(keep)
     {
         let path = PathBuf::from(&batch.path);
-        bytes += batch.bytes;
+        bytes = bytes.saturating_add(batch.bytes);
         fs::remove_dir_all(&path)
             .with_context(|| format!("prune trash batch {}", path.display()))?;
-        removed += 1;
+        removed = removed.saturating_add(1);
     }
     return Ok((removed, bytes));
 }
@@ -60,9 +60,9 @@ pub(crate) fn prune_trash_kind(
 /// [`empty_trash`] for a caller that already holds the run lock (gc).
 pub(super) fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
 {
-    let mut batches = 0;
-    let mut bytes = 0;
-    let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days * SECONDS_PER_DAY));
+    let mut batches = 0usize;
+    let mut bytes = 0u64;
+    let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days.saturating_mul(SECONDS_PER_DAY)));
     for batch in list_trash(game_root)?
     {
         if batch.in_progress || batch.error.is_some()
@@ -76,10 +76,10 @@ pub(super) fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64
             continue;
         }
         let path = PathBuf::from(&batch.path);
-        bytes += batch.bytes;
+        bytes = bytes.saturating_add(batch.bytes);
         fs::remove_dir_all(&path)
             .with_context(|| format!("empty trash batch {}", path.display()))?;
-        batches += 1;
+        batches = batches.saturating_add(1);
     }
     return Ok((batches, bytes));
 }

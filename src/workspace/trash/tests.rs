@@ -23,8 +23,9 @@ fn moves_lists_and_restores_paths()
     assert!(!victim.exists());
     let batches = list_trash(&root).fixture("list trash");
     assert_eq!(batches.len(), 1);
-    assert_eq!(batches[0].entries.len(), 1);
-    assert!(!batches[0].in_progress);
+    let listed = batches.first().fixture("one trash batch");
+    assert_eq!(listed.entries.len(), 1);
+    assert!(!listed.in_progress);
 
     let restored = restore_trash(
         &root,
@@ -76,8 +77,9 @@ fn restore_refuses_a_damaged_trash_copy()
         &fs::read_to_string(batch.join("manifest.json")).fixture("read manifest"),
     )
     .fixture("parse manifest");
-    let trashed = manifest["entries"][0]["trashed"]
-        .as_str()
+    let trashed = manifest
+        .pointer("/entries/0/trashed")
+        .and_then(serde_json::Value::as_str)
         .fixture("trashed path");
     fs::write(batch.join(trashed), b"damaged").fixture("damage copy");
     let name = batch.file_name().and_then(OsStr::to_str).fixture("batch name");
@@ -193,7 +195,7 @@ fn an_interrupted_move_is_listed_restorable_and_never_emptied()
 
     let batches = list_trash(&root).fixture("list trash");
     assert_eq!(batches.len(), 1);
-    assert!(batches[0].in_progress);
+    assert!(batches.first().is_some_and(|listed| listed.in_progress));
     let (emptied, _) = empty_trash(&root, None).fixture("empty trash");
     assert_eq!(emptied, 0, "an interrupted batch is never emptied");
     assert!(batch.exists());
@@ -233,7 +235,7 @@ fn pruning_a_kind_keeps_only_the_newest_batches()
     assert!(bytes > 0);
     let after = list_trash(&root).fixture("list trash");
     assert_eq!(after.len(), 1);
-    assert!(!after[0].in_progress);
+    assert!(after.first().is_some_and(|listed| !listed.in_progress));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -268,8 +270,9 @@ fn a_trash_manifest_cannot_restore_a_file_from_outside_its_batch()
         }],
     };
 
+    let trashed = &manifest.entries.first().fixture("one manifest entry").trashed;
     let preflight = preflight_trash_restore(&game_root, &batch, &manifest, ForceMode::Unforced);
-    assert!(preflight.is_err(), "{} is refused", manifest.entries[0].trashed);
+    assert!(preflight.is_err(), "{trashed} is refused");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -280,9 +283,9 @@ fn a_trash_manifest_cannot_restore_a_file_from_outside_its_batch()
 fn escaping_name(outside: &Path, parent_hops: &str) -> String
 {
     let text = outside.display().to_string();
-    return match text.find(':')
+    return match text.split_once(':')
     {
-        Some(colon) if cfg!(windows) => text[colon + 1..].to_string(),
+        Some((_, after_colon)) if cfg!(windows) => after_colon.to_string(),
         _ => format!("{parent_hops}{}", outside.file_name().fixture("file name").to_string_lossy()),
     };
 }
