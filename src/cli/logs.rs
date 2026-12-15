@@ -29,7 +29,7 @@ pub(super) fn print_log_tail(text: &str)
     {
         println!("... ({} earlier lines)", start);
     }
-    for line in &lines[start..]
+    for line in lines.iter().skip(start)
     {
         println!("{line}");
     }

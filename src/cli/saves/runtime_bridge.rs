@@ -132,16 +132,17 @@ pub(in crate::cli) fn save_runtime_request(options: SaveRuntimeRequestOptions<'_
     let reason = options.reason;
     let make_active = options.make_active;
     let positional = options.positional;
-    if positional.len() != 1
+    let [save_set] = positional
+    else
     {
         return Err(usage_error(
             "saves runtime request needs one save-set name",
         ));
-    }
+    };
     let report = request_runtime_capture(RuntimeCaptureSpec {
         game_root,
         profile,
-        save_set: &positional[0],
+        save_set,
         reason,
         make_active,
     })?;
@@ -163,11 +164,12 @@ pub(in crate::cli) fn save_runtime_request(options: SaveRuntimeRequestOptions<'_
 /// Ingest the bridge's response as a save-set revision.
 pub(in crate::cli) fn save_runtime_ingest(game_root: &Path, json: OutputMode, positional: &[String]) -> Result<(), AppError>
 {
-    if positional.len() != 1
+    let [request_id] = positional
+    else
     {
         return Err(usage_error("saves runtime ingest needs one request id"));
-    }
-    let report = ingest_runtime_response(game_root, &positional[0])?;
+    };
+    let report = ingest_runtime_response(game_root, request_id)?;
     if json.is_json()
     {
         print_json_report(&report)?;

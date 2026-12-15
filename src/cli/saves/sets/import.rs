@@ -15,16 +15,17 @@ pub(in crate::cli) fn save_set_import(options: SaveSetCommandOptions) -> Result<
     let reason = options.reason;
     let clear = options.clear;
 
-            if positional.len() != TWO_ARGUMENTS
+            let Some([save_set, snapshot]) = positional.as_array::<TWO_ARGUMENTS>()
+            else
             {
                 return Err(usage_error(
                     "saves set import needs <set> <snapshot-directory>",
                 ));
-            }
-            let source = std::path::PathBuf::from(&positional[1]);
+            };
+            let source = std::path::PathBuf::from(snapshot);
             let imported = import_save_revision(ImportSaveRevision {
                 game_root: &game_root,
-                save_set: &positional[0],
+                save_set,
                 source_root: &source,
                 reason: &reason,
                 source_label: "import",
@@ -42,7 +43,7 @@ pub(in crate::cli) fn save_set_import(options: SaveSetCommandOptions) -> Result<
             println!(
                 "imported {} into {} ({} file(s)){}{}",
                 imported.id,
-                positional[0],
+                save_set,
                 imported.file_count,
                 imported
                     .label

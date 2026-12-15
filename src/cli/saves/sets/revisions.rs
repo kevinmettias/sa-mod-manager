@@ -1,6 +1,6 @@
 //! `saves set capture|branch|label|gc`: record, branch, label and prune revisions.
 
-use super::{SaveSetCommandOptions, AppError, usage_error, prune_save_objects, DryRun, print_json_report, TWO_ARGUMENTS, label_save_revision, SaveRevisionTarget, RevisionLabel, save_roots_for_command, save_root_sources, capture_save_set, CaptureRequest, CaptureOptions, THREE_ARGUMENTS, branch_save_set, BranchSaveSet, THIRD_ARGUMENT_INDEX};
+use super::{SaveSetCommandOptions, AppError, usage_error, prune_save_objects, DryRun, print_json_report, TWO_ARGUMENTS, label_save_revision, SaveRevisionTarget, RevisionLabel, save_roots_for_command, save_root_sources, capture_save_set, CaptureRequest, CaptureOptions, THREE_ARGUMENTS, branch_save_set, BranchSaveSet};
 
 /// One `saves set gc` invocation.
 pub(in crate::cli) fn save_set_gc(options: SaveSetCommandOptions) -> Result<(), AppError>
@@ -45,17 +45,18 @@ pub(in crate::cli) fn save_set_label(options: SaveSetCommandOptions) -> Result<(
     let json = options.json;
     let clear = options.clear;
 
-            if positional.len() != TWO_ARGUMENTS
+            let Some([set, revision_id]) = positional.as_array::<TWO_ARGUMENTS>()
+            else
             {
                 return Err(usage_error(
                     "saves set label needs <set> <revision>",
                 ));
-            }
+            };
             let updated = label_save_revision(
                 &SaveRevisionTarget {
                     game_root: &game_root,
-                    set: &positional[0],
-                    revision_id: &positional[1],
+                    set,
+                    revision_id,
                 },
                 &RevisionLabel {
                     label: label_text.as_deref(),
@@ -132,17 +133,18 @@ pub(in crate::cli) fn save_set_branch(options: SaveSetCommandOptions) -> Result<
     let game_root = options.game_root;
     let json = options.json;
 
-            if positional.len() != THREE_ARGUMENTS
+            let Some([from, revision, new_name]) = positional.as_array::<THREE_ARGUMENTS>()
+            else
             {
                 return Err(usage_error(
                     "saves set branch needs <set> <revision> <new-name>",
                 ));
-            }
+            };
             let branched = branch_save_set(BranchSaveSet {
                 game_root: &game_root,
-                from: &positional[0],
-                revision: &positional[1],
-                new_name: &positional[THIRD_ARGUMENT_INDEX],
+                from,
+                revision,
+                new_name,
                 description: description.as_deref(),
             })?;
             if json

@@ -1,6 +1,6 @@
 //! `saves set diff`: the differences between two revisions.
 
-use super::{SaveSetCommandOptions, AppError, TWO_ARGUMENTS, THREE_ARGUMENTS, usage_error, THIRD_ARGUMENT_INDEX, read_save_set_index, diff_save_revisions, print_json_report};
+use super::{SaveSetCommandOptions, AppError, THREE_ARGUMENTS, usage_error, THIRD_ARGUMENT_INDEX, read_save_set_index, diff_save_revisions, print_json_report};
 
 /// One `saves set diff` invocation.
 pub(in crate::cli) fn save_set_diff(options: SaveSetCommandOptions) -> Result<(), AppError>
@@ -10,14 +10,16 @@ pub(in crate::cli) fn save_set_diff(options: SaveSetCommandOptions) -> Result<()
     let game_root = options.game_root;
     let json = options.json;
 
-            if positional.len() < TWO_ARGUMENTS || positional.len() > THREE_ARGUMENTS
+            let usage = || usage_error("saves set diff needs <set> <revision> [revision]");
+            if positional.len() > THREE_ARGUMENTS
             {
-                return Err(usage_error(
-                    "saves set diff needs <set> <revision> [revision]",
-                ));
+                return Err(usage());
             }
-            let name = &positional[0];
-            let from = &positional[1];
+            let [name, from, ..] = positional.as_slice()
+            else
+            {
+                return Err(usage());
+            };
             let to = if let Some(to) = positional.get(THIRD_ARGUMENT_INDEX)
             {
                 to.clone()

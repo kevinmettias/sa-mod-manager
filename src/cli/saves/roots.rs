@@ -31,7 +31,7 @@ pub(in crate::cli) fn save_roots_for_command(
                     }
                     else
                     {
-                        format!("saves-{}", index + 1)
+                        format!("saves-{}", index.saturating_add(1))
                     },
                     path.clone(),
                 )

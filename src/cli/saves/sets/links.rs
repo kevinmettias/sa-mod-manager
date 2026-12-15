@@ -13,12 +13,13 @@ pub(in crate::cli) fn save_set_link(options: SaveSetCommandOptions) -> Result<()
     let game_root = options.game_root;
     let json = options.json;
 
-            if positional.len() != TWO_ARGUMENTS
+            let Some([set, revision_id]) = positional.as_array::<TWO_ARGUMENTS>()
+            else
             {
                 return Err(usage_error(
                     "saves set link needs <set> <revision> --provider <kind> --artifact <path>",
                 ));
-            }
+            };
             let provider = capture_provider.as_deref().ok_or_else(|| {
                 usage_error("saves set link needs --provider (e.g. input-lab)")
             })?;
@@ -28,8 +29,8 @@ pub(in crate::cli) fn save_set_link(options: SaveSetCommandOptions) -> Result<()
             let artifact = link_save_artifact(
                 &SaveRevisionTarget {
                     game_root: &game_root,
-                    set: &positional[0],
-                    revision_id: &positional[1],
+                    set,
+                    revision_id,
                 },
                 &SaveArtifactLink {
                     provider,
@@ -47,7 +48,7 @@ pub(in crate::cli) fn save_set_link(options: SaveSetCommandOptions) -> Result<()
                 artifact.provider,
                 artifact.path,
                 artifact.sha256,
-                positional[1]
+                revision_id
             );
             return Ok(());
 
@@ -63,12 +64,13 @@ pub(in crate::cli) fn save_set_unlink(options: SaveSetCommandOptions) -> Result<
     let game_root = options.game_root;
     let json = options.json;
 
-            if positional.len() != TWO_ARGUMENTS
+            let Some([set, revision_id]) = positional.as_array::<TWO_ARGUMENTS>()
+            else
             {
                 return Err(usage_error(
                     "saves set unlink needs <set> <revision> --provider <kind> --artifact <path>",
                 ));
-            }
+            };
             let provider = capture_provider.as_deref().ok_or_else(|| {
                 usage_error("saves set unlink needs --provider (e.g. input-lab)")
             })?;
@@ -78,8 +80,8 @@ pub(in crate::cli) fn save_set_unlink(options: SaveSetCommandOptions) -> Result<
             unlink_save_artifact(
                 &SaveRevisionTarget {
                     game_root: &game_root,
-                    set: &positional[0],
-                    revision_id: &positional[1],
+                    set,
+                    revision_id,
                 },
                 &SaveArtifactKey {
                     provider,
@@ -90,7 +92,7 @@ pub(in crate::cli) fn save_set_unlink(options: SaveSetCommandOptions) -> Result<
             {
                 print_json_report(&serde_json::json!({
                     "unlinked": true,
-                    "revision": positional[1],
+                    "revision": revision_id,
                     "provider": provider,
                 }))?;
                 return Ok(());
@@ -98,7 +100,7 @@ pub(in crate::cli) fn save_set_unlink(options: SaveSetCommandOptions) -> Result<
             println!(
                 "unlinked {provider} artifact {} from revision {}",
                 artifact_path.display(),
-                positional[1]
+                revision_id
             );
             return Ok(());
 
@@ -111,26 +113,23 @@ pub(in crate::cli) fn save_set_bind(options: SaveSetCommandOptions) -> Result<()
     let positional = options.positional;
     let game_root = options.game_root;
 
-            if positional.len() != TWO_ARGUMENTS
+            let Some([profile, set]) = positional.as_array::<TWO_ARGUMENTS>()
+            else
             {
                 return Err(usage_error("saves set bind needs <profile> <set>"));
-            }
-            if !is_save_set_present(&game_root, &positional[1])
+            };
+            if !is_save_set_present(&game_root, set)
             {
                 return Err(usage_error(&format!(
-                    "save set `{}` does not exist",
-                    positional[1]
+                    "save set `{set}` does not exist"
                 )));
             }
             set_profile_save_set(
                 &game_root,
-                &safe_name(&positional[0]),
-                Some(&positional[1]),
+                &safe_name(profile),
+                Some(set),
             )?;
-            println!(
-                "{} now uses save set {}",
-                positional[0], positional[1]
-            );
+            println!("{profile} now uses save set {set}");
             return Ok(());
 
 }
