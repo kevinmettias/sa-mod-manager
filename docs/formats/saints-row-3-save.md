@@ -67,9 +67,45 @@ the package does not claim its fields.
 - `0x900..0x2b54`: avatar appearance and customization blob (8788 bytes).
   *Source: Corrodias.*
 
+## Checksum investigation
+
+- Tested standard reflected CRC-32 (polynomial `0xEDB88320`) with init 0 and
+  `0xFFFFFFFF`, final xor 0 and `0xFFFFFFFF`, little- and big-endian storage,
+  over the whole file, over `0x04..EOF`, and over every prefix `0x04..k` for
+  the three owner saves. None matches the stored first dword.
+- The Apollo patch documentation for PS3 BLUS30666/BLUS31062 gives
+  `CRC32(0x04..EOF) XOR 0xFFFFFFFF` at `0x000000`; recomputing that over the
+  PC `sr3s_pc` saves yields different values, so the console recipe does not
+  describe these PC files.
+- The community save editor preserves the first dword unchanged. The
+  algorithm remains an open question; the package exposes the field without
+  verification. *Confidence: observed against owner saves 2026-12-15.*
+
+## World map
+
+- The original SR3 packfiles live under `packfiles\pc\cache\*.vpp_pc` and use
+  VPP_PC version **6** (magic `0x51890ACE`, version `6`):
+  header fields from `0x154` are entry count, package size, index size
+  (`count * 24`), names size, uncompressed data size and compressed data size
+  (`0xFFFFFFFF` when the archive is stored uncompressed). The index starts at
+  `0x800`; each 24-byte entry is `name_offset, 0, data_offset, size,
+  compressed_size, 0`; names follow at the next 0x800 boundary and data at the
+  next 0x800 boundary after names. *Confidence: observed on the Steam
+  install; matches the community v6 extractor layout.*
+- The pause-map texture is in `interface.vpp_pc` (uncompressed):
+  `ui_map_world_city.cvbm_pc` (118 bytes, data offset `0x4bc6000`) and
+  `ui_map_world_city.gvbm_pc` (2,097,152 bytes, data offset `0x4bc6800`).
+  The header is `GEKV` version 13, header size `0x76`, data size
+  `0x00200000` at `0x0c`, width `2048` at `0x20`, height `2048` at `0x22`,
+  pixel format `400` (DXT1) at `0x24`, source name
+  `ui_map_world_city.tga` at the tail. The data is DXT1 as in SR2.
+  *Confidence: observed.*
+- The world-to-image transform is not yet located; the map is uncalibrated
+  pending calibration pairs or decompiled engine code. *Confidence: unknown.*
+
 ## Open questions
 
 1. The checksum algorithm at `0x00`.
-2. World-map texture/archive path and world-to-map calibration.
+2. World-to-map calibration transform.
 3. Full field offsets for the remaining gameplay sections beyond the verified
    layout entries.
