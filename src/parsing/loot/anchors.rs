@@ -36,7 +36,8 @@ pub(super) fn resolve_loot_anchors(text: &str) -> String
 pub(super) fn take_anchor(line: &str) -> Option<(String, String, String)>
 {
     let index = find_unquoted(line, '&')?;
-    let rest = &line[index + 1..];
+    let (before, anchored) = line.split_at_checked(index)?;
+    let rest = anchored.strip_prefix('&')?;
     let name_len = rest
         .chars()
         .take_while(|character| {
@@ -47,13 +48,12 @@ pub(super) fn take_anchor(line: &str) -> Option<(String, String, String)>
     {
         return None;
     }
-    let name = rest[..name_len].to_string();
-    let after_name = &rest[name_len..];
+    let (name, after_name) = rest.split_at_checked(name_len)?;
     let value = after_name.trim_start().to_string();
     let mut cleaned = String::with_capacity(line.len());
-    cleaned.push_str(&line[..index]);
+    cleaned.push_str(before);
     cleaned.push_str(after_name.trim_start());
-    return Some((name, value, cleaned));
+    return Some((name.to_string(), value, cleaned));
 }
 
 pub(super) fn find_unquoted(text: &str, target: char) -> Option<usize>
@@ -93,10 +93,9 @@ pub(super) fn expand_aliases(line: &str, anchors: &BTreeMap<String, String>) -> 
     let characters: Vec<char> = line.chars().collect();
     let mut result = String::with_capacity(line.len());
     let mut quote: Option<char> = None;
-    let mut index = 0;
-    while index < characters.len()
+    let mut index = 0usize;
+    while let Some(&character) = characters.get(index)
     {
-        let character = characters[index];
         if let Some(active) = quote
         {
             result.push(character);
@@ -104,23 +103,24 @@ pub(super) fn expand_aliases(line: &str, anchors: &BTreeMap<String, String>) -> 
             {
                 quote = None;
             }
-            index += 1;
+            index = index.saturating_add(1);
             continue;
         }
         if character == '\'' || character == '"'
         {
             quote = Some(character);
             result.push(character);
-            index += 1;
+            index = index.saturating_add(1);
             continue;
         }
         if character != '*'
         {
             result.push(character);
-            index += 1;
+            index = index.saturating_add(1);
             continue;
         }
-        let name_len = characters[index + 1..]
+        let following = characters.get(index.saturating_add(1)..).unwrap_or_default();
+        let name_len = following
             .iter()
             .take_while(|candidate| {
                 candidate.is_ascii_alphanumeric() || **candidate == '_' || **candidate == '-'
@@ -129,16 +129,16 @@ pub(super) fn expand_aliases(line: &str, anchors: &BTreeMap<String, String>) -> 
         if name_len == 0
         {
             result.push(character);
-            index += 1;
+            index = index.saturating_add(1);
             continue;
         }
-        let name: String = characters[index + 1..index + 1 + name_len].iter().collect();
+        let name: String = following.iter().take(name_len).collect();
         let Some(value) = anchors.get(&name) else {
             result.push(character);
-            index += 1;
+            index = index.saturating_add(1);
             continue;
         };
-        let before: String = characters[..index].iter().collect();
+        let before: String = characters.iter().take(index).collect();
         let inside_flow = before.rfind('[').is_some_and(|open| {
             before.rfind(']').is_none_or(|close| open > close)
         });
@@ -152,7 +152,7 @@ pub(super) fn expand_aliases(line: &str, anchors: &BTreeMap<String, String>) -> 
         {
             result.push_str(value);
         }
-        index += 1 + name_len;
+        index = index.saturating_add(1).saturating_add(name_len);
     }
     return result;
 }

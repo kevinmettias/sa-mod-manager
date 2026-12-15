@@ -3,8 +3,6 @@
 use std::cmp::Ordering;
 use super::{parse_version, compare_versions};
 
-pub(super) const RANGE_BRACKETS_BYTES: usize = 2;
-
 pub(super) fn is_maven_range(expression: &str) -> bool
 {
     let first = expression.chars().next();
@@ -18,11 +16,7 @@ pub(super) fn is_maven_range(expression: &str) -> bool
 /// its bound; an empty bound leaves that side unbounded.
 pub(super) fn maven_range_satisfied(range: &str, version: &[u64]) -> Option<bool>
 {
-    if range.len() < RANGE_BRACKETS_BYTES
-    {
-        return None;
-    }
-    let inner = &range[1..range.len() - 1];
+    let inner = range.strip_prefix(['[', '('])?.strip_suffix([']', ')'])?;
     let Some((lower, upper)) = inner.split_once(',') else
     {
         let bound = parse_version(inner.trim())?;

@@ -1,8 +1,5 @@
 //! Value-level YAML syntax: inline flow lists and quoted scalars.
 
-/// A quoted LOOT value is wrapped in a matching pair of quotes.
-pub(super) const QUOTE_PAIR_BYTES: usize = 2;
-
 pub(super) fn flow_items(value: &str) -> Vec<String>
 {
     let value = value.trim();
@@ -37,14 +34,14 @@ pub(super) fn split_flow(inner: &str) -> Vec<&str>
             None if character == '\'' || character == '"' => quote = Some(character),
             None if character == ',' =>
             {
-                parts.push(&inner[start..index]);
-                start = index + 1;
+                parts.push(inner.get(start..index).unwrap_or_default());
+                start = index.saturating_add(1);
             }
             None =>
             {}
         }
     }
-    parts.push(&inner[start..]);
+    parts.push(inner.get(start..).unwrap_or_default());
     return parts;
 }
 
@@ -57,14 +54,14 @@ pub(super) fn unquote_value(value: &str) -> Option<String>
     {
         return None;
     }
-    if is_quoted(value, b'\'')
+    if let Some(inner) = quoted_inner(value, '\'')
     {
-        return Some(value[1..value.len() - 1].replace("''", "'"));
+        return Some(inner.replace("''", "'"));
     }
-    if is_quoted(value, b'"')
+    if let Some(inner) = quoted_inner(value, '"')
     {
         return Some(
-            value[1..value.len() - 1]
+            inner
                 .replace("\\\"", "\"")
                 .replace("\\\\", "\\"),
         );
@@ -72,9 +69,9 @@ pub(super) fn unquote_value(value: &str) -> Option<String>
     return Some(value.to_string());
 }
 
-/// Whether `value` starts and ends with the same quote byte.
-pub(super) fn is_quoted(value: &str, quote: u8) -> bool
+/// The text between a matching pair of `quote` characters that wraps `value`,
+/// or `None` when `value` is not wrapped in that pair.
+pub(super) fn quoted_inner(value: &str, quote: char) -> Option<&str>
 {
-    let bytes = value.as_bytes();
-    return bytes.len() >= QUOTE_PAIR_BYTES && bytes[0] == quote && bytes[bytes.len() - 1] == quote;
+    return value.strip_prefix(quote)?.strip_suffix(quote);
 }

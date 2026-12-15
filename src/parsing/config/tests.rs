@@ -39,13 +39,14 @@ fn honors_explicit_game_root_and_preserves_unknown_fields()
         .fixture("the test fixture is created before this assertion reads it");
     // The mod config resolves under the explicit game root (the `Z:/…` prefix
     // is preserved verbatim in the joined path root).
+    let first_mod = profile.mods.first().fixture("the profile lists one mod");
     assert!(
-        profile.mods[0]
+        first_mod
             .config
             .to_string_lossy()
             .starts_with("Z:/Custom Install"),
         "config was {}",
-        profile.mods[0].config.display()
+        first_mod.config.display()
     );
     // The unmodeled top-level field is preserved.
     assert_eq!(

@@ -34,12 +34,13 @@ pub(super) fn split_key(content: &str) -> Option<(&str, Option<&str>)>
 
 pub(super) fn split_at_key(content: &str, colon: usize) -> Option<(&str, Option<&str>)>
 {
-    let key = content[..colon].trim();
+    let (key, from_colon) = content.split_at_checked(colon)?;
+    let key = key.trim();
     if key.is_empty()
     {
         return None;
     }
-    let value = content[colon + 1..].trim();
+    let value = from_colon.strip_prefix(':')?.trim();
     if value.is_empty()
     {
         return Some((key, None));
@@ -56,8 +57,7 @@ pub(super) fn list_item(content: &str) -> Option<&str>
     {
         return Some("");
     }
-    let first = rest.as_bytes()[0];
-    if first == b' ' || first == b'\t'
+    if rest.starts_with([' ', '\t'])
     {
         return Some(rest.trim_start());
     }

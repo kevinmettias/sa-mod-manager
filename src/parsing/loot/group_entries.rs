@@ -11,7 +11,10 @@ pub(super) fn handle_group_line(rules: &mut LootRules, state: &mut ParseState, c
         {
             if split_key(item).is_none()
             {
-                append_group_item(&mut rules.groups[open.scope], open.field, item);
+                if let Some(group) = rules.groups.get_mut(open.scope)
+                {
+                    append_group_item(group, open.field, item);
+                }
                 return;
             }
             if open.field == ListField::Ignore
@@ -22,12 +25,13 @@ pub(super) fn handle_group_line(rules: &mut LootRules, state: &mut ParseState, c
         let Some((key, value)) = split_key(item) else {
             return;
         };
-        rules.groups.push(LootGroupRule::default());
-        let index = rules.groups.len() - 1;
+        let index = rules.groups.len();
+        let mut group = LootGroupRule::default();
         state.entry = Some(index);
         state.entry_indent = indent;
         let line = KeyLine { key, value };
-        state.pending = group_key(&mut rules.groups[index], index, line);
+        state.pending = group_key(&mut group, index, line);
+        rules.groups.push(group);
         return;
     }
     let (Some(index), true) = (state.entry, indent > state.entry_indent) else {
@@ -36,8 +40,11 @@ pub(super) fn handle_group_line(rules: &mut LootRules, state: &mut ParseState, c
     let Some((key, value)) = split_key(content) else {
         return;
     };
+    let Some(group) = rules.groups.get_mut(index) else {
+        return;
+    };
     let line = KeyLine { key, value };
-    state.pending = group_key(&mut rules.groups[index], index, line);
+    state.pending = group_key(group, index, line);
 }
 
 pub(super) fn group_key(group: &mut LootGroupRule, scope: usize, line: KeyLine<'_>) -> Option<PendingList>

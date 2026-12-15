@@ -65,9 +65,7 @@ pub(super) fn caret_satisfied(bound: &str, version: &[u64]) -> Option<bool>
 {
     let lower = parse_version(bound)?;
     let index = caret_upper_index(&lower);
-    let mut upper = lower.clone();
-    upper.truncate(index + 1);
-    upper[index] = upper[index].saturating_add(1);
+    let upper = bump_last(lower.get(..=index)?)?;
     return Some(is_in_range(version, &lower, &upper));
 }
 
@@ -96,17 +94,15 @@ pub(super) fn tilde_satisfied(bound: &str, version: &[u64]) -> Option<bool>
 {
     let lower = parse_version(bound)?;
     let names_minor = bound.split('.').count() >= MAJOR_MINOR_COMPONENTS;
-    let mut upper = lower.clone();
-    if names_minor
+    let kept = if names_minor
     {
-        upper.truncate(MAJOR_MINOR_COMPONENTS);
-        upper[1] = upper[1].saturating_add(1);
+        MAJOR_MINOR_COMPONENTS
     }
     else
     {
-        upper.truncate(1);
-        upper[0] = upper[0].saturating_add(1);
-    }
+        1
+    };
+    let upper = bump_last(lower.get(..kept)?)?;
     return Some(is_in_range(version, &lower, &upper));
 }
 
@@ -135,14 +131,20 @@ pub(super) fn is_wildcard(part: &str) -> bool
 
 pub(super) fn is_prefix_match(prefix: &[u64], version: &[u64]) -> bool
 {
-    if prefix.is_empty()
-    {
+    let Some(upper) = bump_last(prefix) else {
         return true;
-    }
-    let mut upper = prefix.to_vec();
-    let last = upper.len() - 1;
-    upper[last] = upper[last].saturating_add(1);
+    };
     return is_in_range(version, prefix, &upper);
+}
+
+/// `components` with its last component raised by one: the exclusive upper
+/// end of the range those components name. `None` when there are none.
+pub(super) fn bump_last(components: &[u64]) -> Option<Vec<u64>>
+{
+    let (last, kept) = components.split_last()?;
+    let mut upper = kept.to_vec();
+    upper.push(last.saturating_add(1));
+    return Some(upper);
 }
 
 pub(super) fn is_in_range(version: &[u64], lower: &[u64], upper: &[u64]) -> bool

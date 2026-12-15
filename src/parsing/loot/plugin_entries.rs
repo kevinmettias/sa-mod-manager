@@ -16,7 +16,10 @@ pub(super) fn handle_plugin_line(rules: &mut LootRules, state: &mut ParseState, 
             // new entry.
             if split_key(item).is_none()
             {
-                append_plugin_item(&mut rules.plugins[open.scope], open.field, item);
+                if let Some(plugin) = rules.plugins.get_mut(open.scope)
+                {
+                    append_plugin_item(plugin, open.field, item);
+                }
                 return;
             }
             if open.field == ListField::Ignore
@@ -27,12 +30,13 @@ pub(super) fn handle_plugin_line(rules: &mut LootRules, state: &mut ParseState, 
         let Some((key, value)) = split_key(item) else {
             return;
         };
-        rules.plugins.push(LootPluginRule::default());
-        let index = rules.plugins.len() - 1;
+        let index = rules.plugins.len();
+        let mut plugin = LootPluginRule::default();
         state.entry = Some(index);
         state.entry_indent = indent;
         let line = KeyLine { key, value };
-        state.pending = plugin_key(&mut rules.plugins[index], index, line);
+        state.pending = plugin_key(&mut plugin, index, line);
+        rules.plugins.push(plugin);
         return;
     }
     let (Some(index), true) = (state.entry, indent > state.entry_indent) else {
@@ -41,8 +45,11 @@ pub(super) fn handle_plugin_line(rules: &mut LootRules, state: &mut ParseState, 
     let Some((key, value)) = split_key(content) else {
         return;
     };
+    let Some(plugin) = rules.plugins.get_mut(index) else {
+        return;
+    };
     let line = KeyLine { key, value };
-    state.pending = plugin_key(&mut rules.plugins[index], index, line);
+    state.pending = plugin_key(plugin, index, line);
 }
 
 pub(super) fn plugin_key(plugin: &mut LootPluginRule, scope: usize, line: KeyLine<'_>) -> Option<PendingList>

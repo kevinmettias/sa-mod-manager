@@ -66,7 +66,7 @@ pub(crate) fn parse_loot_rules(text: &str) -> LootRules
         {
             continue;
         }
-        let indent = line.len() - line.trim_start().len();
+        let indent = line.len().saturating_sub(line.trim_start().len());
         if indent == 0
         {
             state.open_section(content);

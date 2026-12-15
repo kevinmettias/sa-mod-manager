@@ -1,10 +1,5 @@
 use super::*;
 
-/// Fixture values: the LOOT rules under judgment are what these name.
-const SAMPLE_PLUGIN_COUNT: usize = 3;
-const SAMPLE_TWO: usize = 2;
-const THIRD_INDEX: usize = 2;
-
 #[test]
 fn merging_documents_unions_rules_and_lets_the_userlist_group_win()
 {
@@ -26,7 +21,7 @@ fn merging_documents_unions_rules_and_lets_the_userlist_group_win()
             "    group: ui\n",
         )),
     );
-    let plugin = &rules.plugins[0];
+    let plugin = rules.plugins.first().expect("the merged plugin rule");
     assert_eq!(plugin.after, vec!["b.esp".to_string()]);
     assert_eq!(plugin.before, vec!["c.esp".to_string()]);
     assert_eq!(plugin.group.as_deref(), Some("ui"));
@@ -48,21 +43,23 @@ fn anchors_and_aliases_resolve_shared_ordering_values()
         "    after: [x.esp, *base]\n",
     );
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.plugins.len(), SAMPLE_PLUGIN_COUNT);
-    assert_eq!(rules.plugins[0].after, vec!["b.esp", "c.esp"]);
+    let [first, second, third] = rules.plugins.as_slice() else {
+        panic!("expected three plugin rules, got {:?}", rules.plugins);
+    };
+    assert_eq!(first.after, vec!["b.esp", "c.esp"]);
     assert_eq!(
-        rules.plugins[0].group.as_deref(),
+        first.group.as_deref(),
         Some("UI"),
         "a scalar anchor is recorded without its token"
     );
     assert_eq!(
-        rules.plugins[1].after,
+        second.after,
         vec!["b.esp", "c.esp"],
         "a whole-value alias expands to the anchored flow list"
     );
-    assert_eq!(rules.plugins[1].group.as_deref(), Some("UI"));
+    assert_eq!(second.group.as_deref(), Some("UI"));
     assert_eq!(
-        rules.plugins[THIRD_INDEX].after,
+        third.after,
         vec!["x.esp", "b.esp", "c.esp"],
         "an alias inside a flow list splices the anchored items"
     );
@@ -72,9 +69,11 @@ fn anchors_and_aliases_resolve_shared_ordering_values()
 fn a_utf8_bom_does_not_hide_the_first_section()
 {
     let rules = parse_loot_rules("\u{feff}plugins:\n  - name: a.esp\n    after: [b.esp]\n");
-    assert_eq!(rules.plugins.len(), 1);
-    assert_eq!(rules.plugins[0].name, "a.esp");
-    assert_eq!(rules.plugins[0].after, vec!["b.esp".to_string()]);
+    let [plugin] = rules.plugins.as_slice() else {
+        panic!("expected one plugin rule, got {:?}", rules.plugins);
+    };
+    assert_eq!(plugin.name, "a.esp");
+    assert_eq!(plugin.after, vec!["b.esp".to_string()]);
 }
 
 #[test]
@@ -99,8 +98,9 @@ plugins:
         util: 'TES5Edit'
 ";
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.plugins.len(), 1);
-    let plugin = &rules.plugins[0];
+    let [plugin] = rules.plugins.as_slice() else {
+        panic!("expected one plugin rule, got {:?}", rules.plugins);
+    };
     assert_eq!(plugin.name, "SkyUI.esp");
     assert_eq!(plugin.after, vec!["Skyrim.esm".to_string()]);
     assert_eq!(plugin.before, vec!["HUD.esp".to_string(), "MCM.esp".to_string()]);
@@ -121,12 +121,14 @@ groups:
     after: [Overhauls]
 ";
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.groups.len(), SAMPLE_TWO);
-    assert_eq!(rules.groups[0].name, "default");
-    assert!(rules.groups[0].after.is_empty());
-    assert_eq!(rules.groups[1].name, "Patches");
+    let [first, second] = rules.groups.as_slice() else {
+        panic!("expected two group rules, got {:?}", rules.groups);
+    };
+    assert_eq!(first.name, "default");
+    assert!(first.after.is_empty());
+    assert_eq!(second.name, "Patches");
     assert_eq!(
-        rules.groups[1].after,
+        second.after,
         vec!["default".to_string(), "Overhauls".to_string()]
     );
 }
@@ -152,10 +154,12 @@ fn plugin_text_forms_parse_to_the_same_rule()
     for (text, name, after) in SAMPLE_PLUGIN_TEXTS
     {
         let rules = parse_loot_rules(text);
-        assert_eq!(rules.plugins.len(), 1);
-        assert_eq!(rules.plugins[0].name, name);
+        let [plugin] = rules.plugins.as_slice() else {
+            panic!("expected one plugin rule, got {:?}", rules.plugins);
+        };
+        assert_eq!(plugin.name, name);
         let expected: Vec<String> = after.iter().map(|entry| entry.to_string()).collect();
-        assert_eq!(rules.plugins[0].after, expected);
+        assert_eq!(plugin.after, expected);
     }
 }
 
@@ -172,8 +176,10 @@ plugins:
   - name: 'Real.esp'
 ";
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.plugins.len(), 1);
-    assert_eq!(rules.plugins[0].name, "Real.esp");
+    let [plugin] = rules.plugins.as_slice() else {
+        panic!("expected one plugin rule, got {:?}", rules.plugins);
+    };
+    assert_eq!(plugin.name, "Real.esp");
 }
 
 #[test]
@@ -189,9 +195,11 @@ plugins:
   - name: 'B.esp'
 ";
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.plugins.len(), SAMPLE_TWO);
-    assert_eq!(rules.plugins[0].name, "A.esp");
-    assert_eq!(rules.plugins[1].name, "B.esp");
+    let [first, second] = rules.plugins.as_slice() else {
+        panic!("expected two plugin rules, got {:?}", rules.plugins);
+    };
+    assert_eq!(first.name, "A.esp");
+    assert_eq!(second.name, "B.esp");
 }
 
 #[test]
@@ -199,8 +207,10 @@ fn tab_indentation_parses_entries_and_block_lists()
 {
     let text = "plugins:\n\t- name: 'A.esp'\n\t  after:\n\t    - 'B.esp'\n";
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.plugins.len(), 1);
-    assert_eq!(rules.plugins[0].after, vec!["B.esp".to_string()]);
+    let [plugin] = rules.plugins.as_slice() else {
+        panic!("expected one plugin rule, got {:?}", rules.plugins);
+    };
+    assert_eq!(plugin.after, vec!["B.esp".to_string()]);
 }
 
 #[test]
@@ -208,8 +218,9 @@ fn flow_lists_keep_commas_inside_quoted_items()
 {
     let text = "plugins:\n  - name: 'A.esp'\n    after: ['B, C.esp', \"D,E.esp\"]\n";
     let rules = parse_loot_rules(text);
+    let plugin = rules.plugins.first().expect("the plugin rule");
     assert_eq!(
-        rules.plugins[0].after,
+        plugin.after,
         vec!["B, C.esp".to_string(), "D,E.esp".to_string()]
     );
 }
@@ -225,10 +236,12 @@ plugins:
   - name: 'B.esp'
 ";
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.plugins.len(), SAMPLE_TWO);
-    assert!(rules.plugins[0].after.is_empty());
-    assert!(rules.plugins[0].before.is_empty());
-    assert_eq!(rules.plugins[1].name, "B.esp");
+    let [first, second] = rules.plugins.as_slice() else {
+        panic!("expected two plugin rules, got {:?}", rules.plugins);
+    };
+    assert!(first.after.is_empty());
+    assert!(first.before.is_empty());
+    assert_eq!(second.name, "B.esp");
 }
 
 #[test]
@@ -236,8 +249,9 @@ fn double_quoted_hashes_and_trailing_comments_parse()
 {
     let text = "plugins:\n  - name: \"Plugin#2.esp\" # noted\n    after: [\"A#B.esp\"]\n";
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.plugins[0].name, "Plugin#2.esp");
-    assert_eq!(rules.plugins[0].after, vec!["A#B.esp".to_string()]);
+    let plugin = rules.plugins.first().expect("the plugin rule");
+    assert_eq!(plugin.name, "Plugin#2.esp");
+    assert_eq!(plugin.after, vec!["A#B.esp".to_string()]);
 }
 
 #[test]
@@ -256,13 +270,15 @@ plugins:
     - 'E.esp'
 ";
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.plugins.len(), SAMPLE_TWO);
+    let [first, second] = rules.plugins.as_slice() else {
+        panic!("expected two plugin rules, got {:?}", rules.plugins);
+    };
     assert_eq!(
-        rules.plugins[0].after,
+        first.after,
         vec!["B.esp".to_string(), "C.esp".to_string()]
     );
-    assert_eq!(rules.plugins[1].name, "D.esp");
-    assert_eq!(rules.plugins[1].before, vec!["E.esp".to_string()]);
+    assert_eq!(second.name, "D.esp");
+    assert_eq!(second.before, vec!["E.esp".to_string()]);
 }
 
 #[test]
@@ -277,8 +293,10 @@ plugins:
   - name: 'B.esp'
 ";
     let rules = parse_loot_rules(text);
-    assert_eq!(rules.plugins.len(), SAMPLE_TWO);
-    assert_eq!(rules.plugins[0].name, "A.esp");
-    assert!(rules.plugins[0].after.is_empty());
-    assert_eq!(rules.plugins[1].name, "B.esp");
+    let [first, second] = rules.plugins.as_slice() else {
+        panic!("expected two plugin rules, got {:?}", rules.plugins);
+    };
+    assert_eq!(first.name, "A.esp");
+    assert!(first.after.is_empty());
+    assert_eq!(second.name, "B.esp");
 }
