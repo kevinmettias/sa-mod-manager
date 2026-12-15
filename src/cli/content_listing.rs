@@ -98,12 +98,10 @@ pub(super) fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppErr
         {
             println!("  {} [{}]", target.target, target.providers.join(", "));
         }
-        if report.targets.len() > ASSETS_SAMPLE
+        let hidden = report.targets.len().saturating_sub(ASSETS_SAMPLE);
+        if hidden > 0
         {
-            println!(
-                "  … and {} more",
-                report.targets.len() - ASSETS_SAMPLE
-            );
+            println!("  … and {hidden} more");
         }
         for manifest in &report.unreadable
         {
@@ -132,9 +130,10 @@ pub(super) fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppErr
     {
         println!("  {} [{}]", asset.target, asset.providers.join(", "));
     }
-    if assets.len() > ASSETS_SAMPLE
+    let hidden = assets.len().saturating_sub(ASSETS_SAMPLE);
+    if hidden > 0
     {
-        println!("  … and {} more", assets.len() - ASSETS_SAMPLE);
+        println!("  … and {hidden} more");
     }
     return Ok(());
 }
@@ -214,9 +213,10 @@ pub(super) fn handle_configs_command(arguments: Vec<String>) -> Result<(), AppEr
             config.settings
         );
     }
-    if configs.len() > ASSETS_SAMPLE
+    let hidden = configs.len().saturating_sub(ASSETS_SAMPLE);
+    if hidden > 0
     {
-        println!("  … and {} more", configs.len() - ASSETS_SAMPLE);
+        println!("  … and {hidden} more");
     }
     return Ok(());
 }

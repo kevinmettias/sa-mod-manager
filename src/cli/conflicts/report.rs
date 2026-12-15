@@ -102,9 +102,10 @@ pub(in crate::cli) fn handle_conflicts_command(arguments: Vec<String>) -> Result
             {
                 println!("    {target}");
             }
-            if targets.len() > TARGET_LIST_LIMIT
+            let hidden = targets.len().saturating_sub(TARGET_LIST_LIMIT);
+            if hidden > 0
             {
-                println!("    … and {} more", targets.len() - TARGET_LIST_LIMIT);
+                println!("    … and {hidden} more");
             }
         }
         if groups.is_empty()
@@ -187,7 +188,9 @@ pub(in crate::cli) fn handle_conflicts_command(arguments: Vec<String>) -> Result
             .iter()
             .filter(|conflict| conflict.documentation)
             .count();
-        let functional = conflicts.len().saturating_sub(protected + documentation);
+        let functional = conflicts
+            .len()
+            .saturating_sub(protected.saturating_add(documentation));
         println!(
             "{functional} file conflict(s) ({protected} protected, {documentation} documentation-only):"
         );

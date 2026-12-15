@@ -97,12 +97,10 @@ pub(in crate::cli) fn print_line_differences(
     {
         print_line_pair(pair);
     }
-    if shown < pairs.len()
+    let hidden = pairs.len().saturating_sub(shown);
+    if hidden > 0
     {
-        println!(
-            "    ... {} more difference(s); raise --lines or use --json",
-            pairs.len() - shown
-        );
+        println!("    ... {hidden} more difference(s); raise --lines or use --json");
     }
 }
 

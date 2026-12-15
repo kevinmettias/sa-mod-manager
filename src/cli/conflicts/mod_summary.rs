@@ -93,12 +93,10 @@ pub(in crate::cli) fn print_mod_conflict_summary(profile: &str, report: &ModConf
                 collision.steps.join(", ")
             );
         }
-        if report.cross_kind.len() > CROSS_KIND_ROWS_SHOWN
+        let hidden = report.cross_kind.len().saturating_sub(CROSS_KIND_ROWS_SHOWN);
+        if hidden > 0
         {
-            println!(
-                "  … and {} more",
-                report.cross_kind.len() - CROSS_KIND_ROWS_SHOWN
-            );
+            println!("  … and {hidden} more");
         }
     }
     if !report.bootstrap.is_empty()

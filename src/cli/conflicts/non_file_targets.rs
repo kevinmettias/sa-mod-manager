@@ -26,12 +26,10 @@ pub(crate) fn print_shared_non_file_conflicts(
                 collision.steps.join(", ")
             );
         }
-        if cross_kind.len() > CROSS_KIND_ROWS_SHOWN
+        let hidden = cross_kind.len().saturating_sub(CROSS_KIND_ROWS_SHOWN);
+        if hidden > 0
         {
-            println!(
-                "  … and {} more",
-                cross_kind.len() - CROSS_KIND_ROWS_SHOWN
-            );
+            println!("  … and {hidden} more");
         }
     }
     if !bootstrap.is_empty()
@@ -49,12 +47,10 @@ pub(crate) fn print_shared_non_file_conflicts(
                 collision.providers.join(", ")
             );
         }
-        if bootstrap.len() > CROSS_KIND_ROWS_SHOWN
+        let hidden = bootstrap.len().saturating_sub(CROSS_KIND_ROWS_SHOWN);
+        if hidden > 0
         {
-            println!(
-                "  … and {} more",
-                bootstrap.len() - CROSS_KIND_ROWS_SHOWN
-            );
+            println!("  … and {hidden} more");
         }
     }
 }

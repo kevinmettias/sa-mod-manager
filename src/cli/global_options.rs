@@ -3,9 +3,7 @@
 use crate::prelude::{AppError, PathBuf};
 use super::{GAME_FLAG, existing_game_root};
 
-/// A flag/value pair advances two arguments; verbosity steps are two levels.
-pub(super) const PAIR_STEP: usize = 2;
-
+/// Verbosity steps are two levels.
 pub(super) const VERBOSE_STEP: i32 = 2;
 
 pub(super) const CONFIG_FLAG: &str = "--config";
@@ -43,21 +41,24 @@ pub(super) const ERROR_SHORT_FLAG: &str = "-qq";
 /// matter which command parses the flag.
 pub(super) fn normalize_game_flag_arguments(arguments: &mut [String]) -> Result<(), AppError>
 {
-    let mut index = 0;
-    while index + 1 < arguments.len()
+    let mut words = arguments.iter_mut();
+    while let Some(word) = words.next()
     {
-        if arguments[index] == GAME_FLAG
+        if word.as_str() != GAME_FLAG
         {
-            let given = PathBuf::from(&arguments[index + 1]);
-            let root = existing_game_root(&arguments[index + 1])?;
-            if root != given
-            {
-                arguments[index + 1] = root.display().to_string();
-            }
-            index += PAIR_STEP;
             continue;
         }
-        index += 1;
+        // The value is consumed with its flag, so it is never read as a flag.
+        let Some(value) = words.next() else
+        {
+            break;
+        };
+        let given = PathBuf::from(value.as_str());
+        let root = existing_game_root(value.as_str())?;
+        if root != given
+        {
+            *value = root.display().to_string();
+        }
     }
     return Ok(());
 }
@@ -72,22 +73,22 @@ pub(super) fn extract_verbosity_from_arguments(arguments: &mut Vec<String>) -> O
     let mut saw_flag = false;
     arguments.retain(|arg| match arg.as_str() {
         VERBOSE_SHORT_FLAG | VERBOSE_FLAG => {
-            verbosity += 1;
+            verbosity = verbosity.saturating_add(1);
             saw_flag = true;
             false
         }
         TRACE_SHORT_FLAG => {
-            verbosity += VERBOSE_STEP;
+            verbosity = verbosity.saturating_add(VERBOSE_STEP);
             saw_flag = true;
             false
         }
         QUIET_SHORT_FLAG | QUIET_FLAG => {
-            verbosity -= 1;
+            verbosity = verbosity.saturating_sub(1);
             saw_flag = true;
             false
         }
         ERROR_SHORT_FLAG => {
-            verbosity -= VERBOSE_STEP;
+            verbosity = verbosity.saturating_sub(VERBOSE_STEP);
             saw_flag = true;
             false
         }
