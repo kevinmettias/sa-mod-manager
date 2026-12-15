@@ -38,27 +38,24 @@ pub(crate) fn launch_emulator_state(
             "no emulator profiles are registered; run `emulator register`".to_string(),
         ));
     }
-    let profile = match profile_id
+    let profile = if let Some(id) = profile_id
     {
-        Some(id) =>
-        {
-            let wanted = safe_name(id);
-            profiles
-                .into_iter()
-                .find(|profile| profile.id == wanted)
-                .ok_or_else(|| {
-                    AppError::Usage(format!("no emulator profile named `{id}`"))
-                })?
-        }
-        None =>
-        {
-            let [only] = profiles.as_slice() else {
-                return Err(AppError::Usage(
-                    "several emulator profiles are registered; pass --profile".to_string(),
-                ));
-            };
-            only.clone()
-        }
+        let wanted = safe_name(id);
+        profiles
+            .into_iter()
+            .find(|profile| profile.id == wanted)
+            .ok_or_else(|| {
+                AppError::Usage(format!("no emulator profile named `{id}`"))
+            })?
+    }
+    else
+    {
+        let [only] = profiles.as_slice() else {
+            return Err(AppError::Usage(
+                "several emulator profiles are registered; pass --profile".to_string(),
+            ));
+        };
+        only.clone()
     };
     let inspection = inspect_artifact("emulator", None, state)?;
     if inspection.kind != "emulator-state" || !inspection.valid

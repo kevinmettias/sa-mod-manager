@@ -89,17 +89,7 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
         .first()
         .and_then(|start| u32_at(&bytes, *start))
         .unwrap_or_default();
-    // The name follows the version dword; a truncated field reads as far as
-    // the file goes.
-    let save_name = payloads.first().map(|start| {
-        let after_version = start
-            .checked_add(U32_BYTES)
-            .and_then(|name_start| bytes.get(name_start..))
-            .unwrap_or_default();
-        let raw = after_version.get(..SA_NAME_BYTES).unwrap_or(after_version);
-        let name = raw.split(|byte| *byte == 0).next().unwrap_or(raw);
-        String::from_utf8_lossy(name).trim().to_string()
-    });
+    let save_name = payloads.first().map(|start| save_name_at(&bytes, *start));
 
     // Block 1: skip the variable global-variable area to reach the script
     // section whose offsets the format documents.
@@ -152,6 +142,19 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
         on_mission_address,
         confidence,
     });
+}
+
+/// The save name in block 0's payload, after its version dword and up to its
+/// terminator; a truncated field reads as far as the file goes.
+fn save_name_at(bytes: &[u8], block_0: usize) -> String
+{
+    let after_version = block_0
+        .checked_add(U32_BYTES)
+        .and_then(|name_start| bytes.get(name_start..))
+        .unwrap_or_default();
+    let raw = after_version.get(..SA_NAME_BYTES).unwrap_or(after_version);
+    let name = raw.split(|byte| *byte == 0).next().unwrap_or(raw);
+    return String::from_utf8_lossy(name).trim().to_string();
 }
 
 pub(super) fn slot_from_name(path: &Path) -> Option<u8>
