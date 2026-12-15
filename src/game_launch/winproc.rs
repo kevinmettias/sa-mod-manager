@@ -115,8 +115,9 @@ pub(super) fn running_programs() -> Vec<(String, u32)>
     let mut more = unsafe { first_program(snapshot, &mut entry) } != Bool(0);
     while more
     {
-        let length = entry.exe_file.iter().position(|unit| *unit == 0).unwrap_or(entry.exe_file.len());
-        programs.push((String::from_utf16_lossy(&entry.exe_file[..length]), entry.program_id));
+        // The name runs to the first NUL, or fills the field when there is none.
+        let name = entry.exe_file.split(|unit| *unit == 0).next().unwrap_or_default();
+        programs.push((String::from_utf16_lossy(name), entry.program_id));
         // SAFETY: as above; the API overwrites `entry` with the next process.
         more = unsafe { next_program(snapshot, &mut entry) } != Bool(0);
     }
@@ -149,8 +150,8 @@ pub(super) fn program_image_path(pid: u32) -> Option<std::path::PathBuf>
     {
         return None;
     }
-    let length = (size.0 as usize).min(buffer.len());
-    return Some(std::path::PathBuf::from(std::ffi::OsString::from_wide(&buffer[..length])));
+    buffer.truncate(size.0 as usize);
+    return Some(std::path::PathBuf::from(std::ffi::OsString::from_wide(&buffer)));
 }
 
 fn query_image_name_fn() -> Option<QueryImageNameFn>

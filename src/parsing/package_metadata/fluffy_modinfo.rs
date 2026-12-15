@@ -67,17 +67,11 @@ pub(super) fn is_metadata_comment_or_blank(line: &str) -> bool
 /// `key=value`; accept whichever separator appears first.
 pub(super) fn split_modinfo_line(line: &str) -> Option<(&str, &str)>
 {
-    let separator = match (line.find(':'), line.find('='))
-    {
-        (Some(colon), Some(equals)) => colon.min(equals),
-        (Some(colon), None) => colon,
-        (None, Some(equals)) => equals,
-        (None, None) => return None,
-    };
-    let key = line[..separator].trim();
+    let (key, value) = line.split_once([':', '='])?;
+    let key = key.trim();
     if key.is_empty() || key.contains(char::is_whitespace)
     {
         return None;
     }
-    return Some((key, line[separator + 1..].trim()));
+    return Some((key, value.trim()));
 }

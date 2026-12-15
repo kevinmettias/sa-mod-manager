@@ -19,12 +19,18 @@ pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<Line
     let mut loser_by_key: BTreeMap<String, &LineAt> = BTreeMap::new();
     for line in winner
     {
-        *winner_counts.entry(pair_identity(line)).or_insert(0) += 1;
+        winner_counts
+            .entry(pair_identity(line))
+            .and_modify(|count| *count = count.saturating_add(1))
+            .or_insert(1);
     }
     for line in loser
     {
         let identity = pair_identity(line);
-        *loser_counts.entry(identity.clone()).or_insert(0) += 1;
+        loser_counts
+            .entry(identity.clone())
+            .and_modify(|count| *count = count.saturating_add(1))
+            .or_insert(1);
         loser_by_key.entry(identity).or_insert(line);
     }
     let unambiguous = |identity: &str| {
@@ -128,7 +134,10 @@ pub(super) fn pair_key_counts(text: &str) -> BTreeMap<String, usize>
             continue;
         }
         let key = pair_key(section.as_deref(), trimmed);
-        *counts.entry(key).or_insert(0) += 1;
+        counts
+            .entry(key)
+            .and_modify(|count| *count = count.saturating_add(1))
+            .or_insert(1);
     }
     return counts;
 }

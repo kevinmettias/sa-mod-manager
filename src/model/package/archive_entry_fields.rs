@@ -53,6 +53,6 @@ mod tests
         fields.path = Some("SR3/Readme.txt".to_string());
         fields.flush_into(&mut entries);
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].path, "SR3/Readme.txt");
+        assert_eq!(entries.first().expect("the relative entry").path, "SR3/Readme.txt");
     }
 }

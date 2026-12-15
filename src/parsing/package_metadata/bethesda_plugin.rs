@@ -41,12 +41,13 @@ pub(super) fn bethesda_plugin_metadata(package: &Path, path: &str) -> Option<Pac
 /// declaration (this plugin loads after that file).
 pub(super) fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
 {
-    if bytes.len() < TES4_HEADER_BYTES || &bytes[0..TES4_MAGIC_BYTES] != b"TES4"
+    let header = bytes.get(..TES4_HEADER_BYTES)?;
+    if header.get(..TES4_MAGIC_BYTES)? != b"TES4"
     {
         return None;
     }
-    let data_size = u32::from_le_bytes(bytes[TES4_DATA_SIZE_AT..TES4_FLAGS_AT].try_into().ok()?) as usize;
-    let flags = u32::from_le_bytes(bytes[TES4_FLAGS_AT..TES4_FLAGS_AT + U32_BYTES].try_into().ok()?);
+    let data_size = u32::from_le_bytes(*header.get(TES4_DATA_SIZE_AT..)?.first_chunk::<U32_BYTES>()?) as usize;
+    let flags = u32::from_le_bytes(*header.get(TES4_FLAGS_AT..)?.first_chunk::<U32_BYTES>()?);
     // Compressed header data (rare) is not decoded here; report nothing rather
     // than guessing at the master list.
     if flags & TES4_COMPRESSED_FLAG != 0
@@ -59,15 +60,18 @@ pub(super) fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<Packag
         .min(bytes.len());
     let mut masters = Vec::new();
     let mut version = None;
-    while offset + TES4_RECORD_HEADER_BYTES <= end
+    while let Some(start) = offset
+        .checked_add(TES4_RECORD_HEADER_BYTES)
+        .filter(|start| *start <= end)
     {
-        let kind = &bytes[offset..offset + U32_BYTES];
-        let size = u16::from_le_bytes(
-            bytes[offset + TES4_FIELD_SIZE_AT..offset + TES4_RECORD_HEADER_BYTES]
+        let record_header = bytes.get(offset..start)?;
+        let kind = record_header.get(..U32_BYTES)?;
+        let size = usize::from(u16::from_le_bytes(
+            record_header
+                .get(TES4_FIELD_SIZE_AT..)?
                 .try_into()
                 .ok()?,
-        ) as usize;
-        let start = offset + TES4_RECORD_HEADER_BYTES;
+        ));
         let Some(data) = bytes.get(start..start.saturating_add(size)) else {
             break;
         };
@@ -82,9 +86,9 @@ pub(super) fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<Packag
                 masters.push(name);
             }
         }
-        else if kind == b"HEDR" && data.len() >= U32_BYTES
+        else if kind == b"HEDR" && let Some(field) = data.first_chunk::<U32_BYTES>()
         {
-            let value = f32::from_le_bytes(data[..U32_BYTES].try_into().ok()?);
+            let value = f32::from_le_bytes(*field);
             version = Some(format!("{value}"));
         }
         offset = start.saturating_add(size);

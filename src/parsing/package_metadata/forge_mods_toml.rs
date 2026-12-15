@@ -2,9 +2,6 @@
 
 use super::{PackageMetadata, BTreeMap, DeclaredDependency};
 
-/// A quoted TOML value is wrapped in a matching pair of quotes.
-pub(super) const QUOTE_PAIR_BYTES: usize = 2;
-
 /// A deliberately small TOML reader for Forge/NeoForge `mods.toml`: it reads
 /// `[[mods]]`, `[[dependencies.<owner>]]` and their scalar keys. Anything more
 /// exotic is ignored rather than guessed at.
@@ -191,12 +188,10 @@ pub(super) fn toml_list_text(value: &str) -> Option<String>
 pub(super) fn unquote_toml(value: &str) -> String
 {
     let trimmed = value.trim();
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if trimmed.len() >= QUOTE_PAIR_BYTES
-        && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
-            || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
-    {
-        return trimmed[1..trimmed.len() - 1].to_string();
-    }
-    return trimmed.to_string();
+    // A value wrapped in a matching pair of quotes loses the pair.
+    let inner = ['"', '\'']
+        .into_iter()
+        .find_map(|quote| trimmed.strip_prefix(quote)?.strip_suffix(quote))
+        .unwrap_or(trimmed);
+    return inner.to_string();
 }

@@ -83,9 +83,12 @@ fn config_line_identity_ignores_inline_comments_and_separator_spacing()
         vec!["Other=3".to_string()]
     );
     let pairs = pair_lines_by_key(&winner_only, &loser_only);
-    assert_eq!(pairs.len(), 1);
-    assert_eq!(pairs[0].key, "MAIN/Other");
-    assert!(pairs[0].winner.is_some() && pairs[0].loser.is_some());
+    let [pair] = pairs.as_slice() else
+    {
+        panic!("expected one pair, got {pairs:?}");
+    };
+    assert_eq!(pair.key, "MAIN/Other");
+    assert!(pair.winner.is_some() && pair.loser.is_some());
 }
 
 #[test]
@@ -95,21 +98,23 @@ fn case_variant_keys_pair_and_equal_values_disappear()
     let winner = "[MISC]\nDefaultCameraAngleInTLaD=1\nPedDeathAnimFixFromTBoGT=1\n";
     let loser = "[MISC]\nDefaultCameraAngleInTLAD=0\nPedDeathAnimFixFromTBOGT=1\n";
     let winner_only = config_lines_unique_to(winner, loser);
-    assert_eq!(
-        winner_only.len(),
-        1,
-        "the equal value with another key case is not a difference: {winner_only:?}"
-    );
-    assert_eq!(winner_only[0].text, "DefaultCameraAngleInTLaD=1");
+    let [winner_line] = winner_only.as_slice() else
+    {
+        panic!("the equal value with another key case is not a difference: {winner_only:?}");
+    };
+    assert_eq!(winner_line.text, "DefaultCameraAngleInTLaD=1");
     let loser_only = config_lines_unique_to(loser, winner);
     let pairs = pair_lines_by_key(&winner_only, &loser_only);
-    assert_eq!(pairs.len(), 1);
+    let [pair] = pairs.as_slice() else
+    {
+        panic!("expected one pair, got {pairs:?}");
+    };
     assert!(
-        pairs[0].winner.is_some() && pairs[0].loser.is_some(),
+        pair.winner.is_some() && pair.loser.is_some(),
         "case-variant keys pair as one override"
     );
     assert_eq!(
-        pairs[0].key, "MISC/DefaultCameraAngleInTLaD",
+        pair.key, "MISC/DefaultCameraAngleInTLaD",
         "the label keeps the winner's spelling"
     );
 }
@@ -178,11 +183,14 @@ fn unique_lines_carry_their_line_numbers()
     let winner = "setting=1\nonly_winner=yes\nshared=ok\n";
     let loser = "setting=1\nonly_loser=yes\nshared=ok\n";
     let winner_only = lines_unique_to(winner, loser);
-    assert_eq!(winner_only.len(), 1);
-    assert_eq!(winner_only[0].line, SECOND_LINE);
-    assert_eq!(winner_only[0].text, "only_winner=yes");
+    let [winner_line] = winner_only.as_slice() else
+    {
+        panic!("expected one winner-only line, got {winner_only:?}");
+    };
+    assert_eq!(winner_line.line, SECOND_LINE);
+    assert_eq!(winner_line.text, "only_winner=yes");
     let loser_only = lines_unique_to(loser, winner);
-    assert_eq!(loser_only[0].text, "only_loser=yes");
+    assert_eq!(loser_only.first().expect("a loser-only line").text, "only_loser=yes");
 }
 
 #[test]
@@ -191,9 +199,12 @@ fn config_diff_ignores_comment_only_lines()
     let winner = "# prose\n[general]\nformat=float32\n; more prose\n";
     let loser = "# different prose\n[general]\nformat=int16\n// note\n";
     let unique = config_lines_unique_to(winner, loser);
-    assert_eq!(unique.len(), 1);
-    assert_eq!(unique[0].text, "format=float32");
-    assert_eq!(unique[0].line, THIRD_LINE);
+    let [line] = unique.as_slice() else
+    {
+        panic!("expected one unique config line, got {unique:?}");
+    };
+    assert_eq!(line.text, "format=float32");
+    assert_eq!(line.line, THIRD_LINE);
 }
 
 #[test]

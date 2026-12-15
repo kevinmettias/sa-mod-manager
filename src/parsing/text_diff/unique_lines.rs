@@ -38,7 +38,7 @@ pub(super) fn unique_lines(left: &str, right: &str, comments: CommentPolicy) -> 
         }
         let pair = pair_key(section.as_deref(), trimmed);
         unique.push(LineAt {
-            line: index + 1,
+            line: index.saturating_add(1),
             text: trimmed.to_string(),
             section: section.clone(),
             ambiguous_key: left_key_counts.get(&pair).copied().unwrap_or(0) > 1,

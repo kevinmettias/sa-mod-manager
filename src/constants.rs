@@ -18,12 +18,14 @@ pub(crate) const CLEO_SCRIPT_EXTENSIONS: [&str; 3] = ["cs", "cs4", "cs3"];
 /// `speedo.cs4`. Matches only a real extension boundary, so `discs` is not a hit.
 pub(crate) fn has_cleo_script_extension(lower: &str) -> bool
 {
-    return CLEO_SCRIPT_EXTENSIONS.iter().any(|ext| {
-        let dotted_len = ext.len() + 1;
-        lower.len() >= dotted_len
-            && lower.as_bytes()[lower.len() - dotted_len] == b'.'
-            && lower[lower.len() - ext.len()..].eq_ignore_ascii_case(ext)
-    });
+    // The extensions hold no dot, so the text after the last dot is the only
+    // candidate.
+    let Some((_, extension)) = lower.rsplit_once('.')
+    else
+    {
+        return false;
+    };
+    return CLEO_SCRIPT_EXTENSIONS.iter().any(|ext| extension.eq_ignore_ascii_case(ext));
 }
 
 /// The CLEO script extensions as dotted suffixes (`.cs`, `.cs4`, …), for building
