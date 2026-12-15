@@ -1,0 +1,11 @@
+# Saints Row: The Third world-map data: the pause-map texture from the
+# interface VPP_PC v6 archive. The world-to-image transform is not yet
+# located, so the map is uncalibrated until OD6-style calibration pairs or
+# a decompiled transform are supplied.
+
+[image]
+source = { codec = "saints-row-3.vbm-pc", name = "ui_map_world_city" }
+
+[transform]
+image_y_down = true
+calibration = []

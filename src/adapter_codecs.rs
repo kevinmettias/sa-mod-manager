@@ -4,8 +4,10 @@
 //! engines. There is no global or static lookup.
 
 pub(crate) mod gta_sa;
+pub(crate) mod volition_texture;
 pub(crate) mod gta_v;
 pub(crate) mod saints_row_2;
+pub(crate) mod saints_row_3;
 
 use crate::capabilities::world_map::MapImage;
 use crate::prelude::{AppError, Path};
@@ -16,6 +18,7 @@ pub(crate) struct CodecSet
     gta_sa: gta_sa::GtaSaCodecs,
     gta_v: gta_v::GtaVCodecs,
     saints_row_2: saints_row_2::SaintsRow2Codecs,
+    saints_row_3: saints_row_3::SaintsRow3Codecs,
 }
 
 impl CodecSet
@@ -26,6 +29,7 @@ impl CodecSet
             gta_sa: gta_sa::GtaSaCodecs::new(),
             gta_v: gta_v::GtaVCodecs::new(),
             saints_row_2: saints_row_2::SaintsRow2Codecs::new(),
+            saints_row_3: saints_row_3::SaintsRow3Codecs::new(),
         };
     }
 
@@ -83,6 +87,13 @@ impl CodecSet
                 .texture_source_identity(install_root, name)
                 .map(Some);
         }
+        if codec_id == "saints-row-3.vbm-pc"
+        {
+            return self
+                .saints_row_3
+                .texture_source_identity(install_root, name)
+                .map(Some);
+        }
         return Ok(None);
     }
 
@@ -102,6 +113,10 @@ impl CodecSet
         if codec_id == "saints-row-2.peg-pc"
         {
             return self.saints_row_2.map_image(install_root, name);
+        }
+        if codec_id == "saints-row-3.vbm-pc"
+        {
+            return self.saints_row_3.map_image(install_root, name);
         }
         return Ok(None);
     }

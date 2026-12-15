@@ -99,7 +99,8 @@ the package does not claim its fields.
   `0x00200000` at `0x0c`, width `2048` at `0x20`, height `2048` at `0x22`,
   pixel format `400` (DXT1) at `0x24`, source name
   `ui_map_world_city.tga` at the tail. The data is DXT1 as in SR2.
-  *Confidence: observed.*
+  The `saints-row-3.vbm-pc` codec decodes it to a 2048x2048 RGBA image.
+  *Confidence: observed; verified by decoding the owner install.*
 - The world-to-image transform is not yet located; the map is uncalibrated
   pending calibration pairs or decompiled engine code. *Confidence: unknown.*
 
