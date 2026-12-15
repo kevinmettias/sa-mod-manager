@@ -61,9 +61,11 @@ pub(in crate::planning::analysis) fn mark_variant_option_groups(entries: &[Packa
         };
         for index in 0..folder_count
         {
-            let folder = parts[index];
+            let Some((&folder, ancestors)) = parts.get(..=index).and_then(<[&str]>::split_last) else {
+                break;
+            };
             let key = variant_family_key(folder);
-            let parent = parts[..index].join("/");
+            let parent = ancestors.join("/");
             let full = if parent.is_empty()
             {
                 folder.to_string()
@@ -125,7 +127,7 @@ pub(in crate::planning::analysis) fn mark_replace_only_delivery_hint(
     for path in package_folder_paths(entries)
     {
         let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-        let Some(name) = parts.last() else {
+        let Some((name, ancestors)) = parts.split_last() else {
             continue;
         };
         let tokens: Vec<String> = name
@@ -141,7 +143,7 @@ pub(in crate::planning::analysis) fn mark_replace_only_delivery_hint(
         {
             continue;
         }
-        let parent = parts[..parts.len() - 1].join("/");
+        let parent = ancestors.join("/");
         let family = families.entry(parent).or_default();
         family.0 = family.0 || is_replace;
         family.1 = family.1 || is_addon;
@@ -168,7 +170,7 @@ pub(in crate::planning::analysis) fn mark_edition_option_families(
     for path in package_folder_paths(entries)
     {
         let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-        let Some(name) = parts.last() else {
+        let Some((name, ancestors)) = parts.split_last() else {
             continue;
         };
         if !variant_tokens
@@ -177,7 +179,6 @@ pub(in crate::planning::analysis) fn mark_edition_option_families(
         {
             continue;
         }
-        let ancestors = &parts[..parts.len().saturating_sub(1)];
         // An episode tree inside an edition is cumulative, not a choice.
         if ancestors
             .last()

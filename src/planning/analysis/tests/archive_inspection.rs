@@ -26,11 +26,13 @@ fn deep_analysis_reports_nested_archive_shape()
         },
     )
     .fixture("the test fixture is created before this assertion reads it");
-    assert_eq!(deep.nested.len(), 1);
-    assert_eq!(deep.nested[0].path, "mods/inner.zip");
-    assert_eq!(deep.nested[0].depth, 1);
-    assert_eq!(deep.nested[0].shape, PackageShape::CleoPackage);
-    assert_eq!(deep.nested[0].entry_count, 1);
+    let [nested] = deep.nested.as_slice() else {
+        panic!("expected one nested archive, got {:?}", deep.nested);
+    };
+    assert_eq!(nested.path, "mods/inner.zip");
+    assert_eq!(nested.depth, 1);
+    assert_eq!(nested.shape, PackageShape::CleoPackage);
+    assert_eq!(nested.entry_count, 1);
     remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
 }
 

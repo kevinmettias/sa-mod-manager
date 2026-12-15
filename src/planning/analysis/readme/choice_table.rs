@@ -25,7 +25,7 @@ pub(in crate::planning::analysis) fn add_readme_choice_insights(report: &Package
                 name: row.name,
                 description: row.description,
                 readme: document.path.clone(),
-                line: index + 1,
+                line: index.saturating_add(1),
                 evidence: raw.trim().to_string(),
             });
         }
@@ -73,7 +73,9 @@ pub(in crate::planning::analysis) fn add_readme_choice_insights(report: &Package
             members.len(),
             listing.join(", ")
         );
-        let first = members[0];
+        let Some(first) = members.first() else {
+            continue;
+        };
         let insight = readme_insight!(
             ReadmeInsightKind::OptionSet,
             "readme choice".to_string(),

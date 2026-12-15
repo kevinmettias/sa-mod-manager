@@ -19,13 +19,16 @@ pub(in crate::planning::analysis) fn order_phrase_index(line: &str, phrases: &[&
 {
     for phrase in phrases
     {
-        let mut offset = 0;
-        while let Some(index) = line[offset..].find(phrase)
+        for (start, matched) in line.match_indices(phrase)
         {
-            let start = offset + index;
-            let end = start + phrase.len();
-            let before = line[..start].chars().next_back();
-            let after = line[end..].chars().next();
+            let Some((head, rest)) = line.split_at_checked(start) else {
+                continue;
+            };
+            let Some(tail) = rest.strip_prefix(matched) else {
+                continue;
+            };
+            let before = head.chars().next_back();
+            let after = tail.chars().next();
             let starts_cleanly = before
                 .map(|character| !character.is_alphanumeric())
                 .unwrap_or(true);
@@ -37,7 +40,6 @@ pub(in crate::planning::analysis) fn order_phrase_index(line: &str, phrases: &[&
             {
                 return Some(start);
             }
-            offset = end;
         }
     }
     return None;
@@ -78,7 +80,10 @@ pub(in crate::planning::analysis) fn order_target_from_line(line: &str, markers:
         let Some(index) = order_phrase_index(line, &[*marker]) else {
             continue;
         };
-        let tail = line[index + marker.len()..].trim_start_matches([' ', ':', '-', '>']);
+        let Some(after_marker) = line.get(index..).and_then(|rest| rest.strip_prefix(*marker)) else {
+            continue;
+        };
+        let tail = after_marker.trim_start_matches([' ', ':', '-', '>']);
         let target = tail
             .split(SEPARATORS)
             .next()

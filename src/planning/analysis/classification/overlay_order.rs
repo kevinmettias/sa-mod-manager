@@ -12,7 +12,7 @@ pub(in crate::planning::analysis) fn order_overlay_candidates(candidates: &mut [
     let mut overlays: BTreeSet<String> = BTreeSet::new();
     for (index, candidate) in candidates.iter().enumerate()
     {
-        for other in candidates.iter().skip(index + 1)
+        for other in candidates.iter().skip(index.saturating_add(1))
         {
             if candidate.target_strategy != other.target_strategy
             {

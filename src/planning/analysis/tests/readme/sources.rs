@@ -124,18 +124,14 @@ fn readme_infers_missing_cleo_source_from_package_contents()
     };
     let plan = build_install_plan(&report, &options);
 
-    assert_eq!(report.readme_instructions.len(), 1);
-    assert_eq!(
-        report.readme_instructions[0].source.as_deref(),
-        Some("scripts")
-    );
-    assert_eq!(
-        report.readme_instructions[0].target.as_deref(),
-        Some("CLEO")
-    );
-    assert!(report.readme_instructions[0].confidence >= REVIEW_CONFIDENCE_ASSERTION);
+    let [instruction] = report.readme_instructions.as_slice() else {
+        panic!("expected one readme instruction, got {}", report.readme_instructions.len());
+    };
+    assert_eq!(instruction.source.as_deref(), Some("scripts"));
+    assert_eq!(instruction.target.as_deref(), Some("CLEO"));
+    assert!(instruction.confidence >= REVIEW_CONFIDENCE_ASSERTION);
     assert!(
-        report.readme_instructions[0]
+        instruction
             .confidence_reasons
             .iter()
             .any(|reason| reason.contains("package contents"))
@@ -198,15 +194,13 @@ fn an_authors_named_folder_root_outranks_per_file_notes()
         .iter()
         .map(|operation| (operation.source_root.as_str(), operation.target_root.as_path()))
         .collect();
+    let [operation] = plan.operations.as_slice() else {
+        panic!("the author's folder is one root, not one root per file: {operations:?}");
+    };
+    assert_eq!(operation.source_root, "SkyGfx");
+    assert_eq!(operation.target_kind, TargetKind::ModLoader);
     assert_eq!(
-        plan.operations.len(),
-        1,
-        "the author's folder is one root, not one root per file: {operations:?}"
-    );
-    assert_eq!(plan.operations[0].source_root, "SkyGfx");
-    assert_eq!(plan.operations[0].target_kind, TargetKind::ModLoader);
-    assert_eq!(
-        plan.operations[0].target_root.parent(),
+        operation.target_root.parent(),
         Some(root.join("modloader").as_path())
     );
     remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");

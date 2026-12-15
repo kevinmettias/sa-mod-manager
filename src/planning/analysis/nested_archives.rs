@@ -102,7 +102,7 @@ pub(super) fn inspect_nested_entries(
             bytes: entry.size,
         });
         inspect_nested_entries(
-        NestedPackage { package: &inner_file, entries: &inner_entries, depth: depth + 1 },
+        NestedPackage { package: &inner_file, entries: &inner_entries, depth: depth.saturating_add(1) },
         Extraction { work: &dir, budget },
         out,
     )?;

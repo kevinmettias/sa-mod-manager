@@ -32,7 +32,7 @@ pub(in crate::planning::analysis) fn should_probe_document(entry: &PackageEntry,
     {
         return false;
     }
-    *probes_left -= 1;
+    *probes_left = probes_left.saturating_sub(1);
     return true;
 }
 

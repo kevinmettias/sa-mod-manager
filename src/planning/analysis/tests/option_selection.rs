@@ -216,10 +216,11 @@ fn a_folder_routed_on_its_own_is_not_also_copied_by_the_package_root()
         })
         .collect();
     assert_eq!(cleo.len(), 1, "one root places the spawner: {:#?}", describe_plan(&plan));
+    let spawner = cleo.first().expect("one root places the spawner");
     assert!(
-        cleo[0].target_root.ends_with("CLEO"),
+        spawner.target_root.ends_with("CLEO"),
         "and it is the CLEO root: {}",
-        cleo[0].target_root.display()
+        spawner.target_root.display()
     );
     let models = plan
         .operations
@@ -317,10 +318,11 @@ fn a_selected_option_with_its_own_candidate_is_planned_once()
         .filter(|operation| normalize_path(&operation.source_root).eq_ignore_ascii_case("Wrapper/Extras"))
         .collect();
     assert_eq!(extras.len(), 1, "the option is planned once: {:#?}", describe_plan(&plan));
+    let option = extras.first().expect("the option is planned");
     assert!(
-        extras[0].target_root.ends_with(Path::new("modloader").join("100_pack")),
+        option.target_root.ends_with(Path::new("modloader").join("100_pack")),
         "by its own candidate: {}",
-        extras[0].target_root.display()
+        option.target_root.display()
     );
     remove_directory_if_exists(&root).fixture("remove fixture");
 }

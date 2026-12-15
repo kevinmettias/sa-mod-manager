@@ -77,7 +77,10 @@ pub(in crate::planning::analysis) fn mark_manual_payload_choice_groups(report: &
         };
         for index in members
         {
-            report.manual_payloads[index].choice_group = Some(label.clone());
+            let Some(payload) = report.manual_payloads.get_mut(index) else {
+                continue;
+            };
+            payload.choice_group = Some(label.clone());
         }
         let location = if parent.is_empty() {
             "at the package root".to_string()
@@ -113,9 +116,9 @@ pub(in crate::planning::analysis) fn payload_evidence_keys(path: &str) -> Vec<St
     {
         keys.push((*name).to_string());
     }
-    if parts.len() >= MATCH_MIN_PATH_PARTS
+    let parent_index = parts.len().checked_sub(MATCH_MIN_PATH_PARTS);
+    if let Some(&parent) = parent_index.and_then(|index| parts.get(index))
     {
-        let parent = parts[parts.len() - MATCH_MIN_PATH_PARTS];
         // Generic folder names would match almost any readme sentence. Only a
         // distinctive (multi-word or separated) parent is evidence: `textures`
         // appears in ordinary prose ("HD blood textures"), `Fivem Files` does
@@ -148,7 +151,7 @@ pub(in crate::planning::analysis) fn find_readme_line(documents: &[ReadmeDocumen
             {
                 return None;
             }
-            return Some(format!("{} line {}: {line}", document.path, index + 1));
+            return Some(format!("{} line {}: {line}", document.path, index.saturating_add(1)));
         });
         if found.is_some()
         {

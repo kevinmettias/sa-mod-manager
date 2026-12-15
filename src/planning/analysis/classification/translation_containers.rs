@@ -59,7 +59,7 @@ pub(in crate::planning::analysis) fn split_translation_container_candidates(
                 .filter(|entry| !entry.is_dir)
                 .filter(|entry| is_path_under_source(&normalize_path(&entry.path), &child))
                 .fold((0usize, 0u64), |(count, bytes), entry| {
-                    (count + 1, bytes + entry.size)
+                    (count.saturating_add(1), bytes.saturating_add(entry.size))
                 });
             let mut notes = candidate.notes.clone();
             notes.insert(format!("language folder of {container}"));
@@ -89,11 +89,10 @@ pub(in crate::planning::analysis) fn translation_language_folders(entries: &[Pac
     {
         let path = normalize_path(&entry.path);
         let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-        if parts.len() <= container_parts.len()
-        {
+        let Some(folder_parts) = parts.get(..=container_parts.len()) else {
             continue;
-        }
-        let shares_container = parts
+        };
+        let shares_container = folder_parts
             .iter()
             .zip(&container_parts)
             .all(|(part, container)| part.eq_ignore_ascii_case(container));
@@ -101,7 +100,7 @@ pub(in crate::planning::analysis) fn translation_language_folders(entries: &[Pac
         {
             continue;
         }
-        folders.insert(parts[..container_parts.len() + 1].join("/"));
+        folders.insert(folder_parts.join("/"));
     }
     return folders;
 }

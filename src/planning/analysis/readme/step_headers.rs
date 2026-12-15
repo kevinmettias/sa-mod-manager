@@ -33,7 +33,8 @@ pub(in crate::planning::analysis) fn navigated_folder_destination(line: &str) ->
     let (index, phrase) = phrases
         .iter()
         .find_map(|phrase| lower.find(phrase).map(|index| (index, *phrase)))?;
-    let tail = crate::game_strategies::trim_path_tail(&line[index + phrase.len()..]);
+    let tail_start = index.checked_add(phrase.len())?;
+    let tail = crate::game_strategies::trim_path_tail(line.get(tail_start..)?);
     if !tail.contains('\\') && !tail.contains('/')
     {
         return None;
@@ -74,7 +75,8 @@ pub(in crate::planning::analysis) fn opened_archive_destination(line: &str) -> O
         let relative = crate::game_strategies::tighten_path_segments(&slashed_token);
         return Some(strip_leading_drive(&relative));
     };
-    let tail = crate::game_strategies::trim_path_tail(&line[index + phrase.len()..]);
+    let tail_start = index.checked_add(phrase.len())?;
+    let tail = crate::game_strategies::trim_path_tail(line.get(tail_start..)?);
     if !tail.contains('\\') && !tail.contains('/')
     {
         return None;

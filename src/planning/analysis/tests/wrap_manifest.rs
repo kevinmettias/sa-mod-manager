@@ -44,12 +44,16 @@ fn wrap_manifest_roots_are_parsed_and_preferred_over_heuristics()
     let plan = build_install_plan(&report, &options);
 
     assert_eq!(report.manifest_roots.len(), 1);
-    assert_eq!(report.readme_documents.len(), 1);
-    assert!(report.readme_documents[0].text.contains("Requires CLEO"));
-    assert_eq!(plan.operations.len(), 1);
-    assert_eq!(plan.operations[0].source_root, "files/CLEO");
-    assert_eq!(plan.operations[0].target_root, root.join("CLEO"));
-    assert_eq!(plan.operations[0].notes, vec!["declared by manifest"]);
+    let [document] = report.readme_documents.as_slice() else {
+        panic!("expected one readme document, got {}", report.readme_documents.len());
+    };
+    assert!(document.text.contains("Requires CLEO"));
+    let [operation] = plan.operations.as_slice() else {
+        panic!("expected one operation, got {}", plan.operations.len());
+    };
+    assert_eq!(operation.source_root, "files/CLEO");
+    assert_eq!(operation.target_root, root.join("CLEO"));
+    assert_eq!(operation.notes, vec!["declared by manifest"]);
     remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
 }
 

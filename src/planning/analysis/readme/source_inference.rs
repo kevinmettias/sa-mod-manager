@@ -52,13 +52,13 @@ pub(in crate::planning::analysis) fn infer_source_from_line(
         .copied()
         .filter(|candidate| source_parent(candidate) == document_folder)
         .collect::<Vec<_>>();
-    if beside_readme.len() == 1
+    if let [only] = beside_readme.as_slice()
     {
-        return Some(beside_readme[0].clone());
+        return Some((*only).clone());
     }
-    if best.len() == 1
+    if let [only] = best.as_slice()
     {
-        return Some(best[0].clone());
+        return Some((*only).clone());
     }
     return None;
 }
@@ -200,8 +200,10 @@ pub(in crate::planning::analysis) fn source_with_extensions(report: &PackageRepo
             continue;
         }
         let parts: Vec<String> = path.split('/').map(str::to_string).collect();
-        tops.insert(if parts.len() > 1 { parts[0].clone() } else { ".".to_string() });
-        let parents = &parts[..parts.len().saturating_sub(1)];
+        let Some((_, parents)) = parts.split_last() else {
+            continue;
+        };
+        tops.insert(parents.first().map_or_else(|| ".".to_string(), String::clone));
         common = Some(match common {
             None => parents.to_vec(),
             Some(current) => current.iter().zip(parents).take_while(|(left, right)| left == right).map(|(left, _)| left.clone()).collect(),
@@ -237,7 +239,10 @@ pub(in crate::planning::analysis) fn package_source_candidates(report: &PackageR
             .collect::<Vec<_>>();
         for depth in 1..=parts.len().min(MAX_TARGET_PATH_DEPTH)
         {
-            candidates.insert(parts[..depth].join("/"));
+            let Some(prefix) = parts.get(..depth) else {
+                break;
+            };
+            candidates.insert(prefix.join("/"));
         }
     }
     return candidates.into_iter().collect()
@@ -304,11 +309,10 @@ pub(in crate::planning::analysis) fn top_level_or_parent_source(path: &str) -> S
         .split('/')
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>();
-    if parts.len() <= 1
-    {
+    let [top, _, ..] = parts.as_slice() else {
         return ".".to_string();
-    }
-    return parts[..parts.len().saturating_sub(1).min(1)].join("/");
+    };
+    return (*top).to_string();
 }
 
 pub(in crate::planning::analysis) fn shortest_source(roots: BTreeSet<String>) -> Option<String>

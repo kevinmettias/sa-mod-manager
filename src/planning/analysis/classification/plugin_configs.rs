@@ -82,16 +82,19 @@ pub(in crate::planning::analysis) fn game_tree_mirror(path: &str) -> Option<Game
             "data" | "models" | "text" | "anim" | "audio" => (".", None, false),
             _ => continue,
         };
-        let source = if include_segment
+        let end = if include_segment
         {
-            parts[..=index].join("/")
+            index.saturating_add(1)
         }
         else
         {
-            parts[..index].join("/")
+            index
+        };
+        let Some(source_parts) = parts.get(..end) else {
+            continue;
         };
         return Some(GameTreeMirror {
-            source,
+            source: source_parts.join("/"),
             strategy: strategy.to_string(),
             component,
         });

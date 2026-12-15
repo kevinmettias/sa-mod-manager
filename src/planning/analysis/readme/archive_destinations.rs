@@ -201,17 +201,18 @@ pub(in crate::planning::analysis) fn has_file_stem_mention(line_lower: &str, ste
     let is_boundary = |character: Option<char>| {
         character.is_none_or(|character| !character.is_ascii_alphanumeric())
     };
-    let mut start = 0;
-    while let Some(position) = line_lower[start..].find(stem)
+    for (index, matched) in line_lower.match_indices(stem)
     {
-        let index = start + position;
-        let before = line_lower[..index].chars().next_back();
-        let after = line_lower[index + stem.len()..].chars().next();
-        if is_boundary(before) && is_boundary(after)
+        let Some((head, rest)) = line_lower.split_at_checked(index) else {
+            continue;
+        };
+        let Some(tail) = rest.strip_prefix(matched) else {
+            continue;
+        };
+        if is_boundary(head.chars().next_back()) && is_boundary(tail.chars().next())
         {
             return true;
         }
-        start = index + stem.len();
     }
     return false;
 }

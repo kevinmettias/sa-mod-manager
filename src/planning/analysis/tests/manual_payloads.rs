@@ -23,9 +23,11 @@ fn uncovered_archive_assets_are_reported_as_manual_payloads()
     let report = analyze_package(&package, &root)
         .fixture("the test fixture is created before this assertion reads it");
 
-    assert_eq!(report.manual_payloads.len(), 1);
-    assert_eq!(report.manual_payloads[0].path, "radar.img");
-    assert_eq!(report.manual_payloads[0].tool, "OpenIV");
+    let [payload] = report.manual_payloads.as_slice() else {
+        panic!("expected one manual payload, got {:?}", report.manual_payloads);
+    };
+    assert_eq!(payload.path, "radar.img");
+    assert_eq!(payload.tool, "OpenIV");
     remove_directory_if_exists(&root)
         .fixture("the test fixture is created before this assertion reads it");
 }

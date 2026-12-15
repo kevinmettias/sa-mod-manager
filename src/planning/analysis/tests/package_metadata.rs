@@ -23,8 +23,9 @@ fn declared_metadata_is_read_from_the_package()
 
     let report = analyze_package(&package, &root)
         .fixture("the test fixture is created before this assertion reads it");
-    assert_eq!(report.package_metadata.len(), 1);
-    let metadata = &report.package_metadata[0];
+    let [metadata] = report.package_metadata.as_slice() else {
+        panic!("expected one metadata file, got {:?}", report.package_metadata);
+    };
     assert_eq!(metadata.id.as_deref(), Some("examplemod"));
     assert_eq!(metadata.version.as_deref(), Some("1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert!(

@@ -161,7 +161,12 @@ pub(in crate::planning::analysis) fn mirrored_destination_source(
         let relative = lower.strip_prefix(&prefix)?;
         let (folder, _) = relative.rsplit_once('/')?;
         let mirrors = target == folder || target.ends_with(&format!("/{folder}"));
-        return mirrors.then(|| file[..prefix.len() + folder.len()].to_string());
+        if !mirrors
+        {
+            return None;
+        }
+        let end = prefix.len().checked_add(folder.len())?;
+        return file.get(..end).map(str::to_string);
     });
 }
 

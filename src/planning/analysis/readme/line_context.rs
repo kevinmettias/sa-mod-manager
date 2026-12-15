@@ -55,7 +55,7 @@ pub(in crate::planning::analysis) fn readme_line_contexts(text: &str) -> Vec<Rea
             step_archive = None;
         }
         contexts.push(ReadmeLineContext {
-            line_number: idx + 1,
+            line_number: idx.saturating_add(1),
             original: trimmed.to_string(),
             normalized,
             paragraph: readme_paragraph_context(&lines, idx),
@@ -69,19 +69,31 @@ pub(in crate::planning::analysis) fn readme_line_contexts(text: &str) -> Vec<Rea
     return contexts;
 }
 
+/// The lines of the paragraph holding line `index`: that line and the
+/// paragraph-text lines directly above and below it.
+fn readme_paragraph_lines<'text>(lines: &'text [&'text str], index: usize) -> &'text [&'text str]
+{
+    let Some((above, from_index)) = lines.split_at_checked(index) else {
+        return &[];
+    };
+    let lines_above = above
+        .iter()
+        .rev()
+        .take_while(|line| has_readme_line_paragraph_text(line))
+        .count();
+    let lines_below = from_index
+        .iter()
+        .skip(1)
+        .take_while(|line| has_readme_line_paragraph_text(line))
+        .count();
+    let start = index.saturating_sub(lines_above);
+    let end = index.saturating_add(lines_below);
+    return lines.get(start..=end).unwrap_or_default();
+}
+
 pub(in crate::planning::analysis) fn readme_paragraph_context(lines: &[&str], index: usize) -> String
 {
-    let mut start = index;
-    while start > 0 && has_readme_line_paragraph_text(lines[start - 1])
-    {
-        start -= 1;
-    }
-    let mut end = index;
-    while end + 1 < lines.len() && has_readme_line_paragraph_text(lines[end + 1])
-    {
-        end += 1;
-    }
-    return lines[start..=end]
+    return readme_paragraph_lines(lines, index)
         .iter()
         .map(|line| normalize_readme_line(line.trim()))
         .filter(|line| !line.is_empty() && !is_readme_section_heading(line))
@@ -93,17 +105,7 @@ pub(in crate::planning::analysis) fn readme_paragraph_context(lines: &[&str], in
 /// evidence that will be shown back to the user.
 pub(in crate::planning::analysis) fn readme_paragraph_context_original(lines: &[&str], index: usize) -> String
 {
-    let mut start = index;
-    while start > 0 && has_readme_line_paragraph_text(lines[start - 1])
-    {
-        start -= 1;
-    }
-    let mut end = index;
-    while end + 1 < lines.len() && has_readme_line_paragraph_text(lines[end + 1])
-    {
-        end += 1;
-    }
-    return lines[start..=end]
+    return readme_paragraph_lines(lines, index)
         .iter()
         .map(|line| line.trim())
         .filter(|line| {
@@ -129,7 +131,7 @@ pub(in crate::planning::analysis) fn readme_line_continuation(lines: &[&str], in
         || current.ends_with(" at")
         || current.ends_with(':');
     let unfinished = !original.ends_with(['.', '!', '?', ';', ')']);
-    for line in lines.iter().skip(index + 1)
+    for line in lines.iter().skip(index.saturating_add(1))
     {
         let trimmed = line.trim();
         if trimmed.is_empty()

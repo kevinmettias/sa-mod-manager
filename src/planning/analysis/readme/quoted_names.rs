@@ -68,7 +68,9 @@ pub(in crate::planning::analysis) fn quoted_source_names_in_text(text: &str) -> 
     let mut names = Vec::new();
     for (open, close) in quoted_span_ranges(text)
     {
-        let before = characters[..open.saturating_sub(1)]
+        let before = characters
+            .get(..open.saturating_sub(1))
+            .unwrap_or_default()
             .iter()
             .collect::<String>()
             .to_ascii_lowercase();
@@ -94,13 +96,17 @@ pub(in crate::planning::analysis) fn quoted_folder_names_in_text(text: &str) -> 
     let mut names = Vec::new();
     for (open, close) in quoted_span_ranges(text)
     {
-        let following = characters[(close + 1).min(characters.len())..]
+        let following = characters
+            .get(close.saturating_add(1)..)
+            .unwrap_or_default()
             .iter()
             .collect::<String>()
             .to_ascii_lowercase();
         let following = following.trim_start();
         let names_a_folder = following.starts_with("folder") || following.starts_with("directory");
-        let before = characters[..open.saturating_sub(1)]
+        let before = characters
+            .get(..open.saturating_sub(1))
+            .unwrap_or_default()
             .iter()
             .collect::<String>()
             .to_ascii_lowercase();
@@ -163,38 +169,32 @@ pub(in crate::planning::analysis) fn quoted_span_ranges(text: &str) -> Vec<(usiz
     let characters = text.chars().collect::<Vec<_>>();
     let mut ranges = Vec::new();
     let mut index = 0;
-    while index < characters.len()
+    while let Some(&quote) = characters.get(index)
     {
-        if !is_quote_character(characters[index])
+        let content_start = index.saturating_add(1);
+        if !is_quote_character(quote)
         {
-            index += 1;
+            index = content_start;
             continue;
         }
-        let quote = characters[index];
-        let open = index;
-        index += 1;
-        let mut close = None;
-        while index < characters.len()
-        {
-            if characters[index] == quote
-            {
-                close = Some(index);
-                break;
-            }
-            index += 1;
-        }
+        let close = characters
+            .get(content_start..)
+            .and_then(|rest| rest.iter().position(|character| *character == quote))
+            .map(|length| content_start.saturating_add(length));
         let Some(close) = close else {
             return ranges;
         };
-        ranges.push((open + 1, close));
-        index = close + 1;
+        ranges.push((content_start, close));
+        index = close.saturating_add(1);
     }
     return ranges;
 }
 
 pub(in crate::planning::analysis) fn span_text(characters: &[char], range: (usize, usize)) -> String
 {
-    return characters[range.0..range.1]
+    return characters
+        .get(range.0..range.1)
+        .unwrap_or_default()
         .iter()
         .collect::<String>()
         .trim()

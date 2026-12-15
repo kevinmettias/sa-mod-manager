@@ -141,7 +141,7 @@ pub(in crate::planning::analysis) fn scripts_source_root(path: &str) -> Option<S
 {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     let scripts = parts.iter().position(|part| part.eq_ignore_ascii_case("scripts"))?;
-    return Some(parts[..=scripts].join("/"));
+    return Some(parts.get(..=scripts)?.join("/"));
 }
 
 /// `[<wrapper>/]Mods/<mod>` for a path inside a Saints Row `Mods/` tree,
@@ -153,8 +153,8 @@ pub(in crate::planning::analysis) fn mods_source_root(path: &str) -> Option<Stri
 {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     let mods = parts.iter().position(|part| part.eq_ignore_ascii_case("mods"))?;
-    let end = (mods + MIN_PATH_PARTS).min(parts.len());
-    return Some(parts[..end].join("/"));
+    let end = mods.saturating_add(MIN_PATH_PARTS).min(parts.len());
+    return Some(parts.get(..end)?.join("/"));
 }
 
 pub(in crate::planning::analysis) fn merge_install_candidate(
@@ -171,8 +171,8 @@ pub(in crate::planning::analysis) fn merge_install_candidate(
     roots
         .entry(key)
         .and_modify(|existing| {
-            existing.file_count += candidate.file_count;
-            existing.total_bytes += candidate.total_bytes;
+            existing.file_count = existing.file_count.saturating_add(candidate.file_count);
+            existing.total_bytes = existing.total_bytes.saturating_add(candidate.total_bytes);
             let component_paths = candidate.component_paths.clone();
             existing.component_paths.extend(component_paths);
             let notes = candidate.notes.clone();

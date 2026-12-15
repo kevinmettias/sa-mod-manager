@@ -62,20 +62,18 @@ fn messy_readme_copy_instruction_drives_plan_when_confident()
         crate::settings::ReadmeThresholds::default(),
     );
 
-    assert_eq!(report.readme_instructions.len(), 1);
-    assert_eq!(
-        report.readme_instructions[0].source.as_deref(),
-        Some("CLEO")
-    );
-    assert_eq!(
-        report.readme_instructions[0].target.as_deref(),
-        Some("CLEO")
-    );
-    assert!(report.readme_instructions[0].confidence >= REVIEW_CONFIDENCE_ASSERTION);
-    assert_eq!(plan.operations.len(), 1);
-    assert_eq!(plan.operations[0].source_root, "CLEO");
-    assert_eq!(plan.operations[0].target_root, root.join("CLEO"));
-    assert!(plan.operations[0].notes[0].contains("readme evidence"));
+    let [instruction] = report.readme_instructions.as_slice() else {
+        panic!("expected one readme instruction, got {}", report.readme_instructions.len());
+    };
+    assert_eq!(instruction.source.as_deref(), Some("CLEO"));
+    assert_eq!(instruction.target.as_deref(), Some("CLEO"));
+    assert!(instruction.confidence >= REVIEW_CONFIDENCE_ASSERTION);
+    let [operation] = plan.operations.as_slice() else {
+        panic!("expected one operation, got {}", plan.operations.len());
+    };
+    assert_eq!(operation.source_root, "CLEO");
+    assert_eq!(operation.target_root, root.join("CLEO"));
+    assert!(operation.notes.first().expect("a note on the operation").contains("readme evidence"));
     remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
 }
 
@@ -106,12 +104,16 @@ fn vague_readme_instruction_does_not_override_heuristics()
         crate::settings::ReadmeThresholds::default(),
     );
 
-    assert_eq!(report.readme_instructions.len(), 1);
-    assert!(report.readme_instructions[0].confidence < REVIEW_CONFIDENCE_ASSERTION);
-    assert_eq!(plan.operations.len(), 1);
-    assert_eq!(plan.operations[0].source_root, "CLEO");
+    let [instruction] = report.readme_instructions.as_slice() else {
+        panic!("expected one readme instruction, got {}", report.readme_instructions.len());
+    };
+    assert!(instruction.confidence < REVIEW_CONFIDENCE_ASSERTION);
+    let [operation] = plan.operations.as_slice() else {
+        panic!("expected one operation, got {}", plan.operations.len());
+    };
+    assert_eq!(operation.source_root, "CLEO");
     assert!(
-        !plan.operations[0]
+        !operation
             .notes
             .iter()
             .any(|note| note.contains("readme evidence"))
@@ -214,11 +216,13 @@ fn an_advice_line_with_a_tutorial_url_is_not_an_auto_install()
         .iter()
         .filter(|instruction| instruction.text.to_ascii_lowercase().contains("recomendado"))
         .collect::<Vec<_>>();
-    assert_eq!(advice.len(), 1, "the advice line is parsed once");
+    let [advice] = advice.as_slice() else {
+        panic!("the advice line is parsed once, got {}", advice.len());
+    };
     assert!(
-        advice[0].confidence < auto_confidence,
+        advice.confidence < auto_confidence,
         "advice over a tutorial link is not an auto-install: {}",
-        advice[0].confidence
+        advice.confidence
     );
     fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
 }
@@ -439,8 +443,10 @@ fn readme_fuses_multiline_install_paragraph_context()
     assert_eq!(copy.target.as_deref(), Some("CLEO"));
     assert!(copy.normalized_text.contains("destination cleo folder"));
     assert!(copy.confidence >= REVIEW_CONFIDENCE_ASSERTION);
-    assert_eq!(plan.operations.len(), 1);
-    assert_eq!(plan.operations[0].source_root, "scripts");
-    assert_eq!(plan.operations[0].target_root, root.join("CLEO"));
+    let [operation] = plan.operations.as_slice() else {
+        panic!("expected one operation, got {}", plan.operations.len());
+    };
+    assert_eq!(operation.source_root, "scripts");
+    assert_eq!(operation.target_root, root.join("CLEO"));
     remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
 }

@@ -85,16 +85,19 @@ fn readme_normalizes_weird_formatting_and_fuzzy_root_targets()
     };
     let plan = build_install_plan(&report, &options);
 
-    assert_eq!(report.readme_instructions.len(), 1);
-    let instruction = &report.readme_instructions[0];
+    let [instruction] = report.readme_instructions.as_slice() else {
+        panic!("expected one readme instruction, got {}", report.readme_instructions.len());
+    };
     assert_eq!(instruction.source.as_deref(), Some("plugin"));
     assert_eq!(instruction.target.as_deref(), Some("."));
     assert!(instruction.normalized_text.contains("drag and drop"));
     assert!(instruction.normalized_text.contains("gta sa exe"));
     assert!(instruction.confidence >= REVIEW_CONFIDENCE_ASSERTION);
-    assert_eq!(plan.operations.len(), 1);
-    assert_eq!(plan.operations[0].source_root, "plugin");
-    assert_eq!(plan.operations[0].target_root, root);
+    let [operation] = plan.operations.as_slice() else {
+        panic!("expected one operation, got {}", plan.operations.len());
+    };
+    assert_eq!(operation.source_root, "plugin");
+    assert_eq!(operation.target_root, root);
     remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
 }
 

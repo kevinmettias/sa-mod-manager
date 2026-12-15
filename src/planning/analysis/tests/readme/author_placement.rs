@@ -117,7 +117,10 @@ fn a_readme_named_loader_folder_lands_where_its_overlay_does()
         .collect();
     let sources: Vec<&str> = plan.operations.iter().map(|operation| operation.source_root.as_str()).collect();
     assert_eq!(destinations.len(), copies.len(), "both copies are planned: {sources:?}");
-    assert_eq!(destinations[0], destinations[1], "the HD texture replaces the main one: {sources:?}");
+    let [first, second, ..] = destinations.as_slice() else {
+        panic!("expected two planned copies: {sources:?}");
+    };
+    assert_eq!(first, second, "the HD texture replaces the main one: {sources:?}");
     let main = sources.iter().position(|source| source.starts_with("Pack/Main"));
     let option = sources.iter().position(|source| source.starts_with("Pack/Optional"));
     assert!(main < option, "the option copies after the tree it replaces files of: {sources:?}");

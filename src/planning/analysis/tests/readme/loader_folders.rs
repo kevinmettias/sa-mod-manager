@@ -222,8 +222,9 @@ fn readme_maps_loose_model_files_to_modloader_gta3_img()
     };
     let plan = build_install_plan(&report, &options);
 
-    assert_eq!(report.readme_instructions.len(), 1);
-    let instruction = &report.readme_instructions[0];
+    let [instruction] = report.readme_instructions.as_slice() else {
+        panic!("expected one readme instruction, got {}", report.readme_instructions.len());
+    };
     assert_eq!(instruction.source.as_deref(), Some("models"));
     // The analysis names the mod's own gta3.img; the plan resolves it to
     // the mod's ModLoader folder (the one every other root of it uses).
@@ -232,10 +233,12 @@ fn readme_maps_loose_model_files_to_modloader_gta3_img()
         Some(crate::planning::PACKAGE_GTA3_IMG_TARGET)
     );
     assert!(instruction.confidence >= REVIEW_CONFIDENCE_ASSERTION);
-    assert_eq!(plan.operations.len(), 1);
-    assert_eq!(plan.operations[0].source_root, "models");
+    let [operation] = plan.operations.as_slice() else {
+        panic!("expected one operation, got {}", plan.operations.len());
+    };
+    assert_eq!(operation.source_root, "models");
     assert_eq!(
-        plan.operations[0].target_root,
+        operation.target_root,
         root.join("modloader")
             .join(crate::settings::modloader_folder_name(&plan.package_id))
             .join("gta3.img")
@@ -270,8 +273,10 @@ fn a_readme_gta3_img_copy_lands_in_the_mods_own_loader_folder()
     let loader = root
         .join("modloader")
         .join(crate::settings::modloader_folder_name("vehicle"));
-    assert_eq!(plan.operations.len(), 1, "{:#?}", describe_plan(&plan));
-    assert_eq!(plan.operations[0].target_root, loader.join("gta3.img"));
+    let [operation] = plan.operations.as_slice() else {
+        panic!("expected one operation: {:#?}", describe_plan(&plan));
+    };
+    assert_eq!(operation.target_root, loader.join("gta3.img"));
     remove_directory_if_exists(&root).fixture("remove fixture");
 }
 

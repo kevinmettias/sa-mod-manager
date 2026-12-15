@@ -16,10 +16,10 @@ pub(in crate::planning::analysis) fn has_game_name_root_mention(line: &str, alia
 {
     for alias in aliases
     {
-        let Some(position) = line.find(alias.as_str()) else {
+        let Some((_, rest)) = line.split_once(alias.as_str()) else {
             continue;
         };
-        let rest = line[position + alias.len()..].trim_start();
+        let rest = rest.trim_start();
         let follows_path = matches!(rest.chars().next(), Some('/') | Some('\\'));
         if follows_path
         {
@@ -134,7 +134,7 @@ pub(in crate::planning::analysis) fn has_main_qualifier_folder_mention(line: &st
         }
         let mut names_folder = false;
         let mut names_subfolder = false;
-        for qualifier in words.iter().skip(index + 1).take(MAX_QUALIFIER_WORDS)
+        for qualifier in words.iter().skip(index.saturating_add(1)).take(MAX_QUALIFIER_WORDS)
         {
             if matches!(*qualifier, "folder" | "directory")
             {

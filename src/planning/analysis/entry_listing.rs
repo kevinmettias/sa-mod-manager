@@ -194,9 +194,12 @@ pub(super) fn package_folder_paths(entries: &[PackageEntry]) -> BTreeSet<String>
         {
             parts.len().saturating_sub(1)
         };
-        for index in 1..=folder_count
+        for end in 1..=folder_count
         {
-            folders.insert(parts[..index].join("/"));
+            let Some(prefix) = parts.get(..end) else {
+                break;
+            };
+            folders.insert(prefix.join("/"));
         }
     }
     return folders;
