@@ -66,9 +66,9 @@ pub(in crate::planning::build) fn runtime_files_left_by_refinement(
 ) -> Vec<InstallOperation>
 {
     let mut rescued = Vec::new();
-    for index in dropped
+    for dropped_operation in dropped.iter().filter_map(|index| operations.get(*index))
     {
-        let dropped_source = normalize_path(&operations[*index].source_root);
+        let dropped_source = normalize_path(&dropped_operation.source_root);
         for entry in context.report.entries.iter().filter(|entry| !entry.is_dir)
         {
             let path = normalize_path(&entry.path);
@@ -156,9 +156,8 @@ pub(in crate::planning::build) fn remainder_game_directory_operations(
 ) -> Vec<InstallOperation>
 {
     let mut created = Vec::new();
-    for index in dropped
+    for coarse in dropped.iter().filter_map(|index| operations.get(*index))
     {
-        let coarse = &operations[*index];
         // Only a loader sandbox mirrors unmentioned game directories; a
         // loose-placement tree may be archive content that belongs to an
         // external tool step.

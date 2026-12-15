@@ -241,9 +241,11 @@ fn dedupe_operations_collapses_identical_roots_but_keeps_distinct_targets()
         test_operation("CLEO", game.join("CLEO"), TargetKind::Cleo),
     ];
     dedupe_operations(&mut operations);
-    assert_eq!(operations.len(), SAMPLE_COUNT);
-    assert_eq!(operations[0].source_root, "modloader");
-    assert_eq!(operations[1].target_kind, TargetKind::Cleo);
+    let [first, second] = operations.as_slice() else {
+        panic!("expected two operations after deduplication, got {}", operations.len());
+    };
+    assert_eq!(first.source_root, "modloader");
+    assert_eq!(second.target_kind, TargetKind::Cleo);
 }
 
 fn test_operation(source: &str, target: PathBuf, kind: TargetKind) -> InstallOperation

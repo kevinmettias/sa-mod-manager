@@ -46,7 +46,7 @@ pub(super) fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePat
                 {
                     unmatched.push(needle.to_string());
                 }
-                applied += hit;
+                applied = applied.saturating_add(hit);
             }
             PatchOperation::RemoveLine =>
             {
@@ -62,15 +62,15 @@ pub(super) fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePat
                 {
                     unmatched.push(needle.to_string());
                 }
-                applied += hit;
+                applied = applied.saturating_add(hit);
             }
             PatchOperation::AppendLine => {
                 lines.push(patch.line.clone().unwrap_or_default());
-                applied += 1;
+                applied = applied.saturating_add(1);
             }
             PatchOperation::SetKey => {
                 try_apply_set_key(&mut lines, patch, default_separator);
-                applied += 1;
+                applied = applied.saturating_add(1);
             }
             PatchOperation::RemoveKey => {
                 let removed = remove_key_lines(&mut lines, patch);
@@ -78,7 +78,7 @@ pub(super) fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePat
                 {
                     unmatched.push(patch_label(patch));
                 }
-                applied += removed;
+                applied = applied.saturating_add(removed);
             }
         }
     }

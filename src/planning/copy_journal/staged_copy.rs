@@ -58,10 +58,14 @@ pub(super) fn stream_copy_to_temporary_file(source: &Path, temp: &Path) -> Resul
         {
             break;
         }
+        let chunk = buffer
+            .get(..read)
+            .ok_or_else(|| std::io::Error::other("a read reported more bytes than its buffer holds"))
+            .with_context(|| format!("read {}", source.display()))?;
         output
-            .write_all(&buffer[..read])
+            .write_all(chunk)
             .with_context(|| format!("write {}", temp.display()))?;
-        for &byte in &buffer[..read]
+        for &byte in chunk
         {
             hash ^= u64::from(byte);
             hash = hash.wrapping_mul(FNV_PRIME);

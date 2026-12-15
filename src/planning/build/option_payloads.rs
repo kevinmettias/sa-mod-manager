@@ -65,10 +65,10 @@ pub(super) fn decomposed_destination(
     };
     // Past the loader folder and the mod folder it names; a child that stops
     // short of them has nothing below.
-    let rest = parts
-        .get(index + LOADER_EXTRA_PARTS..)
-        .map(|rest| rest.join("/"))
-        .unwrap_or_default();
+    let rest = index
+        .checked_add(LOADER_EXTRA_PARTS)
+        .and_then(|start| parts.get(start..))
+        .map_or_default(|rest| rest.join("/"));
     let loader = target_root_for(
         &TargetKind::ModLoader,
         &context.options.game_root,
@@ -163,17 +163,21 @@ pub(super) fn decomposed_option_sources(
     {
         let path = normalize_path(&entry.path);
         let parts: Vec<&str> = path.split('/').collect();
-        let under = parts.len() > source_parts.len()
-            && parts[..source_parts.len()]
-                .iter()
-                .zip(&source_parts)
-                .all(|(left, right)| left.eq_ignore_ascii_case(right));
+        // The source's parts and the one child part beneath them.
+        let Some(child_parts) = parts.get(..=source_parts.len()) else
+        {
+            continue;
+        };
+        let under = child_parts
+            .iter()
+            .zip(&source_parts)
+            .all(|(left, right)| left.eq_ignore_ascii_case(right));
         if !under
         {
             continue;
         }
-        let child = parts[..source_parts.len() + 1].join("/");
-        if parts.len() == source_parts.len() + 1 && !entry.is_dir
+        let child = child_parts.join("/");
+        if parts.len() == child_parts.len() && !entry.is_dir
         {
             direct_files.insert(child.clone());
         }

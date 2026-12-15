@@ -17,7 +17,7 @@ pub(super) fn order_overlay_operations(operations: &mut [InstallOperation])
         .collect();
     for (index, operation) in operations.iter().enumerate()
     {
-        for other in operations.iter().skip(index + 1)
+        for other in operations.iter().skip(index.saturating_add(1))
         {
             if !is_same_target_root(&operation.target_root, &other.target_root)
                 || operation.file_count == other.file_count
@@ -60,24 +60,36 @@ pub(super) fn retarget_option_overlays(operations: &mut [InstallOperation], repo
         .map(|operation| is_source_option_group(report, &operation.source_root))
         .collect();
     let mut changes: Vec<(usize, usize, PathBuf)> = Vec::new();
-    for small in (0..operations.len()).filter(|small| option_sources[*small])
+    for ((small, operation), is_option) in operations.iter().enumerate().zip(&option_sources)
     {
+        if !is_option
+        {
+            continue;
+        }
         let Some((large, target)) = overlay_destination(small, operations, &paths, report) else {
             continue;
         };
-        if target != operations[small].target_root
+        if target != operation.target_root
         {
             changes.push((small, large, target));
         }
     }
     for (small, large, target) in changes
     {
-        operations[small].target_root = target;
-        operations[small].target_kind = operations[large].target_kind;
-        operations[small].notes.push(format!(
+        let Some(tree) = operations.get(large) else {
+            continue;
+        };
+        let target_kind = tree.target_kind;
+        let note = format!(
             "overlay of `{}`: the same file names land in its ModLoader folder",
-            operations[large].source_root
-        ));
+            tree.source_root
+        );
+        let Some(option) = operations.get_mut(small) else {
+            continue;
+        };
+        option.target_root = target;
+        option.target_kind = target_kind;
+        option.notes.push(note);
     }
 }
 
@@ -102,23 +114,29 @@ pub(super) fn overlay_destination(
     report: &PackageReport,
 ) -> Option<(usize, PathBuf)>
 {
-    for large in (0..operations.len()).filter(|large| *large != small)
+    let option = operations.get(small)?;
+    let option_paths = paths.get(small)?;
+    for (large, (tree, tree_paths)) in operations.iter().zip(paths).enumerate()
     {
-        let same_target = operations[small].target_root == operations[large].target_root;
-        let overlay = !same_target && is_option_overlay(&paths[small], &operations[large], &paths[large]);
+        if large == small
+        {
+            continue;
+        }
+        let same_target = option.target_root == tree.target_root;
+        let overlay = !same_target && is_option_overlay(option_paths, tree, tree_paths);
         if overlay
         {
-            return Some((large, operations[large].target_root.clone()));
+            return Some((large, tree.target_root.clone()));
         }
         // The tree can mirror the option one folder down: a readme names a
         // `modloader` folder whole (`Pack/car.txd`) while the option's own
         // `modloader/Pack` installs its contents (`car.txd`). Landing beside
         // the file it replaces, the option's copy would leave ModLoader two of
         // it in one mod folder.
-        if let Some(child) = overlay_child_folder(&paths[small], &operations[large], &paths[large])
+        if let Some(child) = overlay_child_folder(option_paths, tree, tree_paths)
         {
-            let spelled = packaged_child_name(report, &operations[large].source_root, &child);
-            return Some((large, operations[large].target_root.join(spelled)));
+            let spelled = packaged_child_name(report, &tree.source_root, &child);
+            return Some((large, tree.target_root.join(spelled)));
         }
     }
     return None;

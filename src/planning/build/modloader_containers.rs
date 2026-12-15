@@ -21,39 +21,47 @@ pub(super) fn collapse_modloader_source(report: &PackageReport, game_root: &Path
     let mut child_names: BTreeSet<String> = BTreeSet::new();
     let mut loader_names: BTreeSet<String> = BTreeSet::new();
     let mut directories: BTreeSet<String> = BTreeSet::new();
-    let mut files = 0;
-    let mut loader_covered = 0;
+    let mut files = 0usize;
+    let mut loader_covered = 0usize;
     let mut direct_file = false;
     for entry in report.entries.iter()
     {
         let path = normalize_path(&entry.path);
         let parts: Vec<&str> = path.split('/').collect();
-        let under_source = parts.len() > source_parts.len()
-            && parts[..source_parts.len()]
-                .iter()
-                .zip(&source_parts)
-                .all(|(left, right)| left.eq_ignore_ascii_case(right));
+        let Some((head, below)) = parts.split_at_checked(source_parts.len()) else
+        {
+            continue;
+        };
+        let Some((&child, deeper)) = below.split_first() else
+        {
+            continue;
+        };
+        let under_source = head
+            .iter()
+            .zip(&source_parts)
+            .all(|(left, right)| left.eq_ignore_ascii_case(right));
         if !under_source
         {
             continue;
         }
         if entry.is_dir
         {
-            directories.insert(parts[source_parts.len()].to_string());
+            directories.insert(child.to_string());
             continue;
         }
-        files += 1;
-        if parts.len() == source_parts.len() + 1
+        files = files.saturating_add(1);
+        if deeper.is_empty()
         {
             direct_file = true;
             continue;
         }
-        child_names.insert(parts[source_parts.len()].to_string());
-        let loader_segment = parts[source_parts.len()].eq_ignore_ascii_case("modloader");
-        if loader_segment && parts.len() > source_parts.len() + LOADER_EXTRA_PARTS
+        child_names.insert(child.to_string());
+        let loader_segment = child.eq_ignore_ascii_case("modloader");
+        // `modloader/<name>/…`: the loader folder's name and a part beneath it.
+        if let (&[name, _, ..], true) = (deeper, loader_segment)
         {
-            loader_names.insert(parts[source_parts.len() + 1].to_string());
-            loader_covered += 1;
+            loader_names.insert(name.to_string());
+            loader_covered = loader_covered.saturating_add(1);
         }
     }
     if files == 0
@@ -97,7 +105,7 @@ pub(super) fn loader_folder_children(report: &PackageReport, folder: &str) -> Ve
         {
             continue;
         }
-        let child = path.split('/').take(depth + 1).collect::<Vec<_>>().join("/");
+        let child = path.split('/').take(depth.saturating_add(1)).collect::<Vec<_>>().join("/");
         children.entry(child.to_ascii_lowercase()).or_insert(child);
     }
     return children.into_values().collect();

@@ -128,12 +128,15 @@ fn key_operations_parse_from_profile_extra_and_validate()
     )
     .fixture("parse extra");
     let patches = parse_profile_patches(&extra).fixture("valid key patches");
-    let proxy = &patches["enbseries.ini"][0];
+    let enbseries = patches.get("enbseries.ini").fixture("enbseries.ini patches");
+    let [proxy, obsolete] = enbseries.as_slice() else {
+        panic!("expected two enbseries.ini patches, got {enbseries:?}");
+    };
     assert_eq!(proxy.operation, PatchOperation::SetKey);
     assert_eq!(proxy.key.as_deref(), Some("EnableProxyLibrary"));
     assert_eq!(proxy.value.as_deref(), Some("true"));
     assert_eq!(proxy.section.as_deref(), Some("PROXY"));
-    assert_eq!(patches["enbseries.ini"][1].operation, PatchOperation::RemoveKey);
+    assert_eq!(obsolete.operation, PatchOperation::RemoveKey);
 
     let missing_value: BTreeMap<String, serde_json::Value> = serde_json::from_str(
         r#"{"patches":{"x.ini":[{"op":"set-key","key":"A"}]}}"#,
@@ -150,7 +153,7 @@ fn patches_parse_from_profile_extra_and_reject_bad_operations()
     )
     .fixture("parse extra");
     let patches = parse_profile_patches(&extra).fixture("valid patches");
-    assert_eq!(patches["common/data/handling.dat"].len(), 1);
+    assert_eq!(patches.get("common/data/handling.dat").map(Vec::len), Some(1));
 
     let bad: BTreeMap<String, serde_json::Value> = serde_json::from_str(
         r#"{"patches":{"x":[{"op":"explode"}]}}"#,

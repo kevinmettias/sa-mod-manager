@@ -72,8 +72,12 @@ pub(in crate::planning) fn file_hashes(path: &Path) -> Result<(String, String), 
         {
             break;
         }
-        sha.update(&buffer[..read]);
-        for &byte in &buffer[..read]
+        let chunk = buffer
+            .get(..read)
+            .ok_or_else(|| std::io::Error::other("a read reported more bytes than its buffer holds"))
+            .with_context(|| format!("read {}", path.display()))?;
+        sha.update(chunk);
+        for &byte in chunk
         {
             hash ^= u64::from(byte);
             hash = hash.wrapping_mul(FNV_PRIME);

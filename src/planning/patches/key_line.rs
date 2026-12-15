@@ -33,7 +33,7 @@ pub(super) fn parse_key_line(line: &str) -> Option<KeyLineParts<'_>>
     {
         return None;
     }
-    let prefix = &line[..line.len() - trimmed.len()];
+    let prefix = &line[..line.len().saturating_sub(trimmed.len())];
     if let Some(index) = trimmed.find('=')
     {
         return split_key_parts(prefix, trimmed, index, 1);
@@ -50,12 +50,13 @@ pub(super) fn parse_key_line(line: &str) -> Option<KeyLineParts<'_>>
     let token_end = trimmed.find(char::is_whitespace)?;
     let key = &trimmed[..token_end];
     let rest = &trimmed[token_end..];
-    let separator_len = rest.len() - rest.trim_start().len();
+    let value = rest.trim_start();
+    let separator_len = rest.len().saturating_sub(value.len());
     return Some(KeyLineParts {
         prefix,
         key,
         separator: &rest[..separator_len],
-        value: &rest[separator_len..],
+        value,
     });
 }
 
@@ -71,13 +72,14 @@ pub(super) fn split_key_parts<'a>(
     {
         return None;
     }
-    let value_start = index + separator_len;
-    let value = trimmed[value_start..].trim_start();
-    let separator_end = value_start + (trimmed[value_start..].len() - value.len());
+    let value_start = index.checked_add(separator_len)?;
+    let value = trimmed.get(value_start..)?.trim_start();
+    // The value is a suffix of `trimmed`; the separator runs from the key to it.
+    let separator_end = trimmed.len().saturating_sub(value.len());
     return Some(KeyLineParts {
         prefix,
         key,
-        separator: &trimmed[key.len()..separator_end],
+        separator: trimmed.get(key.len()..separator_end)?,
         value,
     });
 }

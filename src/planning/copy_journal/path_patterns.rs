@@ -28,18 +28,18 @@ pub(crate) fn should_skip_file(patterns: &[String], path: &Path) -> bool
             return is_wildcard_match(pattern, file_name);
         }
         // Every tail of the path that starts at a folder boundary.
-        let mut start = 0;
+        let mut tail = path;
         // unbounded-loop: allow: each pass moves past one more `/` of a finite path and stops at the last
         loop
         {
-            if is_wildcard_match(pattern, &path[start..])
+            if is_wildcard_match(pattern, tail)
             {
                 return true;
             }
-            let Some(offset) = path[start..].find('/') else {
+            let Some((_, rest)) = tail.split_once('/') else {
                 return false;
             };
-            start += offset + 1;
+            tail = rest;
         }
     });
 }
@@ -101,25 +101,25 @@ pub(super) fn is_wildcard_match(pattern: &str, text: &str) -> bool
     let (mut pattern_index, mut text_index) = (0usize, 0usize);
     let mut star: Option<usize> = None;
     let mut star_text = 0usize;
-    while text_index < text.len()
+    while let Some(&text_character) = text.get(text_index)
     {
+        let pattern_character = pattern.get(pattern_index).copied();
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if pattern_index < pattern.len()
-            && (pattern[pattern_index] == '?' || pattern[pattern_index] == text[text_index])
+        if pattern_character == Some('?') || pattern_character == Some(text_character)
         {
-            pattern_index += 1;
-            text_index += 1;
+            pattern_index = pattern_index.saturating_add(1);
+            text_index = text_index.saturating_add(1);
         }
-        else if pattern_index < pattern.len() && pattern[pattern_index] == '*'
+        else if pattern_character == Some('*')
         {
             star = Some(pattern_index);
-            pattern_index += 1;
+            pattern_index = pattern_index.saturating_add(1);
             star_text = text_index;
         }
         else if let Some(star_index) = star
         {
-            pattern_index = star_index + 1;
-            star_text += 1;
+            pattern_index = star_index.saturating_add(1);
+            star_text = star_text.saturating_add(1);
             text_index = star_text;
         }
         else
@@ -127,9 +127,9 @@ pub(super) fn is_wildcard_match(pattern: &str, text: &str) -> bool
             return false;
         }
     }
-    while pattern_index < pattern.len() && pattern[pattern_index] == '*'
+    while pattern.get(pattern_index) == Some(&'*')
     {
-        pattern_index += 1;
+        pattern_index = pattern_index.saturating_add(1);
     }
     return pattern_index == pattern.len();
 }

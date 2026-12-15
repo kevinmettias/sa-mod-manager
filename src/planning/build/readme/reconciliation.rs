@@ -155,17 +155,17 @@ pub(in crate::planning::build) fn should_push_readme_operation(
         // The destination is what matters: two kinds can name the same root
         // (ASI and direct-managed both install at the game root), and then the
         // sentence confirms the plan rather than competing with it.
-        let confirmed = collections.operations.iter().position(|operation| {
+        let confirmed = collections.operations.iter_mut().find(|operation| {
             is_same_source_root(&operation.source_root, &source)
                 && is_same_target_root(&operation.target_root, &target_root)
         });
-        if let Some(index) = confirmed
+        if let Some(operation) = confirmed
         {
-            collections.operations[index].notes.extend(notes);
+            operation.notes.extend(notes);
             // The confirmed operation now covers the whole folder, including
             // parts that were split out as separate candidates.
-            collections.operations[index].file_count = stats.file_count;
-            collections.operations[index].total_bytes = stats.total_bytes;
+            operation.file_count = stats.file_count;
+            operation.total_bytes = stats.total_bytes;
             drop_alternative_source_operations(
                 collections.operations,
                 collections.warnings,
@@ -202,7 +202,10 @@ pub(in crate::planning::build) fn should_push_readme_operation(
             .iter()
             .copied()
             .filter(|index| {
-                let operation_source = &collections.operations[*index].source_root;
+                let Some(operation) = collections.operations.get(*index) else {
+                    return false;
+                };
+                let operation_source = &operation.source_root;
                 // The folder's own operation counts as part of the author's
                 // folder root; otherwise an equal-source candidate makes the
                 // overlap look mixed and the sentence is skipped as "less
@@ -216,7 +219,10 @@ pub(in crate::planning::build) fn should_push_readme_operation(
         // Splits that all land at the named target itself flatten the
         // folder's own structure, so the folder copy wins instead.
         let deeper_route = overlapping.iter().any(|index| {
-            let operation_target = &collections.operations[*index].target_root;
+            let Some(operation) = collections.operations.get(*index) else {
+                return false;
+            };
+            let operation_target = &operation.target_root;
             return operation_target.starts_with(&target_root)
                 && !is_same_target_root(operation_target, &target_root);
         });
@@ -224,11 +230,13 @@ pub(in crate::planning::build) fn should_push_readme_operation(
         // actually sit inside the author's folder. Then the named folder
         // covers that operation's payload too, and it is not a competing root.
         let payload_covered = overlapping.iter().all(|index| {
-            is_operation_payload_within_folder(
-                &collections.operations[*index].source_root,
-                &source,
-                &context.report.install_candidates,
-            )
+            collections.operations.get(*index).is_some_and(|operation| {
+                is_operation_payload_within_folder(
+                    &operation.source_root,
+                    &source,
+                    &context.report.install_candidates,
+                )
+            })
         });
         let names_one_folder = !overlapping.is_empty()
             && !is_source_file(&source, &context.report.entries)
@@ -296,7 +304,9 @@ pub(in crate::planning::build) fn should_push_readme_operation(
             .iter()
             .copied()
             .filter(|index| {
-                is_strictly_contained_by_source(&collections.operations[*index].source_root, &source)
+                collections.operations.get(*index).is_some_and(|operation| {
+                    is_strictly_contained_by_source(&operation.source_root, &source)
+                })
             })
             .collect();
         let restated = RefinedSandboxCheck {
@@ -354,7 +364,14 @@ pub(in crate::planning::build) fn should_push_readme_operation(
         {
             // Same source, different destination: trust the package's
             // component routing over prose.
-            let placed = collections.operations[overlapping[0]].target_root.clone();
+            let Some(placed) = overlapping
+                .first()
+                .and_then(|index| collections.operations.get(*index))
+                .map(|operation| operation.target_root.clone())
+            else
+            {
+                return false;
+            };
             let placed = placed
                 .strip_prefix(&context.options.game_root)
                 .map(|relative| relative.display().to_string())

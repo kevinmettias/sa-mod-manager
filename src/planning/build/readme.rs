@@ -36,12 +36,12 @@ pub(super) fn add_readme_operations(
 ) -> usize
 {
     let folder_roots = readme_folder_roots(&context);
-    let mut count = 0;
+    let mut count = 0usize;
     for instruction in &context.report.readme_instructions
     {
         if should_push_readme_operation(instruction, &context, &folder_roots, collections)
         {
-            count += 1;
+            count = count.saturating_add(1);
         }
     }
     return count;

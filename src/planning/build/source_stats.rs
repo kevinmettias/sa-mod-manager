@@ -64,32 +64,28 @@ impl SourceStatsIndex
         {
             return self.total;
         }
-        let mut file_count = 0;
-        let mut total_bytes = 0;
         // Exact match (a single file whose path equals the source).
-        if let Ok(idx) = self
+        let exact = self
             .entries
             .binary_search_by(|(path, _)| path.as_str().cmp(&source))
-        {
-            file_count += 1;
-            total_bytes += self.entries[idx].1;
-        }
+            .ok()
+            .and_then(|idx| self.entries.get(idx));
         // Files under `source/` form a contiguous sorted range.
         let prefix = format!("{source}/");
         let start = self
             .entries
             .partition_point(|(path, _)| path.as_str() < prefix.as_str());
-        for (path, size) in &self.entries[start..]
+        let under = self
+            .entries
+            .iter()
+            .skip(start)
+            .take_while(|(path, _)| path.starts_with(&prefix));
+        let mut file_count = 0usize;
+        let mut total_bytes = 0u64;
+        for (_, size) in exact.into_iter().chain(under)
         {
-            if path.starts_with(&prefix)
-            {
-                file_count += 1;
-                total_bytes += size;
-            }
-            else
-            {
-                break;
-            }
+            file_count = file_count.saturating_add(1);
+            total_bytes = total_bytes.saturating_add(*size);
         }
         return SourceStats {
             file_count,

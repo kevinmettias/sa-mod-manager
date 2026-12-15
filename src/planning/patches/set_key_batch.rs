@@ -101,20 +101,24 @@ pub(super) fn apply_set_key_patches(
                 value,
                 created_section: lands_in,
             });
-            applied += 1;
+            applied = applied.saturating_add(1);
             continue;
         }
         for index in indices
         {
-            let Some(parts) = parse_key_line(&lines[index]) else {
+            let Some(line) = lines.get_mut(index) else {
                 continue;
             };
-            lines[index] = format!(
+            let Some(parts) = parse_key_line(line) else {
+                continue;
+            };
+            let replaced = format!(
                 "{}{}{}{}",
                 parts.prefix, parts.key, parts.separator, value
             );
+            *line = replaced;
         }
-        applied += 1;
+        applied = applied.saturating_add(1);
     }
     for PendingInsert { section, key, value, .. } in inserts
     {

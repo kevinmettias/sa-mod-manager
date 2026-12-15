@@ -100,7 +100,7 @@ pub(super) fn remove_key_lines(lines: &mut Vec<String>, patch: &LinePatch) -> us
         };
         return !parts.key.eq_ignore_ascii_case(key);
     });
-    return before - lines.len();
+    return before.saturating_sub(lines.len());
 }
 
 /// One key line to append when no existing line matched.
