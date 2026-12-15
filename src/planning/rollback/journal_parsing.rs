@@ -57,11 +57,8 @@ pub(super) fn parse_rollback_journal(content: &str, game_root: &Path) -> Result<
     // record means that step never ran, and a torn copy= record leaves its
     // destination without a copy hash, which rollback already undoes as it
     // does after a crash just before that record.
-    let (complete, torn) = match content.rfind('\n')
-    {
-        Some(end) => (&content[..=end], &content[end + 1..]),
-        None => ("", content),
-    };
+    let torn_start = content.rfind('\n').map_or(0, |end| end.saturating_add(1));
+    let (complete, torn) = content.split_at_checked(torn_start).unwrap_or(("", content));
     if !torn.trim().is_empty()
     {
         log_warn!("ignoring an interrupted final journal record: {torn}");
@@ -127,12 +124,13 @@ pub(super) fn parse_rollback_line(
     if let Some(value) = line.strip_prefix("backup=")
     {
         let fields = split_escaped_fields(value);
-        if fields.len() < BACKUP_JOURNAL_FIELD_COUNT || is_escaped_field_empty(&fields[0])
+        let (dest_field, backup_field) = match fields.get(..BACKUP_JOURNAL_FIELD_COUNT)
         {
+            Some([dest_field, backup_field]) if !is_escaped_field_empty(dest_field) => (dest_field, backup_field),
             // literal: allow domain threshold is documented by the surrounding code
-            return Err(malformed_journal_line_error(MalformedJournalLine { kind: "backup", line }));
-        }
-        let dest = journal.located(unescape_value(&fields[0]));
+            _ => return Err(malformed_journal_line_error(MalformedJournalLine { kind: "backup", line })),
+        };
+        let dest = journal.located(unescape_value(dest_field));
         // Only the first record for a destination decides rollback. A later
         // line is an intermediate state: on Windows it may even spell the same
         // file differently (`ReadMe.txt` for `readme.txt`), and restoring or
@@ -143,7 +141,7 @@ pub(super) fn parse_rollback_line(
             return Ok(());
         }
         let index = journal.backups.len();
-        let backup = journal.located(unescape_value(&fields[1]));
+        let backup = journal.located(unescape_value(backup_field));
         journal.backups.push(BackupEntry {
             dest,
             backup,
@@ -181,13 +179,14 @@ pub(super) fn parse_rollback_line(
     else if let Some(value) = line.strip_prefix("copy=")
     {
         let fields = split_escaped_fields(value);
-        if fields.len() < COPY_JOURNAL_FIELD_COUNT || is_escaped_field_empty(&fields[1])
+        let (dest_field, hash_field) = match fields.get(..COPY_JOURNAL_FIELD_COUNT)
         {
+            Some([_, dest_field, hash_field]) if !is_escaped_field_empty(dest_field) => (dest_field, hash_field),
             // literal: allow domain threshold is documented by the surrounding code
-            return Err(malformed_journal_line_error(MalformedJournalLine { kind: "copy", line }));
-        }
-        let dest = journal.located(unescape_value(&fields[1]));
-        let hash = unescape_value(&fields[HASH_FIELD_INDEX]);
+            _ => return Err(malformed_journal_line_error(MalformedJournalLine { kind: "copy", line })),
+        };
+        let dest = journal.located(unescape_value(dest_field));
+        let hash = unescape_value(hash_field);
         // The last write wins: a transaction may write the same physical file
         // twice under different spellings, and rollback compares against what
         // the transaction actually left.

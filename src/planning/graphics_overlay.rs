@@ -50,7 +50,8 @@ pub(crate) fn mark_graphics_overlay_root_files(
         let name = crate::prelude::file_name(&entry.path).to_ascii_lowercase();
         if is_graphics_overlay_file(&name)
         {
-            *counts.entry(name).or_default() += 1;
+            let count = counts.entry(name).or_default();
+            *count = count.saturating_add(1);
         }
     }
     for entry in entries.iter().filter(|entry| !entry.is_dir)
@@ -258,8 +259,8 @@ pub(crate) fn reshade_shader_operations(
             let path = normalize_path(&file.path);
             if path.starts_with(&(source.clone() + "/"))
             {
-                file_count += 1;
-                total_bytes += file.size;
+                file_count = file_count.saturating_add(1);
+                total_bytes = total_bytes.saturating_add(file.size);
             }
         }
         operations.push(InstallOperation {
@@ -294,8 +295,9 @@ fn named_folder(path: &str, name: &str) -> Option<String>
     let path = normalize_path(path);
     let parts: Vec<&str> = path.split('/').collect();
     let index = parts.iter().position(|part| part.eq_ignore_ascii_case(name))?;
-    let inside = index + 1 < parts.len();
-    return inside.then(|| parts[..=index].join("/"));
+    let through = parts.get(..=index)?;
+    let inside = through.len() < parts.len();
+    return inside.then(|| through.join("/"));
 }
 
 #[cfg(test)]

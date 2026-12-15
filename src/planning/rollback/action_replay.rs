@@ -14,7 +14,7 @@ pub(super) fn apply_rollback_actions(
         match action
         {
             RollbackAction::Backup(index) => {
-                let entry = &rollback.backups[*index];
+                let entry = rollback.backups.get(*index).ok_or_else(missing_record_error)?;
                 if skipped.has_identity(&entry.dest)
                 {
                     continue;
@@ -22,7 +22,7 @@ pub(super) fn apply_rollback_actions(
                 restore_backup_file(game_root, entry)?
             }
             RollbackAction::NewFile(index) => {
-                let entry = &rollback.new_files[*index];
+                let entry = rollback.new_files.get(*index).ok_or_else(missing_record_error)?;
                 if skipped.has_identity(&entry.dest)
                 {
                     continue;
@@ -43,6 +43,15 @@ pub(super) fn apply_rollback_actions(
         }
     }
     return Ok(());
+}
+
+/// An action naming a record the parsed journal does not hold.
+fn missing_record_error() -> AppError
+{
+    return AppError::Usage(
+        "rollback journal is corrupt: an action names a record it does not hold; refusing to roll back a partially recorded transaction"
+            .to_string(),
+    );
 }
 
 pub(super) fn restore_backup_file(game_root: &Path, backup: &BackupEntry) -> Result<(), AppError>

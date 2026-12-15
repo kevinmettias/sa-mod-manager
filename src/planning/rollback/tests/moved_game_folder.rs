@@ -58,8 +58,10 @@ pub(super) fn only_journal(game_root: &Path) -> PathBuf
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
         .filter(|path| path.extension().is_some_and(|extension| extension == "journal"))
         .collect();
-    assert_eq!(journals.len(), 1, "{journals:?}");
-    return journals[0].clone();
+    let [journal] = journals.as_slice() else {
+        panic!("expected one journal, got {journals:?}");
+    };
+    return journal.clone();
 }
 
 #[test]

@@ -308,8 +308,10 @@ fn split_at_state_folder(recorded: &Path) -> Option<(PathBuf, PathBuf)>
     let marker = components
         .iter()
         .rposition(|component| component.as_os_str().eq_ignore_ascii_case(STATE_FOLDER_NAME))?;
-    let recorded_state: PathBuf = components[..=marker].iter().collect();
-    let inside: PathBuf = components[marker + 1..].iter().collect();
+    let inside_start = marker.checked_add(1)?;
+    let (state_components, inside_components) = components.split_at_checked(inside_start)?;
+    let recorded_state: PathBuf = state_components.iter().collect();
+    let inside: PathBuf = inside_components.iter().collect();
     return Some((recorded_state, inside));
 }
 
