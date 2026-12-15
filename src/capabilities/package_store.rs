@@ -71,14 +71,25 @@ fn parse_version_part(label: &str, text: &str) -> Result<u32, String>
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum PackageSourceKind
 {
+    Configured,
     Installed,
     Bundled,
 }
 
-/// The two roots packages are loaded from, in precedence order.
+/// A lower-precedence package with the same id that a record shadows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct PackageShadow
+{
+    pub(crate) source: PackageSourceKind,
+    pub(crate) source_root: PathBuf,
+}
+
+/// Package roots in precedence order: configured folders, then installed,
+/// then bundled.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PackageRoots
 {
+    pub(crate) configured: Vec<PathBuf>,
     pub(crate) installed: PathBuf,
     pub(crate) bundled: PathBuf,
 }
@@ -113,6 +124,7 @@ pub(crate) struct PackageRecord
     pub(crate) source_root: PathBuf,
     pub(crate) directory: PathBuf,
     pub(crate) outcome: PackageOutcome,
+    pub(crate) shadows: Vec<PackageShadow>,
 }
 
 /// The loaded package set, passed by value to the engines that use it.
@@ -175,6 +187,7 @@ impl PackageLocation
             source_root: self.source_root,
             directory: self.directory,
             outcome,
+            shadows: Vec::new(),
         };
     }
 
@@ -184,52 +197,20 @@ impl PackageLocation
     }
 }
 
-/// The installed overrides root under the user's application data and the
-/// bundled root beside the executable.
-pub(crate) fn platform_package_roots() -> Result<PackageRoots, AppError>
-{
-    let installed = installed_packages_root().ok_or_else(|| {
-        AppError::Usage("no package root is available: APPDATA is not set".to_string())
-    })?;
-    let executable = env::current_exe().with_context(|| "locate the current executable".to_string())?;
-    let Some(folder) = executable.parent() else
-    {
-        return Err(AppError::Tool(format!(
-            "executable {} has no containing folder",
-            executable.display()
-        )));
-    };
-    return Ok(PackageRoots {
-        installed,
-        bundled: folder.join("packages"),
-    });
-}
-
-fn installed_packages_root() -> Option<PathBuf>
-{
-    let base = non_empty_env_path("APPDATA")
-        .or_else(|| non_empty_env_path("XDG_CONFIG_HOME"))
-        .or_else(|| non_empty_env_path("HOME").map(|home| home.join(".config")))
-        .or_else(|| non_empty_env_path("USERPROFILE").map(|home| home.join(".config")))?;
-    return Some(base.join("sa-mod-manager").join("packages"));
-}
-
-fn non_empty_env_path(name: &str) -> Option<PathBuf>
-{
-    return env::var_os(name)
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from);
-}
-
-/// Load every package under the bundled then installed roots; an installed
-/// package overrides a bundled one with the same directory id.
+/// Load every package under configured, installed and bundled roots in
+/// precedence order; a higher-precedence package shadows lower ones with the
+/// same directory id.
 pub(crate) fn load_packages(roots: &PackageRoots) -> Result<PackageSet, AppError>
 {
     let host_version = ContractVersion::parse(HOST_CONTRACT)
         .map_err(|reason| AppError::Tool(format!("host contract `{HOST_CONTRACT}`: {reason}")))?;
     let mut records = BTreeMap::new();
-    load_root(PackageSourceKind::Bundled, &roots.bundled, host_version, &mut records)?;
+    for root in &roots.configured
+    {
+        load_root(PackageSourceKind::Configured, root, host_version, &mut records)?;
+    }
     load_root(PackageSourceKind::Installed, &roots.installed, host_version, &mut records)?;
+    load_root(PackageSourceKind::Bundled, &roots.bundled, host_version, &mut records)?;
     return Ok(PackageSet {
         records: records.into_values().collect(),
     });
@@ -251,34 +232,22 @@ fn load_root(
             directory,
         };
         let record = load_package_record(location, host_version);
-        records.insert(id, record);
+        match records.entry(id)
+        {
+            std::collections::btree_map::Entry::Vacant(entry) =>
+            {
+                entry.insert(record);
+            }
+            std::collections::btree_map::Entry::Occupied(mut entry) =>
+            {
+                entry.get_mut().shadows.push(PackageShadow {
+                    source,
+                    source_root: root.to_path_buf(),
+                });
+            }
+        }
     }
     return Ok(());
-}
-
-fn list_package_directories(root: &Path) -> Result<Vec<(String, PathBuf)>, AppError>
-{
-    if !root.exists()
-    {
-        return Ok(Vec::new());
-    }
-    let listing = fs::read_dir(root).with_context(|| format!("list package root {}", root.display()))?;
-    let mut directories = Vec::new();
-    for entry in listing
-    {
-        let entry = entry.with_context(|| format!("list package root {}", root.display()))?;
-        let file_type = entry
-            .file_type()
-            .with_context(|| format!("inspect package entry in {}", root.display()))?;
-        if !file_type.is_dir()
-        {
-            continue;
-        }
-        let id = entry.file_name().to_string_lossy().into_owned();
-        directories.push((id, entry.path()));
-    }
-    directories.sort_by(|left, right| left.0.cmp(&right.0));
-    return Ok(directories);
 }
 
 fn load_package_record(location: PackageLocation, host_version: ContractVersion) -> PackageRecord
@@ -377,6 +346,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         return Err(format!("unknown adapter `{adapter_text}`"));
     };
     let capabilities = string_list(table, "capabilities")?;
+    capability_files::validate_capability_files(&location.directory, &capabilities)?;
     let depends = optional_string_list(table, "depends")?;
     let content_identity = package_content_identity(&location.directory)
         .map_err(|reason| format!("content identity: {reason}"))?;
@@ -482,6 +452,11 @@ fn collect_tree_entries(root: &Path, directory: &Path, entries: &mut Vec<TreeFil
     return Ok(());
 }
 
+
+mod capability_files;
+mod roots;
+pub(crate) use self::roots::platform_package_roots;
+use self::roots::list_package_directories;
 
 #[cfg(test)]
 mod tests;

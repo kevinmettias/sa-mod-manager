@@ -18,6 +18,7 @@ fn temp_root(name: &str) -> PathBuf
 fn roots_under(root: &Path) -> PackageRoots
 {
     return PackageRoots {
+        configured: Vec::new(),
         installed: root.join("installed"),
         bundled: root.join("bundled"),
     };
@@ -35,6 +36,31 @@ fn write_package(root: &Path, id: &str, text: &str)
     let directory = root.join(id);
     fs::create_dir_all(&directory).expect("create package directory");
     fs::write(directory.join(PACKAGE_MANIFEST_NAME), text).expect("write package manifest");
+    let Ok(parsed) = toml::from_str::<toml::Value>(text) else
+    {
+        return;
+    };
+    let Some(capabilities) = parsed
+        .get("capabilities")
+        .and_then(toml::Value::as_array)
+    else
+    {
+        return;
+    };
+    for capability in capabilities
+    {
+        let file = match capability.as_str()
+        {
+            Some("save-layout") => Some("save-layout.toml"),
+            Some("progress") => Some("progress.toml"),
+            Some("world-map") => Some("world-map.toml"),
+            _ => None,
+        };
+        if let Some(file) = file
+        {
+            fs::write(directory.join(file), "").expect("write capability file");
+        }
+    }
 }
 
 fn write_manifest_package(root: &Path, id: &str, adapter: &str, contract: &str)
@@ -114,6 +140,7 @@ fn package_store_content_identity_is_the_tree_digest_and_changes_with_content()
     let set = load_packages(&roots).expect("load packages");
     let first_identity = loaded_record(&set, "alpha").content_identity.clone();
     let manifest_path = directory.join(PACKAGE_MANIFEST_NAME);
+    let layout_path = directory.join("save-layout.toml");
     let mut entries = vec![
         TreeFile {
             path: "data/notes.txt".to_string(),
@@ -124,6 +151,11 @@ fn package_store_content_identity_is_the_tree_digest_and_changes_with_content()
             path: "package.toml".to_string(),
             size: u64::try_from(manifest.len()).expect("manifest size fits u64"),
             sha256: sha256_file(&manifest_path).expect("hash manifest"),
+        },
+        TreeFile {
+            path: "save-layout.toml".to_string(),
+            size: 0,
+            sha256: sha256_file(&layout_path).expect("hash layout"),
         },
     ];
     assert_eq!(first_identity, tree_digest(&mut entries));
@@ -248,5 +280,70 @@ fn package_store_returns_an_empty_set_when_roots_are_missing()
 
     assert_eq!(set.records().len(), 0);
     assert!(set.find(GameAdapterId::GtaSa).is_none());
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_configured_root_shadows_installed_and_bundled()
+{
+    let root = temp_root("configured");
+    let mut roots = roots_under(&root);
+    let configured = root.join("configured");
+    roots.configured = vec![configured.clone()];
+    let adapter = GameAdapterId::GtaSa.as_str();
+    write_manifest_package(&roots.bundled, "alpha", adapter, HOST_CONTRACT);
+    write_manifest_package(&roots.installed, "alpha", adapter, HOST_CONTRACT);
+    let configured_manifest = format!(
+        "id = \"alpha\"\nversion = \"2.0.0\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"save-layout\"]\n"
+    );
+    write_package(&configured, "alpha", &configured_manifest);
+
+    let set = load_packages(&roots).expect("load packages");
+    let record = set.records().first().expect("alpha record");
+    assert_eq!(record.source, PackageSourceKind::Configured);
+    assert_eq!(record.source_root, configured);
+    assert_eq!(loaded_record(&set, "alpha").version, "2.0.0");
+    let shadow_sources: Vec<PackageSourceKind> =
+        record.shadows.iter().map(|shadow| shadow.source).collect();
+    assert_eq!(shadow_sources, vec![PackageSourceKind::Installed, PackageSourceKind::Bundled]);
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_requires_capabilities_to_match_files_exactly()
+{
+    let root = temp_root("capabilities");
+    let roots = roots_under(&root);
+    let adapter = GameAdapterId::GtaSa.as_str();
+    let missing_file = format!(
+        "id = \"missing-file\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"progress\"]\n"
+    );
+    let missing_dir = roots.bundled.join("missing-file");
+    fs::create_dir_all(&missing_dir).expect("create missing-file directory");
+    fs::write(missing_dir.join(PACKAGE_MANIFEST_NAME), &missing_file)
+        .expect("write missing-file manifest");
+    let extra = format!(
+        "id = \"extra\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = []\n"
+    );
+    write_package(&roots.bundled, "extra", &extra);
+    fs::write(roots.bundled.join("extra").join("world-map.toml"), "").expect("write map file");
+    let unknown = format!(
+        "id = \"unknown\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\"]\n"
+    );
+    write_package(&roots.bundled, "unknown", &unknown);
+
+    let set = load_packages(&roots).expect("load packages");
+    let mut reasons = BTreeMap::new();
+    for record in set.records()
+    {
+        let PackageOutcome::Rejected { reason } = &record.outcome else
+        {
+            panic!("{} should be rejected", record.id);
+        };
+        reasons.insert(record.id.clone(), reason.clone());
+    }
+    assert!(reasons.get("missing-file").expect("reason").contains("has no `progress.toml`"));
+    assert!(reasons.get("extra").expect("reason").contains("not listed"));
+    assert!(reasons.get("unknown").expect("reason").contains("unknown capability"));
     fs::remove_dir_all(&root).expect("remove test root");
 }

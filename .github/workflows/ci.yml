@@ -58,11 +58,22 @@ jobs:
       - name: Build release
         run: cargo build --locked --release
 
+      - name: Stage packages
+        shell: pwsh
+        run: |
+          $stage = "staging/packages"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Get-ChildItem packages -Directory | ForEach-Object {
+            $dest = Join-Path $stage $_.Name
+            New-Item -ItemType Directory -Path $dest -Force | Out-Null
+            Get-ChildItem $_.FullName -File | Copy-Item -Destination $dest
+          }
+
       - name: Package
         shell: pwsh
         run: |
           $zip = "sa-mod-manager-$env:GITHUB_REF_NAME-windows-x64.zip"
-          Compress-Archive -Path target/release/sa-mod-manager.exe, target/release/sa-mod-manager-shim.exe, README.md, docs -DestinationPath $zip
+          Compress-Archive -Path target/release/sa-mod-manager.exe, target/release/sa-mod-manager-shim.exe, README.md, docs, staging/packages -DestinationPath $zip
 
       - name: Publish GitHub release
         shell: pwsh

@@ -138,6 +138,13 @@ pub(crate) fn default_game_root_source() -> &'static str
     return settings().game_root_source.as_str();
 }
 
+/// Package folders configured for this invocation, searched before installed
+/// and bundled package roots.
+pub(crate) fn configured_package_roots() -> Vec<PathBuf>
+{
+    return settings().package_roots.clone();
+}
+
 pub(crate) fn configured_seven_zip() -> Option<PathBuf>
 {
     if let Some(cli) = CLI_SEVEN_ZIP.get()

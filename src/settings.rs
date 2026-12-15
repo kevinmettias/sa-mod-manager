@@ -26,7 +26,7 @@ use self::command_line_overrides::{CLI_CONFIG_PATH, CLI_SEVEN_ZIP};
 pub(crate) use self::command_line_overrides::{
     set_cli_game_root, set_cli_variant, selected_variant, set_cli_launcher, selected_launcher,
     set_cli_config_path, set_cli_seven_zip, set_cli_mod_roots, default_game_root, default_mod_roots,
-    default_game_root_source, configured_seven_zip,
+    default_game_root_source, configured_seven_zip, configured_package_roots,
 };
 use self::game_root_detection::resolved_default_game_root;
 pub(crate) use self::import_options::{
@@ -72,6 +72,7 @@ pub(crate) struct Settings
 {
     game_root: PathBuf,
     mod_roots: Vec<PathBuf>,
+    package_roots: Vec<PathBuf>,
     seven_zip: Option<PathBuf>,
     component_rules: Vec<ComponentRule>,
     context_rules: Vec<ContextRule>,

@@ -6,6 +6,7 @@ pub(super) struct EnvironmentOverrides
 {
     pub(super) game_root: Option<PathBuf>,
     pub(super) mod_roots: Option<Vec<PathBuf>>,
+    pub(super) package_roots: Option<Vec<PathBuf>>,
     pub(super) seven_zip: Option<PathBuf>,
     pub(super) save: EnvironmentSaveDefaults,
     pub(super) dependency_catalog: Option<PathBuf>,
@@ -27,6 +28,7 @@ pub(super) fn environment_overrides() -> EnvironmentOverrides
     return EnvironmentOverrides {
         game_root: environment_variable_nonempty("SA_MOD_MANAGER_GAME_ROOT").map(PathBuf::from),
         mod_roots: environment_mod_roots(),
+        package_roots: environment_package_roots(),
         seven_zip: environment_variable_nonempty("SA_MOD_MANAGER_7Z").map(PathBuf::from),
         save: EnvironmentSaveDefaults {
             root: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_ROOT")
@@ -58,6 +60,19 @@ pub(super) fn environment_variable_nonempty(key: &str) -> Option<String>
 pub(super) fn environment_mod_roots() -> Option<Vec<PathBuf>>
 {
     let value = env::var_os("SA_MOD_MANAGER_MOD_ROOTS")?;
+    let roots: Vec<PathBuf> = env::split_paths(&value)
+        .filter(|path| !path.as_os_str().is_empty())
+        .collect();
+    if roots.is_empty()
+    {
+        return None;
+    }
+    return Some(roots);
+}
+
+pub(super) fn environment_package_roots() -> Option<Vec<PathBuf>>
+{
+    let value = env::var_os("SA_MOD_MANAGER_PACKAGE_ROOTS")?;
     let roots: Vec<PathBuf> = env::split_paths(&value)
         .filter(|path| !path.as_os_str().is_empty())
         .collect();

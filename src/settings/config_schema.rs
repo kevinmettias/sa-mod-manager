@@ -9,6 +9,8 @@ pub(super) struct SettingsFile
     pub(super) game_root: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) mod_roots: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) package_roots: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) seven_zip: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

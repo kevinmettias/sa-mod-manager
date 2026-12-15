@@ -1,7 +1,8 @@
 //! `packages`: load and list the adapter packages from the installed and bundled roots.
 
 use crate::capabilities::{
-    PackageOutcome, PackageRecord, PackageSourceKind, load_packages, platform_package_roots,
+    PackageOutcome, PackageRecord, PackageSourceKind, PackageRoots, load_packages,
+    platform_package_roots,
 };
 use crate::prelude::AppError;
 use super::{print_json_report, usage_error};
@@ -30,6 +31,11 @@ pub(super) fn handle_packages_command(arguments: Vec<String>) -> Result<(), AppE
         print_json_report(&listing)?;
         return Ok(());
     }
+    if packages.records().is_empty()
+    {
+        print_no_packages(&roots);
+        return Ok(());
+    }
     for record in packages.records()
     {
         print_package_record(record);
@@ -53,6 +59,7 @@ fn package_entry(record: &PackageRecord) -> serde_json::Value
             "adapter": package.adapter,
             "capabilities": package.capabilities,
             "content_identity": package.content_identity,
+            "shadows": record.shadows,
         }),
         PackageOutcome::Rejected { reason } => serde_json::json!({
             "id": record.id,
@@ -61,6 +68,7 @@ fn package_entry(record: &PackageRecord) -> serde_json::Value
             "source_root": record.source_root.display().to_string(),
             "directory": record.directory.display().to_string(),
             "reason": reason,
+            "shadows": record.shadows,
         }),
         PackageOutcome::Skew {
             package_contract,
@@ -73,6 +81,7 @@ fn package_entry(record: &PackageRecord) -> serde_json::Value
             "directory": record.directory.display().to_string(),
             "package_contract": package_contract,
             "host_contract": host_contract,
+            "shadows": record.shadows,
         }),
     };
 }
@@ -93,13 +102,14 @@ fn print_package_record(record: &PackageRecord)
                 package.capabilities.join(", ")
             };
             println!(
-                "{} {} contract {} capabilities {} [{}] {}",
+                "{} {} contract {} capabilities {} [{}] {}{}",
                 record.id,
                 package.version,
                 package.contract,
                 capabilities,
                 source,
-                record.source_root.display()
+                record.source_root.display(),
+                shadow_suffix(record)
             );
         }
         PackageOutcome::Rejected { reason } =>
@@ -111,6 +121,7 @@ fn print_package_record(record: &PackageRecord)
                 source,
                 record.source_root.display()
             );
+            print_shadows(record);
         }
         PackageOutcome::Skew {
             package_contract,
@@ -125,6 +136,7 @@ fn print_package_record(record: &PackageRecord)
                 source,
                 record.source_root.display()
             );
+            print_shadows(record);
         }
     }
 }
@@ -133,7 +145,69 @@ fn source_label(record: &PackageRecord) -> &'static str
 {
     return match record.source
     {
+        PackageSourceKind::Configured => "configured",
         PackageSourceKind::Installed => "installed",
         PackageSourceKind::Bundled => "bundled",
     };
+}
+
+fn shadow_suffix(record: &PackageRecord) -> String
+{
+    if record.shadows.is_empty()
+    {
+        return String::new();
+    }
+    let shadows: Vec<String> = record
+        .shadows
+        .iter()
+        .map(|shadow| {
+            format!(
+                "{} at {}",
+                source_kind_label(shadow.source),
+                shadow.source_root.display()
+            )
+        })
+        .collect();
+    return format!(" shadows {}", shadows.join(", "));
+}
+
+fn print_shadows(record: &PackageRecord)
+{
+    for shadow in &record.shadows
+    {
+        println!(
+            "  shadows {} at {}",
+            source_kind_label(shadow.source),
+            shadow.source_root.display()
+        );
+    }
+}
+
+fn source_kind_label(source: PackageSourceKind) -> &'static str
+{
+    return match source
+    {
+        PackageSourceKind::Configured => "configured",
+        PackageSourceKind::Installed => "installed",
+        PackageSourceKind::Bundled => "bundled",
+    };
+}
+
+fn print_no_packages(roots: &PackageRoots)
+{
+    println!("no adapter packages loaded");
+    if roots.configured.is_empty()
+    {
+        println!("configured roots: none (set `package_roots` in config.json or SA_MOD_MANAGER_PACKAGE_ROOTS)");
+    }
+    else
+    {
+        for root in &roots.configured
+        {
+            println!("configured root: {}", root.display());
+        }
+    }
+    println!("installed root: {}", roots.installed.display());
+    println!("bundled root: {}", roots.bundled.display());
+    println!("add a package folder containing package.toml under a configured root, or set `package_roots` to a folder of packages");
 }

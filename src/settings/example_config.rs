@@ -23,6 +23,7 @@ pub(crate) fn write_example_config(force: bool) -> Result<PathBuf, AppError>
     let example = SettingsFile {
         game_root: Some(default_game_root().display().to_string()),
         mod_roots: Some(example_mod_roots()),
+        package_roots: None,
         seven_zip: None,
         readme_auto_confidence: Some(DEFAULT_README_AUTO_CONFIDENCE),
         readme_review_confidence: Some(DEFAULT_README_REVIEW_CONFIDENCE),

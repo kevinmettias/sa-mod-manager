@@ -1,0 +1,69 @@
+//! Locating package roots and listing their package directories.
+
+use crate::prelude::*;
+use super::PackageRoots;
+
+/// The installed overrides root under the user's application data and the
+/// bundled root beside the executable.
+pub(crate) fn platform_package_roots() -> Result<PackageRoots, AppError>
+{
+    let installed = installed_packages_root().ok_or_else(|| {
+        AppError::Usage("no package root is available: APPDATA is not set".to_string())
+    })?;
+    let executable = env::current_exe().with_context(|| "locate the current executable".to_string())?;
+    let Some(folder) = executable.parent() else
+    {
+        return Err(AppError::Tool(format!(
+            "executable {} has no containing folder",
+            executable.display()
+        )));
+    };
+    return Ok(PackageRoots {
+        configured: crate::settings::configured_package_roots(),
+        installed,
+        bundled: folder.join("packages"),
+    });
+}
+
+fn installed_packages_root() -> Option<PathBuf>
+{
+    let base = non_empty_env_path("APPDATA")
+        .or_else(|| non_empty_env_path("XDG_CONFIG_HOME"))
+        .or_else(|| non_empty_env_path("HOME").map(|home| home.join(".config")))
+        .or_else(|| non_empty_env_path("USERPROFILE").map(|home| home.join(".config")))?;
+    return Some(base.join("sa-mod-manager").join("packages"));
+}
+
+fn non_empty_env_path(name: &str) -> Option<PathBuf>
+{
+    return env::var_os(name)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from);
+}
+
+
+pub(super) fn list_package_directories(root: &Path) -> Result<Vec<(String, PathBuf)>, AppError>
+{
+    if !root.exists()
+    {
+        return Ok(Vec::new());
+    }
+    let listing = fs::read_dir(root).with_context(|| format!("list package root {}", root.display()))?;
+    let mut directories = Vec::new();
+    for entry in listing
+    {
+        let entry = entry.with_context(|| format!("list package root {}", root.display()))?;
+        let file_type = entry
+            .file_type()
+            .with_context(|| format!("inspect package entry in {}", root.display()))?;
+        if !file_type.is_dir()
+        {
+            continue;
+        }
+        let id = entry.file_name().to_string_lossy().into_owned();
+        directories.push((id, entry.path()));
+    }
+    directories.sort_by(|left, right| left.0.cmp(&right.0));
+    return Ok(directories);
+}
+

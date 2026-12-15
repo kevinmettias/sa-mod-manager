@@ -46,6 +46,19 @@ fn environment_beats_config_beats_default_for_game_root()
 }
 
 #[test]
+fn package_roots_override_installed_and_bundled_order()
+{
+    let file = SettingsFile {
+        package_roots: Some(vec!["P".to_string(), "Q".to_string()]),
+        ..Default::default()
+    };
+    let s = resolve_settings(file, empty_environment());
+    assert_eq!(s.package_roots, vec![PathBuf::from("P"), PathBuf::from("Q")]);
+    let s = resolve_settings(SettingsFile::default(), empty_environment());
+    assert!(s.package_roots.is_empty());
+}
+
+#[test]
 fn config_mod_roots_override_defaults()
 {
     let file = SettingsFile {
@@ -226,6 +239,7 @@ fn example_config_round_trips_through_serde()
     let example = SettingsFile {
         game_root: Some("G".to_string()),
         mod_roots: Some(vec!["M".to_string()]),
+        package_roots: Some(vec!["P".to_string()]),
         seven_zip: None,
         readme_auto_confidence: Some(SAMPLE_AUTO_CONFIDENCE),
         readme_review_confidence: Some(SAMPLE_REVIEW_CONFIDENCE),
@@ -341,6 +355,7 @@ fn empty_environment() -> EnvironmentOverrides
     return EnvironmentOverrides {
         game_root: None,
         mod_roots: None,
+        package_roots: None,
         seven_zip: None,
         save: EnvironmentSaveDefaults {
             root: None,

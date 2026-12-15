@@ -8,6 +8,15 @@ resolved as: `--install` → config/env `game_root` → last registered instance
 folder detected above the executable/working directory → working directory. Use
 `config show` to see the effective root and its source.
 
+Adapter packages (`package.toml` plus `save-layout.toml`, `progress.toml` and
+`world-map.toml` capability files) are loaded from the folders listed in
+`package_roots` in `config.json` (or `SA_MOD_MANAGER_PACKAGE_ROOTS`, separated
+by the platform path separator), then `%APPDATA%\sa-mod-manager\packages\`,
+then `packages\` beside the executable. Run `packages` to see the roots
+searched, each package's source, and any lower-precedence package it shadows.
+A local build can point `package_roots` at the repository's `packages\` folder
+so package data edits need no rebuild.
+
 ## Goals
 
 - Keep Mod Loader, CLEO, ASI loaders, limit adjusters, and other essentials as the runtime layer.

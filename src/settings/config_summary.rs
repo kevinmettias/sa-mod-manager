@@ -14,6 +14,7 @@ pub(crate) fn config_summary() -> serde_json::Value
         "last_used_instance": crate::workspace::last_used_instance_root()
             .map(|path| path.display().to_string()),
         "mod_roots": settings.mod_roots.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+        "package_roots": settings.package_roots.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
         "seven_zip": settings.seven_zip.as_ref().map(|path| path.display().to_string()),
         "launcher": settings.launcher,
         "dependency_catalog": settings.dependency_catalog.as_ref().map(|path| path.display().to_string()),

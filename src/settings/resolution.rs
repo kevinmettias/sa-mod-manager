@@ -27,6 +27,14 @@ pub(super) fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) ->
                 .map(|roots| roots.iter().map(PathBuf::from).collect())
         })
         .unwrap_or_default();
+    let package_roots = env
+        .package_roots
+        .or_else(|| {
+            file.package_roots
+                .as_ref()
+                .map(|roots| roots.iter().map(PathBuf::from).collect())
+        })
+        .unwrap_or_default();
     let seven_zip = env
         .seven_zip
         .or_else(|| file.seven_zip.as_deref().map(PathBuf::from));
@@ -152,6 +160,7 @@ pub(super) fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) ->
     return Settings {
         game_root,
         mod_roots,
+        package_roots,
         seven_zip,
         component_rules,
         context_rules,
