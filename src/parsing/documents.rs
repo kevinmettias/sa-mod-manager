@@ -28,20 +28,22 @@ fn html_to_text(html: &str) -> String
     let chars: Vec<char> = html.chars().collect();
     let mut output = String::new();
     let mut index = 0usize;
-    while index < chars.len()
+    while let Some(&character) = chars.get(index)
     {
-        if chars[index] != '<'
+        if character != '<'
         {
-            output.push(chars[index]);
-            index += 1;
+            output.push(character);
+            index = index.saturating_add(1);
             continue;
         }
-        let mut end = index + 1;
-        while end < chars.len() && chars[end] != '>'
-        {
-            end += 1;
-        }
-        let tag: String = chars[index + 1..end.min(chars.len())].iter().collect();
+        let tag_start = index.saturating_add(1);
+        let after_open = chars.get(tag_start..).unwrap_or_default();
+        let tag_length = after_open
+            .iter()
+            .position(|character| *character == '>')
+            .unwrap_or(after_open.len());
+        let end = tag_start.saturating_add(tag_length);
+        let tag: String = after_open.iter().take(tag_length).collect();
         let trimmed = tag.trim().trim_start_matches('/').to_ascii_lowercase();
         let name = trimmed
             .split_whitespace()
@@ -67,13 +69,13 @@ fn html_to_text(html: &str) -> String
 /// its closing tag (which the main loop then consumes).
 fn skip_element(chars: &[char], start: usize, name: &str) -> usize
 {
-    let rest: String = chars[start.min(chars.len())..].iter().collect();
+    let rest: String = chars.get(start..).unwrap_or_default().iter().collect();
     let close = format!("</{name}");
     let Some(position) = rest.to_ascii_lowercase().find(&close) else {
         return start.min(chars.len());
     };
     let consumed = rest[..position].chars().count();
-    return (start + consumed).min(chars.len());
+    return start.saturating_add(consumed).min(chars.len());
 }
 
 /// Whether escaped control sequences also emit their literal text.
@@ -120,18 +122,19 @@ pub(crate) fn rich_text_to_text(rich_text: &str) -> String
     let mut index = 0usize;
     let mut depth = 0usize;
     let mut skip_depth: Option<usize> = None;
-    while index < bytes.len()
+    while let Some(&byte) = bytes.get(index)
     {
-        match bytes[index]
+        match byte
         {
             b'{' =>
             {
-                depth += 1;
-                if skip_depth.is_none() && is_skipped_group_start(&bytes[index..])
+                depth = depth.saturating_add(1);
+                if skip_depth.is_none()
+                    && is_skipped_group_start(bytes.get(index..).unwrap_or_default())
                 {
                     skip_depth = Some(depth);
                 }
-                index += 1;
+                index = index.saturating_add(1);
             }
             b'}' =>
             {
@@ -140,7 +143,7 @@ pub(crate) fn rich_text_to_text(rich_text: &str) -> String
                     skip_depth = None;
                 }
                 depth = depth.saturating_sub(1);
-                index += 1;
+                index = index.saturating_add(1);
             }
             b'\\' =>
             {
@@ -160,15 +163,15 @@ pub(crate) fn rich_text_to_text(rich_text: &str) -> String
             }
             b'\r' | b'\n' =>
             {
-                index += 1;
+                index = index.saturating_add(1);
             }
             _ =>
             {
                 if skip_depth.is_none()
                 {
-                    output.push(bytes[index] as char);
+                    output.push(byte as char);
                 }
-                index += 1;
+                index = index.saturating_add(1);
             }
         }
     }
@@ -178,7 +181,7 @@ pub(crate) fn rich_text_to_text(rich_text: &str) -> String
 /// Groups whose entire contents are markup metadata, not document text.
 fn is_skipped_group_start(bytes: &[u8]) -> bool
 {
-    let rest = &bytes[1..];
+    let rest = bytes.get(1..).unwrap_or_default();
     let prefixes: [&[u8]; ESCAPE_PREFIX_COUNT] = [
         b"\\fonttbl",
         b"\\colortbl",
@@ -188,7 +191,7 @@ fn is_skipped_group_start(bytes: &[u8]) -> bool
         b"\\*",
     ];
     return prefixes.iter().any(|prefix| {
-        rest.len() >= prefix.len() && rest[..prefix.len()].eq_ignore_ascii_case(prefix)
+        rest.get(..prefix.len()).is_some_and(|head| head.eq_ignore_ascii_case(prefix))
     });
 }
 
@@ -200,7 +203,7 @@ fn consume_control(
     output: &mut String,
 ) -> usize
 {
-    let mut index = index + 1;
+    let mut index = index.saturating_add(1);
     let Some(&next) = bytes.get(index) else {
         return index;
     };
@@ -210,34 +213,38 @@ fn consume_control(
         {
             output.push(next as char);
         }
-        return index + 1;
+        return index.saturating_add(1);
     }
     if next == b'\''
     {
-        let hex = bytes.get(index + 1..index + 1 + HEX_DIGITS);
+        let hex_start = index.saturating_add(1);
+        let hex = bytes.get(hex_start..hex_start.saturating_add(HEX_DIGITS));
         if let Some(hex) = hex.and_then(|hex| std::str::from_utf8(hex).ok())
             && let Ok(value) = u8::from_str_radix(hex, HEX_RADIX)
             && keep_text.is_keeping()
         {
             output.push(value as char);
         }
-        return index + ESCAPE_BYTES;
+        return index.saturating_add(ESCAPE_BYTES);
     }
     let start = index;
     while bytes.get(index).is_some_and(u8::is_ascii_alphabetic)
     {
-        index += 1;
+        index = index.saturating_add(1);
     }
-    let word = keep_text
-        .is_keeping()
-        .then(|| std::str::from_utf8(&bytes[start..index]).unwrap_or(""));
+    let word = keep_text.is_keeping().then(|| {
+        return bytes
+            .get(start..index)
+            .and_then(|word| std::str::from_utf8(word).ok())
+            .unwrap_or("");
+    });
     while bytes.get(index).is_some_and(|byte| byte.is_ascii_digit() || *byte == b'-')
     {
-        index += 1;
+        index = index.saturating_add(1);
     }
     if bytes.get(index) == Some(&b' ')
     {
-        index += 1;
+        index = index.saturating_add(1);
     }
     if let Some(word) = word
     {

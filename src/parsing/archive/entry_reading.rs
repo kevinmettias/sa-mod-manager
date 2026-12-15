@@ -233,6 +233,6 @@ pub(super) fn read_external_archive_bytes_file(
 
 pub(super) fn text_from_bytes(bytes: &[u8], max_bytes: usize) -> String
 {
-    let end = bytes.len().min(max_bytes);
-    return crate::parsing::decode_document_text(&bytes[..end]);
+    let head = bytes.get(..max_bytes).unwrap_or(bytes);
+    return crate::parsing::decode_document_text(head);
 }

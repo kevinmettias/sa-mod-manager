@@ -92,7 +92,9 @@ pub(super) fn write_zip_with_method(path: &Path, method: u16)
     push_u32(&mut bytes, 0);
     push_u32(&mut bytes, 0);
     bytes.extend_from_slice(name);
-    let central_size = bytes.len() as u32 - central_offset;
+    let central_size = (bytes.len() as u32)
+        .checked_sub(central_offset)
+        .expect("the central directory follows its offset");
     push_u32(&mut bytes, ZIP_END_SIGNATURE);
     push_u16(&mut bytes, 0);
     push_u16(&mut bytes, 0);

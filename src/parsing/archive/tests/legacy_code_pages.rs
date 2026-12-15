@@ -106,11 +106,13 @@ pub(super) fn write_zip_with_raw_names(path: &Path, entries: &[(&[u8], &str)])
     {
         let needle = placeholder.as_bytes();
         let mut start = 0;
-        while let Some(offset) = bytes[start..].windows(needle.len()).position(|window| window == needle)
+        while let Some(offset) = bytes
+            .get(start..)
+            .and_then(|rest| rest.windows(needle.len()).position(|window| window == needle))
         {
-            let at = start + offset;
-            bytes.splice(at..at + needle.len(), raw.iter().copied());
-            start = at + raw.len();
+            let at = start.saturating_add(offset);
+            bytes.splice(at..at.saturating_add(needle.len()), raw.iter().copied());
+            start = at.saturating_add(raw.len());
         }
     }
     fs::write(path, bytes).fixture("write the renamed zip");

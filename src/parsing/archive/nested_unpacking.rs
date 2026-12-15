@@ -35,7 +35,8 @@ pub(super) fn extract_nested_archives(root: &Path, budget: &mut ExtractBudget) -
         let mut per_parent: BTreeMap<PathBuf, usize> = BTreeMap::new();
         for archive in &inner
         {
-            *per_parent.entry(parent_of(archive)).or_default() += 1;
+            let count = per_parent.entry(parent_of(archive)).or_default();
+            *count = count.saturating_add(1);
         }
         for archive in inner
         {
@@ -93,7 +94,7 @@ pub(super) fn unique_child(parent: &Path, name: &str) -> PathBuf
     while candidate.exists()
     {
         candidate = parent.join(format!("{name}-{suffix}"));
-        suffix += 1;
+        suffix = suffix.saturating_add(1);
     }
     return candidate;
 }
