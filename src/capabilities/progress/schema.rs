@@ -196,7 +196,14 @@ pub(crate) struct ProgressCategory
 pub(crate) struct ProgressLayout
 {
     pub game_percent_field: Option<String>,
+    pub game_percent_extract: Option<GamePercentExtract>,
     pub categories: Vec<ProgressCategory>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GamePercentExtract
+{
+    Percent,
 }
 
 #[derive(Debug, Deserialize)]
@@ -213,6 +220,8 @@ struct ProgressFile
 struct GamePercentSchema
 {
     field: String,
+    #[serde(default)]
+    extract: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -266,13 +275,13 @@ pub(crate) fn parse_progress_with_codecs(
 {
     let parsed: ProgressFile = toml::from_str(text)
         .map_err(|err| AppError::Usage(format!("invalid progress.toml: {err}")))?;
-    if parsed.categories.is_empty()
+    if parsed.categories.is_empty() && parsed.game_percent.is_none()
     {
         return Err(AppError::Usage(
             "progress.toml declares no [[category]] entries".to_string(),
         ));
     }
-    let game_percent_field = match parsed.game_percent
+    let (game_percent_field, game_percent_extract) = match parsed.game_percent
     {
         Some(schema) =>
         {
@@ -282,9 +291,20 @@ pub(crate) fn parse_progress_with_codecs(
                     "progress.toml `game_percent.field` is empty".to_string(),
                 ));
             }
-            Some(schema.field)
+            let extract = match schema.extract.as_deref()
+            {
+                None => None,
+                Some("percent") => Some(GamePercentExtract::Percent),
+                Some(other) =>
+                {
+                    return Err(AppError::Usage(format!(
+                        "progress.toml `game_percent.extract` has unsupported value `{other}`"
+                    )));
+                }
+            };
+            (Some(schema.field), extract)
         }
-        None => None,
+        None => (None, None),
     };
     let mut seen_ids = BTreeSet::new();
     let mut categories = Vec::with_capacity(parsed.categories.len());
@@ -295,6 +315,7 @@ pub(crate) fn parse_progress_with_codecs(
     }
     return Ok(ProgressLayout {
         game_percent_field,
+        game_percent_extract,
         categories,
     });
 }

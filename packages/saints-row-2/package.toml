@@ -2,5 +2,5 @@ id = "saints-row-2"
 version = "0.1.0"
 contract = "1.0-draft"
 adapter = "saints-row-2"
-capabilities = ["save-layout"]
+capabilities = ["save-layout", "progress", "world-map"]
 depends = []

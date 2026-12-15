@@ -1,0 +1,9 @@
+# GTA IV progress checklist data.
+# Unique stunt jumps are mapped in block 15; wider completion state (pigeons,
+# friends, most wanted and so on) remains open research.
+
+[[category]]
+id = "unique_stunt_jumps"
+name = "Unique stunt jumps"
+items = { count = 50, id_format = "stunt_jump-{:02}" }
+state = { array = "stunt_jump", field = "completed" }

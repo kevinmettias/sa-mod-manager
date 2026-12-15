@@ -159,3 +159,44 @@ state = { array = "tags" }
     let error = parse_progress(bad_format).expect_err("missing placeholder is refused");
     assert!(error.to_string().contains("placeholder"), "{error}");
 }
+
+#[test]
+fn progress_extracts_percent_from_title_text_without_categories()
+{
+    let layout_text = r#"
+[[format]]
+id = "v"
+match = { size = 128 }
+endian = "big"
+
+[[format.field]]
+path = "header.title"
+at = 0
+type = "utf16le"
+length = 128
+"#;
+    let progress_text = r#"
+[game_percent]
+field = "header.title"
+extract = "percent"
+"#;
+    let title = "Target Practice (20.5%) - 12/12/26 00:27:47";
+    let mut bytes = vec![0u8; 128];
+    for (index, unit) in title.encode_utf16().enumerate()
+    {
+        let offset = index * 2;
+        let end = offset.checked_add(2).expect("range end fits");
+        bytes
+            .get_mut(offset..end)
+            .expect("test buffer range")
+            .copy_from_slice(&unit.to_le_bytes());
+    }
+    let layout = parse_save_layout(layout_text).expect("layout parses");
+    let save_format = layout.match_file("save.v", 128).expect("format matches");
+    let annotated = save_format.interpret(&bytes).expect("interpret");
+    let progress = parse_progress(progress_text).expect("percent-only progress parses");
+    assert!(progress.categories.is_empty());
+    let report = evaluate_progress(&progress, &annotated, &ManualMarks::default());
+    assert_eq!(report.game_percent, Some(serde_json::json!(20.5)));
+    assert!(parse_progress("[game_percent]\nfield = \"x\"\nextract = \"bogus\"").is_err());
+}

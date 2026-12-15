@@ -1,0 +1,6 @@
+id = "gta-v"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "gta-v"
+capabilities = ["save-layout", "progress"]
+depends = []

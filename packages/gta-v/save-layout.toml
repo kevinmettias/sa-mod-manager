@@ -1,0 +1,46 @@
+# GTA V PC save header layout as package data.
+# The first 0x108 bytes are plaintext: a big-endian header version, a
+# 256-byte UTF-16LE title carrying the completion percentage and save
+# timestamp, and a big-endian 32-bit title checksum. The save body from
+# 0x108 onward is AES-256-ECB encrypted with a key held in the user's own
+# GTA5 executable, so its inner fields are not mapped here.
+
+[[format]]
+id = "pc-save"
+match = { name_glob = "SGTA5????" }
+endian = "big"
+
+[[format.field]]
+path = "header.version"
+at = 0x0
+type = "u32"
+category = "header"
+description = "Header version, 1 in observed legacy and Enhanced saves."
+confidence = "verified"
+source = "real GTA V and GTA V Enhanced saves; gta5view SavegameData"
+
+[[format.field]]
+path = "header.title"
+at = 0x4
+type = "utf16le"
+length = 256
+category = "header"
+description = "Save title, for example `Autosave) Franklin and Lamar (1.6%) - 03/12/26 23:37:34`."
+confidence = "verified"
+source = "real GTA V and GTA V Enhanced saves"
+
+[[format.field]]
+path = "header.title_checksum"
+at = 0x104
+type = "u32"
+category = "header"
+description = "Checksum over header version and title; algorithm not yet verified here."
+confidence = "inferred"
+source = "real save layout; community crypto notes"
+
+[[format.region]]
+path = "header"
+from = 0x0
+to = 0x108
+category = "header"
+description = "Plaintext save header; the encrypted body starts at 0x108 and extends to the end of the file."

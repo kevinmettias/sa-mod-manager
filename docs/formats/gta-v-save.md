@@ -38,28 +38,35 @@ Sources:
 
 ## Framing, checksum and encryption
 
-- The save files are not plain text and are tied to the profile ID/account.
-  *Confidence: documented.* *Source: Steam community thread.*
-- The header magic, framing/block structure, checksum algorithm and covered
-  range are not documented by the sources found for this research note.
-  *Confidence: unknown.* *Source: no public specification located
-  2026-12-14.*
-- GTA V saves are understood to be encrypted/protected; per OD4 any key is
-  derived at run time from the user's own game files and is never committed.
-  The encryption scheme and key derivation remain unknown pending research.
-  *Confidence: inferred.* *Source: OD4 in
-  `docs/plans/save-progress-map.md`; Steam community reports.*
+- Every observed save (legacy and Enhanced) starts with 0x108 plaintext
+  bytes: a big-endian u32 `0x00000001` at 0x00, a 256-byte UTF-16LE title at
+  0x04 (for example `Autosave) Franklin and Lamar (1.6%) - 03/12/26
+  23:37:34`), and a big-endian u32 title checksum at 0x104. The title carries
+  the completion percentage in parentheses. *Confidence: verified.*
+  *Source: owner's legacy and Enhanced SGTA5 saves, 2026-12-15.*
+- From 0x108 to the end of the file the save is AES-256-ECB encrypted (the
+  body length is a multiple of 16). Decrypting with the PC save key yields a
+  plaintext starting with `PSIN`; block-level `CHKS` records and a
+  byte-incrementing checksum cover integrity. *Confidence: verified by
+  decrypting an owner save read-only; algorithm cross-checked against
+  community tooling.* *Source: HTOS Rockstar save crypto notes; local
+  verification 2026-12-15.*
+- The 32-byte PC save key is embedded in the user's own `GTA5.exe` /
+  `GTA5_Enhanced.exe`; per OD4 no key bytes are committed here and any key
+  must be located at run time from the user's game files. *Confidence:
+  verified by scanning both executables read-only.* *Source: OD4 in
+  `docs/plans/save-progress-map.md`; local verification 2026-12-15.*
 
 ## Collectibles and progress state
 
+- The plaintext title's parenthesized percentage (`1.6%`, `20.5%` in observed
+  saves) is the completion value exposed by the package's progress data.
+  *Confidence: verified.* *Source: owner's legacy and Enhanced saves.*
 - The save field locations for the 50 letter scraps, 50 spaceship parts, 50
   stunt jumps, 30 submarine parts, 50 under-the-bridge fly-unders, knife
   flights, murder mystery, hitch-hiker/lester/assassination/property and
   other completion items are not yet mapped from any cited public source.
   *Confidence: unknown.* *Source: open research item.*
-- The game's own completion percentage field and the storage of missions and
-  heists are likewise not yet documented here. *Confidence: unknown.*
-  *Source: open research item.*
 
 ## Map image and world bounds
 

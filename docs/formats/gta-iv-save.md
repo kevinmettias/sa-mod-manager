@@ -46,10 +46,15 @@ Sources:
   dword block size, numbered 0–31 (for example block 0 SimpleVars, block 1
   PlayerInfo, block 3 Scripts, block 7 Pickups, block 20–30 pools/tags/etc.).
   *Confidence: documented.* *Source: GTAMods Saves (GTA 4).*
-- An end block after the last data block stores a checksum described as the
-  sum of the preceding bytes. The exact byte order and covered range still
-  need confirmation against the live page and real saves. *Confidence:
-  inferred.* *Source: GTAMods Saves (GTA 4).*
+- The `BLOCK` size dword is the distance from the `BLOCK` marker to the next
+  marker (so the payload length is the size minus 9), and the 32 blocks run
+  consecutively through block 31 at the trailer. *Confidence: verified.*
+  *Source: SGTA400–414 saves in the owner's profile, 2026-12-15.*
+- The trailer after block 31 is `BLOCK`, size 9, then a little-endian u32
+  checksum and `"END\0"`. The checksum is the 32-bit byte sum of the file
+  from offset 0 up to the checksum field itself. *Confidence: verified on
+  every SGTA4 save in the owner's profile.* *Source: checksum recomputation
+  2026-12-15.*
 - No encryption or compression is documented for GTA IV saves; profile
   binding is by the GFWL/RGSC account folder, not by file encryption.
   *Confidence: documented.* *Source: GTAMods Saves (GTA 4); Steam community
@@ -61,11 +66,15 @@ Sources:
   Tags (block 27), Shopping (block 28), GangWars (block 29), EntryExits
   (block 30) and 3dMarkers (block 31) as the likely homes of completion
   state. *Confidence: inferred.* *Source: GTAMods Saves (GTA 4).*
-- The exact field offsets for the invisible pigeons (200), unique stunt
-  jumps, friend activities, strangers/freaks, most-wanted and other
-  completion items inside those blocks are not yet mapped. *Confidence:
-  unknown.* *Source: GTAMods Saves (GTA 4) does not list them; open research
-  item.*
+- Unique stunt jumps in block 15 are verified against real saves: at the
+  block-size anchor + 0x04 is the enabled byte, + 0x05 the completed count,
+  + 0x09 the jump total (50), + 0x0d the 64-slot capacity, and + 0x11 the
+  64 × 0x64 records whose `completed` byte is at record + 0x58 and `found` at
+  + 0x59. *Confidence: verified.* *Source: SGTA400–414 saves 2026-12-15.*
+- Pigeons, friend activities, strangers/freaks, most-wanted and other
+  completion items are not yet mapped; the pickups block alone does not
+  present a simple per-pigeon status. *Confidence: unknown.* *Source: open
+  research item.*
 
 ## Map image and world bounds
 

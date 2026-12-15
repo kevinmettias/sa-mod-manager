@@ -1,0 +1,6 @@
+# GTA V progress data: the plaintext save title carries the completion
+# percentage. Inner completion state is encrypted and not yet mapped.
+
+[game_percent]
+field = "header.title"
+extract = "percent"

@@ -4,7 +4,9 @@
 use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
 use super::marks::ManualMarks;
-use super::schema::{ProgressCategory, ProgressItem, ProgressLayout, StateCondition, StateSpec};
+use super::schema::{
+    GamePercentExtract, ProgressCategory, ProgressItem, ProgressLayout, StateCondition, StateSpec,
+};
 
 /// One category's checklist result.
 #[derive(Clone, Debug, Serialize)]
@@ -80,7 +82,14 @@ pub(crate) fn evaluate_progress(
         (category_fraction_sum / category_weight_sum) * 100.0
     };
     let game_percent = progress.game_percent_field.as_ref().and_then(|path| {
-        return fields.get(path.as_str()).map(|field| field.value.clone());
+        let field = fields.get(path.as_str())?;
+        return match progress.game_percent_extract
+        {
+            None => Some(field.value.clone()),
+            Some(GamePercentExtract::Percent) => {
+                extract_percent(&field.value).map(serde_json::Value::from)
+            }
+        };
     });
     return ProgressReport {
         package: annotated.package.clone(),
@@ -175,6 +184,38 @@ fn item_state(
 fn evaluate_condition(condition: &StateCondition, value: &serde_json::Value) -> Option<bool>
 {
     return condition.evaluate(value);
+}
+
+fn extract_percent(value: &serde_json::Value) -> Option<f64>
+{
+    let text = value.as_str()?;
+    for (index, character) in text.char_indices()
+    {
+        if character != '%'
+        {
+            continue;
+        }
+        let prefix = text.get(..index)?;
+        let mut start = prefix.len();
+        for (offset, digit) in prefix.char_indices().rev()
+        {
+            let is_number = digit.is_ascii_digit() || digit == '.' || digit == '-';
+            if !is_number
+            {
+                break;
+            }
+            start = offset;
+        }
+        let number = prefix.get(start..)?;
+        if let Ok(parsed) = number.parse::<f64>()
+        {
+            if parsed.is_finite()
+            {
+                return Some(parsed);
+            }
+        }
+    }
+    return None;
 }
 
 fn integer_from_value(value: &serde_json::Value) -> Option<i64>

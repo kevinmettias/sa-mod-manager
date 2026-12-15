@@ -1,0 +1,24 @@
+# Saints Row: The Third progress checklist data.
+# The header records percent complete; activity completion and the
+# collectible count are stored in the known save arrays.
+
+[game_percent]
+field = "progress.percent_complete"
+
+[[category]]
+id = "activities"
+name = "Activities"
+items = { count = 60, id_format = "activity-{:02}" }
+state = { array = "activity", field = "single_player" }
+
+[[category]]
+id = "collectibles"
+name = "Collectibles"
+items = { count = 80, id_format = "collectible-{:02}" }
+state = { count_field = "collectibles.count" }
+
+[[category]]
+id = "homies"
+name = "Homies"
+items = { count = 28, id_format = "homie-{:02}" }
+state = { array = "homie", field = "status", equals = 1 }
