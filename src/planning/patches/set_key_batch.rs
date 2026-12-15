@@ -112,11 +112,7 @@ pub(super) fn apply_set_key_patches(
             let Some(parts) = parse_key_line(line) else {
                 continue;
             };
-            let replaced = format!(
-                "{}{}{}{}",
-                parts.prefix, parts.key, parts.separator, value
-            );
-            *line = replaced;
+            *line = format!("{}{}{}{}", parts.prefix, parts.key, parts.separator, value);
         }
         applied = applied.saturating_add(1);
     }
