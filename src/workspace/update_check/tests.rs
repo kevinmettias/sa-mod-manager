@@ -13,9 +13,10 @@ fn a_confirmed_manual_source_reports_an_update()
     );
     let report = check_updates(&root).fixture("check");
     assert_eq!(report.items.len(), 1);
-    assert_eq!(report.items[0].status, "update-available");
-    assert_eq!(report.items[0].relation, "newer");
-    assert_eq!(report.items[0].scheme, "numeric");
+    let item = report.items.first().fixture("the checked mod");
+    assert_eq!(item.status, "update-available");
+    assert_eq!(item.relation, "newer");
+    assert_eq!(item.scheme, "numeric");
     assert!(state_directory(&root)
         .join("update")
         .join("cache")
@@ -95,8 +96,9 @@ fn versionless_mods_are_needs_version_not_an_update()
         r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
     );
     let report = check_updates(&root).fixture("check");
-    assert_eq!(report.items[0].status, "needs-version");
-    assert_eq!(report.items[0].relation, "unknown");
+    let item = report.items.first().fixture("the checked mod");
+    assert_eq!(item.status, "needs-version");
+    assert_eq!(item.relation, "unknown");
     std::fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -115,7 +117,7 @@ fn a_mod_filter_checks_only_that_mod()
     .fixture("write other");
     let report = check_updates_matching(&root, Some("n")).fixture("check");
     assert_eq!(report.items.len(), 1);
-    assert_eq!(report.items[0].mod_id, "n");
+    assert_eq!(report.items.first().fixture("the filtered mod").mod_id, "n");
     assert!(report.skipped.is_empty());
     assert!(check_updates_matching(&root, Some("missing")).is_err());
 
@@ -123,7 +125,7 @@ fn a_mod_filter_checks_only_that_mod()
     let members: BTreeSet<String> = ["m".to_string()].into_iter().collect();
     let scoped = check_updates_internal(&root, None, Some(&members)).fixture("scoped");
     assert_eq!(scoped.items.len(), 1);
-    assert_eq!(scoped.items[0].mod_id, "m");
+    assert_eq!(scoped.items.first().fixture("the profile's mod").mod_id, "m");
     std::fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -136,7 +138,7 @@ fn unconfirmed_and_missing_sources_are_skipped()
     let report = check_updates(&root).fixture("check");
     assert!(report.items.is_empty());
     assert_eq!(report.skipped.len(), 1);
-    assert!(report.skipped[0].contains("not confirmed"));
+    assert!(report.skipped.first().fixture("the skipped mod").contains("not confirmed"));
     std::fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -181,7 +183,7 @@ fn the_index_is_the_fast_path_for_reading_the_cache()
     fs::write(&path, serde_json::to_string(&body).fixture("index")).fixture("write index");
     let cache = read_update_cache(&root);
     assert_eq!(cache.len(), 1);
-    assert_eq!(cache["m"].latest_version, "2.0"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+    assert_eq!(cache.get("m").fixture("the cached result for m").latest_version, "2.0"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
 
     // A malformed index falls back to the per-mod files (none here).
     fs::write(&path, "{not json").fixture("break index");

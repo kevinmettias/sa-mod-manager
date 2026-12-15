@@ -120,5 +120,5 @@ pub(super) fn tail_lines(path: &Path, limit: usize) -> Vec<String>
         .map(str::to_string)
         .collect();
     let start = lines.len().saturating_sub(limit);
-    return lines[start..].to_vec();
+    return lines.into_iter().skip(start).collect();
 }

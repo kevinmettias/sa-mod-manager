@@ -39,7 +39,7 @@ fn blacklist_entries_match_escaped_paths_and_profiles_are_found()
     let status = collect_special_k_status(&special_k, &instances).fixture("status");
     assert_eq!(status.blacklist_entries, 1);
     assert_eq!(status.whitelist_entries, 0);
-    let instance = &status.instances[0];
+    let instance = status.instances.first().fixture("the probe instance");
     assert_eq!(instance.profile.as_deref(), Some("Probe Game"));
     assert_eq!(instance.blacklist_matches, vec!["common\\\\Probe Game".to_string()]);
     assert!(special_k_status_line(instance).contains("BLACKLISTED"));
@@ -67,7 +67,7 @@ fn an_unrelated_game_has_no_matches_or_profile()
         common_folder: Some("Probe Game".to_string()),
     }];
     let status = collect_special_k_status(&special_k, &instances).fixture("status");
-    let instance = &status.instances[0];
+    let instance = status.instances.first().fixture("the probe instance");
     assert!(instance.blacklist_matches.is_empty());
     assert!(instance.profile.is_none());
     assert!(!special_k_status_line(instance).contains("BLACKLISTED"));
@@ -98,9 +98,10 @@ fn game_logs_are_inventoried_with_a_crash_tail()
     }];
     let games = collect_special_k_logs(&special_k, &instances).fixture("logs");
     assert_eq!(games.len(), 1);
-    assert_eq!(games[0].files.len(), SAMPLE_FILE_COUNT);
+    let game = games.first().fixture("the probe game's logs");
+    assert_eq!(game.files.len(), SAMPLE_FILE_COUNT);
     assert_eq!(
-        games[0].crash_tail,
+        game.crash_tail,
         vec!["first line".to_string(), "Exception caught".to_string(), "Game crashed".to_string()]
     );
     fs::remove_dir_all(&special_k).fixture("remove fixture");

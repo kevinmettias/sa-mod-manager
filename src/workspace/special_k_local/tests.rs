@@ -26,12 +26,15 @@ fn a_local_wrapper_is_installed_recorded_and_removed()
         b"fake-special-k-32"
     );
     let config = fs::read(environment.join(LOCAL_CONFIG)).fixture("read config");
+    let (bom, body) = config
+        .split_at_checked(UTF16_CODE_UNIT_BYTES)
+        .fixture("the config opens with a byte-order mark");
     assert_eq!(
-        &config[..UTF16_CODE_UNIT_BYTES],
+        bom,
         &UTF16_LE_BOM
     );
     let config_text = String::from_utf16_lossy(
-        &config[UTF16_CODE_UNIT_BYTES..]
+        &body
             .as_chunks::<UTF16_CODE_UNIT_BYTES>()
             .0
             .iter()
