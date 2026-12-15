@@ -71,8 +71,10 @@ the package does not claim its fields.
 
 - Tested standard reflected CRC-32 (polynomial `0xEDB88320`) with init 0 and
   `0xFFFFFFFF`, final xor 0 and `0xFFFFFFFF`, little- and big-endian storage,
-  over the whole file, over `0x04..EOF`, and over every prefix `0x04..k` for
-  the three owner saves. None matches the stored first dword.
+  over the whole file, over `0x04..EOF`, and over every prefix `0x04..k`
+  (and `0..k`) for the three owner saves. None matches the stored first
+  dword. MD5, SHA-1, SHA-256 word slices, Adler-32 and FNV-1a over `0x04..EOF`
+  also do not match.
 - The Apollo patch documentation for PS3 BLUS30666/BLUS31062 gives
   `CRC32(0x04..EOF) XOR 0xFFFFFFFF` at `0x000000`; recomputing that over the
   PC `sr3s_pc` saves yields different values, so the console recipe does not
