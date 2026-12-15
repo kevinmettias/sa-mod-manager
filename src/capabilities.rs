@@ -3,7 +3,11 @@
 //! game or adapter.
 
 pub(crate) mod package_store;
+pub(crate) mod save_layout;
 
 pub(crate) use self::package_store::{
     PackageOutcome, PackageRecord, PackageSourceKind, load_packages, platform_package_roots,
+};
+pub(crate) use self::save_layout::{
+    AnnotatedLayout, UsedPackage, parse_save_layout,
 };

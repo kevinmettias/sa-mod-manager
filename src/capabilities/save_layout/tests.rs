@@ -1,0 +1,473 @@
+use super::*;
+use super::annotated::{AnnotatedField, ByteRange, Confidence, Endian, FieldType};
+
+const BASIC_LAYOUT: &str = r#"
+[[format]]
+id = "demo"
+match = { name_glob = "*.demo", size = 16 }
+endian = "little"
+
+[[format.field]]
+path = "player.cash"
+at = 0x4
+type = "i32"
+scale = 0.5
+unit = "USD"
+category = "player"
+description = "Scaled integer."
+confidence = "documented"
+source = "synthetic"
+edit = { min = -2000000000, max = 2000000000 }
+in_file_name = false
+
+[[format.field]]
+path = "flags.active"
+at = 8
+type = "bool8"
+category = "flags"
+
+[[format.field]]
+path = "signed"
+at = 9
+type = "i8"
+"#;
+
+fn parse_layout(text: &str) -> SaveLayout
+{
+    return parse_save_layout(text).expect("layout parses");
+}
+
+fn field_by_path<'a>(layout: &'a AnnotatedLayout, path: &str) -> &'a AnnotatedField
+{
+    return layout
+        .fields
+        .iter()
+        .find(|field| field.path == path)
+        .expect("annotated field exists");
+}
+
+fn parse_error_message(text: &str) -> String
+{
+    return match parse_save_layout(text)
+    {
+        Ok(_) => panic!("layout should be refused"),
+        Err(err) => err.to_string(),
+    };
+}
+
+#[test]
+fn save_layout_interprets_basic_fields_with_literals_and_unmapped_ranges()
+{
+    let layout = parse_layout(BASIC_LAYOUT);
+    assert_eq!(layout.formats().len(), 1);
+    let save_format = layout.match_file("PLAYER-1.DEMO", 16).expect("format matches");
+    assert_eq!(save_format.id(), "demo");
+    assert!(layout.match_file("player-1.demo", 15).is_none());
+    assert!(layout.match_file("player-1.other", 16).is_none());
+
+    let bytes = vec![
+        0, 0, 0, 0, 5, 0, 0, 0, 1, 0xFE, 0, 0, 0, 0, 0, 0,
+    ];
+    let annotated = save_format.interpret(&bytes).expect("interpret");
+
+    assert_eq!(annotated.format, "demo");
+    assert_eq!(annotated.endian, Endian::Little);
+    assert_eq!(annotated.file_size, 16);
+    assert_eq!(annotated.struct_size, None);
+    assert!(annotated.package.is_none());
+
+    let cash = field_by_path(&annotated, "player.cash");
+    assert_eq!(cash.offset, 4);
+    assert_eq!(cash.length, 4);
+    assert_eq!(cash.kind, FieldType::I32);
+    assert_eq!(cash.raw_bytes, vec![5, 0, 0, 0]);
+    assert_eq!(cash.value, serde_json::json!(2.5));
+    assert_eq!(cash.unit, "USD");
+    assert_eq!(cash.category, "player");
+    assert_eq!(cash.description, "Scaled integer.");
+    assert_eq!(cash.confidence, Confidence::Documented);
+    assert_eq!(cash.source, "synthetic");
+    assert!(!cash.in_file_name);
+    let edit = cash.edit.as_ref().expect("edit bounds");
+    assert_eq!(edit.min, Some(serde_json::Number::from(-2_000_000_000)));
+    assert_eq!(edit.max, Some(serde_json::Number::from(2_000_000_000)));
+
+    let active = field_by_path(&annotated, "flags.active");
+    assert_eq!(active.value, serde_json::json!(true));
+    let signed = field_by_path(&annotated, "signed");
+    assert_eq!(signed.value, serde_json::json!(-2));
+
+    assert_eq!(
+        annotated.unmapped_ranges,
+        vec![
+            ByteRange { from: 0, to: 4 },
+            ByteRange { from: 10, to: 16 },
+        ]
+    );
+}
+
+#[test]
+fn save_layout_decodes_every_listed_type()
+{
+    let text = r#"
+[[format]]
+id = "types"
+match = { size = 32 }
+endian = "little"
+
+[[format.field]]
+path = "f.u8"
+at = 0
+type = "u8"
+
+[[format.field]]
+path = "f.i8"
+at = 1
+type = "i8"
+
+[[format.field]]
+path = "f.u16"
+at = 2
+type = "u16"
+
+[[format.field]]
+path = "f.i16"
+at = 4
+type = "i16"
+
+[[format.field]]
+path = "f.u32"
+at = 6
+type = "u32"
+
+[[format.field]]
+path = "f.i32"
+at = 10
+type = "i32"
+
+[[format.field]]
+path = "f.f32"
+at = 14
+type = "f32"
+
+[[format.field]]
+path = "f.bool8"
+at = 18
+type = "bool8"
+
+[[format.field]]
+path = "f.bits"
+at = 19
+type = "bits"
+length = 1
+bit_offset = 4
+bit_count = 4
+
+[[format.field]]
+path = "f.ascii"
+at = 20
+type = "ascii"
+length = 4
+
+[[format.field]]
+path = "f.utf16le"
+at = 24
+type = "utf16le"
+length = 4
+
+[[format.field]]
+path = "f.bytes"
+at = 28
+type = "bytes"
+length = 4
+"#;
+    let layout = parse_layout(text);
+    let save_format = layout.match_file("anything.bin", 32).expect("format matches");
+    let bytes = vec![
+        200, 0xFB, 0x34, 0x12, 0xFE, 0xFF, 0xEF, 0xCD, 0xAB, 0x89, 0x60, 0x79, 0xFE, 0xFF, 0x00,
+        0x00, 0xC0, 0x3F, 0x01, 0xA5, b'o', b'k', 0, b'!', 0x5A, 0x00, 0x21, 0x00, 0x00, 0x01,
+        0xFE, 0xFF,
+    ];
+
+    let annotated = save_format.interpret(&bytes).expect("interpret");
+
+    assert_eq!(field_by_path(&annotated, "f.u8").value, serde_json::json!(200));
+    assert_eq!(field_by_path(&annotated, "f.i8").value, serde_json::json!(-5));
+    assert_eq!(field_by_path(&annotated, "f.u16").value, serde_json::json!(4660));
+    assert_eq!(field_by_path(&annotated, "f.i16").value, serde_json::json!(-2));
+    assert_eq!(
+        field_by_path(&annotated, "f.u32").value,
+        serde_json::json!(2_309_737_967u64)
+    );
+    assert_eq!(field_by_path(&annotated, "f.i32").value, serde_json::json!(-100_000));
+    assert_eq!(field_by_path(&annotated, "f.f32").value, serde_json::json!(1.5));
+    assert_eq!(field_by_path(&annotated, "f.bool8").value, serde_json::json!(true));
+    assert_eq!(field_by_path(&annotated, "f.bits").value, serde_json::json!(10));
+    assert_eq!(field_by_path(&annotated, "f.ascii").value, serde_json::json!("ok"));
+    assert_eq!(field_by_path(&annotated, "f.utf16le").value, serde_json::json!("Z!"));
+    assert_eq!(field_by_path(&annotated, "f.bytes").value, serde_json::json!("0001feff"));
+    assert_eq!(field_by_path(&annotated, "f.ascii").offset, 20);
+    assert_eq!(field_by_path(&annotated, "f.ascii").length, 4);
+    assert_eq!(field_by_path(&annotated, "f.bytes").raw_bytes, vec![0x00, 0x01, 0xFE, 0xFF]);
+}
+
+#[test]
+fn save_layout_resolves_arrays_regions_and_field_driven_counts()
+{
+    let text = r#"
+[[format]]
+id = "arrays"
+match = { name_glob = "*.arr", size = 24 }
+endian = "little"
+
+[[format.field]]
+path = "count"
+at = 0
+type = "u8"
+
+[[format.field]]
+path = "bits_field"
+at = 1
+type = "bits"
+length = 1
+bit_offset = 2
+bit_count = 3
+
+[[format.array]]
+path = "flags"
+at = 2
+count = { field = "count" }
+stride = 1
+element = { type = "bool8", category = "flag" }
+
+[[format.array]]
+path = "items"
+at = 8
+count = 2
+stride = 4
+element = { fields = [ { path = "id", at = 0, type = "u16" }, { path = "score", at = 2, type = "u8" } ] }
+
+[[format.region]]
+path = "payload.extra"
+from = 16
+to = 20
+category = "extra"
+description = "Unmapped region."
+source = "synthetic"
+"#;
+    let layout = parse_layout(text);
+    let save_format = layout.match_file("save.arr", 24).expect("format matches");
+    let bytes = vec![
+        3, 0x0C, 1, 0, 1, 0, 0, 0, 0x02, 0x01, 7, 0, 0xFF, 0x00, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
+
+    let annotated = save_format.interpret(&bytes).expect("interpret");
+
+    assert_eq!(field_by_path(&annotated, "bits_field").value, serde_json::json!(3));
+    assert_eq!(field_by_path(&annotated, "flags[0]").value, serde_json::json!(true));
+    assert_eq!(field_by_path(&annotated, "flags[1]").value, serde_json::json!(false));
+    assert_eq!(field_by_path(&annotated, "flags[2]").value, serde_json::json!(true));
+    assert_eq!(field_by_path(&annotated, "flags[0]").category, "flag");
+    assert_eq!(field_by_path(&annotated, "items[0].id").value, serde_json::json!(258));
+    assert_eq!(field_by_path(&annotated, "items[0].score").value, serde_json::json!(7));
+    assert_eq!(field_by_path(&annotated, "items[1].id").value, serde_json::json!(255));
+    assert_eq!(field_by_path(&annotated, "items[1].score").value, serde_json::json!(9));
+    assert_eq!(field_by_path(&annotated, "items[1].score").offset, 14);
+
+    assert_eq!(annotated.arrays.len(), 2);
+    assert_eq!(annotated.arrays.first().expect("flags array").path, "flags");
+    assert_eq!(annotated.arrays.first().expect("flags array").count, 3);
+    assert_eq!(annotated.arrays.first().expect("flags array").stride, 1);
+    assert_eq!(annotated.arrays.get(1).expect("items array").offset, 8);
+
+    assert_eq!(annotated.regions.len(), 1);
+    let region = annotated.regions.first().expect("region");
+    assert_eq!(region.path, "payload.extra");
+    assert_eq!(region.from, 16);
+    assert_eq!(region.to, 20);
+
+    assert_eq!(
+        annotated.unmapped_ranges,
+        vec![
+            ByteRange { from: 5, to: 8 },
+            ByteRange { from: 11, to: 12 },
+            ByteRange { from: 15, to: 16 },
+            ByteRange { from: 20, to: 24 },
+        ]
+    );
+}
+
+#[test]
+fn save_layout_crc32_covers_padded_struct_and_recomputes_on_write()
+{
+    let text = r#"
+[[format]]
+id = "crc"
+match = { name_glob = "*.crc", size = 10 }
+struct_size = 12
+endian = "little"
+
+[format.checksum]
+algorithm = "crc32"
+reflected = true
+polynomial = 0xEDB88320
+init = 0
+xor_out = 0
+store = { at = 0, type = "u32" }
+covers = { from = 4, to = "struct_end" }
+
+[[format.field]]
+path = "payload"
+at = 4
+type = "bytes"
+length = 6
+"#;
+    let layout = parse_layout(text);
+    let save_format = layout.match_file("save.crc", 10).expect("format matches");
+    let mut bytes = vec![0, 0, 0, 0, b'1', b'2', b'3', b'4', b'5', b'6'];
+
+    let before = save_format.interpret(&bytes).expect("interpret");
+    let checksum = before.checksum.as_ref().expect("checksum");
+    assert_eq!(checksum.algorithm, "crc32");
+    assert_eq!(checksum.covers.from, 4);
+    assert_eq!(checksum.covers.to, 12);
+    assert_eq!(checksum.store.from, 0);
+    assert_eq!(checksum.store.to, 4);
+    assert_eq!(checksum.stored, 0);
+    assert_eq!(checksum.recomputed, 0x47C7_1D6C);
+    assert!(!checksum.verified);
+
+    let written = save_format.write_checksum(&mut bytes).expect("write checksum");
+    assert_eq!(written, 0x47C7_1D6C);
+    assert_eq!(bytes.get(..4), Some([0x6C, 0x1D, 0xC7, 0x47].as_slice()));
+
+    let after = save_format.interpret(&bytes).expect("interpret after write");
+    let checksum = after.checksum.as_ref().expect("checksum");
+    assert_eq!(checksum.stored, 0x47C7_1D6C);
+    assert_eq!(checksum.recomputed, 0x47C7_1D6C);
+    assert!(checksum.verified);
+}
+
+#[test]
+fn save_layout_sum32_resolves_anchors_from_end_and_big_endian_store()
+{
+    let text = r#"
+[[format]]
+id = "sum"
+match = { size = 16 }
+endian = "big"
+
+[[format.anchor]]
+id = "frame"
+marker = "MARK"
+position = "after"
+
+[[format.field]]
+path = "marked"
+at = { anchor = "frame", index = 1, plus = 1 }
+type = "u8"
+
+[[format.field]]
+path = "trailer"
+at = { from_end = 4 }
+type = "u32"
+
+[format.checksum]
+algorithm = "sum32"
+store = { at = { from_end = 4 }, type = "u32" }
+covers = { from = 0, to = "store" }
+"#;
+    let layout = parse_layout(text);
+    let save_format = layout.match_file("save.sum", 16).expect("format matches");
+    let bytes = vec![
+        b'M', b'A', b'R', b'K', 0x01, 0x02,
+        b'M', b'A', b'R', b'K', 0x00, 0x07,
+        0, 0, 0, 0,
+    ];
+
+    let before = save_format.interpret(&bytes).expect("interpret");
+    assert_eq!(field_by_path(&before, "marked").value, serde_json::json!(7));
+    assert_eq!(field_by_path(&before, "trailer").value, serde_json::json!(0));
+    assert_eq!(before.anchors.len(), 2);
+    assert_eq!(before.anchors.get(1).expect("second anchor").offset, 10);
+    let checksum = before.checksum.as_ref().expect("checksum");
+    assert_eq!(checksum.algorithm, "sum32");
+    assert_eq!(checksum.covers.from, 0);
+    assert_eq!(checksum.covers.to, 12);
+    assert_eq!(checksum.recomputed, 0x260);
+    assert!(!checksum.verified);
+
+    let mut writable = bytes.clone();
+    let written = save_format.write_checksum(&mut writable).expect("write checksum");
+    assert_eq!(written, 0x260);
+    assert_eq!(writable.get(12..16), Some([0x00, 0x00, 0x02, 0x60].as_slice()));
+    let after = save_format.interpret(&writable).expect("interpret after write");
+    assert!(after.checksum.as_ref().expect("checksum").verified);
+}
+
+#[test]
+fn save_layout_refuses_unknown_keys_and_overlapping_element_fields()
+{
+    let top_level = r#"
+mystery = true
+
+[[format]]
+id = "demo"
+match = { size = 4 }
+endian = "little"
+"#;
+    assert!(parse_error_message(top_level).contains("mystery"));
+
+    let format_level = r#"
+[[format]]
+id = "demo"
+match = { size = 4 }
+endian = "little"
+mystery = 1
+"#;
+    assert!(parse_error_message(format_level).contains("mystery"));
+
+    let field_level = r#"
+[[format]]
+id = "demo"
+match = { size = 4 }
+endian = "little"
+
+[[format.field]]
+path = "x"
+at = 0
+type = "u8"
+mystery = 1
+"#;
+    assert!(parse_error_message(field_level).contains("mystery"));
+
+    let checksum_level = r#"
+[[format]]
+id = "demo"
+match = { size = 4 }
+endian = "little"
+
+[format.checksum]
+algorithm = "sum32"
+store = { at = 0, type = "u32" }
+covers = { from = 0, to = "store" }
+mystery = 1
+"#;
+    assert!(parse_error_message(checksum_level).contains("mystery"));
+
+    let overlap = r#"
+[[format]]
+id = "overlap"
+match = { size = 4 }
+endian = "little"
+
+[[format.array]]
+path = "items"
+at = 0
+count = 1
+stride = 4
+element = { fields = [ { path = "a", at = 0, type = "u16" }, { path = "b", at = 1, type = "u8" } ] }
+"#;
+    let message = parse_error_message(overlap);
+    assert!(message.contains("overlap"), "{message}");
+}

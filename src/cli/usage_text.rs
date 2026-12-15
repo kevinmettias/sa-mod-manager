@@ -124,6 +124,7 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|record|restore|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy, provenance and explicit restore",
     "  saves inspect <save-file> [--json]   Read-only GTA SA save metadata (size/checksum, version, name, money, missions)",
+    "  saves layout <save-file> [--json]   Interpret a save with the loaded package save-layout data and print the annotated layout",
     "  saves edit <save-file> --output <new-file> [--name TEXT] [--money N] [--json]   Write a checksum-recalculated derived GTA SA save; the original is never modified",
     "  saves dump <save-file> [--block N] [--hex] [--json]   Read every documented GTA SA block (framing, checksum, typed views)",
     "  saves get <save-file> <address> [--json]   Read one named or raw save field by address (e.g. player_info.money, tags.0, block.16.u32.0x148)",

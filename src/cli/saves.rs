@@ -17,6 +17,7 @@ mod session;
 mod fields;
 mod copy;
 mod presets;
+mod layout;
 
 pub(super) use self::inspect::handle_save_inspect_command;
 pub(super) use self::dump::handle_save_dump_command;
@@ -36,6 +37,7 @@ pub(super) use self::session::handle_save_session_command;
 use self::fields::{handle_save_get_command, handle_save_patch_command, handle_save_diff_command};
 use self::copy::handle_save_copy_command;
 use self::presets::handle_save_preset_command;
+use self::layout::handle_save_layout_command;
 
 pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -43,6 +45,10 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
     // before the legacy save-policy parser so new flags are not rejected.
     if let Some(first) = arguments.first()
     {
+        if first == "layout"
+        {
+            return handle_save_layout_command(arguments.into_iter().skip(1).collect());
+        }
         if first == "inspect"
         {
             return handle_save_inspect_command(arguments.into_iter().skip(1).collect());

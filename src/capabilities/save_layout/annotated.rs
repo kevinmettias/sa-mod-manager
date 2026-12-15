@@ -1,0 +1,208 @@
+//! The annotated save layout produced by interpreting a save with its package
+//! format data: fields, arrays, regions, checksum and unmapped byte ranges.
+
+use crate::prelude::Serialize;
+
+/// Byte order a format declares for its numeric fields and stored checksum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Endian
+{
+    Little,
+    Big,
+}
+
+/// The value type a save field declares.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum FieldType
+{
+    U8,
+    U16,
+    U32,
+    I8,
+    I16,
+    I32,
+    F32,
+    Bool8,
+    Bits,
+    Ascii,
+    Utf16le,
+    Bytes,
+}
+
+impl FieldType
+{
+    /// The width of a fixed-size type, or `None` for a variable-size type.
+    pub(crate) fn fixed_width(self) -> Option<usize>
+    {
+        return match self
+        {
+            FieldType::U8 | FieldType::I8 | FieldType::Bool8 => Some(1),
+            FieldType::U16 | FieldType::I16 => Some(2),
+            FieldType::U32 | FieldType::I32 | FieldType::F32 => Some(4),
+            FieldType::Bits | FieldType::Ascii | FieldType::Utf16le | FieldType::Bytes => None,
+        };
+    }
+
+    /// The type's declared name, as written in package data.
+    pub(crate) fn name(self) -> &'static str
+    {
+        return match self
+        {
+            FieldType::U8 => "u8",
+            FieldType::U16 => "u16",
+            FieldType::U32 => "u32",
+            FieldType::I8 => "i8",
+            FieldType::I16 => "i16",
+            FieldType::I32 => "i32",
+            FieldType::F32 => "f32",
+            FieldType::Bool8 => "bool8",
+            FieldType::Bits => "bits",
+            FieldType::Ascii => "ascii",
+            FieldType::Utf16le => "utf16le",
+            FieldType::Bytes => "bytes",
+        };
+    }
+
+    /// Whether a `scale` factor applies to this type.
+    pub(crate) fn is_numeric(self) -> bool
+    {
+        return matches!(
+            self,
+            FieldType::U8
+                | FieldType::U16
+                | FieldType::U32
+                | FieldType::I8
+                | FieldType::I16
+                | FieldType::I32
+                | FieldType::F32
+                | FieldType::Bits
+        );
+    }
+}
+
+/// How well the package data's claim about a field is evidenced.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Confidence
+{
+    Verified,
+    Documented,
+    Inferred,
+    #[default]
+    Unknown,
+}
+
+/// A half-open byte range `[from, to)` in the effective save buffer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct ByteRange
+{
+    pub from: usize,
+    pub to: usize,
+}
+
+/// Edit bounds a field declares; absent bounds mean that side is unconstrained.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct EditBounds
+{
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min: Option<serde_json::Number>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<serde_json::Number>,
+}
+
+/// The package that supplied the format used for one annotated layout.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct UsedPackage
+{
+    pub id: String,
+    pub version: String,
+    pub content_identity: String,
+}
+
+/// One resolved field: its byte range, raw bytes, decoded value and metadata.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AnnotatedField
+{
+    pub path: String,
+    pub offset: usize,
+    pub length: usize,
+    #[serde(rename = "type")]
+    pub kind: FieldType,
+    pub raw_bytes: Vec<u8>,
+    pub value: serde_json::Value,
+    pub unit: String,
+    pub category: String,
+    pub description: String,
+    pub confidence: Confidence,
+    pub source: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edit: Option<EditBounds>,
+    pub in_file_name: bool,
+}
+
+/// One resolved array: the base offset, count and stride of its elements.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AnnotatedArray
+{
+    pub path: String,
+    pub offset: usize,
+    pub count: usize,
+    pub stride: usize,
+}
+
+/// One named region that is not mapped field by field.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AnnotatedRegion
+{
+    pub path: String,
+    pub from: usize,
+    pub to: usize,
+    pub category: String,
+    pub description: String,
+    pub source: String,
+}
+
+/// The resolved checksum declaration and its verification result.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AnnotatedChecksum
+{
+    pub algorithm: String,
+    pub covers: ByteRange,
+    pub store: ByteRange,
+    pub stored: u32,
+    pub recomputed: u32,
+    pub verified: bool,
+}
+
+/// One located anchor marker occurrence selected by package data.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ResolvedAnchor
+{
+    pub id: String,
+    pub index: usize,
+    pub offset: usize,
+}
+
+/// The whole interpreted save: fields, arrays, regions, checksum and unmapped
+/// byte ranges. Every consumer (field editor, raw view, progress, map) reads
+/// this one structure.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AnnotatedLayout
+{
+    pub format: String,
+    pub endian: Endian,
+    pub file_size: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub struct_size: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub package: Option<UsedPackage>,
+    pub anchors: Vec<ResolvedAnchor>,
+    pub fields: Vec<AnnotatedField>,
+    pub arrays: Vec<AnnotatedArray>,
+    pub regions: Vec<AnnotatedRegion>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checksum: Option<AnnotatedChecksum>,
+    pub unmapped_ranges: Vec<ByteRange>,
+}
