@@ -45,7 +45,7 @@ pub(crate) fn manifest_for_root(
                 .with_context(|| format!("read metadata {}", file.display()))?
                 .len();
             let sha256 = sha256_file(&file)?;
-            total_bytes += bytes;
+            total_bytes = total_bytes.saturating_add(bytes);
             files.push(SaveFileManifest {
                 path,
                 sha256,
@@ -137,7 +137,7 @@ pub(crate) fn manifest_differences(
             .filter(|file| !is_player_media_path(&file.path))
             .map(|file| (file.path.as_str(), file.sha256.as_str()))
             .collect();
-        for path in expected_files.keys()
+        for (path, expected_sha256) in &expected_files
         {
             match actual_files.get(path)
             {
@@ -145,7 +145,7 @@ pub(crate) fn manifest_differences(
                     "{}: removed outside the manager",
                     path
                 )),
-                Some(sha256) if *sha256 != expected_files[path] => differences.push(format!(
+                Some(sha256) if sha256 != expected_sha256 => differences.push(format!(
                     "{}: changed outside the manager",
                     path
                 )),

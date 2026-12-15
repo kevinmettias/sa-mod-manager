@@ -109,7 +109,11 @@ fn gc_moves_an_unindexed_old_revision_directory_to_trash()
         .fixture("open orphan")
         .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_AGE_SECS))
         .fixture("age orphan");
-    let indexed = read_save_set_index(&root, "main").fixture("index").revisions[0]
+    let indexed = read_save_set_index(&root, "main")
+        .fixture("index")
+        .revisions
+        .first()
+        .expect("the first revision")
         .id
         .clone();
 

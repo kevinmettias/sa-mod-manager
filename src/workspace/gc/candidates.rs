@@ -41,7 +41,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
         .collect();
     let age_cutoff = options
         .max_age_days
-        .map(|days| unix_now().saturating_sub(days * SECONDS_PER_DAY));
+        .map(|days| unix_now().saturating_sub(days.saturating_mul(SECONDS_PER_DAY)));
 
     // Journals: keep the newest `keep` unprotected transactions unless they are
     // older than the age cap.
@@ -59,13 +59,13 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             .unwrap_or(false);
         if ranked >= options.keep || too_old
         {
-            report.freed_bytes += path_size(&path);
+            report.freed_bytes = report.freed_bytes.saturating_add(path_size(&path));
             report.journals.push(path);
             removed_txids.insert(txid);
         }
         else
         {
-            ranked += 1;
+            ranked = ranked.saturating_add(1);
         }
     }
 
@@ -101,7 +101,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
             if removed_txids.contains(&name) || orphan || too_old
             {
-                report.freed_bytes += bytes;
+                report.freed_bytes = report.freed_bytes.saturating_add(bytes);
                 report.backups.push(path);
             }
             else
@@ -121,7 +121,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
                 break;
             }
             remaining = remaining.saturating_sub(bytes);
-            report.freed_bytes += bytes;
+            report.freed_bytes = report.freed_bytes.saturating_add(bytes);
             report.backups.push(path);
         }
     }
@@ -139,7 +139,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             let path = entry.path();
             if path.is_dir() && is_older_than(&path, staging_age)
             {
-                report.freed_bytes += path_size(&path);
+                report.freed_bytes = report.freed_bytes.saturating_add(path_size(&path));
                 report.staging.push(path);
             }
         }
@@ -173,7 +173,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             let name = entry.file_name().to_string_lossy().to_string();
             if !state.join("mods").join(&name).join("mod.json").is_file()
             {
-                report.freed_bytes += path_size(&path);
+                report.freed_bytes = report.freed_bytes.saturating_add(path_size(&path));
                 report.local_packages.push(path);
             }
         }
@@ -187,7 +187,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             .max_age_days
             .unwrap_or(BACKUP_STORE_RETENTION_DAYS)
             .max(1)
-            * SECONDS_PER_DAY,
+            .saturating_mul(SECONDS_PER_DAY),
     );
     if let Ok(entries) = fs::read_dir(&store_root)
     {
@@ -196,21 +196,21 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             let path = entry.path();
             if path.is_file() && is_older_than(&path, store_age)
             {
-                report.freed_bytes += path_size(&path);
+                report.freed_bytes = report.freed_bytes.saturating_add(path_size(&path));
                 report.backup_store.push(path);
             }
         }
     }
 
     // Trash older than the retention window is permanently removed.
-    let trash_cutoff = unix_now().saturating_sub(options.trash_retention_days * SECONDS_PER_DAY);
+    let trash_cutoff = unix_now().saturating_sub(options.trash_retention_days.saturating_mul(SECONDS_PER_DAY));
     if let Ok(batches) = super::super::trash::list_trash(game_root)
     {
         for batch in batches
         {
             if batch.created_unix <= trash_cutoff
             {
-                report.expired_trash_bytes += batch.bytes;
+                report.expired_trash_bytes = report.expired_trash_bytes.saturating_add(batch.bytes);
             }
         }
     }

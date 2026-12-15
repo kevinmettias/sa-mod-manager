@@ -28,6 +28,10 @@ pub(super) fn backdate_file_time(path: &Path)
     options
         .open(path)
         .fixture("open for backdating")
-        .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
+        .set_modified(
+            SystemTime::now()
+                .checked_sub(Duration::from_secs(SAMPLE_TWO_DAYS_SECS))
+                .expect("two days ago is a representable time"),
+        )
         .fixture("backdate");
 }

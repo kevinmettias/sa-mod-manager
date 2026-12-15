@@ -127,7 +127,14 @@ fn imports_a_single_emulator_state_file_as_a_machine_state_revision()
     assert_eq!(revision.capture_provider.as_deref(), Some("emulator"));
     assert_eq!(revision.capture_format.as_deref(), Some("pcsx2-p2s"));
     assert_eq!(revision.file_count, 1);
-    assert_eq!(revision.roots[0].files[0].path, "game.p2s");
+    let imported = revision
+        .roots
+        .first()
+        .expect("the imported root")
+        .files
+        .first()
+        .expect("the imported file");
+    assert_eq!(imported.path, "game.p2s");
     let index = read_save_set_index(&root, "main").fixture("index");
     assert_eq!(index.active.as_deref(), Some(revision.id.as_str()));
     assert_eq!(fs::read(&state).fixture("state after"), original);

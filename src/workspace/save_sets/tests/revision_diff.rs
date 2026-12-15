@@ -28,7 +28,11 @@ fn diff_reports_semantic_save_progress()
         path: &live,
     }];
     create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
-    let first = read_save_set_index(&root, "main").fixture("index").revisions[0]
+    let first = read_save_set_index(&root, "main")
+        .fixture("index")
+        .revisions
+        .first()
+        .expect("the first revision")
         .id
         .clone();
         let sample_save_bytes_value_7 =
@@ -72,7 +76,11 @@ fn diffs_two_revisions_by_path()
         path: &live,
     }];
     create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
-    let first = read_save_set_index(&root, "main").fixture("index").revisions[0]
+    let first = read_save_set_index(&root, "main")
+        .fixture("index")
+        .revisions
+        .first()
+        .expect("the first revision")
         .id
         .clone();
     write_save(&live, "GTASAsf1.b", b"one changed");
@@ -94,15 +102,13 @@ fn diffs_two_revisions_by_path()
     assert_eq!(diff.files.removed, 1);
     assert_eq!(diff.files.changed, 1);
     assert_eq!(diff.files.unchanged, 0);
-    let root_diff = &diff.roots[0];
+    let root_diff = diff.roots.first().expect("the first root");
     assert_eq!(root_diff.label, "saves");
-    assert_eq!(root_diff.added[0].path, "GTASAsf3.b");
-    assert_eq!(root_diff.removed[0].path, "GTASAsf2.b");
-    assert_eq!(root_diff.changed[0].path, "GTASAsf1.b");
-    assert_ne!(
-        root_diff.changed[0].from_sha256,
-        root_diff.changed[0].to_sha256
-    );
+    assert_eq!(root_diff.added.first().expect("one added file").path, "GTASAsf3.b");
+    assert_eq!(root_diff.removed.first().expect("one removed file").path, "GTASAsf2.b");
+    let changed = root_diff.changed.first().expect("one changed file");
+    assert_eq!(changed.path, "GTASAsf1.b");
+    assert_ne!(changed.from_sha256, changed.to_sha256);
 
     let same = diff_save_revisions(&root, "main", &second.id, &second.id).fixture("self diff");
     assert_eq!(same.files.added + same.files.removed + same.files.changed, 0);

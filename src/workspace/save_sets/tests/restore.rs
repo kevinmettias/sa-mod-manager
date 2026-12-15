@@ -58,8 +58,15 @@ fn a_corrupt_object_refuses_before_touching_the_target()
     }];
     create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
     let index = read_save_set_index(&root, "main").fixture("index");
-    let revision = &index.revisions[0];
-    let object = save_object_path(&root, &revision.roots[0].files[0].sha256);
+    let revision = index.revisions.first().expect("the first revision");
+    let saved = revision
+        .roots
+        .first()
+        .expect("the first root")
+        .files
+        .first()
+        .expect("the first file");
+    let object = save_object_path(&root, &saved.sha256);
     fs::write(&object, b"corrupted").fixture("corrupt the object store copy");
 
     let target = root.join("target");
@@ -104,9 +111,16 @@ fn materializes_a_legacy_revision_that_predates_the_object_store()
     }];
     create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
     let index = read_save_set_index(&root, "main").fixture("index");
-    let revision = index.revisions[0].clone();
+    let revision = index.revisions.first().expect("the first revision").clone();
     // Simulate an older revision: files under roots/, no object.
-    let object = save_object_path(&root, &revision.roots[0].files[0].sha256);
+    let saved = revision
+        .roots
+        .first()
+        .expect("the first root")
+        .files
+        .first()
+        .expect("the first file");
+    let object = save_object_path(&root, &saved.sha256);
     fs::remove_file(&object).fixture("remove object");
     let legacy = revision_directory(&root, "main", &revision.id)
         .join("roots")

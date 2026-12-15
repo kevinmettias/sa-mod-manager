@@ -44,7 +44,7 @@ fn creates_captures_and_materializes_a_set()
         .fixture("capture");
     assert_eq!(captured.file_count, 1);
     let index = read_save_set_index(&root, "main").fixture("index");
-    let first = &index.revisions[0];
+    let first = index.revisions.first().expect("the first revision");
     assert_eq!(first.file_count, SAMPLE_FILE_COUNT);
     // Content lives in the shared object store, not per-revision copies.
     assert!(save_objects_root(&root).is_dir());
@@ -86,8 +86,8 @@ fn supports_multiple_roots()
     let index = read_save_set_index(&root, "pair").fixture("index");
     let active = find_revision(&index, None).fixture("active");
     assert_eq!(active.roots.len(), SAMPLE_FILE_COUNT);
-    assert_eq!(active.roots[0].label, "first");
-    assert_eq!(active.roots[1].label, "second");
+    assert_eq!(active.roots.first().expect("the first root").label, "first");
+    assert_eq!(active.roots.get(1).expect("the second root").label, "second");
 
     let target_first = root.join("target-first");
     let target_second = root.join("target-second");
@@ -125,7 +125,10 @@ fn captures_semantic_metadata_from_a_valid_save()
     }];
     create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
     let index = read_save_set_index(&root, "main").fixture("index");
-    let metadata = index.revisions[0]
+    let metadata = index
+        .revisions
+        .first()
+        .expect("the first revision")
         .save_metadata
         .as_ref()
         .fixture("save metadata");

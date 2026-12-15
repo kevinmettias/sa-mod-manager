@@ -88,7 +88,7 @@ pub(crate) fn replace_root_from_sources(
                 destination.display()
             )));
         }
-        restored += 1;
+        restored = restored.saturating_add(1);
     }
     return Ok(restored);
 }
@@ -184,6 +184,13 @@ pub(crate) fn materialize_revision(
              materialized safely"
         )));
     }
+    let manifest_at = |index: usize| {
+        return revision
+            .roots
+            .get(index)
+            .map(|manifest| (index, manifest))
+            .ok_or_else(|| AppError::Usage(format!("revision `{revision_id}` has no root {index}")));
+    };
     let mut restored = 0usize;
     for (position, root) in roots.iter().enumerate()
     {
@@ -192,7 +199,7 @@ pub(crate) fn materialize_revision(
         // session's root label.
         let (index, manifest) = if single_root
         {
-            (0, &revision.roots[0])
+            manifest_at(0)?
         }
         else if labels_complete
         {
@@ -205,11 +212,11 @@ pub(crate) fn materialize_revision(
         }
         else
         {
-            (position, &revision.roots[position])
+            manifest_at(position)?
         };
         let legacy = directory.join("roots").join(index.to_string());
         let store = save_content_store(game_root);
-        restored += replace_root_from_sources(root.path, manifest, |file| {
+        let restored_in_root = replace_root_from_sources(root.path, manifest, |file| {
             if store.has_object(&file.sha256)
             {
                 return store.object_path(&file.sha256);
@@ -218,6 +225,7 @@ pub(crate) fn materialize_revision(
             // roots/.
             return legacy.join(&file.path);
         })?;
+        restored = restored.saturating_add(restored_in_root);
     }
     return Ok(restored);
 }

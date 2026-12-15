@@ -74,7 +74,7 @@ fn first_environment_launch_inherits_live_once_then_reuses_the_vault()
     assert!(created);
     let index = read_save_set_index(&root, &name).fixture("index");
     assert_eq!(index.revisions.len(), 1);
-    assert_eq!(index.revisions[0].file_count, 1);
+    assert_eq!(index.revisions.first().expect("the first revision").file_count, 1);
     let profile = read_profile_json(&state_directory(&root).join("profiles").join("p.json"))
         .fixture("profile");
     assert_eq!(profile_save_set(&profile).as_deref(), Some(name.as_str()));

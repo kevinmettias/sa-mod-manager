@@ -74,7 +74,7 @@ pub(crate) fn prune_save_objects(
         .iter()
         .map(|path| tree_bytes(path))
         .sum();
-    bytes += orphan_bytes;
+    bytes = bytes.saturating_add(orphan_bytes);
     let removed = if dry_run || unused.is_empty()
     {
         0
@@ -182,7 +182,7 @@ pub(super) fn collect_unused_objects(
         {
             continue;
         }
-        objects += 1;
+        objects = objects.saturating_add(1);
         let name = path
             .file_name()
             .and_then(OsStr::to_str)
@@ -198,9 +198,7 @@ pub(super) fn collect_unused_objects(
         {
             continue;
         }
-        bytes += fs::metadata(&path)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        bytes = bytes.saturating_add(fs::metadata(&path).map_or(0, |metadata| metadata.len()));
         unused.push(path);
     }
     return UnusedObjects { count: objects, bytes, paths: unused };

@@ -16,9 +16,8 @@ fn links_an_external_artifact_to_a_revision()
         path: &live,
     }];
     create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
-    let revision = read_save_set_index(&root, "main").fixture("index").revisions[0]
-        .id
-        .clone();
+    let index = read_save_set_index(&root, "main").fixture("index");
+    let revision = index.revisions.first().expect("the first revision").id.clone();
     let recording = root.join("input-recording.json");
     fs::write(&recording, br#"{"events":[]}"#).fixture("recording");
     let artifact = link_save_artifact(
@@ -50,7 +49,7 @@ fn links_an_external_artifact_to_a_revision()
     .fixture("duplicate link");
     assert_eq!(again, artifact);
     let index = read_save_set_index(&root, "main").fixture("index");
-    assert_eq!(index.revisions[0].linked_artifacts.len(), 1);
+    assert_eq!(index.revisions.first().expect("the first revision").linked_artifacts.len(), 1);
 
     // Re-recording the artifact in place updates the stored hash instead of
     // returning the stale one or adding a duplicate.
@@ -69,8 +68,9 @@ fn links_an_external_artifact_to_a_revision()
     .fixture("re-link");
     assert_ne!(relinked.sha256, artifact.sha256);
     let index = read_save_set_index(&root, "main").fixture("index");
-    assert_eq!(index.revisions[0].linked_artifacts.len(), 1);
-    assert_eq!(index.revisions[0].linked_artifacts[0].sha256, relinked.sha256);
+    let linked = &index.revisions.first().expect("the first revision").linked_artifacts;
+    assert_eq!(linked.len(), 1);
+    assert_eq!(linked.first().expect("one linked artifact").sha256, relinked.sha256);
     let error = link_save_artifact(
         &SaveRevisionTarget {
             game_root: &root,
@@ -100,7 +100,7 @@ fn links_an_external_artifact_to_a_revision()
             .fixture("unlink")
     );
     let index = read_save_set_index(&root, "main").fixture("index");
-    assert!(index.revisions[0].linked_artifacts.is_empty());
+    assert!(index.revisions.first().expect("the first revision").linked_artifacts.is_empty());
     assert!(recording.is_file(), "the artifact itself is kept");
     let again =
         unlink_save_artifact(
@@ -130,9 +130,8 @@ fn validates_declared_artifact_formats_before_linking()
         path: &live,
     }];
     create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create");
-    let revision = read_save_set_index(&root, "main").fixture("index").revisions[0]
-        .id
-        .clone();
+    let index = read_save_set_index(&root, "main").fixture("index");
+    let revision = index.revisions.first().expect("the first revision").id.clone();
     let trace = root.join("run.toml");
     fs::write(
         &trace,
@@ -154,8 +153,9 @@ fn validates_declared_artifact_formats_before_linking()
     assert_eq!(artifact.format_valid, Some(true));
     assert!(artifact.format_notes.is_empty());
     let stored = read_save_set_index(&root, "main").fixture("index");
+    let linked = &stored.revisions.first().expect("the first revision").linked_artifacts;
     assert_eq!(
-        stored.revisions[0].linked_artifacts[0].format.as_deref(),
+        linked.first().expect("one linked artifact").format.as_deref(),
         Some("xvpe-input-trace")
     );
 

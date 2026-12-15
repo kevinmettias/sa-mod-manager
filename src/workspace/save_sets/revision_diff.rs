@@ -85,9 +85,11 @@ pub(super) fn revision_root_pairs<'revision>(
     if let (Some(left_labels), Some(right_labels)) = (labelled(left), labelled(right))
         && left_labels.keys().eq(right_labels.keys())
     {
+        // Both maps hold the same labels, so their values pair up in key order.
         return Ok(left_labels
-            .keys()
-            .map(|label| (left_labels[label], right_labels[label]))
+            .values()
+            .copied()
+            .zip(right_labels.values().copied())
             .collect());
     }
     return Ok(left.roots.iter().zip(right.roots.iter()).collect());
@@ -145,16 +147,16 @@ pub(crate) fn diff_save_revisions(
                         to_bytes: file.bytes,
                     });
                 }
-                Some(_) => unchanged += 1,
+                Some(_) => unchanged = unchanged.saturating_add(1),
                 None => added.push(file.clone()),
             }
         }
         let removed: Vec<SaveFileManifest> =
             before.values().map(|file| (*file).clone()).collect();
-        added_files += added.len();
-        removed_files += removed.len();
-        changed_files += changed.len();
-        unchanged_files += unchanged;
+        added_files = added_files.saturating_add(added.len());
+        removed_files = removed_files.saturating_add(removed.len());
+        changed_files = changed_files.saturating_add(changed.len());
+        unchanged_files = unchanged_files.saturating_add(unchanged);
         roots.push(SaveRootDiff {
             label: if right.label.trim().is_empty()
             {

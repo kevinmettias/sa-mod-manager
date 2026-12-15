@@ -26,8 +26,9 @@ fn branches_a_revision_and_reports_external_differences()
     .fixture("branch");
     let branch = read_save_set_index(&root, "branch").fixture("branch index");
     assert_eq!(branch.revisions.len(), 1);
-    assert_eq!(branch.revisions[0].source, "branch");
-    assert_eq!(branch.revisions[0].parent.as_deref(), Some(revision.as_str()));
+    let branched = branch.revisions.first().expect("the branch's one revision");
+    assert_eq!(branched.source, "branch");
+    assert_eq!(branched.parent.as_deref(), Some(revision.as_str()));
 
     write_save(&live, "GTASAsf1.b", b"changed-outside");
     write_save(&live, "GTASAsf9.b", b"new-outside");

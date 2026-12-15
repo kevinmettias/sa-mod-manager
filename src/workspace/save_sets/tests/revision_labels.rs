@@ -40,8 +40,9 @@ fn revision_labels_are_user_metadata_and_do_not_follow_branches()
     })
     .fixture("branch");
     let branch = read_save_set_index(&root, "branch").fixture("branch index");
-    assert!(branch.revisions[0].label.is_none());
-    assert!(branch.revisions[0].tags.is_empty());
+    let branched = branch.revisions.first().expect("the branch's first revision");
+    assert!(branched.label.is_none());
+    assert!(branched.tags.is_empty());
     let cleared = label_save_revision(
         &SaveRevisionTarget {
             game_root: &root,

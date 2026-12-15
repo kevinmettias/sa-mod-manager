@@ -17,7 +17,7 @@ pub(super) fn backup_storage_share(path: &Path) -> u64
                 .filter_map(|file| {
                     let size = fs::metadata(file).ok()?.len();
                     let links = super::super::cow::link_count(file).unwrap_or(1).max(1);
-                    return Some(size / links);
+                    return size.checked_div(links);
                 })
                 .sum()
         })

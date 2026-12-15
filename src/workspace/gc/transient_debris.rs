@@ -34,7 +34,7 @@ pub(super) fn collect_orphan_sources(directory: &Path, staging_age: Duration, re
                 || (name.starts_with(".replaced-source-") && swap_finished);
             if transient && is_older_than(&path, staging_age)
             {
-                report.freed_bytes += path_size(&path);
+                report.freed_bytes = report.freed_bytes.saturating_add(path_size(&path));
                 report.orphan_sources.push(path);
             }
         }
@@ -62,7 +62,7 @@ pub(super) fn collect_stale_scratch(directory: &Path, age: Duration, report: &mu
         {
             continue;
         }
-        report.freed_bytes += path_size(&path);
+        report.freed_bytes = report.freed_bytes.saturating_add(path_size(&path));
         report.staging.push(path);
     }
 }
@@ -103,7 +103,7 @@ pub(super) fn collect_stale_staging_files(
         if entry.file_name().to_string_lossy().contains(".staging-")
             && is_older_than(&path, age)
         {
-            report.freed_bytes += path_size(&path);
+            report.freed_bytes = report.freed_bytes.saturating_add(path_size(&path));
             report.staging.push(path);
         }
     }
