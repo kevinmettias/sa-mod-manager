@@ -22,7 +22,7 @@ fn resolve_store_offset(
     checksum: &ChecksumSchema,
 ) -> Result<usize, AppError>
 {
-    let store = layout.resolve(&checksum.store.at, "checksum store")?;
+    let store = layout.resolve(&checksum.store.at, "checksum store", None)?;
     let end = store.checked_add(4).ok_or_else(|| {
         format_error(&layout.format.id, "checksum store offset overflows")
     })?;

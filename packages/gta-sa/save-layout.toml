@@ -246,45 +246,52 @@ type = "u32"
 
 [[format.field]]
 path = "script.scm_size"
-at = { anchor = "block", index = 1, plus = 0x8f6 }
+at = { anchor = "block", index = 1, plus = 0x8f6, add = [ { field = "script.globals_bytes" } ] }
 type = "u32"
 
 [[format.field]]
 path = "script.max_mission_size"
-at = { anchor = "block", index = 1, plus = 0x8fa }
+at = { anchor = "block", index = 1, plus = 0x8fa, add = [ { field = "script.globals_bytes" } ] }
 type = "u32"
 
 [[format.field]]
 path = "script.mission_count"
-at = { anchor = "block", index = 1, plus = 0x8fe }
+at = { anchor = "block", index = 1, plus = 0x8fe, add = [ { field = "script.globals_bytes" } ] }
 type = "u32"
 
 [[format.field]]
 path = "script.highest_mission_local"
-at = { anchor = "block", index = 1, plus = 0x902 }
+at = { anchor = "block", index = 1, plus = 0x902, add = [ { field = "script.globals_bytes" } ] }
 type = "u32"
 
 [[format.field]]
 path = "script.thread_count"
-at = { anchor = "block", index = 1, plus = 0x906 }
+at = { anchor = "block", index = 1, plus = 0x906, add = [ { field = "script.globals_bytes" } ] }
 type = "u32"
 
 [[format.field]]
 path = "script.on_mission_flag_offset"
-at = { anchor = "block", index = 1, plus = 0x57c }
+at = { anchor = "block", index = 1, plus = 0x57c, add = [ { field = "script.globals_bytes" } ] }
 type = "u32"
 
 [[format.field]]
 path = "script.last_mission_passed_time"
-at = { anchor = "block", index = 1, plus = 0x580 }
+at = { anchor = "block", index = 1, plus = 0x580, add = [ { field = "script.globals_bytes" } ] }
 type = "u32"
 
 [[format.array]]
 path = "script.thread"
-at = { anchor = "block", index = 1, plus = 0x90a }
+at = { anchor = "block", index = 1, plus = 0x90a, add = [ { field = "script.globals_bytes" } ] }
 count = { field = "script.thread_count" }
 stride = 262
 element = { fields = [ { path = "handle", at = 0x0, type = "u16" }, { path = "name", at = 0xa, type = "ascii", length = 8 }, { path = "base", at = 0x12, type = "u32" }, { path = "ip", at = 0x16, type = "u32" }, { path = "active", at = 0xc6, type = "bool8" }, { path = "if_result", at = 0xc7, type = "bool8" }, { path = "mission_cleanup", at = 0xc8, type = "bool8" }, { path = "is_external", at = 0xc9, type = "bool8" }, { path = "overrides_text_box", at = 0xca, type = "bool8" }, { path = "attach_type", at = 0xcb, type = "u8" }, { path = "wakeup_time", at = 0xce, type = "u32" }, { path = "is_mission", at = 0xde, type = "bool8" } ] }
+
+[[format.array]]
+path = "script.global"
+at = { anchor = "block", index = 1, plus = 0x4 }
+count = { field = "script.globals_bytes", divisor = 4 }
+stride = 4
+element = { type = "u32" }
 
 [[format.field]]
 path = "player.count"
@@ -296,7 +303,7 @@ path = "player"
 at = { anchor = "block", index = 2, plus = 0x4 }
 count = { field = "player.count" }
 stride = 548
-element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "model", at = 0x4, type = "u32" }, { path = "ped_type", at = 0x8, type = "u32" }, { path = "x", at = 0x10, type = "f32" }, { path = "y", at = 0x14, type = "f32" }, { path = "z", at = 0x18, type = "f32" }, { path = "health", at = 0x1c, type = "f32" }, { path = "armor", at = 0x20, type = "f32" }, { path = "ped_ref", at = 0x190, type = "u8" }, { path = "current_weapon_slot", at = 0x191, type = "u8" }, { path = "chaos", at = 0x1a0, type = "u32" }, { path = "wanted_level", at = 0x1a4, type = "u8" } ] }
+element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "model", at = 0x4, type = "u32" }, { path = "ped_type", at = 0x8, type = "u32" }, { path = "x", at = 0x10, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "y", at = 0x14, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "z", at = 0x18, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "health", at = 0x1c, type = "f32", edit = { min = 0, max = 10000 } }, { path = "armor", at = 0x20, type = "f32", edit = { min = 0, max = 10000 } }, { path = "ped_ref", at = 0x190, type = "u8" }, { path = "current_weapon_slot", at = 0x191, type = "u8" }, { path = "chaos", at = 0x1a0, type = "u32" }, { path = "wanted_level", at = 0x1a4, type = "u8", edit = { min = 0, max = 6 } } ] }
 
 [[format.array]]
 path = "player.weapon.0"
@@ -643,7 +650,7 @@ type = "u16"
 
 [[format.field]]
 path = "restart.busted_count"
-at = { anchor = "block", index = 8, plus = 0x2 }
+at = { anchor = "block", index = 8, plus = 0x2, add = [ { field = "restart.wasted_count", mul = 0x14 } ] }
 type = "u16"
 
 [[format.array]]
@@ -655,89 +662,89 @@ element = { fields = [ { path = "x", at = 0x0, type = "f32" }, { path = "y", at 
 
 [[format.array]]
 path = "restart.busted"
-at = { anchor = "block", index = 8, plus = 0x4 }
+at = { anchor = "block", index = 8, plus = 0x4, add = [ { field = "restart.wasted_count", mul = 0x14 } ] }
 count = { field = "restart.busted_count" }
 stride = 20
 element = { fields = [ { path = "x", at = 0x0, type = "f32" }, { path = "y", at = 0x4, type = "f32" }, { path = "z", at = 0x8, type = "f32" }, { path = "heading", at = 0xc, type = "f32" }, { path = "town", at = 0x10, type = "u32" } ] }
 
 [[format.field]]
 path = "restart.override.enabled"
-at = { anchor = "block", index = 8, plus = 0x4 }
+at = { anchor = "block", index = 8, plus = 0x4, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "bool8"
 
 [[format.field]]
 path = "restart.override.x"
-at = { anchor = "block", index = 8, plus = 0x5 }
+at = { anchor = "block", index = 8, plus = 0x5, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.y"
-at = { anchor = "block", index = 8, plus = 0x9 }
+at = { anchor = "block", index = 8, plus = 0x9, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.z"
-at = { anchor = "block", index = 8, plus = 0xd }
+at = { anchor = "block", index = 8, plus = 0xd, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.fade_in_death"
-at = { anchor = "block", index = 8, plus = 0x11 }
+at = { anchor = "block", index = 8, plus = 0x11, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "bool8"
 
 [[format.field]]
 path = "restart.override.fade_in_arrest"
-at = { anchor = "block", index = 8, plus = 0x12 }
+at = { anchor = "block", index = 8, plus = 0x12, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "bool8"
 
 [[format.field]]
 path = "restart.override.hospital_x"
-at = { anchor = "block", index = 8, plus = 0x13 }
+at = { anchor = "block", index = 8, plus = 0x13, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.hospital_y"
-at = { anchor = "block", index = 8, plus = 0x17 }
+at = { anchor = "block", index = 8, plus = 0x17, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.hospital_z"
-at = { anchor = "block", index = 8, plus = 0x1b }
+at = { anchor = "block", index = 8, plus = 0x1b, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.hospital_radius"
-at = { anchor = "block", index = 8, plus = 0x1f }
+at = { anchor = "block", index = 8, plus = 0x1f, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.hospital_heading"
-at = { anchor = "block", index = 8, plus = 0x23 }
+at = { anchor = "block", index = 8, plus = 0x23, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.police_x"
-at = { anchor = "block", index = 8, plus = 0x27 }
+at = { anchor = "block", index = 8, plus = 0x27, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.police_y"
-at = { anchor = "block", index = 8, plus = 0x2b }
+at = { anchor = "block", index = 8, plus = 0x2b, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.police_z"
-at = { anchor = "block", index = 8, plus = 0x2f }
+at = { anchor = "block", index = 8, plus = 0x2f, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.police_radius"
-at = { anchor = "block", index = 8, plus = 0x33 }
+at = { anchor = "block", index = 8, plus = 0x33, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.field]]
 path = "restart.override.police_heading"
-at = { anchor = "block", index = 8, plus = 0x37 }
+at = { anchor = "block", index = 8, plus = 0x37, add = [ { field = "restart.wasted_count", mul = 0x14 }, { field = "restart.busted_count", mul = 0x14 } ] }
 type = "f32"
 
 [[format.array]]
@@ -769,12 +776,12 @@ type = "u16"
 
 [[format.field]]
 path = "zone.opened_map_sectors"
-at = { anchor = "block", index = 10, plus = 0x6e }
+at = { anchor = "block", index = 10, plus = 0x6e, add = [ { field = "zone.info_count", mul = 0x20 }, { field = "zone.pop_count", mul = 0x11 }, { field = "zone.map_count", mul = 0x20 } ] }
 type = "u32"
 
 [[format.array]]
 path = "zone.fog"
-at = { anchor = "block", index = 10, plus = 0xa }
+at = { anchor = "block", index = 10, plus = 0xa, add = [ { field = "zone.info_count", mul = 0x20 }, { field = "zone.pop_count", mul = 0x11 }, { field = "zone.map_count", mul = 0x20 } ] }
 count = 100
 stride = 1
 element = { fields = [ { path = "value", at = 0x0, type = "u8" } ] }
@@ -788,14 +795,14 @@ element = { fields = [ { path = "name", at = 0x0, type = "ascii", length = 8 }, 
 
 [[format.array]]
 path = "zone.pop"
-at = { anchor = "block", index = 10, plus = 0xa }
+at = { anchor = "block", index = 10, plus = 0xa, add = [ { field = "zone.info_count", mul = 0x20 } ] }
 count = { field = "zone.pop_count" }
 stride = 17
 element = { fields = [ { path = "gang_0", at = 0x0, type = "u8" }, { path = "gang_1", at = 0x1, type = "u8" }, { path = "gang_2", at = 0x2, type = "u8" }, { path = "gang_3", at = 0x3, type = "u8" }, { path = "gang_4", at = 0x4, type = "u8" }, { path = "gang_5", at = 0x5, type = "u8" }, { path = "gang_6", at = 0x6, type = "u8" }, { path = "gang_7", at = 0x7, type = "u8" }, { path = "gang_8", at = 0x8, type = "u8" }, { path = "gang_9", at = 0x9, type = "u8" }, { path = "dealer", at = 0xa, type = "u8" }, { path = "color_r", at = 0xb, type = "u8" }, { path = "color_g", at = 0xc, type = "u8" }, { path = "color_b", at = 0xd, type = "u8" }, { path = "color_a", at = 0xe, type = "u8" }, { path = "popcycle_group", at = 0xf, type = "u8" }, { path = "ped_related", at = 0x10, type = "u8" } ] }
 
 [[format.array]]
 path = "zone.map"
-at = { anchor = "block", index = 10, plus = 0xa }
+at = { anchor = "block", index = 10, plus = 0xa, add = [ { field = "zone.info_count", mul = 0x20 }, { field = "zone.pop_count", mul = 0x11 } ] }
 count = { field = "zone.map_count" }
 stride = 32
 element = { fields = [ { path = "name", at = 0x0, type = "ascii", length = 8 }, { path = "gxt_key", at = 0x8, type = "ascii", length = 8 }, { path = "x1", at = 0x10, type = "u16" }, { path = "y1", at = 0x12, type = "u16" }, { path = "z1", at = 0x14, type = "u16" }, { path = "x2", at = 0x16, type = "u16" }, { path = "y2", at = 0x18, type = "u16" }, { path = "z2", at = 0x1a, type = "u16" }, { path = "id", at = 0x1c, type = "u16" }, { path = "type", at = 0x1e, type = "u8" }, { path = "island", at = 0x1f, type = "u8" } ] }
@@ -821,12 +828,12 @@ element = { fields = [ { path = "index", at = 0x0, type = "u16" }, { path = "mod
 
 [[format.field]]
 path = "numberplate.count"
-at = { anchor = "block", index = 12, plus = 0x6 }
+at = { anchor = "block", index = 12, plus = 0x6, add = [ { field = "car_generator.count", mul = 0x22 } ] }
 type = "u32"
 
 [[format.array]]
 path = "numberplate"
-at = { anchor = "block", index = 12, plus = 0xa }
+at = { anchor = "block", index = 12, plus = 0xa, add = [ { field = "car_generator.count", mul = 0x22 } ] }
 count = { field = "numberplate.count" }
 stride = 16
 element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "text", at = 0x4, type = "ascii", length = 8 } ] }
@@ -835,11 +842,13 @@ element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "te
 path = "player_info.money"
 at = { anchor = "block", index = 15, plus = 0x4 }
 type = "i32"
+edit = { min = -2000000000, max = 2000000000 }
 
 [[format.field]]
 path = "player_info.money_on_screen"
 at = { anchor = "block", index = 15, plus = 0x10 }
 type = "u32"
+edit = { min = 0, max = 2000000000 }
 
 [[format.field]]
 path = "player_info.hidden_packages_left"
@@ -1137,6 +1146,13 @@ at = { anchor = "block", index = 25, plus = 0x4 }
 count = { field = "enex.path_count" }
 stride = 2
 element = { type = "u16" }
+
+[[format.array]]
+path = "enex.record"
+at = { anchor = "block", index = 25, plus = 0x4, add = [ { field = "enex.path_count", mul = 2 } ] }
+count = { until_next = true, trailing = 2, divisor = 6 }
+stride = 6
+element = { fields = [ { path = "source", at = 0x0, type = "u16" }, { path = "flags", at = 0x2, type = "u16" }, { path = "destination", at = 0x4, type = "u16" } ] }
 
 [[format.array]]
 path = "radio.flag"

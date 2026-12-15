@@ -471,3 +471,169 @@ element = { fields = [ { path = "a", at = 0, type = "u16" }, { path = "b", at = 
     let message = parse_error_message(overlap);
     assert!(message.contains("overlap"), "{message}");
 }
+
+#[test]
+fn save_layout_resolves_additive_terms_and_field_divisor_counts()
+{
+    let text = r#"
+[[format]]
+id = "dynamic"
+match = { size = 48 }
+endian = "little"
+
+[[format.anchor]]
+id = "block"
+marker = "BLK"
+position = "after"
+
+[[format.field]]
+path = "len.bytes"
+at = 24
+type = "u32"
+
+[[format.field]]
+path = "first"
+at = { anchor = "block", index = 0, plus = 4 }
+type = "u16"
+
+[[format.field]]
+path = "second"
+at = { anchor = "block", index = 0, plus = 6, add = [ { field = "first", mul = 2 } ] }
+type = "u16"
+
+[[format.array]]
+path = "pair"
+at = { anchor = "block", index = 0, plus = 0x20, add = [ { field = "first", mul = 1 } ] }
+count = { field = "second" }
+stride = 1
+element = { type = "u8" }
+
+[[format.array]]
+path = "words"
+at = 28
+count = { field = "len.bytes", divisor = 4 }
+stride = 4
+element = { type = "u32" }
+"#;
+    let layout = parse_layout(text);
+    let save_format = layout.match_file("save.dynamic", 48).expect("format matches");
+    let mut bytes = vec![0u8; 48];
+    write_test_bytes(&mut bytes, 0, b"BLK");
+    write_test_bytes(&mut bytes, 24, &8u32.to_le_bytes());
+    write_test_bytes(&mut bytes, 7, &3u16.to_le_bytes());
+    let second_offset = 3usize + 6 + 3 * 2;
+    write_test_bytes(&mut bytes, second_offset, &4u16.to_le_bytes());
+    let pair_offset = 3usize + 0x20 + 3;
+    write_test_bytes(&mut bytes, pair_offset, &[1, 2, 3, 4]);
+    write_test_bytes(&mut bytes, 28, &7u32.to_le_bytes());
+    write_test_bytes(&mut bytes, 32, &9u32.to_le_bytes());
+
+    let annotated = save_format.interpret(&bytes).expect("interpret dynamic layout");
+    assert_eq!(field_by_path(&annotated, "second").value, serde_json::json!(4));
+    let pair = annotated
+        .arrays
+        .iter()
+        .find(|array| array.path == "pair")
+        .expect("pair array");
+    assert_eq!(pair.offset, pair_offset);
+    assert_eq!(pair.count, 4);
+    let words = annotated
+        .arrays
+        .iter()
+        .find(|array| array.path == "words")
+        .expect("words array");
+    assert_eq!(words.offset, 28);
+    assert_eq!(words.count, 2);
+    assert_eq!(field_by_path(&annotated, "pair[3]").value, serde_json::json!(4));
+    assert_eq!(field_by_path(&annotated, "words[1]").value, serde_json::json!(9));
+}
+
+#[test]
+fn save_layout_counts_until_next_anchor_span()
+{
+    let text = r#"
+[[format]]
+id = "span"
+match = { size = 27 }
+endian = "little"
+
+[[format.anchor]]
+id = "block"
+marker = "BLK"
+position = "after"
+
+[[format.array]]
+path = "items"
+at = { anchor = "block", index = 0, plus = 4 }
+count = { until_next = true, trailing = 1, divisor = 2 }
+stride = 2
+element = { fields = [ { path = "low", at = 0, type = "u8" }, { path = "high", at = 1, type = "u8" } ] }
+"#;
+    let layout = parse_layout(text);
+    let save_format = layout.match_file("save.span", 27).expect("format matches");
+    let mut bytes = vec![0u8; 27];
+    write_test_bytes(&mut bytes, 0, b"BLK");
+    for index in 0..8usize
+    {
+        let offset = 7usize + index * 2;
+        write_test_bytes(&mut bytes, offset, &[u8::try_from(index).expect("index fits u8"), 0x10]);
+    }
+    write_test_bytes(&mut bytes, 23, &[0xFF]);
+    write_test_bytes(&mut bytes, 24, b"BLK");
+
+    let annotated = save_format.interpret(&bytes).expect("interpret span layout");
+    let items = annotated
+        .arrays
+        .iter()
+        .find(|array| array.path == "items")
+        .expect("items array");
+    assert_eq!(items.offset, 7);
+    assert_eq!(items.count, 8);
+    assert_eq!(field_by_path(&annotated, "items[7].low").value, serde_json::json!(7));
+    assert_eq!(field_by_path(&annotated, "items[7].high").value, serde_json::json!(16));
+}
+
+
+fn write_test_bytes(bytes: &mut [u8], offset: usize, data: &[u8])
+{
+    let end = offset.checked_add(data.len()).expect("range end fits");
+    bytes
+        .get_mut(offset..end)
+        .expect("test buffer range")
+        .copy_from_slice(data);
+}
+
+#[test]
+fn save_layout_refuses_add_terms_with_unknown_non_integer_or_forward_fields()
+{
+    let header = r#"
+[[format]]
+id = "bad"
+match = { size = 8 }
+endian = "little"
+
+[[format.anchor]]
+id = "block"
+marker = "BLK"
+position = "after"
+"#;
+    let unknown = format!(
+        "{header}\n[[format.field]]\npath = \"a\"\nat = {{ anchor = \"block\", index = 0, plus = 4, add = [ {{ field = \"missing\" }} ] }}\ntype = \"u32\"\n"
+    );
+    assert!(parse_error_message(&unknown).contains("unknown field"));
+
+    let non_integer = format!(
+        "{header}\n[[format.field]]\npath = \"f\"\nat = 0\ntype = \"f32\"\n\n[[format.field]]\npath = \"a\"\nat = {{ anchor = \"block\", index = 0, plus = 4, add = [ {{ field = \"f\" }} ] }}\ntype = \"u32\"\n"
+    );
+    assert!(parse_error_message(&non_integer).contains("non-integer"));
+
+    let forward = format!(
+        "{header}\n[[format.field]]\npath = \"a\"\nat = {{ anchor = \"block\", index = 0, plus = 4, add = [ {{ field = \"b\" }} ] }}\ntype = \"u32\"\n\n[[format.field]]\npath = \"b\"\nat = 0\ntype = \"u32\"\n"
+    );
+    assert!(parse_error_message(&forward).contains("not resolved before"));
+
+    let self_reference = format!(
+        "{header}\n[[format.field]]\npath = \"a\"\nat = {{ anchor = \"block\", index = 0, plus = 4, add = [ {{ field = \"a\" }} ] }}\ntype = \"u32\"\n"
+    );
+    assert!(parse_error_message(&self_reference).contains("not resolved before"));
+}

@@ -9,6 +9,7 @@ use super::schema::{AnchorPosition, FormatSchema, LocationSchema};
 pub(super) struct ResolvedAnchors
 {
     positions: BTreeMap<String, Vec<usize>>,
+    marker_lens: BTreeMap<String, usize>,
     pub(super) listed: Vec<ResolvedAnchor>,
 }
 
@@ -35,7 +36,12 @@ impl<'a> LayoutContext<'a>
         });
     }
 
-    pub(super) fn resolve(&self, location: &LocationSchema, context: &str) -> Result<usize, AppError>
+    pub(super) fn resolve(
+        &self,
+        location: &LocationSchema,
+        context: &str,
+        integers: Option<&BTreeMap<String, i64>>,
+    ) -> Result<usize, AppError>
     {
         return match location
         {
@@ -49,7 +55,7 @@ impl<'a> LayoutContext<'a>
                     )
                 })
             }
-            LocationSchema::Anchored { anchor, index, plus } =>
+            LocationSchema::Anchored { anchor, index, plus, add } =>
             {
                 let Some(bases) = self.anchors.positions.get(anchor) else
                 {
@@ -68,9 +74,45 @@ impl<'a> LayoutContext<'a>
                         ),
                     ));
                 };
-                return apply_plus(&self.format.id, context, base, *plus);
+                let delta = signed_delta(
+                    &self.format.id,
+                    SignedTerms {
+                        context,
+                        plus: *plus,
+                        add,
+                        integers,
+                    },
+                )?;
+                return apply_delta(&self.format.id, context, base, delta);
             }
         };
+    }
+
+    pub(super) fn span_end(
+        &self,
+        anchor: &str,
+        index: usize,
+        context: &str,
+    ) -> Result<usize, AppError>
+    {
+        let Some(bases) = self.anchors.positions.get(anchor) else
+        {
+            return Err(format_error(
+                &self.format.id,
+                &format!("{context}: unknown anchor `{anchor}`"),
+            ));
+        };
+        let Some(next) = bases.get(index.saturating_add(1)).copied() else
+        {
+            return Err(format_error(
+                &self.format.id,
+                &format!("{context}: anchor `{anchor}` has no occurrence after index {index}"),
+            ));
+        };
+        let trim = self.anchors.marker_lens.get(anchor).copied().unwrap_or(0);
+        return next.checked_sub(trim).ok_or_else(|| {
+            format_error(&self.format.id, &format!("{context}: span end underflows"))
+        });
     }
 
     pub(super) fn padded_byte(&self, index: usize) -> u8
@@ -84,17 +126,51 @@ pub(super) fn format_error(format_id: &str, message: &str) -> AppError
     return AppError::Usage(format!("format `{format_id}`: {message}"));
 }
 
-fn apply_plus(format_id: &str, context: &str, base: usize, plus: i64) -> Result<usize, AppError>
+struct SignedTerms<'a>
 {
-    if plus >= 0
+    context: &'a str,
+    plus: i64,
+    add: &'a [super::schema::AddTerm],
+    integers: Option<&'a BTreeMap<String, i64>>,
+}
+
+fn signed_delta(format_id: &str, terms: SignedTerms<'_>) -> Result<i64, AppError>
+{
+    let context = terms.context;
+    let mut delta = terms.plus;
+    for term in terms.add
     {
-        let offset = usize::try_from(plus)
+        let Some(value) = terms.integers.and_then(|map| map.get(&term.field).copied()) else
+        {
+            return Err(format_error(
+                format_id,
+                &format!("{context}: offset term field `{}` was not resolved to an integer", term.field),
+            ));
+        };
+        let contribution = value.checked_mul(term.mul).ok_or_else(|| {
+            format_error(
+                format_id,
+                &format!("{context}: offset term field `{}` overflows", term.field),
+            )
+        })?;
+        delta = delta.checked_add(contribution).ok_or_else(|| {
+            format_error(format_id, &format!("{context}: offset overflows"))
+        })?;
+    }
+    return Ok(delta);
+}
+
+fn apply_delta(format_id: &str, context: &str, base: usize, delta: i64) -> Result<usize, AppError>
+{
+    if delta >= 0
+    {
+        let offset = usize::try_from(delta)
             .map_err(|_| format_error(format_id, &format!("{context}: `plus` is too large")))?;
         return base.checked_add(offset).ok_or_else(|| {
             format_error(format_id, &format!("{context}: anchored offset overflows"))
         });
     }
-    let magnitude = usize::try_from(plus.unsigned_abs())
+    let magnitude = usize::try_from(delta.unsigned_abs())
         .map_err(|_| format_error(format_id, &format!("{context}: `plus` is too large")))?;
     return base.checked_sub(magnitude).ok_or_else(|| {
         format_error(
@@ -107,6 +183,7 @@ fn apply_plus(format_id: &str, context: &str, base: usize, plus: i64) -> Result<
 fn resolve_anchors(format: &FormatSchema, bytes: &[u8]) -> Result<ResolvedAnchors, AppError>
 {
     let mut positions = BTreeMap::new();
+    let mut marker_lens = BTreeMap::new();
     let mut listed = Vec::new();
     for anchor in &format.anchor
     {
@@ -142,8 +219,14 @@ fn resolve_anchors(format: &FormatSchema, bytes: &[u8]) -> Result<ResolvedAnchor
                 offset: *offset,
             });
         }
+        let trim = match anchor.position
+        {
+            AnchorPosition::After => marker.len(),
+            AnchorPosition::Before => 0,
+        };
+        marker_lens.insert(anchor.id.clone(), trim);
         positions.insert(anchor.id.clone(), bases);
     }
-    return Ok(ResolvedAnchors { positions, listed });
+    return Ok(ResolvedAnchors { positions, marker_lens, listed });
 }
 

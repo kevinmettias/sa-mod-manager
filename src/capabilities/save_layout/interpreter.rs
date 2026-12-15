@@ -42,7 +42,7 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
     for field in &format.field
     {
         let context = format!("field `{}`", field.path);
-        let offset = layout.resolve(&field.at, &context)?;
+        let offset = layout.resolve(&field.at, &context, Some(&output.integers))?;
         let attributes = attributes_from_field(field);
         let decoded = decode_scalar(&layout, &field.path, offset, &attributes)?;
         if let Some(integer) = decoded.integer
@@ -110,8 +110,8 @@ fn interpret_array(
 ) -> Result<(), AppError>
 {
     let context = format!("array `{}`", array.path);
-    let base = layout.resolve(&array.at, &context)?;
-    let count = resolve_count(layout, array, &output.integers)?;
+    let base = layout.resolve(&array.at, &context, Some(&output.integers))?;
+    let count = resolve_count(layout, array, base, &output.integers)?;
     let (stride, struct_fields) = element_layout(layout, array)?;
     if count > 0
     {
@@ -229,13 +229,14 @@ impl ArrayResolved<'_>
 fn resolve_count(
     layout: &LayoutContext<'_>,
     array: &ArraySchema,
+    base: usize,
     integers: &BTreeMap<String, i64>,
 ) -> Result<usize, AppError>
 {
     return match &array.count
     {
         CountSchema::Fixed(count) => Ok(*count),
-        CountSchema::Field { field } =>
+        CountSchema::Field { field, divisor } =>
         {
             let Some(value) = integers.get(field).copied() else
             {
@@ -254,10 +255,38 @@ fn resolve_count(
                     &format!("array `{}`: count field `{field}` is negative ({value})", array.path),
                 ));
             }
-            return usize::try_from(value).map_err(|_| {
+            let value = usize::try_from(value).map_err(|_| {
                 format_error(
                     &layout.format.id,
                     &format!("array `{}`: count field `{field}` is too large", array.path),
+                )
+            })?;
+            return value.checked_div(*divisor).ok_or_else(|| {
+                format_error(
+                    &layout.format.id,
+                    &format!("array `{}`: count field `{field}` divisor is zero", array.path),
+                )
+            });
+        }
+        CountSchema::UntilNext { trailing, divisor } =>
+        {
+            let LocationSchema::Anchored { anchor, index, .. } = &array.at else
+            {
+                return Err(format_error(
+                    &layout.format.id,
+                    &format!(
+                        "array `{}`: `until_next` count needs an anchored array location",
+                        array.path
+                    ),
+                ));
+            };
+            let context = format!("array `{}`", array.path);
+            let end = layout.span_end(anchor, *index, &context)?;
+            let span = end.saturating_sub(base).saturating_sub(*trailing);
+            return span.checked_div(*divisor).ok_or_else(|| {
+                format_error(
+                    &layout.format.id,
+                    &format!("array `{}`: `until_next` divisor is zero", array.path),
                 )
             });
         }

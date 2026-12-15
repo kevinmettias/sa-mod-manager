@@ -2,6 +2,9 @@
 
 use crate::prelude::*;
 use super::annotated::FieldType;
+
+mod add;
+use self::add::{AddScope, collect_field_types, validate_location_add};
 use super::schema::{
     ArraySchema, ChecksumAlgorithm, ChecksumSchema, CountSchema, EditSchema, ElementSchema,
     FieldSchema, FormatSchema, LayoutFile, LocationSchema, Number, RangeEnd, StoreType,
@@ -86,20 +89,31 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
             ));
         }
     }
+    let field_types = collect_field_types(format);
     if let Some(checksum) = &format.checksum
     {
         validate_checksum(format, checksum, &anchor_ids)?;
+        let scope = AddScope {
+            field_types: &field_types,
+            current_field: None,
+        };
+        validate_location_add(format, &checksum.store.at, &scope, "checksum store")?;
     }
-    for field in &format.field
+    for (index, field) in format.field.iter().enumerate()
     {
         let context = format!("field `{}`", field.path);
         validate_path(format, &field.path)?;
         validate_field_common(format, &context, &field_shape(field))?;
         validate_location_ref(format, &field.at, &anchor_ids, &context)?;
+        let scope = AddScope {
+            field_types: &field_types,
+            current_field: Some(index),
+        };
+        validate_location_add(format, &field.at, &scope, &context)?;
     }
     for array in &format.array
     {
-        validate_array(format, array, &anchor_ids)?;
+        validate_array(format, array, &anchor_ids, &field_types)?;
     }
     for region in &format.region
     {
@@ -522,6 +536,7 @@ fn validate_array(
     format: &FormatSchema,
     array: &ArraySchema,
     anchor_ids: &BTreeSet<&str>,
+    field_types: &BTreeMap<&str, (usize, FieldType)>,
 ) -> Result<(), AppError>
 {
     if array.path.is_empty()
@@ -531,7 +546,20 @@ fn validate_array(
     match &array.count
     {
         CountSchema::Fixed(_) => {}
-        CountSchema::Field { field } =>
+        CountSchema::UntilNext { .. } =>
+        {
+            if !matches!(array.at, LocationSchema::Anchored { .. })
+            {
+                return Err(format_error(
+                    format,
+                    &format!(
+                        "array `{}`: `until_next` count needs an anchored array location",
+                        array.path
+                    ),
+                ));
+            }
+        }
+        CountSchema::Field { field, .. } =>
         {
             if field.is_empty()
             {
@@ -542,7 +570,13 @@ fn validate_array(
             }
         }
     }
-    validate_location_ref(format, &array.at, anchor_ids, &format!("array `{}`", array.path))?;
+    let context = format!("array `{}`", array.path);
+    validate_location_ref(format, &array.at, anchor_ids, &context)?;
+    let scope = AddScope {
+        field_types,
+        current_field: None,
+    };
+    validate_location_add(format, &array.at, &scope, &context)?;
     let element_width = validate_element(format, array)?;
     if let Some(stride) = array.stride
     {
