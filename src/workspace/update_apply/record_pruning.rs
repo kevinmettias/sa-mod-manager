@@ -84,7 +84,8 @@ pub(super) fn prune_record_dir(
         .map(|entry| entry.path())
         .filter(|path| path.is_file())
         .collect();
-    if files.len() <= keep
+    let remove_count = files.len().saturating_sub(keep);
+    if remove_count == 0
     {
         return Ok(());
     }
@@ -98,15 +99,14 @@ pub(super) fn prune_record_dir(
             path.file_name().map(|name| name.to_os_string()),
         )
     });
-    let remove_count = files.len() - keep;
     for path in files.into_iter().take(remove_count)
     {
-        *bytes += fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
+        *bytes = bytes.saturating_add(fs::metadata(&path).map_or(0, |metadata| metadata.len()));
         if !dry_run
         {
             super::super::trash::move_paths_to_trash(game_root, kind, &[path])?;
         }
-        *removed += 1;
+        *removed = removed.saturating_add(1);
     }
     return Ok(());
 }

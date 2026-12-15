@@ -62,7 +62,7 @@ pub(crate) fn prune_update_state(
             batches: batches_removed,
             downloads: downloads_removed,
         },
-        bytes_freed: version_bytes + record_bytes + download_bytes,
+        bytes_freed: version_bytes.saturating_add(record_bytes).saturating_add(download_bytes),
         dry_run,
         notes,
     });
@@ -118,7 +118,7 @@ fn prune_downloads(
                 .and_then(|modified| SystemTime::now().duration_since(modified).ok());
             if elapsed.map(|elapsed| elapsed >= age).unwrap_or(false)
             {
-                bytes += metadata.len();
+                bytes = bytes.saturating_add(metadata.len());
                 old.push(path);
             }
         }

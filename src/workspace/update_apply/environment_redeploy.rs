@@ -117,7 +117,7 @@ pub(super) fn note_unverified_environment(notes: &mut Vec<String>, verify: &CowV
         verify.missing.len(),
         verify.changed.len(),
         sample,
-        if verify.missing.len() + verify.changed.len() > EVIDENCE_LIMIT
+        if verify.missing.len().saturating_add(verify.changed.len()) > EVIDENCE_LIMIT
         {
             ", …"
         }

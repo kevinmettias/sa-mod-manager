@@ -66,29 +66,35 @@ pub(super) fn rollback_update_batch_locked(
     let mut incomplete = false;
     for index in (0..batch.items.len()).rev()
     {
+        let Some(item) = batch.items.get(index) else
+        {
+            continue;
+        };
         // Every status that may have changed the library source is rolled back,
         // including a failed version write, an import interrupted while
         // `applying`, and a previous rollback that failed (retried).
         // An item proven never to reach its import changed nothing, whatever
         // its status says.
         let mutated = matches!(
-            batch.items[index].status.as_str(),
+            item.status.as_str(),
             "applying"
                 | "applied"
                 | "applied-version-write-failed"
                 | "failed"
                 | "rollback-failed"
                 | "rollback-unavailable"
-        ) && batch.items[index].reached_import != Some(false);
+        ) && item.reached_import != Some(false);
         if !mutated
         {
             continue;
         }
-        let mod_id = batch.items[index].mod_id.clone();
-        let Some(key) = batch.items[index].captured_key.clone() else {
-            batch.items[index].status = "rollback-unavailable".to_string();
-            batch.items[index].error = Some(
-                "no pre-mutation version was recorded; this item cannot be restored".to_string(),
+        let mod_id = item.mod_id.clone();
+        let Some(key) = item.captured_key.clone() else {
+            mark_rollback_item(
+                &mut batch,
+                index,
+                "rollback-unavailable",
+                Some("no pre-mutation version was recorded; this item cannot be restored".to_string()),
             );
             incomplete = true;
             write_batch(game_root, &batch)?;
@@ -97,13 +103,11 @@ pub(super) fn rollback_update_batch_locked(
         match restore_mod_version(game_root, &mod_id, &key)
         {
             Ok(_) => {
-                batch.items[index].status = "rolled-back".to_string();
-                batch.items[index].error = None;
+                mark_rollback_item(&mut batch, index, "rolled-back", None);
                 restored.insert(mod_id);
             }
             Err(err) => {
-                batch.items[index].status = "rollback-failed".to_string();
-                batch.items[index].error = Some(format!("{err}"));
+                mark_rollback_item(&mut batch, index, "rollback-failed", Some(format!("{err}")));
                 incomplete = true;
             }
         }
@@ -181,4 +185,15 @@ pub(super) fn rollback_update_batch_locked(
         batch,
         environment_rebuilt,
     });
+}
+
+/// Record a rollback outcome on the batch item at `index`.
+fn mark_rollback_item(batch: &mut UpdateBatch, index: usize, status: &str, error: Option<String>)
+{
+    let Some(item) = batch.items.get_mut(index) else
+    {
+        return;
+    };
+    item.status = status.to_string();
+    item.error = error;
 }

@@ -148,15 +148,16 @@ fn rollback_without_a_recorded_identity_is_incomplete()
     write_batch(&game, &batch).fixture("write batch");
     let rolled = rollback_update_batch(&game, "batch-no-key", Redeployment::Skip).fixture("rollback");
     assert_eq!(rolled.batch.status, "rollback-incomplete");
-    assert_eq!(rolled.batch.items[0].status, "rollback-unavailable");
+    let item = rolled.batch.items.first().fixture("the item without a key");
+    assert_eq!(item.status, "rollback-unavailable");
     assert!(
-        rolled.batch.items[0]
+        item
             .error
             .as_deref()
             .unwrap_or_default()
             .contains("cannot be restored"),
         "{:?}",
-        rolled.batch.items[0].error
+        item.error
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -262,7 +263,7 @@ fn a_mod_whose_restore_fails_keeps_the_config_of_its_live_files()
     progress: None,
 })
         .fixture("apply");
-    let key = applied.batch.items[0].captured_key.clone().fixture("captured key");
+    let key = applied.batch.items.first().fixture("the applied item").captured_key.clone().fixture("captured key");
     let library = state_directory(&game).join("library").join("m");
     fs::write(
         library.join("versions").join(&key).join("source").join("Mod.asi"),
@@ -272,7 +273,7 @@ fn a_mod_whose_restore_fails_keeps_the_config_of_its_live_files()
 
     let rolled = rollback_update_batch(&game, &applied.batch.batch_id, Redeployment::Skip).fixture("rollback");
 
-    assert_eq!(rolled.batch.items[0].status, "rollback-failed");
+    assert_eq!(rolled.batch.items.first().fixture("the damaged item").status, "rollback-failed");
     assert_eq!(
         fs::read_to_string(library.join("source").join("Mod.asi")).fixture("read source"),
         "two",

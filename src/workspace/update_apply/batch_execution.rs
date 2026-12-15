@@ -146,7 +146,7 @@ pub(crate) fn apply_update_plan(
                     },
                 );
         }
-        return included.len() - from;
+        return included.len().saturating_sub(from);
     };
 let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>, AppError>
 {
@@ -157,7 +157,7 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
     {
         return Ok(None);
     }
-    let skipped = skip_remaining(failure.batch, failure.index + 1);
+    let skipped = skip_remaining(failure.batch, failure.index.saturating_add(1));
     write_batch(failure.game_root, failure.batch)?;
     return Ok(Some(skipped));
 };
@@ -194,7 +194,7 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
                 format!("skipped {} (dependency failed)", item.mod_id),
                 0,
                 None,
-                index + 1,
+                index.saturating_add(1),
             );
             continue;
         }
@@ -207,7 +207,7 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
             PlannedItemState::AlreadyApplied =>
             {
                 mark_batch_item(game_root, &mut batch, &item.mod_id, "already-current")?;
-                report(format!("{} is already current", item.mod_id), 0, None, index + 1);
+                report(format!("{} is already current", item.mod_id), 0, None, index.saturating_add(1));
                 continue;
             }
             PlannedItemState::Stale(detail) =>

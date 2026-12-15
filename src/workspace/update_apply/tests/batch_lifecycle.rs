@@ -257,9 +257,9 @@ fn plans_applies_and_rolls_back_a_manual_update()
     profile_only: false,
 }).fixture("plan");
     assert_eq!(plan.items.len(), 1);
-    assert_eq!(plan.items[0].mod_id, "m");
+    assert_eq!(plan.items.first().fixture("the planned item").mod_id, "m");
     assert_eq!(
-        plan.items[0].compatibility.as_deref(),
+        plan.items.first().fixture("the planned item").compatibility.as_deref(),
         Some("not-declared"),
         "the review plan evaluates compatibility against the installed version"
     );
@@ -282,7 +282,7 @@ fn plans_applies_and_rolls_back_a_manual_update()
         .fixture("apply");
     assert_eq!(applied.batch.status, "applied");
     assert!(
-        applied.batch.items[0].captured_key.is_some(),
+        applied.batch.items.first().fixture("the applied item").captured_key.is_some(),
         "the rollback identity is recorded with the applied item"
     );
     assert!(
@@ -312,7 +312,7 @@ fn plans_applies_and_rolls_back_a_manual_update()
     .fixture("edit profile after apply");
     let batches = list_update_batches(&game).fixture("list batches");
     assert_eq!(batches.len(), 1);
-    assert_eq!(batches[0].batch_id, applied.batch.batch_id);
+    assert_eq!(batches.first().fixture("the listed batch").batch_id, applied.batch.batch_id);
     assert_eq!(
         fs::read_to_string(
             game.join(".sa-mod-manager")

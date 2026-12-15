@@ -85,8 +85,8 @@ fn a_failed_dependency_skips_its_dependent()
         .iter()
         .map(|item| (item.mod_id.as_str(), item.status.as_str()))
         .collect();
-    assert_eq!(statuses["dep"], "failed");
-    assert_eq!(statuses["m"], "skipped-dependency-failed");
+    assert_eq!(statuses.get("dep").copied(), Some("failed"));
+    assert_eq!(statuses.get("m").copied(), Some("skipped-dependency-failed"));
     // The dependent was not imported despite its valid archive.
     assert_eq!(
         fs::read_to_string(
@@ -267,7 +267,7 @@ fn an_update_plan_never_applies_to_a_mod_that_changed_since_it_was_made()
     // The owner installs 3.0 after the plan was made.
     set_mod_release_version(&game, "m", Some("3.0"), Some("numeric")).fixture("newer version");
     let applied = apply();
-    assert_eq!(applied.batch.items[0].status, "skipped-stale");
+    assert_eq!(applied.batch.items.first().fixture("the stale item").status, "skipped-stale");
     assert_eq!(fs::read_to_string(&library_source).fixture("read source"), before, "3.0 is not replaced");
     assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         read_mod_config_json(&config_path).fixture("read config").release_version.as_deref(),
@@ -277,7 +277,7 @@ fn an_update_plan_never_applies_to_a_mod_that_changed_since_it_was_made()
     // The owner removes the mod; the old plan must not bring it back.
     crate::workspace::remove_mod(&game, "m", crate::workspace::LibraryRetention::Discard).fixture("remove");
     let applied = apply();
-    assert_eq!(applied.batch.items[0].status, "skipped-stale");
+    assert_eq!(applied.batch.items.first().fixture("the stale item").status, "skipped-stale");
     assert!(!config_path.exists(), "the removed mod is not imported again");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
