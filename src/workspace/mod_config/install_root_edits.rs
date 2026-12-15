@@ -21,14 +21,13 @@ pub(crate) fn update_mod_config_install_root(
                 config_path.display()
             ))
         })?;
-    if root_index >= roots.len()
-    {
+    let Some(slot) = roots.get_mut(root_index) else {
         return Err(AppError::Usage(format!(
             "install root index {root_index} out of range for {}",
             config_path.display()
         )));
-    }
-    roots[root_index] = serde_json::to_value(root)
+    };
+    *slot = serde_json::to_value(root)
         .map_err(|err| AppError::Tool(format!("failed to serialize install root: {err}")))?;
     let formatted = serde_json::to_string_pretty(&json)
         .map_err(|err| AppError::Tool(format!("failed to write mod json: {err}")))?;

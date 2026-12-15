@@ -70,8 +70,9 @@ fn a_preview_plans_roots_without_creating_state()
     let prepared = prepare_import(&source, &options, OptionSelection::DeclaredOnly)
         .expect("preview plan");
     assert_eq!(prepared.plan.operations.len(), 1);
-    assert!(prepared.plan.operations[0].source_root.ends_with("-Main"));
-    assert_eq!(prepared.plan.operations[0].target_root, game_root);
+    let operation = prepared.plan.operations.first().expect("one root");
+    assert!(operation.source_root.ends_with("-Main"));
+    assert_eq!(operation.target_root, game_root);
     assert!(
         !state_directory(&game_root).exists(),
         "a preview writes no library, profile or state"

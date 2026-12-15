@@ -35,13 +35,13 @@ fn reimport_refreshes_planner_owned_roots_but_keeps_hand_edits()
     let merged = merging.value;
     let notes = merging.notes;
     assert_eq!(
-        merged["install_roots"][0]["target"],
-        serde_json::json!("CLEO/cleo_plugins"),
+        merged.pointer("/install_roots/0/target"),
+        Some(&serde_json::json!("CLEO/cleo_plugins")),
         "a planner-owned root adopts the corrected routing"
     );
     assert_eq!(
-        merged["install_roots"][1]["target"],
-        serde_json::json!("models/custom"),
+        merged.pointer("/install_roots/1/target"),
+        Some(&serde_json::json!("models/custom")),
         "a hand-edited root stays where the user put it"
     );
     assert!(
@@ -82,25 +82,41 @@ fn a_root_the_user_added_survives_a_reimport()
         ]
     });
     let merging = merge_mod_config(&existing, generated.clone(), RootRefresh::Keep);
-    let roots = merging.value["install_roots"].as_array().fixture("roots").clone();
+    let roots = merging
+        .value
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
+        .fixture("roots")
+        .clone();
     // literal: allow: the fixture value is the specimen under judgment
     assert_eq!(roots.len(), 2, "the added root is kept: {roots:?}");
-    assert_eq!(roots[1]["source"], serde_json::json!("extras/maps"));
-    assert_eq!(roots[1]["target"], serde_json::json!("data/maps"));
+    let added = roots.get(1).fixture("the added root");
+    assert_eq!(added.get("source"), Some(&serde_json::json!("extras/maps")));
+    assert_eq!(added.get("target"), Some(&serde_json::json!("data/maps")));
     assert!(
         merging.notes.iter().any(|note| note.contains("extras/maps")),
         "keeping it is reported: {:?}",
         merging.notes
     );
     assert_eq!(
-        merging.value["generated_roots"].as_array().fixture("snapshot").len(),
+        merging
+            .value
+            .get("generated_roots")
+            .and_then(serde_json::Value::as_array)
+            .fixture("snapshot")
+            .len(),
         1,
         "it stays out of the planner's snapshot, so it stays the user's"
     );
 
     let refreshed = merge_mod_config(&existing, generated, RootRefresh::Refresh);
     assert_eq!(
-        refreshed.value["install_roots"].as_array().fixture("roots").len(),
+        refreshed
+            .value
+            .get("install_roots")
+            .and_then(serde_json::Value::as_array)
+            .fixture("roots")
+            .len(),
         1,
         "--refresh-roots adopts the planner's set, as its preview says"
     );
@@ -138,8 +154,9 @@ fn a_second_root_from_one_source_does_not_move_the_planners_root()
         ]
     });
     let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
-    let targets: Vec<String> = merged["install_roots"]
-        .as_array()
+    let targets: Vec<String> = merged
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
         .fixture("roots")
         .iter()
         .map(|root| root["target"].as_str().fixture("target").to_string())
@@ -177,10 +194,14 @@ fn a_root_setting_survives_an_update_that_respells_its_folder()
         ]
     });
     let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
-    let roots = merged["install_roots"].as_array().fixture("roots");
+    let roots = merged
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
+        .fixture("roots");
     assert_eq!(roots.len(), 1, "one root, not the old spelling beside the new: {roots:?}");
-    assert_eq!(roots[0]["source"], serde_json::json!("Cleo"), "the source is spelled as the package has it");
-    assert_eq!(roots[0]["enabled"], serde_json::json!(false), "the user's choice carries over");
+    let root = roots.first().fixture("one root");
+    assert_eq!(root.get("source"), Some(&serde_json::json!("Cleo")), "the source is spelled as the package has it");
+    assert_eq!(root.get("enabled"), Some(&serde_json::json!(false)), "the user's choice carries over");
 }
 
 #[test]
@@ -219,7 +240,10 @@ fn a_root_split_into_parts_keeps_the_users_choice_for_it()
         ]
     });
     let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
-    let roots = merged["install_roots"].as_array().fixture("roots");
+    let roots = merged
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
+        .fixture("roots");
     let models = roots
         .iter()
         .find(|root| root["source"] == serde_json::json!("models"))

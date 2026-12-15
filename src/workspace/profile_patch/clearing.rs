@@ -53,12 +53,12 @@ pub(super) fn remove_patch_target(
         .filter(|key| is_same_game_path(key, target))
         .cloned()
         .collect();
-    let mut removed = 0;
+    let mut removed = 0usize;
     for key in spellings
     {
         if let Some(value) = object.remove(&key)
         {
-            removed += value.as_array().map(Vec::len).unwrap_or(0);
+            removed = removed.saturating_add(value.as_array().map_or(0, Vec::len));
         }
     }
     return Ok(removed);

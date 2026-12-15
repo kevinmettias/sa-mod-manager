@@ -82,7 +82,7 @@ pub(super) fn enclosing_split_root<'a>(lookup: SplitRootLookup<'a>) -> Option<&'
                 && !lookup.fresh_sources.contains(*key);
         })
         .max_by_key(|(key, _)| if whole_package(key) { 0 } else { key.len() })
-        .map(|(_, &index)| lookup.old_roots[index]);
+        .and_then(|(_, &index)| lookup.old_roots.get(index).copied());
 }
 
 /// The previous planner root a fresh one replaces when an update renamed the

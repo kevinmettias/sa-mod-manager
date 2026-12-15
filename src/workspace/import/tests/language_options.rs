@@ -169,14 +169,15 @@ fn a_language_wrapper_around_the_named_folder_is_absorbed()
             .map(|operation| (&operation.source_root, &operation.target_root))
             .collect::<Vec<_>>()
     );
-    assert_eq!(plan.operations[0].source_root, "EN/Real Skybox");
+    let operation = plan.operations.first().expect("one root");
+    assert_eq!(operation.source_root, "EN/Real Skybox");
     assert!(
-        plan.operations[0]
+        operation
             .target_root
             .starts_with(game_root.join("modloader")),
         "the folder goes to ModLoader"
     );
-    assert_eq!(plan.operations[0].file_count, SAMPLE_WIDE_FILE_COUNT);
+    assert_eq!(operation.file_count, SAMPLE_WIDE_FILE_COUNT);
     remove_directory_if_exists(&root)
         .expect("the test fixture is created before this assertion reads it");
 }

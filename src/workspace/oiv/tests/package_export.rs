@@ -173,9 +173,10 @@ fn exported_package_reads_back_with_unescaped_names()
     .expect("package builds");
     let summary = inspect_oiv_package(&output).expect("exported package reads back");
     assert_eq!(summary.targets.len(), 1);
-    assert_eq!(summary.targets[0].source, "files/models/car&co.wdr");
+    let target = summary.targets.first().expect("one target");
+    assert_eq!(target.source, "files/models/car&co.wdr");
     assert_eq!(
-        summary.targets[0].destination,
+        target.destination,
         "common/data/models/car&co.wdr"
     );
     fs::remove_dir_all(&root).expect("remove fixture");

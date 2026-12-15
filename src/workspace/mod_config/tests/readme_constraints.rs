@@ -52,12 +52,14 @@ fn readme_load_after_instructions_become_order_entries()
     };
     let entries = readme_order_entries(&[instruction, required, before]);
     assert_eq!(entries.len(), SAMPLE_ENTRY_COUNT);
-    assert_eq!(entries[0].kind, "after");
-    assert_eq!(entries[0].target, "Proper Fixes");
-    assert!(entries[0].evidence.contains("line 7"));
-    assert_eq!(entries[1].kind, "before");
-    assert_eq!(entries[1].target, "Overlay Loader");
-    assert!(entries[1].evidence.contains("line 11"));
+    let load_after = entries.first().expect("the load-after entry");
+    assert_eq!(load_after.kind, "after");
+    assert_eq!(load_after.target, "Proper Fixes");
+    assert!(load_after.evidence.contains("line 7"));
+    let load_before = entries.get(1).expect("the load-before entry");
+    assert_eq!(load_before.kind, "before");
+    assert_eq!(load_before.target, "Overlay Loader");
+    assert!(load_before.evidence.contains("line 11"));
 }
 
 #[test]
@@ -80,7 +82,11 @@ fn readme_conflict_instructions_become_entries()
         conflict("These mods are not compatible", 1),
     ]);
     assert_eq!(entries.len(), SAMPLE_ENTRY_COUNT);
-    assert_eq!(entries[0].text, "-DXVK, DxWrapper");
-    assert!(entries[0].evidence.contains("line 2"));
-    assert_eq!(entries[1].text, "These mods are not compatible");
+    let listed = entries.first().expect("the deduplicated list entry");
+    assert_eq!(listed.text, "-DXVK, DxWrapper");
+    assert!(listed.evidence.contains("line 2"));
+    assert_eq!(
+        entries.get(1).expect("the sentence entry").text,
+        "These mods are not compatible"
+    );
 }

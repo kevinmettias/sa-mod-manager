@@ -216,14 +216,7 @@ pub(super) fn write_mod_config_notes(file: &mut Vec<u8>, report: &PackageReport)
     for (idx, note) in notes.iter().enumerate()
     {
         write!(file, "    \"{}\"", json_escape(note))?;
-        if idx + 1 != notes.len()
-        {
-            writeln!(file, ",")?;
-        }
-        else
-        {
-            writeln!(file)?;
-        }
+        write_json_comma_or_newline(file, idx, notes.len())?;
     }
     return Ok(());
 }
@@ -275,13 +268,13 @@ pub(super) fn write_json_comma_or_newline(
     total: usize,
 ) -> Result<(), AppError>
 {
-    if idx + 1 != total
+    if idx.saturating_add(1) == total
     {
-        writeln!(file, ",")?;
+        writeln!(file)?;
     }
     else
     {
-        writeln!(file)?;
+        writeln!(file, ",")?;
     }
     return Ok(());
 }
@@ -296,14 +289,7 @@ pub(super) fn write_json_string_array(
     for (idx, value) in values.iter().enumerate()
     {
         write!(file, "    \"{}\"", json_escape(value))?;
-        if idx + 1 != values.len()
-        {
-            writeln!(file, ",")?;
-        }
-        else
-        {
-            writeln!(file)?;
-        }
+        write_json_comma_or_newline(file, idx, values.len())?;
     }
     writeln!(file, "  ],")?;
     return Ok(());

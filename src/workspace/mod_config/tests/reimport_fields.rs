@@ -44,7 +44,7 @@ fn reimport_preserves_user_fields_and_root_edits()
         merged.get("custom_field").and_then(serde_json::Value::as_str),
         Some("keep me")
     );
-    let root = &merged["install_roots"][0];
+    let root = merged.pointer("/install_roots/0").expect("the merged root");
     assert_eq!(root.get("target").and_then(serde_json::Value::as_str), Some("CLEO_custom"));
     assert_eq!(root.get("enabled").and_then(serde_json::Value::as_bool), Some(false));
     assert!(!notes.is_empty(), "preserved changes are reported");
@@ -67,8 +67,9 @@ fn legacy_analysis_notes_are_replaced_on_reimport()
         "notes": ["readme dry-run 97% [dry-run.readme-copy] install preview (readme.txt:5): will auto-propose: a -> b"]
     });
     let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
-    let notes: Vec<&str> = merged["notes"]
-        .as_array()
+    let notes: Vec<&str> = merged
+        .get("notes")
+        .and_then(serde_json::Value::as_array)
         .fixture("notes")
         .iter()
         .filter_map(serde_json::Value::as_str)
@@ -103,7 +104,10 @@ fn reimport_adopts_new_detected_options_and_keeps_manual_ones()
         "install_roots": []
     });
     let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
-    let options = merged["available_options"].as_array().expect("options array");
+    let options = merged
+        .get("available_options")
+        .and_then(serde_json::Value::as_array)
+        .expect("options array");
     assert!(options.contains(&serde_json::json!("720p")));
     assert!(options.contains(&serde_json::json!("MyHandPickedOption")));
 }
@@ -128,8 +132,8 @@ fn reimport_replaces_planner_options_but_keeps_hand_edits()
     });
     let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
     assert_eq!(
-        merged["available_options"],
-        serde_json::json!(["New tier"])
+        merged.get("available_options"),
+        Some(&serde_json::json!(["New tier"]))
     );
 
     // A hand-added option is not in the snapshot, so it is kept.
@@ -147,7 +151,10 @@ fn reimport_replaces_planner_options_but_keeps_hand_edits()
         "install_roots": []
     });
     let merged = merge_mod_config(&edited, generated, RootRefresh::Keep).value;
-    let options = merged["available_options"].as_array().expect("options array");
+    let options = merged
+        .get("available_options")
+        .and_then(serde_json::Value::as_array)
+        .expect("options array");
     assert!(options.contains(&serde_json::json!("New tier")));
     assert!(options.contains(&serde_json::json!("My pick")));
 }
@@ -168,7 +175,10 @@ fn legacy_notes_without_a_snapshot_are_unioned()
         "install_roots": []
     });
     let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
-    let notes = merged["notes"].as_array().fixture("notes array");
+    let notes = merged
+        .get("notes")
+        .and_then(serde_json::Value::as_array)
+        .fixture("notes array");
     assert!(notes.contains(&serde_json::json!("readme insight from analysis")));
     assert!(notes.contains(&serde_json::json!("my hand-written note")));
 }
@@ -190,7 +200,10 @@ fn reimport_drops_stale_analysis_notes_and_keeps_hand_notes()
         "install_roots": []
     });
     let merged = merge_mod_config(&existing, generated, RootRefresh::Keep).value;
-    let notes = merged["notes"].as_array().fixture("notes array");
+    let notes = merged
+        .get("notes")
+        .and_then(serde_json::Value::as_array)
+        .fixture("notes array");
     assert!(notes.contains(&serde_json::json!("fresh analysis")));
     assert!(notes.contains(&serde_json::json!("my hand-written note")));
     assert!(
@@ -216,7 +229,7 @@ fn refresh_roots_adopts_fresh_notes_outright()
         "install_roots": []
     });
     let merged = merge_mod_config(&existing, generated, RootRefresh::Refresh).value;
-    assert_eq!(merged["notes"], serde_json::json!(["fresh analysis"]));
+    assert_eq!(merged.get("notes"), Some(&serde_json::json!(["fresh analysis"])));
 }
 
 #[test]

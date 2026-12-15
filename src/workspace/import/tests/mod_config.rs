@@ -111,7 +111,7 @@ fn a_profiles_switch_for_a_split_root_carries_to_its_parts()
         .fixture("re-import");
 
     let profile = read_profile_json(&state.join("profiles").join("p.json")).fixture("read profile");
-    let overrides = &profile.mods[0].root_overrides;
+    let overrides = &profile.mods.first().fixture("the profile's mod").root_overrides;
     assert_eq!(
         ProfileRootOverride::for_root(overrides, "models").and_then(|over| over.enabled),
         Some(false),
@@ -192,7 +192,7 @@ fn a_split_roots_switch_carries_to_its_parts_when_the_root_was_also_retargeted()
         .fixture("re-import");
 
     let profile = read_profile_json(&state.join("profiles").join("p.json")).fixture("read profile");
-    let overrides = &profile.mods[0].root_overrides;
+    let overrides = &profile.mods.first().fixture("the profile's mod").root_overrides;
     assert_eq!(
         ProfileRootOverride::for_root(overrides, "models").and_then(|over| over.enabled),
         Some(false),
@@ -235,8 +235,9 @@ fn a_reimport_keeps_the_user_fields_of_a_mod_json_saved_with_a_byte_order_mark()
     let config_path = state_directory(&game_root).join("mods").join("cars").join("mod.json");
     let text = read_capped(&config_path, MAX_CONTROL_FILE_BYTES).fixture("read config");
     let mut config: serde_json::Value = serde_json::from_str(&text).fixture("parse config");
-    config["review"] = serde_json::json!("approved");
-    config["requires"] = serde_json::json!(["skygfx"]);
+    let fields = config.as_object_mut().fixture("config object");
+    fields.insert("review".to_string(), serde_json::json!("approved"));
+    fields.insert("requires".to_string(), serde_json::json!(["skygfx"]));
     let mut saved = "\u{feff}".to_string();
     saved.push_str(&serde_json::to_string_pretty(&config).fixture("serialize config"));
     fs::write(&config_path, saved).fixture("save with a byte-order mark");

@@ -35,14 +35,16 @@ fn an_assembly_lists_metadata_and_install_targets()
     assert_eq!(assembly.version.as_deref(), Some("1.1")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert_eq!(assembly.author.as_deref(), Some("ChrisPy"));
     assert_eq!(assembly.targets.len(), SAMPLE_TARGET_COUNT);
-    assert_eq!(assembly.targets[0].archive, "update/update.rpf");
-    assert_eq!(assembly.targets[0].source, "tune/physicstasks.ymt");
+    let first = assembly.targets.first().expect("the update.rpf target");
+    assert_eq!(first.archive, "update/update.rpf");
+    assert_eq!(first.source, "tune/physicstasks.ymt");
     assert_eq!(
-        assembly.targets[0].destination,
+        first.destination,
         "x64/data/tune/physicstasks.ymt"
     );
-    assert_eq!(assembly.targets[THIRD_TARGET_INDEX].archive, "common.rpf");
-    assert_eq!(assembly.targets[THIRD_TARGET_INDEX].destination, "data/pedbounds.xml");
+    let third = assembly.targets.get(THIRD_TARGET_INDEX).expect("the pedbounds.xml target");
+    assert_eq!(third.archive, "common.rpf");
+    assert_eq!(third.destination, "data/pedbounds.xml");
 }
 
 #[test]
@@ -52,8 +54,9 @@ fn a_loose_add_writes_a_bare_destination()
         r#"<package><content><add source="QuantV.asi">QuantV.asi</add></content></package>"#,
     );
     assert_eq!(assembly.targets.len(), 1);
+    let loose = assembly.targets.first().expect("the loose target");
     assert_eq!(
-        oiv_target_label(&assembly.targets[0].archive, &assembly.targets[0].destination),
+        oiv_target_label(&loose.archive, &loose.destination),
         "QuantV.asi"
     );
     assert_eq!(
@@ -74,12 +77,14 @@ fn a_nested_archive_keeps_the_archive_it_sits_in()
         r#"<archive path="update\update.rpf"><archive path="x64\data\lang\americanrel.rpf"><add source="g">global.gxt2</add></archive><add source="h">common\data\handling.meta</add></archive>"#,
     );
     assert_eq!(assembly.targets.len(), NESTED_ARCHIVE_TARGETS);
+    let inner = assembly.targets.first().expect("the inner archive's target");
     assert_eq!(
-        oiv_target_label(&assembly.targets[0].archive, &assembly.targets[0].destination),
+        oiv_target_label(&inner.archive, &inner.destination),
         "update/update.rpf/x64/data/lang/americanrel.rpf::global.gxt2"
     );
+    let outer = assembly.targets.get(1).expect("the outer archive's target");
     assert_eq!(
-        oiv_target_label(&assembly.targets[1].archive, &assembly.targets[1].destination),
+        oiv_target_label(&outer.archive, &outer.destination),
         "update/update.rpf::common/data/handling.meta"
     );
 }
@@ -101,9 +106,10 @@ fn entities_are_decoded_in_paths_and_metadata()
     );
     assert_eq!(assembly.name.as_deref(), Some("Tom & Jerry"));
     assert_eq!(assembly.targets.len(), 1);
-    assert_eq!(assembly.targets[0].source, "sounds/Drum & Bass/hit.wav");
+    let target = assembly.targets.first().expect("one target");
+    assert_eq!(target.source, "sounds/Drum & Bass/hit.wav");
     assert_eq!(
-        assembly.targets[0].destination,
+        target.destination,
         "data/Drum & Bass/hit.wav"
     );
 }

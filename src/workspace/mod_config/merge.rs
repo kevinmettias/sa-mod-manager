@@ -346,8 +346,10 @@ pub(super) fn merge_mod_config(
                 }
                 continue;
             };
+            let Some(&old_root) = old_roots.get(old_index) else {
+                continue;
+            };
             consumed.insert(old_index);
-            let old_root = old_roots[old_index];
             let mut context = RootMergeContext {
                 source: &source,
                 planner_snapshot: old_generated.get(&source_key).copied(),

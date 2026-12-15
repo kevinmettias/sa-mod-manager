@@ -39,14 +39,15 @@ fn a_named_folder_root_collapses_its_own_split_operation()
             .map(|operation| (&operation.source_root, &operation.target_root))
             .collect::<Vec<_>>()
     );
-    assert_eq!(plan.operations[0].source_root, "Main");
+    let operation = plan.operations.first().expect("one root");
+    assert_eq!(operation.source_root, "Main");
     assert!(
-        plan.operations[0]
+        operation
             .target_root
             .starts_with(game_root.join("modloader")),
         "the folder goes to ModLoader as the readme says"
     );
-    assert_eq!(plan.operations[0].file_count, SAMPLE_FILE_COUNT);
+    assert_eq!(operation.file_count, SAMPLE_FILE_COUNT);
     remove_directory_if_exists(&root)
         .expect("the test fixture is created before this assertion reads it");
 }
@@ -100,11 +101,13 @@ fn a_multi_loader_sentence_installs_each_loader_tree_whole()
             .collect::<Vec<_>>()
     );
     assert!(
-        plan.operations[0].target_root.ends_with("CLEO"),
+        plan.operations.first().expect("the CLEO root").target_root.ends_with("CLEO"),
         "the CLEO tree stays under CLEO/"
     );
     assert!(
-        plan.operations[1]
+        plan.operations
+            .get(1)
+            .expect("the modloader root")
             .target_root
             .starts_with(game_root.join("modloader")),
         "the modloader tree stays under modloader/"
@@ -221,7 +224,9 @@ fn a_settings_variant_mirrors_the_loader_tree_and_applies_last()
             .collect::<Vec<_>>()
     );
     assert!(
-        plan.operations[variant]
+        plan.operations
+            .get(variant)
+            .expect("the settings variant installs")
             .target_root
             .ends_with("CLEO"),
         "the mirrored tree keeps the CLEO target"

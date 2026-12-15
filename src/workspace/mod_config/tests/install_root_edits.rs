@@ -44,11 +44,12 @@ fn update_mod_config_install_root_preserves_config_and_writes_optional()
 
     let parsed = read_mod_config_json(&config_path)
         .expect("the test fixture is created before this assertion reads it");
-    assert_eq!(parsed.install_roots[0].source, "files/CLEO");
-    assert_eq!(parsed.install_roots[0].target, "CLEO");
-    assert_eq!(parsed.install_roots[0].kind, "cleo");
-    assert!(!parsed.install_roots[0].enabled);
-    assert!(parsed.install_roots[0].optional);
+    let edited = parsed.install_roots.first().expect("the edited root");
+    assert_eq!(edited.source, "files/CLEO");
+    assert_eq!(edited.target, "CLEO");
+    assert_eq!(edited.kind, "cleo");
+    assert!(!edited.enabled);
+    assert!(edited.optional);
     let text = fs::read_to_string(&config_path)
         .expect("the test fixture is created before this assertion reads it");
     assert!(text.contains("keep me"));
@@ -98,9 +99,9 @@ fn append_install_root_adds_once_and_dedups()
     let parsed = read_mod_config_json(&config_path)
         .expect("the test fixture is created before this assertion reads it");
     assert_eq!(parsed.install_roots.len(), SAMPLE_ROOT_COUNT);
-    assert_eq!(parsed.install_roots[1].source, "files/CLEO");
+    assert_eq!(parsed.install_roots.get(1).expect("the appended root").source, "files/CLEO");
     // Other fields and the original root survive.
-    assert_eq!(parsed.install_roots[0].source, "old");
+    assert_eq!(parsed.install_roots.first().expect("the original root").source, "old");
     assert!(
         fs::read_to_string(&config_path)
             .expect("the test fixture is created before this assertion reads it")

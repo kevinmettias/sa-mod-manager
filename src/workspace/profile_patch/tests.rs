@@ -22,8 +22,9 @@ fn patches_can_be_added_listed_and_cleared()
     .fixture("add patch");
     let listed = list_profile_patches(&root, "stress").fixture("list");
     assert_eq!(listed.len(), 1);
-    let operations = listed["common/data/handling.dat"]
-        .as_array()
+    let operations = listed
+        .get("common/data/handling.dat")
+        .and_then(serde_json::Value::as_array)
         .fixture("operations");
     assert_eq!(operations.len(), 1);
 
@@ -169,8 +170,9 @@ fn patches_export_and_import_round_trip()
     );
     let imported = list_profile_patches(&root, "copy").fixture("list");
     assert_eq!(
-        imported["data/settings.ini"]
-            .as_array()
+        imported
+            .get("data/settings.ini")
+            .and_then(serde_json::Value::as_array)
             .map(Vec::len),
         Some(1)
     );
@@ -179,16 +181,18 @@ fn patches_export_and_import_round_trip()
     import_profile_patches(&root, "copy", &file, PatchMerge::Merge).fixture("merge");
     let merged = list_profile_patches(&root, "copy").fixture("list");
     assert_eq!(
-        merged["data/settings.ini"]
-            .as_array()
+        merged
+            .get("data/settings.ini")
+            .and_then(serde_json::Value::as_array)
             .map(Vec::len),
         Some(SAMPLE_PATCH_COUNT)
     );
     import_profile_patches(&root, "copy", &file, PatchMerge::Replace).fixture("replace");
     let replaced = list_profile_patches(&root, "copy").fixture("list");
     assert_eq!(
-        replaced["data/settings.ini"]
-            .as_array()
+        replaced
+            .get("data/settings.ini")
+            .and_then(serde_json::Value::as_array)
             .map(Vec::len),
         Some(1)
     );
@@ -210,7 +214,7 @@ fn merge_patch_document_validates_and_merges()
         1
     );
     let listed = list_profile_patches(&root, "stress").fixture("list");
-    assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
+    assert_eq!(listed.get("data/x.ini").and_then(serde_json::Value::as_array).map(Vec::len), Some(1));
 
     // An invalid operation is refused and writes nothing.
     let bad = serde_json::json!({
@@ -218,7 +222,7 @@ fn merge_patch_document_validates_and_merges()
     });
     assert!(merge_patch_document(&root, "stress", &bad, PatchMerge::Merge).is_err());
     let listed = list_profile_patches(&root, "stress").fixture("list");
-    assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
+    assert_eq!(listed.get("data/x.ini").and_then(serde_json::Value::as_array).map(Vec::len), Some(1));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -248,7 +252,10 @@ fn imported_patch_targets_are_validated_and_normalized_like_added_ones()
     let listed = list_profile_patches(&root, "stress").fixture("list");
     let targets: Vec<&String> = listed.keys().collect();
     assert_eq!(targets, vec!["data/x.ini"], "one normalized target");
-    assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(SAMPLE_PATCH_COUNT));
+    assert_eq!(
+        listed.get("data/x.ini").and_then(serde_json::Value::as_array).map(Vec::len),
+        Some(SAMPLE_PATCH_COUNT)
+    );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
