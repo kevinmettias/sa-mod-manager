@@ -155,8 +155,8 @@ pub(super) fn restore_tree(source: &Path, target: &Path) -> Result<(usize, u64),
             .with_context(|| format!("read metadata {}", file.display()))?
             .len();
         copy_file_atomic(&file, &destination)?;
-        count += 1;
-        bytes += length;
+        count = count.saturating_add(1);
+        bytes = bytes.saturating_add(length);
     }
     return Ok((count, bytes));
 }

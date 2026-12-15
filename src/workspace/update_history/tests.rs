@@ -62,19 +62,24 @@ fn restoring_a_version_keeps_the_users_later_decisions()
     let config_path = state_directory(&root).join("mods").join("m").join("mod.json");
     let mut current: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config_path).fixture("read")).fixture("parse");
-    current["review"] = serde_json::json!("approved");
-    current["update_source"] = serde_json::json!({"kind": "manual", "confirmed": true});
-    current["release_version"] = serde_json::json!("2.0");
+    let decisions = current.as_object_mut().fixture("mod.json is a JSON object");
+    decisions.insert("review".to_string(), serde_json::json!("approved"));
+    decisions.insert(
+        "update_source".to_string(),
+        serde_json::json!({"kind": "manual", "confirmed": true}),
+    );
+    decisions.insert("release_version".to_string(), serde_json::json!("2.0"));
     fs::write(&config_path, current.to_string()).fixture("write later decisions");
 
     restore_mod_version(&root, "m", &captured.key).fixture("restore");
 
     let restored: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config_path).fixture("read")).fixture("parse");
-    assert_eq!(restored["release_version"], "1.0", "the captured version comes back"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
-    assert_eq!(restored["review"], "approved", "the approval made since is kept");
+    let text_at = |pointer: &str| restored.pointer(pointer).and_then(serde_json::Value::as_str);
+    assert_eq!(text_at("/release_version"), Some("1.0"), "the captured version comes back"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+    assert_eq!(text_at("/review"), Some("approved"), "the approval made since is kept");
     assert_eq!(
-        restored["update_source"]["kind"], "manual",
+        text_at("/update_source/kind"), Some("manual"),
         "the update source confirmed since is kept"
     );
     fs::remove_dir_all(&root).fixture("remove fixture");

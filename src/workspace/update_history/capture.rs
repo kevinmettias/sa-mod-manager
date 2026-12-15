@@ -153,7 +153,7 @@ pub(super) fn snapshot_tree(
             size: length,
             sha256,
         });
-        bytes += length;
+        bytes = bytes.saturating_add(length);
     }
     let count = entries.len();
     let digest = tree_digest(&mut entries);

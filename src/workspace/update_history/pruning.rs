@@ -85,11 +85,11 @@ pub(crate) fn prune_versions(
         index
             .entries
             .retain(|entry| versions.join(&entry.key).is_dir());
-        if index.entries.len() != recorded
+        let dropped = recorded.saturating_sub(index.entries.len());
+        if dropped > 0
         {
             log_warn!(
-                "dropped {} version index entr(ies) whose directory is gone for {mod_id}",
-                recorded - index.entries.len()
+                "dropped {dropped} version index entr(ies) whose directory is gone for {mod_id}"
             );
             write_index(game_root, &index)?;
         }
@@ -103,11 +103,11 @@ pub(crate) fn prune_versions(
         let orphan_dirs = orphan_version_dirs(&versions, &indexed);
         for path in &orphan_dirs
         {
-            bytes += tree_bytes(path);
+            bytes = bytes.saturating_add(tree_bytes(path));
         }
         if dry_run
         {
-            removed += orphan_dirs.len();
+            removed = removed.saturating_add(orphan_dirs.len());
         }
         else
         {
@@ -118,12 +118,12 @@ pub(crate) fn prune_versions(
                     "update-version",
                     &[path],
                 )?;
-                removed += 1;
+                removed = removed.saturating_add(1);
             }
         }
         let protected = protected_captured_keys(game_root, &mod_id);
         index.entries.sort_by_key(|entry| entry.captured_unix);
-        let removable: Vec<&ModVersionEntry> = index
+        let mut removable: Vec<&ModVersionEntry> = index
             .entries
             .iter()
             .filter(|entry| !protected.contains(&entry.key))
@@ -133,15 +133,16 @@ pub(crate) fn prune_versions(
         {
             continue;
         }
+        // Sorted oldest first: everything but the newest `keep` goes.
+        removable.truncate(remove_count);
         if dry_run
         {
-            bytes += dry_run_removed_bytes(&versions, &removable[..remove_count]);
-            removed += remove_count;
+            bytes = bytes.saturating_add(dry_run_removed_bytes(&versions, &removable));
+            removed = removed.saturating_add(remove_count);
             continue;
         }
         let remove_keys: Vec<String> = removable
             .iter()
-            .take(remove_count)
             .map(|entry| entry.key.clone())
             .collect();
         for key in remove_keys
@@ -155,7 +156,7 @@ pub(crate) fn prune_versions(
                 &mut index,
                 &mut bytes,
             )?;
-            removed += 1;
+            removed = removed.saturating_add(1);
         }
     }
     return Ok((removed, bytes));
@@ -201,7 +202,7 @@ pub(super) fn dry_run_removed_bytes(versions: &Path, entries: &[&ModVersionEntry
         let directory = versions.join(&entry.key);
         if directory.exists()
         {
-            bytes += directory_bytes(&directory);
+            bytes = bytes.saturating_add(directory_bytes(&directory));
         }
     }
     return bytes;
@@ -219,7 +220,7 @@ pub(super) fn remove_version_entry(
     let directory = versions.join(key);
     if directory.exists()
     {
-        *bytes += directory_bytes(&directory);
+        *bytes = bytes.saturating_add(directory_bytes(&directory));
         super::super::trash::move_paths_to_trash(game_root, "update-version", &[directory])?;
     }
     // Persist each removal: an interruption then loses at most the one entry,
