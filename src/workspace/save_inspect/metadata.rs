@@ -1,6 +1,6 @@
 //! Read-only inspection of a save file into reported fields and the metadata a save revision carries.
 
-use super::{Serialize, Deserialize, Path, AppError, ErrorContext, fs, SA_SAVE_MAX_BYTES, SA_SAVE_BYTES, SA_CHECKSUM_OFFSET, u32_at, block_payload_offsets, U32_BYTES, SA_NAME_BYTES, MISSION_COUNT_OFFSET, ON_MISSION_ADDRESS_OFFSET, BLOCK_15_INDEX, BLOCK_15_SIZE};
+use super::{Serialize, Deserialize, Path, AppError, ErrorContext, fs, SA_SAVE_MAX_BYTES, SA_SAVE_BYTES, SA_CHECKSUM_OFFSET, u32_at, block_payload_offsets, U32_BYTES, SA_NAME_BYTES, MISSION_COUNT_OFFSET, ON_MISSION_ADDRESS_OFFSET, BLOCK_15_INDEX, BLOCK_15_SIZE, additive_checksum};
 
 /// The semantic fields worth carrying on a save revision.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -66,9 +66,7 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
     });
     let checksum_ok = if bytes.len() == SA_SAVE_BYTES
     {
-        let sum = bytes[..SA_CHECKSUM_OFFSET]
-            .iter()
-            .fold(0u32, |sum, byte| sum.wrapping_add(u32::from(*byte)));
+        let sum = additive_checksum(&bytes);
         let stored = u32_at(&bytes, SA_CHECKSUM_OFFSET).unwrap_or(u32::MAX);
         sum == stored
     }
@@ -91,11 +89,16 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
         .first()
         .and_then(|start| u32_at(&bytes, *start))
         .unwrap_or_default();
+    // The name follows the version dword; a truncated field reads as far as
+    // the file goes.
     let save_name = payloads.first().map(|start| {
-        let end = (*start + U32_BYTES + SA_NAME_BYTES).min(bytes.len());
-        let raw = &bytes[(*start + U32_BYTES).min(end)..end];
-        let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
-        String::from_utf8_lossy(&raw[..end]).trim().to_string()
+        let after_version = start
+            .checked_add(U32_BYTES)
+            .and_then(|name_start| bytes.get(name_start..))
+            .unwrap_or_default();
+        let raw = after_version.get(..SA_NAME_BYTES).unwrap_or(after_version);
+        let name = raw.split(|byte| *byte == 0).next().unwrap_or(raw);
+        String::from_utf8_lossy(name).trim().to_string()
     });
 
     // Block 1: skip the variable global-variable area to reach the script
@@ -106,9 +109,13 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
     {
         if let Some(global_bytes) = u32_at(&bytes, *block_1)
         {
-            let section = *block_1 + U32_BYTES + global_bytes as usize;
-            mission_count = u32_at(&bytes, section + MISSION_COUNT_OFFSET);
-            on_mission_address = u32_at(&bytes, section + ON_MISSION_ADDRESS_OFFSET);
+            let section = bytes
+                .get(*block_1..)
+                .and_then(|payload| payload.get(U32_BYTES..))
+                .and_then(|globals| globals.get(global_bytes as usize..))
+                .unwrap_or_default();
+            mission_count = u32_at(section, MISSION_COUNT_OFFSET);
+            on_mission_address = u32_at(section, ON_MISSION_ADDRESS_OFFSET);
         }
     }
 
@@ -128,7 +135,7 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
             return None;
         }
         confidence.push("block 15 internal size dword is 0x28".to_string());
-        let value = u32_at(&bytes, start + U32_BYTES)? as i32;
+        let value = u32_at(&bytes, start.checked_add(U32_BYTES)?)? as i32;
         return Some(i64::from(value));
     });
 

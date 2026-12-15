@@ -27,17 +27,26 @@ pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError
     }
     let (name_offset, money_offset) = strict_edit_offsets(&bytes)
         .with_context(|| format!("inspect save framing {}", path.display()))?;
-    let raw_name = &bytes[name_offset..name_offset + SA_NAME_BYTES];
-    let name_end = raw_name
+    let raw_name = name_offset
+        .checked_add(SA_NAME_BYTES)
+        .and_then(|field_end| bytes.get(name_offset..field_end))
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "{} has a save name field outside the document",
+                path.display()
+            ))
+        })?;
+    let name_bytes = raw_name
         .iter()
         .position(|byte| *byte == 0)
+        .and_then(|name_end| raw_name.get(..name_end))
         .ok_or_else(|| {
             AppError::Usage(format!(
                 "{} has an unterminated save name; refusing an ambiguous field edit",
                 path.display()
             ))
         })?;
-    let name = std::str::from_utf8(&raw_name[..name_end])
+    let name = std::str::from_utf8(name_bytes)
         .map_err(|err| {
             AppError::Usage(format!(
                 "{} has a save name that is not UTF-8; refusing to rewrite it: {err}",
@@ -74,13 +83,13 @@ pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError
 /// whose payload starts with its size dword.
 pub(super) fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppError>
 {
-    if bytes.len() != SA_SAVE_BYTES || &bytes[..BLOCK_MARKER_BYTES] != BLOCK_MARKER
+    if bytes.len() != SA_SAVE_BYTES || !bytes.starts_with(BLOCK_MARKER)
     {
         return Err(AppError::Usage(
             "save does not begin with a BLOCK-framed header".to_string(),
         ));
     }
-    if &bytes[BLOCK_1_MARKER..BLOCK_1_MARKER + BLOCK_MARKER_BYTES] != BLOCK_MARKER
+    if bytes.get(BLOCK_1_MARKER..BLOCK_1_MARKER + BLOCK_MARKER_BYTES) != Some(BLOCK_MARKER.as_slice())
     {
         return Err(AppError::Usage(format!(
             "block 1 marker is not at its fixed position {BLOCK_1_MARKER:#x}; refusing to infer offsets from marker scans"
@@ -88,7 +97,9 @@ pub(super) fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppErr
     }
     let block_0_payload = BLOCK_MARKER_BYTES;
     let name_offset = block_0_payload + U32_BYTES;
-    if name_offset + SA_NAME_BYTES > BLOCK_1_MARKER
+    if name_offset
+        .checked_add(SA_NAME_BYTES)
+        .is_none_or(|name_end| name_end > BLOCK_1_MARKER)
     {
         return Err(AppError::Usage(
             "save name field crosses the fixed block-0 boundary".to_string(),
@@ -101,7 +112,9 @@ pub(super) fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppErr
         .filter(|start| {
             *start > BLOCK_1_MARKER
                 && u32_at(bytes, *start) == Some(BLOCK_15_SIZE)
-                && *start + BLOCK_15_HEADER_BYTES <= SA_CHECKSUM_OFFSET
+                && start
+                    .checked_add(BLOCK_15_HEADER_BYTES)
+                    .is_some_and(|header_end| header_end <= SA_CHECKSUM_OFFSET)
         })
         .collect::<Vec<_>>();
     candidates.sort_unstable();
@@ -110,27 +123,27 @@ pub(super) fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppErr
         .get(BLOCK_15_INDEX)
         .copied()
         .filter(|start| candidates.contains(start));
-    let money_block = match preferred
+    let money_block = match (preferred, candidates.as_slice())
     {
-        Some(start) => start,
-        None =>
+        (Some(start), _) | (None, &[start]) => start,
+        (None, []) =>
         {
-            return match candidates.len()
-            {
-                0 => Err(AppError::Usage(
-                    "save has no player-info block to edit".to_string(),
-                )),
-                1 => Ok((name_offset, candidates[0] + U32_BYTES)),
-                count =>
-                {
-                    Err(AppError::Usage(format!(
-                        "save has {count} possible player-info blocks; refusing an ambiguous edit"
-                    )))
-                }
-            };
+            return Err(AppError::Usage(
+                "save has no player-info block to edit".to_string(),
+            ));
+        }
+        (None, several) =>
+        {
+            return Err(AppError::Usage(format!(
+                "save has {} possible player-info blocks; refusing an ambiguous edit",
+                several.len()
+            )));
         }
     };
-    return Ok((name_offset, money_block + U32_BYTES));
+    let money_offset = money_block.checked_add(U32_BYTES).ok_or_else(|| {
+        AppError::Usage("save money field offset overflows the document".to_string())
+    })?;
+    return Ok((name_offset, money_offset));
 }
 
 /// A checksum-valid GTA SA save opened for bounded semantic edits. The bytes
