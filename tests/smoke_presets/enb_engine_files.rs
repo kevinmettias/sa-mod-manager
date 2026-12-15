@@ -1,6 +1,7 @@
 //! Routing ENB engine files and ENB variant folders to the game root.
 
 use std::fs;
+use serde_json::Value;
 use super::*;
 
 /// A readme that says to extract the files from an ENB variant folder places
@@ -44,15 +45,16 @@ fn enb_folder_install_does_not_duplicate_engine_file_roots()
         &["mod", "info", "wrapper", "--game", &game_text, "--json"],
     );
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let roots = info["roots"].as_array().expect("roots");
+    let roots = info.get("roots").and_then(Value::as_array).expect("roots");
     assert_eq!(
         roots.len(),
         1,
         "one folder root, not one per engine file: {info}"
     );
-    assert_eq!(roots[0]["source"], "WrapperVersion");
+    let folder = roots.first().expect("the folder root");
+    assert_eq!(folder.get("source").and_then(Value::as_str), Some("WrapperVersion"));
     assert_eq!(
-        roots[0]["target"], ".",
+        folder.get("target").and_then(Value::as_str), Some("."),
         "the folder's files land beside the executable, not in a WrapperVersion subfolder"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
@@ -87,20 +89,21 @@ fn unique_enb_engine_files_are_routed_to_the_game_root()
         &["mod", "info", "enb", "--game", &game_text, "--json"],
     );
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let roots = info["roots"].as_array().expect("roots");
+    let roots = info.get("roots").and_then(Value::as_array).expect("roots");
     let root_for = |source: &str| {
         roots
             .iter()
-            .find(|root| root["source"] == source)
+            .find(|root| root.get("source").and_then(Value::as_str) == Some(source))
             .unwrap_or_else(|| panic!("root {source} listed: {info}"))
     };
     for source in unique_enb_engine_files_are_routed_to_the_game_root_cases()
     {
-        assert_eq!(root_for(source)["target"], ".");
-        assert_eq!(root_for(source)["kind"], "direct-managed");
+        assert_eq!(root_for(source).get("target").and_then(Value::as_str), Some("."));
+        assert_eq!(root_for(source).get("kind").and_then(Value::as_str), Some("direct-managed"));
     }
-    assert!(info["manual_payloads"]
-        .as_array()
+    assert!(info
+        .get("manual_payloads")
+        .and_then(Value::as_array)
         .expect("steps")
         .is_empty());
     fs::remove_dir_all(&root).expect("remove fixture");

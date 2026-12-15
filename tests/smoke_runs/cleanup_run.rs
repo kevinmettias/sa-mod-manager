@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::PathBuf;
+use serde_json::Value;
 use super::*;
 
 #[test]
@@ -67,10 +68,13 @@ fn sa_activation_incremental_and_cleanup_are_reversible()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&report.stdout).expect("parse prepare-run report");
-    assert_eq!(report["profile"], "smoke");
-    assert_eq!(report["launched"], false);
-    assert_eq!(report["launch_args"].as_array().map(Vec::len), Some(0));
-    let journal = report["journal"].as_str().expect("report names a journal");
+    assert_eq!(report.get("profile").and_then(Value::as_str), Some("smoke"));
+    assert_eq!(report.get("launched").and_then(Value::as_bool), Some(false));
+    assert_eq!(report.get("launch_args").and_then(Value::as_array).map(Vec::len), Some(0));
+    let journal = report
+        .get("journal")
+        .and_then(Value::as_str)
+        .expect("report names a journal");
     assert!(PathBuf::from(journal).is_file(), "{journal}");
 
     // Clean newest first, then the activation run.

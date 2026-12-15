@@ -1,6 +1,7 @@
 //! Routing root `Shaders`/`Textures` folders and ready-made `reshade-shaders` trees under `reshade-shaders/`.
 
 use std::fs;
+use serde_json::Value;
 use super::*;
 
 /// A ReShade shader distribution's root `Shaders`/`Textures` folders belong
@@ -30,18 +31,20 @@ fn reshade_shader_folders_are_routed_under_reshade_shaders()
         &["mod", "info", "reshade", "--game", &game, "--json"],
     );
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let roots = info["roots"].as_array().expect("roots");
+    let roots = info.get("roots").and_then(Value::as_array).expect("roots");
     let root_for = |source: &str| {
         roots
             .iter()
-            .find(|root| root["source"] == source)
+            .find(|root| root.get("source").and_then(Value::as_str) == Some(source))
             .unwrap_or_else(|| panic!("root {source} listed: {info}"))
     };
-    assert_eq!(root_for("Shaders")["target"], "reshade-shaders/Shaders");
-    assert_eq!(root_for("Shaders")["kind"], "direct-managed");
-    assert_eq!(root_for("Textures")["target"], "reshade-shaders/Textures");
-    assert!(info["manual_payloads"]
-        .as_array()
+    let field = |source: &str, name: &str| root_for(source).get(name).and_then(Value::as_str);
+    assert_eq!(field("Shaders", "target"), Some("reshade-shaders/Shaders"));
+    assert_eq!(field("Shaders", "kind"), Some("direct-managed"));
+    assert_eq!(field("Textures", "target"), Some("reshade-shaders/Textures"));
+    assert!(info
+        .get("manual_payloads")
+        .and_then(Value::as_array)
         .expect("steps")
         .is_empty());
     fs::remove_dir_all(&root).expect("remove fixture");
@@ -71,12 +74,15 @@ fn a_ready_reshade_shaders_tree_installs_by_name()
     run(&root, &["import", package.to_str().expect("path"), "--game", &game]);
     let info = run(&root, &["mod", "info", "preset", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let roots = info["roots"].as_array().expect("roots");
+    let roots = info.get("roots").and_then(Value::as_array).expect("roots");
     let tree = roots
         .iter()
-        .find(|root| root["source"] == "Preset/reshade-shaders")
+        .find(|root| root.get("source").and_then(Value::as_str) == Some("Preset/reshade-shaders"))
         .unwrap_or_else(|| panic!("the tree is a root: {info}"));
-    assert_eq!(tree["target"], "reshade-shaders", "{info}");
-    assert!(info["manual_payloads"].as_array().expect("steps").is_empty(), "{info}");
+    assert_eq!(tree.get("target").and_then(Value::as_str), Some("reshade-shaders"), "{info}");
+    assert!(
+        info.get("manual_payloads").and_then(Value::as_array).expect("steps").is_empty(),
+        "{info}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }

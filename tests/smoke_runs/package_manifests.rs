@@ -1,6 +1,7 @@
 //! What a package declares: metadata recorded on import and the targets an `OpenIV` `assembly.xml` names.
 
 use std::fs;
+use serde_json::Value;
 use super::*;
 
 /// A package carrying `scripts/` content must land in `scripts/` on GTA IV
@@ -103,17 +104,18 @@ fn oiv_inspect_lists_a_packages_install_targets()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse oiv report");
-    assert_eq!(report["name"], "Probe Reactions");
-    assert_eq!(report["version"], "1.2"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
-    assert_eq!(report["author"], "Someone");
-    let targets = report["targets"].as_array().expect("targets");
+    let field = |pointer: &str| report.pointer(pointer).and_then(Value::as_str);
+    assert_eq!(field("/name"), Some("Probe Reactions"));
+    assert_eq!(field("/version"), Some("1.2")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+    assert_eq!(field("/author"), Some("Someone"));
+    let targets = report.get("targets").and_then(Value::as_array).expect("targets");
     assert_eq!(targets.len(), 3);
-    assert_eq!(targets[0]["archive"], "update/update.rpf");
-    assert_eq!(targets[0]["destination"], "x64/data/tune/physicstasks.ymt");
-    assert_eq!(targets[1]["archive"], "common.rpf");
-    assert_eq!(targets[1]["destination"], "data/pedhealth.meta");
-    assert_eq!(targets[2]["source"], "sounds/Drum & Bass/hit.wav");
-    assert_eq!(targets[2]["destination"], "data/Drum & Bass/hit.wav");
+    assert_eq!(field("/targets/0/archive"), Some("update/update.rpf"));
+    assert_eq!(field("/targets/0/destination"), Some("x64/data/tune/physicstasks.ymt"));
+    assert_eq!(field("/targets/1/archive"), Some("common.rpf"));
+    assert_eq!(field("/targets/1/destination"), Some("data/pedhealth.meta"));
+    assert_eq!(field("/targets/2/source"), Some("sounds/Drum & Bass/hit.wav"));
+    assert_eq!(field("/targets/2/destination"), Some("data/Drum & Bass/hit.wav"));
 
     let plain = run(
         &root,

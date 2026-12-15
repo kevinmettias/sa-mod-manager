@@ -1,6 +1,7 @@
 //! Profile-level preset mix recording the chosen overlay values as patches.
 
 use std::fs;
+use serde_json::Value;
 use super::*;
 
 /// The three preset mods: id, source folder and load order.
@@ -48,15 +49,19 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
         .expect("write fixture");
         config_paths.push((load_order, config_path));
     }
+    let [(_, alpha_config), (_, beta_config), (_, gamma_config)] = config_paths.as_slice() else
+    {
+        panic!("expected three preset mod configs, got {config_paths:?}");
+    };
     let profiles = state.join("profiles");
     fs::create_dir_all(&profiles).expect("create fixture");
     fs::write(
         profiles.join("p.json"),
         format!(
             r#"{{"version":1,"name":"p","mods":[{{"id":"alpha","enabled":true,"load_order":100,"config":"{}"}},{{"id":"beta","enabled":true,"load_order":200,"config":"{}"}},{{"id":"gamma","enabled":true,"load_order":50,"config":"{}"}}]}}"#,
-            config_paths[0].1.display().to_string().replace('\\', "\\\\"),
-            config_paths[1].1.display().to_string().replace('\\', "\\\\"),
-            config_paths[2].1.display().to_string().replace('\\', "\\\\")
+            alpha_config.display().to_string().replace('\\', "\\\\"),
+            beta_config.display().to_string().replace('\\', "\\\\"),
+            gamma_config.display().to_string().replace('\\', "\\\\")
         ),
     )
     .expect("write fixture");
@@ -101,9 +106,9 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
     );
     let default_loser: serde_json::Value =
         serde_json::from_slice(&default_loser.stdout).expect("parse default-loser mix");
-    assert_eq!(default_loser["overlay_mod"], "alpha");
-    assert_eq!(default_loser["operations"], 1);
-    assert_eq!(default_loser["applied"], false);
+    assert_eq!(default_loser.get("overlay_mod").and_then(Value::as_str), Some("alpha"));
+    assert_eq!(default_loser.get("operations").and_then(Value::as_u64), Some(1));
+    assert_eq!(default_loser.get("applied").and_then(Value::as_bool), Some(false));
 
     let output = run(
         &root,
@@ -184,15 +189,15 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
     );
     let planned: serde_json::Value =
         serde_json::from_slice(&planned.stdout).expect("parse preset mix plan");
-    assert_eq!(planned["picks"].as_array().map(Vec::len), Some(2));
-    assert_eq!(planned["picks"][0]["overlay_mod"], "alpha");
-    assert_eq!(planned["picks"][1]["overlay_mod"], "gamma");
+    assert_eq!(planned.get("picks").and_then(Value::as_array).map(Vec::len), Some(2));
+    assert_eq!(planned.pointer("/picks/0/overlay_mod").and_then(Value::as_str), Some("alpha"));
+    assert_eq!(planned.pointer("/picks/1/overlay_mod").and_then(Value::as_str), Some("gamma"));
     // The mix above already patched alpha's Key into the deployed file, so
     // the first pick changes nothing a run writes; only gamma's Key does.
-    assert_eq!(planned["picks"][0]["operations"], 0);
-    assert_eq!(planned["picks"][1]["operations"], 1);
-    assert_eq!(planned["operations"], 1);
-    assert_eq!(planned["applied"], false);
+    assert_eq!(planned.pointer("/picks/0/operations").and_then(Value::as_u64), Some(0));
+    assert_eq!(planned.pointer("/picks/1/operations").and_then(Value::as_u64), Some(1));
+    assert_eq!(planned.get("operations").and_then(Value::as_u64), Some(1));
+    assert_eq!(planned.get("applied").and_then(Value::as_bool), Some(false));
     run(
         &root,
         &[

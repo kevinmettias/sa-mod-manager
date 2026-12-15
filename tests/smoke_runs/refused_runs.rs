@@ -85,7 +85,10 @@ fn a_run_preview_says_a_package_awaiting_review_stops_the_run()
     let config = root.join(".sa-mod-manager").join("mods").join("held").join("mod.json");
     let mut document: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config).expect("read mod.json")).expect("parse mod.json");
-    document["review"] = serde_json::Value::String("needs-review".to_string());
+    document
+        .as_object_mut()
+        .expect("mod.json holds an object")
+        .insert("review".to_string(), serde_json::Value::String("needs-review".to_string()));
     fs::write(&config, document.to_string()).expect("mark the package for review");
     write_profile(&root, "held", "held", &config);
 

@@ -1,6 +1,7 @@
 //! Conflicts between mods that apply the same external-tool step or write the same in-archive target.
 
 use std::fs;
+use serde_json::Value;
 use super::*;
 
 /// Two mods that would both apply the same external-tool step are reported by
@@ -38,13 +39,17 @@ fn conflicts_json_reports_shared_external_tool_steps()
         .expect("write config");
         configs.push(config_path);
     }
+    let [first, second] = configs.as_slice() else
+    {
+        panic!("expected two mod configs, got {configs:?}");
+    };
     let profile = serde_json::json!({
         "version": 1,
         "name": "steps",
         "game_root": root.display().to_string(),
         "mods": [
-            {"id": "first", "enabled": true, "load_order": 100, "config": configs[0].display().to_string()},
-            {"id": "second", "enabled": true, "load_order": 200, "config": configs[1].display().to_string()},
+            {"id": "first", "enabled": true, "load_order": 100, "config": first.display().to_string()},
+            {"id": "second", "enabled": true, "load_order": 200, "config": second.display().to_string()},
         ]
     });
     fs::write(
@@ -56,17 +61,23 @@ fn conflicts_json_reports_shared_external_tool_steps()
     let output = run(&root, &["conflicts", "steps", "--game", &game, "--json"]);
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflicts report");
-    assert_eq!(report["conflicts"].as_array().expect("conflicts").len(), 0);
-    let collisions = report["manual_step_collisions"]
-        .as_array()
+    assert_eq!(
+        report.get("conflicts").and_then(Value::as_array).expect("conflicts").len(),
+        0
+    );
+    let collisions = report
+        .get("manual_step_collisions")
+        .and_then(Value::as_array)
         .expect("manual step collisions");
     assert_eq!(collisions.len(), 1);
+    let collision = collisions.first().expect("one step collision");
     assert_eq!(
-        collisions[0]["path"],
-        "update/update.rpf/common/data/vehicles.meta"
+        collision.get("path").and_then(Value::as_str),
+        Some("update/update.rpf/common/data/vehicles.meta")
     );
-    let providers: Vec<&str> = collisions[0]["providers"]
-        .as_array()
+    let providers: Vec<&str> = collision
+        .get("providers")
+        .and_then(Value::as_array)
         .expect("providers")
         .iter()
         .filter_map(|provider| provider.as_str())
@@ -126,15 +137,19 @@ fn conflicts_json_reports_shared_external_tool_targets()
         .expect("write config");
         configs.push(config_path);
     }
+    let [alpha, beta, gamma, delta] = configs.as_slice() else
+    {
+        panic!("expected four mod configs, got {configs:?}");
+    };
     let profile = serde_json::json!({
         "version": 1,
         "name": "targets",
         "game_root": root.display().to_string(),
         "mods": [
-            {"id": "alpha", "enabled": true, "load_order": 100, "config": configs[0].display().to_string()},
-            {"id": "beta", "enabled": true, "load_order": 200, "config": configs[1].display().to_string()},
-            {"id": "gamma", "enabled": true, "load_order": 300, "config": configs[2].display().to_string()},
-            {"id": "delta", "enabled": true, "load_order": 400, "config": configs[3].display().to_string()},
+            {"id": "alpha", "enabled": true, "load_order": 100, "config": alpha.display().to_string()},
+            {"id": "beta", "enabled": true, "load_order": 200, "config": beta.display().to_string()},
+            {"id": "gamma", "enabled": true, "load_order": 300, "config": gamma.display().to_string()},
+            {"id": "delta", "enabled": true, "load_order": 400, "config": delta.display().to_string()},
         ]
     });
     fs::write(
@@ -147,23 +162,27 @@ fn conflicts_json_reports_shared_external_tool_targets()
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflicts report");
     assert_eq!(
-        report["manual_step_collisions"]
-            .as_array()
+        report
+            .get("manual_step_collisions")
+            .and_then(Value::as_array)
             .expect("step collisions")
             .len(),
         0,
         "the package paths differ, so only the target collides"
     );
-    let targets = report["manual_step_targets"]
-        .as_array()
+    let targets = report
+        .get("manual_step_targets")
+        .and_then(Value::as_array)
         .expect("manual step targets");
     assert_eq!(targets.len(), 1);
+    let shared = targets.first().expect("one shared target");
     assert_eq!(
-        targets[0]["target"],
-        "update/update.rpf::common/data/ai/weapons.meta"
+        shared.get("target").and_then(Value::as_str),
+        Some("update/update.rpf::common/data/ai/weapons.meta")
     );
-    let providers: Vec<&str> = targets[0]["providers"]
-        .as_array()
+    let providers: Vec<&str> = shared
+        .get("providers")
+        .and_then(Value::as_array)
         .expect("providers")
         .iter()
         .filter_map(|provider| provider.as_str())
@@ -178,11 +197,17 @@ fn conflicts_json_reports_shared_external_tool_targets()
     );
     let summary: serde_json::Value =
         serde_json::from_slice(&summary.stdout).expect("parse per-mod summary");
-    assert_eq!(summary["steps"]["shared"], 1);
-    assert_eq!(summary["steps"]["decided"], 0);
-    assert_eq!(summary["steps"]["undecided"], 1);
-    assert_eq!(summary["steps"]["suggested_providers"][0]["mod_id"], "beta");
-    assert_eq!(summary["steps"]["suggested_providers"][0]["targets"], 1);
+    assert_eq!(summary.pointer("/steps/shared").and_then(Value::as_u64), Some(1));
+    assert_eq!(summary.pointer("/steps/decided").and_then(Value::as_u64), Some(0));
+    assert_eq!(summary.pointer("/steps/undecided").and_then(Value::as_u64), Some(1));
+    assert_eq!(
+        summary.pointer("/steps/suggested_providers/0/mod_id").and_then(Value::as_str),
+        Some("beta")
+    );
+    assert_eq!(
+        summary.pointer("/steps/suggested_providers/0/targets").and_then(Value::as_u64),
+        Some(1)
+    );
 
     let text = run(&root, &["conflicts", "targets", "--game", &game]);
     let printed = String::from_utf8_lossy(&text.stdout);
@@ -193,14 +218,16 @@ fn conflicts_json_reports_shared_external_tool_targets()
 
     let info = run(&root, &["mod", "info", "alpha", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    let step_targets = info["step_targets"]
-        .as_array()
+    let step_targets = info
+        .get("step_targets")
+        .and_then(Value::as_array)
         .expect("step targets in mod info");
     assert_eq!(step_targets.len(), 1);
-    assert_eq!(step_targets[0]["file"], "alpha.oiv");
+    let step_target = step_targets.first().expect("one step target");
+    assert_eq!(step_target.get("file").and_then(Value::as_str), Some("alpha.oiv"));
     assert_eq!(
-        step_targets[0]["destination"],
-        "common/data/ai/weapons.meta"
+        step_target.get("destination").and_then(Value::as_str),
+        Some("common/data/ai/weapons.meta")
     );
 
     // explain resolves an external-tool target instead of saying nothing
@@ -219,12 +246,15 @@ fn conflicts_json_reports_shared_external_tool_targets()
     );
     let explained: serde_json::Value =
         serde_json::from_slice(&explained.stdout).expect("parse explanation");
-    let external = explained["external_matches"]
-        .as_array()
+    let external = explained
+        .get("external_matches")
+        .and_then(Value::as_array)
         .expect("external matches");
     assert_eq!(external.len(), 1);
-    let providers: Vec<&str> = external[0]["providers"]
-        .as_array()
+    let providers: Vec<&str> = external
+        .first()
+        .and_then(|matched| matched.get("providers"))
+        .and_then(Value::as_array)
         .expect("providers")
         .iter()
         .filter_map(|provider| provider.as_str())
@@ -244,7 +274,10 @@ fn conflicts_json_reports_shared_external_tool_targets()
     );
     let explained: serde_json::Value =
         serde_json::from_slice(&explained.stdout).expect("parse explanation");
-    assert_eq!(explained["external_matches"][0]["providers"][0], "delta");
+    assert_eq!(
+        explained.pointer("/external_matches/0/providers/0").and_then(Value::as_str),
+        Some("delta")
+    );
 
     // The complete inventory also lists targets only one mod writes.
     let external = run(
@@ -253,15 +286,16 @@ fn conflicts_json_reports_shared_external_tool_targets()
     );
     let external: serde_json::Value =
         serde_json::from_slice(&external.stdout).expect("parse external assets");
-    let inventory = external["targets"].as_array().expect("inventory");
+    let inventory = external.get("targets").and_then(Value::as_array).expect("inventory");
     assert_eq!(inventory.len(), 2);
     let delta_only = inventory
         .iter()
-        .find(|entry| entry["providers"][0] == "delta")
+        .find(|entry| entry.pointer("/providers/0").and_then(Value::as_str) == Some("delta"))
         .expect("delta-only target is listed");
     assert!(
-        delta_only["target"]
-            .as_str()
+        delta_only
+            .get("target")
+            .and_then(Value::as_str)
             .expect("target text")
             .ends_with("pedmaterials.meta")
     );
@@ -274,7 +308,7 @@ fn conflicts_json_reports_shared_external_tool_targets()
     let from_alpha: serde_json::Value =
         serde_json::from_slice(&from_alpha.stdout).expect("parse filtered assets");
     assert_eq!(
-        from_alpha["targets"].as_array().expect("targets").len(),
+        from_alpha.get("targets").and_then(Value::as_array).expect("targets").len(),
         1,
         "the mod filter keeps only targets that mod writes"
     );
@@ -287,7 +321,10 @@ fn conflicts_json_reports_shared_external_tool_targets()
     );
     let by_name: serde_json::Value =
         serde_json::from_slice(&by_name.stdout).expect("parse matched assets");
-    assert_eq!(by_name["targets"].as_array().expect("targets").len(), 1);
+    assert_eq!(
+        by_name.get("targets").and_then(Value::as_array).expect("targets").len(),
+        1
+    );
 
     let preflight = run(
         &root,
@@ -295,8 +332,9 @@ fn conflicts_json_reports_shared_external_tool_targets()
     );
     let preflight: serde_json::Value =
         serde_json::from_slice(&preflight.stdout).expect("parse preflight report");
-    let warnings: Vec<&str> = preflight["warnings"]
-        .as_array()
+    let warnings: Vec<&str> = preflight
+        .get("warnings")
+        .and_then(Value::as_array)
         .expect("warnings")
         .iter()
         .filter_map(|warning| warning.as_str())
@@ -313,19 +351,24 @@ fn conflicts_json_reports_shared_external_tool_targets()
     let gate = run(&root, &["report", "gate", "targets", "--game", &game, "--json"]);
     let gate: serde_json::Value =
         serde_json::from_slice(&gate.stdout).expect("parse gate report");
-    let conflicts_item = gate["items"]
-        .as_array()
+    let conflicts_item = gate
+        .get("items")
+        .and_then(Value::as_array)
         .expect("gate items")
         .iter()
-        .find(|item| item["id"] == "conflicts")
+        .find(|item| item.get("id").and_then(Value::as_str) == Some("conflicts"))
         .expect("conflicts gate item");
-    let detail = conflicts_item["detail"].as_str().expect("detail");
+    let detail = conflicts_item.get("detail").and_then(Value::as_str).expect("detail");
     assert!(
         detail.contains("shared external-tool target(s)"),
         "{detail}"
     );
     assert!(detail.contains("undecided"), "{detail}");
-    assert_eq!(conflicts_item["status"], "attention", "{detail}");
+    assert_eq!(
+        conflicts_item.get("status").and_then(Value::as_str),
+        Some("attention"),
+        "{detail}"
+    );
 
     // Recording a choice silences the undecided warning and appears in reports.
     let target = "update/update.rpf::common/data/ai/weapons.meta";
@@ -336,7 +379,10 @@ fn conflicts_json_reports_shared_external_tool_targets()
     let decided = run(&root, &["conflicts", "targets", "--game", &game, "--json"]);
     let decided: serde_json::Value =
         serde_json::from_slice(&decided.stdout).expect("parse decided conflicts");
-    assert_eq!(decided["manual_step_targets"][0]["chosen"], "alpha");
+    assert_eq!(
+        decided.pointer("/manual_step_targets/0/chosen").and_then(Value::as_str),
+        Some("alpha")
+    );
     let decided_text = run(&root, &["conflicts", "targets", "--game", &game]);
     assert!(
         String::from_utf8_lossy(&decided_text.stdout).contains("(apply: alpha)"),
@@ -348,8 +394,9 @@ fn conflicts_json_reports_shared_external_tool_targets()
     );
     let resolved: serde_json::Value =
         serde_json::from_slice(&resolved.stdout).expect("parse resolved preflight");
-    let resolved_warnings: Vec<&str> = resolved["warnings"]
-        .as_array()
+    let resolved_warnings: Vec<&str> = resolved
+        .get("warnings")
+        .and_then(Value::as_array)
         .expect("warnings")
         .iter()
         .filter_map(|warning| warning.as_str())
@@ -373,7 +420,7 @@ fn conflicts_json_reports_shared_external_tool_targets()
     let undecided = run(&root, &["conflicts", "targets", "--game", &game, "--json"]);
     let undecided: serde_json::Value =
         serde_json::from_slice(&undecided.stdout).expect("parse undecided conflicts");
-    assert!(undecided["manual_step_targets"][0].get("chosen").is_none());
+    assert!(undecided.pointer("/manual_step_targets/0/chosen").is_none());
 
     // The provider a file copy would keep (latest load order) can be recorded
     // in bulk; the preview changes nothing until --apply.
@@ -383,10 +430,13 @@ fn conflicts_json_reports_shared_external_tool_targets()
     );
     let suggested: serde_json::Value =
         serde_json::from_slice(&suggested.stdout).expect("parse step suggestions");
-    assert_eq!(suggested["shared"], 1);
-    assert_eq!(suggested["undecided"], 1);
-    assert_eq!(suggested["applied"], 0);
-    assert_eq!(suggested["suggestions"][0]["suggested"], "beta");
+    assert_eq!(suggested.get("shared").and_then(Value::as_u64), Some(1));
+    assert_eq!(suggested.get("undecided").and_then(Value::as_u64), Some(1));
+    assert_eq!(suggested.get("applied").and_then(Value::as_u64), Some(0));
+    assert_eq!(
+        suggested.pointer("/suggestions/0/suggested").and_then(Value::as_str),
+        Some("beta")
+    );
     let applied = run(
         &root,
         &["step-suggest", "targets", "--game", &game, "--apply"],
@@ -399,7 +449,10 @@ fn conflicts_json_reports_shared_external_tool_targets()
     let decided = run(&root, &["conflicts", "targets", "--game", &game, "--json"]);
     let decided: serde_json::Value =
         serde_json::from_slice(&decided.stdout).expect("parse decided conflicts");
-    assert_eq!(decided["manual_step_targets"][0]["chosen"], "beta");
+    assert_eq!(
+        decided.pointer("/manual_step_targets/0/chosen").and_then(Value::as_str),
+        Some("beta")
+    );
     run(
         &root,
         &["step-unchoice", "targets", target, "--game", &game],
@@ -421,9 +474,12 @@ fn conflicts_json_reports_shared_external_tool_targets()
         .join("targets.json");
     let mut stale_profile: serde_json::Value =
         serde_json::from_str(&profile_text).expect("parse profile");
-    stale_profile["step_choices"] = serde_json::json!({
-        "update/update.rpf::gone.meta": "alpha",
-    });
+    stale_profile.as_object_mut().expect("a profile object").insert(
+        "step_choices".to_string(),
+        serde_json::json!({
+            "update/update.rpf::gone.meta": "alpha",
+        }),
+    );
     fs::write(
         &profile_path,
         serde_json::to_string_pretty(&stale_profile).expect("serialize profile"),
@@ -435,11 +491,12 @@ fn conflicts_json_reports_shared_external_tool_targets()
     let doctor = run_expect_failure(&root, &["doctor", "--game", &game, "--json"]);
     let doctor: serde_json::Value =
         serde_json::from_slice(&doctor.stdout).expect("parse doctor report");
-    let findings: Vec<&str> = doctor["findings"]
-        .as_array()
+    let findings: Vec<&str> = doctor
+        .get("findings")
+        .and_then(Value::as_array)
         .expect("findings")
         .iter()
-        .filter_map(|finding| finding["title"].as_str())
+        .filter_map(|finding| finding.get("title").and_then(Value::as_str))
         .collect();
     assert!(
         findings
@@ -453,8 +510,9 @@ fn conflicts_json_reports_shared_external_tool_targets()
     );
     let preflight: serde_json::Value =
         serde_json::from_slice(&preflight.stdout).expect("parse preflight");
-    let warnings: Vec<&str> = preflight["warnings"]
-        .as_array()
+    let warnings: Vec<&str> = preflight
+        .get("warnings")
+        .and_then(Value::as_array)
         .expect("warnings")
         .iter()
         .filter_map(|warning| warning.as_str())

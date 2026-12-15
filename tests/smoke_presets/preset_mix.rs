@@ -1,6 +1,7 @@
 //! Preset mix and mix-plan on single config files, including legacy code-page bases.
 
 use std::fs;
+use serde_json::Value;
 use super::*;
 
 #[test]
@@ -43,8 +44,11 @@ fn preset_inspect_and_mix_work_on_reshade_style_configs()
     // The saved recipe replays the same mix through mix-plan.
     let saved = fs::read_to_string(root.join("saved-plan.json")).expect("read saved plan");
     let plan: serde_json::Value = serde_json::from_str(&saved).expect("parse saved plan");
-    assert_eq!(plan["version"], 1);
-    assert_eq!(plan["picks"][0]["only"][0], "GENERAL/PreprocessorDefinitions");
+    assert_eq!(plan.get("version").and_then(Value::as_u64), Some(1));
+    assert_eq!(
+        plan.pointer("/picks/0/only/0").and_then(Value::as_str),
+        Some("GENERAL/PreprocessorDefinitions")
+    );
     run(
         &root,
         &[
@@ -160,9 +164,9 @@ fn preset_mix_plan_takes_settings_from_several_presets()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse mix plan report");
-    assert_eq!(report["applied"], 2);
-    assert_eq!(report["picks"][0]["applied"], 1);
-    assert_eq!(report["picks"][1]["applied"], 1);
+    assert_eq!(report.get("applied").and_then(Value::as_u64), Some(2));
+    assert_eq!(report.pointer("/picks/0/applied").and_then(Value::as_u64), Some(1));
+    assert_eq!(report.pointer("/picks/1/applied").and_then(Value::as_u64), Some(1));
     let mixed = fs::read_to_string(root.join("mixed.ini")).expect("read mixed preset");
     assert!(mixed.contains("Sharp=5"), "{mixed}");
     assert!(mixed.contains("Sky=9"), "{mixed}");

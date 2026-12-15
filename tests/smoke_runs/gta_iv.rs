@@ -1,6 +1,7 @@
 //! GTA IV deploys: plugins, `ScriptHookDotNet` scripts, update overlays and adopting a live install.
 
 use std::fs;
+use serde_json::Value;
 use super::*;
 
 #[test]
@@ -124,7 +125,7 @@ fn gta_iv_update_overlay_keeps_its_subtree()
     let document: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
             .expect("parse config");
-    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    let mod_id = document.get("id").and_then(Value::as_str).expect("mod id").to_string();
     // Overlay packages can classify as a reviewed shape; approve for the run.
     run(&root, &["review", &mod_id, "approved", "--game", &game]);
     run(
@@ -194,16 +195,16 @@ fn gta_iv_adopt_cli_creates_identity_roots()
         serde_json::from_str(&fs::read_to_string(&profile_path).expect("read profile"))
             .expect("parse profile");
     let mut targets: Vec<String> = Vec::new();
-    for entry in profile["mods"].as_array().expect("profile mods")
+    for entry in profile.get("mods").and_then(Value::as_array).expect("profile mods")
     {
-        let config_path = entry["config"].as_str().expect("config path");
+        let config_path = entry.get("config").and_then(Value::as_str).expect("config path");
         let config: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(config_path).expect("read mod config"))
                 .expect("parse mod config");
-        for root in config["install_roots"].as_array().expect("install roots")
+        for root in config.get("install_roots").and_then(Value::as_array).expect("install roots")
         {
-            assert_ne!(root["kind"].as_str(), Some("modloader"));
-            targets.push(root["target"].as_str().unwrap_or_default().to_string());
+            assert_ne!(root.get("kind").and_then(Value::as_str), Some("modloader"));
+            targets.push(root.get("target").and_then(Value::as_str).unwrap_or_default().to_string());
         }
     }
     assert!(targets.iter().any(|target| target == "plugins"));

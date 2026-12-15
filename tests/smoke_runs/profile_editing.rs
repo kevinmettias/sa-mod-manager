@@ -179,7 +179,7 @@ fn launch_arguments_end_where_the_game_option_follows_them()
         let path = root.join(".sa-mod-manager").join("profiles").join("racing.json");
         let profile: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(path).expect("read profile")).expect("parse profile");
-        return profile["launch_args"].clone();
+        return profile.get("launch_args").cloned().unwrap_or_default();
     };
 
     run(&root, &["profile-args", "racing", "-windowed", "-fps", "60", "--game", &game]);

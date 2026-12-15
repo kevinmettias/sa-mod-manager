@@ -49,7 +49,7 @@ fn a_launched_run_that_was_cleaned_up_is_not_recorded_as_still_deployed()
     let kinds: Vec<String> = history
         .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-        .filter_map(|event| event["kind"].as_str().map(str::to_string))
+        .filter_map(|event| event.get("kind").and_then(serde_json::Value::as_str).map(str::to_string))
         .collect();
     assert_eq!(
         kinds,
