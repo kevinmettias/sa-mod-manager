@@ -2,9 +2,6 @@
 
 use super::{ModGameCompatibility, GameVersionRange, Path, AppError, state_directory, safe_name, read_mod_config_json, set_mod_game_compatibility};
 
-/// A `x.y` version fragment is two characters.
-pub(super) const VERSION_FRAGMENT_CHARS: usize = 2;
-
 pub(super) const MAX_STATEMENT_CHARS: usize = 140;
 
 pub(super) const MIN_SUPPORT_STATEMENTS: usize = 4;
@@ -110,8 +107,8 @@ pub(crate) fn compat_from_readme_text(
             {
                 supported.push(range);
             }
-            evidence.push(format!("{name} line {}: {statement}", index + 1));
-            if supported.len() + unsupported.len() >= MIN_SUPPORT_STATEMENTS
+            evidence.push(format!("{name} line {}: {statement}", index.saturating_add(1)));
+            if supported.len().saturating_add(unsupported.len()) >= MIN_SUPPORT_STATEMENTS
             {
                 break 'lines;
             }
@@ -154,7 +151,7 @@ pub(super) fn clause_list(line: &str) -> Vec<&str>
         if boundary
         {
             clauses.push(&line[start..index]);
-            start = index + character.len_utf8();
+            start = iter.peek().map_or(line.len(), |(next, _)| *next);
         }
     }
     if start < line.len()
@@ -206,17 +203,15 @@ pub(super) fn variants_in_line(line: &str) -> Vec<&'static str>
 /// `1.01` when asking for `1.0`).
 pub(super) fn has_version_token(text: &str, token: &str) -> bool
 {
-    let bytes = text.as_bytes();
     return text.match_indices(token).any(|(index, _)| {
-        let after = index + token.len();
-        let before_digit = index > 0 && bytes[index - 1].is_ascii_digit();
-        let before_dot_digit =
-            index > 1
-            && bytes[index - 1] == b'.'
-            && bytes[index - VERSION_FRAGMENT_CHARS].is_ascii_digit();
-        let after_digit = bytes.get(after).map(u8::is_ascii_digit).unwrap_or(false);
-        let after_dot_digit = bytes.get(after) == Some(&b'.')
-            && bytes.get(after + 1).map(u8::is_ascii_digit).unwrap_or(false);
+        let Some((before, rest)) = text.as_bytes().split_at_checked(index) else {
+            return false;
+        };
+        let after = rest.strip_prefix(token.as_bytes()).unwrap_or_default();
+        let before_digit = before.last().is_some_and(u8::is_ascii_digit);
+        let before_dot_digit = matches!(before, [.., digit, b'.'] if digit.is_ascii_digit());
+        let after_digit = after.first().is_some_and(u8::is_ascii_digit);
+        let after_dot_digit = matches!(after, [b'.', digit, ..] if digit.is_ascii_digit());
         !(before_digit || before_dot_digit || after_digit || after_dot_digit)
     });
 }

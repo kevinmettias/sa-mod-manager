@@ -11,7 +11,6 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-const MZ_SIGNATURE_LEN: usize = 2;
 const PE_SIGNATURE_LEN: usize = 4;
 const PE_MIN_DOS_HEADER_LEN: usize = 0x40;
 const PE_OFFSET_POINTER_OFFSET: usize = 0x3C;
@@ -127,36 +126,38 @@ impl<'a> PeImage<'a>
 {
     fn parse(bytes: &'a [u8]) -> Option<Self>
     {
-        if bytes.len() < PE_MIN_DOS_HEADER_LEN || &bytes[0..MZ_SIGNATURE_LEN] != b"MZ"
+        if bytes.len() < PE_MIN_DOS_HEADER_LEN || !bytes.starts_with(b"MZ")
         {
             return None;
         }
         let pe_offset = read_u32(bytes, PE_OFFSET_POINTER_OFFSET)? as usize;
-        if &bytes.get(pe_offset..pe_offset + PE_SIGNATURE_LEN)? != b"PE\0\0"
+        let coff = pe_offset.checked_add(PE_SIGNATURE_LEN)?;
+        if bytes.get(pe_offset..coff)? != b"PE\0\0"
         {
             return None;
         }
-        let coff = pe_offset + PE_SIGNATURE_LEN;
-        let section_count = read_u16(bytes, coff + COFF_SECTION_COUNT_OFFSET)? as usize;
-        let optional_size = read_u16(bytes, coff + COFF_OPTIONAL_HEADER_SIZE_OFFSET)? as usize;
-        let optional = coff + COFF_HEADER_LEN;
+        let section_count = read_u16(bytes, coff.checked_add(COFF_SECTION_COUNT_OFFSET)?)? as usize;
+        let optional_size = read_u16(bytes, coff.checked_add(COFF_OPTIONAL_HEADER_SIZE_OFFSET)?)? as usize;
+        let optional = coff.checked_add(COFF_HEADER_LEN)?;
         // PE32 image base sits at optional-header offset 28.
-        let image_base = read_u32(bytes, optional + PE32_IMAGE_BASE_OFFSET)?;
-        let table = optional + optional_size;
-        let mut sections = Vec::new();
-        for index in 0..section_count
-        {
-            let entry = table + index * SECTION_HEADER_LEN;
-            if bytes.len() < entry + SECTION_HEADER_LEN
-            {
-                break;
-            }
-            sections.push(Section {
-                virtual_size: read_u32(bytes, entry + SECTION_VIRTUAL_SIZE_OFFSET)?,
-                virtual_address: read_u32(bytes, entry + SECTION_VIRTUAL_ADDRESS_OFFSET)?,
-                raw_pointer: read_u32(bytes, entry + SECTION_RAW_POINTER_OFFSET)?,
-            });
-        }
+        let image_base = read_u32(bytes, optional.checked_add(PE32_IMAGE_BASE_OFFSET)?)?;
+        let table = optional.checked_add(optional_size)?;
+        // A table cut short by the end of the file keeps its complete entries.
+        let sections = bytes
+            .get(table..)
+            .unwrap_or_default()
+            .as_chunks::<SECTION_HEADER_LEN>()
+            .0
+            .iter()
+            .take(section_count)
+            .map(|entry| {
+                return Some(Section {
+                    virtual_size: read_u32(entry, SECTION_VIRTUAL_SIZE_OFFSET)?,
+                    virtual_address: read_u32(entry, SECTION_VIRTUAL_ADDRESS_OFFSET)?,
+                    raw_pointer: read_u32(entry, SECTION_RAW_POINTER_OFFSET)?,
+                });
+            })
+            .collect::<Option<Vec<Section>>>()?;
         return Some(PeImage {
             bytes,
             image_base,
@@ -178,11 +179,16 @@ impl<'a> PeImage<'a>
                 section.virtual_size
             };
             let end = section.virtual_address.checked_add(span)?;
-            if rva >= section.virtual_address && rva < end
+            if rva >= end
             {
-                let offset = (rva - section.virtual_address).checked_add(section.raw_pointer)?;
-                return read_u32(self.bytes, offset as usize);
+                continue;
             }
+            let Some(into_section) = rva.checked_sub(section.virtual_address) else
+            {
+                continue;
+            };
+            let offset = into_section.checked_add(section.raw_pointer)?;
+            return read_u32(self.bytes, offset as usize);
         }
         return None;
     }
@@ -190,14 +196,14 @@ impl<'a> PeImage<'a>
 
 fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
 {
-    let slice = bytes.get(offset..offset + U32_BYTE_WIDTH)?;
+    let slice = bytes.get(offset..offset.checked_add(U32_BYTE_WIDTH)?)?;
     let array = slice.try_into().ok()?;
     return Some(u32::from_le_bytes(array));
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
 {
-    let slice = bytes.get(offset..offset + U16_BYTE_WIDTH)?;
+    let slice = bytes.get(offset..offset.checked_add(U16_BYTE_WIDTH)?)?;
     let array = slice.try_into().ok()?;
     return Some(u16::from_le_bytes(array));
 }
@@ -254,35 +260,65 @@ mod tests
     {
         let pe_offset = TEST_PE_OFFSET;
         let optional_size = TEST_PE32_OPTIONAL_HEADER_SIZE;
-        let table = pe_offset + PE_SIGNATURE_LEN + COFF_HEADER_LEN + optional_size;
+        let coff = offset_after(pe_offset, PE_SIGNATURE_LEN);
+        let optional = offset_after(coff, COFF_HEADER_LEN);
+        let table = offset_after(optional, optional_size);
         let raw_pointer = TEST_SECTION_RAW_POINTER;
-        let mut bytes = vec![0u8; raw_pointer + TEST_SECTION_VIRTUAL_SIZE];
-        bytes[0..MZ_SIGNATURE_LEN].copy_from_slice(b"MZ");
-        bytes[PE_OFFSET_POINTER_OFFSET..PE_MIN_DOS_HEADER_LEN]
-            .copy_from_slice(&(pe_offset as u32).to_le_bytes());
-        bytes[pe_offset..pe_offset + PE_SIGNATURE_LEN].copy_from_slice(b"PE\0\0");
-        let coff = pe_offset + PE_SIGNATURE_LEN;
-        bytes[coff + COFF_SECTION_COUNT_OFFSET..coff + COFF_SECTION_COUNT_OFFSET + U16_BYTE_WIDTH]
-            .copy_from_slice(&TEST_SECTION_COUNT.to_le_bytes());
-        bytes[coff + COFF_OPTIONAL_HEADER_SIZE_OFFSET
-            ..coff + COFF_OPTIONAL_HEADER_SIZE_OFFSET + U16_BYTE_WIDTH]
-            .copy_from_slice(&(optional_size as u16).to_le_bytes());
-        let optional = coff + COFF_HEADER_LEN;
-        bytes
-            [optional + PE32_IMAGE_BASE_OFFSET..optional + PE32_IMAGE_BASE_OFFSET + U32_BYTE_WIDTH]
-            .copy_from_slice(&image_base.to_le_bytes());
+        let mut bytes = vec![0u8; offset_after(raw_pointer, TEST_SECTION_VIRTUAL_SIZE)];
+        put(&mut bytes, 0, b"MZ");
+        put(&mut bytes, PE_OFFSET_POINTER_OFFSET, &(pe_offset as u32).to_le_bytes());
+        put(&mut bytes, pe_offset, b"PE\0\0");
+        put(
+            &mut bytes,
+            offset_after(coff, COFF_SECTION_COUNT_OFFSET),
+            &TEST_SECTION_COUNT.to_le_bytes(),
+        );
+        put(
+            &mut bytes,
+            offset_after(coff, COFF_OPTIONAL_HEADER_SIZE_OFFSET),
+            &(optional_size as u16).to_le_bytes(),
+        );
+        put(
+            &mut bytes,
+            offset_after(optional, PE32_IMAGE_BASE_OFFSET),
+            &image_base.to_le_bytes(),
+        );
         // Section starts exactly at sig_va, so the signature sits at its raw start.
-        let section_va = sig_va - image_base;
-        bytes[table + SECTION_VIRTUAL_SIZE_OFFSET
-            ..table + SECTION_VIRTUAL_SIZE_OFFSET + U32_BYTE_WIDTH]
-            .copy_from_slice(&(TEST_SECTION_VIRTUAL_SIZE as u32).to_le_bytes());
-        bytes[table + SECTION_VIRTUAL_ADDRESS_OFFSET
-            ..table + SECTION_VIRTUAL_ADDRESS_OFFSET + U32_BYTE_WIDTH]
-            .copy_from_slice(&section_va.to_le_bytes());
-        bytes[table + SECTION_RAW_POINTER_OFFSET
-            ..table + SECTION_RAW_POINTER_OFFSET + U32_BYTE_WIDTH]
-            .copy_from_slice(&(raw_pointer as u32).to_le_bytes());
-        bytes[raw_pointer..raw_pointer + U32_BYTE_WIDTH].copy_from_slice(&sig_val.to_le_bytes());
+        let section_va = sig_va
+            .checked_sub(image_base)
+            .expect("the signature address lies above the image base");
+        put(
+            &mut bytes,
+            offset_after(table, SECTION_VIRTUAL_SIZE_OFFSET),
+            &(TEST_SECTION_VIRTUAL_SIZE as u32).to_le_bytes(),
+        );
+        put(
+            &mut bytes,
+            offset_after(table, SECTION_VIRTUAL_ADDRESS_OFFSET),
+            &section_va.to_le_bytes(),
+        );
+        put(
+            &mut bytes,
+            offset_after(table, SECTION_RAW_POINTER_OFFSET),
+            &(raw_pointer as u32).to_le_bytes(),
+        );
+        put(&mut bytes, raw_pointer, &sig_val.to_le_bytes());
         return bytes;
+    }
+
+    /// The fixture offset `field` bytes past `base`.
+    fn offset_after(base: usize, field: usize) -> usize
+    {
+        return base.checked_add(field).expect("a fixture offset fits in usize");
+    }
+
+    /// Copy `value` into the fixture image at `offset`.
+    fn put(bytes: &mut [u8], offset: usize, value: &[u8])
+    {
+        let end = offset_after(offset, value.len());
+        bytes
+            .get_mut(offset..end)
+            .expect("the fixture field lies inside the image")
+            .copy_from_slice(value);
     }
 }

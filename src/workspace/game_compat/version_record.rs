@@ -55,7 +55,7 @@ pub(crate) fn refresh_game_version(
         .unwrap_or(false);
     if let Some(old) = &previous
     {
-        info.generation = old.generation + u64::from(changed);
+        info.generation = old.generation.saturating_add(u64::from(changed));
         if !changed
         {
             info.changed_unix = old.changed_unix;
