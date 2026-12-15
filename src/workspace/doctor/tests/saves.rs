@@ -49,7 +49,8 @@ fn doctor_reports_missing_linked_artifacts()
         .iter()
         .find(|finding| finding.id == "saves.linked-artifact-missing")
         .fixture("artifact finding");
-    assert!(artifact.evidence[0].contains("input-recording.json"));
+    let first_evidence = artifact.evidence.first().fixture("the artifact finding names its evidence");
+    assert!(first_evidence.contains("input-recording.json"));
     remove_fixture(&root);
 }
 
@@ -92,9 +93,11 @@ fn doctor_reports_a_bound_machine_state_save_set()
     fs::write(set.join("index.json"), index("emulator")).fixture("index");
     let mut findings = Vec::new();
     collect_bound_save_set_findings(&root, "p", &mut findings);
-    assert_eq!(findings.len(), 1);
-    assert_eq!(findings[0].id, "saves.bound-machine-state");
-    assert!(findings[0].evidence.iter().any(|line| line == "main"));
+    let [finding] = findings.as_slice() else {
+        panic!("expected one finding, got {findings:?}");
+    };
+    assert_eq!(finding.id, "saves.bound-machine-state");
+    assert!(finding.evidence.iter().any(|line| line == "main"));
 
     fs::write(set.join("index.json"), index("save-file")).fixture("index");
     let mut findings = Vec::new();
@@ -152,9 +155,13 @@ fn doctor_reports_save_files_missing_from_storage()
     .fixture("index");
     let mut findings = Vec::new();
     collect_save_set_findings(&root, &mut findings);
-    assert_eq!(findings.len(), 1);
-    assert_eq!(findings[0].id, "saves.objects-missing");
-    assert_eq!(findings[0].evidence.len(), 1, "legacy copies are not damage");
-    assert!(findings[0].evidence[0].contains("GTASAsf1.b"));
+    let [finding] = findings.as_slice() else {
+        panic!("expected one finding, got {findings:?}");
+    };
+    assert_eq!(finding.id, "saves.objects-missing");
+    let [evidence] = finding.evidence.as_slice() else {
+        panic!("legacy copies are not damage: expected one evidence line, got {:?}", finding.evidence);
+    };
+    assert!(evidence.contains("GTASAsf1.b"));
     remove_fixture(&root);
 }

@@ -138,13 +138,15 @@ fn a_folder_a_permanent_install_wrote_is_not_reported_unmanaged()
         .map(|entry| entry.file_name().to_string_lossy().to_string())
         .filter(|name| name != "Mystery Mod")
         .collect();
-    assert_eq!(installed.len(), 1, "the install wrote one ModLoader folder: {installed:?}");
+    let [installed_folder] = installed.as_slice() else {
+        panic!("the install wrote one ModLoader folder: {installed:?}");
+    };
 
     let mut findings = Vec::new();
     super::super::collect_unmanaged_modloader_findings(&game, &game, &mut findings);
 
     let reported: Vec<&String> = findings.iter().flat_map(|finding| finding.evidence.iter()).collect();
-    assert!(!reported.contains(&&installed[0]), "the installed folder is managed: {reported:?}");
+    assert!(!reported.contains(&installed_folder), "the installed folder is managed: {reported:?}");
     assert!(reported.iter().any(|item| *item == "Mystery Mod"), "a hand-made folder still is: {reported:?}");
     remove_fixture(&root);
 }

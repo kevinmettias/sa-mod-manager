@@ -51,7 +51,7 @@ fn doctor_names_stale_and_hardlinked_environments()
     fs::remove_file(deployments.join("environment.json")).fixture("remove manifest");
     let mut findings = Vec::new();
     collect_environment_deployment_findings(&root, "p", &mut findings);
-    assert_eq!(findings[0].id, "environment.missing");
+    assert_eq!(findings.first().map(|finding| finding.id.as_str()), Some("environment.missing"));
     remove_fixture(&root);
 }
 

@@ -75,7 +75,7 @@ pub(in crate::workspace::doctor) fn collect_juiced_errors(
         {
             continue;
         }
-        *error_lines += 1;
+        *error_lines = error_lines.saturating_add(1);
         if evidence.len() < PROVIDER_SAMPLE_LIMIT
         {
             let name = file.file_name().and_then(OsStr::to_str).unwrap_or("log");

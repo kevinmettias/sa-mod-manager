@@ -97,7 +97,7 @@ pub(super) fn collect_bootstrap_install_findings(game_root: &Path, findings: &mu
             });
             continue;
         }
-        let drifted = install.changed + install.missing;
+        let drifted = install.changed.saturating_add(install.missing);
         if drifted == 0
         {
             continue;

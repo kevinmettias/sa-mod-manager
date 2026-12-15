@@ -206,9 +206,9 @@ pub(super) fn summarize_findings(findings: &[Finding]) -> DoctorSummary
     {
         match finding.severity
         {
-            Severity::Info => summary.infos += 1,
-            Severity::Warning => summary.warnings += 1,
-            Severity::Error => summary.errors += 1,
+            Severity::Info => summary.infos = summary.infos.saturating_add(1),
+            Severity::Warning => summary.warnings = summary.warnings.saturating_add(1),
+            Severity::Error => summary.errors = summary.errors.saturating_add(1),
         }
     }
     return summary;

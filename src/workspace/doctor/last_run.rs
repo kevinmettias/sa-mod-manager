@@ -253,7 +253,7 @@ pub(super) fn print_tail(path: &Path, label: &str, count: usize)
     let lines: Vec<&str> = text.lines().collect();
     let start = lines.len().saturating_sub(count);
     println!("--- {label} tail ---");
-    for line in &lines[start..]
+    for line in lines.iter().skip(start)
     {
         println!("{line}");
     }

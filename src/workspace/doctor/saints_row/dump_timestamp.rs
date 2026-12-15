@@ -36,26 +36,22 @@ pub(in crate::workspace::doctor) fn format_dump_timestamp(name: &str) -> Option<
             &digits[DUMP_SECOND_AT..DUMP_TIMESTAMP_BYTES]
         )
     };
-    for start in 0..bytes.len().saturating_sub(DUMP_TIMESTAMP_BYTES - 1)
+    // A run of ASCII digits is valid UTF-8 on its own and starts and ends on
+    // character boundaries of the name.
+    let embedded = bytes
+        .windows(DUMP_TIMESTAMP_BYTES)
+        .find(|window| window.iter().all(u8::is_ascii_digit))
+        .and_then(|window| std::str::from_utf8(window).ok());
+    if let Some(digits) = embedded
     {
-        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        if bytes[start..start + DUMP_TIMESTAMP_BYTES].iter().all(u8::is_ascii_digit)
-            && name.is_char_boundary(start)
-            && name.is_char_boundary(start + DUMP_TIMESTAMP_BYTES)
-        {
-            return Some(format(&name[start..start + DUMP_TIMESTAMP_BYTES]));
-        }
+        return Some(format(digits));
     }
     // `YYYYMMDD-HHMMSS`: combine the date and time halves.
     let (date, time) = name.split_once('-')?;
     let date: String = date.chars().filter(char::is_ascii_digit).collect();
     let time: String = time.chars().filter(char::is_ascii_digit).collect();
-    if date.len() >= SPLIT_DATE_DIGITS && time.len() >= SPLIT_TIME_DIGITS
-    {
-        let date = &date[date.len() - SPLIT_DATE_DIGITS..];
-        let time = &time[..SPLIT_TIME_DIGITS];
-        return Some(format(&format!("{date}{time}")));
-    }
-    return None;
+    let date_start = date.len().checked_sub(SPLIT_DATE_DIGITS)?;
+    let date = date.get(date_start..)?;
+    let time = time.get(..SPLIT_TIME_DIGITS)?;
+    return Some(format(&format!("{date}{time}")));
 }

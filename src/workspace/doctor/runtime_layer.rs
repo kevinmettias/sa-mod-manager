@@ -158,12 +158,11 @@ pub(super) fn provider_hint(game_root: &Path, providers: &[(String, String)]) ->
             listing(&disabled_content)
         ));
     }
-    if !runtime.is_empty()
+    if let Some((first_mod, _)) = runtime.first()
     {
         hints.push(format!(
-            "{}; install it once with `bootstrap-install {}` (runs never copy runtime files)",
-            listing(&runtime),
-            runtime[0].0
+            "{}; install it once with `bootstrap-install {first_mod}` (runs never copy runtime files)",
+            listing(&runtime)
         ));
     }
     return format!("{}.", hints.join(". "));

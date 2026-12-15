@@ -23,15 +23,17 @@ fn doctor_reports_version_history_with_missing_snapshots()
     .fixture("index");
     let mut findings = Vec::new();
     collect_version_history_findings(&root, &mut findings);
-    assert_eq!(findings.len(), 1);
-    assert_eq!(findings[0].id, "updates.version-history-damaged");
+    let [finding] = findings.as_slice() else {
+        panic!("expected one finding, got {findings:?}");
+    };
+    assert_eq!(finding.id, "updates.version-history-damaged");
     assert!(
-        findings[0]
+        finding
             .evidence
             .iter()
             .any(|line| line == "m: gone"),
         "{:?}",
-        findings[0].evidence
+        finding.evidence
     );
     remove_fixture(&root);
 }
@@ -137,7 +139,10 @@ fn doctor_reports_bootstrap_install_drift()
         &fs::read_to_string(&manifest_path).fixture("read manifest"),
     )
     .fixture("parse manifest");
-    manifest["in_progress"] = serde_json::json!(true);
+    manifest
+        .as_object_mut()
+        .fixture("the manifest is a JSON object")
+        .insert("in_progress".to_string(), serde_json::json!(true));
     fs::write(
         &manifest_path,
         serde_json::to_string_pretty(&manifest).fixture("serialize manifest"),
