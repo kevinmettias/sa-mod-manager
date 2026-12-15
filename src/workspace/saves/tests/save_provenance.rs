@@ -114,10 +114,16 @@ fn save_history_marks_pruned_snapshots_unavailable()
     .expect("append provenance");
     let history = crate::workspace::saves_reconstruction::save_history(&root);
     assert_eq!(history.len(), SAMPLE_THREE);
-    assert_eq!(history[0]["available"], serde_json::Value::Bool(true));
-    assert_eq!(history[1]["available"], serde_json::Value::Bool(false));
+    assert_eq!(
+        history.first().expect("the present snapshot").get("available"),
+        Some(&serde_json::Value::Bool(true))
+    );
+    assert_eq!(
+        history.get(1).expect("the missing snapshot").get("available"),
+        Some(&serde_json::Value::Bool(false))
+    );
     assert!(
-        history[SAMPLE_COUNT].get("available").is_none(),
+        history.get(SAMPLE_COUNT).expect("the observed save").get("available").is_none(),
         "an observed save is not a snapshot"
     );
     fs::remove_dir_all(&root).expect("remove fixture");

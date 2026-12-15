@@ -40,7 +40,7 @@ fn snapshots_are_copied_and_pruned_to_retention()
     assert!(PathBuf::from(&second.directory).exists());
     let listed = list_save_snapshots(&backup_root);
     assert_eq!(listed.len(), 1, "retention leaves one snapshot to list");
-    assert_eq!(listed[0].id, second.id);
+    assert_eq!(listed.first().expect("one listed snapshot").id, second.id);
 
     fs::remove_dir_all(&root).expect("remove the test fixture");
 }

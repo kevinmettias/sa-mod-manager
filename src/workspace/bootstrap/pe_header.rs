@@ -20,21 +20,19 @@ pub(super) const CHARACTERISTICS_LARGE_ADDRESS_AWARE: u16 = 0x0020;
 pub(crate) fn pe_large_address_aware(path: &Path) -> Option<bool>
 {
     let bytes = fs::read(path).ok()?;
-    if bytes.len() < DOS_HEADER_BYTES
+    let lfanew_bytes = bytes.get(PE_OFFSET_AT..DOS_HEADER_BYTES)?;
+    let lfanew = u32::from_le_bytes(lfanew_bytes.try_into().ok()?) as usize;
+    let pe_header = bytes.get(lfanew..)?;
+    if pe_header.len() < PE_HEADER_MIN_BYTES
     {
         return None;
     }
-    let lfanew = u32::from_le_bytes(bytes[PE_OFFSET_AT..DOS_HEADER_BYTES].try_into().ok()?) as usize;
-    if lfanew.saturating_add(PE_HEADER_MIN_BYTES) > bytes.len()
+    let (signature, coff_header) = pe_header.split_at_checked(PE_SIGNATURE_BYTES)?;
+    if signature != b"PE\0\0"
     {
         return None;
     }
-    if &bytes[lfanew..lfanew + PE_SIGNATURE_BYTES] != b"PE\0\0"
-    {
-        return None;
-    }
-    let characteristics = u16::from_le_bytes(
-        bytes[lfanew + PE_SIGNATURE_BYTES + COFF_CHARACTERISTICS_AT..lfanew + PE_SIGNATURE_BYTES + COFF_CHARACTERISTICS_END].try_into().ok()?,
-    );
+    let characteristics_bytes = coff_header.get(COFF_CHARACTERISTICS_AT..COFF_CHARACTERISTICS_END)?;
+    let characteristics = u16::from_le_bytes(characteristics_bytes.try_into().ok()?);
     return Some(characteristics & CHARACTERISTICS_LARGE_ADDRESS_AWARE != 0);
 }

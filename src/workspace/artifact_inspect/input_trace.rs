@@ -53,7 +53,9 @@ pub(crate) fn duration_nanos(value: &serde_json::Value) -> Option<u128>
         {
             return None;
         }
-        return Some(u128::from(secs) * u128::from(NANOS_PER_SECOND) + u128::from(nanos));
+        return u128::from(secs)
+            .checked_mul(u128::from(NANOS_PER_SECOND))?
+            .checked_add(u128::from(nanos));
     }
     // A bare integer is accepted as nanoseconds; XVPE's own serializer writes
     // the `{secs, nanos}` table, and the note below records the leniency.
@@ -336,7 +338,9 @@ pub(crate) fn validate_trace_value(
     .into_iter()
     .flatten()
     .max();
-    let duration_millis = latest_nanos.map(|nanos| (nanos / u128::from(NANOS_PER_MILLI)) as u64);
+    let duration_millis = latest_nanos
+        .and_then(|nanos| nanos.checked_div(u128::from(NANOS_PER_MILLI)))
+        .map(|millis| millis as u64);
     return Some(InputTraceSummary {
         profile,
         arrivals: arrivals.len(),

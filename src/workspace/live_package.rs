@@ -91,16 +91,18 @@ fn print_live_package_roots(plan: &InstallPlan, game_root: &Path)
         );
         return;
     }
-    let config = &matches[0];
+    let [config] = matches.as_slice() else {
+        return;
+    };
     println!("roots: mod `{}`", config.id);
-    let mut enabled = 0;
-    let mut missing = 0;
+    let mut enabled = 0usize;
+    let mut missing = 0usize;
     for root in config.install_roots.iter().filter(|root| root.enabled)
     {
-        enabled += 1;
+        enabled = enabled.saturating_add(1);
         if !plan.package.join(&root.source).exists()
         {
-            missing += 1;
+            missing = missing.saturating_add(1);
             println!("  missing source: {} -> {}", root.source, root.target);
         }
     }

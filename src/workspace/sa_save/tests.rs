@@ -43,7 +43,7 @@ fn sample_save() -> Vec<u8>
     let mut header = payload_with_len(0x138);
     put_u32(&mut header, 0, SAMPLE_VERSION);
     let name = b"Editor Fixture";
-    if let Some(slot) = header.get_mut(4..4 + name.len())
+    if let Some(slot) = header.get_mut(4..).and_then(|rest| rest.get_mut(..name.len()))
     {
         slot.copy_from_slice(name);
     }

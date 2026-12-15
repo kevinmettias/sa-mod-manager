@@ -457,7 +457,7 @@ mod tests
         let text = serde_json::to_string(&file).fixture("serialize registry");
         let read: RegistryFile = serde_json::from_str(&text).fixture("read registry");
         assert_eq!(read.instances.len(), 1);
-        assert_eq!(read.instances[0].root, "F:/Games/SA");
+        assert_eq!(read.instances.first().fixture("one instance").root, "F:/Games/SA");
         assert_eq!(read.version, 1);
     }
 

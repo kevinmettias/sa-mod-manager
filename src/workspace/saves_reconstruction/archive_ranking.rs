@@ -62,7 +62,7 @@ pub(crate) fn reconstruct_save(
                 .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|duration| duration.as_secs())
                 .unwrap_or(0);
-            if modified_unix > save_mtime + RECONSTRUCT_FUTURE_SLACK_SECONDS
+            if modified_unix > save_mtime.saturating_add(RECONSTRUCT_FUTURE_SLACK_SECONDS)
             {
                 continue;
             }

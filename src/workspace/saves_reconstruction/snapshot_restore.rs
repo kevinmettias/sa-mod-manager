@@ -130,7 +130,7 @@ pub(crate) fn restore_save_snapshot(
             "started_unix": unix_now(),
         }),
     )?;
-    let mut restored = 0;
+    let mut restored = 0usize;
     for file in &snapshot.files
     {
         let source = directory.join(&file.name);
@@ -157,7 +157,7 @@ pub(crate) fn restore_save_snapshot(
                 destination.display()
             )
         })?;
-        restored += 1;
+        restored = restored.saturating_add(1);
     }
         let provenance_path_value_2 = provenance_path(game_root, "restores.jsonl");
     append_jsonl(

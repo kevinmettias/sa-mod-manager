@@ -66,7 +66,7 @@ pub(super) fn container_name(path: &Path) -> Option<String>
     let mut file = fs::File::open(path).ok()?;
     use std::io::Read;
     let read = file.read(&mut header).ok()?;
-    let header = &header[..read];
+    let header = header.get(..read)?;
     if header.starts_with(&GZIP_MAGIC)
     {
         return Some("gzip".to_string());

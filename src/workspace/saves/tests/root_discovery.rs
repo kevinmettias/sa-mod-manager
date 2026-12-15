@@ -36,12 +36,16 @@ fn eflc_variant_prefers_the_eflc_save_folder()
         // No USERPROFILE on this platform; nothing to order.
         return;
     }
-    assert!(candidates[0]
+    assert!(candidates
+        .first()
+        .expect("a preferred save candidate")
         .to_string_lossy()
         .to_ascii_lowercase()
         .ends_with("eflc"));
     let default = ordered_save_candidates(Some(GameAdapterId::GtaIv), EflcPreference::Ignore);
-    assert!(default[0]
+    assert!(default
+        .first()
+        .expect("a default save candidate")
         .to_string_lossy()
         .to_ascii_lowercase()
         .contains("gta iv"));

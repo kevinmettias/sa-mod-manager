@@ -37,11 +37,13 @@ fn saints_row3_snapshots_restore_remote_saves()
     assert_eq!(fs::read(&save).fixture("read restored"), b"save-data");
     let history = crate::workspace::saves_reconstruction::restore_history(&root);
     assert_eq!(history.len(), SAMPLE_COUNT);
-    assert_eq!(history[0]["kind"], serde_json::json!("restore-started"));
-    assert_eq!(history[1]["kind"], serde_json::json!("restored"));
-    assert_eq!(history[0]["snapshot"], history[1]["snapshot"]);
+    let started = history.first().fixture("the restore-started record");
+    let restored = history.get(1).fixture("the restored record");
+    assert_eq!(started.get("kind"), Some(&serde_json::json!("restore-started")));
+    assert_eq!(restored.get("kind"), Some(&serde_json::json!("restored")));
+    assert_eq!(started.get("snapshot"), restored.get("snapshot"));
     assert!(
-        history[0]["safety_snapshot"].is_string(),
+        started.get("safety_snapshot").is_some_and(serde_json::Value::is_string),
         "the pre-restore safety snapshot is recorded before copying"
     );
     fs::remove_dir_all(&root).fixture("remove fixture");

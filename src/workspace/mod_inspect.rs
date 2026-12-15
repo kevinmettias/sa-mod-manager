@@ -223,9 +223,10 @@ mod tests
 
         let mods = list_imported_mods(&root).fixture("list");
         assert_eq!(mods.len(), 1);
-        assert_eq!(mods[0].id, "probe");
-        assert_eq!(mods[0].profiles, vec!["p".to_string()]);
-        assert_eq!(mods[0].import_files, Some(SAMPLE_IMPORT_FILES));
+        let probe = mods.first().fixture("one imported mod");
+        assert_eq!(probe.id, "probe");
+        assert_eq!(probe.profiles, vec!["p".to_string()]);
+        assert_eq!(probe.import_files, Some(SAMPLE_IMPORT_FILES));
         assert!(inspect_imported_mod(&root, "probe").fixture("inspect").is_some());
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
@@ -272,9 +273,10 @@ mod tests
             .fixture("the test fixture is created before this assertion reads it")
             .fixture("the mod is imported");
         assert_eq!(item.step_targets.len(), 1);
-        assert_eq!(item.step_targets[0].file, "step.oiv");
-        assert_eq!(item.step_targets[0].archive, "common.rpf");
-        assert_eq!(item.step_targets[0].destination, "data/x.meta");
+        let target = item.step_targets.first().fixture("one declared step target");
+        assert_eq!(target.file, "step.oiv");
+        assert_eq!(target.archive, "common.rpf");
+        assert_eq!(target.destination, "data/x.meta");
         assert_eq!(item.unreadable_manual_steps, vec!["missing.oiv".to_string()]);
         fs::remove_dir_all(&root)
             .fixture("the test fixture is created before this assertion reads it");

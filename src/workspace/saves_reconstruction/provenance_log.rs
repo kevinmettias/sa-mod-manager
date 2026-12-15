@@ -20,7 +20,7 @@ pub(crate) fn record_current_saves(
     };
     let saves = scan_saves_for_adapter(save_root, policy.adapter)?;
     let path = provenance_path(game_root, "saves.jsonl");
-    let mut recorded = 0;
+    let mut recorded = 0usize;
     for save in saves
     {
         append_jsonl(
@@ -36,7 +36,7 @@ pub(crate) fn record_current_saves(
                 "journal": "",
             }),
         )?;
-        recorded += 1;
+        recorded = recorded.saturating_add(1);
     }
     return Ok(recorded);
 }

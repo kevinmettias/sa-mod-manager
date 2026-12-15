@@ -130,9 +130,12 @@ mod loot_export_tests
 
         let rules = crate::prelude::parse_loot_rules(&document);
 
-        assert_eq!(rules.plugins.len(), 1, "{document}");
-        assert_eq!(rules.plugins[0].name, "beta", "the later plugin names the rule");
-        assert_eq!(rules.plugins[0].after, vec!["alpha".to_string()], "after the earlier one");
+        let [rule] = rules.plugins.as_slice() else
+        {
+            panic!("expected one rule, got {}: {document}", rules.plugins.len());
+        };
+        assert_eq!(rule.name, "beta", "the later plugin names the rule");
+        assert_eq!(rule.after, vec!["alpha".to_string()], "after the earlier one");
     }
 
     fn constraint_edge(before: &str, after: &str, source: &str) -> ConstraintReport

@@ -20,8 +20,9 @@ fn scans_save_slots_and_ignores_other_files()
 
     let saves = scan_saves(&root).expect("scan the fixture");
     assert_eq!(saves.len(), 1);
-    assert_eq!(saves[0].name, "GTASAsf2.b");
-    assert_eq!(saves[0].slot, Some(SAMPLE_SLOT));
+    let save = saves.first().expect("one save");
+    assert_eq!(save.name, "GTASAsf2.b");
+    assert_eq!(save.slot, Some(SAMPLE_SLOT));
 
     fs::remove_dir_all(&root).expect("remove the test fixture");
 }
@@ -81,6 +82,6 @@ fn gta_v_saves_are_found_under_profiles()
 
     let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::GtaV)).fixture("scan");
     assert_eq!(saves.len(), SAMPLE_COUNT);
-    assert_eq!(saves[0].slot, Some(1));
+    assert_eq!(saves.first().fixture("the first save").slot, Some(1));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

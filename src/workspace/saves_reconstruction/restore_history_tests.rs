@@ -19,6 +19,9 @@ fn a_legacy_restore_record_gains_a_kind()
         .fixture("write fixture");
     let history = restore_history(&root);
     assert_eq!(history.len(), 1);
-    assert_eq!(history[0]["kind"], serde_json::json!("restored"));
+    assert_eq!(
+        history.first().fixture("one record").get("kind"),
+        Some(&serde_json::json!("restored"))
+    );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

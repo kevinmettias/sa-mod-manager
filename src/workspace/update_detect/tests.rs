@@ -93,8 +93,9 @@ fn detects_a_readme_link_and_writes_it_unconfirmed()
 
     let report = detect_update_sources(&root, Some("m"), DryRun::Apply).fixture("detect");
     assert_eq!(report.candidates.len(), 1);
-    assert_eq!(report.candidates[0].source.kind, "nexus");
-    assert!(!report.candidates[0].source.confirmed);
+    let candidate = report.candidates.first().fixture("one candidate");
+    assert_eq!(candidate.source.kind, "nexus");
+    assert!(!candidate.source.confirmed);
     assert_eq!(report.written, vec!["m".to_string()]);
 
     let stored = read_mod_config_json(&mods.join("mod.json")).fixture("read");
