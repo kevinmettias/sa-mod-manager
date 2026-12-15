@@ -8,8 +8,12 @@ fn capped_evidence_counts_what_it_leaves_out()
     let entries = (1..=SAMPLE_ENTRY_COUNT).map(|entry_index| format!("entry {entry_index}")).collect();
     let capped = capped_evidence(entries, EVIDENCE_LIMIT, "entry(s)");
     assert_eq!(capped.len(), EVIDENCE_LIMIT + 1);
-    assert_eq!(capped[EVIDENCE_LIMIT - 1], "entry 5");
-    assert_eq!(capped[EVIDENCE_LIMIT], "… 2 more entry(s)");
+    let [.., last_kept, note] = capped.as_slice() else
+    {
+        panic!("expected the kept lines and a note, got {capped:?}");
+    };
+    assert_eq!(last_kept, "entry 5");
+    assert_eq!(note, "… 2 more entry(s)");
     assert_eq!(
         capped_evidence(vec!["only".to_string()], EVIDENCE_LIMIT, "entry(s)"),
         vec!["only".to_string()],

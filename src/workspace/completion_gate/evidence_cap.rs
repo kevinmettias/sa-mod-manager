@@ -5,11 +5,11 @@
 /// reads as if it were the whole set.
 pub(super) fn capped_evidence(mut entries: Vec<String>, limit: usize, more_suffix: &str) -> Vec<String>
 {
-    let total = entries.len();
+    let more = entries.len().saturating_sub(limit);
     entries.truncate(limit);
-    if total > limit
+    if more > 0
     {
-        entries.push(format!("… {} more {more_suffix}", total - limit));
+        entries.push(format!("… {more} more {more_suffix}"));
     }
     return entries;
 }

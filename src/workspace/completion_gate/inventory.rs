@@ -26,7 +26,7 @@ pub(super) fn collect_inventory_items(profile: &crate::prelude::ProfileJson, ite
         };
         if config.review.as_deref() == Some("needs-review")
         {
-            review_pending += 1;
+            review_pending = review_pending.saturating_add(1);
             pending.push((
                 config.id.clone(),
                 config.shape.clone().unwrap_or_else(|| "package".to_string()),
@@ -34,7 +34,7 @@ pub(super) fn collect_inventory_items(profile: &crate::prelude::ProfileJson, ite
                 config.manual_payloads.len(),
             ));
         }
-        manual_steps += config.manual_payloads.len();
+        manual_steps = manual_steps.saturating_add(config.manual_payloads.len());
         if !config.manual_payloads.is_empty()
         {
             let tools = config
@@ -64,18 +64,16 @@ pub(super) fn collect_inventory_items(profile: &crate::prelude::ProfileJson, ite
             "{} enabled, {disabled} disabled; {review_pending} awaiting review",
             enabled.len()
         ),
-        evidence: pending
-            .iter()
-            .take(EVIDENCE_LIMIT)
-            .map(|(id, shape, roots, steps)| {
-                format!("awaiting review: {id} ({shape}, {roots} root(s), {steps} step(s))")
-            })
-            .chain(
-                (pending.len() > EVIDENCE_LIMIT).then(|| {
-                    format!("… {} more awaiting review", pending.len() - EVIDENCE_LIMIT)
-                }),
-            )
-            .collect(),
+        evidence: capped_evidence(
+            pending
+                .iter()
+                .map(|(id, shape, roots, steps)| {
+                    format!("awaiting review: {id} ({shape}, {roots} root(s), {steps} step(s))")
+                })
+                .collect(),
+            EVIDENCE_LIMIT,
+            "awaiting review",
+        ),
     });
     items.push(GateItem {
         id: "requirements".to_string(),

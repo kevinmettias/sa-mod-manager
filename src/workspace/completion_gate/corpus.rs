@@ -40,8 +40,8 @@ pub(super) fn collect_corpus_item(
         match crate::prelude::verify_library(game_root, &config, HashDepth::Quick)
         {
             Ok(Some(drift)) if drift.is_drifted() => drifted.push(drift.summary()),
-            Ok(Some(_)) => checked += 1,
-            Ok(None) => unverifiable += 1,
+            Ok(Some(_)) => checked = checked.saturating_add(1),
+            Ok(None) => unverifiable = unverifiable.saturating_add(1),
             Err(err) =>
             {
                 drifted.push(format!("{}: could not be verified: {err}", config.id));

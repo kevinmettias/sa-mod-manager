@@ -42,7 +42,7 @@ pub(super) fn collect_dependency_item(
                 && !requirement.provider_enabled
         })
         .count();
-    let mismatched = mismatched_active + mismatched_idle;
+    let mismatched = mismatched_active.saturating_add(mismatched_idle);
     let available = requirements
         .iter()
         .filter(|requirement| requirement.status == DECLARED_STATUS_AVAILABLE)

@@ -169,7 +169,7 @@ fn the_completion_gate_measures_what_it_can_and_names_manual_items()
         deploy.detail
     );
 
-    profile.mods[0].load_order = SAMPLE_SECOND_LOAD_ORDER;
+    profile.mods.first_mut().fixture("the profile's mod").load_order = SAMPLE_SECOND_LOAD_ORDER;
     write_profile_json(&root, &profile).fixture("change profile");
     let report = collect_completion_gate(&root, "p").fixture("gate after change");
     let deploy = report

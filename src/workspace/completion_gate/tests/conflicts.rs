@@ -42,8 +42,9 @@ fn a_protected_target_is_counted_apart_from_a_copiable_conflict()
         name: "p".to_string(),
         ..Default::default()
     };
-    for (index, (id, config)) in [("a", &configs[0]), ("b", &configs[1])]
+    for (index, (id, config)) in ["a", "b"]
         .into_iter()
+        .zip(&configs)
         .enumerate()
     {
         profile.mods.push(ProfileModEntry {
@@ -86,12 +87,16 @@ fn undecided_external_steps_are_named_with_a_suggestion()
     };
     let evidence = step_suggestion_evidence(&[suggestion], EVIDENCE_LIMIT);
     assert_eq!(evidence.len(), 1);
+    let [line] = evidence.as_slice() else
+    {
+        panic!("expected one external-step line, got {evidence:?}");
+    };
     assert!(
-        evidence[0].contains("vehicles.rpf::common/data/vehicles.ide"),
+        line.contains("vehicles.rpf::common/data/vehicles.ide"),
         "the target is named: {evidence:?}"
     );
     assert!(
-        evidence[0].contains("providers: a, b") && evidence[0].contains("suggested: b"),
+        line.contains("providers: a, b") && line.contains("suggested: b"),
         "the providers and the load-order suggestion are named: {evidence:?}"
     );
     assert_eq!(
@@ -112,7 +117,11 @@ fn cross_kind_collisions_name_the_copier_and_the_step_writer()
     };
     let evidence = cross_kind_evidence(&[collision], EVIDENCE_LIMIT);
     assert_eq!(evidence.len(), 1);
-    assert!(evidence[0].contains("enbseries.ini"), "{evidence:?}");
-    assert!(evidence[0].contains("copied: presets"), "{evidence:?}");
-    assert!(evidence[0].contains("step: quantv"), "{evidence:?}");
+    let [line] = evidence.as_slice() else
+    {
+        panic!("expected one collision line, got {evidence:?}");
+    };
+    assert!(line.contains("enbseries.ini"), "{evidence:?}");
+    assert!(line.contains("copied: presets"), "{evidence:?}");
+    assert!(line.contains("step: quantv"), "{evidence:?}");
 }

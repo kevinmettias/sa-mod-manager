@@ -139,11 +139,11 @@ fn summarize_report(items: &[GateItem]) -> GateSummary
     {
         match item.status
         {
-            GateStatus::Ok => summary.ok += 1,
-            GateStatus::Attention => summary.attention += 1,
-            GateStatus::Blocked => summary.blocked += 1,
-            GateStatus::Manual => summary.manual += 1,
-            GateStatus::Unknown => summary.unknown += 1,
+            GateStatus::Ok => summary.ok = summary.ok.saturating_add(1),
+            GateStatus::Attention => summary.attention = summary.attention.saturating_add(1),
+            GateStatus::Blocked => summary.blocked = summary.blocked.saturating_add(1),
+            GateStatus::Manual => summary.manual = summary.manual.saturating_add(1),
+            GateStatus::Unknown => summary.unknown = summary.unknown.saturating_add(1),
         }
     }
     return summary;

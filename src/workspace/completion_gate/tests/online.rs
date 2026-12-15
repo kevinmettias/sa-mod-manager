@@ -32,13 +32,14 @@ fn online_with_mods_is_attention_until_acknowledged()
     .fixture("set online");
     let mut items = Vec::new();
     collect_online_item(&root, "p", &mut items).fixture("collect");
-    assert_eq!(items[0].status, GateStatus::Attention);
-    assert!(items[0].detail.contains("not acknowledged"));
+    let online = items.first().fixture("the online item");
+    assert_eq!(online.status, GateStatus::Attention);
+    assert!(online.detail.contains("not acknowledged"));
     crate::prelude::set_profile_online_risk_acknowledged(&root, "p", ProfileModActivation::Enabled)
         .fixture("acknowledge");
     let mut items = Vec::new();
     collect_online_item(&root, "p", &mut items).fixture("collect");
-    assert_eq!(items[0].status, GateStatus::Ok);
+    assert_eq!(items.first().fixture("the online item").status, GateStatus::Ok);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
