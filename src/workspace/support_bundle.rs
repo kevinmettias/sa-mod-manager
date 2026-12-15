@@ -137,7 +137,7 @@ fn log_tail_text(text: &str) -> String
 {
     let lines: Vec<&str> = text.lines().collect();
     let start = lines.len().saturating_sub(LOG_TAIL_LINES);
-    let mut tail = lines[start..].join("\n");
+    let mut tail = lines.get(start..).unwrap_or_default().join("\n");
     tail.push('\n');
     return tail;
 }
@@ -228,16 +228,16 @@ mod tests
         )
         .fixture("parse environment");
         assert_eq!(
-            environment["manager_version"].as_str(),
+            environment.get("manager_version").and_then(serde_json::Value::as_str),
             Some(env!("CARGO_PKG_VERSION"))
         );
-        assert!(environment["journals"].is_array());
-        assert!(environment["bootstrap_plan"].is_object());
+        assert!(environment.get("journals").is_some_and(serde_json::Value::is_array));
+        assert!(environment.get("bootstrap_plan").is_some_and(serde_json::Value::is_object));
         let doctor: serde_json::Value = serde_json::from_str(
             &fs::read_to_string(output.join("doctor.json")).fixture("read doctor"),
         )
         .fixture("parse doctor");
-        assert!(doctor["findings"].is_array());
+        assert!(doctor.get("findings").is_some_and(serde_json::Value::is_array));
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 

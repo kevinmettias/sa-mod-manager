@@ -60,13 +60,17 @@ fn profile_json_round_trips_through_serde()
     assert_eq!(read.launch_env, profile.launch_env);
     assert_eq!(read.variant.as_deref(), Some("iv-ce"));
     assert_eq!(read.launch_executable.as_deref(), Some("PlayGTAIV.exe"));
-    assert_eq!(read.load_order_rules.len(), 1);
-    assert_eq!(read.load_order_rules[0].before, "cleo");
-    assert_eq!(read.mods.len(), 1);
-    assert_eq!(read.mods[0].id, "cleo");
-    assert!(read.mods[0].enabled);
-    assert_eq!(read.mods[0].load_order, SAMPLE_DISPLACED_LOAD_ORDER);
-    let over = read.mods[0].root_overrides.get("cleo").expect("the test fixture is created before this assertion reads it");
+    let [rule] = read.load_order_rules.as_slice() else {
+        panic!("expected one load order rule, got {}", read.load_order_rules.len());
+    };
+    assert_eq!(rule.before, "cleo");
+    let [entry] = read.mods.as_slice() else {
+        panic!("expected one mod, got {}", read.mods.len());
+    };
+    assert_eq!(entry.id, "cleo");
+    assert!(entry.enabled);
+    assert_eq!(entry.load_order, SAMPLE_DISPLACED_LOAD_ORDER);
+    let over = entry.root_overrides.get("cleo").expect("the test fixture is created before this assertion reads it");
     assert_eq!(over.enabled, Some(false));
     assert_eq!(over.target.as_deref(), Some("CLEO_custom"));
     // The unmodeled field survived the write/read round-trip.
@@ -107,7 +111,7 @@ fn legacy_bare_bool_root_override_still_reads()
     .expect("the test fixture is created before this assertion reads it");
 
     let read = load_profile_for_edit(&game_root, "legacy").expect("the test fixture is created before this assertion reads it");
-    let over = read.mods[0].root_overrides.get("CLEO").expect("the test fixture is created before this assertion reads it");
+    let over = read.mods.first().expect("the legacy mod").root_overrides.get("CLEO").expect("the test fixture is created before this assertion reads it");
     assert_eq!(over.enabled, Some(false));
     assert_eq!(over.target, None);
     remove_test_profile(&game_root);

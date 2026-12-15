@@ -173,10 +173,12 @@ fn mo2_separators_become_profile_separators_above_their_anchor()
     .fixture("import list");
     assert!(imported.unmatched.is_empty(), "{:?}", imported.unmatched);
     let separators = read_separators(&state_directory(&root), "groups");
-    assert_eq!(separators.len(), 1);
-    assert_eq!(separators[0].name, "Graphics");
+    let [separator] = separators.as_slice() else {
+        panic!("expected one separator, got {}", separators.len());
+    };
+    assert_eq!(separator.name, "Graphics");
     assert_eq!(
-        separators[0].position, 1,
+        separator.position, 1,
         "the divider sits above high in the ascending list"
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
@@ -227,9 +229,11 @@ fn an_imported_separator_counts_the_disabled_mods_the_profile_shows()
             .then_with(|| left.id.cmp(&right.id))
     });
     let separators = read_separators(&state_directory(&root), "groups");
-    assert_eq!(separators.len(), 1);
+    let [separator] = separators.as_slice() else {
+        panic!("expected one separator, got {}", separators.len());
+    };
     assert_eq!(
-        shown[separators[0].position].id, "high",
+        shown.get(separator.position).expect("a mod below the divider").id, "high",
         "the divider sits above high in the list the profile shows"
     );
     fs::remove_dir_all(&root).fixture("remove fixture");

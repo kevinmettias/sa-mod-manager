@@ -93,9 +93,11 @@ fn collect_cleo_diagnostics_finds_blacklist_and_text_key_conflicts()
 
     let diag = collect_cleo_diagnostics(&game);
     assert_eq!(diag.blacklisted_plugins, vec!["IniFiles.cleo"]);
-    assert_eq!(diag.fxt_conflicts.len(), 1, "only HELLO is shared");
-    assert_eq!(diag.fxt_conflicts[0].key, "HELLO");
-    assert_eq!(diag.fxt_conflicts[0].files, vec!["left.fxt", "right.fxt"]);
+    let [conflict] = diag.fxt_conflicts.as_slice() else {
+        panic!("only HELLO is shared, got {} conflicts", diag.fxt_conflicts.len());
+    };
+    assert_eq!(conflict.key, "HELLO");
+    assert_eq!(conflict.files, vec!["left.fxt", "right.fxt"]);
     assert!(!diag.is_empty());
     fs::remove_dir_all(&base).expect("the test fixture is created before this assertion reads it");
 }

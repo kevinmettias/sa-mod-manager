@@ -10,8 +10,10 @@ fn installs_and_uninstalls_a_new_runtime_file()
     let BootstrapFixture { root, source } = test_fixture("new");
     fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
     let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
-    assert_eq!(install.actions.len(), 1);
-    assert_eq!(install.actions[0].action, "copied");
+    let [action] = install.actions.as_slice() else {
+        panic!("expected one install action, got {}", install.actions.len());
+    };
+    assert_eq!(action.action, "copied");
     assert_eq!(fs::read(root.join("loader.asi")).fixture("read dest"), b"loader");
     assert!(state_directory(&root)
         .join("bootstrap-installs")
@@ -19,7 +21,7 @@ fn installs_and_uninstalls_a_new_runtime_file()
         .is_file());
 
     let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("uninstall");
-    assert_eq!(uninstall.actions[0].action, "removed");
+    assert_eq!(uninstall.actions.first().expect("an uninstall action").action, "removed");
     assert!(!root.join("loader.asi").exists());
     assert!(!state_directory(&root)
         .join("bootstrap-installs")
@@ -35,12 +37,13 @@ fn restores_an_overwritten_destination()
     fs::write(source.join("d3d9.dll"), b"new").fixture("write fixture");
     fs::write(root.join("d3d9.dll"), b"original").fixture("write fixture");
     let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
-    assert_eq!(install.actions[0].action, "overwritten");
-    assert!(install.actions[0].backup.is_some());
+    let overwrite = install.actions.first().expect("an install action");
+    assert_eq!(overwrite.action, "overwritten");
+    assert!(overwrite.backup.is_some());
     assert_eq!(fs::read(root.join("d3d9.dll")).fixture("read dest"), b"new");
 
     let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("uninstall");
-    assert_eq!(uninstall.actions[0].action, "restored");
+    assert_eq!(uninstall.actions.first().expect("an uninstall action").action, "restored");
     assert_eq!(
         fs::read(root.join("d3d9.dll")).fixture("read restored"),
         b"original"

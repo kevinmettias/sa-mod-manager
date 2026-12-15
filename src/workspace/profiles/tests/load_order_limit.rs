@@ -29,14 +29,17 @@ fn a_mod_added_after_the_highest_load_order_still_loads_last()
         fs::write(&config, mod_json.to_string()).fixture("write mod.json");
         configs.push(config);
     }
-    add_mod_to_profile_json(&root, "default", &configs[0]).fixture("add the first mod");
+    let [early, late, ..] = configs.as_slice() else {
+        panic!("expected two mod configs, got {}", configs.len());
+    };
+    add_mod_to_profile_json(&root, "default", early).fixture("add the first mod");
     let selection = super::super::super::membership::ProfileModSelection {
         profile_name: "default",
         mod_id: "early",
     };
     super::super::super::membership::set_profile_mod_order(&root, selection, i32::MAX).fixture("order it last");
 
-    add_mod_to_profile_json(&root, "default", &configs[1]).fixture("add a mod after it");
+    add_mod_to_profile_json(&root, "default", late).fixture("add a mod after it");
 
     let profile = load_profile_for_edit(&root, "default").fixture("read profile");
     let order = |id: &str| {

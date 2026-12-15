@@ -42,11 +42,11 @@ pub(crate) fn replay_report(
     {
         match &event.kind
         {
-            ReplayEventKind::Arrival { .. } => report.arrivals += 1,
-            ReplayEventKind::Stick { .. } => report.sticks += 1,
-            ReplayEventKind::Trigger { .. } => report.triggers += 1,
-            ReplayEventKind::Pointer { .. } => report.pointers += 1,
-            ReplayEventKind::Click { .. } => report.clicks += 1,
+            ReplayEventKind::Arrival { .. } => report.arrivals = report.arrivals.saturating_add(1),
+            ReplayEventKind::Stick { .. } => report.sticks = report.sticks.saturating_add(1),
+            ReplayEventKind::Trigger { .. } => report.triggers = report.triggers.saturating_add(1),
+            ReplayEventKind::Pointer { .. } => report.pointers = report.pointers.saturating_add(1),
+            ReplayEventKind::Click { .. } => report.clicks = report.clicks.saturating_add(1),
         }
     }
     return report;

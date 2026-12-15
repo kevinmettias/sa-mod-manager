@@ -53,8 +53,10 @@ fn skips_the_game_executable_and_keeps_identical_files()
     fs::write(root.join("loader.asi"), b"loader").fixture("write fixture");
     let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
     assert_eq!(install.skipped.len(), 1, "the game executable is skipped");
-    assert_eq!(install.actions.len(), 1);
-    assert_eq!(install.actions[0].action, "unchanged");
+    let [action] = install.actions.as_slice() else {
+        panic!("expected one install action, got {}", install.actions.len());
+    };
+    assert_eq!(action.action, "unchanged");
     assert_eq!(fs::read(root.join("gta_sa.exe")).fixture("read exe"), b"exe");
 
     uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("uninstall");

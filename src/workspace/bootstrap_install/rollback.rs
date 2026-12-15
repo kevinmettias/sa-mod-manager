@@ -17,7 +17,7 @@ pub(super) fn undo_actions(undo: Vec<UndoAction>) -> usize
             {
                 if fs::remove_file(path).is_err()
                 {
-                    failures += 1;
+                    failures = failures.saturating_add(1);
                 }
             }
             UndoAction::Restore { destination, backup, read_only } =>
@@ -26,7 +26,7 @@ pub(super) fn undo_actions(undo: Vec<UndoAction>) -> usize
                     && (!read_only || sa_mod_manager_file_system::mark_read_only(&destination).is_ok());
                 if !restored
                 {
-                    failures += 1;
+                    failures = failures.saturating_add(1);
                 }
             }
         }

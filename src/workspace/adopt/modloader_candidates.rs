@@ -66,7 +66,8 @@ pub(super) fn modloader_candidates(
     let mut claims_by_name: BTreeMap<String, usize> = BTreeMap::new();
     for mod_id in named.iter().flatten()
     {
-        *claims_by_name.entry(mod_id.to_ascii_lowercase()).or_default() += 1;
+        let claims = claims_by_name.entry(mod_id.to_ascii_lowercase()).or_default();
+        *claims = claims.saturating_add(1);
     }
     for (candidate, mod_id) in candidates.iter_mut().zip(named)
     {

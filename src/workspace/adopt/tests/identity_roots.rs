@@ -50,7 +50,7 @@ fn a_matched_live_folder_becomes_a_profile_identity_root()
     // The mod's own config is untouched: the override is per profile.
     let config = read_mod_config_json(&weapons_dir.join("mod.json"))
         .fixture("read mod config");
-    assert_eq!(config.install_roots[0].target, ".");
+    assert_eq!(config.install_roots.first().expect("an install root").target, ".");
 
     let again = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::Merge).fixture("merge again");
     assert_eq!(again.identity_roots, 0, "re-applying is idempotent");

@@ -48,7 +48,7 @@ fn a_root_override_typed_in_another_case_or_separator_still_applies()
         set_profile_root_override(&root, selector, ProfileRootEnabledState::from_bool(false))
             .fixture("disable the root");
     }
-    let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods[0].clone();
+    let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods.into_iter().next().expect("a mod in the profile");
     let roots = crate::planning::effective_install_roots(
         &read_mod_config_json(&config).fixture("read config").install_roots,
         &entry.root_overrides,
@@ -112,7 +112,7 @@ fn a_root_target_in_the_managers_state_folder_is_refused_when_set()
     let refused = set_profile_root_target(&root, selector, ".SA-Mod-Manager/profiles");
 
     assert!(refused.is_err(), "the state folder is no deploy target");
-    let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods[0].clone();
+    let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods.into_iter().next().expect("a mod in the profile");
     assert!(entry.root_overrides.is_empty(), "nothing was stored: {:?}", entry.root_overrides);
     remove_test_profile(&root);
 }
@@ -162,12 +162,12 @@ fn a_root_target_outside_the_game_folder_is_refused_when_set()
             "{unsafe_target} is refused"
         );
     }
-    let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods[0].clone();
+    let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods.into_iter().next().expect("a mod in the profile");
     assert!(entry.root_overrides.is_empty(), "nothing was stored: {:?}", entry.root_overrides);
 
     set_profile_root_target(&root, selector(), r"modloader\cleo").fixture("a target in the game folder");
-    let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods[0].clone();
-    assert_eq!(entry.root_overrides["CLEO"].target.as_deref(), Some("modloader/cleo"));
+    let entry = load_profile_for_edit(&root, "default").fixture("read profile").mods.into_iter().next().expect("a mod in the profile");
+    assert_eq!(entry.root_overrides.get("CLEO").expect("a CLEO override").target.as_deref(), Some("modloader/cleo"));
     remove_test_profile(&root);
 }
 

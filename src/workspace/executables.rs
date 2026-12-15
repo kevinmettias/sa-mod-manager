@@ -150,9 +150,12 @@ mod tests
         let read = read_executables(&root);
 
         assert_eq!(read.len(), SAMPLE_COUNT);
-        assert_eq!(read[0].name, "Map editor");
-        assert_eq!(read[0].arg_list(), vec!["--fast", "-x"]);
-        assert!(read[1].arg_list().is_empty());
+        let [editor, windowed, ..] = read.as_slice() else {
+            panic!("expected two executables, got {}", read.len());
+        };
+        assert_eq!(editor.name, "Map editor");
+        assert_eq!(editor.arg_list(), vec!["--fast", "-x"]);
+        assert!(windowed.arg_list().is_empty());
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
     }

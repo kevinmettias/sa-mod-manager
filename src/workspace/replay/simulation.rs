@@ -42,7 +42,7 @@ impl ReplayInputState
 {
     pub(super) fn apply(&mut self, event: &ReplayEvent)
     {
-        self.events += 1;
+        self.events = self.events.saturating_add(1);
         match &event.kind
         {
             ReplayEventKind::Arrival { token } => self.apply_arrival(token),
@@ -68,7 +68,7 @@ impl ReplayInputState
             {
                 self.pointer = Some(ReplayPoint { x: *x, y: *y });
             }
-            ReplayEventKind::Click { .. } => self.clicks += 1,
+            ReplayEventKind::Click { .. } => self.clicks = self.clicks.saturating_add(1),
         }
     }
 
@@ -79,13 +79,13 @@ impl ReplayInputState
         let Ok(value) = serde_json::from_str::<serde_json::Value>(token)
         else
         {
-            self.unresolved_arrivals += 1;
+            self.unresolved_arrivals = self.unresolved_arrivals.saturating_add(1);
             return;
         };
         let Some(object) = value.as_object()
         else
         {
-            self.unresolved_arrivals += 1;
+            self.unresolved_arrivals = self.unresolved_arrivals.saturating_add(1);
             return;
         };
         let phase = object
@@ -105,7 +105,7 @@ impl ReplayInputState
             {
                 self.held.remove(name);
             }
-            _ => self.unresolved_arrivals += 1,
+            _ => self.unresolved_arrivals = self.unresolved_arrivals.saturating_add(1),
         }
     }
 }

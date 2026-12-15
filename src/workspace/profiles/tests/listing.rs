@@ -21,8 +21,10 @@ fn listing_ignores_legacy_profile_headers()
     fs::write(profiles.join("b.profile"), "version=1").fixture("write fixture");
 
     let (found, legacy) = profile_files(&profiles).fixture("list");
-    assert_eq!(found.len(), 1);
-    assert!(found[0].ends_with("a.json"));
+    let [profile] = found.as_slice() else {
+        panic!("expected one profile file, got {found:?}");
+    };
+    assert!(profile.ends_with("a.json"));
     assert_eq!(legacy, SAMPLE_LEGACY_COUNT, "both legacy headers are counted as ignored");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

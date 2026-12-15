@@ -151,14 +151,16 @@ mod tests
         write_profile_json(&root, &profile).fixture("write profile");
 
         let report = collect_review_queue(&root, "p").fixture("queue");
-        assert_eq!(report.entries.len(), 1, "only the needs-review package");
-        let entry = &report.entries[0];
+        let [entry] = report.entries.as_slice() else {
+            panic!("only the needs-review package, got {}", report.entries.len());
+        };
         assert_eq!(entry.id, "b");
         assert_eq!(entry.shape.as_deref(), Some("img-pack"));
         assert_eq!(entry.roots.len(), SAMPLE_ROOT_COUNT);
-        assert_eq!(entry.roots[0].source, "img");
-        assert_eq!(entry.roots[0].target, "models");
-        assert!(!entry.roots[0].runtime_file);
+        let first_root = entry.roots.first().expect("a root");
+        assert_eq!(first_root.source, "img");
+        assert_eq!(first_root.target, "models");
+        assert!(!first_root.runtime_file);
         let executable = entry
             .roots
             .iter()

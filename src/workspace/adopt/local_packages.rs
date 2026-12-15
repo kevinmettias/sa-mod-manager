@@ -58,7 +58,7 @@ pub(super) fn create_local_package(
         || state.join("local-packages").join(&id).exists()
     {
         id = format!("{base}_{suffix}");
-        suffix += 1;
+        suffix = suffix.saturating_add(1);
     }
     let manifest_dir = state.join("local-packages").join(&id);
     fs::create_dir_all(&manifest_dir)?;

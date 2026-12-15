@@ -70,10 +70,11 @@ fn an_adopted_saints_row_the_third_folder_stays_where_it_lies()
             &state_directory(&game_root).join("profiles").join("adopted.json"),
         )
         .fixture("read profile");
-        let config =
-            read_mod_config_json(&profile.mods[0].config).fixture("read local package");
-        assert_eq!(config.install_roots[0].target, "Mods/MyMod", "{executable}");
-        assert_ne!(config.install_roots[0].kind, "modloader", "{executable}");
+        let adopted = profile.mods.first().expect("the adopted mod");
+        let config = read_mod_config_json(&adopted.config).fixture("read local package");
+        let install_root = config.install_roots.first().expect("an install root");
+        assert_eq!(install_root.target, "Mods/MyMod", "{executable}");
+        assert_ne!(install_root.kind, "modloader", "{executable}");
         fs::remove_dir_all(&game_root).fixture("remove fixture");
     }
 }

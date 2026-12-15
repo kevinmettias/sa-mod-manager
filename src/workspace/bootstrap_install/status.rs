@@ -42,8 +42,8 @@ pub(crate) fn collect_bootstrap_installs(game_root: &Path) -> Vec<BootstrapInsta
             let state = installed_file_state(file, &destination);
             match state.as_str()
             {
-                "changed" => changed += 1,
-                "missing" => missing += 1,
+                "changed" => changed = changed.saturating_add(1),
+                "missing" => missing = missing.saturating_add(1),
                 _ =>
                 {}
             }

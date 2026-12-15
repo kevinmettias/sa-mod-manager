@@ -49,11 +49,14 @@ fn an_interrupted_install_is_recoverable_and_leaves_unapplied_files_alone()
     )
     .fixture("write manifest");
     let statuses = collect_bootstrap_installs(&root);
-    assert!(statuses[0].in_progress);
+    assert!(statuses.first().expect("the bootstrap install").in_progress);
 
     let uninstall = uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("recover");
-    assert_eq!(uninstall.actions[0].action, "restored");
-    assert_eq!(uninstall.actions[1].action, "unchanged");
+    let [first, second, ..] = uninstall.actions.as_slice() else {
+        panic!("expected two uninstall actions, got {}", uninstall.actions.len());
+    };
+    assert_eq!(first.action, "restored");
+    assert_eq!(second.action, "unchanged");
     assert_eq!(
         fs::read(root.join("d3d9.dll")).fixture("read restored"),
         b"original"
@@ -116,14 +119,17 @@ fn an_interrupted_uninstall_is_finished_by_a_rerun()
         &fs::read_to_string(&manifest_path).fixture("read manifest"),
     )
     .fixture("parse manifest");
-    assert_ne!(manifest["in_progress"], serde_json::json!(true), "the record is not marked");
+    assert_ne!(manifest.get("in_progress"), Some(&serde_json::json!(true)), "the record is not marked");
 
     // An uninstall interrupted after restoring a.asi: the record is marked
     // in progress and b.asi still holds what the install wrote. A rerun
     // leaves the already-restored file alone and restores the other.
     fs::write(root.join("b.asi"), b"new-b").fixture("write fixture");
     fs::write(root.join("a.asi"), b"old-a").fixture("write fixture");
-    manifest["in_progress"] = serde_json::json!(true);
+    manifest
+        .as_object_mut()
+        .expect("the manifest is a JSON object")
+        .insert("in_progress".to_string(), serde_json::json!(true));
     fs::write(&manifest_path, manifest.to_string()).fixture("write manifest");
     uninstall_bootstrap(&root, "m", DryRun::Apply).fixture("finish uninstall");
     assert_eq!(fs::read(root.join("a.asi")).fixture("read"), b"old-a");

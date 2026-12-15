@@ -100,7 +100,7 @@ fn image_name_score(path: &Path) -> u32
         .and_then(OsStr::to_str)
         .unwrap_or("")
         .to_ascii_lowercase();
-    let mut score = 1;
+    let mut score: u32 = 1;
     for (needle, weight) in [
         ("preview", SCORE_PREVIEW),
         ("thumbnail", SCORE_THUMBNAIL),
@@ -113,7 +113,7 @@ fn image_name_score(path: &Path) -> u32
     {
         if name.contains(needle)
         {
-            score += weight;
+            score = score.saturating_add(weight);
         }
     }
     if matches!(
@@ -121,7 +121,7 @@ fn image_name_score(path: &Path) -> u32
         "screenshot" | "screenshots" | "preview" | "previews" | "images" | "image"
     )
     {
-        score += SCORE_IMAGE_DIRECTORY;
+        score = score.saturating_add(SCORE_IMAGE_DIRECTORY);
     }
     return score;
 }

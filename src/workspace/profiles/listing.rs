@@ -39,7 +39,7 @@ pub(super) fn profile_files(profiles: &Path) -> Result<(Vec<PathBuf>, usize), Ap
         }
         else if has_extension_equal_to(&path, "profile")
         {
-            legacy += 1;
+            legacy = legacy.saturating_add(1);
         }
     }
     found.sort();

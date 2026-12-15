@@ -78,7 +78,7 @@ fn collect_log_errors(name: &str, text: &str, summary: &mut GtaIvLogSummary)
         {
             continue;
         }
-        summary.error_lines += 1;
+        summary.error_lines = summary.error_lines.saturating_add(1);
         if summary.evidence.len() < ERROR_EVIDENCE_LINES
         {
             summary

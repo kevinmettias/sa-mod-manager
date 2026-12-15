@@ -127,8 +127,8 @@ pub(crate) fn apply_adopt(
                     entries: &mut entries,
                 })?
                 .is_some();
-                identity_roots += usize::from(adopted);
-                skipped_existing += usize::from(!adopted);
+                identity_roots = identity_roots.saturating_add(usize::from(adopted));
+                skipped_existing = skipped_existing.saturating_add(usize::from(!adopted));
                 continue;
             }
             if path.is_file()
@@ -164,21 +164,21 @@ pub(crate) fn apply_adopt(
         if (merge && existing_ids.contains(&id.to_ascii_lowercase()))
             || !added_ids.insert(id.to_ascii_lowercase())
         {
-            skipped_existing += 1;
+            skipped_existing = skipped_existing.saturating_add(1);
             continue;
         }
         if is_local
         {
-            local += 1;
+            local = local.saturating_add(1);
         }
         else
         {
-            matched += 1;
+            matched = matched.saturating_add(1);
         }
+        let listed_order = i32::try_from(index).map_or(i32::MAX, |offset| BASE_LOAD_ORDER.saturating_add(offset));
         let load_order = priorities
             .as_ref()
-            .map(|priorities| priorities.for_folder(&candidate.folder))
-            .unwrap_or(BASE_LOAD_ORDER + index as i32);
+            .map_or(listed_order, |priorities| priorities.for_folder(&candidate.folder));
         let mut root_overrides = BTreeMap::new();
         if !is_local
         {
@@ -186,7 +186,7 @@ pub(crate) fn apply_adopt(
             let overrides = identity_root_overrides(&config_path, &live_folder_path)?;
             for (source, target) in overrides
             {
-                identity_roots += 1;
+                identity_roots = identity_roots.saturating_add(1);
                 root_overrides.insert(
                     source,
                     ProfileRootOverride {
@@ -225,7 +225,7 @@ pub(crate) fn apply_adopt(
         profile: profile_name,
         matched,
         local,
-        skipped_bootstrap: report.bootstrap.len() + report.root_asis.len(),
+        skipped_bootstrap: report.bootstrap.len().saturating_add(report.root_asis.len()),
         skipped_direct: report.direct_changes.len(),
         skipped_existing,
         identity_roots,

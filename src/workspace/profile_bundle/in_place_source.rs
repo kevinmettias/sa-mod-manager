@@ -36,5 +36,5 @@ pub(super) fn is_in_a_manager_library(path: &Path) -> bool
         .collect();
     return names
         .windows(PATH_PAIR_WINDOW)
-        .any(|pair| pair[0] == ".sa-mod-manager" && pair[1] == "library");
+        .any(|pair| pair == [".sa-mod-manager", "library"]);
 }

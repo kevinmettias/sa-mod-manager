@@ -201,7 +201,7 @@ pub(super) fn process_hook_requests(config: &RuntimeHookConfig) -> Result<usize,
             &response_path_value,
             &format!("{text}\n"),
         )?;
-        handled += 1;
+        handled = handled.saturating_add(1);
     }
     return Ok(handled);
 }

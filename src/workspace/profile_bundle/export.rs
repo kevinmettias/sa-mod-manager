@@ -79,11 +79,16 @@ pub(crate) fn export_profile_bundle(
     // IgnoreMods. Both are written even when empty: an import replaces the
     // target's own with exactly these.
     let separators = read_separators(&state, &profile_name);
-    bundle["separators"] = serde_json::to_value(&separators)
+    let separators = serde_json::to_value(&separators)
         .map_err(|err| AppError::Tool(format!("serialize separators: {err}")))?;
     let priorities = read_modloader_overrides(&state, &profile_name);
-    bundle["modloader_priority"] = serde_json::to_value(&priorities)
+    let priorities = serde_json::to_value(&priorities)
         .map_err(|err| AppError::Tool(format!("serialize ModLoader priorities: {err}")))?;
+    if let Some(fields) = bundle.as_object_mut()
+    {
+        fields.insert("separators".to_string(), separators);
+        fields.insert("modloader_priority".to_string(), priorities);
+    }
     let text = serde_json::to_string_pretty(&bundle)
         .map_err(|err| AppError::Tool(format!("serialize profile bundle: {err}")))?;
     let output = output.map(Path::to_path_buf).unwrap_or_else(|| {

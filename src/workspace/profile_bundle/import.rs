@@ -232,7 +232,7 @@ pub(super) fn import_bundle(
         {
             // A dev link or adopted folder lives outside the library by design;
             // keep its in-place path when it still exists on this machine.
-            in_place_sources += 1;
+            in_place_sources = in_place_sources.saturating_add(1);
             object.insert(
                 "source_root".to_string(),
                 serde_json::Value::String(existing.display().to_string()),
@@ -261,7 +261,7 @@ pub(super) fn import_bundle(
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if config_path.exists() && (!force || keep_configs.contains(&id))
         {
-            kept_existing += 1;
+            kept_existing = kept_existing.saturating_add(1);
         }
         else
         {
@@ -272,7 +272,7 @@ pub(super) fn import_bundle(
             let config_text = serde_json::to_string_pretty(&config)
                 .map_err(|err| AppError::Tool(format!("serialize mod config: {err}")))?;
             write_text_atomic(&config_path, &format!("{config_text}\n"))?;
-            imported_mods += 1;
+            imported_mods = imported_mods.saturating_add(1);
         }
         config_paths.insert(id, config_path);
     }

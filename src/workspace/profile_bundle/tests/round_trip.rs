@@ -78,8 +78,10 @@ fn bundle_round_trips_profile_and_mod_config()
     let read = load_profile_for_edit(&root, "restored").fixture("read profile");
     assert_eq!(read.mods.len(), 1);
     let separators = read_separators(&state, "restored");
-    assert_eq!(separators.len(), 1, "the separator travels with the bundle");
-    assert_eq!(separators[0].name, "Visuals");
+    let [separator] = separators.as_slice() else {
+        panic!("the separator travels with the bundle, got {}", separators.len());
+    };
+    assert_eq!(separator.name, "Visuals");
     assert_eq!(
         read.extra
             .get("skip_files")

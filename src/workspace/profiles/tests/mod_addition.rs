@@ -36,7 +36,7 @@ fn adding_a_mod_the_profile_already_has_keeps_its_place_and_overrides()
     );
     write_profile_json(&game_root, &profile).fixture("write profile");
 
-    add_mod_to_profile_json(&game_root, "p", &configs[1]).fixture("add again");
+    add_mod_to_profile_json(&game_root, "p", configs.get(1).expect("the second mod's config")).fixture("add again");
 
     let profile = load_profile_for_edit(&game_root, "p").fixture("read profile");
     let order: Vec<&str> = profile.mods.iter().map(|entry| entry.id.as_str()).collect();
