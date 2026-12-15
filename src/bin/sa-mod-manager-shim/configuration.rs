@@ -28,59 +28,40 @@ pub(super) fn parse_configuration(arguments: Vec<String>) -> Result<Configuratio
     let mut choice: Option<Choice> = None;
     let mut dry_run = false;
     let mut command: Vec<String> = Vec::new();
-    let mut after_separator = false;
-    let mut index = 0;
-    while index < arguments.len()
+    let mut remaining = arguments.into_iter();
+    while let Some(argument) = remaining.next()
     {
-        let argument = &arguments[index];
-        if after_separator
-        {
-            command.push(argument.clone());
-            index += 1;
-            continue;
-        }
         match argument.as_str()
         {
             "--" =>
             {
-                after_separator = true;
-                index += 1;
+                command.extend(remaining.by_ref());
             }
             "--game" =>
             {
-                index += 1;
                 game_root = Some(PathBuf::from(
-                    arguments.get(index).ok_or("--game needs a path")?,
+                    remaining.next().ok_or("--game needs a path")?,
                 ));
-                index += 1;
             }
             "--manager" =>
             {
-                index += 1;
                 manager = Some(PathBuf::from(
-                    arguments.get(index).ok_or("--manager needs a path")?,
+                    remaining.next().ok_or("--manager needs a path")?,
                 ));
-                index += 1;
             }
             "--name" =>
             {
-                index += 1;
-                display_name =
-                    Some(arguments.get(index).ok_or("--name needs text")?.clone());
-                index += 1;
+                display_name = Some(remaining.next().ok_or("--name needs text")?);
             }
             "--choice" =>
             {
-                index += 1;
                 choice = Some(parse_choice(
-                    arguments.get(index).ok_or("--choice needs a value")?,
+                    &remaining.next().ok_or("--choice needs a value")?,
                 )?);
-                index += 1;
             }
             "--dry-run" =>
             {
                 dry_run = true;
-                index += 1;
             }
             other =>
             {
@@ -88,11 +69,10 @@ pub(super) fn parse_configuration(arguments: Vec<String>) -> Result<Configuratio
             }
         }
     }
-    if command.is_empty()
-    {
+    let Some(first_word) = command.first() else {
         return Err("no game command was supplied after `--`".to_string());
-    }
-    let executable = PathBuf::from(&command[0]);
+    };
+    let executable = PathBuf::from(first_word);
     let derived_root = executable
         .parent()
         .map(Path::to_path_buf)

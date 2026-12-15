@@ -95,9 +95,11 @@ fn the_prompt_asks_the_manager_for_its_launch_window()
 
     assert_eq!(choice, Some(Choice::LastProfile));
     let calls = manager_calls(&configuration);
-    assert_eq!(calls.len(), 1, "{calls:?}");
-    assert!(calls[0].starts_with("launch-dialog choose --name "), "{calls:?}");
-    assert!(calls[0].ends_with("--profile Full --run-pending"), "{calls:?}");
+    let [call] = calls.as_slice() else {
+        panic!("expected one manager call, got {calls:?}");
+    };
+    assert!(call.starts_with("launch-dialog choose --name "), "{calls:?}");
+    assert!(call.ends_with("--profile Full --run-pending"), "{calls:?}");
     std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");
 }
 
@@ -135,7 +137,8 @@ fn an_error_goes_to_the_managers_window_in_full_and_into_the_launch_log()
     let shown = std::fs::read_to_string(configuration.game_root.join("message.txt")).expect("read the message");
     assert!(shown.contains(&marker) && shown.contains("second line of the error"), "{shown}");
     let calls = manager_calls(&configuration);
-    assert!(calls[0].starts_with("launch-dialog error --name "), "{calls:?}");
+    let first = calls.first().expect("the manager was called");
+    assert!(first.starts_with("launch-dialog error --name "), "{calls:?}");
     let log = std::fs::read_to_string(log_directory().join(LOG_FILE)).expect("read the launch log");
     assert!(log.contains(&format!("usage error: {marker}\n    second line of the error")), "{log}");
     std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");
@@ -197,13 +200,15 @@ fn play_in_the_manager_window_launches_the_active_profile_from_the_prompt()
     assert_eq!(run_manager(&configuration), 0);
 
     let calls = manager_calls(&configuration);
-    assert_eq!(calls.len(), 2, "{calls:?}");
+    let [window, launch] = calls.as_slice() else {
+        panic!("expected two manager calls, got {calls:?}");
+    };
     assert!(
-        calls[0].starts_with("ui --game ") && calls[0].ends_with(" --steam-prompt"),
+        window.starts_with("ui --game ") && window.ends_with(" --steam-prompt"),
         "the window opens for the prompt: {calls:?}"
     );
     assert!(
-        calls[1].starts_with("launch-active --game "),
+        launch.starts_with("launch-active --game "),
         "the prompt launches the profile the window chose: {calls:?}"
     );
     std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");

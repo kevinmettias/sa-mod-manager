@@ -20,11 +20,13 @@ pub(super) fn resolve_command(configuration: &Configuration) -> Result<ResolvedC
                 configuration.game_root.display()
             )
         })?;
-    let mut executable: Option<PathBuf> = None;
-    let mut consumed = 0;
+    let mut resolved: Option<(PathBuf, &[String])> = None;
     for end in 1..=configuration.command.len()
     {
-        let candidate = configuration.command[..end].join(" ");
+        let Some((words, rest)) = configuration.command.split_at_checked(end) else {
+            break;
+        };
+        let candidate = words.join(" ");
         let mut path = PathBuf::from(&candidate);
         if !path.is_file()
         {
@@ -38,17 +40,16 @@ pub(super) fn resolve_command(configuration: &Configuration) -> Result<ResolvedC
         }
         if path.is_file()
         {
-            executable = Some(path);
-            consumed = end;
+            resolved = Some((path, rest));
             break;
         }
     }
-    let executable = executable.ok_or_else(|| {
-        format!(
+    let Some((executable, arguments)) = resolved else {
+        return Err(format!(
             "the Steam command executable was not found: {}",
-            configuration.command[0]
-        )
-    })?;
+            configuration.command.first().map_or("", String::as_str)
+        ));
+    };
     let canonical = executable.canonicalize().map_err(|error| {
         format!("resolve game executable {}: {error}", executable.display())
     })?;
@@ -69,6 +70,6 @@ pub(super) fn resolve_command(configuration: &Configuration) -> Result<ResolvedC
     }
     return Ok(ResolvedCommand {
         executable: canonical,
-        arguments: configuration.command[consumed..].to_vec(),
+        arguments: arguments.to_vec(),
     });
 }

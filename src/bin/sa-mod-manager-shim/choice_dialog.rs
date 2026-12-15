@@ -115,11 +115,14 @@ pub(super) fn show_native_dialog(display_name: &str, content: &PromptContent<'_>
     let words = dialog_template(&title, &body, profile.is_some());
     // `DLGTEMPLATE` requires DWORD alignment; `Vec<u16>` is only word
     // aligned by contract. Keep the bytes in a `Vec<u32>` backing store.
-    let mut aligned = vec![0u32; words.len().div_ceil(2)];
-    for (index, word) in words.into_iter().enumerate()
-    {
-        aligned[index / 2] |= (word as u32) << ((index % 2) * 16);
-    }
+    let aligned: Vec<u32> = words
+        .chunks(2)
+        .map(|pair| {
+            let low = pair.first().copied().map_or(0, u32::from);
+            let high = pair.get(1).copied().map_or(0, u32::from);
+            return low | (high << 16);
+        })
+        .collect();
     let mut state = DialogState {
         has_profile: profile.is_some(),
     };
@@ -177,10 +180,10 @@ pub(super) unsafe extern "system" fn dialog_procedure(
             };
             if unsafe { GetWindowRect(dialog, &mut rect) } != 0
             {
-                let width = rect.right - rect.left;
-                let height = rect.bottom - rect.top;
-                let x = (unsafe { GetSystemMetrics(SM_CXSCREEN) } - width) / 2;
-                let y = (unsafe { GetSystemMetrics(SM_CYSCREEN) } - height) / 2;
+                let width = rect.right.saturating_sub(rect.left);
+                let height = rect.bottom.saturating_sub(rect.top);
+                let x = unsafe { GetSystemMetrics(SM_CXSCREEN) }.saturating_sub(width) / 2;
+                let y = unsafe { GetSystemMetrics(SM_CYSCREEN) }.saturating_sub(height) / 2;
                 unsafe {
                     SetWindowPos(dialog, null_mut(), x, y, 0, 0, 0x0001 | 0x0004);
                 }
