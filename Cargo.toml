@@ -29,8 +29,10 @@ wrong_self_convention = "allow"
 float_cmp = "deny"
 arithmetic_side_effects = "deny"
 indexing_slicing = "deny"
-all = "warn"
-pedantic = "warn"
+# `priority = -1` lets the specific lints above override these groups; at the
+# same priority the groups win, and the allows above would not take effect.
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
 
 [workspace.lints.rust]
 unsafe_code = "warn"
