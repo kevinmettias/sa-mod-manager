@@ -18,9 +18,12 @@ fn option_paths_render_as_an_indented_tree()
     ];
     let lines = option_tree_lines(&options);
     // Sorted so a parent always precedes its children.
-    assert_eq!(lines[0], "Standalone");
-    assert_eq!(lines[1], "optionals");
-    assert_eq!(lines[THIRD_LINE_INDEX], "  optionals/ENB presets");
+    assert_eq!(lines.first().map(String::as_str), Some("Standalone"));
+    assert_eq!(lines.get(1).map(String::as_str), Some("optionals"));
+    assert_eq!(lines.get(THIRD_LINE_INDEX).map(String::as_str), Some("  optionals/ENB presets"));
     // Only ancestors that are themselves options add indentation.
-    assert_eq!(lines[FOURTH_LINE_INDEX], "  optionals/Optional presets/motion blur");
+    assert_eq!(
+        lines.get(FOURTH_LINE_INDEX).map(String::as_str),
+        Some("  optionals/Optional presets/motion blur")
+    );
 }

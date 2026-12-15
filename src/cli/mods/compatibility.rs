@@ -250,12 +250,12 @@ pub(in crate::cli) fn scan_mods_compat(game_root: &Path, mods_root: &Path) -> Re
             continue;
         };
         apply_readme_compat_heuristic(game_root, &config.id, &root)?;
-        scanned += 1;
+        scanned = scanned.saturating_add(1);
         if read_mod_config_json(&path)?
             .game_compatibility
             .is_some()
         {
-            with_metadata += 1;
+            with_metadata = with_metadata.saturating_add(1);
         }
     }
     return Ok((scanned, with_metadata));

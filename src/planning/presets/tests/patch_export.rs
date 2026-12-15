@@ -10,12 +10,15 @@ fn a_mix_exports_as_a_profile_patch_document()
     let overlay = parse_preset("[EFFECT]\nSharp=5\n");
     let document =
         preset_patch_document(base, &overlay, &[], "Presets/custom.ini").fixture("document");
-    let operations = document["patches"]["Presets/custom.ini"]
-        .as_array()
+    let operations = document
+        .get("patches")
+        .and_then(|patches| patches.get("Presets/custom.ini"))
+        .and_then(serde_json::Value::as_array)
         .fixture("operations");
     assert_eq!(operations.len(), 1);
-    assert_eq!(operations[0]["op"], "set-key");
-    assert_eq!(operations[0]["key"], "Sharp");
-    assert_eq!(operations[0]["value"], "5");
-    assert_eq!(operations[0]["section"], "EFFECT");
+    let operation = operations.first().fixture("one operation");
+    assert_eq!(operation.get("op"), Some(&serde_json::json!("set-key")));
+    assert_eq!(operation.get("key"), Some(&serde_json::json!("Sharp")));
+    assert_eq!(operation.get("value"), Some(&serde_json::json!("5")));
+    assert_eq!(operation.get("section"), Some(&serde_json::json!("EFFECT")));
 }

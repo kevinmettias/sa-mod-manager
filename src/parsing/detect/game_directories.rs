@@ -81,7 +81,7 @@ pub(super) fn root_before_known_game_directory(path: &str, adapter: Option<GameA
             {
                 return ".".to_string();
             }
-            return parts[..idx].join("/");
+            return parts.get(..idx).map_or_else(|| path.to_string(), |tree| tree.join("/"));
         }
     }
     return top_install_root(path).to_string();

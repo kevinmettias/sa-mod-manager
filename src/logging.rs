@@ -282,9 +282,10 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
         assert!(has_rotated_if_over_limit(&log, SAMPLE_ROTATE_LIMIT));
         assert_eq!(
-            fs::read(&backup).expect("the test fixture is created before this assertion reads it")
-                [0],
-            b'y'
+            fs::read(&backup)
+                .expect("the test fixture is created before this assertion reads it")
+                .first(),
+            Some(&b'y')
         );
 
         fs::remove_dir_all(&dir)

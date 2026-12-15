@@ -47,7 +47,9 @@ pub(super) fn loose_content_source_root(parts: &[&str]) -> String
     {
         return parts.join("/");
     }
-    return parts[..parts.len() - 1].join("/");
+    return parts
+        .split_last()
+        .map_or_else(|| parts.join("/"), |(_, folders)| folders.join("/"));
 }
 
 /// A file inside the adapter's loose overlay folder (GTA IV `update/`) is a
@@ -65,10 +67,7 @@ pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> 
     let folder = adapter.loose_overlay_folder()?;
     let file_index = detection.parts.len().checked_sub(1)?;
     let overlay_index = detection.parts.iter().position(|part| *part == folder)?;
-    if overlay_index >= file_index
-    {
-        return None;
-    }
+    let depth_below_overlay = file_index.checked_sub(overlay_index).filter(|depth| *depth > 0)?;
     let extension = detection
         .lower
         .rsplit_once('.')
@@ -78,7 +77,7 @@ pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> 
     {
         return None;
     }
-    let directly_in_overlay = overlay_index + 1 == file_index;
+    let directly_in_overlay = depth_below_overlay == 1;
     let source_end = if directly_in_overlay
     {
         detection.original_parts.len()
@@ -87,7 +86,7 @@ pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> 
     {
         file_index
     };
-    let source_root = detection.original_parts[..source_end].join("/");
+    let source_root = detection.original_parts.get(..source_end)?.join("/");
     let mut notes = BTreeSet::new();
     notes.insert(format!(
         "Loose {folder}/ overlay content; the game loads it, whole archives included, from there"

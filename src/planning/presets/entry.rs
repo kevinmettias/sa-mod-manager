@@ -47,7 +47,7 @@ pub(crate) fn parse_preset(text: &str) -> Vec<PresetEntry>
             section: section.clone(),
             key: key.to_string(),
             value: value.to_string(),
-            line: index + 1,
+            line: index.saturating_add(1),
         });
     }
     return entries;

@@ -55,12 +55,9 @@ pub(super) fn modloader_content_candidate(detection: &CandidateDetection) -> Ins
 
 pub(super) fn modloader_content_source_root(detection: &CandidateDetection) -> String
 {
-    if detection.original_parts.len() > 1
+    if let [first, second, ..] = detection.original_parts
     {
-        return format!(
-            "{}/{}",
-            detection.original_parts[0], detection.original_parts[1]
-        );
+        return format!("{first}/{second}");
     }
     return detection
         .original_parts
@@ -81,8 +78,9 @@ pub(super) fn nested_modloader_content_candidate(
     // Keep the mod folder immediately under `modloader` when there is one; the
     // planner prefixes its own package folder, so the mod lands as
     // modloader/<package>/<contents>.
-    let end = (index + DETECTION_OFFSET).min(detection.original_parts.len());
-    let source_root = detection.original_parts[..end].join("/");
+    let end = index.saturating_add(DETECTION_OFFSET);
+    let kept = detection.original_parts.get(..end).unwrap_or(detection.original_parts);
+    let source_root = kept.join("/");
     let metadata = CandidateMetadata { component_paths, notes };
     return install_candidate_from_detection(
         DetectedInstallTarget {

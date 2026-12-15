@@ -111,7 +111,7 @@ pub(super) fn detect_cleo_candidate(detection: &CandidateDetection) -> Option<In
 {
     let lower = detection.lower;
     let parts = detection.parts;
-    if parts[0] == "cleo" || has_cleo_script_extension(lower)
+    if parts.first() == Some(&"cleo") || has_cleo_script_extension(lower)
     {
         let notes = BTreeSet::new();
         let path = detection.path;

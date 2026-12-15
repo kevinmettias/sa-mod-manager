@@ -26,8 +26,8 @@ fn a_mix_plan_applies_each_pick_in_order()
         .fixture("apply mix plan");
     assert_eq!(text, "[EFFECT]\nSharp=9\nSky=0\n");
     assert_eq!(reports.len(), SAMPLE_DIFF_COUNT);
-    assert_eq!(reports[0].applied, 1);
-    assert_eq!(reports[1].applied, 1);
+    let applied: Vec<usize> = reports.iter().map(|report| report.applied).collect();
+    assert_eq!(applied, vec![1, 1]);
     fs::remove_dir_all(&dir).fixture("remove fixture");
 }
 
@@ -45,11 +45,11 @@ fn a_saved_mix_plan_matches_the_reader()
         },
     ];
     let document = preset_mix_plan_document(&picks);
-    assert_eq!(document["version"], 1);
-    assert_eq!(document["picks"][0]["from"], "overlay.ini");
-    assert_eq!(document["picks"][0]["only"][0], "EFFECT/Sharp");
+    assert_eq!(document.pointer("/version"), Some(&serde_json::json!(1)));
+    assert_eq!(document.pointer("/picks/0/from"), Some(&serde_json::json!("overlay.ini")));
+    assert_eq!(document.pointer("/picks/0/only/0"), Some(&serde_json::json!("EFFECT/Sharp")));
     assert!(
-        document["picks"][1].get("only").is_none(),
+        document.pointer("/picks/1/only").is_none(),
         "empty only is omitted"
     );
 }

@@ -68,19 +68,18 @@ fn a_cleo_config_beside_its_script_joins_the_cleo_root()
         .iter()
         .filter(|candidate| candidate.source_root == "Interface HD/cleo")
         .collect();
-    assert_eq!(
-        cleo.len(),
-        1,
-        "one CLEO root, not a folder plus a config root"
-    );
-    assert!(cleo[0].component_paths.contains(&Component::Cleo));
+    let [cleo_root] = cleo.as_slice() else
+    {
+        panic!("one CLEO root, not a folder plus a config root: {} found", cleo.len());
+    };
+    assert!(cleo_root.component_paths.contains(&Component::Cleo));
     assert!(
-        cleo[0]
+        cleo_root
             .file_paths
             .iter()
             .any(|path| path.ends_with("Enhance ParticleTXD.ini")),
         "the config belongs to the CLEO root: {:?}",
-        cleo[0].file_paths
+        cleo_root.file_paths
     );
     std::fs::remove_dir_all(&root).expect("remove fixture");
 }

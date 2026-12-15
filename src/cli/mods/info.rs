@@ -125,9 +125,10 @@ pub(in crate::cli) fn handle_mod_info_command(arguments: Vec<String>) -> Result<
         {
             println!("  {note}");
         }
-        if item.notes.len() > MOD_INFO_NOTE_LIMIT
+        let hidden = item.notes.len().saturating_sub(MOD_INFO_NOTE_LIMIT);
+        if hidden > 0
         {
-            println!("  ... and {} more", item.notes.len() - MOD_INFO_NOTE_LIMIT);
+            println!("  ... and {hidden} more");
         }
     }
     if !item.readme_conflicts.is_empty()
@@ -203,11 +204,9 @@ pub(in crate::cli) fn print_manual_step_targets(item: &ImportedMod, payload_path
             oiv_target_label(&target.archive, &target.destination)
         );
     }
-    if step_targets.len() > MOD_INFO_TARGET_LIMIT
+    let hidden = step_targets.len().saturating_sub(MOD_INFO_TARGET_LIMIT);
+    if hidden > 0
     {
-        println!(
-            "      ... and {} more",
-            step_targets.len() - MOD_INFO_TARGET_LIMIT
-        );
+        println!("      ... and {hidden} more");
     }
 }

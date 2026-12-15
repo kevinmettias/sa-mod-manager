@@ -14,22 +14,23 @@ fn diff_lists_only_differing_settings_with_both_sides()
         .map(|difference| difference.identity.as_str())
         .collect();
     assert_eq!(ids, vec!["A/Changed", "A/OnlyOverlay", "OnlyBase/K"]);
+    let changed = differences.first().expect("the changed setting");
     assert_eq!(
-        differences[0]
-            .base
-            .as_ref()
-            .map(|value| value.value.as_str()),
+        changed.base.as_ref().map(|value| value.value.as_str()),
         Some("1")
     );
     assert_eq!(
-        differences[0]
-            .overlay
-            .as_ref()
-            .map(|value| value.value.as_str()),
+        changed.overlay.as_ref().map(|value| value.value.as_str()),
         Some("2")
     );
-    assert!(differences[1].base.is_none(), "only in the overlay");
-    assert!(differences[SECOND_ENTRY_INDEX].overlay.is_none(), "only in the base");
+    assert!(
+        differences.get(1).expect("the overlay-only setting").base.is_none(),
+        "only in the overlay"
+    );
+    assert!(
+        differences.get(SECOND_ENTRY_INDEX).expect("the base-only setting").overlay.is_none(),
+        "only in the base"
+    );
 }
 
 #[test]
@@ -39,12 +40,10 @@ fn inline_comments_are_not_setting_differences()
     let overlay = parse_preset("[A]\nKey=0 // overlay note\nOther=2 // new\n");
     let differences = diff_presets(base, &overlay);
     assert_eq!(differences.len(), 1, "{differences:?}");
-    assert_eq!(differences[0].key, "Other");
+    let other = differences.first().expect("one difference");
+    assert_eq!(other.key, "Other");
     assert_eq!(
-        differences[0]
-            .overlay
-            .as_ref()
-            .map(|value| value.value.as_str()),
+        other.overlay.as_ref().map(|value| value.value.as_str()),
         Some("2 // new"),
         "the reported value keeps the line the file has"
     );
@@ -53,8 +52,9 @@ fn inline_comments_are_not_setting_differences()
     let patches = mix.patches;
     let unmatched = mix.unmatched_selectors;
     assert_eq!(patches.len(), 1, "an equal value with another comment is not mixed");
-    assert_eq!(patches[0].key.as_deref(), Some("Other"));
-    assert_eq!(patches[0].value.as_deref(), Some("2 // new"));
+    let patch = patches.first().expect("one patch");
+    assert_eq!(patch.key.as_deref(), Some("Other"));
+    assert_eq!(patch.value.as_deref(), Some("2 // new"));
     assert!(unmatched.is_empty());
 
     // Tab-separated inline comments are the same convention.
@@ -82,7 +82,7 @@ fn a_repeated_overlay_key_mixes_its_effective_value_once()
     let changed = parse_preset("[A]\nClouds - Coverage=0.0\nClouds - Coverage=0.9\n");
     let patches = selected_mix_patches(base, &changed, &[]).patches;
     assert_eq!(patches.len(), 1);
-    assert_eq!(patches[0].value.as_deref(), Some("0.9")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+    assert_eq!(patches.first().expect("one patch").value.as_deref(), Some("0.9")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     let outcome = apply_line_patches(base_repeated, &patches);
     assert_eq!( // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         outcome.text, "[A]\nClouds - Coverage=0.9\nClouds - Coverage=0.9\n",

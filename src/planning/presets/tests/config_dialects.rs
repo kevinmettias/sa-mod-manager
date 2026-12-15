@@ -21,8 +21,9 @@ fn spaced_enb_parameter_names_are_settings()
     let patches = mix.patches;
     let unmatched = mix.unmatched_selectors;
     assert_eq!(patches.len(), 1);
-    assert_eq!(patches[0].key.as_deref(), Some("Bloom - Size"));
-    assert_eq!(patches[0].value.as_deref(), Some("0.25")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+    let patch = patches.first().expect("one selected patch");
+    assert_eq!(patch.key.as_deref(), Some("Bloom - Size"));
+    assert_eq!(patch.value.as_deref(), Some("0.25")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert!(unmatched.is_empty());
     let outcome = apply_line_patches(base, &patches);
     assert!(outcome.text.contains("Bloom - Size=0.25"), "{}", outcome.text);
@@ -40,8 +41,9 @@ fn tab_separated_settings_parse_and_mix()
     let base = "heightReflect.width\t100.00\t\nheightReflect.height\t250.00\n";
     let entries = parse_preset(base);
     assert_eq!(entries.len(), SAMPLE_DIFF_COUNT);
-    assert_eq!(entries[0].key, "heightReflect.width");
-    assert_eq!(entries[0].value, "100.00"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+    let first = entries.first().expect("a first setting");
+    assert_eq!(first.key, "heightReflect.width");
+    assert_eq!(first.value, "100.00"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
 
     let overlay = parse_preset("heightReflect.width\t120.00\nheightReflect.height\t250.00\n");
     let mix = selected_mix_patches(base, &overlay, &[]);
@@ -84,7 +86,10 @@ fn a_commented_section_header_still_scopes_its_settings()
 
     let differences = diff_presets(base, &overlay);
     assert_eq!(differences.len(), 1, "{differences:?}");
-    assert_eq!(differences[0].identity, "LIGHT2/LightIntensity");
+    assert_eq!(
+        differences.first().expect("one difference").identity,
+        "LIGHT2/LightIntensity"
+    );
     let mix = selected_mix_patches(base, &overlay, &["*".to_string()]);
     let patches = mix.patches;
     let unmatched = mix.unmatched_selectors;

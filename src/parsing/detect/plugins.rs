@@ -8,12 +8,10 @@ use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, Candidate
 /// reporting that the package needs an explicit bootstrap step.
 pub(super) fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if detection.parts.len() != 1
-    {
+    let [name] = detection.parts else {
         return None;
-    }
-    let name = detection.parts[0];
-    if !crate::constants::loader_proxy_file_names().contains(&name)
+    };
+    if !crate::constants::loader_proxy_file_names().contains(name)
     {
         return None;
     }

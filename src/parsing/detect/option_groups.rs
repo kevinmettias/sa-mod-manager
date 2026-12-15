@@ -38,15 +38,15 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
                 // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
                 if lower == "optionals" || lower == "(optionals)" || lower == "en" || lower == "pt"
                 {
-                    (idx + DETECTION_OFFSET).min(part_count)
+                    idx.saturating_add(DETECTION_OFFSET).min(part_count)
                 }
                 else
                 {
-                    (idx + 1).min(part_count)
+                    idx.saturating_add(1).min(part_count)
                 };
             if depth > 0
             {
-                let option_group = parts[..depth].join("/");
+                let option_group = parts.get(..depth)?.join("/");
                 return Some(option_group);
             }
         }
@@ -59,7 +59,7 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
 /// extra, though it contains the word.
 pub(super) fn has_extra_names(lower: &str) -> bool
 {
-    return lower
-        .match_indices("extra")
-        .any(|(index, word)| !lower[index + word.len()..].starts_with("ct"));
+    // Each piece after the first follows one "extra"; the next "extra" starts
+    // with "e", so a piece cut short by it never reads as "ct".
+    return lower.split("extra").skip(1).any(|after| !after.starts_with("ct"));
 }

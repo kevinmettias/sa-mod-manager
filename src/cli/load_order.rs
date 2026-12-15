@@ -95,10 +95,15 @@ pub(super) fn handle_load_order_command(arguments: Vec<String>) -> Result<(), Ap
             "--mo2 and --bethesda describe different list formats; pass one",
         ));
     }
-    let list_operations = usize::from(import_list.is_some())
-        + usize::from(!import_loot.is_empty())
-        + usize::from(export_list.is_some())
-        + usize::from(export_loot.is_some());
+    let list_operations = [
+        import_list.is_some(),
+        !import_loot.is_empty(),
+        export_list.is_some(),
+        export_loot.is_some(),
+    ]
+    .into_iter()
+    .filter(|requested| *requested)
+    .count();
     if list_operations > 1
     {
         return Err(usage_error(
@@ -295,7 +300,7 @@ pub(super) fn handle_load_order_command(arguments: Vec<String>) -> Result<(), Ap
             imported.unmatched.len(),
             if dry_run { " (dry run; nothing written)" } else { "" }
         );
-        if imported.activated + imported.deactivated > 0
+        if imported.activated > 0 || imported.deactivated > 0
         {
             let activation = if dry_run { "would enable" } else { "enabled" };
             println!(

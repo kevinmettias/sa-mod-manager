@@ -261,11 +261,9 @@ pub(super) fn print_foreign_paths(label: &str, paths: &[String])
     {
         println!("  {label}: {path}");
     }
-    if paths.len() > FOREIGN_DIFF_SAMPLE
+    let hidden = paths.len().saturating_sub(FOREIGN_DIFF_SAMPLE);
+    if hidden > 0
     {
-        println!(
-            "  {label}: … and {} more",
-            paths.len() - FOREIGN_DIFF_SAMPLE
-        );
+        println!("  {label}: … and {hidden} more");
     }
 }

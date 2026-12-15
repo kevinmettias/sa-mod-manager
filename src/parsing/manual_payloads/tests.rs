@@ -49,8 +49,9 @@ fn save_packages_are_manual_save_data_not_game_files()
     fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
     let payloads = collect_manual_payloads(&root, &[fixture_entry("SGTA400")], &[]);
     assert_eq!(payloads.len(), 1);
-    assert_eq!(payloads[0].tool, "game saves");
-    assert!(payloads[0].reason.contains("save folder"));
+    let payload = payloads.first().expect("one manual payload");
+    assert_eq!(payload.tool, "game saves");
+    assert!(payload.reason.contains("save folder"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
@@ -98,7 +99,7 @@ fn uncovered_files_beside_manual_artifacts_are_named()
     let payloads = synthesize_unrecognized_payloads(&entries, &[], &manual, &[]);
     let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
     assert_eq!(paths, vec!["pedhealth.meta"]);
-    assert_eq!(payloads[0].tool, "manual placement");
+    assert_eq!(payloads.first().expect("one named payload").tool, "manual placement");
 }
 
 #[test]
@@ -204,7 +205,7 @@ fn binary_patches_name_the_patcher()
     fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
     let payloads = collect_manual_payloads(&root, &[fixture_entry("update/fix.xdelta")], &[]);
     assert_eq!(payloads.len(), 1);
-    assert!(payloads[0].tool.contains("xdelta"));
+    assert!(payloads.first().expect("one manual payload").tool.contains("xdelta"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
@@ -265,9 +266,10 @@ fn packages_shipping_the_game_executable_report_a_manual_step()
     let entries = vec![fixture_entry("GTAIV.exe"), fixture_entry("plugins/Probe.asi")];
     let payloads = collect_manual_payloads(&root, &entries, &[candidate_shape("plugins/Probe.asi")]);
     assert_eq!(payloads.len(), 1);
-    assert_eq!(payloads[0].path, "GTAIV.exe");
-    assert_eq!(payloads[0].tool, "game executable");
-    assert!(payloads[0].reason.contains("backup"));
+    let payload = payloads.first().expect("one manual payload");
+    assert_eq!(payload.path, "GTAIV.exe");
+    assert_eq!(payload.tool, "game executable");
+    assert!(payload.reason.contains("backup"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

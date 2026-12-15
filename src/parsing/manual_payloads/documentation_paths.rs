@@ -12,14 +12,13 @@ pub(crate) fn is_documentation_path(path: &str) -> bool
         .split('/')
         .filter(|part| !part.is_empty())
         .collect();
-    let Some(name) = parts.last() else {
+    let Some((name, ancestors)) = parts.split_last() else {
         return false;
     };
     if is_non_installable_name(name)
     {
         return true;
     }
-    let ancestors = &parts[..parts.len().saturating_sub(1)];
     if ancestors
         .iter()
         .any(|folder| is_documentation_folder_name(folder))
