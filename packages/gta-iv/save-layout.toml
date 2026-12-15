@@ -508,6 +508,123 @@ count = 64
 stride = 100
 element = { fields = [ { path = "pool_index", at = 0x0, type = "i32" }, { path = "start_1_x", at = 0x4, type = "f32" }, { path = "start_1_y", at = 0x8, type = "f32" }, { path = "start_1_z", at = 0xc, type = "f32" }, { path = "start_2_x", at = 0x14, type = "f32" }, { path = "start_2_y", at = 0x18, type = "f32" }, { path = "start_2_z", at = 0x1c, type = "f32" }, { path = "land_1_x", at = 0x24, type = "f32" }, { path = "land_1_y", at = 0x28, type = "f32" }, { path = "land_1_z", at = 0x2c, type = "f32" }, { path = "land_2_x", at = 0x34, type = "f32" }, { path = "land_2_y", at = 0x38, type = "f32" }, { path = "land_2_z", at = 0x3c, type = "f32" }, { path = "reward", at = 0x54, type = "i32" }, { path = "completed", at = 0x58, type = "bool8" }, { path = "found", at = 0x59, type = "bool8" } ] }
 
+[[format.field]]
+path = "stats.block_size"
+at = { anchor = "block", index = 13, plus = 0x0 }
+type = "u32"
+category = "stats"
+description = "Block 13 stored size; selects the 0x1724 old or 0x173C newer stats header."
+confidence = "verified"
+source = "SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.missions_passed"
+at = { anchor = "block", index = 13, plus = -4833, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Missions passed stat (ID 253)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.missions_failed"
+at = { anchor = "block", index = 13, plus = -4829, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Missions failed stat (ID 254)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.missions_attempted"
+at = { anchor = "block", index = 13, plus = -4825, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Missions attempted stat (ID 255)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.unique_stunt_jumps_found"
+at = { anchor = "block", index = 13, plus = -4769, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Unique stunt jumps found stat (ID 269)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.unique_stunt_jumps_completed"
+at = { anchor = "block", index = 13, plus = -4765, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Unique stunt jumps completed stat (ID 270)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.bridges_flown_under"
+at = { anchor = "block", index = 13, plus = -4721, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Number of bridges flown under stat (ID 281)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.activities_with_brucie"
+at = { anchor = "block", index = 13, plus = -4421, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Activities with Brucie stat (ID 356)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.activities_with_dwayne"
+at = { anchor = "block", index = 13, plus = -4417, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Activities with Dwayne stat (ID 357)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.activities_with_packie"
+at = { anchor = "block", index = 13, plus = -4413, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Activities with Packie stat (ID 358)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.most_wanted_completed"
+at = { anchor = "block", index = 13, plus = -4405, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Most wanted completed stat (ID 360)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.pigeons_exterminated"
+at = { anchor = "block", index = 13, plus = -4401, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Pigeons exterminated stat (ID 361)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.last_mission_name"
+at = { anchor = "block", index = 13, plus = -3869, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Last mission name stat slot (ID 494)."
+confidence = "verified"
+source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
 [[format.region]]
 path = "header"
 from = 0x0

@@ -71,10 +71,22 @@ Sources:
   + 0x09 the jump total (50), + 0x0d the 64-slot capacity, and + 0x11 the
   64 × 0x64 records whose `completed` byte is at record + 0x58 and `found` at
   + 0x59. *Confidence: verified.* *Source: SGTA400–414 saves 2026-12-15.*
-- Pigeons, friend activities, strangers/freaks, most-wanted and other
-  completion items are not yet mapped; the pickups block alone does not
-  present a simple per-pigeon status. *Confidence: unknown.* *Source: open
-  research item.*
+- Block 13 (Stats) uses a per-version stats header: old saves
+  (`SGTA400`-`402`, payload length 0x1724) start the stat array at anchor
+  + 0x54; newer saves (`SGTA403`/`412`/`414`, payload length 0x173C) start
+  at anchor + 0x6C. A stat's byte offset is `base + stat_id * 4`.
+  *Confidence: verified against GTAMods and the owner's saves.*
+- Verified stat IDs: 253 missions passed, 269/270 stunt jumps
+  found/completed, 281 bridges flown under, 356/357/358 activities with
+  Brucie/Dwayne/Packie, 360 most wanted completed, 361 pigeons
+  exterminated, and 494 last mission name. *Confidence: verified on
+  SGTA400 (94 missions, 50 stunts, 30 most wanted, 200 pigeons) and
+  SGTA403/414 (TBoGT: 26 missions, 3 stunts, 0 pigeons).*
+- Pigeons and most wanted have aggregate counters only, not per-item
+  flags; the package checklist derives their counts from stats 361 and
+  360. Friend activities and other completion items remain open.
+  *Confidence: verified for the counters; per-item state unknown.*
+  *Source: GTAMods List of statistics (GTA4); owner saves 2026-12-15.*
 
 ## Map image and world bounds
 

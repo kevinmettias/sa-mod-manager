@@ -1,9 +1,21 @@
 # GTA IV progress checklist data.
-# Unique stunt jumps are mapped in block 15; wider completion state (pigeons,
-# friends, most wanted and so on) remains open research.
+# Unique stunt jumps come from block 15; pigeons and most wanted come from
+# the block 13 stat counters. Friend activities and other items remain open.
 
 [[category]]
 id = "unique_stunt_jumps"
 name = "Unique stunt jumps"
 items = { count = 50, id_format = "stunt_jump-{:02}" }
 state = { array = "stunt_jump", field = "completed" }
+
+[[category]]
+id = "pigeons"
+name = "Pigeons"
+items = { count = 200, id_format = "pigeon-{:03}" }
+state = { count_field = "stats.pigeons_exterminated" }
+
+[[category]]
+id = "most_wanted"
+name = "Most wanted"
+items = { count = 30, id_format = "most_wanted-{:02}" }
+state = { count_field = "stats.most_wanted_completed" }
