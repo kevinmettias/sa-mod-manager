@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn rust_files(root: &Path) -> Vec<PathBuf>
+fn files_under(root: &Path) -> Vec<PathBuf>
 {
     let mut files = Vec::new();
     let Ok(entries) = fs::read_dir(root)
@@ -21,14 +21,22 @@ fn rust_files(root: &Path) -> Vec<PathBuf>
         let path = entry.path();
         if path.is_dir()
         {
-            files.extend(rust_files(&path));
+            files.extend(files_under(&path));
         }
-        else if path.extension().and_then(|extension| extension.to_str()) == Some("rs")
+        else if path.is_file()
         {
             files.push(path);
         }
     }
     return files;
+}
+
+fn rust_files(root: &Path) -> Vec<PathBuf>
+{
+    return files_under(root)
+        .into_iter()
+        .filter(|path| path.extension().and_then(|extension| extension.to_str()) == Some("rs"))
+        .collect();
 }
 
 fn assert_no_token(directory: &str, token: &str)
@@ -305,6 +313,129 @@ fn no_source_is_spliced_in_with_include()
         }
     }
     assert!(spliced.is_empty(), "source spliced in with include!: {spliced:#?}");
+}
+
+/// Game, engine and developer names that capability engines must never mention.
+const CAPABILITY_FORBIDDEN_TOKENS: [&str; 11] = [
+    "gta",
+    "grand theft auto",
+    "san andreas",
+    "saints row",
+    "sr2",
+    "sr3",
+    "rage",
+    "liberty",
+    "rockstar",
+    "thq",
+    "volition",
+];
+
+/// Lowercase text with every run of punctuation or whitespace folded to one
+/// space and padded at both ends, so whole-word tokens can be matched.
+fn normalized_words(text: &str) -> String
+{
+    let mut normalized = String::from(" ");
+    for character in text.chars()
+    {
+        if character.is_alphanumeric()
+        {
+            for lower in character.to_lowercase()
+            {
+                normalized.push(lower);
+            }
+        }
+        else if !normalized.ends_with(' ')
+        {
+            normalized.push(' ');
+        }
+    }
+    normalized.push(' ');
+    return normalized;
+}
+
+#[test]
+fn capability_engines_name_no_game_and_reach_codecs_only_through_the_registry()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = rust_files(&root.join("src").join("capabilities"));
+    let facade = root.join("src").join("capabilities.rs");
+    if facade.is_file()
+    {
+        files.push(facade);
+    }
+    assert!(!files.is_empty(), "capability engine sources were not found");
+    for file in files
+    {
+        let text = fs::read_to_string(&file).expect("read capability source");
+        let normalized = normalized_words(&text);
+        for token in CAPABILITY_FORBIDDEN_TOKENS
+        {
+            let needle = format!(" {token} ");
+            assert!(
+                !normalized.contains(&needle),
+                "{} names `{token}`; capability engines must stay game-neutral",
+                file.display()
+            );
+        }
+        for (index, line) in text.lines().enumerate()
+        {
+            if line.contains("adapter_codecs") && !line.contains("CodecSet")
+            {
+                panic!(
+                    "{}:{} reaches adapter_codecs outside the registry type",
+                    file.display(),
+                    index.saturating_add(1)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_package_never_names_another_games_package()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let packages_root = root.join("packages");
+    let entries = fs::read_dir(&packages_root).expect("packages directory exists");
+    let mut package_dirs = Vec::new();
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if !path.is_dir()
+        {
+            continue;
+        }
+        let Some(id) = path.file_name().and_then(|name| name.to_str()) else
+        {
+            continue;
+        };
+        package_dirs.push((id.to_string(), path));
+    }
+    package_dirs.sort_by(|left, right| left.0.cmp(&right.0));
+    assert!(!package_dirs.is_empty(), "no adapter packages were found");
+    for (id, directory) in &package_dirs
+    {
+        let other_ids: Vec<&str> = package_dirs
+            .iter()
+            .filter(|(other, _)| other != id)
+            .map(|(other, _)| other.as_str())
+            .collect();
+        for file in files_under(directory)
+        {
+            let text = fs::read_to_string(&file).expect("read package file");
+            let normalized = normalized_words(&text);
+            for other in &other_ids
+            {
+                let other_words = normalized_words(other);
+                let needle = format!(" {} ", other_words.trim());
+                assert!(
+                    !normalized.contains(&needle),
+                    "{} names another package `{other}`",
+                    file.display()
+                );
+            }
+        }
+    }
 }
 
 #[test]

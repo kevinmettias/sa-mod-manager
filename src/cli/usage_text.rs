@@ -173,6 +173,7 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  asset verify <img> [--json]   Structural VER2 verification (bounds, empty/duplicate names, overlapping ranges); exits nonzero when invalid",
     "  asset remove <img> <entry> --output <img> [--json]   Remove one VER2 entry into a derived archive; the source is never modified",
     "  package browse [--query TEXT] [--json]   Browse imported packages with release, source, profile membership, compatibility and last update-check state",
+    "  packages [--json]                 List adapter packages (installed overrides and bundled) with source root, version, contract and capabilities",
     "  storefront browse <dir> [--query TEXT] [--json]   Discover packages in a local source directory using import analysis; shows installable, needs-review and refused entries without installing",
     "  storefront install <dir> <package-id> [--profile name|--no-profile] [--json]   Import a discovered package and optionally add it to a profile",
     "  storefront search <query> [--nexus DOMAIN] [--limit N] [--save] [--json]   Search GitHub, or Nexus Mods with --nexus <game-domain>, as external package candidates; --save merges them into the catalog",
