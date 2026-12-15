@@ -7,7 +7,8 @@ use crate::capabilities::progress::{
 use crate::capabilities::package_store::{PackageOutcome, load_packages, platform_package_roots};
 use crate::capabilities::save_layout::{UsedPackage, parse_save_layout};
 use crate::prelude::*;
-use super::schema::{WorldMapLayout, parse_world_map};
+use super::schema::{ImageSource, WorldMapLayout, parse_world_map};
+use super::MapImage;
 
 /// The marker's state from the progress engine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -40,6 +41,7 @@ pub(crate) struct WorldMapModel
     pub layout: WorldMapLayout,
     pub progress: ProgressReport,
     pub markers: Vec<MapMarker>,
+    pub image: Option<MapImage>,
 }
 
 impl WorldMapModel
@@ -154,11 +156,20 @@ pub(crate) fn load_world_map_model(
             install_root,
         };
         let markers = build_markers(&context)?;
+        let image = match &world_map.image
+        {
+            ImageSource::OwnerFile => None,
+            ImageSource::Codec { codec, grid, name } =>
+            {
+                codecs.map_image(codec, install_root, *grid, name.as_deref())?
+            }
+        };
         return Ok(Some(WorldMapModel {
             package: used,
             layout: world_map,
             progress: report,
             markers,
+            image,
         }));
     }
     return Ok(None);

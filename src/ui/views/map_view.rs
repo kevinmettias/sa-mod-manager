@@ -114,7 +114,15 @@ impl SanAndreasModUi
         {
             ui.label(format!("Map is uncalibrated: {reason}. Markers are listed but not drawn."));
         }
-        render_canvas(ui, &model, &filtered, self.map_panel.selected);
+        render_canvas(
+            ui,
+            CanvasRequest {
+                model: &model,
+                markers: &filtered,
+                selected: self.map_panel.selected,
+                texture: &mut self.map_panel.texture,
+            },
+        );
     }
 }
 
@@ -128,18 +136,46 @@ fn state_name(state: MarkerState) -> &'static str
     };
 }
 
-fn render_canvas(
-    ui: &mut egui::Ui,
-    model: &WorldMapModel,
-    markers: &[&MapMarker],
-    selected: Option<usize>,
-)
+struct CanvasRequest<'a>
 {
+    model: &'a WorldMapModel,
+    markers: &'a [&'a MapMarker],
+    selected: Option<usize>,
+    texture: &'a mut Option<egui::TextureHandle>,
+}
+
+fn render_canvas(ui: &mut egui::Ui, request: CanvasRequest<'_>)
+{
+    let model = request.model;
+    let markers = request.markers;
+    let selected = request.selected;
     let size = egui::vec2(420.0, 300.0);
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     let painter = ui.painter_at(rect);
     let background = egui::Color32::from_rgb(245, 245, 240);
     painter.rect_filled(rect, 4.0, background);
+    if request.texture.is_none()
+    {
+        if let Some(image) = &model.image
+        {
+            let width = usize::try_from(image.width).unwrap_or(0);
+            let height = usize::try_from(image.height).unwrap_or(0);
+            let color_image =
+                egui::ColorImage::from_rgba_unmultiplied([width, height], &image.rgba);
+            *request.texture = Some(ui.ctx().load_texture(
+                "sa-mod-manager-world-map",
+                color_image,
+                egui::TextureOptions::LINEAR,
+            ));
+        }
+    }
+    if let Some(handle) = request.texture
+    {
+        let minimum = egui::pos2(0.0, 0.0);
+        let maximum = egui::pos2(1.0, 1.0);
+        let uv = egui::Rect::from_min_max(minimum, maximum);
+        painter.image(handle.id(), rect, uv, egui::Color32::WHITE);
+    }
     let Some((world_min, world_max)) = model.layout.transform.bounds else
     {
         return;

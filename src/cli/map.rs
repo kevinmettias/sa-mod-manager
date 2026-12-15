@@ -67,10 +67,17 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
             })
             .collect();
         let markers_json: Vec<&MapMarker> = filtered;
+        let image = model.image.as_ref().map(|image| {
+            serde_json::json!({
+                "width": image.width,
+                "height": image.height,
+            })
+        });
         print_json_report(&serde_json::json!({
             "package": model.package,
             "calibrated": model.layout.transform.is_calibrated(),
             "uncalibrated_reason": model.layout.transform.uncalibrated_reason(),
+            "image": image,
             "categories": counts,
             "markers": markers_json,
         }))?;
@@ -80,6 +87,10 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         "package: {} {} {}",
         model.package.id, model.package.version, model.package.content_identity
     );
+    if let Some(image) = &model.image
+    {
+        println!("image: {}x{}", image.width, image.height);
+    }
     if let Some(reason) = model.layout.transform.uncalibrated_reason()
     {
         println!("uncalibrated: {reason}");

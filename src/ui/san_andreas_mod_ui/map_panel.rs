@@ -1,5 +1,6 @@
 //! The Map view's state: the loaded world-map model, search and marker selection.
 
+use eframe::egui;
 use super::{Path, PathBuf, fs};
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::progress::ManualMarks;
@@ -15,6 +16,7 @@ pub(in crate::ui) struct MapPanelState
     pub(in crate::ui) model: Option<WorldMapModel>,
     pub(in crate::ui) error: Option<String>,
     pub(in crate::ui) message: Option<String>,
+    pub(in crate::ui) texture: Option<egui::TextureHandle>,
 }
 
 impl MapPanelState
@@ -56,6 +58,7 @@ impl MapPanelState
             {
                 self.model = Some(model);
                 self.selected = None;
+                self.texture = None;
                 self.error = None;
                 self.message = Some(format!("loaded {trimmed}"));
             }
@@ -63,6 +66,7 @@ impl MapPanelState
             {
                 self.model = None;
                 self.selected = None;
+                self.texture = None;
                 self.error = Some(format!(
                     "no loaded package save layout matches {}",
                     path_buf.display()
@@ -73,6 +77,7 @@ impl MapPanelState
             {
                 self.model = None;
                 self.selected = None;
+                self.texture = None;
                 self.error = Some(err.to_string());
                 self.message = None;
             }
