@@ -45,7 +45,8 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
     let codecs = CodecSet::new();
     let install_root = default_game_root_path();
-    let Some((annotated, progress)) = load_progress_for_save(&path, &bytes, &codecs, &install_root)? else
+    let codec_root = codec_game_root(&install_root);
+    let Some((annotated, progress)) = load_progress_for_save(&path, &bytes, &codecs, &codec_root)? else
     {
         return Err(AppError::Usage(format!(
             "no loaded package save layout matches {}",
@@ -134,4 +135,13 @@ fn print_progress_report(report: &ProgressReport, path: &Path)
             println!("  unknown {} ({})", item.id, item.name);
         }
     }
+}
+
+fn codec_game_root(install_root: &Path) -> PathBuf
+{
+    if crate::settings::default_game_root_source() == "cli-install"
+    {
+        return install_root.to_path_buf();
+    }
+    return crate::workspace::active_environment_root(install_root);
 }

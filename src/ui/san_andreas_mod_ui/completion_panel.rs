@@ -50,7 +50,8 @@ impl CompletionPanelState
             }
         };
         let codecs = CodecSet::new();
-        match load_progress_for_save(&path_buf, &bytes, &codecs, install_root)
+        let codec_root = crate::workspace::active_environment_root(install_root);
+        match load_progress_for_save(&path_buf, &bytes, &codecs, &codec_root)
         {
             Ok(Some((annotated, progress))) =>
             {

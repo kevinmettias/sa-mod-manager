@@ -48,6 +48,7 @@ impl CodecSet
         codec_id: &str,
         install_root: &Path,
         grid: Option<[usize; 2]>,
+        name: Option<&str>,
     ) -> Result<Option<String>, AppError>
     {
         if codec_id == "gta-sa.radar-tiles"
@@ -62,17 +63,22 @@ impl CodecSet
         {
             return self
                 .saints_row_2
-                .file_source_identity(install_root, "cds_sr2_city.cts");
+                .file_source_identity(install_root, "cds_sr2_city.cts")
+                .map(Some);
         }
         if codec_id == "saints-row-2.cds-positions"
         {
             return self
                 .saints_row_2
-                .file_source_identity(install_root, "cds_sr2_city.cts");
+                .file_source_identity(install_root, "cds_sr2_city.cts")
+                .map(Some);
         }
         if codec_id == "saints-row-2.peg-pc"
         {
-            return self.saints_row_2.texture_source_identity(install_root);
+            return self
+                .saints_row_2
+                .texture_source_identity(install_root, name)
+                .map(Some);
         }
         return Ok(None);
     }
@@ -83,6 +89,7 @@ impl CodecSet
         codec_id: &str,
         install_root: &Path,
         grid: Option<[usize; 2]>,
+        name: Option<&str>,
     ) -> Result<Option<MapImage>, AppError>
     {
         if codec_id == "gta-sa.radar-tiles"
@@ -91,7 +98,7 @@ impl CodecSet
         }
         if codec_id == "saints-row-2.peg-pc"
         {
-            return self.saints_row_2.map_image(install_root);
+            return self.saints_row_2.map_image(install_root, name);
         }
         return Ok(None);
     }

@@ -170,3 +170,39 @@ calibration = [ { world = [0.0, 0.0], pixel = [0.0, 0.0] } ]
     let error = parse_world_map(single_pair).expect_err("single calibration pair refused");
     assert!(error.to_string().contains("calibration"), "{error}");
 }
+
+#[test]
+fn world_map_accepts_a_named_codec_image_without_bounds_as_uncalibrated()
+{
+    let text = r#"
+[image]
+source = { codec = "demo.peg-pc", name = "ui_map_world_city" }
+
+[transform]
+image_y_down = true
+calibration = []
+"#;
+    let layout = parse_world_map(text).expect("named uncalibrated layout parses");
+    assert!(!layout.transform.is_calibrated());
+    assert!(layout.transform.uncalibrated_reason().is_some());
+    assert_eq!(
+        layout.image,
+        super::schema::ImageSource::Codec {
+            codec: "demo.peg-pc".to_string(),
+            grid: None,
+            name: Some("ui_map_world_city".to_string()),
+        }
+    );
+    let error = MapTransform::fit(&layout.transform, 2048.0, 2048.0)
+        .expect_err("uncalibrated transform refuses to draw");
+    assert!(error.to_string().contains("uncalibrated"), "{error}");
+
+    let both = r#"
+[image]
+source = { codec = "demo.peg-pc", grid = [2, 2], name = "ui_map_world_city" }
+
+[transform]
+image_y_down = true
+"#;
+    assert!(parse_world_map(both).expect_err("grid and name refused").to_string().contains("both"));
+}

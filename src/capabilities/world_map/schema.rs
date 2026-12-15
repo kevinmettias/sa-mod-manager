@@ -11,6 +11,7 @@ pub(crate) enum ImageSource
     {
         codec: String,
         grid: Option<[usize; 2]>,
+        name: Option<String>,
     },
 }
 
@@ -26,10 +27,26 @@ pub(crate) struct CalibrationPoint
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct TransformSpec
 {
-    pub world_min: [f64; 2],
-    pub world_max: [f64; 2],
+    pub bounds: Option<([f64; 2], [f64; 2])>,
     pub image_y_down: bool,
     pub calibration: Vec<CalibrationPoint>,
+}
+
+impl TransformSpec
+{
+    pub(crate) fn is_calibrated(&self) -> bool
+    {
+        return self.calibration.len() >= 2 || self.bounds.is_some();
+    }
+
+    pub(crate) fn uncalibrated_reason(&self) -> Option<&'static str>
+    {
+        if self.is_calibrated()
+        {
+            return None;
+        }
+        return Some("no world bounds or calibration pairs are supplied for this package");
+    }
 }
 
 /// One marker layer bound to a progress category.
@@ -72,6 +89,7 @@ struct ImageSourceSchema
 {
     codec: Option<String>,
     grid: Option<[usize; 2]>,
+    name: Option<String>,
     owner_file: Option<bool>,
 }
 
@@ -79,8 +97,8 @@ struct ImageSourceSchema
 #[serde(deny_unknown_fields)]
 struct TransformSchema
 {
-    world_min: [f64; 2],
-    world_max: [f64; 2],
+    world_min: Option<[f64; 2]>,
+    world_max: Option<[f64; 2]>,
     image_y_down: bool,
     #[serde(default)]
     calibration: Vec<CalibrationSchema>,
@@ -160,21 +178,27 @@ pub(crate) fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
 
 fn parse_image_source(schema: &ImageSourceSchema) -> Result<ImageSource, AppError>
 {
-    match (&schema.codec, schema.grid, schema.owner_file)
+    match (&schema.codec, schema.grid, &schema.name, schema.owner_file)
     {
-        (None, None, Some(true)) => return Ok(ImageSource::OwnerFile),
-        (None, _, Some(false)) =>
+        (None, None, None, Some(true)) => return Ok(ImageSource::OwnerFile),
+        (None, _, _, Some(false)) =>
         {
             return Err(AppError::Usage(
                 "world-map.toml image `owner_file` must be true".to_string(),
             ));
         }
-        (Some(codec), grid, None) =>
+        (Some(codec), grid, name, None) =>
         {
             if codec.is_empty()
             {
                 return Err(AppError::Usage(
                     "world-map.toml image codec is empty".to_string(),
+                ));
+            }
+            if grid.is_some() && name.is_some()
+            {
+                return Err(AppError::Usage(
+                    "world-map.toml image source cannot set both `grid` and `name`".to_string(),
                 ));
             }
             if let Some([columns, rows]) = grid
@@ -186,9 +210,19 @@ fn parse_image_source(schema: &ImageSourceSchema) -> Result<ImageSource, AppErro
                     ));
                 }
             }
+            if let Some(name) = name
+            {
+                if name.is_empty()
+                {
+                    return Err(AppError::Usage(
+                        "world-map.toml image `name` is empty".to_string(),
+                    ));
+                }
+            }
             return Ok(ImageSource::Codec {
                 codec: codec.clone(),
                 grid,
+                name: name.clone(),
             });
         }
         _ =>
@@ -203,18 +237,33 @@ fn parse_image_source(schema: &ImageSourceSchema) -> Result<ImageSource, AppErro
 
 fn parse_transform(schema: &TransformSchema) -> Result<TransformSpec, AppError>
 {
-    for axis in 0..2
+    let bounds = match (schema.world_min, schema.world_max)
     {
-        let minimum = schema.world_min.get(axis).copied().unwrap_or(0.0);
-        let maximum = schema.world_max.get(axis).copied().unwrap_or(0.0);
-        if minimum.total_cmp(&maximum) != std::cmp::Ordering::Less
+        (None, None) => None,
+        (Some(minimum), Some(maximum)) =>
+        {
+            for axis in 0..2
+            {
+                let low = minimum.get(axis).copied().unwrap_or(0.0);
+                let high = maximum.get(axis).copied().unwrap_or(0.0);
+                if low.total_cmp(&high) != std::cmp::Ordering::Less
+                {
+                    return Err(AppError::Usage(
+                        "world-map.toml transform world_min must be below world_max on both axes"
+                            .to_string(),
+                    ));
+                }
+            }
+            Some((minimum, maximum))
+        }
+        _ =>
         {
             return Err(AppError::Usage(
-                "world-map.toml transform world_min must be below world_max on both axes"
+                "world-map.toml transform needs both `world_min` and `world_max` or neither"
                     .to_string(),
             ));
         }
-    }
+    };
     if schema.calibration.len() == 1
     {
         return Err(AppError::Usage(
@@ -230,8 +279,7 @@ fn parse_transform(schema: &TransformSchema) -> Result<TransformSpec, AppError>
         })
         .collect();
     return Ok(TransformSpec {
-        world_min: schema.world_min,
-        world_max: schema.world_max,
+        bounds,
         image_y_down: schema.image_y_down,
         calibration,
     });

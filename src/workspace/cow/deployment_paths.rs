@@ -29,3 +29,16 @@ pub(super) fn has_environment_hold(game_root: &Path, profile: &str) -> bool
 {
     return environment_root(game_root, profile).exists();
 }
+
+/// The active profile's built environment root when it exists, otherwise the
+/// install root itself. Codecs read effective game files from this folder.
+pub(crate) fn active_environment_root(game_root: &Path) -> PathBuf
+{
+    let profile = crate::workspace::read_active_profile(game_root);
+    let root = environment_root(game_root, &profile);
+    if root.is_dir()
+    {
+        return root;
+    }
+    return game_root.to_path_buf();
+}

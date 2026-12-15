@@ -21,7 +21,7 @@ mod status;
 
 pub(crate) use self::manifest::{CowEntry, CowStats, CowManifest};
 use self::manifest::{relative_string, modified_unix, write_manifest_file, entry_key, recipe_digest, finalize_stats, read_manifest};
-pub(crate) use self::deployment_paths::environment_root;
+pub(crate) use self::deployment_paths::{active_environment_root, environment_root};
 use self::deployment_paths::{deployment_directory, manifest_path, has_environment_hold};
 pub(crate) use self::link_count::link_count;
 use self::block_clone::{is_cloneable_file_block, is_clone_supported};

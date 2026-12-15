@@ -5,7 +5,7 @@ use crate::capabilities::progress::ManualMarks;
 use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
 };
-use crate::prelude::{AppError, PathBuf, fs};
+use crate::prelude::{AppError, Path, PathBuf, fs};
 use super::progress::default_save_path;
 use super::{default_game_root_path, print_json_report, usage_error};
 
@@ -30,12 +30,13 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", save.display())))?;
     let codecs = CodecSet::new();
     let install_root = default_game_root_path();
+    let codec_root = codec_game_root(&install_root);
     let marks = ManualMarks::default();
     let request = crate::capabilities::world_map::model::WorldMapLoadRequest {
         path: &save,
         bytes: &bytes,
         codecs: &codecs,
-        install_root: &install_root,
+        install_root: &codec_root,
         marks: &marks,
     };
     let Some(model) = load_world_map_model(&request)?
@@ -68,6 +69,8 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         let markers_json: Vec<&MapMarker> = filtered;
         print_json_report(&serde_json::json!({
             "package": model.package,
+            "calibrated": model.layout.transform.is_calibrated(),
+            "uncalibrated_reason": model.layout.transform.uncalibrated_reason(),
             "categories": counts,
             "markers": markers_json,
         }))?;
@@ -77,6 +80,10 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         "package: {} {} {}",
         model.package.id, model.package.version, model.package.content_identity
     );
+    if let Some(reason) = model.layout.transform.uncalibrated_reason()
+    {
+        println!("uncalibrated: {reason}");
+    }
     for (category, total, done, missing) in model.category_counts()
     {
         println!("{category}: {total} marker(s), {done} done, {missing} missing");
@@ -234,4 +241,13 @@ fn marker_state_name(state: MarkerState) -> &'static str
         MarkerState::Missing => "missing",
         MarkerState::Unknown => "unknown",
     };
+}
+
+fn codec_game_root(install_root: &Path) -> PathBuf
+{
+    if crate::settings::default_game_root_source() == "cli-install"
+    {
+        return install_root.to_path_buf();
+    }
+    return crate::workspace::active_environment_root(install_root);
 }

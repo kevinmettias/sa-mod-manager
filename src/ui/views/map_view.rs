@@ -110,6 +110,10 @@ impl SanAndreasModUi
                 None => ui.label("World position unavailable from the game files"),
             };
         }
+        if let Some(reason) = model.layout.transform.uncalibrated_reason()
+        {
+            ui.label(format!("Map is uncalibrated: {reason}. Markers are listed but not drawn."));
+        }
         render_canvas(ui, &model, &filtered, self.map_panel.selected);
     }
 }
@@ -136,8 +140,10 @@ fn render_canvas(
     let painter = ui.painter_at(rect);
     let background = egui::Color32::from_rgb(245, 245, 240);
     painter.rect_filled(rect, 4.0, background);
-    let world_min = model.layout.transform.world_min;
-    let world_max = model.layout.transform.world_max;
+    let Some((world_min, world_max)) = model.layout.transform.bounds else
+    {
+        return;
+    };
     let span_x = world_max[0] - world_min[0];
     let span_y = world_max[1] - world_min[1];
     if span_x <= 0.0 || span_y <= 0.0

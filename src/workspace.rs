@@ -264,7 +264,7 @@ pub(crate) use modloader_priority::{
 pub(crate) use oiv::{OivExportRequest, export_oiv, inspect_oiv_package, oiv_target_label};
 pub(crate) use cow::{
     CowBuildOptions, CowBuildProgress, CowBuildReport, CowLaunchReport, CowStatus,
-    CowVerifyReport,
+    CowVerifyReport, active_environment_root,
     build_environment_with_options,
     rebuild_environment_with_options,
     build_environment_with_options_and_progress, rebuild_environment_with_options_and_progress,

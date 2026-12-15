@@ -27,10 +27,17 @@ impl MapTransform
         {
             return fit_calibration(spec);
         }
-        let min_x = spec.world_min[0];
-        let min_y = spec.world_min[1];
-        let max_x = spec.world_max[0];
-        let max_y = spec.world_max[1];
+        let Some((minimum, maximum)) = spec.bounds else
+        {
+            return Err(AppError::Usage(
+                "map transform is uncalibrated: no world bounds or calibration pairs are supplied"
+                    .to_string(),
+            ));
+        };
+        let min_x = minimum[0];
+        let min_y = minimum[1];
+        let max_x = maximum[0];
+        let max_y = maximum[1];
         let span_x = max_x - min_x;
         let span_y = max_y - min_y;
         if span_x.total_cmp(&0.0) == std::cmp::Ordering::Equal

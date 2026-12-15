@@ -42,11 +42,12 @@ impl MapPanelState
         };
         let codecs = CodecSet::new();
         let marks = ManualMarks::default();
+        let codec_root = crate::workspace::active_environment_root(install_root);
         let request = crate::capabilities::world_map::model::WorldMapLoadRequest {
             path: &path_buf,
             bytes: &bytes,
             codecs: &codecs,
-            install_root,
+            install_root: &codec_root,
             marks: &marks,
         };
         match load_world_map_model(&request)
