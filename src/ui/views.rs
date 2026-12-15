@@ -31,6 +31,7 @@ mod run_tab;
 mod telemetry_tab;
 mod health_tab;
 mod saves_tab;
+mod completion_tab;
 mod game_tab;
 
 use self::layout_metrics::{
@@ -104,6 +105,7 @@ impl SanAndreasModUi
             ui.selectable_value(&mut self.tab, UiTab::Telemetry, "Telemetry");
             ui.selectable_value(&mut self.tab, UiTab::Health, "Health");
             ui.selectable_value(&mut self.tab, UiTab::Saves, "Saves");
+            ui.selectable_value(&mut self.tab, UiTab::Completion, "Completion");
             ui.selectable_value(&mut self.tab, UiTab::Game, "Game");
             ui.selectable_value(&mut self.tab, UiTab::Home, "Overview");
         });
@@ -125,6 +127,7 @@ impl SanAndreasModUi
                         UiTab::Telemetry => self.telemetry_panel(ui),
                         UiTab::Health => self.health_panel(ui),
                         UiTab::Saves => self.saves_panel(ui),
+                        UiTab::Completion => self.completion_panel(ui),
                         UiTab::Game => self.game_panel(ui),
                         // Overview, plus the retired Profiles tab, land here.
                         _ => self.home_panel(ui),

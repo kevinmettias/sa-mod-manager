@@ -11,6 +11,7 @@ mod content_view;
 mod managed_launch;
 mod save_panel;
 mod save_editor;
+mod completion_panel;
 mod profile_panel;
 mod panel_summaries;
 mod update_panel;
@@ -32,6 +33,7 @@ pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
 pub(super) use self::managed_launch::{ManagedBackend, NativeLaunchSettings, ManagedLaunchRequest, ManagedLaunchOutcome, ManagedLaunchReport, LaunchState};
 pub(super) use self::save_panel::{LaunchSaveSet, VaultBackend, PendingVaultChoice, SavePanelState};
 pub(super) use self::save_editor::{SaveEditorState, SaveEditorLoaded, SaveEditorRow, SaveEditorTab};
+pub(super) use self::completion_panel::CompletionPanelState;
 pub(super) use self::profile_panel::ProfilePanelState;
 pub(super) use self::panel_summaries::PanelSummaries;
 pub(super) use self::update_panel::UpdatePanelState;
@@ -189,6 +191,8 @@ pub(super) struct SanAndreasModUi
     pub(super) save_panel: SavePanelState,
     /// The floating Save Editor window and its staged edits.
     pub(super) save_editor: SaveEditorState,
+    /// The Completion panel's checklist report and separate manual marks.
+    pub(super) completion: CompletionPanelState,
     /// Explicit acknowledgement that a provider without write isolation can
     /// modify existing base and mod-source files.
     pub(super) vfs_accept_writes: bool,

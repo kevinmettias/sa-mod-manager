@@ -1,0 +1,32 @@
+# GTA SA progress checklist data (G8), read from the save layout in
+# packages/gta-sa/save-layout.toml.
+
+[[category]]
+id = "tags"
+name = "Gang tags"
+items = { count = 100, id_format = "tag-{:03}" }
+state = { array = "tags", equals = 255 }
+
+[[category]]
+id = "snapshots"
+name = "Snapshots"
+items = { count = 50, id_format = "snapshot-{:02}" }
+state = { count_field = "stats.int[149]" }
+
+[[category]]
+id = "horseshoes"
+name = "Horseshoes"
+items = { count = 50, id_format = "horseshoe-{:02}" }
+state = { count_field = "stats.int[159]" }
+
+[[category]]
+id = "oysters"
+name = "Oysters"
+items = { count = 50, id_format = "oyster-{:02}" }
+state = { count_field = "stats.int[161]" }
+
+[[category]]
+id = "unique_stunt_jumps"
+name = "Unique stunt jumps"
+items = { count = 70, id_format = "stunt_jump-{:02}" }
+state = { array = "stunt_jump", field = "completed" }
