@@ -10,14 +10,15 @@ pub(in crate::cli) fn operation_authorize(options: OperationCommandOptions) -> R
     let json = options.json;
     let positional = options.positional;
 
-            if positional.len() != 1
+            let [operation_id] = positional.as_slice()
+            else
             {
                 return Err(usage_error("operation authorize needs one operation id"));
-            }
+            };
             let digest = digest.ok_or_else(|| {
                 usage_error("operation authorize needs --digest <authorization digest>")
             })?;
-            let report = authorize_operation(&game_root, &positional[0], &digest)?;
+            let report = authorize_operation(&game_root, operation_id, &digest)?;
             if json
             {
                 print_json_report(&report)?;

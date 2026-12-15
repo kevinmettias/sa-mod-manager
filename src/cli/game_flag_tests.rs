@@ -22,8 +22,8 @@ fn every_game_flag_names_the_folder_the_game_runs_from()
         plain.display().to_string(),
     ];
     super::normalize_game_flag_arguments(&mut arguments).fixture("both folders exist");
-    assert_eq!(arguments[super::SECOND_ARGUMENT_INDEX], inner.display().to_string());
-    assert_eq!(arguments[super::FOURTH_ARGUMENT_INDEX], plain.display().to_string(), "a non-install is left as given");
+    assert_eq!(arguments.get(super::SECOND_ARGUMENT_INDEX), Some(&inner.display().to_string()));
+    assert_eq!(arguments.get(super::FOURTH_ARGUMENT_INDEX), Some(&plain.display().to_string()), "a non-install is left as given");
     let mut mistyped = vec!["profiles".to_string(), "--game".to_string(), wrapper.join("missing").display().to_string()];
     assert!(super::normalize_game_flag_arguments(&mut mistyped).is_err(), "a folder that does not exist is refused");
     fs::remove_dir_all(&wrapper).fixture("remove fixture");

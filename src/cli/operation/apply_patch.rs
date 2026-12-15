@@ -8,11 +8,11 @@ pub(in crate::cli) fn operation_apply_patch(options: OperationCommandOptions) ->
     let json = options.json;
     let positional = options.positional;
 
-            if positional.len() != 1
+            let [operation_id] = positional.as_slice()
+            else
             {
                 return Err(usage_error("operation apply-patch needs one operation id"));
-            }
-            let operation_id = &positional[0];
+            };
             require_authorized_patch(&game_root, operation_id)?;
             begin_operation_execution(&game_root, operation_id)?;
             let result = apply_patch_operation(&game_root, operation_id);

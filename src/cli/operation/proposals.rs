@@ -2,9 +2,6 @@
 
 use super::{OperationCommandOptions, AppError, usage_error, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES, propose_patch_operation, print_json_report, propose_deploy_operation, Path, propose_import_operation, propose_rollback_operation, propose_update_operation};
 
-/// CLI defaults and progress arithmetic.
-pub(in crate::cli) const SAVE_SET_ARGUMENTS: usize = 2;
-
 /// One `operation propose-patch` invocation.
 pub(in crate::cli) fn operation_propose_patch(options: OperationCommandOptions) -> Result<(), AppError>
 {
@@ -14,12 +11,13 @@ pub(in crate::cli) fn operation_propose_patch(options: OperationCommandOptions) 
     let json = options.json;
     let positional = options.positional;
 
-            if positional.len() != SAVE_SET_ARGUMENTS
+            let [profile, target_path] = positional.as_slice()
+            else
             {
                 return Err(usage_error(
                     "operation propose-patch needs a profile and a target path",
                 ));
-            }
+            };
             let file = patch_file.as_deref().ok_or_else(|| {
                 usage_error("operation propose-patch needs --file <patch.json>")
             })?;
@@ -50,8 +48,8 @@ pub(in crate::cli) fn operation_propose_patch(options: OperationCommandOptions) 
             };
             let report = propose_patch_operation(
                 &game_root,
-                &positional[0],
-                &positional[1],
+                profile,
+                target_path,
                 operations,
             )?;
             if json
@@ -85,15 +83,16 @@ pub(in crate::cli) fn operation_propose_deploy(options: OperationCommandOptions)
     let include_all_options = options.include_all_options;
     let positional = options.positional;
 
-            if positional.len() != 1
+            let [package_path] = positional.as_slice()
+            else
             {
                 return Err(usage_error(
                     "operation propose-deploy needs one package path",
                 ));
-            }
+            };
             let report = propose_deploy_operation(
                 &game_root,
-                Path::new(&positional[0]),
+                Path::new(package_path),
                 include_all_options,
             )?;
             if json
@@ -128,15 +127,16 @@ pub(in crate::cli) fn operation_propose_import(options: OperationCommandOptions)
     let include_all_options = options.include_all_options;
     let positional = options.positional;
 
-            if positional.len() != 1
+            let [package_path] = positional.as_slice()
+            else
             {
                 return Err(usage_error(
                     "operation propose-import needs one package path",
                 ));
-            }
+            };
             let report = propose_import_operation(
                 &game_root,
-                Path::new(&positional[0]),
+                Path::new(package_path),
                 as_id.as_deref(),
                 include_all_options,
             )?;
@@ -179,13 +179,14 @@ pub(in crate::cli) fn operation_propose_rollback(options: OperationCommandOption
     let json = options.json;
     let positional = options.positional;
 
-            if positional.len() != 1
+            let [batch_id] = positional.as_slice()
+            else
             {
                 return Err(usage_error(
                     "operation propose-rollback needs one update batch id",
                 ));
-            }
-            let report = propose_rollback_operation(&game_root, &positional[0])?;
+            };
+            let report = propose_rollback_operation(&game_root, batch_id)?;
             if json
             {
                 print_json_report(&report)?;
@@ -229,13 +230,14 @@ pub(in crate::cli) fn operation_propose_update(options: OperationCommandOptions)
     let json = options.json;
     let positional = options.positional;
 
-            if positional.len() != 1
+            let [plan_id] = positional.as_slice()
+            else
             {
                 return Err(usage_error(
                     "operation propose-update needs one update plan id",
                 ));
-            }
-            let report = propose_update_operation(&game_root, &positional[0])?;
+            };
+            let report = propose_update_operation(&game_root, plan_id)?;
             if json
             {
                 print_json_report(&report)?;

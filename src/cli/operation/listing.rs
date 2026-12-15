@@ -56,11 +56,12 @@ pub(in crate::cli) fn operation_show(options: OperationCommandOptions) -> Result
     let json = options.json;
     let positional = options.positional;
 
-            if positional.len() != 1
+            let [operation_id] = positional.as_slice()
+            else
             {
                 return Err(usage_error("operation show needs one operation id"));
-            }
-            let operation = read_operation(&game_root, &positional[0])?;
+            };
+            let operation = read_operation(&game_root, operation_id)?;
             if json
             {
                 print_json_report(&operation)?;

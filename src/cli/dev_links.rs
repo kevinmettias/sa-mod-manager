@@ -210,7 +210,7 @@ pub(super) fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), Ap
         for package in &packages
         {
             refresh_local_package(&game_root, &package.id)?;
-            refreshed += 1;
+            refreshed = refreshed.saturating_add(1);
         }
         packages = collect_local_packages(&game_root, &profile)?;
     }
@@ -271,8 +271,7 @@ pub(super) fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), Ap
         println!("    profile: {state}");
         if let Some(drift) = &package.drift
         {
-            let total = drift.changed.len() + drift.added.len() + drift.removed.len();
-            if total == 0
+            if drift.changed.is_empty() && drift.added.is_empty() && drift.removed.is_empty()
             {
                 println!("    files: unchanged since link");
             }
@@ -300,9 +299,10 @@ pub(super) fn print_drift_paths(label: &str, paths: &[String])
     {
         println!("      {label}: {path}");
     }
-    if paths.len() > PATH_LIST_LIMIT
+    let more = paths.len().saturating_sub(PATH_LIST_LIMIT);
+    if more > 0
     {
-        println!("      {label}: … and {} more", paths.len() - PATH_LIST_LIMIT);
+        println!("      {label}: … and {more} more");
     }
 }
 
