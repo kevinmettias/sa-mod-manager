@@ -1,12 +1,115 @@
-//! `saves layout`: interpret a save file with a loaded package's save-layout data.
+//! `saves layout` and the package save-layout routing shared by the saves commands.
 
+use crate::capabilities::save_layout::annotated::Endian;
+use crate::capabilities::save_layout::{SaveFormat, SaveLayout};
 use crate::capabilities::{
     AnnotatedLayout, PackageOutcome, UsedPackage, load_packages, parse_save_layout,
     platform_package_roots,
 };
-use crate::capabilities::save_layout::annotated::Endian;
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use super::{print_json_report, usage_error};
+
+/// One loaded package's save format matched to a save file.
+pub(super) struct SaveRoute
+{
+    layout: SaveLayout,
+    format_id: String,
+    pub(super) package: UsedPackage,
+}
+
+impl SaveRoute
+{
+    fn save_format(&self) -> Result<&SaveFormat, AppError>
+    {
+        let Some(save_format) = self
+            .layout
+            .formats()
+            .iter()
+            .find(|format| format.id() == self.format_id)
+        else
+        {
+            return Err(AppError::Tool(format!(
+                "the save layout does not declare format `{}`",
+                self.format_id
+            )));
+        };
+        return Ok(save_format);
+    }
+
+    /// Interpret save bytes with the matched format, recording the package used.
+    pub(super) fn interpret(&self, bytes: &[u8]) -> Result<AnnotatedLayout, AppError>
+    {
+        let save_format = self.save_format()?;
+        let mut annotated = save_format
+            .interpret(bytes)
+            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", self.package.id)))?;
+        annotated.package = Some(self.package.clone());
+        return Ok(annotated);
+    }
+
+    /// Recompute the format's checksum over edited bytes and store it.
+    pub(super) fn write_checksum(&self, bytes: &mut [u8]) -> Result<u32, AppError>
+    {
+        let save_format = self.save_format()?;
+        return save_format
+            .write_checksum(bytes)
+            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", self.package.id)));
+    }
+}
+
+/// Pick the matching format out of one parsed package layout.
+pub(super) fn route_from_layout(
+    layout: SaveLayout,
+    file_name: &str,
+    size: u64,
+    package: UsedPackage,
+) -> Option<SaveRoute>
+{
+    let format_id = layout.match_file(file_name, size)?.id().to_string();
+    return Some(SaveRoute {
+        layout,
+        format_id,
+        package,
+    });
+}
+
+/// Load the package layouts and return the route whose format matches the file.
+pub(super) fn load_route(path: &Path, bytes: &[u8]) -> Result<Option<SaveRoute>, AppError>
+{
+    let file_name = path
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let size = u64::try_from(bytes.len())
+        .map_err(|_| AppError::Usage("save file is too large".to_string()))?;
+    let roots = platform_package_roots()?;
+    let packages = load_packages(&roots)?;
+    for record in packages.records()
+    {
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            continue;
+        };
+        let layout_path = record.directory.join("save-layout.toml");
+        if !layout_path.is_file()
+        {
+            continue;
+        }
+        let text = fs::read_to_string(&layout_path)
+            .map_err(|err| AppError::Usage(format!("read {}: {err}", layout_path.display())))?;
+        let layout = parse_save_layout(&text)
+            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+        let used = UsedPackage {
+            id: record.id.clone(),
+            version: package.version.clone(),
+            content_identity: package.content_identity.clone(),
+        };
+        if let Some(route) = route_from_layout(layout, &file_name, size, used)
+        {
+            return Ok(Some(route));
+        }
+    }
+    return Ok(None);
+}
 
 pub(super) fn handle_save_layout_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -48,49 +151,17 @@ fn interpret_save(path: &Path) -> Result<AnnotatedLayout, AppError>
 {
     let bytes = fs::read(path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    let file_name = path
-        .file_name()
-        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-    let size = u64::try_from(bytes.len())
-        .map_err(|_| AppError::Usage("save file is too large".to_string()))?;
-    let roots = platform_package_roots()?;
-    let packages = load_packages(&roots)?;
-    for record in packages.records()
+    let Some(route) = load_route(path, &bytes)? else
     {
-        let PackageOutcome::Loaded(package) = &record.outcome else
-        {
-            continue;
-        };
-        let layout_path = record.directory.join("save-layout.toml");
-        if !layout_path.is_file()
-        {
-            continue;
-        }
-        let text = fs::read_to_string(&layout_path)
-            .map_err(|err| AppError::Usage(format!("read {}: {err}", layout_path.display())))?;
-        let layout = parse_save_layout(&text)
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-        let Some(save_format) = layout.match_file(&file_name, size) else
-        {
-            continue;
-        };
-        let mut annotated = save_format
-            .interpret(&bytes)
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-        annotated.package = Some(UsedPackage {
-            id: record.id.clone(),
-            version: package.version.clone(),
-            content_identity: package.content_identity.clone(),
-        });
-        return Ok(annotated);
-    }
-    return Err(AppError::Usage(format!(
-        "no loaded package save layout matches {}",
-        path.display()
-    )));
+        return Err(AppError::Usage(format!(
+            "no loaded package save layout matches {}",
+            path.display()
+        )));
+    };
+    return route.interpret(&bytes);
 }
 
-fn print_layout(layout: &AnnotatedLayout, path: &Path)
+pub(super) fn print_layout(layout: &AnnotatedLayout, path: &Path)
 {
     println!("save: {}", path.display());
     println!(
@@ -115,14 +186,13 @@ fn print_layout(layout: &AnnotatedLayout, path: &Path)
     }
     for field in &layout.fields
     {
-        let value = serde_json::to_string(&field.value).unwrap_or_default();
         println!(
             "field: {} {:#x}..{:#x} {} = {}",
             field.path,
             field.offset,
             field.offset.saturating_add(field.length),
             field.kind.name(),
-            value
+            display_value(&field.value)
         );
     }
     for array in &layout.arrays
@@ -154,6 +224,16 @@ fn print_layout(layout: &AnnotatedLayout, path: &Path)
     {
         println!("unmapped: {:#x}..{:#x}", range.from, range.to);
     }
+}
+
+/// Render a decoded field value the way the human save commands print it.
+pub(super) fn display_value(value: &serde_json::Value) -> String
+{
+    return match value
+    {
+        serde_json::Value::String(text) => text.clone(),
+        other => other.to_string(),
+    };
 }
 
 fn endian_name(endian: Endian) -> &'static str

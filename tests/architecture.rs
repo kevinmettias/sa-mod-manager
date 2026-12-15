@@ -422,7 +422,8 @@ fn a_package_never_names_another_games_package()
             .collect();
         for file in files_under(directory)
         {
-            let text = fs::read_to_string(&file).expect("read package file");
+            let contents = fs::read(&file).expect("read package file");
+            let text = String::from_utf8_lossy(&contents);
             let normalized = normalized_words(&text);
             for other in &other_ids
             {

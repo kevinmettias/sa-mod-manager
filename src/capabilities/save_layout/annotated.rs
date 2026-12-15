@@ -132,6 +132,8 @@ pub(crate) struct AnnotatedField
     pub kind: FieldType,
     pub raw_bytes: Vec<u8>,
     pub value: serde_json::Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
     pub unit: String,
     pub category: String,
     pub description: String,

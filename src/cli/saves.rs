@@ -18,6 +18,10 @@ mod fields;
 mod copy;
 mod presets;
 mod layout;
+mod layout_edit;
+mod layout_value;
+#[cfg(test)]
+mod layout_tests;
 
 pub(super) use self::inspect::handle_save_inspect_command;
 pub(super) use self::dump::handle_save_dump_command;

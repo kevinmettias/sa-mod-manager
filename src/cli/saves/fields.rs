@@ -1,6 +1,8 @@
 //! `saves get`, `saves patch` and `saves diff`: read, edit and compare a GTA SA save's fields by address.
 
-use crate::prelude::{AppError, BTreeMap, edit_save, enumerate, PathBuf, read_save, resolve};
+use crate::prelude::{AppError, BTreeMap, Serialize, edit_save, enumerate, fs, PathBuf, read_save, resolve};
+use super::layout::{display_value, load_route};
+use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 use super::{usage_error, print_json_report};
 
 pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -38,6 +40,28 @@ pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppE
     }
     let path = path.ok_or_else(|| usage_error("saves get needs a save file"))?;
     let address = address.ok_or_else(|| usage_error("saves get needs an address"))?;
+    let bytes = fs::read(&path)
+        .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
+    if let Some(route) = load_route(&path, &bytes)?
+    {
+        let annotated = route.interpret(&bytes)?;
+        let Some(field) = annotated.fields.iter().find(|field| field.path == address) else
+        {
+            return Err(AppError::Usage(format!("unknown save field `{address}`")));
+        };
+        if json
+        {
+            print_json_report(&serde_json::json!({
+                "address": address,
+                "value": field.value,
+                "type": field.kind.name(),
+                "unit": field.unit,
+            }))?;
+            return Ok(());
+        }
+        println!("{}", display_value(&field.value));
+        return Ok(());
+    }
     let save = read_save(&path)?;
     let field = resolve(&save, &address)?;
     let value = field.read(&save.bytes).ok_or_else(|| {
@@ -108,23 +132,108 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
         }
     }
     let path = path.ok_or_else(|| usage_error("saves patch needs a save file"))?;
+    let bytes = fs::read(&path)
+        .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
+    if let Some(route) = load_route(&path, &bytes)?
+    {
+        let request = LayoutPatchRequest {
+            source: &path,
+            route: &route,
+            original: &bytes,
+            edits: &edits,
+            options: LayoutPatchOptions { output, backup_dir },
+        };
+        let report = edit_layout_save(&request)?;
+        return print_patch_summary(&summarize_layout_report(report), json);
+    }
     let report = edit_save(&path, output.as_deref(), backup_dir.as_deref(), &edits)?;
+    let summary = PatchSummary {
+        source: report.source,
+        source_sha256: report.source_sha256,
+        output: report.output,
+        output_sha256: report.output_sha256,
+        backup: report.backup,
+        backup_sha256: report.backup_sha256,
+        checksum_ok: report.checksum_ok,
+        changes: report
+            .changes
+            .into_iter()
+            .map(|change| PatchChange {
+                address: change.address,
+                old: change.old,
+                new: change.new,
+            })
+            .collect(),
+        notes: report.notes,
+    };
+    return print_patch_summary(&summary, json);
+}
+
+fn summarize_layout_report(report: super::layout_edit::LayoutEditReport) -> PatchSummary
+{
+    return PatchSummary {
+        source: report.source,
+        source_sha256: report.source_sha256,
+        output: report.output,
+        output_sha256: report.output_sha256,
+        backup: report.backup,
+        backup_sha256: report.backup_sha256,
+        checksum_ok: report.checksum_ok,
+        changes: report
+            .changes
+            .into_iter()
+            .map(|change| PatchChange {
+                address: change.address,
+                old: change.old,
+                new: change.new,
+            })
+            .collect(),
+        notes: report.notes,
+    };
+}
+
+#[derive(Serialize)]
+struct PatchChange
+{
+    address: String,
+    old: String,
+    new: String,
+}
+
+#[derive(Serialize)]
+struct PatchSummary
+{
+    source: String,
+    source_sha256: String,
+    output: String,
+    output_sha256: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    backup: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    backup_sha256: Option<String>,
+    checksum_ok: bool,
+    changes: Vec<PatchChange>,
+    notes: Vec<String>,
+}
+
+fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<(), AppError>
+{
     if json
     {
-        print_json_report(&report)?;
+        print_json_report(summary)?;
         return Ok(());
     }
-    println!("source: {} ({})", report.source, report.source_sha256);
-    println!("output: {} ({})", report.output, report.output_sha256);
-    if let Some(backup) = &report.backup
+    println!("source: {} ({})", summary.source, summary.source_sha256);
+    println!("output: {} ({})", summary.output, summary.output_sha256);
+    if let Some(backup) = &summary.backup
     {
         println!("backup: {backup}");
     }
-    for change in &report.changes
+    for change in &summary.changes
     {
         println!("  {}: {} -> {}", change.address, change.old, change.new);
     }
-    println!("checksum: {}", if report.checksum_ok { "ok" } else { "mismatch" });
+    println!("checksum: {}", if summary.checksum_ok { "ok" } else { "mismatch" });
     return Ok(());
 }
 

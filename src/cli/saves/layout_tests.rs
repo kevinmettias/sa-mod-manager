@@ -1,0 +1,375 @@
+use crate::capabilities::parse_save_layout;
+use crate::capabilities::save_layout::UsedPackage;
+use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout, Confidence, Endian};
+use crate::prelude::*;
+use super::layout::{SaveRoute, route_from_layout};
+use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
+
+fn repo_path(parts: &[&str]) -> PathBuf
+{
+    let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    for part in parts
+    {
+        path = path.join(part);
+    }
+    return path;
+}
+
+fn sr2_route() -> SaveRoute
+{
+    let layout_path = repo_path(&["packages", "saints-row-2", "save-layout.toml"]);
+    let text = fs::read_to_string(&layout_path).expect("read the SR2 save layout");
+    let layout = parse_save_layout(&text).expect("parse the SR2 save layout");
+    let package = UsedPackage {
+        id: "saints-row-2".to_string(),
+        version: "0.1.0".to_string(),
+        content_identity: "sha256:fixture".to_string(),
+    };
+    return route_from_layout(layout, "sample.bbsave", 240_472, package)
+        .expect("the SR2 layout matches the fixture");
+}
+
+fn fixture_bytes() -> Vec<u8>
+{
+    let path = repo_path(&["packages", "saints-row-2", "fixtures", "sample.bbsave"]);
+    return fs::read(&path).expect("read the SR2 fixture");
+}
+
+fn annotated_field<'a>(layout: &'a AnnotatedLayout, path: &str) -> &'a AnnotatedField
+{
+    return layout
+        .fields
+        .iter()
+        .find(|field| field.path == path)
+        .expect("annotated field exists");
+}
+
+fn temp_root(name: &str) -> PathBuf
+{
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-sr2-layout-{name}-{}-{nanos}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&root).expect("create test root");
+    return root;
+}
+
+#[test]
+fn sr2_save_layout_interprets_the_fixture_with_literal_values()
+{
+    let bytes = fixture_bytes();
+    let route = sr2_route();
+    let annotated = route.interpret(&bytes).expect("interpret the SR2 fixture");
+
+    assert_eq!(annotated.format, "bbsave");
+    assert_eq!(annotated.endian, Endian::Little);
+    assert_eq!(annotated.file_size, 240_472);
+    assert_eq!(annotated.struct_size, Some(0x3AC00));
+    assert_eq!(
+        annotated.package.as_ref().map(|package| package.id.as_str()),
+        Some("saints-row-2")
+    );
+
+    let checksum = annotated.checksum.as_ref().expect("SR2 checksum");
+    assert_eq!(checksum.algorithm, "crc32");
+    assert_eq!(checksum.covers.from, 0x4);
+    assert_eq!(checksum.covers.to, 0x3AC00);
+    assert_eq!(checksum.store.from, 0x0);
+    assert_eq!(checksum.store.to, 0x4);
+    assert_eq!(checksum.stored, 0x9B2A_A0F8);
+    assert_eq!(checksum.recomputed, 0x9B2A_A0F8);
+    assert!(checksum.verified);
+
+    assert_eq!(
+        annotated_field(&annotated, "header.version").value,
+        serde_json::json!(108)
+    );
+    assert_eq!(
+        annotated_field(&annotated, "header.date_time").value,
+        serde_json::json!("10:14:4012.10.20")
+    );
+    assert_eq!(
+        annotated_field(&annotated, "header.zone_name").value,
+        serde_json::json!("sr2_city")
+    );
+    assert_eq!(
+        annotated_field(&annotated, "header.current_mission").value,
+        serde_json::json!(5)
+    );
+    assert_eq!(
+        annotated_field(&annotated, "progress.percent_complete").value,
+        serde_json::json!(36)
+    );
+    assert_eq!(
+        annotated_field(&annotated, "header.flag_0xa8").value,
+        serde_json::json!(7)
+    );
+    assert_eq!(
+        annotated_field(&annotated, "header.coop_flag").value,
+        serde_json::json!(1)
+    );
+
+    let cash = annotated_field(&annotated, "player.cash");
+    assert_eq!(cash.offset, 0xB4);
+    assert_eq!(cash.length, 4);
+    assert_eq!(cash.raw_bytes, vec![0x83, 0x09, 0x41, 0x00]);
+    assert_eq!(
+        cash.value
+            .as_f64()
+            .expect("cash is a number")
+            .total_cmp(&42_622.75),
+        std::cmp::Ordering::Equal
+    );
+    assert_eq!(cash.unit, "USD");
+    assert_eq!(cash.confidence, Confidence::Documented);
+    assert_eq!(
+        cash.scale.map(|scale| scale.total_cmp(&0.01)),
+        Some(std::cmp::Ordering::Equal)
+    );
+    let edit = cash.edit.as_ref().expect("cash edit bounds");
+    assert_eq!(edit.min, Some(serde_json::Number::from(-2_000_000_000)));
+    assert_eq!(edit.max, Some(serde_json::Number::from(2_000_000_000)));
+    assert!(!cash.in_file_name);
+
+    let percent = annotated_field(&annotated, "progress.percent_complete");
+    assert_eq!(percent.confidence, Confidence::Inferred);
+    assert!(percent.edit.is_none());
+
+    let world_objects = annotated
+        .regions
+        .iter()
+        .find(|region| region.path == "section.16.world_objects")
+        .expect("world objects region");
+    assert_eq!(world_objects.from, 0x39B88);
+    assert_eq!(world_objects.to, 0x39C75);
+    assert_eq!(world_objects.category, "collectible");
+}
+
+#[test]
+fn sr2_save_layout_patches_cash_with_literal_crc_backup_and_boundary_checks()
+{
+    let root = temp_root("patch");
+    let route = sr2_route();
+    let original = fixture_bytes();
+    let source = root.join("sample.bbsave");
+    fs::write(&source, &original).expect("write source fixture");
+    let backup_dir = root.join("backups");
+
+    let edits = vec![("player.cash".to_string(), "85600.50".to_string())];
+    let request = LayoutPatchRequest {
+        source: &source,
+        route: &route,
+        original: &original,
+        edits: &edits,
+        options: LayoutPatchOptions {
+            output: None,
+            backup_dir: Some(backup_dir),
+        },
+    };
+    let report = edit_layout_save(&request).expect("patch player.cash");
+
+    assert!(report.checksum_ok);
+    assert_eq!(report.changes.len(), 1);
+    let change = report.changes.first().expect("one change");
+    assert_eq!(change.address, "player.cash");
+    assert_eq!(change.old, "42622.75");
+    assert_eq!(change.new, "85600.5");
+    let backup = report.backup.as_deref().expect("in-place backup recorded");
+    assert_eq!(fs::read(backup).expect("read backup"), original);
+
+    let edited = fs::read(&source).expect("read patched save");
+    assert_eq!(edited.len(), 240_472);
+    assert_eq!(edited.get(..4), Some([0xDC, 0xEE, 0x4F, 0xFD].as_slice()));
+    let annotated = route.interpret(&edited).expect("reinterpret patched save");
+    let checksum = annotated.checksum.as_ref().expect("patched checksum");
+    assert_eq!(checksum.stored, 0xFD4F_EEDC);
+    assert_eq!(checksum.recomputed, 0xFD4F_EEDC);
+    assert!(checksum.verified);
+    let cash = annotated_field(&annotated, "player.cash");
+    assert_eq!(
+        cash.value
+            .as_f64()
+            .expect("cash is a number")
+            .total_cmp(&85_600.5),
+        std::cmp::Ordering::Equal
+    );
+    assert_eq!(
+        annotated_field(&annotated, "progress.percent_complete").value,
+        serde_json::json!(36)
+    );
+    assert_eq!(
+        annotated_field(&annotated, "header.date_time").value,
+        serde_json::json!("10:14:4012.10.20")
+    );
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn sr2_save_layout_patch_refuses_read_only_bounds_and_writes_derived()
+{
+    let root = temp_root("refusals");
+    let route = sr2_route();
+    let original = fixture_bytes();
+    let refused_source = root.join("refused.bbsave");
+    fs::write(&refused_source, &original).expect("write refusal source");
+    let percent_edits = vec![("progress.percent_complete".to_string(), "40".to_string())];
+    let percent_request = LayoutPatchRequest {
+        source: &refused_source,
+        route: &route,
+        original: &original,
+        edits: &percent_edits,
+        options: LayoutPatchOptions {
+            output: None,
+            backup_dir: None,
+        },
+    };
+    let error = edit_layout_save(&percent_request).expect_err("read-only progress field is refused");
+    assert!(error.to_string().contains("inferred"), "{error}");
+
+    let too_much = vec![("player.cash".to_string(), "30000000".to_string())];
+    let too_much_request = LayoutPatchRequest {
+        source: &refused_source,
+        route: &route,
+        original: &original,
+        edits: &too_much,
+        options: LayoutPatchOptions {
+            output: None,
+            backup_dir: None,
+        },
+    };
+    let error = edit_layout_save(&too_much_request).expect_err("cash above the edit maximum is refused");
+    assert!(error.to_string().contains("maximum"), "{error}");
+    assert_eq!(fs::read(&refused_source).expect("read refused source"), original);
+
+    let derived = root.join("derived.bbsave");
+    let derived_edits = vec![("player.cash".to_string(), "123.45".to_string())];
+    let derived_request = LayoutPatchRequest {
+        source: &refused_source,
+        route: &route,
+        original: &original,
+        edits: &derived_edits,
+        options: LayoutPatchOptions {
+            output: Some(derived.clone()),
+            backup_dir: None,
+        },
+    };
+    let derived_report = edit_layout_save(&derived_request).expect("write derived save");
+    assert!(derived_report.backup.is_none());
+    assert_eq!(fs::read(&refused_source).expect("source untouched"), original);
+    let derived_bytes = fs::read(&derived).expect("read derived save");
+    let derived_layout = route.interpret(&derived_bytes).expect("interpret derived save");
+    assert!(derived_layout.checksum.as_ref().expect("checksum").verified);
+    let derived_cash = annotated_field(&derived_layout, "player.cash");
+    assert_eq!(
+        derived_cash
+            .value
+            .as_f64()
+            .expect("cash is a number")
+            .total_cmp(&123.45),
+        std::cmp::Ordering::Equal
+    );
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn sr2_save_layout_real_saves_verify_every_crc_when_requested()
+{
+    let Some(folder) = env::var_os("SA_MOD_MANAGER_REAL_SR2_SAVES")
+        .filter(|value| !value.is_empty())
+    else
+    {
+        eprintln!("sr2_save_layout: skipped (SA_MOD_MANAGER_REAL_SR2_SAVES is not set)");
+        return;
+    };
+    let directory = PathBuf::from(folder);
+    let route = sr2_route();
+    let entries = fs::read_dir(&directory).expect("read the real saves folder");
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path
+                    .extension()
+                    .and_then(|extension| extension.to_str())
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case("bbsave"))
+        })
+        .collect();
+    paths.sort();
+    let mut checked = 0usize;
+    let mut failures = Vec::new();
+    for path in paths
+    {
+        let bytes = fs::read(&path).expect("read a real save");
+        let annotated = route.interpret(&bytes).expect("interpret a real save");
+        let verified = annotated
+            .checksum
+            .as_ref()
+            .is_some_and(|checksum| checksum.verified);
+        if !verified
+        {
+            failures.push(path.display().to_string());
+        }
+        checked = checked.saturating_add(1);
+    }
+    assert!(checked > 0, "no .bbsave was checked in {}", directory.display());
+    assert!(failures.is_empty(), "stored CRC did not verify for: {failures:?}");
+    println!("sr2_save_layout: verified {checked} real save(s) in {}", directory.display());
+}
+
+#[test]
+fn sr2_save_layout_renames_the_file_for_an_in_file_name_field()
+{
+    let text = r#"
+[[format]]
+id = "named"
+match = { name_glob = "save-*.bin" }
+endian = "little"
+
+[[format.field]]
+path = "label"
+at = 0
+type = "ascii"
+length = 4
+category = "header"
+confidence = "documented"
+source = "synthetic"
+edit = { min = 0, max = 1 }
+in_file_name = true
+"#;
+    let layout = parse_save_layout(text).expect("parse the synthetic layout");
+    let package = UsedPackage {
+        id: "demo".to_string(),
+        version: "0.1.0".to_string(),
+        content_identity: "sha256:demo".to_string(),
+    };
+    let route = route_from_layout(layout, "save-old.bin", 8, package).expect("route matches");
+    let root = temp_root("rename");
+    let source = root.join("save-old.bin");
+    let original = vec![b'o', b'l', b'd', 0, 0, 0, 0, 0];
+    fs::write(&source, &original).expect("write rename source");
+    let edits = vec![("label".to_string(), "new".to_string())];
+
+    let request = LayoutPatchRequest {
+        source: &source,
+        route: &route,
+        original: &original,
+        edits: &edits,
+        options: LayoutPatchOptions {
+            output: None,
+            backup_dir: Some(root.join("backups")),
+        },
+    };
+    let report = edit_layout_save(&request).expect("rename after edit");
+
+    let destination = root.join("save-new.bin");
+    assert_eq!(PathBuf::from(&report.output), destination);
+    assert!(destination.is_file());
+    assert!(!source.exists());
+    assert_eq!(fs::read(&destination).expect("read renamed save"), vec![b'n', b'e', b'w', 0, 0, 0, 0, 0]);
+    assert_eq!(fs::read(report.backup.as_deref().expect("backup")).expect("read backup"), original);
+    fs::remove_dir_all(&root).expect("remove test root");
+}

@@ -207,6 +207,7 @@ pub(super) fn decode_scalar(
         kind: attributes.kind,
         raw_bytes,
         value,
+        scale: attributes.scale,
         unit: attributes.unit.clone(),
         category: attributes.category.clone(),
         description: attributes.description.clone(),

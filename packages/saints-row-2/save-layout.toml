@@ -1,0 +1,151 @@
+# Saints Row 2 PC save layout as package data (G3b), written from
+# docs/formats/saints-row-2-save.md and its cited evidence.
+
+[[format]]
+id = "bbsave"
+match = { name_glob = "*.bbsave", size = 0x3AB58 }
+struct_size = 0x3AC00
+endian = "little"
+
+[format.checksum]
+algorithm = "crc32"
+reflected = true
+polynomial = 0xEDB88320
+init = 0
+xor_out = 0
+store = { at = 0x0, type = "u32" }
+covers = { from = 0x4, to = "struct_end" }
+
+[[format.field]]
+path = "header.version"
+at = 0x4
+type = "u32"
+category = "header"
+description = "Save format version, 0x6C (108)."
+confidence = "verified"
+source = "SR2-Decomp 13; every save"
+
+[[format.field]]
+path = "header.constant_0xfa0"
+at = 0x8
+type = "u32"
+category = "header"
+description = "Observed value 0xFA0; meaning unknown."
+confidence = "inferred"
+source = "owner saves 2026-12-14"
+
+[[format.field]]
+path = "header.zone_name"
+at = 0xC
+type = "ascii"
+category = "header"
+description = "Zone name, sr2_city."
+confidence = "inferred"
+source = "owner saves 2026-12-14"
+
+[[format.field]]
+path = "header.date_time"
+at = 0x4E
+type = "utf16le"
+length = 0x20
+category = "header"
+description = "Date and time as wide digits (10:14:4012.10.2...)."
+confidence = "verified"
+source = "every save; SR2-Decomp 13"
+
+[[format.field]]
+path = "header.current_mission"
+at = 0x74
+type = "i32"
+category = "header"
+description = "Current mission / location id."
+confidence = "documented"
+source = "SR2-Decomp 13"
+
+[[format.field]]
+path = "progress.percent_complete"
+at = 0x78
+type = "i32"
+category = "progress"
+description = "Completion % (integer copy), also file-name field 3; read-only until OD5 is confirmed in game."
+confidence = "inferred"
+source = "owner saves 2026-12-14; SR2-Decomp 13"
+
+[[format.field]]
+path = "header.flag_0xa8"
+at = 0xA8
+type = "i32"
+category = "header"
+description = "Flag, also file-name field 9."
+confidence = "documented"
+source = "SR2-Decomp 13"
+
+[[format.field]]
+path = "player.cash"
+at = 0xB4
+type = "i32"
+scale = 0.01
+unit = "USD"
+category = "player"
+description = "Cash, stored in cents and clamped to +/- 2,000,000,000 cents."
+confidence = "documented"
+source = "SR2-Decomp docs/analysis/55; owner saves 2026-12-14"
+edit = { min = -2000000000, max = 2000000000 }
+in_file_name = false
+
+[[format.field]]
+path = "header.coop_flag"
+at = 0x2E2
+type = "u8"
+category = "header"
+description = "Co-op flag, bit 0 of file-name flags."
+confidence = "documented"
+source = "SR2-Decomp 13"
+
+[[format.region]]
+path = "player.wardrobe"
+from = 0x314
+to = 0xE768
+category = "player"
+description = "Wardrobe / customisation block."
+source = "SR2-Decomp 55"
+
+[[format.region]]
+path = "section.2.game_and_player_core"
+from = 0x6C
+to = 0x19C
+category = "section"
+description = "Save/load section 2: game and player core."
+source = "SR2-Decomp 13"
+
+[[format.region]]
+path = "section.3.player"
+from = 0x10BC
+to = 0x18AC
+category = "section"
+description = "Save/load section 3: player."
+source = "SR2-Decomp 13"
+
+[[format.region]]
+path = "section.11.cribs"
+from = 0x382A4
+to = 0x38500
+category = "section"
+description = "Save/load section 11: cribs."
+source = "SR2-Decomp 13"
+
+[[format.region]]
+path = "section.16.world_objects"
+from = 0x39B88
+to = 0x39C75
+category = "collectible"
+description = "Persistent world object bits (one per persistent chunk object)."
+source = "SR2-Decomp 13"
+
+[[format.region]]
+path = "section.21.diversions"
+from = 0x38830
+to = 0x388C8
+category = "section"
+description = "Save/load section 21: diversions."
+source = "SR2-Decomp 13"
