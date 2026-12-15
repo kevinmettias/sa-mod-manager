@@ -15,10 +15,14 @@ Sources:
 
 ## Framing
 
-- The file is exactly 108,776 bytes. The first `u32` is documented as a
-  checksum, but its algorithm is not established; the community editor
-  preserves it unchanged. The package exposes it as a field without checksum
-  verification. *Confidence: observed / open question.*
+- The file is exactly 108,776 bytes (`0x1A8E8`). The leading `u32` is a
+  reflected CRC-32 (polynomial `0xEDB88320`, init `0`, no final xor, stored
+  little-endian) over bytes `0x04..0x1A8E8` followed by `0x118` zero bytes:
+  the in-memory save buffer is `0x1AA00` bytes and the hash covers the whole
+  buffer while the file write only emits `0x1A8E8` bytes. The load path does
+  not appear to check this snapshot hash, but the package verifies and
+  recomputes it for byte-identical output. *Confidence: verified on all three
+  owner saves; disassembly evidence from the IdolRecomp save spec.*
 - Offsets below are absolute from the start of the file. All integers are
   little-endian unless noted. *Observed.*
 
@@ -26,7 +30,7 @@ Sources:
 
 | Offset | Type | Meaning | Confidence |
 |---|---|---|---|
-| `0x00` | `u32` | checksum/hash (algorithm unknown) | documented |
+| `0x00` | `u32` | reflected CRC-32 as above | verified |
 | `0x04` | `u32` | version (`0`) | observed |
 | `0x08` | `u32` | minor version (`101`) | observed |
 | `0x0c` | `u32` | build version (`1`) | inferred |
@@ -67,21 +71,18 @@ the package does not claim its fields.
 - `0x900..0x2b54`: avatar appearance and customization blob (8788 bytes).
   *Source: Corrodias.*
 
-## Checksum investigation
+## Checksum
 
-- Tested standard reflected CRC-32 (polynomial `0xEDB88320`) with init 0 and
-  `0xFFFFFFFF`, final xor 0 and `0xFFFFFFFF`, little- and big-endian storage,
-  over the whole file, over `0x04..EOF`, and over every prefix `0x04..k`
-  (and `0..k`) for the three owner saves. None matches the stored first
-  dword. MD5, SHA-1, SHA-256 word slices, Adler-32 and FNV-1a over `0x04..EOF`
-  also do not match.
-- The Apollo patch documentation for PS3 BLUS30666/BLUS31062 gives
-  `CRC32(0x04..EOF) XOR 0xFFFFFFFF` at `0x000000`; recomputing that over the
-  PC `sr3s_pc` saves yields different values, so the console recipe does not
-  describe these PC files.
-- The community save editor preserves the first dword unchanged. The
-  algorithm remains an open question; the package exposes the field without
-  verification. *Confidence: observed against owner saves 2026-12-15.*
+- Algorithm: `crc = (crc >> 8) ^ T[(crc ^ byte) & 0xFF]` with the standard
+  reflected CRC-32 table (`T[1] = 0x77073096`), initial value `0`, final
+  result not complemented, stored little-endian at `0x000`.
+- Covered bytes: `file[0x004:0x1A8E8]` followed by `0x118` zero bytes (the
+  in-memory buffer is `0x1AA00` bytes; the last `0x118` are never written to
+  disk). Hashing only `0x04..EOF` without the zero tail does not match.
+- Verified on all three owner `sr3save_00..02.sr3s_pc` files. The console
+  Apollo patch's `CRC32(0x04..EOF) XOR 0xFFFFFFFF` does not apply to PC
+  saves. *Confidence: verified; source: IdolRecomp SR3 save-format spec
+  `team-a/spec-save-format.md` §6.1.*
 
 ## World map
 
@@ -108,7 +109,6 @@ the package does not claim its fields.
 
 ## Open questions
 
-1. The checksum algorithm at `0x00`.
-2. World-to-map calibration transform.
-3. Full field offsets for the remaining gameplay sections beyond the verified
+1. World-to-map calibration transform.
+2. Full field offsets for the remaining gameplay sections beyond the verified
    layout entries.

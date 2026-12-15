@@ -3,22 +3,32 @@
 # Editor C source constants, and verification against real sr3save_00..02
 # .sr3s_pc files (108776 bytes each).
 #
-# The first dword is documented as a checksum but its algorithm is not
-# established and the community editor preserves it unchanged; the layout
-# therefore exposes it as a field without checksum verification.
+# The leading u32 is a reflected CRC-32 (polynomial 0xEDB88320, init 0,
+# no final xor) over bytes 0x04..0x1A8E8 followed by the 0x118 zero bytes
+# of the 0x1AA00-byte in-memory save buffer.
 
 [[format]]
 id = "sr3s-pc"
 match = { name_glob = "*.sr3s_pc", size = 108776 }
-struct_size = 108776
+struct_size = 0x1AA00
 endian = "little"
+
+[format.checksum]
+algorithm = "crc32"
+reflected = true
+polynomial = 0xEDB88320
+init = 0
+xor_out = 0
+store = { at = 0x0, type = "u32" }
+covers = { from = 0x4, to = "struct_end" }
 
 [[format.field]]
 path = "header.checksum"
 at = 0x0
 type = "u32"
-description = "Stored checksum/hash; algorithm not established."
-confidence = "documented"
+description = "Reflected CRC-32 (poly 0xEDB88320, init 0, no final xor) over 0x04..0x1AA00 with zero padding past the file end."
+confidence = "verified"
+source = "IdolRecomp SR3 save spec; real sr3save_00..02 saves 2026-12-15"
 
 [[format.field]]
 path = "header.version"
