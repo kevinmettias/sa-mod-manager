@@ -1,0 +1,1178 @@
+# GTA SA PC save layout as package data (G3b).
+# Offsets are relative to each `BLOCK`-marked payload; the additive sum32
+# checksum sits in the last four bytes and covers every byte before it.
+
+[[format]]
+id = "pc-save"
+match = { name_glob = "*.b", size = 0x31800 }
+struct_size = 0x31800
+endian = "little"
+
+[[format.anchor]]
+id = "block"
+marker = "BLOCK"
+position = "after"
+
+[format.checksum]
+algorithm = "sum32"
+store = { at = { from_end = 4 }, type = "u32" }
+covers = { from = 0, to = "store" }
+
+[[format.field]]
+path = "header.version"
+at = { anchor = "block", index = 0, plus = 0x0 }
+type = "u32"
+
+[[format.field]]
+path = "header.name"
+at = { anchor = "block", index = 0, plus = 0x4 }
+type = "ascii"
+length = 100
+
+[[format.field]]
+path = "header.hour"
+at = { anchor = "block", index = 0, plus = 0x86 }
+type = "u8"
+
+[[format.field]]
+path = "header.minute"
+at = { anchor = "block", index = 0, plus = 0x87 }
+type = "u8"
+
+[[format.field]]
+path = "header.month"
+at = { anchor = "block", index = 0, plus = 0x84 }
+type = "u8"
+
+[[format.field]]
+path = "header.day"
+at = { anchor = "block", index = 0, plus = 0x85 }
+type = "u8"
+
+[[format.field]]
+path = "header.weather"
+at = { anchor = "block", index = 0, plus = 0xaa }
+type = "u16"
+
+[[format.field]]
+path = "header.previous_weather"
+at = { anchor = "block", index = 0, plus = 0xa8 }
+type = "u16"
+
+[[format.field]]
+path = "header.forced_weather"
+at = { anchor = "block", index = 0, plus = 0xac }
+type = "u16"
+
+[[format.field]]
+path = "header.weather_interpolation"
+at = { anchor = "block", index = 0, plus = 0xb0 }
+type = "u32"
+
+[[format.field]]
+path = "header.weather_type"
+at = { anchor = "block", index = 0, plus = 0xb4 }
+type = "u32"
+
+[[format.field]]
+path = "header.rain"
+at = { anchor = "block", index = 0, plus = 0xb8 }
+type = "f32"
+
+[[format.field]]
+path = "header.vehicle_camera"
+at = { anchor = "block", index = 0, plus = 0xbc }
+type = "u32"
+
+[[format.field]]
+path = "header.onfoot_camera"
+at = { anchor = "block", index = 0, plus = 0xc0 }
+type = "u32"
+
+[[format.field]]
+path = "header.interior"
+at = { anchor = "block", index = 0, plus = 0xc4 }
+type = "u32"
+
+[[format.field]]
+path = "header.extra_color"
+at = { anchor = "block", index = 0, plus = 0xcc }
+type = "u32"
+
+[[format.field]]
+path = "header.extra_color_toggle"
+at = { anchor = "block", index = 0, plus = 0xd0 }
+type = "bool8"
+
+[[format.field]]
+path = "header.extra_color_interpolation"
+at = { anchor = "block", index = 0, plus = 0xd4 }
+type = "f32"
+
+[[format.field]]
+path = "header.extra_color_weather"
+at = { anchor = "block", index = 0, plus = 0xd8 }
+type = "u32"
+
+[[format.field]]
+path = "header.water_configuration"
+at = { anchor = "block", index = 0, plus = 0xdc }
+type = "u32"
+
+[[format.field]]
+path = "header.is_french"
+at = { anchor = "block", index = 0, plus = 0xec }
+type = "bool8"
+
+[[format.field]]
+path = "header.is_german"
+at = { anchor = "block", index = 0, plus = 0xed }
+type = "bool8"
+
+[[format.field]]
+path = "header.censor_flag"
+at = { anchor = "block", index = 0, plus = 0xee }
+type = "u8"
+
+[[format.field]]
+path = "header.system_year"
+at = { anchor = "block", index = 0, plus = 0x11e }
+type = "u16"
+
+[[format.field]]
+path = "header.system_month"
+at = { anchor = "block", index = 0, plus = 0x120 }
+type = "u16"
+
+[[format.field]]
+path = "header.system_day_of_week"
+at = { anchor = "block", index = 0, plus = 0x122 }
+type = "u16"
+
+[[format.field]]
+path = "header.system_day"
+at = { anchor = "block", index = 0, plus = 0x124 }
+type = "u16"
+
+[[format.field]]
+path = "header.system_hour"
+at = { anchor = "block", index = 0, plus = 0x126 }
+type = "u16"
+
+[[format.field]]
+path = "header.system_minute"
+at = { anchor = "block", index = 0, plus = 0x128 }
+type = "u16"
+
+[[format.field]]
+path = "header.system_second"
+at = { anchor = "block", index = 0, plus = 0x12a }
+type = "u16"
+
+[[format.field]]
+path = "header.system_millisecond"
+at = { anchor = "block", index = 0, plus = 0x12c }
+type = "u16"
+
+[[format.field]]
+path = "header.target_marker_handle"
+at = { anchor = "block", index = 0, plus = 0x130 }
+type = "u32"
+
+[[format.field]]
+path = "header.vehicle_steal_help_shown"
+at = { anchor = "block", index = 0, plus = 0x134 }
+type = "bool8"
+
+[[format.field]]
+path = "header.taxis_have_nitro"
+at = { anchor = "block", index = 0, plus = 0x135 }
+type = "bool8"
+
+[[format.field]]
+path = "header.prostitutes_pay"
+at = { anchor = "block", index = 0, plus = 0x136 }
+type = "bool8"
+
+[[format.field]]
+path = "header.game_speed"
+at = { anchor = "block", index = 0, plus = 0x98 }
+type = "f32"
+
+[[format.field]]
+path = "header.max_wanted_level"
+at = { anchor = "block", index = 0, plus = 0xe4 }
+type = "u32"
+
+[[format.field]]
+path = "header.riot_mode"
+at = { anchor = "block", index = 0, plus = 0xe0 }
+type = "bool8"
+
+[[format.field]]
+path = "header.has_cheated"
+at = { anchor = "block", index = 0, plus = 0x90 }
+type = "bool8"
+
+[[format.field]]
+path = "header.money_drop"
+at = { anchor = "block", index = 0, plus = 0xee }
+type = "bool8"
+
+[[format.field]]
+path = "header.in_game_minute_ms"
+at = { anchor = "block", index = 0, plus = 0x7c }
+type = "u32"
+
+[[format.field]]
+path = "header.weather_timer"
+at = { anchor = "block", index = 0, plus = 0x80 }
+type = "u32"
+
+[[format.field]]
+path = "header.global_timer"
+at = { anchor = "block", index = 0, plus = 0x94 }
+type = "u32"
+
+[[format.field]]
+path = "header.frames"
+at = { anchor = "block", index = 0, plus = 0xa4 }
+type = "u32"
+
+[[format.field]]
+path = "script.globals_bytes"
+at = { anchor = "block", index = 1, plus = 0x0 }
+type = "u32"
+
+[[format.field]]
+path = "script.scm_size"
+at = { anchor = "block", index = 1, plus = 0x8f6 }
+type = "u32"
+
+[[format.field]]
+path = "script.max_mission_size"
+at = { anchor = "block", index = 1, plus = 0x8fa }
+type = "u32"
+
+[[format.field]]
+path = "script.mission_count"
+at = { anchor = "block", index = 1, plus = 0x8fe }
+type = "u32"
+
+[[format.field]]
+path = "script.highest_mission_local"
+at = { anchor = "block", index = 1, plus = 0x902 }
+type = "u32"
+
+[[format.field]]
+path = "script.thread_count"
+at = { anchor = "block", index = 1, plus = 0x906 }
+type = "u32"
+
+[[format.field]]
+path = "script.on_mission_flag_offset"
+at = { anchor = "block", index = 1, plus = 0x57c }
+type = "u32"
+
+[[format.field]]
+path = "script.last_mission_passed_time"
+at = { anchor = "block", index = 1, plus = 0x580 }
+type = "u32"
+
+[[format.array]]
+path = "script.thread"
+at = { anchor = "block", index = 1, plus = 0x90a }
+count = { field = "script.thread_count" }
+stride = 262
+element = { fields = [ { path = "handle", at = 0x0, type = "u16" }, { path = "name", at = 0xa, type = "ascii", length = 8 }, { path = "base", at = 0x12, type = "u32" }, { path = "ip", at = 0x16, type = "u32" }, { path = "active", at = 0xc6, type = "bool8" }, { path = "if_result", at = 0xc7, type = "bool8" }, { path = "mission_cleanup", at = 0xc8, type = "bool8" }, { path = "is_external", at = 0xc9, type = "bool8" }, { path = "overrides_text_box", at = 0xca, type = "bool8" }, { path = "attach_type", at = 0xcb, type = "u8" }, { path = "wakeup_time", at = 0xce, type = "u32" }, { path = "is_mission", at = 0xde, type = "bool8" } ] }
+
+[[format.field]]
+path = "player.count"
+at = { anchor = "block", index = 2, plus = 0x0 }
+type = "u32"
+
+[[format.array]]
+path = "player"
+at = { anchor = "block", index = 2, plus = 0x4 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "model", at = 0x4, type = "u32" }, { path = "ped_type", at = 0x8, type = "u32" }, { path = "x", at = 0x10, type = "f32" }, { path = "y", at = 0x14, type = "f32" }, { path = "z", at = 0x18, type = "f32" }, { path = "health", at = 0x1c, type = "f32" }, { path = "armor", at = 0x20, type = "f32" }, { path = "ped_ref", at = 0x190, type = "u8" }, { path = "current_weapon_slot", at = 0x191, type = "u8" }, { path = "chaos", at = 0x1a0, type = "u32" }, { path = "wanted_level", at = 0x1a4, type = "u8" } ] }
+
+[[format.array]]
+path = "player.weapon.0"
+at = { anchor = "block", index = 2, plus = 0x28 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.1"
+at = { anchor = "block", index = 2, plus = 0x44 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.2"
+at = { anchor = "block", index = 2, plus = 0x60 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.3"
+at = { anchor = "block", index = 2, plus = 0x7c }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.4"
+at = { anchor = "block", index = 2, plus = 0x98 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.5"
+at = { anchor = "block", index = 2, plus = 0xb4 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.6"
+at = { anchor = "block", index = 2, plus = 0xd0 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.7"
+at = { anchor = "block", index = 2, plus = 0xec }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.8"
+at = { anchor = "block", index = 2, plus = 0x108 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.9"
+at = { anchor = "block", index = 2, plus = 0x124 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.10"
+at = { anchor = "block", index = 2, plus = 0x140 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.11"
+at = { anchor = "block", index = 2, plus = 0x15c }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.array]]
+path = "player.weapon.12"
+at = { anchor = "block", index = 2, plus = 0x178 }
+count = { field = "player.count" }
+stride = 548
+element = { fields = [ { path = "type", at = 0x0, type = "u32" }, { path = "ammo", at = 0xc, type = "u32" } ] }
+
+[[format.field]]
+path = "garage.count"
+at = { anchor = "block", index = 3, plus = 0x0 }
+type = "u32"
+
+[[format.field]]
+path = "garage.free_bombs"
+at = { anchor = "block", index = 3, plus = 0x4 }
+type = "u8"
+
+[[format.field]]
+path = "garage.free_resprays"
+at = { anchor = "block", index = 3, plus = 0x5 }
+type = "u8"
+
+[[format.field]]
+path = "garage.resprays_disabled"
+at = { anchor = "block", index = 3, plus = 0x6 }
+type = "bool8"
+
+[[format.field]]
+path = "garage.banks_vans_collected"
+at = { anchor = "block", index = 3, plus = 0xb }
+type = "u32"
+
+[[format.field]]
+path = "garage.police_cars_collected"
+at = { anchor = "block", index = 3, plus = 0xf }
+type = "u32"
+
+[[format.field]]
+path = "garage.car_type_1_collected"
+at = { anchor = "block", index = 3, plus = 0x13 }
+type = "u32"
+
+[[format.field]]
+path = "garage.car_type_2_collected"
+at = { anchor = "block", index = 3, plus = 0x17 }
+type = "u32"
+
+[[format.field]]
+path = "garage.car_type_3_collected"
+at = { anchor = "block", index = 3, plus = 0x1b }
+type = "u32"
+
+[[format.field]]
+path = "garage.car_type_4_collected"
+at = { anchor = "block", index = 3, plus = 0x1f }
+type = "u32"
+
+[[format.field]]
+path = "garage.last_help_time"
+at = { anchor = "block", index = 3, plus = 0x23 }
+type = "u32"
+
+[[format.field]]
+path = "garage.cars_collected_legacy"
+at = { anchor = "block", index = 3, plus = 0x7 }
+type = "u32"
+
+[[format.array]]
+path = "garage.entry"
+at = { anchor = "block", index = 3, plus = 0x1427 }
+count = 50
+stride = 80
+element = { fields = [ { path = "type", at = 0x0, type = "u8" }, { path = "door_flags", at = 0x1, type = "u16" }, { path = "x", at = 0x4, type = "f32" }, { path = "y", at = 0x8, type = "f32" }, { path = "z", at = 0xc, type = "f32" }, { path = "rot_x", at = 0x10, type = "f32" }, { path = "rot_y", at = 0x14, type = "f32" }, { path = "rot_z", at = 0x18, type = "f32" }, { path = "rot_w", at = 0x1c, type = "f32" }, { path = "ceiling", at = 0x20, type = "f32" }, { path = "width", at = 0x24, type = "f32" }, { path = "depth", at = 0x28, type = "f32" }, { path = "min_x", at = 0x2c, type = "f32" }, { path = "max_x", at = 0x30, type = "f32" }, { path = "min_y", at = 0x34, type = "f32" }, { path = "max_y", at = 0x38, type = "f32" }, { path = "door_open", at = 0x3c, type = "f32" }, { path = "door_timer", at = 0x40, type = "f32" }, { path = "name", at = 0x44, type = "ascii", length = 8 }, { path = "original_type", at = 0x4c, type = "u16" } ] }
+
+[[format.array]]
+path = "stored_car"
+at = { anchor = "block", index = 3, plus = 0x27 }
+count = 80
+stride = 64
+element = { fields = [ { path = "x", at = 0x0, type = "f32" }, { path = "y", at = 0x4, type = "f32" }, { path = "z", at = 0x8, type = "f32" }, { path = "handling_flags", at = 0xc, type = "u32" }, { path = "car_flags", at = 0x10, type = "u8" }, { path = "model", at = 0x12, type = "u16" }, { path = "primary_color", at = 0x32, type = "u8" }, { path = "secondary_color", at = 0x33, type = "u8" }, { path = "tertiary_color", at = 0x34, type = "u8" }, { path = "quaternary_color", at = 0x35, type = "u8" }, { path = "radio_station", at = 0x36, type = "u8" }, { path = "variation_1", at = 0x37, type = "u8" }, { path = "variation_2", at = 0x38, type = "u8" }, { path = "bomb_type", at = 0x39, type = "u8" }, { path = "paintjob", at = 0x3a, type = "u8" }, { path = "nitrous_count", at = 0x3b, type = "u8" }, { path = "rotation_1", at = 0x3c, type = "u8" }, { path = "rotation_2", at = 0x3d, type = "u8" }, { path = "rotation_3", at = 0x3e, type = "u8" } ] }
+
+[[format.array]]
+path = "stored_car.mod.0"
+at = { anchor = "block", index = 3, plus = 0x3b }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.1"
+at = { anchor = "block", index = 3, plus = 0x3d }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.2"
+at = { anchor = "block", index = 3, plus = 0x3f }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.3"
+at = { anchor = "block", index = 3, plus = 0x41 }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.4"
+at = { anchor = "block", index = 3, plus = 0x43 }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.5"
+at = { anchor = "block", index = 3, plus = 0x45 }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.6"
+at = { anchor = "block", index = 3, plus = 0x47 }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.7"
+at = { anchor = "block", index = 3, plus = 0x49 }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.8"
+at = { anchor = "block", index = 3, plus = 0x4b }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.9"
+at = { anchor = "block", index = 3, plus = 0x4d }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.10"
+at = { anchor = "block", index = 3, plus = 0x4f }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.11"
+at = { anchor = "block", index = 3, plus = 0x51 }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.12"
+at = { anchor = "block", index = 3, plus = 0x53 }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.13"
+at = { anchor = "block", index = 3, plus = 0x55 }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.array]]
+path = "stored_car.mod.14"
+at = { anchor = "block", index = 3, plus = 0x57 }
+count = 80
+stride = 64
+element = { type = "u16" }
+
+[[format.field]]
+path = "game_logic.count"
+at = { anchor = "block", index = 4, plus = 0x0 }
+type = "u32"
+
+[[format.field]]
+path = "game_logic.lose_stuff_after_wasted"
+at = { anchor = "block", index = 4, plus = 0x4 }
+type = "bool8"
+
+[[format.field]]
+path = "game_logic.lose_stuff_after_busted"
+at = { anchor = "block", index = 4, plus = 0x5 }
+type = "bool8"
+
+[[format.field]]
+path = "game_logic.game_state"
+at = { anchor = "block", index = 4, plus = 0x6 }
+type = "u8"
+
+[[format.field]]
+path = "game_logic.last_event_time"
+at = { anchor = "block", index = 4, plus = 0x7 }
+type = "u32"
+
+[[format.array]]
+path = "game_logic.after_death"
+at = { anchor = "block", index = 4, plus = 0xb }
+count = { field = "game_logic.count" }
+stride = 16
+element = { fields = [ { path = "x", at = 0x0, type = "f32" }, { path = "y", at = 0x4, type = "f32" }, { path = "z", at = 0x8, type = "f32" }, { path = "angle", at = 0xc, type = "f32" } ] }
+
+[[format.field]]
+path = "path.count"
+at = { anchor = "block", index = 5, plus = 0x0 }
+type = "u32"
+
+[[format.array]]
+path = "path"
+at = { anchor = "block", index = 5, plus = 0x4 }
+count = { field = "path.count" }
+stride = 28
+element = { fields = [ { path = "x1", at = 0x0, type = "f32" }, { path = "x2", at = 0x4, type = "f32" }, { path = "y1", at = 0x8, type = "f32" }, { path = "y2", at = 0xc, type = "f32" }, { path = "z1", at = 0x10, type = "f32" }, { path = "z2", at = 0x14, type = "f32" }, { path = "flags", at = 0x18, type = "u32" } ] }
+
+[[format.field]]
+path = "pickup.active_count"
+at = { anchor = "block", index = 6, plus = 0x4d80 }
+type = "u16"
+
+[[format.field]]
+path = "pickup.message_counter"
+at = { anchor = "block", index = 6, plus = 0x4d82 }
+type = "u8"
+
+[[format.array]]
+path = "pickup.picked_up"
+at = { anchor = "block", index = 6, plus = 0x4d83 }
+count = 20
+stride = 4
+element = { type = "u32" }
+
+[[format.array]]
+path = "pickup"
+at = { anchor = "block", index = 6, plus = 0x0 }
+count = 620
+stride = 32
+element = { fields = [ { path = "asset_value", at = 0x0, type = "f32" }, { path = "object_ptr", at = 0x4, type = "u32" }, { path = "ammo", at = 0x8, type = "u32" }, { path = "timer", at = 0xc, type = "u32" }, { path = "x", at = 0x10, type = "u16" }, { path = "y", at = 0x12, type = "u16" }, { path = "z", at = 0x14, type = "u16" }, { path = "asset_rate", at = 0x16, type = "u16" }, { path = "model", at = 0x18, type = "u16" }, { path = "index", at = 0x1a, type = "u16" }, { path = "type", at = 0x1c, type = "u8" }, { path = "flags", at = 0x1d, type = "u8" } ] }
+
+[[format.field]]
+path = "restart.wasted_count"
+at = { anchor = "block", index = 8, plus = 0x0 }
+type = "u16"
+
+[[format.field]]
+path = "restart.busted_count"
+at = { anchor = "block", index = 8, plus = 0x2 }
+type = "u16"
+
+[[format.array]]
+path = "restart.wasted"
+at = { anchor = "block", index = 8, plus = 0x2 }
+count = { field = "restart.wasted_count" }
+stride = 20
+element = { fields = [ { path = "x", at = 0x0, type = "f32" }, { path = "y", at = 0x4, type = "f32" }, { path = "z", at = 0x8, type = "f32" }, { path = "heading", at = 0xc, type = "f32" }, { path = "town", at = 0x10, type = "u32" } ] }
+
+[[format.array]]
+path = "restart.busted"
+at = { anchor = "block", index = 8, plus = 0x4 }
+count = { field = "restart.busted_count" }
+stride = 20
+element = { fields = [ { path = "x", at = 0x0, type = "f32" }, { path = "y", at = 0x4, type = "f32" }, { path = "z", at = 0x8, type = "f32" }, { path = "heading", at = 0xc, type = "f32" }, { path = "town", at = 0x10, type = "u32" } ] }
+
+[[format.field]]
+path = "restart.override.enabled"
+at = { anchor = "block", index = 8, plus = 0x4 }
+type = "bool8"
+
+[[format.field]]
+path = "restart.override.x"
+at = { anchor = "block", index = 8, plus = 0x5 }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.y"
+at = { anchor = "block", index = 8, plus = 0x9 }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.z"
+at = { anchor = "block", index = 8, plus = 0xd }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.fade_in_death"
+at = { anchor = "block", index = 8, plus = 0x11 }
+type = "bool8"
+
+[[format.field]]
+path = "restart.override.fade_in_arrest"
+at = { anchor = "block", index = 8, plus = 0x12 }
+type = "bool8"
+
+[[format.field]]
+path = "restart.override.hospital_x"
+at = { anchor = "block", index = 8, plus = 0x13 }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.hospital_y"
+at = { anchor = "block", index = 8, plus = 0x17 }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.hospital_z"
+at = { anchor = "block", index = 8, plus = 0x1b }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.hospital_radius"
+at = { anchor = "block", index = 8, plus = 0x1f }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.hospital_heading"
+at = { anchor = "block", index = 8, plus = 0x23 }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.police_x"
+at = { anchor = "block", index = 8, plus = 0x27 }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.police_y"
+at = { anchor = "block", index = 8, plus = 0x2b }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.police_z"
+at = { anchor = "block", index = 8, plus = 0x2f }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.police_radius"
+at = { anchor = "block", index = 8, plus = 0x33 }
+type = "f32"
+
+[[format.field]]
+path = "restart.override.police_heading"
+at = { anchor = "block", index = 8, plus = 0x37 }
+type = "f32"
+
+[[format.array]]
+path = "blip"
+at = { anchor = "block", index = 9, plus = 0x0 }
+count = 175
+stride = 40
+element = { fields = [ { path = "color", at = 0x0, type = "u32" }, { path = "entity_handle", at = 0x4, type = "u32" }, { path = "x", at = 0x8, type = "f32" }, { path = "y", at = 0xc, type = "f32" }, { path = "z", at = 0x10, type = "f32" }, { path = "index", at = 0x14, type = "u16" }, { path = "sphere_offset", at = 0x18, type = "f32" }, { path = "icon_size", at = 0x1c, type = "u16" }, { path = "enex_marker", at = 0x20, type = "u32" }, { path = "icon_id", at = 0x24, type = "u8" }, { path = "properties", at = 0x25, type = "u16" } ] }
+
+[[format.field]]
+path = "zone.current_town"
+at = { anchor = "block", index = 10, plus = 0x0 }
+type = "u32"
+
+[[format.field]]
+path = "zone.info_count"
+at = { anchor = "block", index = 10, plus = 0x4 }
+type = "u16"
+
+[[format.field]]
+path = "zone.pop_count"
+at = { anchor = "block", index = 10, plus = 0x6 }
+type = "u16"
+
+[[format.field]]
+path = "zone.map_count"
+at = { anchor = "block", index = 10, plus = 0x8 }
+type = "u16"
+
+[[format.field]]
+path = "zone.opened_map_sectors"
+at = { anchor = "block", index = 10, plus = 0x6e }
+type = "u32"
+
+[[format.array]]
+path = "zone.fog"
+at = { anchor = "block", index = 10, plus = 0xa }
+count = 100
+stride = 1
+element = { fields = [ { path = "value", at = 0x0, type = "u8" } ] }
+
+[[format.array]]
+path = "zone.info"
+at = { anchor = "block", index = 10, plus = 0xa }
+count = { field = "zone.info_count" }
+stride = 32
+element = { fields = [ { path = "name", at = 0x0, type = "ascii", length = 8 }, { path = "gxt_key", at = 0x8, type = "ascii", length = 8 }, { path = "x1", at = 0x10, type = "u16" }, { path = "y1", at = 0x12, type = "u16" }, { path = "z1", at = 0x14, type = "u16" }, { path = "x2", at = 0x16, type = "u16" }, { path = "y2", at = 0x18, type = "u16" }, { path = "z2", at = 0x1a, type = "u16" }, { path = "id", at = 0x1c, type = "u16" }, { path = "type", at = 0x1e, type = "u8" }, { path = "island", at = 0x1f, type = "u8" } ] }
+
+[[format.array]]
+path = "zone.pop"
+at = { anchor = "block", index = 10, plus = 0xa }
+count = { field = "zone.pop_count" }
+stride = 17
+element = { fields = [ { path = "gang_0", at = 0x0, type = "u8" }, { path = "gang_1", at = 0x1, type = "u8" }, { path = "gang_2", at = 0x2, type = "u8" }, { path = "gang_3", at = 0x3, type = "u8" }, { path = "gang_4", at = 0x4, type = "u8" }, { path = "gang_5", at = 0x5, type = "u8" }, { path = "gang_6", at = 0x6, type = "u8" }, { path = "gang_7", at = 0x7, type = "u8" }, { path = "gang_8", at = 0x8, type = "u8" }, { path = "gang_9", at = 0x9, type = "u8" }, { path = "dealer", at = 0xa, type = "u8" }, { path = "color_r", at = 0xb, type = "u8" }, { path = "color_g", at = 0xc, type = "u8" }, { path = "color_b", at = 0xd, type = "u8" }, { path = "color_a", at = 0xe, type = "u8" }, { path = "popcycle_group", at = 0xf, type = "u8" }, { path = "ped_related", at = 0x10, type = "u8" } ] }
+
+[[format.array]]
+path = "zone.map"
+at = { anchor = "block", index = 10, plus = 0xa }
+count = { field = "zone.map_count" }
+stride = 32
+element = { fields = [ { path = "name", at = 0x0, type = "ascii", length = 8 }, { path = "gxt_key", at = 0x8, type = "ascii", length = 8 }, { path = "x1", at = 0x10, type = "u16" }, { path = "y1", at = 0x12, type = "u16" }, { path = "z1", at = 0x14, type = "u16" }, { path = "x2", at = 0x16, type = "u16" }, { path = "y2", at = 0x18, type = "u16" }, { path = "z2", at = 0x1a, type = "u16" }, { path = "id", at = 0x1c, type = "u16" }, { path = "type", at = 0x1e, type = "u8" }, { path = "island", at = 0x1f, type = "u8" } ] }
+
+[[format.array]]
+path = "gang"
+at = { anchor = "block", index = 11, plus = 0x0 }
+count = 10
+stride = 16
+element = { fields = [ { path = "ped_model_override", at = 0x0, type = "u8" }, { path = "weapon_a", at = 0x4, type = "u32" }, { path = "weapon_b", at = 0x8, type = "u32" }, { path = "weapon_c", at = 0xc, type = "u32" } ] }
+
+[[format.field]]
+path = "car_generator.count"
+at = { anchor = "block", index = 12, plus = 0x0 }
+type = "u32"
+
+[[format.array]]
+path = "car_generator"
+at = { anchor = "block", index = 12, plus = 0x6 }
+count = { field = "car_generator.count" }
+stride = 34
+element = { fields = [ { path = "index", at = 0x0, type = "u16" }, { path = "model", at = 0x2, type = "u16" }, { path = "color_1", at = 0x4, type = "u8" }, { path = "color_2", at = 0x5, type = "u8" }, { path = "x", at = 0x6, type = "u16" }, { path = "y", at = 0x8, type = "u16" }, { path = "z", at = 0xa, type = "u16" }, { path = "heading", at = 0xc, type = "u8" }, { path = "alarm_chance", at = 0xd, type = "u8" }, { path = "locked_chance", at = 0xe, type = "u8" }, { path = "flags", at = 0xf, type = "u8" }, { path = "setting", at = 0x10, type = "u16" }, { path = "monetary_value", at = 0x12, type = "u16" }, { path = "timer", at = 0x16, type = "u32" }, { path = "activity", at = 0x1a, type = "u16" }, { path = "cars_to_generate", at = 0x1c, type = "u16" }, { path = "ipl_stream", at = 0x1e, type = "u8" }, { path = "allocation_flag", at = 0x1f, type = "u8" } ] }
+
+[[format.field]]
+path = "numberplate.count"
+at = { anchor = "block", index = 12, plus = 0x6 }
+type = "u32"
+
+[[format.array]]
+path = "numberplate"
+at = { anchor = "block", index = 12, plus = 0xa }
+count = { field = "numberplate.count" }
+stride = 16
+element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "text", at = 0x4, type = "ascii", length = 8 } ] }
+
+[[format.field]]
+path = "player_info.money"
+at = { anchor = "block", index = 15, plus = 0x4 }
+type = "i32"
+
+[[format.field]]
+path = "player_info.money_on_screen"
+at = { anchor = "block", index = 15, plus = 0x10 }
+type = "u32"
+
+[[format.field]]
+path = "player_info.hidden_packages_left"
+at = { anchor = "block", index = 15, plus = 0x18 }
+type = "u32"
+
+[[format.field]]
+path = "player_info.hidden_packages_total"
+at = { anchor = "block", index = 15, plus = 0x1c }
+type = "u32"
+
+[[format.field]]
+path = "player_info.wasted_or_busted"
+at = { anchor = "block", index = 15, plus = 0xa }
+type = "bool8"
+
+[[format.field]]
+path = "player_info.infinite_run"
+at = { anchor = "block", index = 15, plus = 0x20 }
+type = "bool8"
+
+[[format.field]]
+path = "player_info.fast_reload"
+at = { anchor = "block", index = 15, plus = 0x21 }
+type = "bool8"
+
+[[format.field]]
+path = "player_info.fireproof"
+at = { anchor = "block", index = 15, plus = 0x22 }
+type = "bool8"
+
+[[format.field]]
+path = "player_info.max_health"
+at = { anchor = "block", index = 15, plus = 0x23 }
+type = "u8"
+
+[[format.field]]
+path = "player_info.max_armor"
+at = { anchor = "block", index = 15, plus = 0x24 }
+type = "u8"
+
+[[format.field]]
+path = "player_info.free_busted"
+at = { anchor = "block", index = 15, plus = 0x25 }
+type = "bool8"
+
+[[format.field]]
+path = "player_info.free_wasted"
+at = { anchor = "block", index = 15, plus = 0x26 }
+type = "bool8"
+
+[[format.field]]
+path = "player_info.driveby"
+at = { anchor = "block", index = 15, plus = 0x27 }
+type = "bool8"
+
+[[format.array]]
+path = "stats.float"
+at = { anchor = "block", index = 16, plus = 0x0 }
+count = 82
+stride = 4
+element = { type = "f32" }
+
+[[format.array]]
+path = "stats.int"
+at = { anchor = "block", index = 16, plus = 0x148 }
+count = 223
+stride = 4
+element = { type = "u32" }
+
+[[format.array]]
+path = "stats.peds_killed"
+at = { anchor = "block", index = 16, plus = 0x4c4 }
+count = 32
+stride = 4
+element = { type = "u32" }
+
+[[format.array]]
+path = "stats.radio_plays"
+at = { anchor = "block", index = 16, plus = 0x54c }
+count = 14
+stride = 4
+element = { type = "u32" }
+
+[[format.array]]
+path = "stats.mission_attempts"
+at = { anchor = "block", index = 16, plus = 0x584 }
+count = 100
+stride = 4
+element = { type = "u32" }
+
+[[format.array]]
+path = "stats.stat_message"
+at = { anchor = "block", index = 16, plus = 0x714 }
+count = 128
+stride = 1
+element = { type = "u8" }
+
+[[format.field]]
+path = "stats_last_mission"
+at = { anchor = "block", index = 16, plus = 0x544 }
+type = "ascii"
+length = 8
+
+[[format.field]]
+path = "set_piece.count"
+at = { anchor = "block", index = 17, plus = 0x0 }
+type = "u32"
+
+[[format.array]]
+path = "set_piece"
+at = { anchor = "block", index = 17, plus = 0x4 }
+count = 210
+stride = 32
+element = { fields = [ { path = "last_activation", at = 0x0, type = "u32" }, { path = "x1", at = 0x4, type = "u16" }, { path = "y1", at = 0x6, type = "u16" }, { path = "x2", at = 0x8, type = "u16" }, { path = "y2", at = 0xa, type = "u16" }, { path = "vehicle_a_x", at = 0xc, type = "u16" }, { path = "vehicle_a_y", at = 0xe, type = "u16" }, { path = "vehicle_a_dir_x", at = 0x10, type = "u16" }, { path = "vehicle_a_dir_y", at = 0x12, type = "u16" }, { path = "vehicle_b_x", at = 0x14, type = "u16" }, { path = "vehicle_b_y", at = 0x16, type = "u16" }, { path = "vehicle_b_dir_x", at = 0x18, type = "u16" }, { path = "vehicle_b_dir_y", at = 0x1a, type = "u16" }, { path = "trigger_type", at = 0x1c, type = "u8" } ] }
+
+[[format.array]]
+path = "ped_relationship"
+at = { anchor = "block", index = 19, plus = 0x0 }
+count = 32
+stride = 20
+element = { fields = [ { path = "respect", at = 0x0, type = "u32" }, { path = "like", at = 0x4, type = "u32" }, { path = "unused", at = 0x8, type = "u32" }, { path = "dislike", at = 0xc, type = "u32" }, { path = "hate", at = 0x10, type = "u32" } ] }
+
+[[format.field]]
+path = "tags.count"
+at = { anchor = "block", index = 20, plus = 0x0 }
+type = "u32"
+
+[[format.array]]
+path = "tags"
+at = { anchor = "block", index = 20, plus = 0x4 }
+count = { field = "tags.count" }
+stride = 1
+element = { type = "u8" }
+
+[[format.field]]
+path = "ipl.limit"
+at = { anchor = "block", index = 21, plus = 0x0 }
+type = "u32"
+
+[[format.array]]
+path = "ipl.flag"
+at = { anchor = "block", index = 21, plus = 0x4 }
+count = 255
+stride = 1
+element = { type = "u8" }
+
+[[format.field]]
+path = "shopping.count"
+at = { anchor = "block", index = 22, plus = 0x0 }
+type = "u32"
+
+[[format.field]]
+path = "shopping.size"
+at = { anchor = "block", index = 22, plus = 0x4 }
+type = "u32"
+
+[[format.array]]
+path = "shopping.flag"
+at = { anchor = "block", index = 22, plus = 0x8 }
+count = { field = "shopping.size" }
+stride = 1
+element = { type = "u8" }
+
+[[format.field]]
+path = "gang_wars.enabled"
+at = { anchor = "block", index = 23, plus = 0x4 }
+type = "bool8"
+
+[[format.field]]
+path = "gang_wars.stage"
+at = { anchor = "block", index = 23, plus = 0x8 }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.last_stage_time"
+at = { anchor = "block", index = 23, plus = 0xc }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.warzone_pop_index"
+at = { anchor = "block", index = 23, plus = 0x10 }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.warzone_info_index"
+at = { anchor = "block", index = 23, plus = 0x14 }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.x"
+at = { anchor = "block", index = 23, plus = 0x18 }
+type = "f32"
+
+[[format.field]]
+path = "gang_wars.y"
+at = { anchor = "block", index = 23, plus = 0x1c }
+type = "f32"
+
+[[format.field]]
+path = "gang_wars.z"
+at = { anchor = "block", index = 23, plus = 0x20 }
+type = "f32"
+
+[[format.field]]
+path = "gang_wars.attack_gang"
+at = { anchor = "block", index = 23, plus = 0x24 }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.second_gang"
+at = { anchor = "block", index = 23, plus = 0x28 }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.strength"
+at = { anchor = "block", index = 23, plus = 0x2c }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.unknown_time"
+at = { anchor = "block", index = 23, plus = 0x30 }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.hood_attack_stage"
+at = { anchor = "block", index = 23, plus = 0x34 }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.next_attack_timer"
+at = { anchor = "block", index = 23, plus = 0x38 }
+type = "f32"
+
+[[format.field]]
+path = "gang_wars.warzone_center_x"
+at = { anchor = "block", index = 23, plus = 0x3c }
+type = "f32"
+
+[[format.field]]
+path = "gang_wars.warzone_center_y"
+at = { anchor = "block", index = 23, plus = 0x40 }
+type = "f32"
+
+[[format.field]]
+path = "gang_wars.warzone_center_z"
+at = { anchor = "block", index = 23, plus = 0x44 }
+type = "f32"
+
+[[format.field]]
+path = "gang_wars.hood_attack_timeout"
+at = { anchor = "block", index = 23, plus = 0x48 }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.hood_attack_marker"
+at = { anchor = "block", index = 23, plus = 0x4c }
+type = "u32"
+
+[[format.field]]
+path = "gang_wars.unknown_byte"
+at = { anchor = "block", index = 23, plus = 0x50 }
+type = "u8"
+
+[[format.field]]
+path = "gang_wars.previous_territories"
+at = { anchor = "block", index = 23, plus = 0x54 }
+type = "f32"
+
+[[format.field]]
+path = "gang_wars.current_territories"
+at = { anchor = "block", index = 23, plus = 0x58 }
+type = "f32"
+
+[[format.field]]
+path = "stunt_jump.count"
+at = { anchor = "block", index = 24, plus = 0x0 }
+type = "u32"
+
+[[format.array]]
+path = "stunt_jump"
+at = { anchor = "block", index = 24, plus = 0x4 }
+count = { field = "stunt_jump.count" }
+stride = 68
+element = { fields = [ { path = "completed", at = 0x40, type = "bool8" }, { path = "found", at = 0x41, type = "bool8" }, { path = "reward", at = 0x3c, type = "i32" } ] }
+
+[[format.field]]
+path = "enex.path_count"
+at = { anchor = "block", index = 25, plus = 0x0 }
+type = "u32"
+
+[[format.array]]
+path = "enex.path"
+at = { anchor = "block", index = 25, plus = 0x4 }
+count = { field = "enex.path_count" }
+stride = 2
+element = { type = "u16" }
+
+[[format.array]]
+path = "radio.flag"
+at = { anchor = "block", index = 26, plus = 0xee0 }
+count = 23
+stride = 1
+element = { type = "u8" }
+
+[[format.field]]
+path = "radio.updated_month"
+at = { anchor = "block", index = 26, plus = 0xef7 }
+type = "u8"
+
+[[format.field]]
+path = "radio.updated_hour"
+at = { anchor = "block", index = 26, plus = 0xef8 }
+type = "u8"
+
+[[format.field]]
+path = "radio.hours_to_next_update"
+at = { anchor = "block", index = 26, plus = 0xef9 }
+type = "u8"
+
+[[format.field]]
+path = "radio.updating_flag"
+at = { anchor = "block", index = 26, plus = 0xefa }
+type = "u8"
+
+[[format.field]]
+path = "radio.last_updated_stat"
+at = { anchor = "block", index = 26, plus = 0xefb }
+type = "u8"
+
+[[format.array]]
+path = "marker"
+at = { anchor = "block", index = 27, plus = 0x0 }
+count = 5
+stride = 28
+element = { fields = [ { path = "exists", at = 0x0, type = "u32" }, { path = "x", at = 0x4, type = "f32" }, { path = "y", at = 0x8, type = "f32" }, { path = "z", at = 0xc, type = "f32" }, { path = "color_r", at = 0x10, type = "u32" }, { path = "color_g", at = 0x14, type = "u32" }, { path = "color_b", at = 0x18, type = "u32" } ] }

@@ -50,3 +50,6 @@ mod edit_tests;
 
 #[cfg(test)]
 mod reproduce_tests;
+
+#[cfg(test)]
+mod layout_parity;
