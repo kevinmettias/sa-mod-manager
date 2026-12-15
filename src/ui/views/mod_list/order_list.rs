@@ -222,7 +222,7 @@ impl SanAndreasModUi
                                     if reorderable
                                     {
                                         // 1-based priority; typing a new number moves it.
-                                        let mut position = idx + 1;
+                                        let mut position = idx.saturating_add(1);
                                         if ui
                                             .add(
                                                 egui::DragValue::new(&mut position)
@@ -234,7 +234,7 @@ impl SanAndreasModUi
                                             )
                                             .changed()
                                         {
-                                            let target = position.clamp(1, count) - 1;
+                                            let target = position.clamp(1, count).saturating_sub(1);
                                             if target != idx
                                             {
                                                 move_to = Some(target);
@@ -244,7 +244,7 @@ impl SanAndreasModUi
                                     else
                                     {
                                         // Read-only true load-order rank while filtered.
-                                        ui.monospace(format!("{:>3}", idx + 1)).on_hover_text(
+                                        ui.monospace(format!("{:>3}", idx.saturating_add(1))).on_hover_text(
                                             "Load-order position — clear filters to change",
                                         );
                                     }
@@ -257,17 +257,17 @@ impl SanAndreasModUi
                                             .on_hover_text("Move up (loads earlier)")
                                             .clicked()
                                         {
-                                            move_to = Some(idx - 1);
+                                            move_to = idx.checked_sub(1);
                                         }
                                         if ui
                                             .add_enabled(
-                                                idx + 1 < count,
+                                                idx.saturating_add(1) < count,
                                                 egui::Button::new("▼").small(),
                                             )
                                             .on_hover_text("Move down (loads later, overwrites)")
                                             .clicked()
                                         {
-                                            move_to = Some(idx + 1);
+                                            move_to = Some(idx.saturating_add(1));
                                         }
                                     }
                                 });
@@ -475,9 +475,9 @@ impl SanAndreasModUi
                 if let (Some(from), Some(to)) = (drag_from, drop_to)
                 {
                     // A drop onto the source's own slot (or its lower edge) is a no-op.
-                    if to != from && to != from + 1
+                    if to != from && to != from.saturating_add(1)
                     {
-                        let adjusted = if from < to { to - 1 } else { to };
+                        let adjusted = if from < to { to.saturating_sub(1) } else { to };
                         reorder = Some(move_in_list(&order_ids, from, adjusted));
                     }
                 }

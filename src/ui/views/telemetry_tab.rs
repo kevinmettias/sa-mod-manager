@@ -135,7 +135,7 @@ impl SanAndreasModUi
                     ui.monospace(row.installs.to_string());
                     ui.monospace(row.copied_files.to_string());
                     ui.monospace(row.overwritten_files.to_string());
-                    ui.monospace((row.missing_sources + row.blocked_bootstrap).to_string());
+                    ui.monospace(row.missing_sources.saturating_add(row.blocked_bootstrap).to_string());
                     ui.monospace(human_datetime(row.last_seen_unix))
                         .on_hover_text(format!("unix {}", row.last_seen_unix));
                     ui.end_row();

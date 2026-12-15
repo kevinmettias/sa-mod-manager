@@ -39,20 +39,20 @@ impl SanAndreasModUi
         {
             if protected_target_kind(adapter, &entry.target).is_some()
             {
-                protected += 1;
+                protected = protected.saturating_add(1);
                 continue;
             }
             if is_documentation_target(&entry.target)
             {
-                documentation += 1;
+                documentation = documentation.saturating_add(1);
                 continue;
             }
             let claims = winner_claims(&winners, &entry.target);
             match pick_effective_winner(&entry.providers, &claims)
             {
-                None => undecided += 1,
-                Some(winner) if winner == id => wins += 1,
-                Some(_) => overwritten += 1,
+                None => undecided = undecided.saturating_add(1),
+                Some(winner) if winner == id => wins = wins.saturating_add(1),
+                Some(_) => overwritten = overwritten.saturating_add(1),
             }
         }
         ui.label(format!(
@@ -192,7 +192,7 @@ impl SanAndreasModUi
         ui.separator();
         ui.strong(format!("This mod's values in {target}"));
         let mut take: Option<(String, String, Option<String>)> = None;
-        let mut shown = 0;
+        let mut shown = 0usize;
         for difference in differences
         {
             for pair in pair_lines_by_key(&difference.winner_lines, &difference.loser_lines)
@@ -235,7 +235,7 @@ impl SanAndreasModUi
                         winner.line, winner.text, loser.line, loser.text
                     ));
                 });
-                shown += 1;
+                shown = shown.saturating_add(1);
             }
         }
         if shown == 0

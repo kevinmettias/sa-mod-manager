@@ -66,7 +66,7 @@ pub(in crate::ui::views) fn content_cleo_view(
                         .collect();
                     ui.label(names.join(", ")).on_hover_text(full.join("\n"));
                 }
-                let overwritten = &script.script.providers[..script.script.providers.len() - 1];
+                let overwritten = script.script.providers.split_last().map_or_default(|(_, earlier)| earlier);
                 if overwritten.is_empty()
                 {
                     ui.weak("—");

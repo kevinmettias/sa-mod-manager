@@ -163,11 +163,11 @@ impl SanAndreasModUi
                                 ));
                             });
                         }
-                        if pairs.len() > CONFLICT_PAIR_ROWS_SHOWN
+                        let hidden_pairs = pairs.len().saturating_sub(CONFLICT_PAIR_ROWS_SHOWN);
+                        if hidden_pairs > 0
                         {
                             ui.weak(format!(
-                                "{} more pair(s); `conflicts --by-mod` lists all",
-                                pairs.len() - CONFLICT_PAIR_ROWS_SHOWN
+                                "{hidden_pairs} more pair(s); `conflicts --by-mod` lists all"
                             ));
                         }
                     });
@@ -207,7 +207,7 @@ impl SanAndreasModUi
             for (index, provider) in providers.iter().enumerate()
             {
                 let clicked = ui
-                    .small_button(format!("Use {}", index + 1))
+                    .small_button(format!("Use {}", index.saturating_add(1)))
                     .on_hover_text(provider)
                     .clicked();
                 if clicked

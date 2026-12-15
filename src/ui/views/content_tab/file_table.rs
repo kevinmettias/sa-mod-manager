@@ -42,7 +42,7 @@ pub(in crate::ui::views) fn content_table(
                 {
                     ui.label(entry.winner());
                 }
-                let overwritten = &entry.providers[..entry.providers.len() - 1];
+                let overwritten = entry.providers.split_last().map_or_default(|(_, earlier)| earlier);
                 if overwritten.is_empty()
                 {
                     ui.weak("—");
@@ -56,8 +56,9 @@ pub(in crate::ui::views) fn content_table(
                 ui.end_row();
             }
         });
-    if rows.len() > ROW_CAP
+    let hidden = rows.len().saturating_sub(ROW_CAP);
+    if hidden > 0
     {
-        ui.weak(format!("{} more files not shown", rows.len() - ROW_CAP));
+        ui.weak(format!("{hidden} more files not shown"));
     }
 }

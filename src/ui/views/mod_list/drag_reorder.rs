@@ -16,7 +16,7 @@ pub(in crate::ui::views) fn mod_row_drop_release(
     let pointer_y = ui
         .input(|input| input.pointer.interact_pos().map(|pos| pos.y))
         .unwrap_or(center_y);
-    let drop_index = if pointer_y < center_y { idx } else { idx + 1 };
+    let drop_index = if pointer_y < center_y { idx } else { idx.saturating_add(1) };
     return Some((*payload, drop_index));
 }
 

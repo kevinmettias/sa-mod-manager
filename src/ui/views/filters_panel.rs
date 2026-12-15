@@ -202,9 +202,10 @@ impl SanAndreasModUi
         let cleo = self.cleo_diagnostics.as_ref().map(|diag| {
             (
                 diag.is_empty(),
-                diag.blacklisted_plugins.len()
-                    + diag.fxt_conflicts.len()
-                    + diag.script_issues.len(),
+                diag.blacklisted_plugins
+                    .len()
+                    .saturating_add(diag.fxt_conflicts.len())
+                    .saturating_add(diag.script_issues.len()),
             )
         });
         let warn = ui.visuals().warn_fg_color;

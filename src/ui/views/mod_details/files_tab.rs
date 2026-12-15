@@ -30,12 +30,10 @@ impl SanAndreasModUi
                 {
                     ui.monospace(file);
                 }
-                if details.files.len() > MAX_LOG_PREVIEW_BYTES
+                let hidden = details.files.len().saturating_sub(MAX_LOG_PREVIEW_BYTES);
+                if hidden > 0
                 {
-                    ui.weak(format!(
-                        "{} more not shown",
-                        details.files.len() - MAX_LOG_PREVIEW_BYTES
-                    ));
+                    ui.weak(format!("{hidden} more not shown"));
                 }
             });
     }

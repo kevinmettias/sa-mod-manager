@@ -239,8 +239,8 @@ impl SanAndreasModUi
                 });
                 if let Some(drift) = &package.drift
                 {
-                    let total = drift.changed.len() + drift.added.len() + drift.removed.len();
-                    ui.weak(if total == 0
+                    let unchanged = drift.changed.is_empty() && drift.added.is_empty() && drift.removed.is_empty();
+                    ui.weak(if unchanged
                     {
                         "files unchanged since link".to_string()
                     }
@@ -346,12 +346,10 @@ impl SanAndreasModUi
                     }
                 });
             }
-            if self.trash_batches.len() > TRASH_VISIBLE_BATCHES
+            let hidden_batches = self.trash_batches.len().saturating_sub(TRASH_VISIBLE_BATCHES);
+            if hidden_batches > 0
             {
-                ui.weak(format!(
-                    "{} more batch(es) not shown",
-                    self.trash_batches.len() - TRASH_VISIBLE_BATCHES
-                ));
+                ui.weak(format!("{hidden_batches} more batch(es) not shown"));
             }
             if let Some(name) = restore
             {
@@ -455,7 +453,7 @@ impl SanAndreasModUi
             {
                 continue;
             }
-            shown += 1;
+            shown = shown.saturating_add(1);
             let title = format!("[{}] {}", finding.severity.label(), finding.title);
             ui.collapsing(title, |ui| {
                 ui.label(&finding.detail);

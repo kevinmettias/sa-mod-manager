@@ -79,14 +79,12 @@ impl SanAndreasModUi
             ui.separator();
 
             // Run target (MO2's run dropdown), always at hand in the toolbar.
-            let selected_label = if self.selected_run_target == 0 {
-                "▶ Play current profile".to_string()
-            } else {
-                self.executables
-                    .get(self.selected_run_target - 1)
-                    .map(|tool| tool.name.clone())
-                    .unwrap_or_else(|| "▶ Play current profile".to_string())
-            };
+            // Target 0 is the current profile; target N is executable N - 1.
+            let selected_label = self
+                .selected_run_target
+                .checked_sub(1)
+                .and_then(|index| self.executables.get(index))
+                .map_or_else(|| "▶ Play current profile".to_string(), |tool| tool.name.clone());
             let tool_names: Vec<String> = self
                 .executables
                 .iter()
@@ -99,7 +97,7 @@ impl SanAndreasModUi
                     ui.selectable_value(&mut self.selected_run_target, 0, "▶ Play current profile");
                     for (index, name) in tool_names.iter().enumerate()
                     {
-                        ui.selectable_value(&mut self.selected_run_target, index + 1, name);
+                        ui.selectable_value(&mut self.selected_run_target, index.saturating_add(1), name);
                     }
                 });
             let idle = !self.is_busy();

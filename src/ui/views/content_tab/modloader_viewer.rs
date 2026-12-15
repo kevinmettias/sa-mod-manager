@@ -100,7 +100,7 @@ pub(in crate::ui::views) fn content_modloader_view(
         // them entry-by-entry, so they collide only on overlapping entries. The
         // rest are hard: the highest-priority folder wins the whole file.
         let override_count = conflicts.iter().filter(|conflict| !conflict.mergeable).count();
-        let merge_count = conflicts.len() - override_count;
+        let merge_count = conflicts.iter().filter(|conflict| conflict.mergeable).count();
         let ambiguous = conflicts
             .iter()
             .filter(|conflict| conflict.ambiguous && !conflict.mergeable)
@@ -175,8 +175,9 @@ pub(in crate::ui::views) fn content_modloader_view(
                                 ui.label("override");
                                 ui.label(format!("{winner} wins (priority {winner_priority})"));
                             }
-                            let others: Vec<String> = conflict.contenders[1..]
+                            let others: Vec<String> = conflict.contenders
                                 .iter()
+                                .skip(1)
                                 .map(|contender| format!("{} ({})", contender.folder, contender.priority))
                                 .collect();
                             if others.is_empty()

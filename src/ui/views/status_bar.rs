@@ -100,9 +100,11 @@ impl SanAndreasModUi
             }
             if let Some(diag) = &self.cleo_diagnostics
             {
-                let issues = diag.blacklisted_plugins.len()
-                    + diag.fxt_conflicts.len()
-                    + diag.script_issues.len();
+                let issues = diag
+                    .blacklisted_plugins
+                    .len()
+                    .saturating_add(diag.fxt_conflicts.len())
+                    .saturating_add(diag.script_issues.len());
                 if issues > 0
                 {
                     ui.separator();

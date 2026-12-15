@@ -46,12 +46,10 @@ impl SanAndreasModUi
                 {
                     ui.monospace(file);
                 }
-                if self.overwrite_files.len() > OVERWRITE_VISIBLE_FILE_LIMIT
+                let hidden = self.overwrite_files.len().saturating_sub(OVERWRITE_VISIBLE_FILE_LIMIT);
+                if hidden > 0
                 {
-                    ui.weak(format!(
-                        "{} more not shown",
-                        self.overwrite_files.len() - OVERWRITE_VISIBLE_FILE_LIMIT
-                    ));
+                    ui.weak(format!("{hidden} more not shown"));
                 }
             });
     }

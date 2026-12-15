@@ -170,7 +170,7 @@ impl SanAndreasModUi
     pub(super) fn recent_signal_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.heading("Recent Signals");
-        let issues = self.telemetry.missing_sources + self.telemetry.blocked_bootstrap;
+        let issues = self.telemetry.missing_sources.saturating_add(self.telemetry.blocked_bootstrap);
         ui.horizontal_wrapped(|ui| {
             summary_tile(ui, SummaryTile { label: "Readme proposals", value: &self.readme_proposals.len().to_string() });
             summary_tile(ui, SummaryTile { label: "Pending cleanup", value: &self.pending_runs.len().to_string() });

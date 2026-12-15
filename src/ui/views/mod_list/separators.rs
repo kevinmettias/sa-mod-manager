@@ -103,7 +103,7 @@ pub(in crate::ui::views) fn render_separator_slot(
         }
         Some(SeparatorAction::MoveDown) =>
         {
-            outcome.movement = Some((sep.id.clone(), (sep.position + 1).min(entries_len)));
+            outcome.movement = Some((sep.id.clone(), sep.position.saturating_add(1).min(entries_len)));
         }
         None =>
         {}
