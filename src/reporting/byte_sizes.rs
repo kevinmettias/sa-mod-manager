@@ -7,16 +7,21 @@ const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
 
 pub(crate) fn human_bytes(bytes: u64) -> String
 {
+    let [byte_unit, larger_units @ ..] = UNITS;
     let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= BYTE_UNIT_SCALE && unit < UNITS.len() - 1
+    let mut scaled_unit = None;
+    for unit in larger_units
     {
+        if value < BYTE_UNIT_SCALE
+        {
+            break;
+        }
         value /= BYTE_UNIT_SCALE;
-        unit += 1;
+        scaled_unit = Some(unit);
     }
-    return if unit == 0 {
-        format!("{bytes} {}", UNITS[unit])
-    } else {
-        format!("{value:.1} {}", UNITS[unit])
+    return match scaled_unit
+    {
+        Some(unit) => format!("{value:.1} {unit}"),
+        None => format!("{bytes} {byte_unit}"),
     };
 }

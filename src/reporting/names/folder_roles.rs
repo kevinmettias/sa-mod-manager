@@ -57,8 +57,7 @@ pub(crate) fn is_superseded_folder_name(name: &str) -> bool
         .split(|character: char| !character.is_ascii_alphanumeric())
         .filter(|token| !token.is_empty())
         .collect();
-    return tokens.len() == 1
-        && matches!(tokens[0], "old" | "older" | "previous" | "outdated" | "legacy");
+    return matches!(tokens.as_slice(), ["old" | "older" | "previous" | "outdated" | "legacy"]);
 }
 
 /// Folder names holding superseded or copied material rather than install

@@ -151,12 +151,10 @@ pub(super) fn is_multiplier_token(token: &str) -> bool
 pub(crate) fn option_family_root(source: &str) -> String
 {
     let parts: Vec<&str> = source.split('/').filter(|part| !part.is_empty()).collect();
-    for index in (0..parts.len()).rev()
+    let marked = parts.iter().rposition(|part| variant_family_key(part).is_some());
+    if let Some(family) = marked.and_then(|index| parts.get(..=index))
     {
-        if variant_family_key(parts[index]).is_some()
-        {
-            return parts[..=index].join("/");
-        }
+        return family.join("/");
     }
     return source.to_string();
 }
