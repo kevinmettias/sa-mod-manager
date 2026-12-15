@@ -15,10 +15,12 @@ pub(super) fn copy_range(
     let mut buffer = vec![0u8; COPY_BUFFER_BYTES.min(bytes.max(1) as usize)];
     while remaining > 0
     {
+        // Only the last chunk is shorter than the buffer, so shrinking it ends the loop.
         let take = remaining.min(buffer.len() as u64) as usize;
-        source.read_exact(&mut buffer[..take])?;
-        output.write_all(&buffer[..take])?;
-        remaining -= take as u64;
+        buffer.truncate(take);
+        source.read_exact(&mut buffer)?;
+        output.write_all(&buffer)?;
+        remaining = remaining.saturating_sub(take as u64);
     }
     return Ok(());
 }

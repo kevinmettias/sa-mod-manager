@@ -3,6 +3,7 @@
 use super::super::content_identity::sha256_bytes;
 use std::io::{BufWriter, Write};
 use super::{Serialize, AppError, NAME_BYTES, Path, read_directory, find_entry, ErrorContext, fs, SECTOR_BYTES, new_output_path, sha256_file, temporary_sibling, HEADER_BYTES, ENTRY_BYTES, U32_BYTES, ENTRY_STREAMING_AT, ENTRY_ARCHIVE_AT, ENTRY_NAME_AT, VER2_MAGIC, copy_range, read_entry_bytes, entry_range_sha256};
+use super::layout::directory_padding;
 
 pub(super) fn validate_new_name(name: &str) -> Result<(), AppError>
 {
@@ -87,10 +88,19 @@ pub(crate) fn replace_img_entry(
             "IMG replacement payload is {sectors} sectors, above the 65535-sector entry limit: {err}"
         ))
     })?;
+    // The zero bytes that fill the payload's last sector.
+    let payload_padding = u64::from(sectors)
+        .checked_mul(SECTOR_BYTES)
+        .and_then(|whole_sectors| whole_sectors.checked_sub(payload_bytes.len() as u64))
+        .ok_or_else(|| AppError::Usage("IMG replacement payload size overflow".to_string()))?;
     let payload_sha256 = sha256_bytes(&payload_bytes);
     let output = new_output_path(source, output)?;
     let source_sha256 = sha256_file(source)?;
     let temporary = temporary_sibling(&output);
+    let count = entries
+        .len()
+        .checked_add(usize::from(!replaced))
+        .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
     let result = (|| -> Result<(), AppError> {
         let mut source_file = fs::File::open(source)?;
         let output_file = fs::OpenOptions::new()
@@ -99,12 +109,14 @@ pub(crate) fn replace_img_entry(
             .open(&temporary)
             .with_context(|| format!("create derived IMG {}", temporary.display()))?;
         let mut writer = BufWriter::new(output_file);
-        let count = entries.len() + usize::from(!replaced);
+        let entry_table_bytes = count
+            .checked_mul(ENTRY_BYTES)
+            .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
         let directory_bytes = HEADER_BYTES
-            .checked_add(count * ENTRY_BYTES)
+            .checked_add(entry_table_bytes)
             .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
         let data_start_sectors = (directory_bytes as u64).div_ceil(SECTOR_BYTES);
-        let mut directory = Vec::with_capacity(count * ENTRY_BYTES);
+        let mut directory = Vec::with_capacity(entry_table_bytes);
         let mut cursor = data_start_sectors;
         let mut replacement_written = false;
         for entry in &entries
@@ -161,7 +173,13 @@ pub(crate) fn replace_img_entry(
             raw[..U32_BYTES].copy_from_slice(&offset.to_le_bytes());
             raw[ENTRY_STREAMING_AT..ENTRY_ARCHIVE_AT].copy_from_slice(&0u16.to_le_bytes());
             raw[ENTRY_ARCHIVE_AT..ENTRY_NAME_AT].copy_from_slice(&sectors.to_le_bytes());
-            raw[ENTRY_NAME_AT..ENTRY_NAME_AT + name.len()].copy_from_slice(name.as_bytes());
+            let name_field = raw
+                .get_mut(ENTRY_NAME_AT..)
+                .and_then(|field| field.get_mut(..name.len()))
+                .ok_or_else(|| {
+                    AppError::Usage(format!("IMG entry name {name:?} does not fit the directory field"))
+                })?;
+            name_field.copy_from_slice(name.as_bytes());
             directory.extend_from_slice(&raw);
         }
         if replaced && !replacement_written
@@ -177,9 +195,9 @@ pub(crate) fn replace_img_entry(
         writer.write_all(VER2_MAGIC)?;
         writer.write_all(&count_u32.to_le_bytes())?;
         writer.write_all(&directory)?;
-        let data_start = data_start_sectors * SECTOR_BYTES;
-        let header_written = HEADER_BYTES as u64 + directory.len() as u64;
-        let mut padding = vec![0u8; (data_start - header_written) as usize];
+        let padding_bytes = directory_padding(data_start_sectors, directory.len())
+            .ok_or_else(|| AppError::Usage("derived IMG size overflow".to_string()))?;
+        let mut padding = vec![0u8; padding_bytes as usize];
         writer.write_all(&padding)?;
         padding.clear();
         for entry in &entries
@@ -188,8 +206,7 @@ pub(crate) fn replace_img_entry(
             if is_target && replaced
             {
                 writer.write_all(&payload_bytes)?;
-                let pad = u64::from(sectors) * SECTOR_BYTES - payload_bytes.len() as u64;
-                let mut zeros = vec![0u8; pad as usize];
+                let mut zeros = vec![0u8; payload_padding as usize];
                 writer.write_all(&zeros)?;
                 zeros.clear();
             }
@@ -206,8 +223,7 @@ pub(crate) fn replace_img_entry(
         if !replaced
         {
             writer.write_all(&payload_bytes)?;
-            let pad = u64::from(sectors) * SECTOR_BYTES - payload_bytes.len() as u64;
-            writer.write_all(&vec![0u8; pad as usize])?;
+            writer.write_all(&vec![0u8; payload_padding as usize])?;
         }
         writer.flush()?;
         writer.get_ref().sync_all()?;
@@ -237,7 +253,7 @@ pub(crate) fn replace_img_entry(
     // names, compare the target's bytes, and hash every untouched entry against
     // the corresponding range in the source.
     let (_, derived_entries) = read_directory(&output)?;
-    if derived_entries.len() != entries.len() + usize::from(!replaced)
+    if derived_entries.len() != count
     {
         return Err(AppError::Tool(
             "derived IMG directory count does not match the expected layout".to_string(),
@@ -250,11 +266,14 @@ pub(crate) fn replace_img_entry(
         ));
     };
     let target_bytes = read_entry_bytes(&output, target)?;
+    let (written_payload, written_padding) = target_bytes
+        .split_at_checked(payload_bytes.len())
+        .unwrap_or_default();
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if target_bytes.len() != usize::from(sectors) * SECTOR_BYTES as usize
-        || &target_bytes[..payload_bytes.len()] != payload_bytes.as_slice()
+    if Some(target_bytes.len()) != usize::from(sectors).checked_mul(SECTOR_BYTES as usize)
+        || written_payload != payload_bytes.as_slice()
         // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        || target_bytes[payload_bytes.len()..].iter().any(|byte| *byte != 0)
+        || written_padding.iter().any(|byte| *byte != 0)
     {
         return Err(AppError::Tool(
             "derived IMG target entry does not contain the replacement payload".to_string(),

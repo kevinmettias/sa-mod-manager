@@ -57,7 +57,9 @@ pub(crate) fn inspect_img_archive(
             String::from_utf8_lossy(&header[..U32_BYTES])
         )));
     }
-    let entries = u32_le(&header, U32_BYTES);
+    let Some(entries) = u32_le(&header, U32_BYTES) else {
+        return Err(AppError::Usage(format!("IMG {} has a truncated header", path.display())));
+    };
     if entries > MAX_ENTRIES
     {
         return Err(AppError::Usage(format!(
@@ -89,13 +91,19 @@ pub(crate) fn inspect_img_archive(
     let mut matched = 0usize;
     let mut total_entry_bytes = 0u64;
     let mut out_of_bounds = 0u32;
-    for index in 0..entries as usize
+    let (records, _) = directory.as_chunks::<ENTRY_BYTES>();
+    for entry in records
     {
-        let start = index * ENTRY_BYTES;
-        let entry = &directory[start..start + ENTRY_BYTES];
-        let offset_sectors = u32_le(entry, 0);
-        let streaming_sectors = u16_le(entry, ENTRY_STREAMING_AT);
-        let archive_sectors = u16_le(entry, ENTRY_ARCHIVE_AT);
+        let (Some(offset_sectors), Some(streaming_sectors), Some(archive_sectors)) = (
+            u32_le(entry, 0),
+            u16_le(entry, ENTRY_STREAMING_AT),
+            u16_le(entry, ENTRY_ARCHIVE_AT),
+        ) else {
+            return Err(AppError::Usage(format!(
+                "IMG {} has a directory entry shorter than its fields",
+                path.display()
+            )));
+        };
         let name = padded_name(&entry[ENTRY_NAME_AT..ENTRY_NAME_AT + NAME_BYTES]);
         let sectors = if archive_sectors == 0
         {
@@ -113,14 +121,14 @@ pub(crate) fn inspect_img_archive(
         let entry_out_of_bounds = data_end > file_bytes;
         if entry_out_of_bounds
         {
-            out_of_bounds += 1;
+            out_of_bounds = out_of_bounds.saturating_add(1);
         }
         if let Some(filter) = &filter
             && !name.to_ascii_lowercase().contains(filter)
         {
             continue;
         }
-        matched += 1;
+        matched = matched.saturating_add(1);
         if sample.len() >= limit
         {
             continue;

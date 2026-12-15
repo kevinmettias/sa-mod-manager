@@ -30,10 +30,12 @@ pub(super) fn entry_range_sha256(path: &Path, entry: &DirectoryEntry) -> Result<
     let mut buffer = vec![0u8; COPY_BUFFER_BYTES.min(remaining.max(1) as usize)];
     while remaining > 0
     {
+        // Only the last chunk is shorter than the buffer, so shrinking it ends the loop.
         let take = remaining.min(buffer.len() as u64) as usize;
-        file.read_exact(&mut buffer[..take])?;
-        hasher.update(&buffer[..take]);
-        remaining -= take as u64;
+        buffer.truncate(take);
+        file.read_exact(&mut buffer)?;
+        hasher.update(&buffer);
+        remaining = remaining.saturating_sub(take as u64);
     }
     return Ok(format!("sha256:{}", hex_lower(&hasher.finalize())));
 }

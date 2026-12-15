@@ -110,7 +110,9 @@ pub(super) fn read_directory_inner(
             path.display()
         )));
     }
-    let entries = u32_le(&header, U32_BYTES);
+    let Some(entries) = u32_le(&header, U32_BYTES) else {
+        return Err(AppError::Usage(format!("IMG {} has a truncated header", path.display())));
+    };
     if entries > MAX_ENTRIES
     {
         return Err(AppError::Usage(format!(
@@ -133,14 +135,19 @@ pub(super) fn read_directory_inner(
     file.read_exact(&mut directory)
         .with_context(|| format!("read IMG directory {}", path.display()))?;
     let mut parsed = Vec::with_capacity(entries as usize);
-    for index in 0..entries as usize
+    let (records, _) = directory.as_chunks::<ENTRY_BYTES>();
+    for &raw in records
     {
-        let start = index * ENTRY_BYTES;
-        let mut raw = [0u8; ENTRY_BYTES];
-        raw.copy_from_slice(&directory[start..start + ENTRY_BYTES]);
-        let offset_sectors = u32_le(&raw, 0);
-        let streaming_sectors = u16_le(&raw, ENTRY_STREAMING_AT);
-        let archive_sectors = u16_le(&raw, ENTRY_ARCHIVE_AT);
+        let (Some(offset_sectors), Some(streaming_sectors), Some(archive_sectors)) = (
+            u32_le(&raw, 0),
+            u16_le(&raw, ENTRY_STREAMING_AT),
+            u16_le(&raw, ENTRY_ARCHIVE_AT),
+        ) else {
+            return Err(AppError::Usage(format!(
+                "IMG {} has a directory entry shorter than its fields",
+                path.display()
+            )));
+        };
         let entry = DirectoryEntry {
             name: padded_name(&raw[ENTRY_NAME_AT..ENTRY_NAME_AT + NAME_BYTES]),
             offset_sectors,

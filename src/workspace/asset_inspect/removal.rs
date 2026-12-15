@@ -2,6 +2,7 @@
 
 use std::io::{BufWriter, Write};
 use super::{Serialize, Path, AppError, read_directory, find_entry, new_output_path, sha256_file, temporary_sibling, fs, HEADER_BYTES, ENTRY_BYTES, SECTOR_BYTES, U32_BYTES, VER2_MAGIC, copy_range, entry_range_sha256};
+use super::layout::directory_padding;
 
 /// What an IMG removal changed, with identities for both sides.
 #[derive(Clone, Debug, Serialize)]
@@ -46,9 +47,14 @@ pub(crate) fn remove_img_entry(
             .open(&temporary)?;
         let mut writer = BufWriter::new(output_file);
         let count = remaining.len();
-        let directory_bytes = HEADER_BYTES + count * ENTRY_BYTES;
+        let entry_table_bytes = count
+            .checked_mul(ENTRY_BYTES)
+            .ok_or_else(|| AppError::Usage("derived IMG size overflow".to_string()))?;
+        let directory_bytes = HEADER_BYTES
+            .checked_add(entry_table_bytes)
+            .ok_or_else(|| AppError::Usage("derived IMG size overflow".to_string()))?;
         let data_start_sectors = (directory_bytes as u64).div_ceil(SECTOR_BYTES);
-        let mut directory = Vec::with_capacity(count * ENTRY_BYTES);
+        let mut directory = Vec::with_capacity(entry_table_bytes);
         let mut cursor = data_start_sectors;
         for entry in &remaining
         {
@@ -69,9 +75,9 @@ pub(crate) fn remove_img_entry(
             .map_err(|err| AppError::Usage(format!("derived IMG entry count exceeds 32 bits: {err}")))?;
         writer.write_all(&count.to_le_bytes())?;
         writer.write_all(&directory)?;
-        let data_start = data_start_sectors * SECTOR_BYTES;
-        let header_written = HEADER_BYTES as u64 + directory.len() as u64;
-        writer.write_all(&vec![0u8; (data_start - header_written) as usize])?;
+        let padding_bytes = directory_padding(data_start_sectors, directory.len())
+            .ok_or_else(|| AppError::Usage("derived IMG size overflow".to_string()))?;
+        writer.write_all(&vec![0u8; padding_bytes as usize])?;
         for entry in &remaining
         {
             copy_range(

@@ -29,22 +29,32 @@ pub(super) const MAX_ENTRIES: u32 = 1_000_000;
 
 pub(super) const COPY_BUFFER_BYTES: usize = 1024 * 1024;
 
-pub(super) fn u16_le(bytes: &[u8], offset: usize) -> u16
+/// `None` when the field runs past the end of `bytes`.
+pub(super) fn u16_le(bytes: &[u8], offset: usize) -> Option<u16>
 {
-    let mut array = [0u8; U16_BYTES];
-    array.copy_from_slice(&bytes[offset..offset + U16_BYTES]);
-    return u16::from_le_bytes(array);
+    let field = bytes.get(offset..)?.first_chunk::<U16_BYTES>()?;
+    return Some(u16::from_le_bytes(*field));
 }
 
-pub(super) fn u32_le(bytes: &[u8], offset: usize) -> u32
+/// `None` when the field runs past the end of `bytes`.
+pub(super) fn u32_le(bytes: &[u8], offset: usize) -> Option<u32>
 {
-    let mut array = [0u8; U32_BYTES];
-    array.copy_from_slice(&bytes[offset..offset + U32_BYTES]);
-    return u32::from_le_bytes(array);
+    let field = bytes.get(offset..)?.first_chunk::<U32_BYTES>()?;
+    return Some(u32::from_le_bytes(*field));
+}
+
+/// The zero bytes between the end of the header and `entry_table_bytes` of
+/// directory entries and the first data sector; `None` when the directory
+/// reaches past that sector.
+pub(super) fn directory_padding(data_start_sectors: u64, entry_table_bytes: usize) -> Option<u64>
+{
+    let data_start = data_start_sectors.checked_mul(SECTOR_BYTES)?;
+    let header_written = (HEADER_BYTES as u64).checked_add(entry_table_bytes as u64)?;
+    return data_start.checked_sub(header_written);
 }
 
 pub(super) fn padded_name(raw: &[u8]) -> String
 {
-    let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
-    return String::from_utf8_lossy(&raw[..end]).trim().to_string();
+    let name = raw.split(|byte| *byte == 0).next().unwrap_or(raw);
+    return String::from_utf8_lossy(name).trim().to_string();
 }
