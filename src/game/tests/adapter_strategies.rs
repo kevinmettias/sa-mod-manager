@@ -159,15 +159,17 @@ fn runtime_logs_are_an_adapter_strategy()
 {
     let iv = GameAdapterId::GtaIv.runtime_log_files();
     assert_eq!(iv.len(), IV_LOG_COUNT);
-    assert_eq!(iv[0].path, "ScriptHook.log");
-    assert_eq!(iv[0].lines, IV_LINE_LIMIT);
+    let iv_first = iv.first().expect("a GTA IV runtime log");
+    assert_eq!(iv_first.path, "ScriptHook.log");
+    assert_eq!(iv_first.lines, IV_LINE_LIMIT);
     let v = GameAdapterId::GtaV.runtime_log_files();
     assert_eq!(v.len(), V_LOG_COUNT);
-    assert_eq!(v[0].path, "ScriptHookV.log");
+    assert_eq!(v.first().expect("a GTA V runtime log").path, "ScriptHookV.log");
     let sa = GameAdapterId::GtaSa.runtime_log_files();
-    assert_eq!(sa[0].path, "modloader/modloader.log");
-    assert_eq!(sa[1].path, "cleo.log");
-    assert_eq!(sa[1].lines, SA_LINE_LIMIT);
+    assert_eq!(sa.first().expect("a San Andreas runtime log").path, "modloader/modloader.log");
+    let sa_second = sa.get(1).expect("a second San Andreas runtime log");
+    assert_eq!(sa_second.path, "cleo.log");
+    assert_eq!(sa_second.lines, SA_LINE_LIMIT);
     assert_eq!(GameAdapterId::SaintsRow2.runtime_log_files(), sa);
 }
 
@@ -188,10 +190,17 @@ fn bootstrap_is_an_adapter_strategy()
     assert_eq!(GameAdapterId::GtaV.runtime_executable(), None);
     let sr2 = GameAdapterId::SaintsRow2.runtime_checks();
     assert_eq!(sr2.len(), SR2_CHECK_COUNT);
-    assert_eq!(sr2[0].id, "juiced");
-    assert!(sr2[0].directory);
-    assert!(!sr2[THIRD_CHECK_INDEX].directory);
-    assert!(GameAdapterId::SaintsRow3.runtime_checks()[0].required);
+    let sr2_first = sr2.first().expect("a Saints Row 2 runtime check");
+    assert_eq!(sr2_first.id, "juiced");
+    assert!(sr2_first.directory);
+    assert!(!sr2.get(THIRD_CHECK_INDEX).expect("a third Saints Row 2 runtime check").directory);
+    assert!(
+        GameAdapterId::SaintsRow3
+            .runtime_checks()
+            .first()
+            .expect("a Saints Row 3 runtime check")
+            .required
+    );
     assert_eq!(
         GameAdapterId::SaintsRow3.large_address_aware_executables().len(),
         LAA_EXECUTABLE_COUNT
@@ -223,8 +232,8 @@ fn adoption_is_an_adapter_strategy()
     );
     assert_eq!(GameAdapterId::GtaSa.adopt_style(), AdoptStyle::ModLoader);
     assert_eq!(
-        GameAdapterId::GtaIv.adopt_bootstrap_items()[0],
-        ("GTAIV.exe", "GTAIV.exe")
+        GameAdapterId::GtaIv.adopt_bootstrap_items().first(),
+        Some(&("GTAIV.exe", "GTAIV.exe"))
     );
     assert!(GameAdapterId::GtaSa.adopt_bootstrap_items().is_empty());
     assert!(GameAdapterId::GtaV.has_adopt_identity_roots());
@@ -281,8 +290,8 @@ fn save_locations_and_scans_are_adapter_strategies()
     let iv = GameAdapterId::GtaIv.save_locations();
     assert_eq!(iv.documents_folders.len(), DOCUMENT_FOLDER_COUNT);
     assert_eq!(
-        iv.documents_folders[1],
-        ["Rockstar Games", "EFLC"].as_slice()
+        iv.documents_folders.get(1).copied(),
+        Some(["Rockstar Games", "EFLC"].as_slice())
     );
     assert!(GameAdapterId::GtaIv.is_save_folder_preferring_eflc(Some("eflc")));
     assert!(!GameAdapterId::GtaV.is_save_folder_preferring_eflc(Some("eflc")));

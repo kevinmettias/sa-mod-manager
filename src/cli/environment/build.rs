@@ -19,7 +19,10 @@ pub(in crate::cli) fn environment_build_command(
     modes: EnvironmentBuildModes,
 ) -> Result<(), AppError>
 {
-    let selected = u8::from(modes.copy_mode) + u8::from(modes.clone_mode) + u8::from(modes.hardlink_mode);
+    let selected = [modes.copy_mode, modes.clone_mode, modes.hardlink_mode]
+        .into_iter()
+        .filter(|mode| *mode)
+        .count();
     if selected > 1
     {
         return Err(usage_error(

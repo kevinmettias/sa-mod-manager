@@ -262,9 +262,9 @@ pub(super) fn handle_import_batch_command(arguments: Vec<String>) -> Result<(), 
             },
         )
         {
-            Ok(()) => imported += 1,
+            Ok(()) => imported = imported.saturating_add(1),
             Err(err) => {
-                failed += 1;
+                failed = failed.saturating_add(1);
                 println!("failed: {}: {err}", package.display());
             }
         }

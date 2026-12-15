@@ -11,7 +11,7 @@ fn saints_row3_lists_alternate_launchers()
     fs::write(root.join("game_launcher.exe"), b"exe").expect("write fixture");
     let install = discover_install_at(&root).expect("SR3 is detected");
     assert_eq!(install.adapter, GameAdapterId::SaintsRow3);
-    let executables = &install.variants[0].executables;
+    let executables = &install.variants.first().expect("an SR3 variant").executables;
     assert!(executables.contains(&"SaintsRowTheThird.exe".to_string()));
     assert!(executables.contains(&"SaintsRowTheThird_DX11.exe".to_string()));
     assert!(executables.contains(&"game_launcher.exe".to_string()));
@@ -135,7 +135,7 @@ fn detects_sa_iv_ce_and_saints_row_fixtures()
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
     let sa = discover_install_at(&root).expect("SA is detected");
     assert_eq!(sa.adapter, GameAdapterId::GtaSa);
-    assert_eq!(sa.variants[0].id, "sa-1.0"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
+    assert_eq!(sa.variants.first().expect("an SA variant").id, "sa-1.0"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
 
     let iv_root = root.join("Grand Theft Auto IV");
     fs::create_dir_all(iv_root.join("GTAIV").join("update")).expect("create fixture");
@@ -149,8 +149,9 @@ fn detects_sa_iv_ce_and_saints_row_fixtures()
     .expect("write fixture");
     let iv = discover_install_at(&iv_root).expect("GTA IV is detected");
     assert_eq!(iv.adapter, GameAdapterId::GtaIv);
-    assert_eq!(iv.variants[0].id, "iv-ce");
-    assert_eq!(iv.variants[0].episodes, vec!["The Lost and Damned".to_string()]);
+    let iv_variant = iv.variants.first().expect("a GTA IV variant");
+    assert_eq!(iv_variant.id, "iv-ce");
+    assert_eq!(iv_variant.episodes, vec!["The Lost and Damned".to_string()]);
 
     let sr_root = temp_root("sr2");
     fs::write(sr_root.join("SR2_pc.exe"), b"exe").expect("write fixture");

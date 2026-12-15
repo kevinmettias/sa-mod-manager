@@ -472,7 +472,7 @@ pub mod api
             let text = environment_status_json(&root, "p").fixture("status");
             let value: serde_json::Value =
                 serde_json::from_str(&text).fixture("valid JSON");
-            assert_eq!(value["built"], serde_json::json!(false));
+            assert_eq!(value.get("built"), Some(&serde_json::json!(false)));
             std::fs::remove_dir_all(&root).fixture("remove fixture");
         }
     }

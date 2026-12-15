@@ -101,14 +101,15 @@ pub(super) fn nested_overlay_target(
         .split('/')
         .filter(|part| !part.is_empty())
         .collect();
-    for (index, part) in parts.iter().enumerate()
+    let mut remaining = parts.as_slice();
+    while let Some((part, rest)) = remaining.split_first()
     {
         let lower = part.to_ascii_lowercase();
         if root_aliases
             .iter()
             .any(|alias| alias.eq_ignore_ascii_case(&lower))
         {
-            let suffix = parts[index + 1..].join("/");
+            let suffix = rest.join("/");
             if suffix.is_empty()
             {
                 return Some(game_root.to_path_buf());
@@ -119,8 +120,9 @@ pub(super) fn nested_overlay_target(
             .iter()
             .any(|folder| folder.eq_ignore_ascii_case(&lower))
         {
-            return Some(game_root.join(parts[index..].join("/")));
+            return Some(game_root.join(remaining.join("/")));
         }
+        remaining = rest;
     }
     return None;
 }
