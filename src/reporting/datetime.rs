@@ -49,7 +49,11 @@ pub(crate) fn human_datetime(unix_secs: u64) -> String
     }
     let days = (unix_secs / SECONDS_PER_DAY) as i64;
     let seconds_of_day = unix_secs % SECONDS_PER_DAY;
-    let date = civil_from_days(days);
+    let Some(date) = civil_from_days(days)
+    else
+    {
+        return "—".to_string();
+    };
     let year = date.year;
     let month = date.month;
     let day = date.day;
@@ -67,36 +71,44 @@ struct CivilDate
     day: u32,
 }
 
-fn civil_from_days(days: i64) -> CivilDate
+/// `None` only when the day count is too far out for the calendar arithmetic.
+fn civil_from_days(days: i64) -> Option<CivilDate>
 {
-    let z = days + CIVIL_EPOCH_OFFSET_DAYS;
-    let era = if z >= 0 { z } else { z - DAYS_BEFORE_ERA } / DAYS_PER_ERA;
-    let day_of_era = z - era * DAYS_PER_ERA; // [0, 146096]
-    let year_of_era = (day_of_era - day_of_era / FOUR_YEAR_CORRECTION_DAYS
-        + day_of_era / CENTURY_CORRECTION_DAYS
-        - day_of_era / DAYS_BEFORE_ERA)
+    let z = days.checked_add(CIVIL_EPOCH_OFFSET_DAYS)?;
+    // Floor division and its remainder: the era and the day within it.
+    let era = z.div_euclid(DAYS_PER_ERA);
+    let day_of_era = z.rem_euclid(DAYS_PER_ERA); // [0, 146096]
+    let year_of_era = day_of_era
+        .checked_sub(day_of_era / FOUR_YEAR_CORRECTION_DAYS)?
+        .checked_add(day_of_era / CENTURY_CORRECTION_DAYS)?
+        .checked_sub(day_of_era / DAYS_BEFORE_ERA)?
         / DAYS_PER_COMMON_YEAR; // [0, 399]
-    let year = year_of_era + era * YEARS_PER_ERA;
-    let day_of_year = day_of_era
-        - (DAYS_PER_COMMON_YEAR * year_of_era + year_of_era / LEAP_YEAR_DIVISOR
-            - year_of_era / YEARS_PER_CENTURY); // [0, 365]
-    let month_position =
-        (MONTH_FORMULA_MULTIPLIER * day_of_year + MONTH_FORMULA_OFFSET) / MONTH_FORMULA_DIVISOR; // [0, 11]
-    let day = (day_of_year
-        - (MONTH_FORMULA_DIVISOR * month_position + MONTH_FORMULA_OFFSET)
-            / MONTH_FORMULA_MULTIPLIER
-        + 1) as u32; // [1, 31]
+    let year = era.checked_mul(YEARS_PER_ERA)?.checked_add(year_of_era)?;
+    let days_before_year = DAYS_PER_COMMON_YEAR
+        .checked_mul(year_of_era)?
+        .checked_add(year_of_era / LEAP_YEAR_DIVISOR)?
+        .checked_sub(year_of_era / YEARS_PER_CENTURY)?;
+    let day_of_year = day_of_era.checked_sub(days_before_year)?; // [0, 365]
+    let month_position = MONTH_FORMULA_MULTIPLIER
+        .checked_mul(day_of_year)?
+        .checked_add(MONTH_FORMULA_OFFSET)?
+        / MONTH_FORMULA_DIVISOR; // [0, 11]
+    let days_before_month = MONTH_FORMULA_DIVISOR
+        .checked_mul(month_position)?
+        .checked_add(MONTH_FORMULA_OFFSET)?
+        / MONTH_FORMULA_MULTIPLIER;
+    let day = day_of_year.checked_sub(days_before_month)?.checked_add(1)? as u32; // [1, 31]
     let month = if month_position < MARCH_BASED_MONTH_COUNT {
-        month_position + JANUARY_FEBRUARY_SHIFT
+        month_position.checked_add(JANUARY_FEBRUARY_SHIFT)?
     } else {
-        month_position - MARCH_BASED_YEAR_END_SHIFT
+        month_position.checked_sub(MARCH_BASED_YEAR_END_SHIFT)?
     } as u32; // [1, 12]
     let year = if month <= FEBRUARY_MONTH {
-        year + 1
+        year.checked_add(1)?
     } else {
         year
     };
-    return CivilDate { year, month, day };
+    return Some(CivilDate { year, month, day });
 }
 
 #[cfg(test)]

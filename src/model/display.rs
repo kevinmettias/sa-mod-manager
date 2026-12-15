@@ -142,11 +142,17 @@ fn split_name_tokens(value: &str) -> Vec<String>
     let mut current = String::new();
     for (index, character) in characters.iter().enumerate()
     {
+        let previous = index
+            .checked_sub(1)
+            .and_then(|before| characters.get(before))
+            .copied();
+        let next = index
+            .checked_add(1)
+            .and_then(|after| characters.get(after))
+            .copied();
         let is_version_dot = *character == '.'
-            && index > 0
-            && index + 1 < characters.len()
-            && characters[index - 1].is_ascii_digit()
-            && characters[index + 1].is_ascii_digit();
+            && previous.is_some_and(|previous| previous.is_ascii_digit())
+            && next.is_some_and(|next| next.is_ascii_digit());
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if character.is_whitespace() || *character == '_' || (*character == '.' && !is_version_dot)
         {
@@ -158,8 +164,6 @@ fn split_name_tokens(value: &str) -> Vec<String>
             push_token(&mut tokens, &mut current);
             continue;
         }
-        let previous = if index == 0 { None } else { Some(characters[index - 1]) };
-        let next = characters.get(index + 1).copied();
         let camel_boundary = previous.is_some_and(|previous| {
             previous.is_ascii_lowercase() && character.is_ascii_uppercase()
         }) || (previous.is_some_and(|previous| previous.is_ascii_uppercase())
@@ -274,23 +278,25 @@ pub(crate) fn strip_display_markup(text: &str) -> String
     let repaired = repair_mojibake(text);
     let text = repaired.as_str();
     let mut without_images = String::with_capacity(text.len());
-    let mut cursor = 0;
-    while cursor < text.len()
+    let mut rest = text;
+    loop
     {
-        let rest = &text[cursor..];
         if has_ignore_ascii_case_prefix(rest, "[img")
-            && let Some(end) = find_ignore_ascii_case(rest, "[/img]")
+            && let Some(after_image) = find_ignore_ascii_case(rest, "[/img]")
+                .and_then(|end| rest.get(end..))
+                .and_then(|closing| closing.get("[/img]".len()..))
         {
-            cursor += end + "[/img]".len();
+            rest = after_image;
             continue;
         }
-        let Some(character) = rest.chars().next()
+        let mut characters = rest.chars();
+        let Some(character) = characters.next()
         else
         {
             break;
         };
         without_images.push(character);
-        cursor += character.len_utf8();
+        rest = characters.as_str();
     }
     let mut cleaned = String::with_capacity(without_images.len());
     let mut in_bracket_tag = false;
@@ -399,15 +405,16 @@ pub(crate) fn summarize_text(text: &str, max: usize) -> String
         return cleaned.to_string();
     }
     let characters: Vec<char> = cleaned.chars().collect();
-    for index in 0..characters.len().min(max)
+    for (index, character) in characters.iter().enumerate().take(max)
     {
+        let taken = index.saturating_add(1);
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if matches!(characters[index], '.' | '!' | '?')
+        if matches!(character, '.' | '!' | '?')
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-            && characters.get(index + 1).is_none_or(|next| next.is_whitespace())
-            && index + 1 >= max / SENTENCE_EARLY_FRACTION
+            && characters.get(taken).is_none_or(|next| next.is_whitespace())
+            && taken >= max / SENTENCE_EARLY_FRACTION
         {
-            return characters[..=index].iter().collect::<String>().trim().to_string();
+            return characters.iter().take(taken).collect::<String>().trim().to_string();
         }
     }
     let byte_cut = characters

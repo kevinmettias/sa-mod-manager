@@ -98,10 +98,11 @@ fn print_vec(label: &str, values: &[String])
             // literal: allow external format or runtime boundary value means itself here
             println!("  {value}");
         }
-        if values.len() > MAX_STRING_VALUES_PRINTED
+        let more = values.len().saturating_sub(MAX_STRING_VALUES_PRINTED);
+        if more > 0
         {
             // literal: allow external format or runtime boundary value means itself here
-            println!("  ... {} more", values.len() - MAX_STRING_VALUES_PRINTED); // literal: allow external format or runtime boundary value means itself here
+            println!("  ... {more} more"); // literal: allow external format or runtime boundary value means itself here
         }
     }
     println!();
@@ -121,13 +122,11 @@ fn print_readme_documents(documents: &[ReadmeDocument])
         // literal: allow external format or runtime boundary value means itself here
         print_readme_document_excerpt(document);
     }
-    if documents.len() > MAX_README_DOCUMENTS_PRINTED
+    let more = documents.len().saturating_sub(MAX_README_DOCUMENTS_PRINTED);
+    if more > 0
     {
         // literal: allow external format or runtime boundary value means itself here
-        println!(
-            "  ... {} more",
-            documents.len() - MAX_README_DOCUMENTS_PRINTED
-        ); // literal: allow external format or runtime boundary value means itself here
+        println!("  ... {more} more"); // literal: allow external format or runtime boundary value means itself here
     }
     println!();
 }
@@ -180,13 +179,11 @@ fn print_readme_instructions(instructions: &[ReadmeInstruction])
                 println!("    reasons: {}", instruction.confidence_reasons.join("; "));
             }
         }
-        if instructions.len() > MAX_README_INSTRUCTIONS_PRINTED
+        let more = instructions.len().saturating_sub(MAX_README_INSTRUCTIONS_PRINTED);
+        if more > 0
         {
             // literal: allow external format or runtime boundary value means itself here
-            println!(
-                "  ... {} more",
-                instructions.len() - MAX_README_INSTRUCTIONS_PRINTED
-            ); // literal: allow external format or runtime boundary value means itself here
+            println!("  ... {more} more"); // literal: allow external format or runtime boundary value means itself here
         }
     }
     println!();
