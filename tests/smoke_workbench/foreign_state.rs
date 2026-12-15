@@ -119,10 +119,11 @@ fn foreign_apply_enables_the_mods_a_foreign_manager_has_installed()
     );
     let preview: serde_json::Value =
         serde_json::from_slice(&preview.stdout).expect("parse preview report");
-    assert_eq!(preview["activated"], 1);
-    assert_eq!(preview["applied"], false);
-    let unmatched: Vec<&str> = preview["unmatched"]
-        .as_array()
+    assert_eq!(preview.get("activated"), Some(&serde_json::json!(1)));
+    assert_eq!(preview.get("applied"), Some(&serde_json::json!(false)));
+    let unmatched: Vec<&str> = preview
+        .get("unmatched")
+        .and_then(serde_json::Value::as_array)
         .expect("unmatched")
         .iter()
         .filter_map(|name| name.as_str())
@@ -147,7 +148,7 @@ fn foreign_apply_enables_the_mods_a_foreign_manager_has_installed()
     )
     .expect("parse profile");
     let mut low_enabled = None;
-    for entry in profile["mods"].as_array().expect("mods")
+    for entry in profile.get("mods").and_then(serde_json::Value::as_array).expect("mods")
     {
         if entry["id"] == "low_mod"
         {

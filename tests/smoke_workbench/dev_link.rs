@@ -59,7 +59,7 @@ fn dev_link_registers_a_working_folder_in_place()
     );
     let status: serde_json::Value =
         serde_json::from_slice(&status.stdout).expect("parse dev status");
-    let package = &status[0];
+    let package = status.get(0).expect("the linked package's status");
     assert_eq!(package["id"], "mydevmod");
     assert_eq!(package["kind"], "dev");
     assert_eq!(package["recorded_files"], 1);

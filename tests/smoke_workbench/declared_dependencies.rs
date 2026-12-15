@@ -74,8 +74,11 @@ fn declared_dependencies_are_reported_satisfied_and_block_a_run()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse satisfy report");
-    assert_eq!(report["enabled"].as_array().map(|rows| rows.len()), Some(1));
-    assert_eq!(report["enabled"][0]["provider"], "library");
+    assert_eq!(
+        report.get("enabled").and_then(serde_json::Value::as_array).map(Vec::len),
+        Some(1)
+    );
+    assert_eq!(report.pointer("/enabled/0/provider"), Some(&serde_json::json!("library")));
 
     // The remaining unsatisfied requirement blocks a run and names the evidence.
     let failed = run_expect_failure(

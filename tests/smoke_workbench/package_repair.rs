@@ -37,6 +37,6 @@ fn mod_repair_package_fixes_a_double_encoded_path()
         &fs::read_to_string(&config_path).expect("read config"),
     )
     .expect("parse config");
-    assert_eq!(written["package"], real.display().to_string());
+    assert_eq!(written.get("package"), Some(&serde_json::json!(real.display().to_string())));
     fs::remove_dir_all(&root).expect("remove fixture");
 }

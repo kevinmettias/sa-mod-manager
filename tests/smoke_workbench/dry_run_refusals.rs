@@ -71,5 +71,5 @@ fn an_emulator_register_dry_run_registers_nothing()
     assert!(stderr.contains("--dry-run"), "the refusal names the flag: {stderr}");
     let status = run(&root, &["emulator", "status", "--json", "--game", game]);
     let status: serde_json::Value = serde_json::from_slice(&status.stdout).expect("parse status");
-    assert_eq!(status["profiles"], serde_json::json!([]), "a dry run registers nothing");
+    assert_eq!(status.get("profiles"), Some(&serde_json::json!([])), "a dry run registers nothing");
 }

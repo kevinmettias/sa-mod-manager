@@ -49,14 +49,18 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
         .expect("write fixture");
         config_paths.push((load_order, config_path));
     }
+    let [(_, alpha_config), (_, beta_config)] = config_paths.as_slice() else
+    {
+        panic!("expected the alpha and beta configs, got {}", config_paths.len());
+    };
     let profiles = state.join("profiles");
     fs::create_dir_all(&profiles).expect("create fixture");
     fs::write(
         profiles.join("stress.json"),
         format!(
             r#"{{"version":1,"name":"stress","mods":[{{"id":"alpha","enabled":true,"load_order":100,"config":"{}"}},{{"id":"beta","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
-            config_paths[0].1.display().to_string().replace('\\', "\\\\"),
-            config_paths[1].1.display().to_string().replace('\\', "\\\\")
+            alpha_config.display().to_string().replace('\\', "\\\\"),
+            beta_config.display().to_string().replace('\\', "\\\\")
         ),
     )
     .expect("write fixture");

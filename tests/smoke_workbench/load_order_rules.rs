@@ -94,8 +94,9 @@ fn readme_order_edges_apply_in_both_directions()
         let output = run(&root, &["load-order", profile, "--game", &game, "--json"]);
         let report: serde_json::Value =
             serde_json::from_slice(&output.stdout).expect("parse load order");
-        let ids: Vec<&str> = report["order"]
-            .as_array()
+        let ids: Vec<&str> = report
+            .get("order")
+            .and_then(serde_json::Value::as_array)
             .expect("order list")
             .iter()
             .map(|entry| entry["id"].as_str().expect("order id"))
@@ -106,8 +107,9 @@ fn readme_order_edges_apply_in_both_directions()
             vec!["a", "b"]
         };
         assert_eq!(ids, expected, "readme `{kind}` direction: {}", output.stdout.escape_ascii());
-        let edge = report["constraints"]
-            .as_array()
+        let edge = report
+            .get("constraints")
+            .and_then(serde_json::Value::as_array)
             .expect("constraints")
             .iter()
             .find(|constraint| constraint["source"] == "readme")
@@ -153,8 +155,9 @@ fn a_profile_rule_is_stored_and_survives_a_later_solve()
         let output = run(root, &arguments);
         let report: serde_json::Value =
             serde_json::from_slice(&output.stdout).expect("parse load order");
-        return report["order"]
-            .as_array()
+        return report
+            .get("order")
+            .and_then(serde_json::Value::as_array)
             .expect("order")
             .iter()
             .map(|entry| entry["id"].as_str().expect("id").to_string())
@@ -170,7 +173,7 @@ fn a_profile_rule_is_stored_and_survives_a_later_solve()
         &fs::read_to_string(&profile_path).expect("read updated profile"),
     )
     .expect("parse updated profile");
-    for entry in document["mods"].as_array_mut().expect("mods")
+    for entry in document.get_mut("mods").and_then(serde_json::Value::as_array_mut).expect("mods")
     {
         let id = entry["id"].as_str().expect("id");
         entry["load_order"] = serde_json::json!(match id
@@ -195,7 +198,7 @@ fn a_profile_rule_is_stored_and_survives_a_later_solve()
         &fs::read_to_string(&profile_path).expect("read updated profile"),
     )
     .expect("parse updated profile");
-    for entry in document["mods"].as_array_mut().expect("mods")
+    for entry in document.get_mut("mods").and_then(serde_json::Value::as_array_mut).expect("mods")
     {
         let id = entry["id"].as_str().expect("id");
         entry["load_order"] = serde_json::json!(match id
@@ -248,7 +251,7 @@ fn a_conflict_preference_survives_a_later_solve()
         &fs::read_to_string(&profile_path).expect("read profile"),
     )
     .expect("parse profile");
-    for entry in document["mods"].as_array_mut().expect("mods")
+    for entry in document.get_mut("mods").and_then(serde_json::Value::as_array_mut).expect("mods")
     {
         let id = entry["id"].as_str().expect("id");
         entry["load_order"] = serde_json::json!(if id == "b" { 0 } else { 1 });
@@ -264,8 +267,9 @@ fn a_conflict_preference_survives_a_later_solve()
         &["load-order", "pair", "--game", game, "--apply", "--json"],
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse order");
-    let ids: Vec<&str> = report["order"]
-        .as_array()
+    let ids: Vec<&str> = report
+        .get("order")
+        .and_then(serde_json::Value::as_array)
         .expect("order")
         .iter()
         .map(|entry| entry["id"].as_str().expect("id"))

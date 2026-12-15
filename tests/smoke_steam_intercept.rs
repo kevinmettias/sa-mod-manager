@@ -53,8 +53,11 @@ fn install_status_and_remove_round_trip_a_fixture_localconfig()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse install report");
-    assert_eq!(report["targets"].as_array().expect("targets").len(), 1);
-    assert_eq!(report["changed"], 1);
+    assert_eq!(
+        report.get("targets").and_then(serde_json::Value::as_array).expect("targets").len(),
+        1
+    );
+    assert_eq!(report.get("changed"), Some(&serde_json::json!(1)));
 
     let installed = fs::read_to_string(&localconfig).expect("read installed config");
     assert!(installed.contains("sa-mod-manager-shim.exe"), "{installed}");
@@ -81,8 +84,9 @@ fn install_status_and_remove_round_trip_a_fixture_localconfig()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&status.stdout).expect("parse status report");
-    let current = report["targets"][0]["current"]
-        .as_str()
+    let current = report
+        .pointer("/targets/0/current")
+        .and_then(serde_json::Value::as_str)
         .expect("current option");
     assert!(current.contains("sa-mod-manager-shim.exe"), "{current}");
 
@@ -180,14 +184,21 @@ fn launch_active_dispatches_on_the_profile_deployment_mode()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse launch plan");
-    assert_eq!(report["mode"], "native");
-    assert_eq!(report["arguments"][0], "prepare-run");
-    assert!(report["arguments"].as_array().expect("arguments").contains(&serde_json::json!("--launch")));
+    assert_eq!(report.get("mode"), Some(&serde_json::json!("native")));
+    assert_eq!(report.pointer("/arguments/0"), Some(&serde_json::json!("prepare-run")));
+    assert!(report
+        .get("arguments")
+        .and_then(serde_json::Value::as_array)
+        .expect("arguments")
+        .contains(&serde_json::json!("--launch")));
 
     let mut profile: serde_json::Value =
         serde_json::from_slice(&fs::read(profiles.join("native.json")).expect("read profile"))
             .expect("parse profile");
-    profile["deployment"] = serde_json::json!("environment");
+    profile
+        .as_object_mut()
+        .expect("profile object")
+        .insert("deployment".to_string(), serde_json::json!("environment"));
     fs::write(
         profiles.join("native.json"),
         serde_json::to_string_pretty(&profile).expect("serialize profile"),
@@ -205,8 +216,8 @@ fn launch_active_dispatches_on_the_profile_deployment_mode()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse environment plan");
-    assert_eq!(report["mode"], "environment");
-    assert_eq!(report["arguments"][0], "environment");
-    assert_eq!(report["arguments"][1], "launch");
+    assert_eq!(report.get("mode"), Some(&serde_json::json!("environment")));
+    assert_eq!(report.pointer("/arguments/0"), Some(&serde_json::json!("environment")));
+    assert_eq!(report.pointer("/arguments/1"), Some(&serde_json::json!("launch")));
     fs::remove_dir_all(&root).expect("remove fixture");
 }

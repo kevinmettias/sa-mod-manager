@@ -25,8 +25,8 @@ fn order_export_writes_tool_lists_and_round_trips_through_mo2()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse export report");
-    assert_eq!(report["format"], "mo2");
-    assert_eq!(report["enabled"], 2);
+    assert_eq!(report.get("format"), Some(&serde_json::json!("mo2")));
+    assert_eq!(report.get("enabled"), Some(&serde_json::json!(2)));
     let exported = fs::read_to_string(&mo2_path).expect("read modlist");
     assert_eq!(exported, "+high_mod\r\n+low_mod");
 
@@ -134,8 +134,8 @@ fn mo2_import_applies_activation_markers()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse import report");
-    assert_eq!(report["activated"], 0);
-    assert_eq!(report["deactivated"], 1);
+    assert_eq!(report.get("activated"), Some(&serde_json::json!(0)));
+    assert_eq!(report.get("deactivated"), Some(&serde_json::json!(1)));
     let profile: serde_json::Value = serde_json::from_str(
         &fs::read_to_string(
             root.join(".sa-mod-manager")
@@ -146,7 +146,7 @@ fn mo2_import_applies_activation_markers()
     )
     .expect("parse profile");
     let mut low_enabled = None;
-    for entry in profile["mods"].as_array().expect("mods")
+    for entry in profile.get("mods").and_then(serde_json::Value::as_array).expect("mods")
     {
         if entry["id"] == "low_mod"
         {
@@ -181,8 +181,8 @@ fn bethesda_import_deactivates_unstarred_plugins_and_export_keeps_them()
     );
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse import report");
-    assert_eq!(report["activated"], 0);
-    assert_eq!(report["deactivated"], 1);
+    assert_eq!(report.get("activated"), Some(&serde_json::json!(0)));
+    assert_eq!(report.get("deactivated"), Some(&serde_json::json!(1)));
 
     let export = root.join("exported-plugins.txt");
     run(

@@ -55,13 +55,17 @@ fn configs_lists_key_value_configs_with_setting_counts()
     legacy_bytes.push(0xE7);
     legacy_bytes.extend_from_slice(b"\r\nOther=1\r\n");
     fs::write(&legacy, &legacy_bytes).expect("write legacy fixture");
+    let [alpha_config, beta_config] = configs.as_slice() else
+    {
+        panic!("expected the alpha and beta configs, got {configs:?}");
+    };
     let profile = serde_json::json!({
         "version": 1,
         "name": "configs",
         "game_root": root.display().to_string(),
         "mods": [
-            {"id": "alpha", "enabled": true, "load_order": 100, "config": configs[0].display().to_string()},
-            {"id": "beta", "enabled": true, "load_order": 200, "config": configs[1].display().to_string()},
+            {"id": "alpha", "enabled": true, "load_order": 100, "config": alpha_config.display().to_string()},
+            {"id": "beta", "enabled": true, "load_order": 200, "config": beta_config.display().to_string()},
         ]
     });
     fs::write(

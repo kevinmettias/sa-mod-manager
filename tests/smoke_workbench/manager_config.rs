@@ -27,5 +27,5 @@ fn config_set_edits_a_config_saved_with_a_byte_order_mark()
     let text = fs::read_to_string(&config).expect("read config");
     let saved: serde_json::Value =
         serde_json::from_str(text.trim_start_matches('\u{feff}')).expect("parse config");
-    assert_eq!(saved["allow_cloud_saves"], serde_json::json!(true));
+    assert_eq!(saved.get("allow_cloud_saves"), Some(&serde_json::json!(true)));
 }

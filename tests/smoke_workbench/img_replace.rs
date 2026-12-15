@@ -22,7 +22,9 @@ fn an_img_entry_replaced_into_a_bare_file_name_lands_in_the_working_folder()
     archive.extend_from_slice(&1u16.to_le_bytes());
     archive.extend_from_slice(&0u16.to_le_bytes());
     let mut name = [0u8; IMG_NAME_BYTES];
-    name[..b"infernus.dff".len()].copy_from_slice(b"infernus.dff");
+    name.get_mut(..b"infernus.dff".len())
+        .expect("the entry name fits the name field")
+        .copy_from_slice(b"infernus.dff");
     archive.extend_from_slice(&name);
     archive.resize(IMG_SECTOR_BYTES, 0);
     archive.extend_from_slice(&sector);
