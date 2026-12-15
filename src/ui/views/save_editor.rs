@@ -8,8 +8,10 @@ use super::{preset_list, BTreeMap, FieldKind, PathBuf, edit_save, resolve, prese
 mod window_frame;
 mod edit_controls;
 mod field_rows;
+mod raw_tab;
 
 pub(super) use self::window_frame::save_editor_draw_window;
+pub(super) use self::raw_tab::save_editor_raw_tab;
 pub(super) use self::edit_controls::save_editor_controls;
 pub(super) use self::edit_controls::save_editor_staged;
 pub(super) use self::edit_controls::save_editor_new_address;
@@ -97,7 +99,8 @@ impl SanAndreasModUi
                 }
                 else
                 {
-                    self.save_editor_apply(Some(PathBuf::from(trimmed)));
+                    let destination = PathBuf::from(trimmed);
+                    self.save_editor_apply(Some(&destination));
                 }
             }
             Some(SaveEditorAction::StageAddress(address, value)) =>
@@ -120,6 +123,9 @@ impl SanAndreasModUi
                 self.save_editor.filtered.clear();
                 self.save_editor.filter_signature.clear();
                 self.save_editor.block_filter = None;
+                self.save_editor.raw_search.clear();
+                self.save_editor.raw_selected_field = None;
+                self.save_editor.raw_selected_byte = None;
                 self.save_editor.error = None;
                 self.save_editor.message = Some(format!("opened {path}"));
             }
@@ -131,7 +137,7 @@ impl SanAndreasModUi
         }
     }
 
-    pub(super) fn save_editor_apply(&mut self, output: Option<PathBuf>)
+    pub(super) fn save_editor_apply(&mut self, output: Option<&PathBuf>)
     {
         let Some(loaded) = self.save_editor.loaded.as_ref() else {
             self.save_editor.error = Some("no save is loaded".to_string());
@@ -149,7 +155,7 @@ impl SanAndreasModUi
             .iter()
             .map(|(address, value)| (address.clone(), value.clone()))
             .collect();
-        let result = match output.as_ref()
+        let result = match output
         {
             Some(destination) => edit_save(&source, Some(destination.as_path()), None, &edits),
             None => edit_save(&source, None, None, &edits),
@@ -176,6 +182,8 @@ impl SanAndreasModUi
                 self.save_editor.path_input = destination.display().to_string();
                 self.save_editor_load_path();
                 self.save_editor.message = Some(summary);
+                self.save_editor.raw_selected_field = None;
+                self.save_editor.raw_selected_byte = None;
             }
             Err(err) =>
             {
@@ -294,10 +302,12 @@ pub(super) fn load_save_editor(path: &str) -> Result<SaveEditorLoaded, AppError>
         if save.checksum_ok() { "ok" } else { "mismatch" }
     );
     let notes = save.notes.clone();
+    let raw = crate::capabilities::raw_view::raw_view_for_save(&path_buf, &save.bytes)?;
     return Ok(SaveEditorLoaded {
         path: path_buf,
         save,
         rows,
+        raw,
         originals,
         summary,
         notes,

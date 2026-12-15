@@ -1,6 +1,16 @@
 //! The Save Editor window's state: the save loaded for browsing, the rows shown after filtering, and the edits staged until the owner applies them.
 
 use super::{BTreeMap, PathBuf, SaSaveFile, FieldKind};
+use crate::capabilities::raw_view::RawView;
+
+/// The Save Editor's two views: typed fields (editable) and raw bytes (read-only).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::ui) enum SaveEditorTab
+{
+    #[default]
+    Fields,
+    Raw,
+}
 
 /// The Save Editor window: the save currently loaded for browsing, the visible
 /// rows after filtering, and the edits staged until the owner applies them.
@@ -8,8 +18,12 @@ use super::{BTreeMap, PathBuf, SaSaveFile, FieldKind};
 pub(in crate::ui) struct SaveEditorState
 {
     pub(in crate::ui) open: bool,
+    pub(in crate::ui) tab: SaveEditorTab,
     pub(in crate::ui) path_input: String,
     pub(in crate::ui) loaded: Option<SaveEditorLoaded>,
+    pub(in crate::ui) raw_search: String,
+    pub(in crate::ui) raw_selected_field: Option<usize>,
+    pub(in crate::ui) raw_selected_byte: Option<usize>,
     pub(in crate::ui) search: String,
     pub(in crate::ui) block_filter: Option<usize>,
     pub(in crate::ui) filtered: Vec<usize>,
@@ -30,6 +44,7 @@ pub(in crate::ui) struct SaveEditorLoaded
     pub(in crate::ui) path: PathBuf,
     pub(in crate::ui) save: SaSaveFile,
     pub(in crate::ui) rows: Vec<SaveEditorRow>,
+    pub(in crate::ui) raw: RawView,
     pub(in crate::ui) originals: BTreeMap<String, String>,
     pub(in crate::ui) summary: String,
     pub(in crate::ui) notes: Vec<String>,

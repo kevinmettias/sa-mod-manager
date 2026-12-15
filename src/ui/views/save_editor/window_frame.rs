@@ -2,8 +2,8 @@
 
 use eframe::egui;
 use super::super::super::san_andreas_mod_ui::ROW_HEIGHT;
-use super::super::super::san_andreas_mod_ui::SaveEditorState;
-use super::{SaveEditorAction, SAVE_EDITOR_WIDTH, SAVE_EDITOR_HEIGHT, save_editor_controls, save_editor_staged, save_editor_new_address, save_editor_preset, save_editor_rows, SAVE_EDITOR_PATH_WIDTH, SAVE_EDITOR_ERROR_RED, SAVE_EDITOR_CHANNEL_MIN, SAVE_EDITOR_OK_GREEN};
+use super::super::super::san_andreas_mod_ui::{SaveEditorState, SaveEditorTab};
+use super::{SaveEditorAction, SAVE_EDITOR_WIDTH, SAVE_EDITOR_HEIGHT, save_editor_controls, save_editor_staged, save_editor_new_address, save_editor_preset, save_editor_rows, save_editor_raw_tab, SAVE_EDITOR_PATH_WIDTH, SAVE_EDITOR_ERROR_RED, SAVE_EDITOR_CHANNEL_MIN, SAVE_EDITOR_OK_GREEN};
 
 pub(in crate::ui::views) fn save_editor_draw_window(
     ctx: &egui::Context,
@@ -27,6 +27,21 @@ pub(in crate::ui::views) fn save_editor_draw_window(
             if editor.loaded.is_none()
             {
                 ui.label("Open a save file to inspect and edit its blocks and fields.");
+                return;
+            }
+            ui.horizontal(|ui| {
+                if ui.selectable_label(editor.tab == SaveEditorTab::Fields, "Fields").clicked()
+                {
+                    editor.tab = SaveEditorTab::Fields;
+                }
+                if ui.selectable_label(editor.tab == SaveEditorTab::Raw, "Raw").clicked()
+                {
+                    editor.tab = SaveEditorTab::Raw;
+                }
+            });
+            if editor.tab == SaveEditorTab::Raw
+            {
+                save_editor_raw_tab(ui, editor);
                 return;
             }
             save_editor_controls(ui, editor, action);
@@ -70,24 +85,20 @@ pub(in crate::ui::views) fn save_editor_status(ui: &mut egui::Ui, editor: &SaveE
 {
     if let Some(error) = &editor.error
     {
-        ui.colored_label(
-            egui::Color32::from_rgb(
-                SAVE_EDITOR_ERROR_RED,
-                SAVE_EDITOR_CHANNEL_MIN,
-                SAVE_EDITOR_CHANNEL_MIN,
-            ),
-            error,
+        let color = egui::Color32::from_rgb(
+            SAVE_EDITOR_ERROR_RED,
+            SAVE_EDITOR_CHANNEL_MIN,
+            SAVE_EDITOR_CHANNEL_MIN,
         );
+        ui.colored_label(color, error);
     }
     if let Some(message) = &editor.message
     {
-        ui.colored_label(
-            egui::Color32::from_rgb(
-                SAVE_EDITOR_CHANNEL_MIN,
-                SAVE_EDITOR_OK_GREEN,
-                SAVE_EDITOR_CHANNEL_MIN,
-            ),
-            message,
+        let color = egui::Color32::from_rgb(
+            SAVE_EDITOR_CHANNEL_MIN,
+            SAVE_EDITOR_OK_GREEN,
+            SAVE_EDITOR_CHANNEL_MIN,
         );
+        ui.colored_label(color, message);
     }
 }

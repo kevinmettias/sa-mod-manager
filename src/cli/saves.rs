@@ -20,6 +20,7 @@ mod presets;
 mod layout;
 mod layout_edit;
 mod layout_value;
+mod raw;
 #[cfg(test)]
 mod layout_tests;
 
@@ -42,6 +43,7 @@ use self::fields::{handle_save_get_command, handle_save_patch_command, handle_sa
 use self::copy::handle_save_copy_command;
 use self::presets::handle_save_preset_command;
 use self::layout::handle_save_layout_command;
+use self::raw::handle_save_raw_command;
 
 pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -52,6 +54,10 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
         if first == "layout"
         {
             return handle_save_layout_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "raw"
+        {
+            return handle_save_raw_command(arguments.into_iter().skip(1).collect());
         }
         if first == "inspect"
         {

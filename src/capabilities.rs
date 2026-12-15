@@ -3,6 +3,7 @@
 //! game or adapter.
 
 pub(crate) mod package_store;
+pub(crate) mod raw_view;
 pub(crate) mod save_layout;
 
 pub(crate) use self::package_store::{

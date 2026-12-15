@@ -31,7 +31,7 @@ pub(super) use self::list_filters::{ModStatusFilter, UiFilters};
 pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
 pub(super) use self::managed_launch::{ManagedBackend, NativeLaunchSettings, ManagedLaunchRequest, ManagedLaunchOutcome, ManagedLaunchReport, LaunchState};
 pub(super) use self::save_panel::{LaunchSaveSet, VaultBackend, PendingVaultChoice, SavePanelState};
-pub(super) use self::save_editor::{SaveEditorState, SaveEditorLoaded, SaveEditorRow};
+pub(super) use self::save_editor::{SaveEditorState, SaveEditorLoaded, SaveEditorRow, SaveEditorTab};
 pub(super) use self::profile_panel::ProfilePanelState;
 pub(super) use self::panel_summaries::PanelSummaries;
 pub(super) use self::update_panel::UpdatePanelState;
