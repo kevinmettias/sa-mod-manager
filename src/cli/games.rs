@@ -164,10 +164,16 @@ pub(super) fn handle_game_version_command(arguments: Vec<String>) -> Result<(), 
     {
         let mut value = serde_json::to_value(&refresh)
             .map_err(|err| AppError::Tool(format!("serialize game version: {err}")))?;
-        if refresh.changed
+        if refresh.changed && let Some(object) = value.as_object_mut()
         {
-            value["compatibility_rechecked"] = serde_json::json!(evaluated.len());
-            value["explicitly_incompatible"] = serde_json::json!(incompatible);
+            object.insert(
+                "compatibility_rechecked".to_owned(),
+                serde_json::json!(evaluated.len()),
+            );
+            object.insert(
+                "explicitly_incompatible".to_owned(),
+                serde_json::json!(incompatible),
+            );
         }
         print_json_report(&value)?;
         return Ok(());

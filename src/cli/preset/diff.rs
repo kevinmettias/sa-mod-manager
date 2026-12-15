@@ -1,15 +1,14 @@
 //! `preset diff` and `preset diff-profile`: a preset's differences from another preset or a profile.
 
-use super::{OutputMode, AppError, MIN_POSITIONALS, usage_error, read_preset_document, Path, inspect_preset, diff_presets, diff_profile_preset, PresetProfileDiffRequest};
+use super::{OutputMode, AppError, usage_error, read_preset_document, Path, inspect_preset, diff_presets, diff_profile_preset, PresetProfileDiffRequest};
 
 pub(in crate::cli) fn handle_preset_diff(positional: &[String], json: OutputMode) -> Result<(), AppError>
 {
-    if positional.len() < MIN_POSITIONALS
-    {
+    let [base_path, overlay_path, ..] = positional else {
         return Err(usage_error("preset diff needs <base> and <overlay> files"));
-    }
-    let base_text = read_preset_document(Path::new(&positional[0]))?.text;
-    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    };
+    let base_text = read_preset_document(Path::new(base_path))?.text;
+    let overlay = inspect_preset(Path::new(overlay_path))?;
     let differences = diff_presets(&base_text, &overlay);
     if json.is_json()
     {

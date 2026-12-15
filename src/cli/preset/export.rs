@@ -15,12 +15,11 @@ pub(in crate::cli) fn handle_preset_export(
     request: PresetExportRequest,
 ) -> Result<(), AppError>
 {
-    if positional.len() < MIN_POSITIONALS
-    {
+    let [base_path, overlay_path, ..] = positional else {
         return Err(usage_error(
             "preset export-patches needs <base> and <overlay> files",
         ));
-    }
+    };
     let Some(target) = request.target else {
         return Err(usage_error(
             "preset export-patches needs --target <game-relative path>",
@@ -31,8 +30,8 @@ pub(in crate::cli) fn handle_preset_export(
     };
     let inputs: Vec<&Path> = positional.iter().take(MIN_POSITIONALS).map(Path::new).collect();
     refuse_output_over_input(&output, &inputs)?;
-    let base_text = read_preset_document(Path::new(&positional[0]))?.text;
-    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    let base_text = read_preset_document(Path::new(base_path))?.text;
+    let overlay = inspect_preset(Path::new(overlay_path))?;
     let document = preset_patch_document(&base_text, &overlay, &request.only, &target)?;
     let operations = document
         .get("patches")

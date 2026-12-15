@@ -2,8 +2,6 @@
 
 use super::{AppError, PathBuf, usage_error, default_game_root_path, safe_name, print_json_report};
 
-pub(in crate::cli) const PROFILE_DIFF_PROFILES: usize = 2;
-
 pub(in crate::cli) fn handle_profile_diff_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
@@ -29,13 +27,12 @@ pub(in crate::cli) fn handle_profile_diff_command(arguments: Vec<String>) -> Res
             other => names.push(other.to_string()),
         }
     }
-    if names.len() != PROFILE_DIFF_PROFILES
-    {
+    let [left_name, right_name] = names.as_slice() else {
         return Err(usage_error("profile-diff needs two profile names: <left> <right>"));
-    }
+    };
     let game_root = game_root.unwrap_or_else(default_game_root_path);
-    let left = safe_name(&names[0]);
-    let right = safe_name(&names[1]);
+    let left = safe_name(left_name);
+    let right = safe_name(right_name);
     let report = crate::workspace::collect_profile_diff(&game_root, &left, &right)?;
     if json
     {

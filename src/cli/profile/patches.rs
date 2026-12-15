@@ -300,9 +300,10 @@ pub(in crate::cli) fn print_preview_lines(label: &str, lines: &[LineAt], sign: c
     {
         println!("  {sign} L{}: {}", line.line, line.text);
     }
-    if lines.len() > PATCH_PREVIEW_LINE_LIMIT
+    let more = lines.len().saturating_sub(PATCH_PREVIEW_LINE_LIMIT);
+    if more > 0
     {
-        println!("  ... and {} more", lines.len() - PATCH_PREVIEW_LINE_LIMIT);
+        println!("  ... and {more} more");
     }
 }
 

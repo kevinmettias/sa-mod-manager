@@ -122,7 +122,7 @@ pub(in crate::cli) fn report_preset_profile_mix_plan(
     {
         println!(
             "pick {}: {} operations: {}",
-            index + 1,
+            index.saturating_add(1),
             pick.overlay_mod,
             pick.operations
         );

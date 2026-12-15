@@ -131,9 +131,10 @@ pub(super) fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppE
         {
             println!("  {target}");
         }
-        if plan.overwrites.len() > OVERWRITE_LIST_LIMIT
+        let more = plan.overwrites.len().saturating_sub(OVERWRITE_LIST_LIMIT);
+        if more > 0
         {
-            println!("  ... and {} more", plan.overwrites.len() - OVERWRITE_LIST_LIMIT);
+            println!("  ... and {more} more");
         }
     }
     if !plan.missing_sources.is_empty()

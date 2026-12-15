@@ -129,7 +129,8 @@ pub(super) fn print_declared_requirements(
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
     for requirement in requirements
     {
-        *counts.entry(requirement.status.as_str()).or_default() += 1;
+        let count = counts.entry(requirement.status.as_str()).or_default();
+        *count = count.saturating_add(1);
         print_declared_line(requirement);
     }
     let summary: Vec<String> = counts

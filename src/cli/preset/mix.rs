@@ -7,17 +7,16 @@ pub(in crate::cli) fn handle_preset_mix(
     request: PresetMixRequest,
 ) -> Result<(), AppError>
 {
-    if positional.len() < MIN_POSITIONALS
-    {
+    let [base_path, overlay_path, ..] = positional else {
         return Err(usage_error("preset mix needs <base> and <overlay> files"));
-    }
+    };
     let Some(output) = request.output else {
         return Err(usage_error("preset mix needs --output <file> (or --dry-run)"));
     };
     let inputs: Vec<&Path> = positional.iter().take(MIN_POSITIONALS).map(Path::new).collect();
     refuse_output_over_input(&output, &inputs)?;
-    let base = read_preset_document(Path::new(&positional[0]))?;
-    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    let base = read_preset_document(Path::new(base_path))?;
+    let overlay = inspect_preset(Path::new(overlay_path))?;
     let mixed = mix_presets(&base.text, &overlay, &request.only);
     println!("applied: {}", mixed.applied);
     for key in &mixed.unmatched_keys
@@ -31,7 +30,7 @@ pub(in crate::cli) fn handle_preset_mix(
     if let Some(plan_path) = &request.save_plan
     {
         let picks = vec![PresetMixPlanPick {
-            from: positional[1].clone(),
+            from: overlay_path.clone(),
             only: request.only.clone(),
         }];
         let document = preset_mix_plan_document(&picks);
@@ -103,7 +102,7 @@ pub(in crate::cli) fn handle_preset_mix_plan(
         {
             println!(
                 "pick {}: {} applied {}",
-                index + 1,
+                index.saturating_add(1),
                 report.source,
                 report.applied
             );
