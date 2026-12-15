@@ -19,6 +19,8 @@ pub(crate) struct CategoryProgress
     pub percent: f64,
     pub missing_items: Vec<ProgressItem>,
     pub unknown_items: Vec<ProgressItem>,
+    #[serde(skip)]
+    pub item_states: Vec<Option<bool>>,
 }
 
 /// The whole checklist report for one save.
@@ -98,6 +100,7 @@ fn evaluate_category(
     let mut done = 0usize;
     let mut missing_items = Vec::new();
     let mut unknown_items = Vec::new();
+    let mut item_states = Vec::with_capacity(category.items.len());
     for (index, item) in category.items.iter().enumerate()
     {
         let mut state = item_state(category, index, fields);
@@ -105,6 +108,7 @@ fn evaluate_category(
         {
             state = marks.get(&category.id, &item.id);
         }
+        item_states.push(state);
         match state
         {
             Some(true) => done = done.saturating_add(1),
@@ -123,6 +127,7 @@ fn evaluate_category(
         percent: progress_percent(done, total),
         missing_items,
         unknown_items,
+        item_states,
     };
 }
 

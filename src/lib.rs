@@ -1,4 +1,5 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
+mod adapter_codecs;
 mod archive_password;
 mod capabilities;
 mod cli;

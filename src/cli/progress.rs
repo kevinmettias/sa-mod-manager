@@ -59,7 +59,7 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
     return Ok(());
 }
 
-fn default_save_path() -> Result<PathBuf, AppError>
+pub(super) fn default_save_path() -> Result<PathBuf, AppError>
 {
     let game_root = default_game_root_path();
     let profile = read_active_profile(&game_root);

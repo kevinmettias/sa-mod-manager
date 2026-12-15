@@ -1,0 +1,31 @@
+# GTA SA world-map data (G9): radar tiles from the install's archive and
+# marker layers bound to the progress categories.
+
+[image]
+source = { codec = "gta-sa.radar-tiles", grid = [12, 12] }
+
+[transform]
+world_min = [-3000.0, -3000.0]
+world_max = [3000.0, 3000.0]
+image_y_down = true
+calibration = []
+
+[[layer]]
+category = "tags"
+position = { codec = "gta-sa.tag-positions" }
+
+[[layer]]
+category = "snapshots"
+position = { codec = "gta-sa.snapshot-positions" }
+
+[[layer]]
+category = "horseshoes"
+position = { codec = "gta-sa.horseshoe-positions" }
+
+[[layer]]
+category = "oysters"
+position = { codec = "gta-sa.oyster-positions" }
+
+[[layer]]
+category = "unique_stunt_jumps"
+position = { codec = "gta-sa.stunt-jump-positions" }

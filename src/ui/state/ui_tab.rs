@@ -12,6 +12,7 @@ pub(crate) enum UiTab
     Health,
     Saves,
     Completion,
+    Map,
     Game,
 }
 
@@ -32,6 +33,7 @@ impl UiTab
             UiTab::Health => "health",
             UiTab::Saves => "saves",
             UiTab::Completion => "completion",
+            UiTab::Map => "map",
             UiTab::Game => "game",
         };
     }
@@ -51,6 +53,7 @@ impl UiTab
             "health" => Some(UiTab::Health),
             "saves" => Some(UiTab::Saves),
             "completion" => Some(UiTab::Completion),
+            "map" => Some(UiTab::Map),
             "game" => Some(UiTab::Game),
             _ => None,
         };

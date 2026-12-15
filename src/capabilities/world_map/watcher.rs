@@ -1,0 +1,122 @@
+#![cfg_attr(not(test), allow(dead_code))]
+//! The save watcher: polls the watched save roots and the save-set object
+//! store, emitting a settled change only after the write debounce.
+
+use crate::prelude::*;
+
+/// The default write-settling debounce, about one second.
+pub(crate) const SAVE_WATCH_DEBOUNCE: Duration = Duration::from_secs(1);
+
+/// One settled change set under the watched roots.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SaveChange
+{
+    pub changed_paths: Vec<PathBuf>,
+}
+
+type Signature = BTreeMap<PathBuf, (u64, u128)>;
+
+/// Watches save roots and reports settled changes no faster than the debounce.
+pub(crate) struct SaveWatcher
+{
+    roots: Vec<PathBuf>,
+    debounce: Duration,
+    observed: Signature,
+    emitted: Signature,
+    pending_since: Option<Instant>,
+}
+
+impl SaveWatcher
+{
+    /// Watch the roots with the one-second debounce.
+    pub(crate) fn new(roots: Vec<PathBuf>) -> Result<Self, AppError>
+    {
+        return Self::with_debounce(roots, SAVE_WATCH_DEBOUNCE);
+    }
+
+    /// Watch the roots with an explicit debounce.
+    pub(crate) fn with_debounce(roots: Vec<PathBuf>, debounce: Duration) -> Result<Self, AppError>
+    {
+        let observed = scan_signatures(&roots)?;
+        let emitted = observed.clone();
+        return Ok(Self {
+            roots,
+            debounce,
+            observed,
+            emitted,
+            pending_since: None,
+        });
+    }
+
+    /// Poll the watched roots; changes are emitted only after they settle for
+    /// the debounce interval.
+    pub(crate) fn poll(&mut self) -> Result<Option<SaveChange>, AppError>
+    {
+        let current = scan_signatures(&self.roots)?;
+        if current != self.observed
+        {
+            self.observed = current;
+            self.pending_since = Some(Instant::now());
+        }
+        let Some(started) = self.pending_since else
+        {
+            return Ok(None);
+        };
+        if started.elapsed() < self.debounce
+        {
+            return Ok(None);
+        }
+        let mut changed_paths = Vec::new();
+        for path in self.observed.keys().chain(self.emitted.keys())
+        {
+            if self.observed.get(path) != self.emitted.get(path) && !changed_paths.contains(path)
+            {
+                changed_paths.push(path.clone());
+            }
+        }
+        changed_paths.sort();
+        self.emitted = self.observed.clone();
+        self.pending_since = None;
+        return Ok(Some(SaveChange { changed_paths }));
+    }
+}
+
+fn scan_signatures(roots: &[PathBuf]) -> Result<Signature, AppError>
+{
+    let mut signatures = BTreeMap::new();
+    for root in roots
+    {
+        collect_signatures(root, &mut signatures)?;
+    }
+    return Ok(signatures);
+}
+
+fn collect_signatures(directory: &Path, signatures: &mut Signature) -> Result<(), AppError>
+{
+    if !directory.is_dir()
+    {
+        return Ok(());
+    }
+    let entries = fs::read_dir(directory)
+        .with_context(|| format!("read watched save folder {}", directory.display()))?;
+    for entry in entries
+    {
+        let entry = entry.with_context(|| format!("read watched save folder {}", directory.display()))?;
+        let path = entry.path();
+        let metadata = entry
+            .metadata()
+            .with_context(|| format!("metadata {}", path.display()))?;
+        if metadata.is_dir()
+        {
+            collect_signatures(&path, signatures)?;
+            continue;
+        }
+        let modified = metadata
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |duration| duration.as_nanos());
+        signatures.insert(path, (metadata.len(), modified));
+    }
+    return Ok(());
+}

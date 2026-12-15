@@ -1,0 +1,73 @@
+#![cfg_attr(not(test), allow(dead_code))]
+//! Code families package data cannot express (MM-D19, OD1): the interim
+//! registry value the host builds at startup and passes to the generic
+//! engines. There is no global or static lookup.
+
+pub(crate) mod gta_sa;
+
+use crate::capabilities::world_map::MapImage;
+use crate::prelude::{AppError, Path};
+
+/// The codec set value passed to the capability engines.
+pub(crate) struct CodecSet
+{
+    gta_sa: gta_sa::GtaSaCodecs,
+}
+
+impl CodecSet
+{
+    pub(crate) fn new() -> Self
+    {
+        return Self {
+            gta_sa: gta_sa::GtaSaCodecs::new(),
+        };
+    }
+
+    /// Content identity of a codec's source files, when available.
+    pub(crate) fn source_identity(
+        &self,
+        codec_id: &str,
+        install_root: &Path,
+        grid: Option<[usize; 2]>,
+    ) -> Result<Option<String>, AppError>
+    {
+        if codec_id == "gta-sa.radar-tiles"
+        {
+            return self.gta_sa.radar_source_identity(install_root, grid);
+        }
+        if self.gta_sa.knows_position_codec(codec_id)
+        {
+            return self.gta_sa.position_source_identity(install_root);
+        }
+        return Ok(None);
+    }
+
+    /// Decode the map image a codec reads from the install's own files.
+    pub(crate) fn map_image(
+        &self,
+        codec_id: &str,
+        install_root: &Path,
+        grid: Option<[usize; 2]>,
+    ) -> Result<Option<MapImage>, AppError>
+    {
+        if codec_id == "gta-sa.radar-tiles"
+        {
+            return self.gta_sa.radar_image(install_root, grid);
+        }
+        return Ok(None);
+    }
+
+    /// Read marker world positions in progress-item order.
+    pub(crate) fn marker_positions(
+        &self,
+        codec_id: &str,
+        install_root: &Path,
+    ) -> Result<Option<Vec<[f64; 2]>>, AppError>
+    {
+        if self.gta_sa.knows_position_codec(codec_id)
+        {
+            return self.gta_sa.marker_positions(codec_id, install_root);
+        }
+        return Ok(None);
+    }
+}

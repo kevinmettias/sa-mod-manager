@@ -57,6 +57,7 @@ mod packages;
 mod progress;
 #[cfg(test)]
 mod progress_tests;
+mod map;
 mod engine_inspect;
 mod runtime_hook;
 mod storefront;
@@ -223,6 +224,7 @@ use self::experiment::handle_experiment_command;
 use self::package_browser::handle_package_command;
 use self::packages::handle_packages_command;
 use self::progress::handle_progress_command;
+use self::map::handle_map_command;
 use self::engine_inspect::handle_engine_command;
 use self::runtime_hook::handle_runtime_hook_command;
 use self::storefront::handle_storefront_command;

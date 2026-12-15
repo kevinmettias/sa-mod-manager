@@ -6,6 +6,7 @@ pub(crate) mod package_store;
 pub(crate) mod progress;
 pub(crate) mod raw_view;
 pub(crate) mod save_layout;
+pub(crate) mod world_map;
 
 pub(crate) use self::package_store::{
     PackageOutcome, PackageRecord, PackageSourceKind, load_packages, platform_package_roots,
