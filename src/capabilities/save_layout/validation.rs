@@ -89,6 +89,13 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
             ));
         }
     }
+    if let Some(codec) = &format.decode
+    {
+        if codec.trim().is_empty()
+        {
+            return Err(format_error(format, "format `decode` codec id is empty"));
+        }
+    }
     let field_types = collect_field_types(format);
     if let Some(checksum) = &format.checksum
     {

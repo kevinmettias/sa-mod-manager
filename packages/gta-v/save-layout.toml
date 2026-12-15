@@ -8,6 +8,7 @@
 [[format]]
 id = "pc-save"
 match = { name_glob = "SGTA5????" }
+decode = "gta-v.save"
 endian = "big"
 
 [[format.field]]
@@ -34,9 +35,19 @@ path = "header.title_checksum"
 at = 0x104
 type = "u32"
 category = "header"
-description = "Checksum over header version and title; algorithm not yet verified here."
-confidence = "inferred"
-source = "real save layout; community crypto notes"
+description = "JOOAT checksum over the byte-swapped version word and title, stored big-endian at 0x104; verified by the gta-v.save codec."
+confidence = "verified"
+source = "real save layout; HTOS crypto notes; owner saves 2026-12-15"
+
+[[format.field]]
+path = "psint.magic"
+at = 0x108
+type = "ascii"
+length = 4
+category = "body"
+description = "Decrypted body magic, PSIN."
+confidence = "verified"
+source = "decrypted owner saves 2026-12-15"
 
 [[format.region]]
 path = "header"

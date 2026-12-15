@@ -11,6 +11,7 @@ mod validation;
 #[cfg(test)]
 mod tests;
 
+use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 use self::schema::{FormatSchema, parse_and_validate};
 
@@ -82,6 +83,40 @@ impl SaveFormat
     pub(crate) fn interpret(&self, bytes: &[u8]) -> Result<AnnotatedLayout, AppError>
     {
         return interpreter::interpret_layout(&self.schema, bytes);
+    }
+
+    /// Decode a save body through this format's optional codec, if any.
+    pub(crate) fn decode_bytes(
+        &self,
+        bytes: &[u8],
+        codecs: &CodecSet,
+        install_root: &Path,
+    ) -> Result<Vec<u8>, AppError>
+    {
+        let Some(codec) = self.schema.decode.as_deref() else
+        {
+            return Ok(bytes.to_vec());
+        };
+        let Some(decoded) = codecs.decrypt_save(codec, install_root, bytes)? else
+        {
+            return Err(AppError::Usage(format!(
+                "format `{}` names unknown decode codec `{codec}`",
+                self.schema.id
+            )));
+        };
+        return Ok(decoded);
+    }
+
+    /// Decode and interpret one save's bytes.
+    pub(crate) fn interpret_with_codecs(
+        &self,
+        bytes: &[u8],
+        codecs: &CodecSet,
+        install_root: &Path,
+    ) -> Result<AnnotatedLayout, AppError>
+    {
+        let decoded = self.decode_bytes(bytes, codecs, install_root)?;
+        return self.interpret(&decoded);
     }
 
     /// Recompute this format's checksum over `bytes` and store it in place.

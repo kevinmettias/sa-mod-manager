@@ -136,7 +136,7 @@ pub(crate) fn load_world_map_model(
         let world_map = parse_world_map(&world_map_text)
             .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
         let mut annotated = save_format
-            .interpret(bytes)
+            .interpret_with_codecs(bytes, codecs, install_root)
             .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
         let used = UsedPackage {
             id: record.id.clone(),

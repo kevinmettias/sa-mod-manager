@@ -1,5 +1,6 @@
 //! `saves layout` and the package save-layout routing shared by the saves commands.
 
+use crate::adapter_codecs::CodecSet;
 use crate::capabilities::save_layout::annotated::Endian;
 use crate::capabilities::save_layout::{SaveFormat, SaveLayout};
 use crate::capabilities::{
@@ -15,6 +16,8 @@ pub(super) struct SaveRoute
     layout: SaveLayout,
     format_id: String,
     pub(super) package: UsedPackage,
+    codecs: CodecSet,
+    codec_root: PathBuf,
 }
 
 impl SaveRoute
@@ -41,10 +44,19 @@ impl SaveRoute
     {
         let save_format = self.save_format()?;
         let mut annotated = save_format
-            .interpret(bytes)
+            .interpret_with_codecs(bytes, &self.codecs, &self.codec_root)
             .map_err(|err| AppError::Usage(format!("package `{}`: {err}", self.package.id)))?;
         annotated.package = Some(self.package.clone());
         return Ok(annotated);
+    }
+
+    /// Decode a save body for viewing through the route's codec, if any.
+    pub(super) fn decode_bytes(&self, bytes: &[u8]) -> Result<Vec<u8>, AppError>
+    {
+        let save_format = self.save_format()?;
+        return save_format
+            .decode_bytes(bytes, &self.codecs, &self.codec_root)
+            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", self.package.id)));
     }
 
     /// Recompute the format's checksum over edited bytes and store it.
@@ -70,7 +82,15 @@ pub(super) fn route_from_layout(
         layout,
         format_id,
         package,
+        codecs: CodecSet::new(),
+        codec_root: PathBuf::new(),
     });
+}
+
+fn codec_root_for_saves() -> PathBuf
+{
+    let install_root = crate::settings::default_game_root();
+    return crate::workspace::active_environment_root(&install_root);
 }
 
 /// Load the package layouts and return the route whose format matches the file.
@@ -103,8 +123,9 @@ pub(super) fn load_route(path: &Path, bytes: &[u8]) -> Result<Option<SaveRoute>,
             version: package.version.clone(),
             content_identity: package.content_identity.clone(),
         };
-        if let Some(route) = route_from_layout(layout, &file_name, size, used)
+        if let Some(mut route) = route_from_layout(layout, &file_name, size, used)
         {
+            route.codec_root = codec_root_for_saves();
             return Ok(Some(route));
         }
     }

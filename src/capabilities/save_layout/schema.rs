@@ -108,6 +108,7 @@ pub(super) struct FormatSchema
     #[serde(rename = "match")]
     pub(super) match_rule: MatchSchema,
     pub(super) struct_size: Option<usize>,
+    pub(super) decode: Option<String>,
     pub(super) endian: Endian,
     #[serde(default)]
     pub(super) anchor: Vec<AnchorSchema>,

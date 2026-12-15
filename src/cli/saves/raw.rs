@@ -26,6 +26,7 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
         )));
     };
     let annotated = route.interpret(&bytes)?;
+    let view_bytes = route.decode_bytes(&bytes)?;
     let view = match &arguments.diff
     {
         Some(diff_path) =>
@@ -41,9 +42,15 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
                 )));
             };
             let right_annotated = right_route.interpret(&right_bytes)?;
-            RawView::build_with_diff(bytes, annotated, &right_bytes, &right_annotated)
+            let right_view_bytes = right_route.decode_bytes(&right_bytes)?;
+            RawView::build_with_diff(
+                view_bytes,
+                annotated,
+                &right_view_bytes,
+                &right_annotated,
+            )
         }
-        None => RawView::build(bytes, annotated),
+        None => RawView::build(view_bytes, annotated),
     };
     if let Some(html_path) = &arguments.html
     {

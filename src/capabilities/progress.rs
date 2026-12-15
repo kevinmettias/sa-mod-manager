@@ -67,7 +67,7 @@ pub(crate) fn load_progress_for_save(
         let progress = parse_progress_with_codecs(&progress_text, Some(codecs), Some(install_root))
             .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
         let mut annotated = save_format
-            .interpret(bytes)
+            .interpret_with_codecs(bytes, codecs, install_root)
             .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
         annotated.package = Some(UsedPackage {
             id: record.id.clone(),
