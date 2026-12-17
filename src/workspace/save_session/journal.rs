@@ -49,6 +49,14 @@ pub(crate) struct SaveSession
     /// mistaken for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) owner_pid_start: Option<u64>,
+    /// Whether the save folder held this set's line when the session began:
+    /// the saves the set last left there (or another set's, which that set
+    /// keeps), or this line's progress made outside a session. Such a session
+    /// leaves its saves in place when it ends. Otherwise the folder held saves
+    /// no set owns, and they are put back. Journals written before this was
+    /// recorded read as `false`: their saves are put back, as then.
+    #[serde(default)]
+    pub(crate) live_owned: bool,
     pub(crate) notes: Vec<String>,
 }
 

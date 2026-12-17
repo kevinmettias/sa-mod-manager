@@ -175,14 +175,15 @@ fn recovery_summary(report: &SaveSessionRecovery) -> String
     }
     else
     {
-        parts.push("the saves were not put back".to_string());
+        parts.push("the session's saves were left in place".to_string());
     }
     parts.extend(report.notes.iter().cloned());
     return parts.join("; ");
 }
 
 /// Recover one session that was not finalized: capture any progress the game
-/// made, then put the pre-session live saves back and finalize it.
+/// made, then leave the session's saves in place, or put the pre-session saves
+/// back where an interruption left a mixture, and finalize it.
 fn recover_session(game_root: &Path, mut session: SaveSession) -> Result<SaveSessionRecovery, AppError>
 {
     let mut report = SaveSessionRecovery {
@@ -230,13 +231,79 @@ fn recover_session(game_root: &Path, mut session: SaveSession) -> Result<SaveSes
             .push("no pre-session snapshot; nothing to restore".to_string());
         return Ok(report);
     }
+    // Read before the progress is kept, which records a capture.
+    let was_materialized = session.session_state() == Some(SessionState::Materialized);
+    let was_captured = session.session_state() == Some(SessionState::Captured);
     let progress = keep_session_progress(game_root, &mut session, &mut report, &pre_manifests)?;
     if progress == SessionProgress::NotKept
     {
         return Ok(report);
     }
+    // A session that ran the game holds the set's saves in the save folder,
+    // and one that captured them holds exactly its capture: they stay, as a
+    // session's end leaves them. A swap or a restore cut short leaves a
+    // mixture, which the pre-session saves replace.
+    if session.live_owned && (was_materialized || (was_captured && is_live_the_capture(game_root, &session)))
+    {
+        keep_session_saves(game_root, &mut session, &mut report)?;
+        return Ok(report);
+    }
     restore_pre_session_saves(game_root, &mut session, &mut report, pre_manifests)?;
     return Ok(report);
+}
+
+/// Whether the save folder holds exactly the session's captured revision.
+fn is_live_the_capture(game_root: &Path, session: &SaveSession) -> bool
+{
+    let Some(captured) = session.revisions.result.as_deref() else {
+        return false;
+    };
+    let Ok(index) = read_save_set_index(game_root, &session.save_set) else {
+        return false;
+    };
+    let Some(revision) = index.revisions.iter().find(|revision| revision.id == captured) else {
+        return false;
+    };
+    let roots: Vec<(String, PathBuf)> = session
+        .roots
+        .iter()
+        .map(|root| (root.label.clone(), PathBuf::from(&root.path)))
+        .collect();
+    return manifest_for_roots(&source_roots(&roots))
+        .is_ok_and(|live| super::super::save_sets::manifest_differences(&revision.roots, &live).is_empty());
+}
+
+/// Leave the session's saves in the save folder and finalize it: the folder
+/// holds the set's line, recorded so the next session of the set changes
+/// nothing. Recovery used to put the pre-session saves back, which undid the
+/// progress (an autosave written before a freeze) in the folder the player
+/// and a cloud-save client see.
+fn keep_session_saves(
+    game_root: &Path,
+    session: &mut SaveSession,
+    report: &mut SaveSessionRecovery,
+) -> Result<(), AppError>
+{
+    let roots: Vec<(String, PathBuf)> = session
+        .roots
+        .iter()
+        .map(|root| (root.label.clone(), PathBuf::from(&root.path)))
+        .collect();
+    let live = manifest_for_roots(&source_roots(&roots))?;
+    let mut index = read_save_set_index(game_root, &session.save_set)?;
+    index.last_live = Some(live);
+    write_save_set_index(game_root, &index)?;
+    session.pending_capture_id = None;
+    session.transition(SessionState::Finalized)?;
+    session.updated_unix = unix_now();
+    session
+        .notes
+        .push("recovered: left the session's saves in place".to_string());
+    write_session(game_root, session)?;
+    let _ = fs::remove_file(state_directory(game_root).join("save.lock"));
+    release_root_locks(game_root, session);
+    report.live_restored = false;
+    return Ok(());
 }
 
 /// Whether the game progress of a session being recovered was kept.

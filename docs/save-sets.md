@@ -91,8 +91,9 @@ sa-mod-manager saves set unbind vanilla-plus
 
 # Explicit managed sessions
 sa-mod-manager saves session begin --set main-campaign --backend native --save-root "C:\...\saves" --save-root "C:\...\episodes"
-sa-mod-manager saves session end            # capture, then restore the pre-session live set
-sa-mod-manager saves session end --keep-live
+sa-mod-manager saves session end            # capture; keep the saves where the folder held the set's line
+sa-mod-manager saves session end --keep-live     # always keep the session's saves in place
+sa-mod-manager saves session end --restore-live  # always put the pre-session saves back
 sa-mod-manager saves session recover
 sa-mod-manager saves session list
 ```
@@ -263,7 +264,8 @@ current live saves once and bound) or **Start empty** (a new progression), with
 Cancel. Choosing another existing set — for example one branched from a
 historical snapshot — is done by binding it in Health (or with
 `saves set bind`) before launching. The worker builds or rebuilds the environment when needed,
-begins the session, waits for the game process, then captures and restores. If
+begins the session, waits for the game process, then captures (see the session
+lifecycle for when the saves stay in place). If
 live saves changed outside the manager, a modal lists the differences and offers
 **Preserve and launch** (the current live saves are kept as an external
 revision) or Cancel. Cloud-synced roots are refused in the UI; the explicit
@@ -276,10 +278,18 @@ override is `environment launch --allow-cloud`.
    canonical save-root path) also block a session in a *different* game root
    from using an overlapping save directory. A lock left by a crash is cleared
    once its session is finalized or its journal is gone.
-2. **Inspect** — compare the live roots to the set's `last_live` manifest.
-   Changes made outside the manager are listed and refused unless
-   `--accept-live` is passed; when accepted they are preserved as an `external`
-   revision first.
+2. **Inspect** — compare the live roots to the set's `last_live` manifest, the
+   saves the set last left there. The folder holds the set's line when they
+   match, or holds another set's line when they match *that* set's
+   `last_live` (whichever set played last); either way nothing changed
+   outside the manager. When the folder changed since this set left it and the
+   launch continues the set's line (no revision chosen), the changes are this
+   line's progress made outside a session — a game the store launcher started
+   after the session ended, or the game played without the manager — and are
+   captured as an `external` revision that becomes active, so the session
+   continues from them. Launching a chosen revision over such changes is
+   refused unless `--accept-live` is passed; when accepted they are preserved
+   as an `external` revision first.
 3. **Preserve** — snapshot every live root under `sessions/<id>/pre/<n>/`.
 4. **Materialize** — remove live files the selected revision does not name, copy
    every named file, and verify each hash.
@@ -288,14 +298,24 @@ override is `environment launch --allow-cloud`.
 6. **Capture** — the resulting live roots become a new revision, so intentional
    in-game deletions are reflected in the active set while older revisions keep
    the deleted content.
-7. **Restore** — by default the pre-session live set is restored and verified.
-   `--keep-live` leaves the selected set materialized instead.
+7. **Keep or restore** — when the folder held the set's line (or another
+   set's) at the start, the session's saves stay in it and are recorded as the
+   set's `last_live`: the next session of the set changes nothing, and only a
+   launch of another set swaps the line. A folder whose saves no set held (a
+   set created empty or from another set, launched over the player's own
+   saves) gets those saves back, verified. `--keep-live` and `--restore-live`
+   choose either way. Putting the pre-session saves back every time undid each
+   session's progress in the folder a cloud-save client syncs: the Rockstar
+   launcher saw the folder flip between two autosaves and reported a conflict
+   on every launch.
 8. **Finalize** — record the result revision and the live manifest; release the
    lock.
 
 The journal is written before live files are touched. An interrupted session is
 reported by `saves session recover`, which captures recoverable progress as a
-`recovered` revision before restoring the pre-session set. That revision
+`recovered` revision, then keeps or restores the saves as step 7 does; a swap
+or a restore that was cut short leaves a mixture, which the pre-session saves
+replace. That revision
 becomes the set's active one, as a session's end makes its capture active, so
 the next session continues from it: a launch that recovers a crashed session
 (a freeze, a sign-out) begins from the progress it kept, not the revision

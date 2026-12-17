@@ -58,7 +58,9 @@ fn the_next_launch_recovers_a_session_its_killed_launch_left_open()
     let index = read_save_set_index(&root, "main").fixture("index");
     assert!(index.revisions.iter().any(|revision| revision.id == kept));
     end_save_session(&root, Some(&second.session_id), LiveSaves::Restore).fixture("end second");
-    assert!(!live.join("GTASAsf3.b").exists());
+    // The recovery left the first session's progress in the save folder, so
+    // it is also what the second session began from and put back.
+    assert_eq!(fs::read(live.join("GTASAsf3.b")).fixture("read progress"), b"progress");
     assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

@@ -58,7 +58,6 @@ pub(crate) fn end_save_session(
     live: LiveSaves,
 ) -> Result<SaveSessionEnd, AppError>
 {
-    let keep_live = live.is_keeping();
     let session_id = match session_id
     {
         Some(id) => id.to_string(),
@@ -67,6 +66,7 @@ pub(crate) fn end_save_session(
             .ok_or_else(|| AppError::Usage("no managed save session is active".to_string()))?,
     };
     let mut session = read_session(game_root, &session_id)?;
+    let keep_live = live.is_keeping(&session);
     if session.is_finalized()
     {
         return Err(AppError::Usage(format!(
@@ -188,7 +188,7 @@ pub(crate) fn end_save_session(
     {
         session
             .notes
-            .push("left the selected save set materialized (--keep-live)".to_string());
+            .push("left the session's saves in place: the save folder holds the set's line".to_string());
     }
 
     // Record what the live roots look like now, so the next session can detect
@@ -226,13 +226,22 @@ pub(crate) enum LiveSaves
 {
     Keep,
     Restore,
+    /// Keep them when the save folder held the set's line when the session
+    /// began, so the folder goes on holding it and nothing moves on the next
+    /// launch of the set; put back saves no set owns.
+    Auto,
 }
 
 impl LiveSaves
 {
-    pub(super) fn is_keeping(self) -> bool
+    pub(super) fn is_keeping(self, session: &SaveSession) -> bool
     {
-        return matches!(self, LiveSaves::Keep);
+        return match self
+        {
+            LiveSaves::Keep => true,
+            LiveSaves::Restore => false,
+            LiveSaves::Auto => session.live_owned,
+        };
     }
 }
 

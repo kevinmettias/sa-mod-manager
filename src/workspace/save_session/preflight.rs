@@ -51,18 +51,35 @@ pub(crate) fn preflight_save_session(
         });
     }
     let actual_manifests = manifest_for_roots(roots)?;
-    let external_changes = index
+    let mut external_changes = index
         .last_live
         .as_ref()
         .map(|expected| manifest_differences(expected, &actual_manifests))
         .unwrap_or_default();
+    // The folder holds this set's line when it holds what the set last left
+    // there; a set never played (created empty or from another set) owns none.
+    let mut live_owned = index.last_live.is_some() && external_changes.is_empty();
     let mut warnings = game_version_warnings(game_root, save_set);
+    // A session leaves its saves in the save folder, so the folder holds the
+    // line of whichever set played last. Exactly that set's saves are a switch
+    // of line, not a change made outside the manager: that set already
+    // captured them, and this session swaps its own in.
+    if !external_changes.is_empty()
+        && let Some(holder) = other_set_holding_live(game_root, save_set, &actual_manifests)
+    {
+        external_changes.clear();
+        live_owned = true;
+        warnings.push(format!(
+            "the save folder holds save set `{holder}`'s saves; this session swaps in `{save_set}`'s (`{holder}` keeps its own)"
+        ));
+    }
     let mod_configuration_warnings_value = mod_configuration_warnings(game_root, save_set, profile);
     warnings.extend(mod_configuration_warnings_value);
     return Ok(SaveSessionPreflight {
         revision: revision.id.clone(),
         cloud_sync,
         external_changes,
+        live_owned,
         warnings,
     });
 }
@@ -108,6 +125,8 @@ pub(super) fn is_cloud_path(path: &str) -> bool
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaveSessionPreflight
 {
+    /// Whether the save folder holds this set's line, or another set's.
+    pub(crate) live_owned: bool,
     pub(crate) revision: String,
     pub(crate) cloud_sync: bool,
     pub(crate) external_changes: Vec<String>,
@@ -239,4 +258,25 @@ pub(super) fn game_version_warnings(game_root: &Path, save_set: &str) -> Vec<Str
         ));
     }
     return warnings;
+}
+
+/// Another save set of this game whose recorded live saves are exactly what the
+/// save folder holds now: the set whose session last left its saves there.
+fn other_set_holding_live(
+    game_root: &Path,
+    save_set: &str,
+    actual: &[super::super::save_sets::SaveRootManifest],
+) -> Option<String>
+{
+    let sets = super::super::save_sets::list_save_sets(game_root).ok()?;
+    return sets
+        .into_iter()
+        .filter(|set| set.name != save_set)
+        .find(|set| {
+            read_save_set_index(game_root, &set.name)
+                .ok()
+                .and_then(|index| index.last_live)
+                .is_some_and(|recorded| manifest_differences(&recorded, actual).is_empty())
+        })
+        .map(|set| set.name);
 }

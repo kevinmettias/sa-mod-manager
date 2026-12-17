@@ -81,7 +81,13 @@ pub(crate) fn run_managed_save_session<RunOutput>(
             program.as_deref(),
         );
     }
-    let ended = end_save_session(game_root, Some(&session.session_id), LiveSaves::Restore);
+    // When the save folder held the set's line, the session's saves stay in
+    // it, and the next session of the set needs to change nothing. Putting
+    // the pre-session saves back undid the player's progress in the folder a
+    // cloud-save client syncs, which then fought the manager on every launch.
+    // A launch of another set swaps the line when it begins. Saves no set
+    // owns are still put back.
+    let ended = end_save_session(game_root, Some(&session.session_id), LiveSaves::Auto);
     return Ok(ManagedRunOutcome {
         run: run_result,
         ended,

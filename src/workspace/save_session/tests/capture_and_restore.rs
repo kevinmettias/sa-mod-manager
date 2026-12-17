@@ -401,3 +401,77 @@ fn a_session_leaves_the_cloud_clients_record_and_unchanged_saves_alone()
     assert!(captured.is_empty(), "the vault holds no cloud record: {captured:?}");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+fn begin_set(root: &Path, live: &Path, set: &str) -> SaveSession
+{
+    let roots = [SaveRootSource {
+        label: "saves",
+        path: live,
+    }];
+    return begin_save_session(BeginSaveSession {
+        game_root: root,
+        save_set: set,
+        revision: None,
+        profile: "p",
+        adapter: Some("gta-iv"),
+        backend: "environment",
+        roots: &roots,
+        accept_external: false,
+        allow_cloud: true,
+    })
+    .fixture("begin");
+}
+
+#[test]
+fn a_set_that_holds_the_save_folder_leaves_its_progress_there()
+{
+    // Every session put the pre-session saves back. With one save line that
+    // undid each session's progress in the folder the Rockstar launcher
+    // syncs: the folder and the cloud flipped between two autosaves, and the
+    // launcher reported a conflict on every launch.
+    let SessionFixture { root, live } = fixture();
+    make_set(&root, &live);
+    let first = begin_set(&root, &live, "main");
+    fs::write(live.join("GTASAsf1.b"), b"autosave 1").fixture("the game autosaves");
+    let ended = end_save_session(&root, Some(&first.session_id), LiveSaves::Auto).fixture("end");
+    assert!(!ended.live_restored);
+    assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"autosave 1", "the progress stays");
+
+    let second = begin_set(&root, &live, "main");
+    assert!(second.external_changes.is_empty(), "nothing changed outside the manager");
+    assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"autosave 1", "nothing moves");
+    fs::write(live.join("GTASAsf1.b"), b"autosave 2").fixture("the game autosaves again");
+    end_save_session(&root, Some(&second.session_id), LiveSaves::Auto).fixture("end");
+    assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"autosave 2");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn two_sets_take_turns_with_the_save_folder()
+{
+    // The folder holds the line of whichever set played last. Another set's
+    // launch swaps its own in without calling the first set's saves a change
+    // made outside the manager, and each set gets its own line back.
+    let SessionFixture { root, live } = fixture();
+    make_set(&root, &live);
+    let roots = [SaveRootSource {
+        label: "saves",
+        path: &live,
+    }];
+    create_save_set(&root, "other", None, NewSaveSetSource::Live(&roots)).fixture("create other");
+    let main = begin_set(&root, &live, "main");
+    fs::write(live.join("GTASAsf1.b"), b"main progress").fixture("main plays");
+    end_save_session(&root, Some(&main.session_id), LiveSaves::Auto).fixture("end main");
+
+    let other = begin_set(&root, &live, "other");
+    assert!(other.external_changes.is_empty(), "main's saves are a switch, not an outside change");
+    assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre", "other's line is swapped in");
+    fs::write(live.join("GTASAsf1.b"), b"other progress").fixture("other plays");
+    end_save_session(&root, Some(&other.session_id), LiveSaves::Auto).fixture("end other");
+
+    let again = begin_set(&root, &live, "main");
+    assert!(again.external_changes.is_empty());
+    assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"main progress", "main's line comes back");
+    end_save_session(&root, Some(&again.session_id), LiveSaves::Auto).fixture("end main again");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

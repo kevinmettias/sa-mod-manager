@@ -15,7 +15,10 @@ pub(in crate::cli) struct SaveSessionCommandOptions
     pub(in crate::cli) backend: String,
     pub(in crate::cli) accept_live: bool,
     pub(in crate::cli) allow_cloud: bool,
-    pub(in crate::cli) keep_live: bool,
+    /// `Some(true)` keeps the session's saves, `Some(false)` puts the
+    /// pre-session saves back, `None` decides by whether the folder held the
+    /// set's line.
+    pub(in crate::cli) keep_live: Option<bool>,
 }
 
 /// One `save_session begin` invocation.
@@ -78,13 +81,11 @@ pub(in crate::cli) fn save_session_end(options: SaveSessionCommandOptions) -> Re
             let ended = end_save_session(
                 &game_root,
                 session_id.as_deref(),
-                if keep_live
+                match keep_live
                 {
-                    LiveSaves::Keep
-                }
-                else
-                {
-                    LiveSaves::Restore
+                    Some(true) => LiveSaves::Keep,
+                    Some(false) => LiveSaves::Restore,
+                    None => LiveSaves::Auto,
                 },
             )?;
             if json
@@ -189,7 +190,10 @@ pub(in crate::cli) fn handle_save_session_command(arguments: Vec<String>) -> Res
     let mut save_roots: Vec<PathBuf> = Vec::new();
     let mut accept_live = false;
     let mut allow_cloud = false;
-    let mut keep_live = false;
+    // By default a session leaves its saves in place when the save folder
+    // held the set's line, so a cloud-save client syncing it sees only real
+    // progress. `--keep-live` and `--restore-live` choose either way.
+    let mut keep_live = None;
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
@@ -197,7 +201,8 @@ pub(in crate::cli) fn handle_save_session_command(arguments: Vec<String>) -> Res
             "--json" => json = true,
             "--accept-live" => accept_live = true,
             "--allow-cloud" => allow_cloud = true,
-            "--keep-live" => keep_live = true,
+            "--keep-live" => keep_live = Some(true),
+            "--restore-live" => keep_live = Some(false),
             "--set" => {
                 save_set = Some(
                     iter.next()

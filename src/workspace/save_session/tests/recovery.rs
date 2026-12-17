@@ -2,13 +2,15 @@
 
 use crate::prelude::FixtureValue;
 use super::super::super::save_sets::{
-    NewSaveSetSource, capture_save_set_with_options, create_save_set,
+    NewSaveSetSource, capture_save_set_with_options, create_save_set, manifest_differences, manifest_for_root,
 };
 use super::*;
 
 #[test]
-fn recovery_captures_progress_and_restores_the_pre_session_set()
+fn recovery_captures_progress_and_leaves_it_in_place()
 {
+    // The session's saves stay in the save folder, as an ended session's do:
+    // putting the pre-session saves back undid the game's progress there.
     let SessionFixture { root, live } = fixture();
     make_set(&root, &live);
     let roots = [SaveRootSource {
@@ -32,10 +34,13 @@ fn recovery_captures_progress_and_restores_the_pre_session_set()
     let reports = recover_save_sessions(&root).fixture("recover");
     assert_eq!(reports.len(), 1);
     let report = reports.first().fixture("the recovered session");
-    assert!(report.live_restored);
-    assert!(!live.join("GTASAsf3.b").exists());
+    assert!(!report.live_restored);
+    assert_eq!(fs::read(live.join("GTASAsf3.b")).fixture("read progress"), b"progress");
     assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre");
     let index = read_save_set_index(&root, "main").fixture("index");
+    let recorded = index.last_live.clone().fixture("the folder's saves are recorded");
+    let live_now = manifest_for_root(&live, "saves").fixture("live manifest");
+    assert!(manifest_differences(&recorded, &[live_now]).is_empty(), "the next session sees no outside change");
     assert!(index
         .revisions
         .iter()
@@ -51,8 +56,7 @@ fn recovery_captures_progress_when_the_shared_folder_started_empty()
     // A fresh install (or a player who only plays managed) has an empty
     // shared save folder. Its pre-session snapshot holds no files, so no
     // snapshot directory was created and recovery took "no snapshot" to
-    // mean "nothing to do": the session's progress never reached the
-    // set, and the set's saves stayed live in the shared folder.
+    // mean "nothing to do": the session's progress never reached the set.
     let SessionFixture { root, live } = fixture();
     fs::remove_file(live.join("GTASAsf1.b")).fixture("empty the shared folder");
     let roots = [SaveRootSource {
@@ -83,6 +87,7 @@ fn recovery_captures_progress_when_the_shared_folder_started_empty()
         "the session's progress is captured: {:?}",
         report.notes
     );
+    // An empty set never held the folder's line: its saves are put back.
     assert!(report.live_restored, "the shared folder is restored");
     let remaining: Vec<_> = fs::read_dir(&live).fixture("read live").flatten().collect();
     assert!(remaining.is_empty(), "the shared folder is empty again: {remaining:?}");
@@ -121,7 +126,7 @@ fn recovery_of_an_older_empty_session_without_a_snapshot_directory_still_capture
     let reports = recover_save_sessions(&root).fixture("recover");
     let report = reports.first().fixture("the recovered session");
     assert!(report.recovered_revision.is_some(), "{:?}", report.notes);
-    assert!(report.live_restored);
+    assert!(report.live_restored, "an empty set never held the folder's line");
     assert!(!live.join("GTASAsf3.b").exists());
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -188,12 +193,13 @@ fn recovery_handles_every_durable_session_state()
         let reports = recover_save_sessions(&root).fixture("recover");
         assert_eq!(reports.len(), 1, "{state}");
         let report = reports.first().fixture("the recovered session");
-        assert!(report.live_restored, "{state}");
-        assert_eq!(
-            fs::read(live.join("GTASAsf1.b")).fixture("read"),
-            b"pre",
-            "{state}"
-        );
+        // A session that ran the game, or captured exactly what the folder
+        // holds, keeps its saves there; a swap or restore cut short leaves a
+        // mixture, which the pre-session saves replace.
+        let keeps = matches!(state, "materialized" | "captured");
+        assert_eq!(report.live_restored, !keeps, "{state}");
+        let expected: &[u8] = if keeps { b"progress" } else { b"pre" };
+        assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), expected, "{state}");
         let index = read_save_set_index(&root, "main").fixture("index");
         let recovered = index
             .revisions
@@ -269,8 +275,8 @@ fn recovery_adopts_a_capture_recorded_before_the_crash()
     );
     assert_eq!(
         fs::read(live.join("GTASAsf1.b")).fixture("read"),
-        b"pre",
-        "the pre-session live set is restored"
+        b"progress",
+        "the folder held the set's line: the progress stays"
     );
     let index = read_save_set_index(&root, "main").fixture("index");
     assert_eq!(
@@ -383,7 +389,7 @@ fn recovery_finishes_a_restore_without_recapturing_the_mixture()
 }
 
 #[test]
-fn an_interrupted_vfs_session_recovers_progress_and_restores_live()
+fn an_interrupted_vfs_session_recovers_progress_and_keeps_it_in_place()
 {
     let SessionFixture { root, live } = fixture();
     make_set(&root, &live);
@@ -409,7 +415,7 @@ fn an_interrupted_vfs_session_recovers_progress_and_restores_live()
     let reports = recover_save_sessions(&root).fixture("recover");
     assert_eq!(reports.len(), 1);
     let report = reports.first().fixture("the recovered session");
-    assert!(report.live_restored);
+    assert!(!report.live_restored);
     let index = read_save_set_index(&root, "main").fixture("index");
     assert!(
         index.revisions.iter().any(|revision| revision.source == "recovered"),
@@ -417,8 +423,8 @@ fn an_interrupted_vfs_session_recovers_progress_and_restores_live()
     );
     assert_eq!(
         fs::read(live.join("GTASAsf1.b")).fixture("read"),
-        b"pre",
-        "recovery restores the pre-session live set"
+        b"progress",
+        "the folder held the set's line: the progress stays"
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

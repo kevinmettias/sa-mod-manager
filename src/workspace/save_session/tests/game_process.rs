@@ -160,8 +160,9 @@ fn a_managed_session_ends_after_the_game_a_launcher_handed_off_to()
     game.take().fixture("the game started").wait().fixture("the game closes");
 
     let ended = outcome.ended.fixture("the session ends");
-    assert!(ended.live_restored);
-    assert_eq!(fs::read(&save).fixture("read the live save"), b"pre", "the player's own save is untouched");
+    // The folder held the set's line, so the progress stays in it.
+    assert!(!ended.live_restored);
+    assert_eq!(fs::read(&save).fixture("read the live save"), b"progress\r\n", "the game's progress stays in place");
     let progress = root.join("progress.b");
     fs::write(&progress, b"progress\r\n").fixture("the progress the game wrote");
     let progress_hash = sha256_file(&progress).fixture("hash the progress");

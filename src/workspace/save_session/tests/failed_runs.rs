@@ -4,8 +4,10 @@ use crate::prelude::FixtureValue;
 use super::*;
 
 #[test]
-fn a_game_crash_still_captures_and_restores()
+fn a_game_crash_still_captures_and_keeps_the_saves_in_place()
 {
+    // What the game saved before it crashed is the set's progress: captured,
+    // and left in the save folder rather than undone there.
     let SessionFixture { root, live } = fixture();
     make_set(&root, &live);
     let roots = [SaveRootSource {
@@ -32,8 +34,8 @@ fn a_game_crash_still_captures_and_restores()
     .fixture("the session still finalizes");
     assert!(outcome.run.is_err());
     let ended = outcome.ended.fixture("ended");
-    assert!(ended.live_restored);
-    assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre");
+    assert!(!ended.live_restored);
+    assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"crash-progress");
     let index = read_save_set_index(&root, "main").fixture("index");
     assert!(
         index.revisions.iter().any(|revision| {
@@ -131,7 +133,7 @@ fn a_restore_failure_leaves_the_session_recoverable()
 }
 
 #[test]
-fn a_failed_launch_still_captures_and_restores()
+fn a_failed_launch_still_finalizes_and_leaves_the_saves_as_they_were()
 {
     let SessionFixture { root, live } = fixture();
     make_set(&root, &live);
@@ -158,7 +160,7 @@ fn a_failed_launch_still_captures_and_restores()
     .expect("session started");
     assert!(outcome.run.is_err());
     let ended = outcome.ended.expect("session finalized");
-    assert!(ended.live_restored);
-    assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
+    assert!(!ended.live_restored);
+    assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre", "the set's saves, unchanged");
     fs::remove_dir_all(&root).expect("remove fixture");
 }

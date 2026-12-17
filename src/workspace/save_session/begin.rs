@@ -87,7 +87,13 @@ pub(crate) fn begin_save_session(
         ));
     }
     let external_changes = preflight.external_changes;
-    if !external_changes.is_empty() && !request.accept_external
+    // A launch that continues the set's line (no revision chosen) over saves
+    // the folder gained outside a session continues from them: they are this
+    // line's progress (a game the store launcher started after the session
+    // ended, the game played without the manager), captured as the set's
+    // active revision. Only a launch of a chosen revision would replace them.
+    let continues_outside_progress = !external_changes.is_empty() && request.revision.is_none();
+    if !external_changes.is_empty() && !request.accept_external && !continues_outside_progress
     {
         return Err(AppError::Usage(format!(
             "live saves changed outside the manager:\n  {}\n\
@@ -96,7 +102,8 @@ pub(crate) fn begin_save_session(
         )));
     }
     let warnings = preflight.warnings.clone();
-    let revision_id = preflight.revision;
+    let mut revision_id = preflight.revision;
+    let live_owned = preflight.live_owned || continues_outside_progress;
 
     let session_id = new_session_id();
     let lock = SaveSessionLock::acquire(game_root, &session_id)?;
@@ -189,6 +196,7 @@ pub(crate) fn begin_save_session(
         pending_capture_id: None,
         owner_pid: Some(std::process::id()),
         owner_pid_start: crate::game_launch::current_program_start_ticks(),
+        live_owned,
         notes: warnings,
     };
     if !external_changes.is_empty()
@@ -199,12 +207,17 @@ pub(crate) fn begin_save_session(
             roots: request.roots,
             reason: "live changes found before a managed session",
             source: "external",
-            make_active: false,
+            make_active: continues_outside_progress,
             options: CaptureOptions::default(),
         })
         {
             Ok(captured) =>
             {
+                if continues_outside_progress
+                {
+                    revision_id = captured.id.clone();
+                    session.revision = captured.id.clone();
+                }
                 session.notes.push(format!(
                     "preserved {} external change(s) as revision {}",
                     external_changes.len(),

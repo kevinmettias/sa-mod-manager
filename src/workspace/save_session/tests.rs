@@ -63,6 +63,7 @@ fn session_record(
 ) -> SaveSession
 {
     return SaveSession {
+        live_owned: false,
         version: 1,
         session_id: session_id.to_string(),
         state: state.to_string(),

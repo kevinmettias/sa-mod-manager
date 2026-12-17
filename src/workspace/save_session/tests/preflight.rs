@@ -52,8 +52,10 @@ fn a_set_created_empty_does_not_flag_the_shared_saves_as_outside_changes()
 }
 
 #[test]
-fn external_changes_are_refused_then_preserved_when_accepted()
+fn external_changes_to_a_chosen_revision_are_refused_then_preserved_when_accepted()
 {
+    // Launching a chosen revision would replace what the folder gained
+    // outside a session, so that is refused until accepted.
     let SessionFixture { root, live } = fixture();
     make_set(&root, &live);
     // Simulate an outside change: the set's last_live still says "pre".
@@ -62,10 +64,11 @@ fn external_changes_are_refused_then_preserved_when_accepted()
         label: "saves",
         path: &live,
     }];
+    let chosen = read_save_set_index(&root, "main").fixture("index").active.fixture("an active revision");
     let error = begin_save_session(BeginSaveSession {
         game_root: &root,
         save_set: "main",
-        revision: None,
+        revision: Some(&chosen),
         profile: "p",
         adapter: None,
         backend: "environment",
@@ -79,7 +82,7 @@ fn external_changes_are_refused_then_preserved_when_accepted()
     let session = begin_save_session(BeginSaveSession {
         game_root: &root,
         save_set: "main",
-        revision: None,
+        revision: Some(&chosen),
         profile: "p",
         adapter: None,
         backend: "environment",
@@ -338,5 +341,43 @@ fn warns_when_a_set_was_last_used_with_another_game_version()
 }).fixture("preflight");
     assert!(changed.warnings.iter().any(|warning| warning.contains("game variant")));
     assert!(changed.warnings.iter().any(|warning| warning.contains("executable")));
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn a_launch_continues_from_progress_the_folder_gained_outside_a_session()
+{
+    // The Rockstar launcher started GTA IV after the managed session had
+    // ended; the game saved into the folder outside any session. The next
+    // launch refused it as "changed outside the manager", or, accepted, put
+    // the set's older save over it.
+    let SessionFixture { root, live } = fixture();
+    make_set(&root, &live);
+    fs::write(live.join("GTASAsf1.b"), b"played outside").fixture("progress outside a session");
+    let roots = [SaveRootSource {
+        label: "saves",
+        path: &live,
+    }];
+
+    let session = begin_save_session(BeginSaveSession {
+        game_root: &root,
+        save_set: "main",
+        revision: None,
+        profile: "p",
+        adapter: None,
+        backend: "environment",
+        roots: &roots,
+        accept_external: false,
+        allow_cloud: true,
+    })
+    .fixture("the launch continues");
+
+    assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"played outside", "not replaced");
+    let index = read_save_set_index(&root, "main").fixture("index");
+    let active = index.active.clone().fixture("an active revision");
+    assert_eq!(session.revision, active, "the session begins from it");
+    assert!(index.revisions.iter().any(|revision| revision.id == active && revision.source == "external"));
+    end_save_session(&root, Some(&session.session_id), LiveSaves::Auto).fixture("end");
+    assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"played outside", "and it stays");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
