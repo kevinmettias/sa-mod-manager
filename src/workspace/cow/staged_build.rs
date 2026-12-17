@@ -1,6 +1,6 @@
 //! The build itself: a staging tree filled from the base install and the profile's placements, then renamed into place.
 
-use super::{log_warn, Path, CowBuildOptions, CowBuildProgress, CowBuildReport, AppError, ensure_state, environment_root, manifest_path, fs, deployment_directory, safe_name, unix_now, collect_run_plan_including_runtime, state_directory, CowManifest, profile_manifest_hash, current_game_version, current_game_generation, CowStats, BTreeSet, base_relative_key, collect_files_following_links, is_skipping_base_modloader, is_clone_supported, free_space_bytes, disk_space_shortfall, human_bytes, place_base_file, PlacementOptions, ErrorContext, link_count, base_entry, BaseEntryFacts, CowEntry, relative_string, copy_file_atomic, modified_unix, sha256_file, entry_key, EnvironmentBuild, apply_environment_patches, activate_environment_modloader, finalize_stats, recipe_digest, write_text_atomic, PathBuf};
+use super::{log_info, log_warn, Path, CowBuildOptions, CowBuildProgress, CowBuildReport, AppError, ensure_state, environment_root, manifest_path, fs, deployment_directory, safe_name, unix_now, collect_run_plan_including_runtime, state_directory, CowManifest, profile_manifest_hash, current_game_version, current_game_generation, CowStats, BTreeSet, base_relative_key, collect_files_following_links, is_skipping_base_modloader, is_clone_supported, free_space_bytes, disk_space_shortfall, human_bytes, place_base_file, PlacementOptions, ErrorContext, link_count, base_entry, BaseEntryFacts, CowEntry, relative_string, copy_file_atomic, modified_unix, sha256_file, entry_key, EnvironmentBuild, apply_environment_patches, activate_environment_modloader, finalize_stats, recipe_digest, write_text_atomic, PathBuf};
 
 /// Progress is reported once per this many completed files.
 pub(super) const PROGRESS_ENTRY_BATCH: usize = 16;
@@ -34,7 +34,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
     // Cloning isolates large assets without copying them; it rules out
     // hardlinks for those files.
     let clone = options.clone;
-    let hardlink = options.hardlink && !clone;
+    let mut hardlink = options.hardlink && !clone;
     let hash_links = options.hash_links;
     ensure_state(game_root)?;
     let root = environment_root(game_root, profile_name);
@@ -118,6 +118,18 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         };
         return !is_skipping_base_modloader(relative) || in_place.contains(&base_relative_key(relative));
     });
+    // Where the volume cannot block-clone (NTFS), the large game assets a game
+    // never writes (archives, models, audio: see `should_link`) are hardlinked
+    // to the install instead of copied: they stay where they are, and the
+    // environment holds only links and what the profile changes. A full copy
+    // of the game per profile (24 GB for GTA IV) is what `--copy` asks for.
+    // Everything the game or a tool may write (executables, loaders, configs,
+    // data tables) is still a real copy.
+    if clone && !hardlink && !is_clone_supported(&staging)
+    {
+        hardlink = true;
+        log_info!("the volume cannot block-clone; hardlinking the game's large read-only assets instead of copying them");
+    }
     if !hardlink
     {
         let clone_available = clone && is_clone_supported(&staging);

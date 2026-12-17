@@ -65,10 +65,10 @@ pub(super) fn collect_environment_deployment_findings(
     {
         findings.push(Finding {
             id: "environment.hardlinked".to_string(),
-            severity: Severity::Warning,
+            severity: Severity::Info,
             category: "environment".to_string(),
-            title: "The environment is not write-isolated".to_string(),
-            detail: "base files are hardlinked (--hardlink), so an in-place write through the environment can reach the install; rebuild without --hardlink for a barrier".to_string(),
+            title: "The environment shares the game's large assets with the install".to_string(),
+            detail: "the game's large read-only assets (archives, models, audio) are hardlinked to the install rather than copied; files the game writes are copies. `environment rebuild --copy` makes a full copy".to_string(),
             evidence: vec![status.environment_root.clone()],
             suppressed: false,
             suggested_fix: Some("environment rebuild".to_string()),

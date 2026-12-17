@@ -32,10 +32,24 @@ fn builds_a_separate_root_and_leaves_the_base_alone()
         .fixture("read environment ini");
     assert!(ini.contains("Profile = SAMM_p"), "{ini}");
     assert!(ini.contains("[Profiles.SAMM_p.Config]"), "{ini}");
-    assert_eq!(
-        report.stats.base.linked, 0,
-        "the default build is isolated: no base file is hardlinked"
-    );
+    // The default build never copies the game's large read-only assets: it
+    // block-clones them where the volume can, and hardlinks them where it
+    // cannot. A full copy of the game per profile (24 GB for GTA IV) filled
+    // the disk. What the game or a tool may write is always a real copy.
+    let manifest = read_manifest(&root, "p").fixture("manifest").fixture("written manifest");
+    let kind_of = |name: &str| {
+        return manifest
+            .base
+            .iter()
+            .find(|entry| entry.path.ends_with(name))
+            .map(|entry| entry.kind.clone())
+            .unwrap_or_default();
+    };
+    assert!(matches!(kind_of("bar.img").as_str(), "link" | "clone"), "the asset is shared: {}", kind_of("bar.img"));
+    assert_eq!(kind_of("base.dat"), "copy", "a data table the game may rewrite is a copy");
+    fs::write(env.join("data").join("base.dat"), "written in play").fixture("the game writes a data table");
+    assert_eq!(fs::read_to_string(root.join("data").join("base.dat")).fixture("read base"), "base", "the install is untouched");
+    fs::write(env.join("data").join("base.dat"), "base").fixture("put it back for the verify");
     let verify = verify_environment(&root, "p").fixture("verify");
     assert!(verify.ok, "{verify:?}");
     assert_eq!(verify.recipe_sha256, report.recipe_sha256);
@@ -43,8 +57,9 @@ fn builds_a_separate_root_and_leaves_the_base_alone()
 }
 
 #[test]
-fn clone_mode_isolates_writes_from_the_base()
+fn copy_mode_isolates_writes_from_the_base()
 {
+    // `--copy` is the full write barrier: nothing is shared with the install.
     let root = fixture();
     let base = root.join("models").join("bar.img");
     let original = fs::read(&base).fixture("read base");
@@ -54,17 +69,12 @@ fn clone_mode_isolates_writes_from_the_base()
         CowBuildOptions {
             hardlink: false,
             hash_links: false,
-            clone: true,
+            clone: false,
             force: ForceMode::Unforced,
         },
     )
     .fixture("build");
-    assert_eq!(
-        report.stats.base.linked, 0,
-        "clone mode must not leave hardlinks"
-    );
-    // Block cloning is used where the volume supports it; otherwise the
-    // asset is copied. Either way the environment must not share an inode.
+    assert_eq!(report.stats.base.linked, 0, "copy mode leaves no hardlinks");
     let status = environment_status(&root, "p").fixture("status");
     assert!(status.write_isolated);
     let environment_file = environment_root(&root, "p")

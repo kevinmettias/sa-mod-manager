@@ -89,14 +89,16 @@ pub(super) fn collect_environment_item(
     }
     if !status.write_isolated
     {
-        notes.push("base files are hardlinked (--hardlink), so this is not a write barrier");
+        notes.push("the game's large read-only assets are hardlinked to the install; files the game writes are copies");
     }
     if recipe.is_empty()
     {
         notes.push("no recipe digest (older build; rebuild to record one)");
     }
     let gate_status = environment_gate_status(EnvironmentGateFacts {
-        isolated: !status.stale && status.write_isolated,
+        // Hardlinked read-only assets are how an environment avoids copying
+        // the game on a volume that cannot block-clone; not a defect.
+        isolated: !status.stale,
         stale: status.stale,
         has_recipe: !recipe.is_empty(),
     });

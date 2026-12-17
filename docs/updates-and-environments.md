@@ -320,17 +320,19 @@ sa-mod-manager environment delete vanilla-fixes --yes
   does: a mod awaiting review, a library that lost files since its import, an
   unmet requirement or a declared conflict refuses the build. `--force`
   overrides the blockers, as `prepare-run --force` does, and logs each one.
-- Builds are isolated by default: no base file is hardlinked. Large assets are
-  isolated with an NTFS block clone (independent extents, near-zero initial
-  space) where the volume supports it and copied where it does not; small and
-  commonly rewritten formats (executables, loaders, configs, data tables,
-  scripts, logs) are copied, and the game executable is never linked. An
-  in-place write through the environment therefore cannot reach the install.
-  `--copy` forces pure copies, and `--hardlink` opts into the old shared-storage
-  mode for space-constrained builds; that mode is not a write barrier and
-  `--hash-links` records hardlink hashes so verification can detect a write
-  through the link. `environment status` reports `write_isolated` and the UI
-  shows the same.
+- A build does not copy the game. Its large read-only assets (archives,
+  models, textures, audio) are block-cloned where the volume supports it
+  (independent extents, near-zero space) and hardlinked to the install where it
+  does not (NTFS): they stay in the game folder, and the environment holds only
+  links, the profile's files and real copies of everything the game or a tool
+  may write (executables, loaders, configs, data tables, scripts, logs). A game
+  does not write its own archives, so its writes land in copies and never reach
+  the install. Copying every base file filled the disk: a 24 GB copy of GTA IV
+  per profile. `--copy` makes a full, fully independent copy; `--hardlink`
+  links large assets even where cloning works; `--hash-links` records hashes
+  of linked files so verification can detect a write through a link.
+  `environment status` reports `write_isolated` (false while any file is
+  linked) and the UI shows the same.
 - The profile's files are materialized as an overlay in that root, and the
   profile's ModLoader settings are written into the environment's own
   `modloader.ini`.
