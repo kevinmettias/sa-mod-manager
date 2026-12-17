@@ -18,8 +18,12 @@ no console flashes. The prompt and any error report are drawn by the manager
 itself (`sa-mod-manager launch-dialog choose|error`) in the manager window's
 light or dark palette, centered and kept above Steam and the game. When the
 manager cannot show them (missing executable, no GPU device), the shim falls
-back to its built-in Windows dialog and message box. It holds a kill-on-close
-Job Object around the child, so Steam's Stop button terminates the game as well.
+back to its built-in Windows dialog and message box. Steam's Stop button ends
+the shim, and the game ends with it: a game started with no mods runs in a
+kill-on-close Job Object, and a managed launch watches the shim (the shim passes
+its process id in `SA_MOD_MANAGER_STOP_WITH_PID`) and ends the game itself once
+the shim has gone. The manager is left out of the job so that it outlives the
+shim and takes the run back out of the game folder.
 
 ## Errors and logs
 
@@ -56,6 +60,12 @@ If the launch is stopped while it is still ending the session (Steam's Stop,
 the prompt killed), the next managed launch recovers that session
 automatically before it starts: see
 [Save sets and managed save sessions](save-sets.md).
+
+If the manager itself is ended before it cleans up (it is killed, or the
+machine goes down), the run stays in the game folder. The next launch, a
+native or VFS launch from Steam, the command line or the manager window, or
+the no-mods choice, rolls it back before the game starts, newest run first;
+it refuses while the game is running from the folder.
 
 ## Install
 

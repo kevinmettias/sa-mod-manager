@@ -100,7 +100,12 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
             report.environment_root, report.stats.overlay_files
         );
     }
-    command.args(&child_arguments);
+    // Steam's Stop ends the shim that started this; the game then ends too,
+    // and the child below, seeing it close, cleans up as after any session.
+    crate::game_launch::end_game_when_launcher_exits(&game_root);
+    command
+        .args(&child_arguments)
+        .env_remove(crate::game_launch::STOP_WITH_PID_VARIABLE);
     let status = command
         .status()
         .with_context(|| format!("launch active profile `{profile}`"))?;

@@ -96,3 +96,51 @@ fn temporary_root(name: &str) -> PathBuf
         .expect("the test fixture is created before this assertion reads it");
     return root;
 }
+
+#[test]
+fn the_processes_below_a_launch_are_found_through_every_level()
+{
+    // 10 started 20 (a manager child) and 30 (a launcher), 20 started 40 (the
+    // game); 50 belongs to someone else.
+    let programs = [(20, 10), (30, 10), (40, 20), (50, 1), (10, 1)];
+    let mut found = super::launcher_exit::descendants_of(10, &programs);
+    found.sort_unstable();
+    assert_eq!(found, vec![20, 30, 40]);
+}
+
+#[cfg(windows)]
+#[test]
+fn the_game_ends_when_the_steam_launch_that_started_it_ends()
+{
+    // Steam's Stop ends the shim. A kill-on-close job around the manager
+    // ended the manager too, before it rolled the run back; now the manager
+    // ends the game itself and lives on to clean up.
+    let root = temporary_root("launcher_exit");
+    let mut shim = Command::new("ping")
+        .args(["-n", "60", "127.0.0.1"])
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .expect("the stand-in shim");
+    let mut launch = Command::new(std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string()))
+        .args(["/C", "ping", "-n", "60", "127.0.0.1"])
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .expect("the stand-in launch and its game");
+    super::launcher_exit::end_game_when_exits(shim.id(), &root, launch.id());
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    assert!(launch.try_wait().expect("poll the launch").is_none(), "the game plays while the shim runs");
+
+    shim.kill().expect("Steam's Stop");
+    shim.wait().expect("the shim has gone");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut ended = None;
+    while ended.is_none() && std::time::Instant::now() < deadline
+    {
+        ended = launch.try_wait().expect("poll the launch");
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    let _ = launch.kill();
+    let _ = launch.wait();
+    assert!(ended.is_some(), "the game below the launch was ended once the shim had gone");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

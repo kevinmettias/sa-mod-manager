@@ -2,7 +2,11 @@
 
 use std::os::windows::process::CommandExt;
 use std::process::Command;
-use super::{Configuration, show_error, fail, CREATE_NO_WINDOW, JobGuard, append_log};
+use super::{Configuration, show_error, fail, CREATE_NO_WINDOW, append_log};
+
+/// The manager reads this as the process whose exit ends the game: the
+/// manager's `game_launch::STOP_WITH_PID_VARIABLE`, which this binary cannot import.
+const STOP_WITH_PID_VARIABLE: &str = "SA_MOD_MANAGER_STOP_WITH_PID";
 
 pub(super) fn run_last_profile(configuration: &Configuration) -> i32
 {
@@ -65,14 +69,14 @@ pub(super) fn launch_active_profile(configuration: &Configuration) -> Result<(i3
         // waiting, so a long session cannot fill the pipe.
         .stderr(std::process::Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW);
-    let _job = JobGuard::new().ok();
+    // Not in a kill-on-close job: Steam's Stop ends this process, and a job
+    // ended the manager with it before it could take the run back out of the
+    // game folder. The manager watches this process instead and ends the game
+    // itself when it goes, then cleans up.
+    command.env(STOP_WITH_PID_VARIABLE, std::process::id().to_string());
     let child = command
         .spawn()
         .map_err(|error| format!("could not launch the active profile: {error}"))?;
-    if let Some(job) = _job.as_ref()
-    {
-        job.assign(child.id());
-    }
     append_log(&format!("launch-active started as process {}", child.id()));
     let started = std::time::Instant::now();
     let output = child

@@ -5,6 +5,7 @@ mod executable_resolution;
 mod process_identity;
 mod launcher_handoff;
 mod external_tool;
+mod launcher_exit;
 
 pub(crate) use self::install_guard::ensure_gta_install;
 pub(crate) use self::executable_resolution::{game_executable_path, game_executable_path_for_launch, game_executable_path_for_variant};
@@ -13,6 +14,7 @@ pub(crate) use self::launcher_handoff::{wait_for_handed_off_game, running_instal
 #[cfg(test)]
 pub(crate) use self::launcher_handoff::{quick_exit_for, quick_exit_window};
 pub(crate) use self::external_tool::launch_external_tool_from_arguments;
+pub(crate) use self::launcher_exit::{STOP_WITH_PID_VARIABLE, end_game_when_launcher_exits};
 
 /// Launch with an explicit launcher preference (profile > CLI > config is
 /// resolved by the caller). The launcher may be an absolute path or a name under

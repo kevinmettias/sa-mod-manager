@@ -221,3 +221,84 @@ fn creation_ticks(handle: Handle) -> Option<u64>
             | u64::from(creation.low_date_time.0),
     );
 }
+
+/// Access to wait on a process (`SYNCHRONIZE`) and to end one (`PROCESS_TERMINATE`).
+const SYNCHRONIZE: Dword = Dword(0x0010_0000);
+const PROGRAM_TERMINATE: Dword = Dword(0x0001);
+const WAIT_FOREVER: Dword = Dword(u32::MAX);
+
+unsafe extern "system" {
+    #[link_name = "WaitForSingleObject"]
+    fn wait_for_object(object: Handle, milliseconds: Dword) -> Dword;
+    #[link_name = "TerminateProcess"]
+    fn terminate_program_handle(program: Handle, exit_code: u32) -> Bool;
+}
+
+/// `(pid, parent pid)` of every running process, from one Toolhelp snapshot.
+pub(super) fn running_program_parents() -> Vec<(u32, u32)>
+{
+    // SAFETY: plain flags; returns INVALID_HANDLE_VALUE (-1) on failure.
+    let snapshot = unsafe { create_snapshot(SNAPSHOT_PROGRAMS, Dword(0)) };
+    if snapshot.is_null() || snapshot as isize == -1
+    {
+        return Vec::new();
+    }
+    let mut programs = Vec::new();
+    let mut entry = ProgramEntry {
+        size: std::mem::size_of::<ProgramEntry>() as u32,
+        usage: 0,
+        program_id: 0,
+        default_heap_id: 0,
+        module_id: 0,
+        threads: 0,
+        parent_program_id: 0,
+        priority_class_base: 0,
+        flags: 0,
+        exe_file: [0; EXECUTABLE_PATH_CHARS],
+    };
+    // SAFETY: `snapshot` is a valid snapshot handle and `entry` is a
+    // PROCESSENTRY32W with its size set, as the API requires.
+    let mut more = unsafe { first_program(snapshot, &mut entry) } != Bool(0);
+    while more
+    {
+        programs.push((entry.program_id, entry.parent_program_id));
+        // SAFETY: as above; the API overwrites `entry` with the next process.
+        more = unsafe { next_program(snapshot, &mut entry) } != Bool(0);
+    }
+    // SAFETY: `snapshot` came from CreateToolhelp32Snapshot and is closed once.
+    unsafe { CloseHandle(snapshot) };
+    return programs;
+}
+
+/// Block until the process exits. `false` when it could not be opened (it
+/// has already exited, or the id was never a process).
+pub(super) fn wait_for_program_exit(pid: u32) -> bool
+{
+    // SAFETY: FFI call taking a plain PID; returns a null handle on failure.
+    let handle = unsafe { open_program_handle(SYNCHRONIZE, Bool(0), Dword(pid)) };
+    if handle.is_null()
+    {
+        return false;
+    }
+    // SAFETY: `handle` is a valid process handle opened with SYNCHRONIZE.
+    unsafe { wait_for_object(handle, WAIT_FOREVER) };
+    // SAFETY: `handle` came from the `OpenProcess` above and is closed once.
+    unsafe { CloseHandle(handle) };
+    return true;
+}
+
+/// End a process with exit code 1. `false` when it could not be opened or ended.
+pub(super) fn terminate_program(pid: u32) -> bool
+{
+    // SAFETY: FFI call taking a plain PID; returns a null handle on failure.
+    let handle = unsafe { open_program_handle(PROGRAM_TERMINATE, Bool(0), Dword(pid)) };
+    if handle.is_null()
+    {
+        return false;
+    }
+    // SAFETY: `handle` is a valid process handle opened with PROCESS_TERMINATE.
+    let ended = unsafe { terminate_program_handle(handle, 1) } != Bool(0);
+    // SAFETY: `handle` came from the `OpenProcess` above and is closed once.
+    unsafe { CloseHandle(handle) };
+    return ended;
+}
