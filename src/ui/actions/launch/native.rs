@@ -237,6 +237,10 @@ pub(in crate::ui::actions) fn materialize_and_launch_profile(
     // Hold the run lock across materialization *and* the game session, matching
     // `prepare-run --launch`. The lock moves into ActiveRun on success.
     let run_lock = acquire_run_lock(game_root)?;
+    // A run the shim or the command line left applied has no pending-run
+    // record, so the Run tab's guard does not see it; under the lock no
+    // managed launch owns it.
+    crate::planning::recover_abandoned_runs(game_root)?;
     return launch_prepared_profile(PreparedLaunch {
         game_root,
         profile,

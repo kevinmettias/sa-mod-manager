@@ -97,6 +97,13 @@ pub(crate) fn launch_profile_via_vfs(
     options: VfsLaunchOptions,
 ) -> Result<VfsLaunchReport, AppError>
 {
+    // The mounts overlay the game folder, so a native run left in it would be
+    // played with too. The lock is held only while it is taken out: a VFS
+    // launch writes nothing to the game folder itself.
+    {
+        let _run_lock = crate::planning::acquire_run_lock(game_root)?;
+        crate::planning::recover_abandoned_runs(game_root)?;
+    }
     // The mounts serve the same content a native run copies, so the profile
     // a run refuses (a library that lost files, a mod awaiting review, an
     // unmet requirement) is refused here too, before anything is mounted.

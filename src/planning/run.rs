@@ -1,6 +1,9 @@
 use crate::prelude::*;
 
 mod prepare;
+mod abandoned_runs;
+
+pub(crate) use self::abandoned_runs::recover_abandoned_runs;
 
 pub(crate) use self::prepare::PrepareRunOptions;
 pub(crate) use self::prepare::PrepareRunReport;

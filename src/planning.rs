@@ -43,7 +43,7 @@ pub(crate) use content::{
     read_modloader_ini, read_modloader_priorities_for_profile,
 };
 pub(crate) use deploy_history::{
-    DeployEvidence, latest_deploy_evidence, read_deploy_history, record_deploy_event,
+    DeployEvidence, applied_runs, latest_deploy_evidence, read_deploy_history, record_deploy_event,
 };
 pub(crate) use copy_journal::{
     CopyPolicy, destination_is_identical, has_destination_winner_allowance, install_root_destination,
@@ -68,7 +68,7 @@ pub(crate) use rollback::{
 };
 pub(crate) use run_lock::{RunLock, acquire_run_lock};
 pub(crate) use run::{
-    add_modloader_profile_argument, materialize_profile_for_run_preflighted_with_force,
+    add_modloader_profile_argument, materialize_profile_for_run_preflighted_with_force, recover_abandoned_runs,
     is_mod_config_deployable, modloader_folders_of, prepare_run, profile_skip_files, profile_winners,
     render_profile_patch,
     winner_provided_destinations,

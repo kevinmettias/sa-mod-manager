@@ -261,3 +261,127 @@ fn prepare_run_defaults_to_materialize_only()
     assert!(!options.launch, "prepare-run must not auto-launch by default");
     assert!(options.modloader_profile);
 }
+
+#[cfg(windows)]
+#[test]
+fn a_launch_cleans_up_a_run_an_earlier_session_left_applied()
+{
+    // A session that closed before it rolled its run back left the run in
+    // the game folder; the next launch stacked on it and played with its mods.
+    let game_root = test_root("launch_recovers_abandoned_run");
+    let source = game_root.join("sources").join("m");
+    fs::create_dir_all(source.join("payload")).fixture("create fixture");
+    fs::write(source.join("payload").join("m.txt"), b"m").fixture("write fixture");
+    ensure_state(&game_root).fixture("create state");
+    let config = game_root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("m")
+        .join("mod.json");
+    write_test_mod_config(
+        &config,
+        "m",
+        &source,
+        TestModConfigRoot {
+            source: "payload",
+            target: "modloader/m",
+        },
+    );
+    write_profile_entries(
+        &game_root,
+        &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
+    );
+    let abandoned = prepare_run(&game_root, "default", PrepareRunOptions::default()).fixture("the abandoned run");
+    assert!(game_root.join("modloader").join("m").join("m.txt").exists(), "the run is applied");
+    let shell = env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
+    crate::workspace::set_profile_launch_executable(&game_root, "default", Some(shell)).fixture("set launcher");
+    crate::workspace::set_profile_launch_args(
+        &game_root,
+        "default",
+        vec!["/C".to_string(), "exit".to_string(), "0".to_string()],
+    )
+    .fixture("set launch args");
+
+    prepare_run(
+        &game_root,
+        "default",
+        PrepareRunOptions {
+            launch: true,
+            ..Default::default()
+        },
+    )
+    .fixture("launch");
+
+    assert!(
+        crate::planning::applied_runs(&game_root).is_empty(),
+        "the abandoned run {} was taken out: {:?}",
+        abandoned.journal,
+        crate::planning::applied_runs(&game_root)
+    );
+    assert!(!game_root.join("modloader").join("m").join("m.txt").exists(), "none of its mods remain");
+    remove_directory_if_exists(&game_root).fixture("remove fixture");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_launch_leaves_an_applied_run_alone_while_the_game_runs_from_the_folder()
+{
+    // A run prepared for a manual launch is applied while the game plays it,
+    // and holds no lock; taking it out would pull its files from under the game.
+    let game_root = test_root("launch_spares_a_played_run");
+    let source = game_root.join("sources").join("m");
+    fs::create_dir_all(source.join("payload")).fixture("create fixture");
+    fs::write(source.join("payload").join("m.txt"), b"m").fixture("write fixture");
+    let shell = env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
+    fs::copy(&shell, game_root.join("gta_sa.exe")).fixture("the stand-in game");
+    ensure_state(&game_root).fixture("create state");
+    let config = game_root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("m")
+        .join("mod.json");
+    write_test_mod_config(
+        &config,
+        "m",
+        &source,
+        TestModConfigRoot {
+            source: "payload",
+            target: "modloader/m",
+        },
+    );
+    write_profile_entries(
+        &game_root,
+        &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
+    );
+    prepare_run(&game_root, "default", PrepareRunOptions::default()).fixture("the run left for a manual launch");
+    crate::workspace::set_profile_launch_executable(&game_root, "default", Some(shell)).fixture("set launcher");
+    crate::workspace::set_profile_launch_args(
+        &game_root,
+        "default",
+        vec!["/C".to_string(), "exit".to_string(), "0".to_string()],
+    )
+    .fixture("set launch args");
+    let mut game = Command::new(game_root.join("gta_sa.exe"))
+        .args(["/C", "ping", "-n", "6", "127.0.0.1"])
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .fixture("the game playing the run");
+
+    let error = prepare_run(
+        &game_root,
+        "default",
+        PrepareRunOptions {
+            launch: true,
+            ..Default::default()
+        },
+    )
+    .expect_err("the launch stops while the game plays the run")
+    .to_string();
+
+    assert!(error.contains("running"), "the running game is named: {error}");
+    assert_eq!(crate::planning::applied_runs(&game_root).len(), 1, "the played run stays applied");
+    assert!(game_root.join("modloader").join("m").join("m.txt").exists(), "with its files");
+    let _ = game.kill();
+    game.wait().fixture("the game has closed");
+    remove_directory_if_exists(&game_root).fixture("remove fixture");
+}

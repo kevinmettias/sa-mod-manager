@@ -5,6 +5,7 @@ use super::managed_launch::{
     launch_game_and_wait_from_arguments, record_run_outcome, wait_for_handoff,
 };
 use super::materialization::materialize_profile_for_run_inner;
+use super::abandoned_runs::recover_abandoned_runs;
 use super::{Serialize, log_warn, log_info, ResolvedSavePolicy, Path, AppError, preflight_profile, ForceMode, launch_variant, profile_launch_executable, game_executable_path_for_launch, profile_launch_settings, acquire_run_lock, Activation, snapshot_saves, add_modloader_profile_argument, unix_now, Instant, GameLaunch};
 
 /// How `prepare-run` should behave. Materializing without launching is the
@@ -73,6 +74,14 @@ pub(crate) fn prepare_run(
 ) -> Result<PrepareRunReport, AppError>
 {
 pub(crate)     use super::super::rollback::{RollbackOptions, rollback_journal_with_options};
+    // The lock comes first so a launch can take out runs an earlier session
+    // left behind before preflight judges the folder, and it is held to the
+    // end of the launch so nothing else touches the game folder meanwhile.
+    let _run_lock = acquire_run_lock(game_root)?;
+    if options.launch
+    {
+        recover_abandoned_runs(game_root)?;
+    }
     let preflight = preflight_profile(game_root, profile_name, ForceMode::from_force(options.force))?;
     if preflight.is_blocked()
     {
@@ -115,7 +124,6 @@ pub(crate)     use super::super::rollback::{RollbackOptions, rollback_journal_wi
     {
         None
     };
-    let _run_lock = acquire_run_lock(game_root)?;
     let journal_path = materialize_profile_for_run_inner(
         game_root,
         profile_name,
