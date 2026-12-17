@@ -58,7 +58,7 @@ pub(crate) fn environment_status(
                 .game_version
                 .as_deref()
                 .zip(now_version.as_deref())
-                .map(|(built, current)| built != current)
+                .map(|(built, current)| version_identity(built) != version_identity(current))
         })
         .unwrap_or(false)
         || manifest
@@ -84,6 +84,37 @@ pub(crate) fn environment_status(
         write_isolated,
         manifest,
     });
+}
+
+/// What in a recorded game version names the game itself: the adapter, the
+/// variant, and the trailing numeric version (`v…`) and Steam build (`b…`).
+/// The display name between them is the adapter package's wording, which can
+/// change (and can hold `:` itself) while the installed game does not; a key
+/// compared whole made such a rewording mark every environment of the game
+/// stale, and a launch rebuilt it: a whole copy of the game.
+pub(super) fn version_identity(key: &str) -> String
+{
+    let parts: Vec<&str> = key.split(':').collect();
+    let is_tagged = |part: &str, tag: char| {
+        return part
+            .strip_prefix(tag)
+            .and_then(|rest| rest.chars().next())
+            .is_some_and(|first| first.is_ascii_digit());
+    };
+    let mut tail: Vec<&str> = Vec::new();
+    let mut remaining: &[&str] = &parts;
+    while let Some((last, before)) = remaining.split_last()
+    {
+        // The adapter and variant always lead; never take them as a tag.
+        if before.len() < 2 || !(is_tagged(last, 'b') || is_tagged(last, 'v'))
+        {
+            break;
+        }
+        tail.insert(0, last);
+        remaining = before;
+    }
+    let head: Vec<&str> = parts.iter().take(2).copied().collect();
+    return head.into_iter().chain(tail).collect::<Vec<_>>().join(":");
 }
 
 pub(super) fn current_game_version(game_root: &Path) -> Option<String>

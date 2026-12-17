@@ -39,9 +39,11 @@ use self::staged_build::build_environment_with_options_and_progress_locked;
 pub(crate) use self::rebuild::{rebuild_environment, rebuild_environment_with_options, rebuild_environment_with_options_and_progress};
 pub(crate) use self::deletion::delete_environment;
 pub(crate) use self::verification::{CowVerifyReport, verify_environment, verify_environment_fast};
-pub(crate) use self::launch::{CowLaunchReport, LaunchWait, prepare_environment_for_launch, launch_environment, launch_environment_with_pid_hook};
+pub(crate) use self::launch::{CowLaunchReport, LaunchWait, prepare_environment_for_launch, prepare_environment_for_launch_with_progress, is_environment_build_due, launch_environment, launch_environment_with_pid_hook};
 pub(crate) use self::status::{CowStatus, environment_status};
 use self::status::{current_game_version, current_game_generation};
+#[cfg(test)]
+use self::status::version_identity;
 
 #[cfg(test)]
 mod tests;

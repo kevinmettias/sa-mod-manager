@@ -2,6 +2,9 @@
 
 use crate::prelude::{AppError, Command, DeploymentMode, ErrorContext, prepare_environment_for_launch, profile_deployment, read_active_profile, read_profile_json, safe_name, state_directory};
 use super::{parse_game_root_from_arguments, default_game_root_path, usage_error, print_json_report};
+use crate::ui::{BuildProgressRequest, run_with_build_progress};
+use crate::workspace::{CowBuildReport, is_environment_build_due, prepare_environment_for_launch_with_progress};
+use std::path::Path;
 
 /// Launch the active profile through the deployment mode it declares. The
 /// Steam shim calls this with `--game`; a native profile materializes and rolls
@@ -90,19 +93,26 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
         }
         return Ok(());
     }
+    // Steam's Stop ends the shim that started this; the game then ends too,
+    // and the child below, seeing it close, cleans up as after any session.
+    crate::game_launch::end_game_when_launcher_exits(&game_root);
     // As the UI's Play does: an environment never built is built, and one the
     // profile or the game changed since is rebuilt, before it launches.
     if matches!(mode, DeploymentMode::Environment)
-        && let Some(report) = prepare_environment_for_launch(&game_root, &profile)?
+        && let Some(report) = prepare_environment_with_window(&game_root, &profile)?
     {
         println!(
             "built environment: {} ({} overlay files)",
             report.environment_root, report.stats.overlay_files
         );
+        // Stopped from Steam while it built: the environment is kept for the
+        // next launch, and no game starts after the player asked to stop.
+        if crate::game_launch::has_launcher_exited()
+        {
+            println!("the Steam launch ended while the environment was built; it is ready for the next launch");
+            return Ok(());
+        }
     }
-    // Steam's Stop ends the shim that started this; the game then ends too,
-    // and the child below, seeing it close, cleans up as after any session.
-    crate::game_launch::end_game_when_launcher_exits(&game_root);
     command
         .args(&child_arguments)
         .env_remove(crate::game_launch::STOP_WITH_PID_VARIABLE);
@@ -110,4 +120,26 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
         .status()
         .with_context(|| format!("launch active profile `{profile}`"))?;
     std::process::exit(status.code().unwrap_or(1));
+}
+
+/// Prepare the environment, in a window that shows the build's progress when
+/// one is due. A launch from Steam has no window of its own, and a build can
+/// copy the whole game: minutes in which the launch looked dead, so it was
+/// stopped part way.
+fn prepare_environment_with_window(game_root: &Path, profile: &str) -> Result<Option<CowBuildReport>, AppError>
+{
+    if !is_environment_build_due(game_root, profile)
+    {
+        return prepare_environment_for_launch(game_root, profile);
+    }
+    let request = BuildProgressRequest {
+        game_name: crate::game::discover_install_at(game_root)
+            .map_or_else(|| game_root.display().to_string(), |install| install.display_name),
+        profile: profile.to_string(),
+    };
+    let owned_root = game_root.to_path_buf();
+    let owned_profile = profile.to_string();
+    return run_with_build_progress(request, move |progress| {
+        return prepare_environment_for_launch_with_progress(&owned_root, &owned_profile, Some(progress));
+    })?;
 }

@@ -3,14 +3,14 @@
 use crate::prelude::FixtureValue;
 use super::*;
 
-pub(super) fn write_version_record(root: &Path, display: &str)
+pub(super) fn write_version_record(root: &Path, variant: &str, display: &str)
 {
     let path = state_directory(root).join("game").join("version.json");
     fs::create_dir_all(path.parent().fixture("version parent")).fixture("game dir");
     fs::write(
         &path,
         format!(
-            r#"{{"version":1,"adapter":"gta-sa","variant":"sa-1.0","display":"{display}","detected_unix":1,"generation":1,"evidence":[]}}"#
+            r#"{{"version":1,"adapter":"gta-sa","variant":"{variant}","display":"{display}","detected_unix":1,"generation":1,"evidence":[]}}"#
         ),
     )
     .fixture("write version record");
@@ -49,7 +49,7 @@ fn a_game_update_the_version_label_does_not_show_marks_the_environment_stale()
 fn a_game_version_change_marks_the_environment_stale()
 {
     let root = fixture();
-    write_version_record(&root, "1.0 US");
+    write_version_record(&root, "sa-1.0-us", "1.0 US");
     let report = build_environment(&root, "p").fixture("build");
     let manifest = read_manifest(&root, "p")
         .fixture("read manifest")
@@ -62,7 +62,7 @@ fn a_game_version_change_marks_the_environment_stale()
     assert!(!status.stale);
     assert!(!status.game_version_changed);
 
-    write_version_record(&root, "1.01 EU");
+    write_version_record(&root, "sa-1.01-eu", "1.01 EU");
     let status = environment_status(&root, "p").fixture("status after update");
     assert!(status.game_version_changed);
     assert!(
@@ -205,4 +205,43 @@ fn an_edit_to_a_mod_used_in_place_makes_its_environment_stale()
 
     assert!(environment_status(&root, "p").fixture("status").stale, "the edit is not in the environment");
     fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn rewording_a_game_version_label_leaves_the_environment_current()
+{
+    // The version key held the adapter package's display name. Rewording it
+    // (the game unchanged: same adapter, variant, version and build) marked
+    // every environment of the game stale, and a launch rebuilt it: a whole
+    // copy of the game, minutes long from Steam with nothing on screen.
+    let root = fixture();
+    build_environment(&root, "p").fixture("build");
+    // The build detected and recorded the game; reword only its label.
+    let path = state_directory(&root).join("game").join("version.json");
+    let mut record: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).fixture("read the record")).fixture("parse the record");
+    let display = record.get("display").and_then(serde_json::Value::as_str).fixture("a label").to_string();
+    record["display"] = serde_json::Value::String(format!("{display}: reworded"));
+    fs::write(&path, record.to_string()).fixture("reword the label");
+
+    let status = environment_status(&root, "p").fixture("status after the rewording");
+    assert!(!status.game_version_changed, "the same game");
+    assert!(!status.stale);
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn a_version_identity_keeps_what_names_the_game_and_drops_the_label()
+{
+    assert_eq!(
+        version_identity("gta-iv:iv-ce:GTA IV: Complete Edition:b14009960"),
+        "gta-iv:iv-ce:b14009960"
+    );
+    assert_eq!(version_identity("gta-sa:sa-1.0-us:1.0 US:v1.0:b459558"), "gta-sa:sa-1.0-us:v1.0:b459558");
+    assert_eq!(version_identity("gta-sa:sa-1.0-us:1.0 US"), "gta-sa:sa-1.0-us");
+    assert_ne!(
+        version_identity("gta-iv:iv-ce:Complete Edition:b1"),
+        version_identity("gta-iv:iv-ce:Complete Edition:b2"),
+        "a Steam update is still a change"
+    );
 }

@@ -1,6 +1,6 @@
 //! Preparing and launching an environment's own game executable.
 
-use super::{Serialize, log_error, log_info, acquire_run_lock, write_manifest_file, Path, CowBuildReport, AppError, environment_status, build_environment, rebuild_environment, read_manifest, verify_environment_fast, environment_root, state_directory, safe_name, read_profile_json, profile_online_policy, online_launch_gate, launch_game_executable_with_launcher, GameLaunch, ErrorContext, CowVerifyReport};
+use super::{Serialize, log_error, log_info, acquire_run_lock, write_manifest_file, Path, CowBuildReport, CowBuildOptions, CowBuildProgress, AppError, environment_status, build_environment_with_options_and_progress, rebuild_environment_with_options_and_progress, read_manifest, verify_environment_fast, environment_root, state_directory, safe_name, read_profile_json, profile_online_policy, online_launch_gate, launch_game_executable_with_launcher, GameLaunch, ErrorContext, CowVerifyReport};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct CowLaunchReport
@@ -40,17 +40,39 @@ pub(crate) fn prepare_environment_for_launch(
     profile_name: &str,
 ) -> Result<Option<CowBuildReport>, AppError>
 {
+    return prepare_environment_for_launch_with_progress(game_root, profile_name, None);
+}
+
+/// [`prepare_environment_for_launch`], reporting a build's progress: a build
+/// copies the whole game where the volume cannot block-clone, minutes in which
+/// a launch from Steam otherwise shows nothing.
+pub(crate) fn prepare_environment_for_launch_with_progress(
+    game_root: &Path,
+    profile_name: &str,
+    // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
+    progress: Option<&dyn Fn(CowBuildProgress)>,
+) -> Result<Option<CowBuildReport>, AppError>
+{
     let status = environment_status(game_root, profile_name)?;
     if !status.built
     {
-        return build_environment(game_root, profile_name).map(Some);
+        return build_environment_with_options_and_progress(game_root, profile_name, CowBuildOptions::default(), progress)
+            .map(Some);
     }
     if status.stale
     {
-        return rebuild_environment(game_root, profile_name).map(Some);
+        return rebuild_environment_with_options_and_progress(game_root, profile_name, CowBuildOptions::default(), progress)
+            .map(Some);
     }
     record_current_revision_form(game_root, profile_name)?;
     return Ok(None);
+}
+
+/// Whether preparing a launch builds or rebuilds the environment: it was never
+/// built, or it has gone stale.
+pub(crate) fn is_environment_build_due(game_root: &Path, profile_name: &str) -> bool
+{
+    return environment_status(game_root, profile_name).is_ok_and(|status| !status.built || status.stale);
 }
 
 /// Re-record an inputs revision recorded in the earlier form, which hashed the

@@ -7,4 +7,4 @@ mod views;
 mod widgets;
 
 pub(crate) use san_andreas_mod_ui::{UiClosed, UiOpener, run_ui};
-pub(crate) use launch_dialog::{LaunchChoiceRequest, LaunchErrorReport, run_launch_choice, run_launch_error};
+pub(crate) use launch_dialog::{BuildProgressRequest, LaunchChoiceRequest, LaunchErrorReport, run_launch_choice, run_launch_error, run_with_build_progress};

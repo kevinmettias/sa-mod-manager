@@ -269,7 +269,7 @@ pub(crate) use cow::{
     rebuild_environment_with_options,
     build_environment_with_options_and_progress, rebuild_environment_with_options_and_progress,
     delete_environment, environment_status, launch_environment, LaunchWait,
-    launch_environment_with_pid_hook, prepare_environment_for_launch, rebuild_environment,
+    launch_environment_with_pid_hook, prepare_environment_for_launch, prepare_environment_for_launch_with_progress, is_environment_build_due, rebuild_environment,
     refresh_environment_modloader, verify_environment,
 };
 /// Tests across the crate build an environment with the default options.

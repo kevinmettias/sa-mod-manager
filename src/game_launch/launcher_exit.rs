@@ -115,3 +115,14 @@ pub(super) fn descendants_of(root: u32, programs: &[(u32, u32)]) -> Vec<u32>
     }
     return found;
 }
+
+/// Whether the shim named by [`STOP_WITH_PID_VARIABLE`] has exited (Steam's
+/// Stop): what this launch prepared is kept, and no game is started. `false`
+/// when no shim started this launch.
+pub(crate) fn has_launcher_exited() -> bool
+{
+    return std::env::var(STOP_WITH_PID_VARIABLE)
+        .ok()
+        .and_then(|value| value.trim().parse::<u32>().ok())
+        .is_some_and(|owner| !super::is_program_running_as(owner, None));
+}
