@@ -108,8 +108,8 @@ pub(super) fn show_native_dialog(display_name: &str, content: &PromptContent<'_>
     if pending_journal
     {
         body.push_str(
-            "\n\nA previous native run is still journaled; No mods uses the game folder \
-                 as it is now.",
+            "\n\nA previous native run is still applied; No mods cleans it up first, \
+                 and does not start the game if it cannot.",
         );
     }
     let words = dialog_template(&title, &body, profile.is_some());

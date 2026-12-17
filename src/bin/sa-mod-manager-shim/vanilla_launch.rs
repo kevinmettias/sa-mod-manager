@@ -1,10 +1,19 @@
 //! The No mods choice: starting the game unmodded inside a kill-on-close job.
 
-use std::process::Command;
-use super::{Configuration, ResolvedCommand, JobGuard, fail, append_log};
+use std::os::windows::process::CommandExt;
+use std::process::{Command, Stdio};
+use super::{Configuration, ResolvedCommand, JobGuard, fail, append_log, has_pending_journal, CREATE_NO_WINDOW};
+use super::last_profile_launch::launch_error_text;
 
 pub(super) fn run_vanilla(configuration: &Configuration, resolved: &ResolvedCommand) -> i32
 {
+    // A run a killed session left applied keeps its mods in the game folder,
+    // so the game would start modded. The manager takes it out first.
+    if has_pending_journal(&configuration.game_root)
+        && let Err(message) = recover_applied_runs(configuration)
+    {
+        return fail(Some(configuration), &message);
+    }
     let _job = JobGuard::new().ok();
     let mut command = Command::new(&resolved.executable);
     command
@@ -42,4 +51,30 @@ pub(super) fn run_vanilla(configuration: &Configuration, resolved: &ResolvedComm
             fail(Some(configuration), &format!("the game process could not be waited for: {error}"))
         }
     };
+}
+
+/// Run the manager's `recover` for the game: it rolls back the runs left
+/// applied, or refuses (the game is running, a rollback failed) with the
+/// reason on stderr.
+fn recover_applied_runs(configuration: &Configuration) -> Result<(), String>
+{
+    let output = Command::new(&configuration.manager)
+        .arg("recover")
+        .arg("--game")
+        .arg(&configuration.game_root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|error| format!("could not start the manager to clean up the run left in the game folder: {error}"))?;
+    append_log(&format!("recover exited with {}", output.status.code().unwrap_or(1)));
+    if output.status.success()
+    {
+        return Ok(());
+    }
+    return Err(format!(
+        "a run is still applied to the game folder and could not be cleaned up, so the game was not started without mods\n\n{}",
+        launch_error_text(&String::from_utf8_lossy(&output.stderr))
+    ));
 }

@@ -115,8 +115,8 @@ impl ChoiceWindow
             ui.add_space(SECTION_SPACE);
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                "A previous native run is still applied to the game folder, so \"Play without \
-                 mods\" starts the game as the folder is now.",
+                "A previous native run is still applied to the game folder; \"Play without \
+                 mods\" cleans it up first, and does not start the game if it cannot.",
             );
         }
         ui.add_space(SECTION_SPACE);

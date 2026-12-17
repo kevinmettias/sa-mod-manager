@@ -97,7 +97,8 @@ it from a clean state.
   stored path. Re-run `install --yes --replace` to point at the new location.
 - The no-mods choice uses Steam's original command, so it follows whatever Steam
   would have launched (for example `GTAIV/PlayGTAIV.exe` for GTA IV). If a
-  previous native run is still journaled, the prompt warns that the game folder
-  is not vanilla.
+  previous native run is still applied, the prompt says so, and the no-mods
+  choice runs RECOVER [drive:][path]filename to take it out first; if that fails (the game is
+  running, a rollback fails) it reports why and starts nothing.
 - This does not modify game executables, DLLs, or base files. Steam
   verification and game updates cannot remove the hook.

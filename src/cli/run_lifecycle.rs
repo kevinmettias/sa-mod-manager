@@ -313,6 +313,16 @@ pub(super) fn handle_recover_command(arguments: Vec<String>) -> Result<(), AppEr
             game_root.display()
         ),
     }
+    // Runs a session left applied (killed during its launch, or a cleanup
+    // that failed). The shim's No mods choice recovers through here, so the
+    // game starts from the folder as it was before them.
+    {
+        let _run_lock = acquire_run_lock(&game_root)?;
+        for journal in crate::planning::recover_abandoned_runs(&game_root)?
+        {
+            println!("recovered run left applied: {}", journal.display());
+        }
+    }
     for report in recover_save_sessions(&game_root)?
     {
         println!(
