@@ -164,11 +164,30 @@ impl SanAndreasModUi
             return;
         }
         self.record_run_exit_outcome(status);
+        // A crash or hang: say so, and name an injector that ran in it.
+        let failure = (!status.success()).then(|| {
+            let note = self
+                .active_run
+                .as_ref()
+                .and_then(|active| crate::workspace::special_k_session_note(&game_root, active.started_unix));
+            return match note
+            {
+                Some(note) => format!("; the game exited with {status}; {note}"),
+                None => format!("; the game exited with {status}"),
+            };
+        });
         if let Some(journal) = journal
         {
             match self.cleanup_journal(&journal)
             {
-                Ok(())=> self.record_cleanup_after_exit(),
+                Ok(()) =>
+                {
+                    self.record_cleanup_after_exit();
+                    if let Some(failure) = failure
+                    {
+                        self.status.push_str(&failure);
+                    }
+                }
                 Err(err) => {
                     self.refresh_pending_runs();
                     self.status = format!("game exited; automatic cleanup failed: {err}");

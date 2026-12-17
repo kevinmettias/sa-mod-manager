@@ -118,3 +118,39 @@ fn fixture_root(name: &str) -> PathBuf
             .unwrap_or(0)
     ));
 }
+
+#[test]
+fn a_failed_launch_names_special_k_only_when_it_injected_into_the_session()
+{
+    // A launch that crashed or hung showed only the game's exit code while
+    // Special K's global injection had hooked the game during it.
+    let special_k = fixture_root("session_injection");
+    let logs = special_k.join("Profiles").join("Probe Game").join("logs");
+    fs::create_dir_all(&logs).fixture("create profile logs");
+    fs::create_dir_all(special_k.join("Global")).fixture("create fixture");
+    fs::write(special_k.join("Global").join("blacklist.ini"), "").fixture("write blacklist");
+    let game_root = special_k.join("Library").join("steamapps").join("common").join("Probe Game");
+    fs::create_dir_all(&game_root).fixture("create game root");
+    let instances = vec![SteamInstanceNames {
+        instance_id: "probe".to_string(),
+        root: game_root,
+        manifest_name: Some("Probe Game".to_string()),
+        common_folder: Some("Probe Game".to_string()),
+    }];
+    let launched = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .fixture("the clock")
+        .as_secs();
+    let injected = super::session_injection::injected_log;
+
+    assert!(injected(&special_k, &instances, launched).is_none(), "no log: Special K did not run");
+    fs::write(logs.join("SpecialK.log"), "init").fixture("Special K's log of the session");
+    assert!(injected(&special_k, &instances, launched).is_some(), "a log written in the session names it");
+    assert!(
+        injected(&special_k, &instances, launched.saturating_add(3600)).is_none(),
+        "a log from before the launch does not"
+    );
+    fs::write(special_k.join("Global").join("blacklist.ini"), "common\\\\Probe Game\n").fixture("blacklist the game");
+    assert!(injected(&special_k, &instances, launched).is_none(), "a blacklisted game is not injected");
+    fs::remove_dir_all(&special_k).fixture("remove fixture");
+}

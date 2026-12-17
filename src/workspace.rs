@@ -346,7 +346,7 @@ pub(crate) use steam::{
 };
 pub(crate) use special_k::{
     SteamInstanceNames, collect_special_k_logs, collect_special_k_status,
-    default_special_k_roots, render_special_k_logs, render_special_k_status,
+    default_special_k_roots, render_special_k_logs, render_special_k_status, special_k_session_note,
     steam_instance_names,
 };
 pub(crate) use special_k_local::{

@@ -4,6 +4,7 @@ mod status;
 mod entry_lists;
 mod game_logs;
 mod profile_lookup;
+mod session_injection;
 mod text_report;
 
 pub(crate) use self::status::{SpecialKInstanceStatus, SpecialKStatus, collect_special_k_status};
@@ -11,6 +12,7 @@ use self::entry_lists::{matching_entries, normalize_path_text, read_entry_list};
 pub(crate) use self::game_logs::{SpecialKGameLogs, collect_special_k_logs};
 use self::profile_lookup::{profile_folder_names, profile_for_instance};
 pub(crate) use self::text_report::{render_special_k_logs, render_special_k_status};
+pub(crate) use self::session_injection::special_k_session_note;
 
 /// The names a Special K profile could use for one install: Steam's manifest
 /// name, when present, and the install's common folder name.

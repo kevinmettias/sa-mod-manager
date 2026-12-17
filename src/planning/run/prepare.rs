@@ -226,7 +226,19 @@ pub(crate)     use super::super::rollback::{RollbackOptions, rollback_journal_wi
         started_unix,
     };
     record_run_outcome(outcome_context, &status_result);
-    let launch_result = interpret_launch_status(status_result);
+    let is_game_failure = matches!(&status_result, Ok(status) if !status.success());
+    let launch_result = interpret_launch_status(status_result).map_err(|game| {
+        // A crash or hang the game itself ended with: name an injector that
+        // ran in it, which no run or cleanup touches.
+        let note = is_game_failure
+            .then(|| crate::workspace::special_k_session_note(game_root, started_unix))
+            .flatten();
+        return match note
+        {
+            Some(note) => AppError::Usage(format!("{game}; {note}")),
+            None => game,
+        };
+    });
     let rollback_result = rollback_journal_with_options(
         &journal_path,
         game_root,
