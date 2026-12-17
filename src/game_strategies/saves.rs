@@ -9,6 +9,12 @@ use crate::game::GameAdapterId;
 pub(crate) struct SaveLocations
 {
     pub(crate) documents_folders: &'static [&'static [&'static str]],
+    /// Documents-relative folders that belong to one variant, searched first
+    /// for that variant and never for another: GTA V Enhanced keeps its
+    /// profiles in `Rockstar Games\GTAV Enhanced`, apart from the legacy
+    /// edition's `GTA V`. Without it an Enhanced install read, snapshotted and
+    /// vaulted the legacy edition's months-old saves.
+    pub(crate) variant_documents_folders: &'static [(&'static str, &'static [&'static str])],
     pub(crate) steam_app_id: Option<&'static str>,
     pub(crate) local_app_data_folder: Option<&'static [&'static str]>,
 }
@@ -51,28 +57,33 @@ impl GameAdapterId
                     // Episodes from Liberty City keeps its own profile folder.
                     &["Rockstar Games", "EFLC"],
                 ],
+                variant_documents_folders: &[],
                 steam_app_id: None,
                 local_app_data_folder: None,
             },
             GameAdapterId::GtaV => SaveLocations {
                 documents_folders: &[&["Rockstar Games", "GTA V"]],
+                variant_documents_folders: &[("gtav-enhanced", &["Rockstar Games", "GTAV Enhanced"])],
                 steam_app_id: None,
                 local_app_data_folder: None,
             },
             GameAdapterId::SaintsRow2 => SaveLocations {
                 documents_folders: &[&["My Games", "Saints Row 2"]],
+                variant_documents_folders: &[],
                 steam_app_id: None,
                 // SR2 keeps saves and settings beside its local game data.
                 local_app_data_folder: Some(&["THQ", "Saints Row 2"]),
             },
             GameAdapterId::SaintsRow3 => SaveLocations {
                 documents_folders: &[&["My Games", "Saints Row The Third"]],
+                variant_documents_folders: &[],
                 // SR3 stores saves in Steam cloud; keep a Documents fallback.
                 steam_app_id: Some("55230"),
                 local_app_data_folder: None,
             },
             GameAdapterId::SaintsRow3Remastered => SaveLocations {
                 documents_folders: &[&["My Games", "Saints Row The Third Remastered"]],
+                variant_documents_folders: &[],
                 steam_app_id: Some("978300"),
                 local_app_data_folder: None,
             },
@@ -81,6 +92,7 @@ impl GameAdapterId
                     &["GTA San Andreas User Files"],
                     &["Rockstar Games", "GTA IV"],
                 ],
+                variant_documents_folders: &[],
                 steam_app_id: None,
                 local_app_data_folder: None,
             },

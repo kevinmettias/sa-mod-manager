@@ -29,7 +29,18 @@ pub(crate) fn discover_save_root_for_variant(
     let prefer_eflc = adapter
         .map(|adapter| adapter.is_save_folder_preferring_eflc(variant))
         .unwrap_or(false);
-    let candidates = ordered_save_candidates(
+    // A variant's own folder (GTA V Enhanced) is its save folder once the game
+    // has saved there; the shared ones are not a competing choice.
+    let own = variant_save_candidates_from(adapter, variant, &DocumentHomes::current());
+    if let Some(folder) = own.iter().find(|candidate| {
+        candidate.is_dir()
+            && scan_saves_for_adapter(candidate, adapter).is_ok_and(|saves| !saves.is_empty())
+    })
+    {
+        return Ok(folder.clone());
+    }
+    let mut candidates = own;
+    candidates.extend(ordered_save_candidates(
         adapter,
         if prefer_eflc
         {
@@ -39,7 +50,7 @@ pub(crate) fn discover_save_root_for_variant(
         {
             EflcPreference::Ignore
         },
-    );
+    ));
     let with_saves: Vec<&PathBuf> = candidates
         .iter()
         .filter(|candidate| candidate.is_dir())
@@ -191,4 +202,36 @@ pub(super) fn steam_userdata_remote_candidates(app_id: &str) -> Vec<PathBuf>
         }
     }
     return paths;
+}
+
+/// The Documents folders that belong to `variant` alone, in each Documents
+/// home; empty for a variant with none, and for no variant.
+pub(super) fn variant_save_candidates_from(
+    adapter: Option<GameAdapterId>,
+    variant: Option<&str>,
+    homes: &DocumentHomes,
+) -> Vec<PathBuf>
+{
+    let (Some(adapter), Some(variant)) = (adapter, variant) else {
+        return Vec::new();
+    };
+    let mut candidates = Vec::new();
+    for (owner, folder) in adapter.save_locations().variant_documents_folders
+    {
+        if !owner.eq_ignore_ascii_case(variant)
+        {
+            continue;
+        }
+        for home in homes.documents()
+        {
+            let candidate = folder.iter().fold(home, |path, segment| path.join(segment));
+            // Several Documents homes can name one folder (OneDrive's and the
+            // profile's own).
+            if !candidates.contains(&candidate)
+            {
+                candidates.push(candidate);
+            }
+        }
+    }
+    return candidates;
 }

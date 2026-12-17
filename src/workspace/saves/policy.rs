@@ -55,11 +55,22 @@ pub(crate) fn resolve_save_policy(
     {
         policy.retention = Some(retention);
     }
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
-    // An EFLC-bound profile prefers the standalone EFLC save folder.
+    let install = discover_install_at(game_root);
+    let adapter = install.as_ref().map(|install| install.adapter);
+    // An EFLC-bound profile prefers the standalone EFLC save folder. With no
+    // variant chosen, an install that has only one is that variant: a GTA V
+    // Enhanced install keeps its saves apart from the legacy edition's.
     let variant = crate::settings::selected_variant()
         .map(str::to_string)
-        .or_else(|| profile_variant(game_root, profile_name).ok().flatten());
+        .or_else(|| profile_variant(game_root, profile_name).ok().flatten())
+        .or_else(|| {
+            let install = install.as_ref()?;
+            return match install.variants.as_slice()
+            {
+                [only] => Some(only.id.clone()),
+                _ => None,
+            };
+        });
     // A typed relative folder is the one it names now: a snapshot records the
     // save folder it read, and a restore read it again from anywhere.
     let backup_dir = crate::reporting::absolute_path(

@@ -2,7 +2,7 @@
 
 #[cfg(windows)]
 use super::super::document_homes::known_documents_folder;
-use super::super::root_discovery::{EflcPreference, ordered_save_candidates, save_root_candidates_from};
+use super::super::root_discovery::{EflcPreference, ordered_save_candidates, save_root_candidates_from, variant_save_candidates_from};
 use super::*;
 
 #[test]
@@ -87,4 +87,26 @@ fn windows_reports_the_users_documents_folder()
     let known = known_documents_folder();
     assert!(known.as_ref().is_some_and(|path| path.is_absolute()), "{known:?}");
     assert!(DocumentHomes::current().documents().first() == known.as_ref());
+}
+
+#[test]
+fn gta_v_enhanced_reads_its_own_save_folder_and_the_legacy_edition_never_does()
+{
+    // GTA V Enhanced keeps its profiles in `Rockstar Games\GTAV Enhanced`.
+    // The only folder known was the legacy edition's `GTA V`, so an Enhanced
+    // install read, snapshotted and vaulted the legacy edition's saves.
+    let homes = DocumentHomes {
+        known: Some(PathBuf::from(r"C:\Docs")),
+        user_profile: None,
+        onedrive: Vec::new(),
+    };
+    let enhanced = variant_save_candidates_from(Some(GameAdapterId::GtaV), Some("gtav-enhanced"), &homes);
+    assert_eq!(enhanced, vec![PathBuf::from(r"C:\Docs").join("Rockstar Games").join("GTAV Enhanced")]);
+    assert!(variant_save_candidates_from(Some(GameAdapterId::GtaV), Some("gtav-legacy"), &homes).is_empty());
+    assert!(variant_save_candidates_from(Some(GameAdapterId::GtaV), None, &homes).is_empty());
+    let shared = save_root_candidates_from(Some(GameAdapterId::GtaV), &homes);
+    assert!(
+        shared.iter().all(|path| !path.to_string_lossy().contains("GTAV Enhanced")),
+        "the legacy edition never reads Enhanced's folder: {shared:?}"
+    );
 }
