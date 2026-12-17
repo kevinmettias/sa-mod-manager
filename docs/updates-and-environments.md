@@ -368,7 +368,8 @@ sa-mod-manager environment delete vanilla-fixes --yes
   includes the first vaulted launch binding `vault-<profile>`. A manifest
   written by an older build has no hash and is rebuilt once. One whose
   revision still covered the launch settings counts while the profile is
-  unchanged, and is rebuilt once before its next launch.
+  unchanged; its next launch records the current form in the manifest (no
+  rebuild: the revision is not part of the recipe digest).
 - The manifest also records a `recipe_sha256`: a stable digest of the profile
   hash, the base file layout (path and size), and every overlay file's content
   hash and owning mod. It ignores build mode (hardlink/copy/clone), timestamps

@@ -66,12 +66,14 @@ fn a_launch_prepares_an_environment_never_built_or_gone_stale()
 }
 
 #[test]
-fn an_environment_recorded_in_the_earlier_revision_form_is_rebuilt_before_a_launch()
+fn an_environment_recorded_in_the_earlier_revision_form_is_re_recorded_not_rebuilt_before_a_launch()
 {
     // An environment built before launch settings were left out of the
     // revision recorded the whole profile file. That revision still
     // counts, but the save vault a launch binds would make it stale part
-    // way through the launch, so preparing the launch rebuilds it first.
+    // way through the launch, so preparing the launch records the current
+    // form first. It used to rebuild instead: a whole copy of the game,
+    // minutes long with nothing on screen, stopped part way from Steam.
     let root = fixture();
     build_environment(&root, "p").fixture("build");
     let mut manifest = read_manifest(&root, "p").fixture("read manifest").fixture("manifest");
@@ -80,9 +82,18 @@ fn an_environment_recorded_in_the_earlier_revision_form_is_rebuilt_before_a_laun
     write_manifest_file(&root, "p", &manifest).fixture("record the earlier revision");
     assert!(!environment_status(&root, "p").fixture("status").stale, "an earlier revision still counts");
 
-    let rebuilt = prepare_environment_for_launch(&root, "p").fixture("prepare");
-    assert!(rebuilt.is_some(), "rebuilt to record the current form");
-    let again = prepare_environment_for_launch(&root, "p").fixture("prepare again");
-    assert!(again.is_none(), "current once rebuilt");
+    let built_at = read_manifest(&root, "p").fixture("read manifest").fixture("manifest").created_unix;
+
+    let prepared = prepare_environment_for_launch(&root, "p").fixture("prepare");
+    assert!(prepared.is_none(), "launched as it is, not rebuilt");
+    let manifest = read_manifest(&root, "p").fixture("read manifest").fixture("manifest");
+    assert_eq!(
+        manifest.inputs_revision,
+        super::super::super::profile_inputs_revision(&root, "p").ok(),
+        "the current form is recorded"
+    );
+    assert_eq!(manifest.created_unix, built_at, "the same environment");
+    assert!(!environment_status(&root, "p").fixture("status").stale);
+    assert!(verify_environment_fast(&root, "p").fixture("verify").ok, "and it still verifies");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

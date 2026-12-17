@@ -1,6 +1,6 @@
 //! Preparing and launching an environment's own game executable.
 
-use super::{Serialize, log_error, Path, CowBuildReport, AppError, environment_status, build_environment, rebuild_environment, read_manifest, verify_environment_fast, environment_root, state_directory, safe_name, read_profile_json, profile_online_policy, online_launch_gate, launch_game_executable_with_launcher, GameLaunch, ErrorContext, CowVerifyReport};
+use super::{Serialize, log_error, log_info, acquire_run_lock, write_manifest_file, Path, CowBuildReport, AppError, environment_status, build_environment, rebuild_environment, read_manifest, verify_environment_fast, environment_root, state_directory, safe_name, read_profile_json, profile_online_policy, online_launch_gate, launch_game_executable_with_launcher, GameLaunch, ErrorContext, CowVerifyReport};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct CowLaunchReport
@@ -45,27 +45,41 @@ pub(crate) fn prepare_environment_for_launch(
     {
         return build_environment(game_root, profile_name).map(Some);
     }
-    if status.stale || is_recorded_in_earlier_form(game_root, profile_name)
+    if status.stale
     {
         return rebuild_environment(game_root, profile_name).map(Some);
     }
+    record_current_revision_form(game_root, profile_name)?;
     return Ok(None);
 }
 
-/// Whether the environment's inputs revision was recorded in the earlier form,
-/// which hashed the profile's launch settings too. It is current only until
-/// the launch binds a save vault to the profile, so a launch rebuilds it
-/// first, recording the revision that binding leaves alone.
-pub(super) fn is_recorded_in_earlier_form(game_root: &Path, profile_name: &str) -> bool
+/// Re-record an inputs revision recorded in the earlier form, which hashed the
+/// profile's launch settings too. It still matches (the environment is not
+/// stale), so the environment holds exactly what the profile deploys; but the
+/// save vault a launch binds would make it stale part way through the launch.
+/// The revision is not part of the recipe digest, so recording the current
+/// form changes nothing the environment verifies against. Launches used to
+/// rebuild the environment for this instead: a whole copy of the game, which
+/// on a volume without block cloning took minutes with nothing on screen and
+/// was stopped part way, leaving no environment at all.
+fn record_current_revision_form(game_root: &Path, profile_name: &str) -> Result<(), AppError>
 {
-    let recorded = read_manifest(game_root, profile_name)
-        .ok()
-        .flatten()
-        .and_then(|manifest| manifest.inputs_revision);
-    let Some(recorded) = recorded else {
-        return false;
+    let Some(mut manifest) = read_manifest(game_root, profile_name)? else {
+        return Ok(());
     };
-    return super::super::profile_inputs_revision(game_root, profile_name).is_ok_and(|current| current != recorded);
+    let Some(recorded) = manifest.inputs_revision.clone() else {
+        return Ok(());
+    };
+    let current = super::super::profile_inputs_revision(game_root, profile_name)?;
+    if current == recorded
+    {
+        return Ok(());
+    }
+    let _lock = acquire_run_lock(game_root)?;
+    manifest.inputs_revision = Some(current);
+    write_manifest_file(game_root, profile_name, &manifest)?;
+    log_info!("recorded the environment of `{profile_name}` in the current inputs revision form; it holds what the profile deploys");
+    return Ok(());
 }
 
 /// Launch the environment's own executable. The environment must verify first,
