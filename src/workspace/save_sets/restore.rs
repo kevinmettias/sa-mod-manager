@@ -1,6 +1,6 @@
 //! Writing a revision's files back into live save roots: verifying every source first, pairing roots by label, refusing machine state.
 
-use super::{Path, SaveRootManifest, SaveFileManifest, PathBuf, AppError, is_player_media_path, is_manifest_path_safe, sha256_file, BTreeSet, collect_files_recursive, normalize_path, ErrorContext, fs, copy_file_atomic, SaveRootSource, read_save_set_index, revision_directory, BTreeMap, save_content_store};
+use super::{Path, SaveRootManifest, SaveFileManifest, PathBuf, AppError, is_unowned_save_path, is_manifest_path_safe, sha256_file, BTreeSet, collect_files_recursive, normalize_path, ErrorContext, fs, copy_file_atomic, SaveRootSource, read_save_set_index, revision_directory, BTreeMap, save_content_store};
 
 /// Make `root` match the manifest: remove files the manifest does not name,
 /// then copy every named file from `source_for` and verify its hash. Only files
@@ -14,7 +14,7 @@ pub(crate) fn replace_root_from_sources(
 ) -> Result<usize, AppError>
 {
     let files: Vec<&SaveFileManifest> =
-        manifest.files.iter().filter(|file| !is_player_media_path(&file.path)).collect();
+        manifest.files.iter().filter(|file| !is_unowned_save_path(&file.path)).collect();
     // Verify every source against the manifest before touching the root. A
     // corrupt or missing object must fail the restore while the destination is
     // still the previous state, not after some files were already replaced.
@@ -54,7 +54,7 @@ pub(crate) fn replace_root_from_sources(
                 continue;
             };
             let path = normalize_path(&relative.to_string_lossy());
-            if keep.contains(path.as_str()) || is_player_media_path(&path)
+            if keep.contains(path.as_str()) || is_unowned_save_path(&path)
             {
                 continue;
             }
@@ -71,6 +71,14 @@ pub(crate) fn replace_root_from_sources(
     {
         let source = source_for(file);
         let destination = root.join(&file.path);
+        // A file that already holds these bytes is left as it is. Rewriting
+        // it gave every save a new modification time, and a cloud-save client
+        // watching the folder read each one as changed.
+        if destination.is_file() && sha256_file(&destination).is_ok_and(|actual| actual == file.sha256)
+        {
+            restored = restored.saturating_add(1);
+            continue;
+        }
         if let Some(parent) = destination.parent()
         {
             fs::create_dir_all(parent)?;

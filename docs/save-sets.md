@@ -388,10 +388,18 @@ Configuration is captured only as far as it lives in a managed save root. For
 GTA San Andreas the user-files folder holds both the `GTASAsf*.b` saves and
 `gta_sa.set` (plus `stream.ini`, `adjustable.cfg`), so those settings are part
 of each revision manifest; a game whose settings live outside the save root is
-not captured. The player's media in that folder, the radio's `User Tracks` and
-the camera's `Gallery`, are not part of a set: they stay in place through a
-session and are not captured, compared with a revision or replaced, so a new
-song or photo is not reported as a save changed outside the manager. The session's configuration hash identifies the mod
+not captured. The player's media in that folder, the radio's `User Tracks`,
+the camera's `Gallery` and GTA V's Rockstar Editor `videos`, are not part of a
+set: they stay in place through a session and are not captured, compared with
+a revision or replaced, so a new song, photo or clip is not reported as a save
+changed outside the manager. Nor are a cloud-save client's records of its last
+sync, which it rewrites while it runs: the Rockstar Games Launcher's
+`cloudsavedata.dat` in each GTA IV and GTA V profile folder, and Steam
+Auto-Cloud's `steam_autocloud.vdf`. Put back from an older revision under the
+running launcher, its record no longer matched the saves and it reported every
+save as a conflict with the cloud. A file that already holds the bytes a
+session would write is left as it is, so its modification time does not change
+either. The session's configuration hash identifies the mod
 configuration that produced a result, which makes mod-dependent saves visible
 in the session history even though save files themselves do not embed it. Future fields will add a configuration fingerprint,
 mission-attempt identity and runtime checkpoints. Exact state restoration is only claimed for the files a

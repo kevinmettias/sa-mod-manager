@@ -344,3 +344,60 @@ fn the_players_music_and_photos_stay_out_of_a_save_set()
     assert!(captured_media.is_empty(), "the vault holds no media: {captured_media:?}");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn a_session_leaves_the_cloud_clients_record_and_unchanged_saves_alone()
+{
+    // The Rockstar launcher keeps `cloudsavedata.dat`, its record of the last
+    // cloud sync, in each profile folder and rewrites it while it runs. A
+    // session swapped an old copy in and out under the running launcher, and
+    // rewrote every save even when its bytes were the same, so each had a new
+    // time: the launcher reported every save as a conflict with the cloud.
+    let SessionFixture { root, live } = fixture();
+    let record = live.join("Profiles").join("C3BFDF1A").join("cloudsavedata.dat");
+    fs::create_dir_all(record.parent().fixture("profile folder")).fixture("create profile folder");
+    fs::write(&record, b"launcher record 1").fixture("the launcher's record");
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    fs::File::options()
+        .write(true)
+        .open(live.join("GTASAsf1.b"))
+        .fixture("open the save")
+        .set_modified(old)
+        .fixture("age the save");
+    make_set(&root, &live);
+    let roots = [SaveRootSource {
+        label: "saves",
+        path: &live,
+    }];
+
+    let session = begin_save_session(BeginSaveSession {
+        game_root: &root,
+        save_set: "main",
+        revision: None,
+        profile: "p",
+        adapter: Some("gta-iv"),
+        backend: "environment",
+        roots: &roots,
+        accept_external: false,
+        allow_cloud: true,
+    })
+    .fixture("begin");
+    assert_eq!(fs::read(&record).fixture("read the record"), b"launcher record 1", "left in place");
+    fs::write(&record, b"launcher record 2").fixture("the launcher syncs while the game runs");
+    fs::write(live.join("GTASAsf2.b"), b"progress").fixture("the game saves");
+    end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).fixture("end");
+
+    assert_eq!(fs::read(&record).fixture("read the record"), b"launcher record 2", "the launcher's own record stays");
+    let modified = fs::metadata(live.join("GTASAsf1.b")).fixture("save metadata").modified().fixture("modified");
+    assert_eq!(modified, old, "an unchanged save is not rewritten");
+    let index = read_save_set_index(&root, "main").fixture("index");
+    let captured: Vec<&str> = index
+        .revisions
+        .iter()
+        .flat_map(|revision| revision.roots.iter())
+        .flat_map(|root| root.files.iter().map(|file| file.path.as_str()))
+        .filter(|path| path.ends_with("cloudsavedata.dat"))
+        .collect();
+    assert!(captured.is_empty(), "the vault holds no cloud record: {captured:?}");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

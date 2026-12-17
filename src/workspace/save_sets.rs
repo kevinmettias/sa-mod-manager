@@ -24,7 +24,7 @@ use self::object_store::{save_object_path, ensure_save_object};
 use self::object_store::{ensure_objects_from_manifest, save_content_store};
 pub(crate) use self::index_files::{read_save_set_index, write_save_set_index, is_save_set_present, list_save_sets, find_revision};
 use self::index_files::{write_meta, read_meta, read_summary};
-pub(crate) use self::manifests::{is_player_media_path, manifest_for_root, manifest_for_roots, copy_manifest_files, manifest_differences};
+pub(crate) use self::manifests::{is_cloud_sync_path, is_unowned_save_path, manifest_for_root, manifest_for_roots, copy_manifest_files, manifest_differences};
 use self::manifests::is_manifest_path_safe;
 pub(crate) use self::revision_store::is_revision_present;
 use self::revision_store::{revision_id, RevisionStore, save_metadata_from_roots, store_revision, revision_from_roots};

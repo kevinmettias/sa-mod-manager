@@ -4,19 +4,42 @@ use super::{Path, SaveRootManifest, AppError, collect_files_recursive, normalize
 
 /// Folders a save root can hold that are the player's media, not game state:
 /// GTA San Andreas keeps the radio's own tracks and the camera's photos in
-/// its user-files folder beside the saves and settings.
-pub(super) const PLAYER_MEDIA_FOLDERS: [&str; 2] = ["User Tracks", "Gallery"];
+/// its user-files folder beside the saves and settings, and GTA V keeps the
+/// Rockstar Editor's clips in `videos`.
+pub(super) const PLAYER_MEDIA_FOLDERS: [&str; 3] = ["User Tracks", "Gallery", "videos"];
 
-/// Whether a root-relative path lies in a player media folder. A set does not
-/// own those files: they stay in place through a session and are neither
-/// captured, compared nor replaced, so a new song or photo is not a save
-/// change and the music library is not copied into the vault.
+/// Files a cloud-save client keeps beside the saves to record what it last
+/// synced: the Rockstar Games Launcher's `cloudsavedata.dat` in each GTA IV
+/// and GTA V profile folder, and Steam Auto-Cloud's `steam_autocloud.vdf`.
+/// The client owns them and rewrites them while it runs.
+pub(super) const CLOUD_SYNC_FILES: [&str; 2] = ["cloudsavedata.dat", "steam_autocloud.vdf"];
+
+/// Whether a root-relative path lies in a player media folder.
 pub(crate) fn is_player_media_path(path: &str) -> bool
 {
     let Some((folder, _)) = path.split_once('/') else {
         return false;
     };
     return PLAYER_MEDIA_FOLDERS.iter().any(|media| media.eq_ignore_ascii_case(folder));
+}
+
+/// Whether a root-relative path is a cloud-save client's own record.
+pub(crate) fn is_cloud_sync_path(path: &str) -> bool
+{
+    let name = path.rsplit('/').next().unwrap_or(path);
+    return CLOUD_SYNC_FILES.iter().any(|file| file.eq_ignore_ascii_case(name));
+}
+
+/// Whether a save set leaves a root-relative path alone: the player's media,
+/// or a cloud-save client's record. They stay in place through a session and
+/// are neither captured, compared nor replaced, so a new song, photo or clip
+/// is not a save change and is not copied into the vault. A session that put
+/// back an older `cloudsavedata.dat` under the running Rockstar launcher left
+/// its record of the last sync wrong, and it reported every save as a
+/// conflict with the cloud.
+pub(crate) fn is_unowned_save_path(path: &str) -> bool
+{
+    return is_player_media_path(path) || is_cloud_sync_path(path);
 }
 
 /// Build a manifest of every file under `root` but the player's media.
@@ -37,7 +60,7 @@ pub(crate) fn manifest_for_root(
                 continue;
             };
             let path = normalize_path(&relative.to_string_lossy());
-            if path.is_empty() || is_player_media_path(&path)
+            if path.is_empty() || is_unowned_save_path(&path)
             {
                 continue;
             }
@@ -128,13 +151,13 @@ pub(crate) fn manifest_differences(
         let expected_files: BTreeMap<&str, &str> = expected_root
             .files
             .iter()
-            .filter(|file| !is_player_media_path(&file.path))
+            .filter(|file| !is_unowned_save_path(&file.path))
             .map(|file| (file.path.as_str(), file.sha256.as_str()))
             .collect();
         let actual_files: BTreeMap<&str, &str> = actual_root
             .files
             .iter()
-            .filter(|file| !is_player_media_path(&file.path))
+            .filter(|file| !is_unowned_save_path(&file.path))
             .map(|file| (file.path.as_str(), file.sha256.as_str()))
             .collect();
         for (path, expected_sha256) in &expected_files

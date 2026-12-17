@@ -62,7 +62,11 @@ pub(crate) fn snapshot_candidates_for_adapter(
                         .and_then(OsStr::to_str)
                         .unwrap_or("")
                         .to_ascii_lowercase();
-                    lower.contains("/profiles/") || name == "controlmap.dat"
+                    // The Rockstar launcher's own record of its last cloud
+                    // sync is not a save: put back by a snapshot restore under
+                    // the running launcher, it made every save a conflict.
+                    (lower.contains("/profiles/") || name == "controlmap.dat")
+                        && !super::super::save_sets::is_cloud_sync_path(&name)
                 })
                 .collect())
         }
@@ -97,4 +101,33 @@ pub(crate) fn is_save_slot_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
     return lower.starts_with("gtasasf") && lower.ends_with(".b");
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::prelude::FixtureValue;
+
+    #[test]
+    fn a_rockstar_snapshot_takes_the_profile_but_not_the_launchers_sync_record()
+    {
+        // A snapshot took everything under `Profiles/`, so restoring one put
+        // an old `cloudsavedata.dat` back under the Rockstar launcher.
+        let root = std::env::temp_dir().join(format!("sa-mod-manager-rockstar-snapshot-{}", std::process::id()));
+        let profile = root.join("Profiles").join("C3BFDF1A");
+        fs::create_dir_all(&profile).fixture("profile folder");
+        for name in ["SGTA400", "ProfileSettings", "cloudsavedata.dat"]
+        {
+            fs::write(profile.join(name), b"x").fixture("profile file");
+        }
+        let names: Vec<String> = snapshot_candidates_for_adapter(&root, Some(GameAdapterId::GtaIv))
+            .fixture("candidates")
+            .iter()
+            .filter_map(|path| path.file_name().map(|name| name.to_string_lossy().to_string()))
+            .collect();
+        assert!(names.contains(&"SGTA400".to_string()) && names.contains(&"ProfileSettings".to_string()), "{names:?}");
+        assert!(!names.contains(&"cloudsavedata.dat".to_string()), "{names:?}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
 }
