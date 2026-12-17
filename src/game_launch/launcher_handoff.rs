@@ -67,6 +67,11 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
     let launched_unix = crate::prelude::unix_now().saturating_sub(launched_for.as_secs());
     let mut seen = false;
     let mut held = false;
+    // When the game was last seen to start, while it runs; whether a game ran
+    // long enough to be the play session; when the game was last gone.
+    let mut seen_since: Option<Instant> = None;
+    let mut played = false;
+    let mut idle_since = Instant::now();
     let quick_exit = quick_exit_for(program);
     let is_nothing_running = running_install_programs(game_root).is_empty();
     if launched_for < quick_exit && is_nothing_running
@@ -84,38 +89,52 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
         let running = running_install_programs(game_root);
         if running.is_empty()
         {
-            // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
-            if seen || launched_for >= quick_exit
+            // A game seen only briefly was a step of the hand-off (the store
+            // launcher starts the game, which restarts itself), not the play
+            // session: the session ended there at 40 seconds while the
+            // Rockstar launcher was still bringing the game up, and put the
+            // saves back before it loaded them.
+            if let Some(since) = seen_since.take()
+            {
+                played = played || since.elapsed() >= quick_exit;
+                idle_since = Instant::now();
+            }
+            if played
             {
                 return;
             }
-            if waiting.elapsed() >= HANDOFF_GRACE
+            // A store launcher this launch started still holds the hand-off.
+            if idle_since.elapsed() < LAUNCHER_HOLD_LIMIT && is_platform_launcher_running_since(launched_unix)
             {
-                // A store launcher this launch started still holds it.
-                if waiting.elapsed() < LAUNCHER_HOLD_LIMIT && is_platform_launcher_running_since(launched_unix)
+                if !held
                 {
-                    if !held
-                    {
-                        held = true;
-                        log_info!(
-                            "the game's store launcher is still open (signing in, updating or waiting on a dialog); waiting up to {}s for the game",
-                            LAUNCHER_HOLD_LIMIT.as_secs()
-                        );
-                    }
-                }
-                else
-                {
-                    return;
+                    held = true;
+                    log_info!(
+                        "the game's store launcher is still open (signing in, updating or waiting on a dialog); waiting up to {}s for the game",
+                        LAUNCHER_HOLD_LIMIT.as_secs()
+                    );
                 }
             }
+            // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
+            else if seen || launched_for >= quick_exit || waiting.elapsed() >= HANDOFF_GRACE
+            {
+                return;
+            }
         }
-        else if !seen
+        else
         {
-            seen = true;
-            log_info!(
-                "the launched process exited but the game runs on (process {}); cleaning up once it closes",
-                running.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
-            );
+            if seen_since.is_none()
+            {
+                seen_since = Some(Instant::now());
+            }
+            if !seen
+            {
+                seen = true;
+                log_info!(
+                    "the launched process exited but the game runs on (process {}); cleaning up once it closes",
+                    running.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
+                );
+            }
         }
         std::thread::sleep(HANDOFF_POLL);
     }

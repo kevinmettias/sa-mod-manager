@@ -78,6 +78,7 @@ pub(super) fn vfs_launch(options: VfsCommandOptions) -> Result<(), AppError>
     let allow_existing_writes = options.allow_existing_writes;
     let shared = options.shared;
     let game_root = options.game_root;
+    crate::logging::open_for_game_root(&game_root);
 
             let profile_name = profile
                 .ok_or_else(|| usage_error("vfs launch needs a profile"))?;

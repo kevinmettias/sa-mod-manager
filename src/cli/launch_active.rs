@@ -26,6 +26,10 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
         }
     }
     let game_root = parse_game_root_from_arguments(rest, default_game_root_path())?;
+    // A launch's diagnostics go to the game's own log. It was opened only as
+    // a side effect of taking the run lock, so a launch of a current
+    // environment, and the game session it ran, logged nothing at all.
+    crate::logging::open_for_game_root(&game_root);
     let profile = read_active_profile(&game_root);
     let profile_path = state_directory(&game_root)
         .join("profiles")

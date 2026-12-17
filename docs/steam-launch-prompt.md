@@ -58,7 +58,10 @@ before the game appears. While a Rockstar Games Launcher started by the launch
 is still open (signing in, updating, or waiting on a dialog such as a
 cloud-save conflict), the wait goes on for up to 15 minutes, so the session is
 not ended and the saves put back under the launcher. One left open in the tray
-by an earlier game does not hold the launch. The wait is logged.
+by an earlier game does not hold the launch. A game process seen only briefly
+(the launcher starting the game, which restarts itself) is part of the
+hand-off, not the play session, so it does not end the wait either. The wait
+is logged in the game's own log.
 
 If the launch is stopped while it is still ending the session (Steam's Stop,
 the prompt killed), the next managed launch recovers that session

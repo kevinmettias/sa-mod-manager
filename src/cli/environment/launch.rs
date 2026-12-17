@@ -38,6 +38,7 @@ pub(in crate::cli) struct LaunchSaveSet
 
 pub(in crate::cli) fn launch_environment_command(options: EnvironmentLaunchOptions<'_>) -> Result<(), AppError>
 {
+    crate::logging::open_for_game_root(options.game_root);
     validate_environment_launch_flags(&options)?;
     let profile_path = state_directory(options.game_root)
         .join("profiles")
