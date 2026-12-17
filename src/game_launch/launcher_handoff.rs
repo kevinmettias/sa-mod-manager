@@ -224,6 +224,18 @@ pub(crate) fn is_platform_launcher_running_since(since_unix: u64) -> bool
     };
 }
 
+/// Whether a program ended by crashing: Windows reports a crash as an
+/// NTSTATUS error code (`0xC0000005` access violation, `0xC0000409` stack
+/// buffer overrun, `0xCFFFFFFF` ended as not responding), never a hand-off.
+pub(crate) fn is_crash_exit(status: std::process::ExitStatus) -> bool
+{
+    /// The NTSTATUS severity bits of an error.
+    const NT_ERROR: u32 = 0xC000_0000;
+    return status
+        .code()
+        .is_some_and(|code| u32::from_ne_bytes(code.to_ne_bytes()) >= NT_ERROR);
+}
+
 /// Seconds between 1601-01-01 (the Windows file-time epoch) and 1970-01-01.
 const FILE_TIME_EPOCH_OFFSET_SECS: u64 = 11_644_473_600;
 /// File-time ticks (100 ns) per second.

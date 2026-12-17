@@ -204,7 +204,10 @@ pub(crate)     use super::super::rollback::{RollbackOptions, rollback_journal_wi
     });
     // A launcher, or a game Steam or the Rockstar launcher restarts, hands the
     // game to another process and exits; the run stays until that one closes.
-    let wait = if status_result.is_ok()
+    // A game that crashed handed nothing off: waiting out the hand-off grace
+    // left 45 seconds with nothing on screen after a start-up crash, until the
+    // launch was stopped before it could clean up.
+    let wait = if status_result.as_ref().is_ok_and(|status| !crate::game_launch::is_crash_exit(*status))
     {
         HandoffWait::Wait
     }

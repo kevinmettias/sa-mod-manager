@@ -152,8 +152,10 @@ impl SanAndreasModUi
             Duration::from_secs(unix_now().saturating_sub(active.started_unix))
         });
         let game_root = self.game_root();
-        let handed_off = crate::game_launch::is_ended_quickly(launched_for)
-            || !crate::game_launch::running_install_programs(&game_root).is_empty();
+        // A crash is not a hand-off: the run is cleaned up at once.
+        let handed_off = !crate::game_launch::is_crash_exit(status)
+            && (crate::game_launch::is_ended_quickly(launched_for)
+                || !crate::game_launch::running_install_programs(&game_root).is_empty());
         if handed_off
             && let Some(journal) = &journal
             && mark_pending_run_handed_off(&game_root, journal).is_ok()

@@ -172,3 +172,20 @@ fn a_windows_file_time_reads_as_unix_seconds()
     assert_eq!(super::launcher_handoff::unix_from_file_time(116_444_736_000_000_000), 0);
     assert_eq!(super::launcher_handoff::unix_from_file_time(116_444_736_000_000_000 + 10_000_000 * 1_797_541_655), 1_797_541_655);
 }
+
+#[cfg(windows)]
+#[test]
+fn a_crash_exit_is_told_from_an_ordinary_exit()
+{
+    // San Andreas crashed 5 seconds into start-up; the launch then waited
+    // 45 seconds for a hand-off before it could clean up.
+    use std::os::windows::process::ExitStatusExt;
+    let crash = std::process::ExitStatus::from_raw(0xC000_0005);
+    let hang = std::process::ExitStatus::from_raw(0xCFFF_FFFF);
+    let clean = std::process::ExitStatus::from_raw(0);
+    let error = std::process::ExitStatus::from_raw(3);
+    assert!(is_crash_exit(crash));
+    assert!(is_crash_exit(hang));
+    assert!(!is_crash_exit(clean));
+    assert!(!is_crash_exit(error));
+}
