@@ -91,9 +91,15 @@ pub(crate) fn begin_save_session(
     // the folder gained outside a session continues from them: they are this
     // line's progress (a game the store launcher started after the session
     // ended, the game played without the manager), captured as the set's
-    // active revision. Only a launch of a chosen revision would replace them.
-    let continues_outside_progress = !external_changes.is_empty() && request.revision.is_none();
-    if !external_changes.is_empty() && !request.accept_external && !continues_outside_progress
+    // active revision. Only a changed save file is progress: the launcher and
+    // the game rewrite profile and settings files on their own, and one such
+    // file made a launch adopt the whole folder's older saves as the line.
+    // Other outside changes are kept in the set's history and do not stop the
+    // launch. Only a launch of a chosen revision is refused over them.
+    let continues_line = !external_changes.is_empty() && request.revision.is_none();
+    let continues_outside_progress = continues_line
+        && has_outside_save_changes(game_root, request.save_set, request.roots, request.adapter);
+    if !external_changes.is_empty() && !request.accept_external && !continues_line
     {
         return Err(AppError::Usage(format!(
             "live saves changed outside the manager:\n  {}\n\
@@ -103,7 +109,7 @@ pub(crate) fn begin_save_session(
     }
     let warnings = preflight.warnings.clone();
     let mut revision_id = preflight.revision;
-    let live_owned = preflight.live_owned || continues_outside_progress;
+    let live_owned = preflight.live_owned || continues_line;
 
     let session_id = new_session_id();
     let lock = SaveSessionLock::acquire(game_root, &session_id)?;
@@ -369,4 +375,38 @@ pub(super) fn record_materialize_failure(
         "the save set could not be materialized; session {session_id} was left for recovery: {err}"
     )));
 
+}
+
+/// Whether a save file of this game differs between the saves the set last
+/// left in the folder and what the folder holds now.
+fn has_outside_save_changes(
+    game_root: &Path,
+    save_set: &str,
+    roots: &[SaveRootSource<'_>],
+    adapter: Option<&str>,
+) -> bool
+{
+    use std::collections::BTreeMap;
+    let adapter = adapter.and_then(crate::game::GameAdapterId::from_key);
+    let Some(recorded) = super::super::save_sets::read_save_set_index(game_root, save_set)
+        .ok()
+        .and_then(|index| index.last_live)
+    else {
+        return false;
+    };
+    let Ok(actual) = super::super::save_sets::manifest_for_roots(roots) else {
+        return false;
+    };
+    let saves = |manifests: &[super::super::save_sets::SaveRootManifest]| -> BTreeMap<String, String> {
+        return manifests
+            .iter()
+            .flat_map(|root| root.files.iter().map(move |file| (format!("{}/{}", root.label, file.path), file.sha256.clone())))
+            .filter(|(path, _)| {
+                let name = path.rsplit('/').next().unwrap_or(path);
+                return !super::super::save_sets::is_unowned_save_path(path)
+                    && super::super::saves::is_save_file_name(name, adapter);
+            })
+            .collect();
+    };
+    return saves(&recorded) != saves(&actual);
 }

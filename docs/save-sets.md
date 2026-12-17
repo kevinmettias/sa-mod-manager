@@ -283,11 +283,14 @@ override is `environment launch --allow-cloud`.
    match, or holds another set's line when they match *that* set's
    `last_live` (whichever set played last); either way nothing changed
    outside the manager. When the folder changed since this set left it and the
-   launch continues the set's line (no revision chosen), the changes are this
-   line's progress made outside a session — a game the store launcher started
-   after the session ended, or the game played without the manager — and are
-   captured as an `external` revision that becomes active, so the session
-   continues from them. Launching a chosen revision over such changes is
+   launch continues the set's line (no revision chosen), changed save files are
+   this line's progress made outside a session — a game the store launcher
+   started after the session ended, or the game played without the manager —
+   and are captured as an `external` revision that becomes active, so the
+   session continues from them. Changes to other files only (the launcher and
+   the game rewrite profile and settings files on their own) are kept as an
+   inactive `external` revision and the launch goes on from the set's active
+   revision. Launching a chosen revision over such changes is
    refused unless `--accept-live` is passed; when accepted they are preserved
    as an `external` revision first.
 3. **Preserve** — snapshot every live root under `sessions/<id>/pre/<n>/`.

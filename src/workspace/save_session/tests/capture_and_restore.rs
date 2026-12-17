@@ -475,3 +475,31 @@ fn two_sets_take_turns_with_the_save_folder()
     end_save_session(&root, Some(&again.session_id), LiveSaves::Auto).fixture("end main again");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn a_launcher_rewriting_a_profile_file_does_not_make_the_old_saves_the_line()
+{
+    // GTA IV: the active revision held the newer autosave and the folder the
+    // old one, put back by an older session's end. The Rockstar launcher then
+    // rewrote a profile file. That one outside change would have made the
+    // launch adopt the whole folder, old autosave included, as the line.
+    let SessionFixture { root, live } = fixture();
+    let profile = live.join("Profiles").join("C3BFDF1A");
+    fs::create_dir_all(&profile).fixture("profile folder");
+    fs::write(profile.join("SGTA412"), b"old autosave").fixture("old autosave");
+    fs::write(profile.join("501C4FD0.dat"), b"profile 1").fixture("launcher profile file");
+    make_set(&root, &live);
+    let first = begin_set(&root, &live, "main");
+    fs::write(profile.join("SGTA412"), b"new autosave").fixture("the game autosaves");
+    end_save_session(&root, Some(&first.session_id), LiveSaves::Restore).fixture("an older end put the saves back");
+    let newest = read_save_set_index(&root, "main").fixture("index").active.fixture("active");
+    fs::write(profile.join("501C4FD0.dat"), b"profile 2").fixture("the launcher rewrites its file");
+
+    let second = begin_set(&root, &live, "main");
+
+    assert_eq!(second.revision, newest, "the session begins from the newer autosave");
+    assert_eq!(fs::read(profile.join("SGTA412")).fixture("read"), b"new autosave");
+    end_save_session(&root, Some(&second.session_id), LiveSaves::Auto).fixture("end");
+    assert_eq!(fs::read(profile.join("SGTA412")).fixture("read"), b"new autosave", "and it stays");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

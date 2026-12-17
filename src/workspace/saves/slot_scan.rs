@@ -180,3 +180,20 @@ pub(super) fn modified_unix(metadata: &fs::Metadata) -> u64
         .map(|duration| duration.as_secs())
         .unwrap_or(0);
 }
+
+/// Whether a file name is one of this game's save slots, by the naming the
+/// scans above use; with no adapter known, every file counts.
+pub(crate) fn is_save_file_name(name: &str, adapter: Option<GameAdapterId>) -> bool
+{
+    let Some(adapter) = adapter else {
+        return true;
+    };
+    let lower = name.to_ascii_lowercase();
+    return match adapter.save_scan_kind()
+    {
+        crate::game::SaveScanKind::Star(prefix) => is_rstar_save_name(name, prefix),
+        crate::game::SaveScanKind::SaintsRow2 => lower.ends_with(".bbsave"),
+        crate::game::SaveScanKind::SaintsRow3 => lower.ends_with(".sr3s_pc") || lower.ends_with(".sr3s"),
+        crate::game::SaveScanKind::Generic => is_save_slot_name(name),
+    };
+}
