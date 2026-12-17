@@ -1,6 +1,6 @@
 //! Rebuilding an environment with the old one kept in the trash and the player's data carried across.
 
-use super::{log_warn, log_info, Path, CowBuildReport, AppError, CowBuildOptions, CowBuildProgress, acquire_run_lock, ensure_environment_preflight, has_environment_hold, deployment_directory, build_environment_with_options_and_progress_locked, human_bytes, PathBuf, fs, environment_root, discover_install_at, state_directory, safe_name, unix_now, collect_files_recursive, ErrorContext};
+use super::{log_warn, log_info, Path, CowBuildReport, AppError, CowBuildOptions, CowBuildProgress, acquire_run_lock, ensure_environment_preflight, build_environment_with_options_and_progress_locked, human_bytes, PathBuf, fs, environment_root, discover_install_at, state_directory, safe_name, unix_now, collect_files_recursive, ErrorContext};
 
 /// Rebuild an environment, keeping the previous one in the manager trash so it
 /// remains restorable. Used after a mod rollback or a profile change.
@@ -45,18 +45,14 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
     // The player's data the game wrote into the environment (CLEO's script
     // saves) is not the build's to discard: it moves into the new one.
     let carried = stash_environment_user_data(game_root, profile_name)?;
-    // Only a built environment goes to trash; a failed build's leftover
-    // folder is reused by the build below.
-    if has_environment_hold(game_root, profile_name)
-    {
-        let deployments = deployment_directory(game_root, profile_name);
-        super::super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
-    }
+    // The current environment stays in place while the new one is staged; the
+    // build moves it to the trash only once the new one is complete.
     let report = build_environment_with_options_and_progress_locked(
         game_root,
         profile_name,
         options,
         progress,
+        super::staged_build::ExistingEnvironment::ReplaceWhenBuilt,
     )?;
     if let Err(err) = restore_environment_user_data(game_root, profile_name, &carried)
     {

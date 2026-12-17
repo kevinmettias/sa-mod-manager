@@ -23,16 +23,22 @@ fn rebuild_keeps_the_old_environment_in_trash()
 #[test]
 fn a_failed_rebuild_never_costs_the_previous_environment()
 {
-    // A rebuild trashes the deployment folder before building. A failed
-    // build left an empty deployment folder; the next rebuild trashed that
-    // as a newer "environment" batch and pruning (keep 1) then deleted
-    // the real previous environment, game-written files included.
+    // A rebuild trashed the deployment folder before building, so one that
+    // failed or was stopped part way (a whole copy of the game, minutes long
+    // from Steam) left no environment at all. It now keeps the current one
+    // in place until the new one is complete. And a failed build once left
+    // an empty deployment folder that the next rebuild trashed as a newer
+    // "environment" batch, so pruning (keep 1) deleted the real one.
     let root = fixture();
     build_environment(&root, "p").fixture("build");
     let profile = state_directory(&root).join("profiles").join("p.json");
     let saved = fs::read(&profile).fixture("read profile");
     fs::remove_file(&profile).fixture("make the rebuild fail");
     let _ = rebuild_environment(&root, "p");
+    fs::write(&profile, &saved).fixture("restore the profile to judge the status");
+    assert!(environment_status(&root, "p").fixture("status").built, "the failed rebuild left it in place");
+    assert!(verify_environment(&root, "p").fixture("verify").ok, "whole");
+    fs::remove_file(&profile).fixture("as the failure left it");
     // What a build that fails after creating its folder leaves behind.
     let deployment_directory_value_2 = deployment_directory(&root, "p");
     fs::create_dir_all(deployment_directory_value_2).fixture("leftover folder");
@@ -44,7 +50,7 @@ fn a_failed_rebuild_never_costs_the_previous_environment()
     let kept = collect_files_recursive(&trash)
         .unwrap_or_default()
         .iter()
-        .any(|file| file.file_name().is_some_and(|name| name == "environment.json"));
+        .any(|file| file.file_name().is_some_and(|name| name.to_string_lossy().ends_with("environment.json")));
     assert!(kept, "the previous environment is still restorable from trash");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -156,4 +162,33 @@ fn a_folder_the_game_reaches_through_a_junction_is_in_its_environment()
     fs::remove_dir(root.join("loop")).fixture("remove the loop");
     fs::remove_dir_all(&root).fixture("remove fixture");
     fs::remove_dir_all(&moved).fixture("remove the moved folder");
+}
+
+#[test]
+fn a_rebuild_stopped_part_way_leaves_the_current_environment_in_place()
+{
+    // A rebuild moved the current environment to the trash, then copied the
+    // whole game again. Stopped part way (Steam's Stop during minutes of
+    // copying on a volume without block cloning), it left no environment:
+    // the next launch had to copy everything again from nothing.
+    let root = fixture();
+    build_environment(&root, "p").fixture("build");
+    let built_at = read_manifest(&root, "p").fixture("read manifest").fixture("manifest").created_unix;
+
+    let stopped = std::panic::catch_unwind(|| {
+        let stop = |_: CowBuildProgress| {
+            // rust-panic: allow: a test-only stand-in for the process being stopped mid-copy
+            // error-type: allow: the fixture injects the interruption the caller is testing
+            panic!("stopped part way");
+        };
+        return rebuild_environment_with_options_and_progress(&root, "p", CowBuildOptions::default(), Some(&stop));
+    });
+
+    assert!(stopped.is_err(), "the rebuild was stopped");
+    let status = environment_status(&root, "p").fixture("status");
+    assert!(status.built, "the current environment is still in place");
+    let manifest = read_manifest(&root, "p").fixture("read manifest").fixture("manifest");
+    assert_eq!(manifest.created_unix, built_at, "the same one");
+    assert!(verify_environment(&root, "p").fixture("verify").ok, "and whole");
+    fs::remove_dir_all(&root).fixture("remove fixture");
 }

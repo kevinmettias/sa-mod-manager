@@ -1,6 +1,6 @@
 //! Tests of the staged build: staging cleanup, progress reports and a retry after an interrupted build.
 
-use super::super::staged_build::StagingCleanup;
+use super::super::staged_build::{StagingCleanup, remove_interrupted_staging};
 use crate::prelude::FixtureValue;
 use super::*;
 
@@ -79,4 +79,36 @@ fn an_interrupted_build_manifest_does_not_block_a_retry()
         .expect("manifest exists");
     assert_eq!(manifest.recipe_sha256, report.recipe_sha256);
     fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_stopped_build_staging_tree_is_removed_at_once_and_a_live_one_kept()
+{
+    // A build stopped part way (Steam's Stop during a minutes-long copy of
+    // the game) left its partial tree, many gigabytes, for an hour: only
+    // age told a dead build from a live one. The folder names its process.
+    let root = fixture();
+    let deployments = deployment_directory(&root, "p");
+    let mut gone = Command::new(env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string()))
+        .args(["/C", "exit", "0"])
+        .spawn()
+        .fixture("a builder that has gone");
+    let gone_pid = gone.id();
+    gone.wait().fixture("it has exited");
+    // An open handle keeps an exited process openable by its id.
+    drop(gone);
+    let stopped = deployments.join(format!(".building-p-{gone_pid}-{}", unix_now()));
+    let live = deployments.join(format!(".building-p-{}-{}", std::process::id(), unix_now()));
+    for folder in [&stopped, &live]
+    {
+        fs::create_dir_all(folder).fixture("a staging tree");
+        fs::write(folder.join("partial.img"), b"part").fixture("a partial copy");
+    }
+
+    remove_interrupted_staging(&deployments, "p");
+
+    assert!(!stopped.exists(), "the stopped build's tree is removed");
+    assert!(live.exists(), "a live build keeps its tree");
+    fs::remove_dir_all(&root).fixture("remove fixture");
 }

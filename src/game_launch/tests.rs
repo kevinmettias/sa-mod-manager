@@ -144,3 +144,22 @@ fn the_game_ends_when_the_steam_launch_that_started_it_ends()
     assert!(ended.is_some(), "the game below the launch was ended once the shim had gone");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[cfg(windows)]
+#[test]
+fn an_exited_program_is_not_running_while_a_handle_to_it_stays_open()
+{
+    // A program that has exited stays openable by its id while anything
+    // holds a handle to it. Opening it counted as running, so a lock or an
+    // environment build folder naming a stopped manager read as live.
+    let mut program = Command::new(std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string()))
+        .args(["/C", "exit", "0"])
+        .spawn()
+        .expect("a short program");
+    let pid = program.id();
+    program.wait().expect("it has exited");
+    // `program` still holds its handle here.
+    assert!(!is_program_running_as(pid, None), "an exited program is not running");
+    assert!(program_start_ticks(pid).is_none());
+    drop(program);
+}

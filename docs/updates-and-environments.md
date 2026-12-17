@@ -312,7 +312,10 @@ sa-mod-manager environment delete vanilla-fixes --yes
 - The game folder is the environment's vanilla base, so a build or rebuild is
   refused while a run is still applied or a permanent install was interrupted:
   their files would become part of every launch from the environment. A
-  refused rebuild leaves the current environment in place.
+  refused rebuild leaves the current environment in place, and so does one
+  that fails or is stopped part way: a rebuild stages the new environment
+  beside the current one and moves the current one to the trash only once the
+  new one is complete.
 - A build or rebuild runs the profile's preflight first, as `prepare-run`
   does: a mod awaiting review, a library that lost files since its import, an
   unmet requirement or a declared conflict refuses the build. `--force`
@@ -377,8 +380,9 @@ sa-mod-manager environment delete vanilla-fixes --yes
   compared across modes and machines. `environment build` and `status` print it.
 - An interrupted build is recoverable: a manifest written for a staging root
   that was never renamed into place is discarded and the build retries, and
-  staging folders older than an hour are removed. The staging name includes the
-  process id, so a concurrent build never shares one. A build that fails
+  a staging folder is removed once the process its name records has exited,
+  or once it is older than an hour. The staging name includes the process id,
+  so a concurrent build never shares one. A build that fails
   part-way (disk full, unreadable source) removes its own partial staging tree
   immediately instead of waiting for the stale-folder sweep. Before copying,
   the build checks free space on the destination volume (full base size when it

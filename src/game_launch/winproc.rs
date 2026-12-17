@@ -40,6 +40,18 @@ type GetProgramTimesFn = unsafe extern "system" fn(
     *mut Filetime,
 ) -> Bool;
 
+/// `GetExitCodeProcess`'s code for a process that has not exited.
+const STILL_ACTIVE: u32 = 259;
+
+unsafe extern "system" {
+    #[link_name = "GetExitCodeProcess"]
+    fn exit_code_of(program: Handle, exit_code: *mut u32) -> Bool;
+}
+
+/// The creation fingerprint of a running process; `None` once it has exited.
+/// An exited process stays openable while anything holds a handle to it (its
+/// console host, a launcher, the program that started it), so opening it is
+/// no proof it runs: a lock or a build folder naming it read as live.
 pub(super) fn program_start_ticks(pid: u32) -> Option<u64>
 {
     // SAFETY: FFI call taking a plain PID; returns a null handle on failure.
@@ -48,7 +60,10 @@ pub(super) fn program_start_ticks(pid: u32) -> Option<u64>
     {
         return None;
     }
-    let ticks = creation_ticks(handle);
+    let mut code = 0u32;
+    // SAFETY: `handle` is a valid process handle and `code` is storage we own.
+    let has_exited = unsafe { exit_code_of(handle, &mut code) } != Bool(0) && code != STILL_ACTIVE;
+    let ticks = if has_exited { None } else { creation_ticks(handle) };
     // SAFETY: `handle` came from the `OpenProcess` above and is closed once.
     unsafe { CloseHandle(handle) };
     return ticks;

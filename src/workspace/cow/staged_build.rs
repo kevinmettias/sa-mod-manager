@@ -5,12 +5,27 @@ use super::{log_warn, Path, CowBuildOptions, CowBuildProgress, CowBuildReport, A
 /// Progress is reported once per this many completed files.
 pub(super) const PROGRESS_ENTRY_BATCH: usize = 16;
 
+/// What a build does with an environment already built for the profile.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ExistingEnvironment
+{
+    /// Refuse: `build` never replaces one.
+    Refuse,
+    /// Keep it in place while the new one is staged, and move it to the trash
+    /// only once the new one is complete, just before the new one is renamed
+    /// in. A rebuild used to trash it first: stopped part way (a whole copy of
+    /// the game takes minutes where the volume cannot block-clone), it left
+    /// no environment at all.
+    ReplaceWhenBuilt,
+}
+
 pub(super) fn build_environment_with_options_and_progress_locked(
     game_root: &Path,
     profile_name: &str,
     options: CowBuildOptions,
     // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
     progress: Option<&dyn Fn(CowBuildProgress)>,
+    existing: ExistingEnvironment,
 ) -> Result<CowBuildReport, AppError>
 {
     // The game folder is copied as the environment's vanilla base; a run's
@@ -35,7 +50,8 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         );
         fs::remove_file(&manifest_path)?;
     }
-    if root.exists() || manifest_path.exists()
+    let replacing = existing == ExistingEnvironment::ReplaceWhenBuilt && root.exists();
+    if !replacing && (root.exists() || manifest_path.exists())
     {
         return Err(AppError::Usage(format!(
             "environment for `{}` already exists at {}; remove the deployment directory to rebuild",
@@ -306,6 +322,12 @@ pub(super) fn build_environment_with_options_and_progress_locked(
     );
     let text = serde_json::to_string_pretty(&manifest)
         .map_err(|err| AppError::Tool(format!("serialize environment manifest: {err}")))?;
+    if replacing
+    {
+        // The new environment is complete: only now does the old one leave,
+        // restorable from the trash. Both moves are renames on one volume.
+        super::super::trash::move_paths_to_trash(game_root, "cow", &[root.clone(), manifest_path.clone()])?;
+    }
     write_text_atomic(&manifest_path, &format!("{text}\n"))?;
     fs::rename(&staging, &root)
         .with_context(|| format!("move environment into {}", root.display()))?;
@@ -341,9 +363,11 @@ impl Drop for StagingCleanup
 
 pub(super) const STALE_BUILD_SECS: u64 = 3600;
 
-/// Remove staging directories left by an interrupted build of this profile.
-/// Only folders older than `STALE_BUILD_SECS` are removed so a concurrent
-/// fresh build keeps its own staging directory.
+/// Remove staging directories left by an interrupted build of this profile:
+/// one whose building process (named in the folder) has gone, or one older
+/// than `STALE_BUILD_SECS`. A concurrent build keeps its own staging
+/// directory. Waiting out the age alone kept a stopped build's partial copy
+/// of the game, many gigabytes, for an hour.
 pub(super) fn remove_interrupted_staging(deployments: &Path, profile_name: &str)
 {
     let prefix = format!(".building-{}-", safe_name(profile_name));
@@ -365,7 +389,8 @@ pub(super) fn remove_interrupted_staging(deployments: &Path, profile_name: &str)
         {
             continue;
         };
-        if unix_now().saturating_sub(modified_unix(&metadata)) < STALE_BUILD_SECS
+        let is_old = unix_now().saturating_sub(modified_unix(&metadata)) >= STALE_BUILD_SECS;
+        if !is_old && is_builder_running(&name)
         {
             continue;
         }
@@ -377,4 +402,21 @@ pub(super) fn remove_interrupted_staging(deployments: &Path, profile_name: &str)
             );
         }
     }
+}
+
+/// Whether the process a staging folder names (`.building-<profile>-<pid>-<unix>`)
+/// is still running. Off Windows no process can be checked: every folder
+/// counts as live until it is old.
+fn is_builder_running(name: &str) -> bool
+{
+    if !cfg!(windows)
+    {
+        return true;
+    }
+    let mut fields = name.rsplit('-');
+    let _started = fields.next();
+    let Some(pid) = fields.next().and_then(|pid| pid.parse::<u32>().ok()) else {
+        return true;
+    };
+    return crate::game_launch::is_program_running_as(pid, None);
 }

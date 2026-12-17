@@ -118,6 +118,7 @@ pub(crate) fn build_environment_with_options_and_progress(
         profile_name,
         options,
         progress,
+        super::staged_build::ExistingEnvironment::Refuse,
     );
 }
 
