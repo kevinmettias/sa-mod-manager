@@ -197,7 +197,7 @@ mod prelude
         dump_save, read_save, edit_save, enumerate, resolve,
         copy_state, preset_edits, preset_list,
         FieldKind, SaSaveFile,
-        label_save_revision,
+        label_save_revision, activate_save_revision,
         link_save_artifact,
         unlink_save_artifact,
         BranchSaveSet, RevisionLabel, SaveArtifactKey, SaveArtifactLink, SaveRevisionTarget,

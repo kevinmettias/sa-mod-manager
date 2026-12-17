@@ -11,6 +11,7 @@ mod capture;
 mod revision_import;
 mod artifact_links;
 mod revision_labels;
+mod revision_activation;
 mod restore;
 mod revision_diff;
 mod object_gc;
@@ -33,6 +34,7 @@ pub(crate) use self::capture::{CaptureOptions, CaptureRequest, capture_save_set,
 pub(crate) use self::revision_import::{ImportSaveRevision, import_save_revision};
 pub(crate) use self::artifact_links::{SaveArtifactLink, SaveArtifactKey, link_save_artifact, unlink_save_artifact};
 pub(crate) use self::revision_labels::{RevisionLabel, label_save_revision};
+pub(crate) use self::revision_activation::activate_save_revision;
 #[cfg(test)]
 pub(crate) use self::restore::replace_root_from_sources;
 pub(crate) use self::restore::{replace_root_from_manifest, materialize_revision};

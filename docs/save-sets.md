@@ -84,6 +84,7 @@ sa-mod-manager saves set gc --dry-run
 
 # Branch a progression independently of any mod profile
 sa-mod-manager saves set branch main-campaign <revision> before-mission-12
+sa-mod-manager saves set activate main-campaign <revision>   # the set's next session begins from it
 
 # Bind a default set to a profile (optional; not ownership)
 sa-mod-manager saves set bind vanilla-plus main-campaign

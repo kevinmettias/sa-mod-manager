@@ -388,7 +388,7 @@ pub(crate) use save_sets::{
     CaptureOptions, CaptureRequest, capture_save_set,
     create_save_set, default_vault_name, diff_save_revisions,
     ensure_environment_vault,
-    import_save_revision, ImportSaveRevision, label_save_revision, link_save_artifact,
+    import_save_revision, ImportSaveRevision, label_save_revision, activate_save_revision, link_save_artifact,
     unlink_save_artifact, BranchSaveSet, RevisionLabel, SaveArtifactKey, SaveArtifactLink,
     SaveRevisionTarget,
     list_save_sets,

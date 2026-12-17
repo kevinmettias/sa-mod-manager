@@ -204,6 +204,34 @@ pub(in crate::cli) fn handle_save_set_command(arguments: Vec<String>) -> Result<
 
         "branch" => save_set_branch(SaveSetCommandOptions { profile, save_roots, description, label_text, tags, capture_provider, capture_format, artifact_path, from_set, revision, positional, game_root, json, reason, from_live, empty, clear, dry_run }),
 
+        "activate" => {
+            let Some([set, revision_id]) = positional.as_array::<2>() else {
+                return Err(usage_error("saves set activate needs <set> <revision>"));
+            };
+            // A session's journal names the revision it began from; switching
+            // under it would leave its end capturing against another line.
+            if let Some(open) = crate::prelude::active_session(&game_root)
+            {
+                return Err(usage_error(&format!(
+                    "a managed save session is open (`{}`); end or recover it before changing the active revision",
+                    open.session_id
+                )));
+            }
+            let activated = crate::prelude::activate_save_revision(&SaveRevisionTarget {
+                game_root: &game_root,
+                set,
+                revision_id,
+            })?;
+            if json
+            {
+                print_json_report(&activated)?;
+                return Ok(());
+            }
+            println!("save set {set}: active revision {}", activated.id);
+            println!("its next session begins from it");
+            return Ok(());
+        }
+
         "bind" => save_set_bind(SaveSetCommandOptions { profile, save_roots, description, label_text, tags, capture_provider, capture_format, artifact_path, from_set, revision, positional, game_root, json, reason, from_live, empty, clear, dry_run }),
 
         "unbind" => {
