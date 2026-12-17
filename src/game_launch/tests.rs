@@ -163,3 +163,12 @@ fn an_exited_program_is_not_running_while_a_handle_to_it_stays_open()
     assert!(program_start_ticks(pid).is_none());
     drop(program);
 }
+
+#[test]
+fn a_windows_file_time_reads_as_unix_seconds()
+{
+    // A store launcher holds a launch only when it started after the launch
+    // did; its start is a Windows file time, the launch's a unix time.
+    assert_eq!(super::launcher_handoff::unix_from_file_time(116_444_736_000_000_000), 0);
+    assert_eq!(super::launcher_handoff::unix_from_file_time(116_444_736_000_000_000 + 10_000_000 * 1_797_541_655), 1_797_541_655);
+}

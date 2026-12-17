@@ -32,6 +32,16 @@ const DIRECT_GAME_QUICK_EXIT: Duration = Duration::from_secs(1);
 
 const HANDOFF_POLL: Duration = Duration::from_millis(500);
 
+/// How long a store launcher started by the launch may hold it before the game
+/// appears: its sign-in, an update, or a dialog waiting on the player. The
+/// 45-second grace ended a GTA IV session while the Rockstar launcher showed a
+/// cloud-save conflict; the session put the saves back under it, and the game
+/// the launcher started after it ran outside the session.
+#[cfg(not(test))]
+const LAUNCHER_HOLD_LIMIT: Duration = Duration::from_secs(15 * 60);
+#[cfg(test)]
+const LAUNCHER_HOLD_LIMIT: Duration = Duration::from_secs(4);
+
 /// How long a launched program must run to count as the play session itself:
 /// short for a program that is the game, long for a launcher or a program that
 /// hands off to one, and long when the program is not known.
@@ -54,7 +64,9 @@ pub(crate) fn quick_exit_for(program: Option<&str>) -> Duration
 pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration, program: Option<&str>)
 {
     let waiting = Instant::now();
+    let launched_unix = crate::prelude::unix_now().saturating_sub(launched_for.as_secs());
     let mut seen = false;
+    let mut held = false;
     let quick_exit = quick_exit_for(program);
     let is_nothing_running = running_install_programs(game_root).is_empty();
     if launched_for < quick_exit && is_nothing_running
@@ -73,9 +85,28 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
         if running.is_empty()
         {
             // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
-            if seen || launched_for >= quick_exit || waiting.elapsed() >= HANDOFF_GRACE
+            if seen || launched_for >= quick_exit
             {
                 return;
+            }
+            if waiting.elapsed() >= HANDOFF_GRACE
+            {
+                // A store launcher this launch started still holds it.
+                if waiting.elapsed() < LAUNCHER_HOLD_LIMIT && is_platform_launcher_running_since(launched_unix)
+                {
+                    if !held
+                    {
+                        held = true;
+                        log_info!(
+                            "the game's store launcher is still open (signing in, updating or waiting on a dialog); waiting up to {}s for the game",
+                            LAUNCHER_HOLD_LIMIT.as_secs()
+                        );
+                    }
+                }
+                else
+                {
+                    return;
+                }
             }
         }
         else if !seen
@@ -145,4 +176,42 @@ pub(crate) fn is_ended_quickly(launched_for: Duration) -> bool
 pub(crate) fn quick_exit_window() -> Duration
 {
     return QUICK_EXIT;
+}
+
+/// Whether a store launcher (see `constants::platform_launcher_programs`)
+/// started at or after `since_unix` is running. One already open before the
+/// launch (left in the tray by another game) does not hold it. Always `false`
+/// off Windows.
+pub(crate) fn is_platform_launcher_running_since(since_unix: u64) -> bool
+{
+    #[cfg(windows)]
+    {
+        let launchers = crate::constants::platform_launcher_programs();
+        return winproc::running_programs().into_iter().any(|(name, pid)| {
+            let name = name.to_ascii_lowercase();
+            let Some((_, folder)) = launchers.iter().find(|(program, _)| *program == name) else {
+                return false;
+            };
+            let in_folder = winproc::program_image_path(pid)
+                .is_some_and(|image| comparable_path(&image).contains(folder));
+            let started = super::program_start_ticks(pid).map(unix_from_file_time);
+            return in_folder && started.is_some_and(|started| started >= since_unix);
+        });
+    }
+    #[cfg(not(windows))]
+    return {
+        let _ = since_unix;
+        false
+    };
+}
+
+/// Seconds between 1601-01-01 (the Windows file-time epoch) and 1970-01-01.
+const FILE_TIME_EPOCH_OFFSET_SECS: u64 = 11_644_473_600;
+/// File-time ticks (100 ns) per second.
+const FILE_TIME_TICKS_PER_SEC: u64 = 10_000_000;
+
+/// A Windows file time as unix seconds.
+pub(super) fn unix_from_file_time(ticks: u64) -> u64
+{
+    return (ticks / FILE_TIME_TICKS_PER_SEC).saturating_sub(FILE_TIME_EPOCH_OFFSET_SECS);
 }

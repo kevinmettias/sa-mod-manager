@@ -54,7 +54,11 @@ the game itself (`SR2_pc.exe`, `gta_sa.exe`, the Saints Row: The Third
 programs) only hands off when Steam restarts it, within seconds, so after 15
 seconds of play it is the session and the run ends as soon as it closes. GTA IV
 and GTA V programs keep the 90-second window: the Rockstar launcher signs in
-before the game appears. The wait is logged.
+before the game appears. While a Rockstar Games Launcher started by the launch
+is still open (signing in, updating, or waiting on a dialog such as a
+cloud-save conflict), the wait goes on for up to 15 minutes, so the session is
+not ended and the saves put back under the launcher. One left open in the tray
+by an earlier game does not hold the launch. The wait is logged.
 
 If the launch is stopped while it is still ending the session (Steam's Stop,
 the prompt killed), the next managed launch recovers that session

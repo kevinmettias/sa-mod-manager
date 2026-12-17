@@ -33,7 +33,9 @@ pub(crate) use self::modloader_refresh::refresh_environment_modloader;
 use self::refresh_currency::refresh_currency;
 pub(crate) use self::manager_overlay::{EnvironmentOverlay, write_environment_overlay, remove_environment_overlay, environment_overlay_entry};
 use self::manager_overlay::record_overlay_entry;
-pub(crate) use self::build::{CowBuildReport, build_environment, CowBuildOptions, CowBuildProgress, build_environment_with_options, build_environment_with_options_and_progress};
+pub(crate) use self::build::{CowBuildReport, CowBuildOptions, CowBuildProgress, build_environment_with_options, build_environment_with_options_and_progress};
+#[cfg(test)]
+pub(crate) use self::build::build_environment;
 use self::build::{EnvironmentBuild, ensure_environment_preflight};
 use self::staged_build::build_environment_with_options_and_progress_locked;
 pub(crate) use self::rebuild::{rebuild_environment, rebuild_environment_with_options, rebuild_environment_with_options_and_progress};

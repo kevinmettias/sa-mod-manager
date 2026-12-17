@@ -117,6 +117,19 @@ pub(crate) fn direct_game_program_names() -> &'static [&'static str]
     ];
 }
 
+/// Store launchers a game hands itself to, by program name and the folder that
+/// tells the program apart from any other of that name: the Rockstar Games
+/// Launcher signs in, syncs cloud saves and can stop on a dialog (a cloud-save
+/// conflict, an update) for as long as the player takes, before it starts
+/// GTA IV or GTA V.
+pub(crate) fn platform_launcher_programs() -> &'static [(&'static str, &'static str)]
+{
+    return &[
+        ("launcher.exe", r"\rockstar games\launcher\"),
+        ("launcherpatcher.exe", r"\rockstar games\launcher\"),
+    ];
+}
+
 /// The built-in component-classification rules. Users can add more via the
 /// config file; those are appended to these (see [`crate::settings`]).
 pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>
