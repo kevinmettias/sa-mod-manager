@@ -99,3 +99,29 @@ fn a_journal_from_before_owners_were_recorded_is_judged_by_its_id()
     assert!(!is_session_abandoned(&finished));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn the_next_launch_continues_from_the_progress_it_recovered()
+{
+    // A GTA IV session froze and the player signed out of Windows. The next
+    // launch recovered it and kept the autosave as a revision, but began its
+    // own session from the revision before it: the autosave vanished from
+    // the game, and the launch after that played on from the older save.
+    let SessionFixture { root, live } = fixture();
+    make_set(&root, &live);
+    let first = begin(&root, &live).fixture("first launch");
+    fs::write(live.join("GTASAsf3.b"), b"autosave").fixture("the game autosaves");
+    abandon(&root, &first.session_id);
+
+    let second = begin(&root, &live).fixture("the next launch begins");
+
+    let kept = read_session(&root, &first.session_id)
+        .fixture("first session")
+        .revisions
+        .result
+        .fixture("the progress was kept");
+    assert_eq!(second.revision, kept, "the next session starts from the recovered progress");
+    assert_eq!(fs::read(live.join("GTASAsf3.b")).fixture("the autosave is in play"), b"autosave");
+    end_save_session(&root, Some(&second.session_id), LiveSaves::Restore).fixture("end second");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

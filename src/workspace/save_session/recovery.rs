@@ -323,7 +323,12 @@ fn keep_session_progress(
         roots: &sources,
         reason: "recovered from an interrupted session",
         source: "recovered",
-        make_active: false,
+        // The game ran on the set's saves and wrote these: progress, as a
+        // session's end captures it, so the set's next session continues
+        // from it. Left inactive, the launch that recovered it began its own
+        // session from the revision before it, and an autosave written
+        // before a freeze vanished from the game.
+        make_active: true,
         options: CaptureOptions {
             parent_override: Some(&parent),
             revision_id: Some(&capture_id),

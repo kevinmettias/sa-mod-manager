@@ -295,7 +295,11 @@ override is `environment launch --allow-cloud`.
 
 The journal is written before live files are touched. An interrupted session is
 reported by `saves session recover`, which captures recoverable progress as a
-`recovered` revision before restoring the pre-session set. If that capture
+`recovered` revision before restoring the pre-session set. That revision
+becomes the set's active one, as a session's end makes its capture active, so
+the next session continues from it: a launch that recovers a crashed session
+(a freeze, a sign-out) begins from the progress it kept, not the revision
+before it. If that capture
 fails, recovery refuses to restore rather than risk losing progress.
 
 Ending a session reports what the capture changed relative to the revision it
