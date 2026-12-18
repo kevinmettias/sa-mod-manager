@@ -86,6 +86,7 @@ pub(crate) struct GameContext
     pub(crate) root: PathBuf,
     pub(crate) install: Option<super::GameInstall>,
     pub(crate) external_packages: Vec<crate::capabilities::package_store::LoadedPackage>,
+    compiled_package: std::cell::OnceCell<Option<crate::capabilities::package_store::LoadedPackage>>,
 }
 
 impl GameContext
@@ -105,7 +106,28 @@ impl GameContext
             root: root.to_path_buf(),
             install,
             external_packages,
+            compiled_package: std::cell::OnceCell::new(),
         };
+    }
+
+    /// The loaded package that accompanies this context's compiled adapter,
+    /// loaded at most once per operation.
+    pub(crate) fn compiled_package(&self) -> Option<&crate::capabilities::package_store::LoadedPackage>
+    {
+        return self
+            .compiled_package
+            .get_or_init(|| self.adapter().and_then(load_package_for_adapter))
+            .as_ref();
+    }
+
+    pub(crate) fn compiled_adopt_spec(&self) -> Option<crate::capabilities::package_store::AdoptSpec>
+    {
+        return self.compiled_package().and_then(|package| package.adopt.clone());
+    }
+
+    pub(crate) fn compiled_saves_spec(&self) -> Option<crate::prelude::SaveSpec>
+    {
+        return self.compiled_package().and_then(|package| package.saves.clone());
     }
 
     pub(crate) fn adapter(&self) -> Option<GameAdapterId>
@@ -256,10 +278,9 @@ fn external_packages_for_root(root: &Path) -> Vec<crate::capabilities::package_s
     return load_matching_external_packages(root);
 }
 
-/// The adopt policy a loaded package declares for a compiled adapter.
-pub(crate) fn adopt_spec_for_adapter(
+fn load_package_for_adapter(
     adapter: GameAdapterId,
-) -> Option<crate::capabilities::package_store::AdoptSpec>
+) -> Option<crate::capabilities::package_store::LoadedPackage>
 {
     let package_roots = crate::capabilities::platform_package_roots().ok()?;
     let packages = crate::capabilities::load_packages(&package_roots).ok()?;
@@ -269,39 +290,26 @@ pub(crate) fn adopt_spec_for_adapter(
         {
             continue;
         };
-        if package.adapter != Some(adapter)
+        if package.adapter == Some(adapter)
         {
-            continue;
-        }
-        if let Some(adopt) = &package.adopt
-        {
-            return Some(adopt.clone());
+            return Some(package.clone());
         }
     }
     return None;
 }
 
+/// The adopt policy a loaded package declares for a compiled adapter.
+pub(crate) fn adopt_spec_for_adapter(
+    adapter: GameAdapterId,
+) -> Option<crate::capabilities::package_store::AdoptSpec>
+{
+    return load_package_for_adapter(adapter)?.adopt;
+}
+
 /// The saves policy a loaded package declares for a compiled adapter.
 pub(crate) fn saves_spec_for_adapter(adapter: GameAdapterId) -> Option<crate::prelude::SaveSpec>
 {
-    let package_roots = crate::capabilities::platform_package_roots().ok()?;
-    let packages = crate::capabilities::load_packages(&package_roots).ok()?;
-    for record in packages.records()
-    {
-        let PackageOutcome::Loaded(package) = &record.outcome else
-        {
-            continue;
-        };
-        if package.adapter != Some(adapter)
-        {
-            continue;
-        }
-        if let Some(saves) = &package.saves
-        {
-            return Some(saves.clone());
-        }
-    }
-    return None;
+    return load_package_for_adapter(adapter)?.saves;
 }
 
 /// Whether `root` is a game install this manager can recognize: a compiled

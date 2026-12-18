@@ -74,9 +74,10 @@ pub(crate)     use crate::game::AdoptStyle;
             game_root.display()
         )));
     }
-    if let Some(install) = discover_install_at(game_root)
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(install) = context.install.as_ref()
     {
-        if let Some(spec) = crate::game::adopt_spec_for_adapter(install.adapter)
+        if let Some(spec) = context.compiled_adopt_spec()
         {
             match spec.style.as_str()
             {
@@ -89,7 +90,7 @@ pub(crate)     use crate::game::AdoptStyle;
                         Some(&spec),
                     ));
                 }
-                "mods-tree" => return Ok(collect_saints_row_adopt(game_root, &install)),
+                "mods-tree" => return Ok(collect_saints_row_adopt(game_root, install)),
                 _ => {}
             }
         }
@@ -97,23 +98,19 @@ pub(crate)     use crate::game::AdoptStyle;
         {
             AdoptStyle::Loose(folders) =>
             {
-                return Ok(collect_loose_adopt(game_root, &install, folders));
+                return Ok(collect_loose_adopt(game_root, install, folders));
             }
-            AdoptStyle::SaintsRow => return Ok(collect_saints_row_adopt(game_root, &install)),
+            AdoptStyle::SaintsRow => return Ok(collect_saints_row_adopt(game_root, install)),
             AdoptStyle::ModLoader => {}
         }
     }
-    else
+    else if let Some(external) = context.external_install()
     {
-        let context = crate::game::GameContext::resolve(game_root);
-        if let Some(external) = context.external_install()
-        {
-            return Ok(collect_package_adopt(
-                game_root,
-                &external,
-                context.adopt_spec().as_ref(),
-            ));
-        }
+        return Ok(collect_package_adopt(
+            game_root,
+            &external,
+            context.adopt_spec().as_ref(),
+        ));
     }
     let profile = read_active_profile(game_root);
     let known_folders = manager_mod_folders(game_root);
