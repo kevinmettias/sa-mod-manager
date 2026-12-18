@@ -1236,6 +1236,24 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
     {
         Vec::new()
     };
+    let mut variant_documents_folders = Vec::new();
+    if let Some(entries) = table.get("variant")
+    {
+        let Some(entries) = entries.as_array() else
+        {
+            return Err("field `variant` must be an array of tables".to_string());
+        };
+        for entry in entries
+        {
+            let Some(entry) = entry.as_table() else
+            {
+                return Err("saves.variant entries must be tables".to_string());
+            };
+            let variant = required_text(entry, "variant")?.to_string();
+            let folders = parse_folder_list(entry, "folders")?;
+            variant_documents_folders.push((variant, folders));
+        }
+    }
     let local_app_data_folder = if table.contains_key("local_app_data_folder")
     {
         Some(parse_folder_segments(
@@ -1282,14 +1300,52 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
             return Err(format!("save digit prefix `{prefix}` must be letters, digits, `_` or `-`"));
         }
     }
-    if suffixes.is_empty() && digit_prefixes.is_empty()
+    let digit_prefix_suffixes = parse_string_pairs(table, "digit_prefix_suffixes")?;
+    for (prefix, suffix) in &digit_prefix_suffixes
     {
-        return Err("saves capability must declare `suffixes` or `digit_prefixes`".to_string());
+        if prefix.is_empty()
+            || !prefix
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+        {
+            return Err(format!("save digit prefix `{prefix}` must be letters, digits, `_` or `-`"));
+        }
+        if !suffix.starts_with('.') || suffix.len() < 2
+        {
+            return Err(format!("save digit suffix `{suffix}` must be a file extension like `.b`"));
+        }
+    }
+    if suffixes.is_empty() && digit_prefixes.is_empty() && digit_prefix_suffixes.is_empty()
+    {
+        return Err(
+            "saves capability must declare `suffixes`, `digit_prefixes` or `digit_prefix_suffixes`"
+                .to_string(),
+        );
     }
     let snapshot_extra_files = optional_string_list(table, "snapshot_extra_files")?;
     for file in &snapshot_extra_files
     {
         validate_discovery_name("snapshot file", file)?;
+    }
+    let snapshot_extra_patterns = optional_string_list(table, "snapshot_extra_patterns")?;
+    for pattern in &snapshot_extra_patterns
+    {
+        if pattern.is_empty()
+            || pattern.contains('/')
+            || pattern.contains('\\')
+            || pattern.contains(':')
+            || pattern.contains("..")
+            || pattern.matches('*').count() > 1
+        {
+            return Err(format!(
+                "snapshot pattern `{pattern}` must be one file name with at most one `*`"
+            ));
+        }
+    }
+    let snapshot_directories = optional_string_list(table, "snapshot_directories")?;
+    for directory in &snapshot_directories
+    {
+        validate_discovery_name("snapshot directory", directory)?;
     }
     let recursive = table
         .get("recursive")
@@ -1300,13 +1356,56 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
         })?;
     return Ok(SaveSpec {
         documents_folders,
+        variant_documents_folders,
         local_app_data_folder,
         steam_app_id,
         suffixes: suffixes.into_iter().map(|suffix| suffix.to_ascii_lowercase()).collect(),
         digit_prefixes: digit_prefixes.into_iter().map(|prefix| prefix.to_ascii_lowercase()).collect(),
+        digit_prefix_suffixes: digit_prefix_suffixes
+            .into_iter()
+            .map(|(prefix, suffix)| (prefix.to_ascii_lowercase(), suffix.to_ascii_lowercase()))
+            .collect(),
         snapshot_extra_files,
+        snapshot_extra_patterns: snapshot_extra_patterns
+            .into_iter()
+            .map(|pattern| pattern.to_ascii_lowercase())
+            .collect(),
+        snapshot_directories: snapshot_directories
+            .into_iter()
+            .map(|directory| directory.to_ascii_lowercase())
+            .collect(),
         recursive,
     });
+}
+
+fn parse_string_pairs(table: &toml::Table, key: &str) -> Result<Vec<(String, String)>, String>
+{
+    let Some(value) = table.get(key) else
+    {
+        return Ok(Vec::new());
+    };
+    let Some(items) = value.as_array() else
+    {
+        return Err(format!("field `{key}` must be an array of string pairs"));
+    };
+    let mut pairs = Vec::with_capacity(items.len());
+    for item in items
+    {
+        let Some(pair) = item.as_array() else
+        {
+            return Err(format!("field `{key}` must be an array of string pairs"));
+        };
+        let [first, second] = pair.as_slice() else
+        {
+            return Err(format!("field `{key}` entries must have exactly two strings"));
+        };
+        let (Some(first), Some(second)) = (first.as_str(), second.as_str()) else
+        {
+            return Err(format!("field `{key}` entries must be strings"));
+        };
+        pairs.push((first.to_string(), second.to_string()));
+    }
+    return Ok(pairs);
 }
 
 fn parse_folder_list(table: &toml::Table, key: &str) -> Result<Vec<Vec<String>>, String>

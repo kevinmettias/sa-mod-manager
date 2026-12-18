@@ -68,7 +68,7 @@ fn scan_package_saves(root: &Path, spec: &SaveSpec) -> Result<Vec<SaveFile>, App
         }
         let metadata = fs::metadata(&path)?;
         saves.push(SaveFile {
-            slot: None,
+            slot: spec.slot_for_file_name(&name),
             name,
             path: path.display().to_string(),
             size: metadata.len(),

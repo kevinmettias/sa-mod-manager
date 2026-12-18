@@ -87,18 +87,25 @@ fn package_save_rules_scan_matching_files()
 
     let spec = SaveSpec {
         documents_folders: Vec::new(),
+        variant_documents_folders: Vec::new(),
         local_app_data_folder: None,
         steam_app_id: None,
         suffixes: vec![".sv7".to_string()],
         digit_prefixes: vec!["slot".to_string()],
+        digit_prefix_suffixes: Vec::new(),
         snapshot_extra_files: vec!["profile.dat".to_string()],
+        snapshot_extra_patterns: Vec::new(),
+        snapshot_directories: Vec::new(),
         recursive: true,
     };
     let rules = SaveRules::Package(spec);
 
     let saves = scan_saves_for_rules(&root, Some(&rules)).fixture("scan");
     assert_eq!(saves.len(), SAMPLE_COUNT + 1);
-    assert!(saves.iter().all(|save| save.slot.is_none()));
+    assert!(saves
+        .iter()
+        .find(|save| save.name == "Slot07")
+        .is_some_and(|save| save.slot.is_some()));
     assert!(rules.matches_file_name("SLOT12"));
     assert!(!rules.matches_file_name("slot.bak"));
     fs::remove_dir_all(&root).fixture("remove fixture");

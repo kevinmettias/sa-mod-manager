@@ -188,10 +188,7 @@ impl SavesStrategy
                 local_app_data_folder: None,
             },
             SavesStrategy::GtaSa => SaveLocations {
-                documents_folders: &[
-                    &["GTA San Andreas User Files"],
-                    &["Rockstar Games", "GTA IV"],
-                ],
+                documents_folders: &[&["GTA San Andreas User Files"]],
                 variant_documents_folders: &[],
                 steam_app_id: None,
                 local_app_data_folder: None,

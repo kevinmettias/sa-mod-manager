@@ -1,17 +1,16 @@
 //! Readmes that rule out the adapter's loader layout, and the target strategy a vetoed package gets.
 use crate::prelude::TargetStrategy;
 
-use super::{PackageReport, discover_install_at, BTreeSet, Component, GameAdapterId};
+use super::{PackageReport, BTreeSet, Component, GameAdapterId};
 
 /// A package whose readme rules out the adapter's loader layout must not get a
 /// loader root from the mirror heuristic. GTA SA readmes say "not compatible
 /// with ModLoader installation" for packages meant to sit directly in the game
 /// tree; without this the detector still routes `data/`/`models/` into
 /// `modloader/<mod>` and delivers any root-level ASI a second time.
-pub(in crate::planning::analysis) fn apply_readme_placement_vetoes(report: &mut PackageReport)
+pub(in crate::planning::analysis) fn apply_readme_placement_vetoes(report: &mut PackageReport, context: &crate::game::GameContext)
 {
-    let Some(adapter) = discover_install_at(&report.game_root).map(|install| install.adapter)
-    else
+    let Some(adapter) = context.adapter() else
     {
         return;
     };

@@ -22,7 +22,19 @@ pub(crate) fn snapshot_candidates_for_rules(
         };
         return snapshot_candidates_for_adapter(root, adapter);
     };
-    let files = collect_files_recursive(root)?;
+    let files = if spec.recursive
+    {
+        collect_files_recursive(root)?
+    }
+    else
+    {
+        fs::read_dir(root)
+            .with_context(|| format!("read save directory {}", root.display()))?
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.path())
+            .filter(|path| path.is_file())
+            .collect()
+    };
     let extra_files: Vec<String> = spec
         .snapshot_extra_files
         .iter()
@@ -36,7 +48,29 @@ pub(crate) fn snapshot_candidates_for_rules(
                 .and_then(OsStr::to_str)
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            return spec.matches_file_name(&name) || extra_files.contains(&name);
+            if super::super::save_sets::is_cloud_sync_path(&name)
+            {
+                return false;
+            }
+            if spec.matches_file_name(&name)
+                || extra_files.contains(&name)
+                || spec.matches_snapshot_pattern(&name)
+            {
+                return true;
+            }
+            if spec.snapshot_directories.is_empty()
+            {
+                return false;
+            }
+            let relative = path
+                .strip_prefix(root)
+                .map(|relative| relative.to_string_lossy().replace('\\', "/").to_ascii_lowercase())
+                .unwrap_or_default();
+            let mut segments: Vec<&str> = relative.split('/').collect();
+            segments.pop();
+            return segments
+                .iter()
+                .any(|segment| spec.snapshot_directories.iter().any(|directory| directory == segment));
         })
         .collect();
     selected.sort();

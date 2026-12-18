@@ -1,0 +1,5 @@
+[saves]
+documents_folders = [["My Games", "Saints Row 2"]]
+local_app_data_folder = ["THQ", "Saints Row 2"]
+suffixes = [".bbsave"]
+snapshot_extra_files = ["profile.dat", "settings.dat"]

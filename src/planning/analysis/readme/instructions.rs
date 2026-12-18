@@ -4,12 +4,11 @@ use super::{PackageReport, package_source_candidates, discover_install_at, insta
 
 pub(in crate::planning::analysis) const CONFIDENCE_PERCENT_SCALE: f32 = 100.0;
 
-pub(in crate::planning::analysis) fn collect_readme_instructions(report: &mut PackageReport)
+pub(in crate::planning::analysis) fn collect_readme_instructions(report: &mut PackageReport, context: &crate::game::GameContext)
 {
     let source_candidates = package_source_candidates(report);
-    let install = discover_install_at(&report.game_root);
-    let adapter = install.as_ref().map(|install| install.adapter);
-    let game_root_aliases = install_root_aliases(install.as_ref());
+    let adapter = context.adapter();
+    let game_root_aliases = install_root_aliases(context.install.as_ref());
     let line_inputs = ReadmeLineInputs {
         source_candidates: &source_candidates,
         adapter,

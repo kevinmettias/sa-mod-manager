@@ -360,6 +360,72 @@ fn bundled_placement_data_matches_the_compiled_strategy()
 }
 
 #[test]
+fn bundled_saves_data_matches_the_compiled_strategy()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let names = [
+        "slot1.bbsave",
+        "sr3save_00.sr3s_pc",
+        "sr3save_01.sr3s",
+        "SGTA400",
+        "SGTA50001",
+        "GTASAsf2.b",
+        "notes.txt",
+    ];
+    for adapter in [
+        GameAdapterId::GtaSa,
+        GameAdapterId::GtaIv,
+        GameAdapterId::GtaV,
+        GameAdapterId::SaintsRow2,
+        GameAdapterId::SaintsRow3,
+    ]
+    {
+        let spec = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.saves.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares saves data");
+        for name in names
+        {
+            assert_eq!(
+                spec.matches_file_name(name),
+                adapter.is_save_file_name(name),
+                "{} save classification for {name}",
+                adapter.as_str()
+            );
+        }
+        let compiled = adapter.save_locations();
+        let compiled_documents: Vec<Vec<String>> = compiled
+            .documents_folders
+            .iter()
+            .map(|folder| folder.iter().map(|segment| (*segment).to_string()).collect())
+            .collect();
+        assert_eq!(spec.documents_folders, compiled_documents);
+        assert_eq!(
+            spec.local_app_data_folder.as_ref(),
+            compiled
+                .local_app_data_folder
+                .map(|folder| folder.iter().map(|segment| (*segment).to_string()).collect::<Vec<_>>())
+                .as_ref()
+        );
+        assert_eq!(spec.steam_app_id.as_deref(), compiled.steam_app_id);
+    }
+}
+
+#[test]
 fn conflict_selection_is_authoritative()
 {
     for adapter in SAMPLE_ADAPTERS

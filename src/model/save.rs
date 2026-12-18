@@ -55,11 +55,22 @@ pub(crate) struct SavePolicy
 pub(crate) struct SaveSpec
 {
     pub(crate) documents_folders: Vec<Vec<String>>,
+    /// Documents-relative folders that belong to one variant alone, searched
+    /// first for that variant and never for another.
+    pub(crate) variant_documents_folders: Vec<(String, Vec<Vec<String>>)>,
     pub(crate) local_app_data_folder: Option<Vec<String>>,
     pub(crate) steam_app_id: Option<String>,
     pub(crate) suffixes: Vec<String>,
     pub(crate) digit_prefixes: Vec<String>,
+    /// Prefix and trailing suffix around a numeric slot (`gtasasf` + `.b`).
+    pub(crate) digit_prefix_suffixes: Vec<(String, String)>,
     pub(crate) snapshot_extra_files: Vec<String>,
+    /// Single-segment file name patterns with one `*` wildcard
+    /// (`gta_sa*.set`).
+    pub(crate) snapshot_extra_patterns: Vec<String>,
+    /// Directory segment names whose whole subtree a snapshot keeps
+    /// (`profiles` keeps `Profiles/<id>/...`).
+    pub(crate) snapshot_directories: Vec<String>,
     pub(crate) recursive: bool,
 }
 
@@ -78,6 +89,69 @@ impl SaveSpec
             if let Some(rest) = lower.strip_prefix(prefix)
                 && !rest.is_empty()
                 && rest.chars().all(|character| character.is_ascii_digit())
+            {
+                return true;
+            }
+        }
+        for (prefix, suffix) in &self.digit_prefix_suffixes
+        {
+            if let Some(rest) = lower
+                .strip_prefix(prefix)
+                .and_then(|rest| rest.strip_suffix(suffix))
+                && !rest.is_empty()
+                && rest.chars().all(|character| character.is_ascii_digit())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// The numeric slot a file name carries under this spec's digit rules.
+    pub(crate) fn slot_for_file_name(&self, name: &str) -> Option<u32>
+    {
+        let lower = name.to_ascii_lowercase();
+        for prefix in &self.digit_prefixes
+        {
+            if let Some(rest) = lower.strip_prefix(prefix)
+                && !rest.is_empty()
+                && rest.chars().all(|character| character.is_ascii_digit())
+                && let Ok(slot) = rest.parse::<u32>()
+            {
+                return Some(slot);
+            }
+        }
+        for (prefix, suffix) in &self.digit_prefix_suffixes
+        {
+            if let Some(rest) = lower
+                .strip_prefix(prefix)
+                .and_then(|rest| rest.strip_suffix(suffix))
+                && !rest.is_empty()
+                && rest.chars().all(|character| character.is_ascii_digit())
+                && let Ok(slot) = rest.parse::<u32>()
+            {
+                return Some(slot);
+            }
+        }
+        return None;
+    }
+
+    /// Whether a lowercased file name matches a single-wildcard snapshot pattern.
+    pub(crate) fn matches_snapshot_pattern(&self, name: &str) -> bool
+    {
+        let lower = name.to_ascii_lowercase();
+        for pattern in &self.snapshot_extra_patterns
+        {
+            if let Some((prefix, suffix)) = pattern.split_once('*')
+            {
+                if lower.len() >= prefix.len().saturating_add(suffix.len())
+                    && lower.starts_with(prefix)
+                    && lower.ends_with(suffix)
+                {
+                    return true;
+                }
+            }
+            else if lower == *pattern
             {
                 return true;
             }
@@ -134,10 +208,14 @@ impl ResolvedSavePolicy
     /// external package's saves spec. `None` keeps the historical SA default.
     pub(crate) fn save_rules(&self) -> Option<SaveRules>
     {
+        if let Some(spec) = &self.package_saves
+        {
+            return Some(SaveRules::Package(spec.clone()));
+        }
         if let Some(adapter) = self.adapter
         {
             return Some(SaveRules::Adapter(adapter));
         }
-        return self.package_saves.clone().map(SaveRules::Package);
+        return None;
     }
 }

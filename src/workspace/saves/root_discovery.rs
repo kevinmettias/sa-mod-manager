@@ -51,7 +51,7 @@ pub(crate) fn discover_save_root_for_policy(
     }
     if let Some(rules) = policy.save_rules()
     {
-        return discover_save_root_for_rules(&rules, None);
+        return discover_save_root_for_rules(&rules, None, None);
     }
     return discover_save_root_for_adapter(policy.adapter, None);
 }
@@ -61,6 +61,7 @@ pub(crate) fn discover_save_root_for_policy(
 /// existing candidate that already holds saves, else the first existing one.
 pub(crate) fn discover_save_root_for_rules(
     rules: &SaveRules,
+    variant: Option<&str>,
     explicit: Option<&Path>,
 ) -> Result<PathBuf, AppError>
 {
@@ -68,7 +69,26 @@ pub(crate) fn discover_save_root_for_rules(
     {
         return Ok(root.to_path_buf());
     }
-    let candidates = save_root_candidates_for_rules_from(Some(rules), &DocumentHomes::current());
+    let homes = DocumentHomes::current();
+    let own = variant_save_candidates_for_rules(Some(rules), variant, &homes);
+    if let Some(folder) = own.iter().find(|candidate| {
+        candidate.is_dir()
+            && scan_saves_for_rules(candidate, Some(rules))
+                .is_ok_and(|saves| !saves.is_empty())
+    })
+    {
+        return Ok(folder.clone());
+    }
+    let mut candidates = own;
+    candidates.extend(save_root_candidates_for_rules_from(Some(rules), &homes));
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    candidates.retain(|path| {
+        seen.insert(
+            path.to_string_lossy()
+                .replace('\\', "/")
+                .to_ascii_lowercase(),
+        )
+    });
     let with_saves: Vec<&PathBuf> = candidates
         .iter()
         .filter(|candidate| candidate.is_dir())
@@ -326,6 +346,49 @@ pub(super) fn steam_userdata_remote_candidates(app_id: &str) -> Vec<PathBuf>
         }
     }
     return paths;
+}
+
+fn variant_save_candidates_for_rules(
+    rules: Option<&SaveRules>,
+    variant: Option<&str>,
+    homes: &DocumentHomes,
+) -> Vec<PathBuf>
+{
+    match rules
+    {
+        Some(SaveRules::Adapter(adapter)) =>
+        {
+            return variant_save_candidates_from(Some(*adapter), variant, homes);
+        }
+        Some(SaveRules::Package(spec)) =>
+        {
+            let Some(variant) = variant else
+            {
+                return Vec::new();
+            };
+            let mut candidates = Vec::new();
+            for (owner, folders) in &spec.variant_documents_folders
+            {
+                if !owner.eq_ignore_ascii_case(variant)
+                {
+                    continue;
+                }
+                for folder in folders
+                {
+                    for home in homes.documents()
+                    {
+                        let candidate = folder.iter().fold(home, |path, segment| path.join(segment));
+                        if !candidates.contains(&candidate)
+                        {
+                            candidates.push(candidate);
+                        }
+                    }
+                }
+            }
+            return candidates;
+        }
+        None => return Vec::new(),
+    }
 }
 
 /// The Documents folders that belong to `variant` alone, in each Documents

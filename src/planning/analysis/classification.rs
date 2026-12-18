@@ -36,13 +36,12 @@ pub(super) use self::loader_distribution::mark_loader_distribution;
 pub(super) use self::architecture_builds::release_own_architecture_build;
 pub(super) use self::identical_payloads::mark_identical_payload_siblings;
 
-pub(super) fn classify_entries(report: &mut PackageReport)
+pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game::GameContext)
 {
     let mut roots: BTreeMap<String, InstallCandidate> = BTreeMap::new();
     let mut state = EntryClassificationState::default();
     // Placement overrides that are adapter-specific: scripts/ () for GTA IV/V and
     // Mods/ trees for Saints Row.
-    let context = crate::game::GameContext::resolve(&report.game_root);
     let adapter = context.adapter();
     let package_components = context.component_rules();
 

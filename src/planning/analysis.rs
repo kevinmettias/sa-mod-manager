@@ -73,19 +73,20 @@ pub(crate) fn analyze_package_with_options(
 {
     let kind = package_kind_or_error(package)?;
     let entries = package_entries(package)?;
+    let context = crate::game::GameContext::resolve(game_root);
     let mut report = empty_package_report(package, game_root, kind, entries);
     collect_wrap_manifest_roots(&mut report)?;
-    classify_entries(&mut report);
+    classify_entries(&mut report, &context);
     report.manual_payloads =
         collect_manual_payloads(&report.game_root, &report.entries, &report.install_candidates);
     report.package_metadata = collect_package_metadata(&report.package, &report.entries);
     report.shape = Some(classify_package_shape(&report.entries));
     collect_readme_documents(&mut report)?;
-    apply_readme_placement_vetoes(&mut report);
+    apply_readme_placement_vetoes(&mut report, &context);
     // Install options are discovered before instructions are parsed so a readme
     // inside one variant can be kept from borrowing its sibling's files.
     add_readme_install_options(&mut report);
-    collect_readme_instructions(&mut report);
+    collect_readme_instructions(&mut report, &context);
     apply_readme_placement_instructions(&mut report);
     apply_readme_author_sources(&mut report);
     order_overlay_candidates(&mut report.install_candidates);
