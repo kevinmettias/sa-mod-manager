@@ -73,7 +73,7 @@ mod prelude
         extract_archive_entry_to_file, extract_archive_to_directory,
         extract_archive_to_named_staging, is_nested_archive_entry,
         list_archive_entries_native, list_archive_failed_error_detail,
-        collect_manual_payloads, collect_package_metadata, is_documentation_path,
+        collect_manual_payloads, collect_manual_payloads_for_install, collect_package_metadata, is_documentation_path,
         recovered_manual_payloads,
         missing_7zip_error_for_package,
         path_from_package_root, parse_loot_rules, merge_loot_rules, document_text, LootRules,

@@ -34,7 +34,7 @@ pub(crate) use self::readme::{
 
 use crate::prelude::{
     AppError, BTreeSet, MultiVolumePart, PackageEntry, PackageKind, PackageReport, Path, classify_package_shape,
-    collect_manual_payloads, collect_package_metadata, external_container, multi_volume_part, normalize_path,
+    collect_manual_payloads_for_install, collect_package_metadata, external_container, multi_volume_part, normalize_path,
     synthesize_unrecognized_payloads,
 };
 
@@ -77,8 +77,12 @@ pub(crate) fn analyze_package_with_options(
     let mut report = empty_package_report(package, game_root, kind, entries);
     collect_wrap_manifest_roots(&mut report)?;
     classify_entries(&mut report, &context);
-    report.manual_payloads =
-        collect_manual_payloads(&report.game_root, &report.entries, &report.install_candidates);
+    report.manual_payloads = collect_manual_payloads_for_install(
+        &report.game_root,
+        context.install.as_ref(),
+        &report.entries,
+        &report.install_candidates,
+    );
     report.package_metadata = collect_package_metadata(&report.package, &report.entries);
     report.shape = Some(classify_package_shape(&report.entries));
     collect_readme_documents(&mut report)?;

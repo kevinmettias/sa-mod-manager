@@ -39,8 +39,8 @@ pub(crate) use package_metadata::{
 };
 pub(crate) use readme_markers::{has_conflict_marker, is_conditional_conflict_advice};
 pub(crate) use manual_payloads::{
-    collect_manual_payloads, is_documentation_path, recovered_manual_payloads,
-    synthesize_unrecognized_payloads,
+    collect_manual_payloads, collect_manual_payloads_for_install, is_documentation_path,
+    recovered_manual_payloads, synthesize_unrecognized_payloads,
 };
 pub(crate) use path::{
     backup_relative_for_destination, ensure_destination_allowed, ensure_no_reparse_points,

@@ -20,10 +20,22 @@ pub(crate) fn collect_manual_payloads(
 ) -> Vec<ManualPayload>
 {
     let install = discover_install_at(game_root);
-    let adapter = install.as_ref().map(|install| install.adapter);
+    return collect_manual_payloads_for_install(game_root, install.as_ref(), entries, candidates);
+}
+
+/// As `collect_manual_payloads`, with the game install resolved once by the
+/// caller.
+pub(crate) fn collect_manual_payloads_for_install(
+    game_root: &Path,
+    install: Option<&GameInstall>,
+    entries: &[PackageEntry],
+    candidates: &[InstallCandidate],
+) -> Vec<ManualPayload>
+{
+    let adapter = install.map(|install| install.adapter);
     // The game's own executables are runtime, never mod content. A package that
     // ships one would otherwise lose it silently (flagged as a risk only).
-    let game_executables: BTreeSet<String> = match install.as_ref()
+    let game_executables: BTreeSet<String> = match install
     {
         Some(install) =>
         {
