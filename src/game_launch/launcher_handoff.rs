@@ -143,6 +143,15 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
                     running.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
                 );
             }
+            // Block on the game itself until it exits, rather than list every
+            // process twice a second for the whole session: that polling cost
+            // about 2% of a core for as long as the game ran.
+            // One that cannot be opened is polled instead.
+            if !running.into_iter().all(wait_for_exit)
+            {
+                std::thread::sleep(HANDOFF_POLL);
+            }
+            continue;
         }
         std::thread::sleep(HANDOFF_POLL);
     }
@@ -167,6 +176,8 @@ pub(crate) fn running_install_programs(game_root: &Path) -> Vec<u32>
                 let image = comparable_path(&winproc::program_image_path(pid)?);
                 return image.starts_with(&format!("{root}\\")).then_some(pid);
             })
+            // An exited game still held open by something is no longer running.
+            .filter(|pid| winproc::program_start_ticks(*pid).is_some())
             .collect();
     }
     #[cfg(not(windows))]
@@ -253,4 +264,17 @@ const FILE_TIME_TICKS_PER_SEC: u64 = 10_000_000;
 pub(super) fn unix_from_file_time(ticks: u64) -> u64
 {
     return (ticks / FILE_TIME_TICKS_PER_SEC).saturating_sub(FILE_TIME_EPOCH_OFFSET_SECS);
+}
+
+/// Block until the program exits; `false` when it could not be waited on.
+#[cfg(windows)]
+fn wait_for_exit(pid: u32) -> bool
+{
+    return winproc::wait_for_program_exit(pid);
+}
+
+#[cfg(not(windows))]
+fn wait_for_exit(_pid: u32) -> bool
+{
+    return false;
 }
