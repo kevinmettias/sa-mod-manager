@@ -422,6 +422,7 @@ pub(crate) struct AddonPacksSpec
 pub(crate) struct CompatibilitySpec
 {
     pub(crate) manual_payloads: Vec<ManualPayloadRuleSpec>,
+    pub(crate) installer_package_extensions: Vec<String>,
     pub(crate) addon_packs: Option<AddonPacksSpec>,
 }
 
@@ -1257,6 +1258,30 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             });
         }
     }
+    let mut installer_package_extensions = Vec::new();
+    if let Some(value) = root.get("tool_steps")
+    {
+        let Some(table) = value.as_table() else
+        {
+            return Err(format!("{} field `tool_steps` must be a table", path.display()));
+        };
+        for extension in optional_string_list(table, "installer_extensions")?
+        {
+            let lower = extension.trim_start_matches('.').to_ascii_lowercase();
+            if lower.is_empty()
+                || lower.len() > 24
+                || !lower
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+            {
+                return Err(format!(
+                    "{} installer extension `{extension}` is not a file extension",
+                    path.display()
+                ));
+            }
+            installer_package_extensions.push(lower);
+        }
+    }
     let addon_packs = if let Some(value) = root.get("addon_packs")
     {
         let Some(table) = value.as_table() else
@@ -1281,15 +1306,18 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
     {
         None
     };
-    if manual_payloads.is_empty() && addon_packs.is_none()
+    if manual_payloads.is_empty()
+        && installer_package_extensions.is_empty()
+        && addon_packs.is_none()
     {
         return Err(format!(
-            "{} declares no manual payload rules or add-on pack layout",
+            "{} declares no manual payload rules, installer package extensions or add-on pack layout",
             path.display()
         ));
     }
     return Ok(CompatibilitySpec {
         manual_payloads,
+        installer_package_extensions,
         addon_packs,
     });
 }

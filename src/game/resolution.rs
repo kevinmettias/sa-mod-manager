@@ -242,6 +242,29 @@ impl GameContext
         return adapter.and_then(|adapter| adapter.manual_payload_rule(extension));
     }
 
+    /// Whether an extension names an installer package a tool applies (an
+    /// OpenIV `.oiv` or a package-declared installer extension).
+    pub(crate) fn is_installer_package_extension(
+        &self,
+        adapter: Option<GameAdapterId>,
+        extension: &str,
+    ) -> bool
+    {
+        if let Some(spec) = self.compatibility()
+        {
+            let lower = extension.to_ascii_lowercase();
+            return spec
+                .installer_package_extensions
+                .iter()
+                .any(|known| known == &lower);
+        }
+        return match adapter
+        {
+            Some(adapter) => adapter.is_installer_package_extension(extension),
+            None => extension.eq_ignore_ascii_case("oiv"),
+        };
+    }
+
     /// Guidance for an add-on pack that must be listed in the game's pack list
     /// before the game loads it.
     pub(crate) fn add_on_pack_registration_reason(

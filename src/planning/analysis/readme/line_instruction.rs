@@ -71,7 +71,11 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
     // A readme that names an installer package (`Tunnel Light Fix.oiv`) is
     // giving an OpenIV step. Copying the folder that holds the package would
     // install nothing the game reads and pollute the target.
-    if let Some(package) = installer_package_named_in_text(trimmed, inputs.adapter)
+    if let Some(package) = installer_package_named_in_text(
+        trimmed,
+        inputs.game_context,
+        inputs.adapter,
+    )
     {
         return Some(review_only_instruction(
             &instruction_context,

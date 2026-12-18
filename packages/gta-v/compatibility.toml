@@ -17,3 +17,6 @@ reason = "binary patch must be applied by the game's patcher, not copied"
 
 [addon_packs]
 official_folder = "update/x64/dlcpacks"
+
+[tool_steps]
+installer_extensions = ["oiv"]

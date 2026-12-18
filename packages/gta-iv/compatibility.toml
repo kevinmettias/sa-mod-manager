@@ -13,3 +13,6 @@ reason = "OpenIV package (.oiv); apply it in OpenIV, not as loose files"
 extensions = ["vcdiff", "xdelta"]
 tool = "xdelta3-compatible patcher"
 reason = "binary patch must be applied by the game's patcher, not copied"
+
+[tool_steps]
+installer_extensions = ["oiv"]

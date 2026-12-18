@@ -34,10 +34,13 @@ pub(super) fn is_payload_planned(
     }
     let path = normalize_path(&payload.path).to_ascii_lowercase();
     // A copy never applies these, so a planned folder holding one still
-    // leaves the step to do: an OpenIV package is installed through OpenIV
-    // (the game never reads it loose), and a game executable is a protected
-    // file no run copies.
-    if path.ends_with(".oiv") || payload.tool == "game executable"
+    // leaves the step to do: an installer package is applied by its tool (the
+    // game never reads it loose), and a game executable is a protected file no
+    // run copies.
+    let installer_package = path
+        .rsplit_once('.')
+        .is_some_and(|(_, extension)| context.is_installer_package_extension(adapter, extension));
+    if installer_package || payload.tool == "game executable"
     {
         return false;
     }

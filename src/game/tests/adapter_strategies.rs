@@ -442,6 +442,16 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
                 "{} manual payload rule for .{extension}",
                 adapter.as_str()
             );
+            let declared_installer = spec
+                .installer_package_extensions
+                .iter()
+                .any(|known| known == extension);
+            assert_eq!(
+                declared_installer,
+                adapter.is_installer_package_extension(extension),
+                "{} installer package rule for .{extension}",
+                adapter.as_str()
+            );
         }
         let compiled_addon = adapter.add_on_pack_registration_reason("MyPack/dlc.rpf").is_some();
         assert_eq!(
