@@ -6,6 +6,7 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
     line: &str,
     source: Option<&str>,
     game_root_aliases: &[String],
+    game_context: &crate::game::GameContext,
     adapter: Option<GameAdapterId>,
 ) -> Option<String>
 {
@@ -22,7 +23,7 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
     {
         return Some("CLEO".to_string());
     }
-    if has_sa_modloader_name(line, adapter)
+    if game_context.readme_loader_named(adapter, line)
     {
         return Some("modloader".to_string());
     }

@@ -456,6 +456,16 @@ pub(crate) struct CompatibilitySpec
     pub(crate) addon_packs: Option<AddonPacksSpec>,
 }
 
+/// Loader vocabulary a package declares in `readme.toml`: how its readmes name
+/// the loader, rule it out, or name an install without it.
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
+pub(crate) struct ReadmeSpec
+{
+    pub(crate) loader_names: Vec<String>,
+    pub(crate) loader_veto_phrases: Vec<String>,
+    pub(crate) loader_free_phrases: Vec<String>,
+}
+
 /// How a run materializes files into the game folder, declared by
 /// `deployment.toml`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -485,6 +495,7 @@ pub(crate) struct LoadedPackage
     pub(crate) adapter: Option<GameAdapterId>,
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
+    pub(crate) readme: Option<ReadmeSpec>,
     pub(crate) compatibility: Option<CompatibilitySpec>,
     pub(crate) deployment: Option<DeploymentSpec>,
     pub(crate) conflicts: Option<ConflictsSpec>,
@@ -1116,6 +1127,16 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let readme = if capabilities
+        .iter()
+        .any(|capability| capability.as_str() == "readme")
+    {
+        Some(parse_readme_spec(&location.directory.join("readme.toml"))?)
+    }
+    else
+    {
+        None
+    };
     let compatibility = if capabilities
         .iter()
         .any(|capability| capability.as_str() == "compatibility")
@@ -1250,6 +1271,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         adapter,
         capabilities,
         metadata,
+        readme,
         compatibility,
         deployment,
         conflicts,
@@ -1583,6 +1605,45 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
         tool_step_extensions,
         content,
         addon_packs,
+    });
+}
+
+fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let Some(table) = root.get("loader").and_then(toml::Value::as_table) else
+    {
+        return Err(format!("{} must have a [loader] table", path.display()));
+    };
+    let mut read_spec = |key: &str| -> Result<Vec<String>, String> {
+        let mut entries = Vec::new();
+        for phrase in optional_string_list(table, key)?
+        {
+            let lower = phrase.trim().to_lowercase();
+            if lower.is_empty()
+            {
+                return Err(format!("{} field `loader.{key}` has an empty phrase", path.display()));
+            }
+            entries.push(lower);
+        }
+        return Ok(entries);
+    };
+    let loader_names = read_spec("names")?;
+    let loader_veto_phrases = read_spec("veto_phrases")?;
+    let loader_free_phrases = read_spec("free_phrases")?;
+    if loader_names.is_empty()
+        && loader_veto_phrases.is_empty()
+        && loader_free_phrases.is_empty()
+    {
+        return Err(format!(
+            "{} readme capability declares no loader vocabulary",
+            path.display()
+        ));
+    }
+    return Ok(ReadmeSpec {
+        loader_names,
+        loader_veto_phrases,
+        loader_free_phrases,
     });
 }
 

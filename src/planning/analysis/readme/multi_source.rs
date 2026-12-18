@@ -97,7 +97,12 @@ pub(in crate::planning::analysis) fn readme_multi_folder_instructions(
         return Vec::new();
     }
     let local_context = readme_local_context(context, lower);
-    let inherited = multi_folder_target(&local_context, inputs.game_root_aliases, inputs.adapter);
+    let inherited = multi_folder_target(
+        &local_context,
+        inputs.game_root_aliases,
+        inputs.game_context,
+        inputs.adapter,
+    );
     if matches!(inherited, MultiFolderTarget::Unknown)
     {
         return Vec::new();
@@ -192,7 +197,12 @@ pub(in crate::planning::analysis) fn package_file_for_name(entries: &[PackageEnt
 }
 
 /// Package files the line names by file name, at any depth.
-pub(in crate::planning::analysis) fn multi_folder_target(line: &str, aliases: &[String], adapter: Option<GameAdapterId>) -> MultiFolderTarget
+pub(in crate::planning::analysis) fn multi_folder_target(
+    line: &str,
+    aliases: &[String],
+    game_context: &crate::game::GameContext,
+    adapter: Option<GameAdapterId>,
+) -> MultiFolderTarget
 {
     // "Extract the CLEO and modloader folders to your GTA SA folder": both
     // loader words are sources, and the sentence states the game folder. The
@@ -201,7 +211,7 @@ pub(in crate::planning::analysis) fn multi_folder_target(line: &str, aliases: &[
     {
         return MultiFolderTarget::KeepFolderName;
     }
-    if has_sa_modloader_name(line, adapter)
+    if game_context.readme_loader_named(adapter, line)
     {
         return MultiFolderTarget::Named("modloader".to_string());
     }

@@ -1,0 +1,41 @@
+# How San Andreas readmes name ModLoader, rule it out, or name the install
+# without it (English plus the readme language packs).
+[loader]
+names = ["modloader", "mod loader", "mod-loader", "модлоадер"]
+veto_phrases = [
+    "not compatible with modloader",
+    "not compatible with mod loader",
+    "not compatible with mod-loader",
+    "do not use modloader",
+    "don't use modloader",
+    "não é compatível com o modloader",
+    "não é compatível com modloader",
+    "incompatível com o modloader",
+    "não use o modloader",
+    "não use modloader",
+    "nao use modloader",
+    "no es compatible con modloader",
+    "no es compatible con el modloader",
+    "incompatible con modloader",
+    "no uses modloader",
+    "no use modloader",
+    "no usar modloader",
+    "не совместим с modloader",
+    "несовместим с modloader",
+    "не используйте modloader",
+    "nie jest kompatybilny z modloaderem",
+    "nie używaj modloadera",
+]
+free_phrases = [
+    "without modloader",
+    "without mod loader",
+    "sem modloader",
+    "sem mod loader",
+    "sin modloader",
+    "sin mod loader",
+    "bez modloadera",
+    "bez modloader",
+    "без modloader",
+    "без mod loader",
+    "без модлоадер",
+]

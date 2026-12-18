@@ -344,8 +344,22 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
             // the CLEO folder" step, "Copy the data folder to your GTA SA
             // directory" still goes to the game folder.
             let aliases = inputs.game_root_aliases;
-            line_stated_target(&line_context, source.as_deref(), aliases, inputs.adapter)
-                .or_else(|| infer_target_from_line(&evidence_context, source.as_deref(), aliases, inputs.adapter))
+            line_stated_target(
+                &line_context,
+                source.as_deref(),
+                aliases,
+                inputs.game_context,
+                inputs.adapter,
+            )
+            .or_else(|| {
+                infer_target_from_line(
+                    &evidence_context,
+                    source.as_deref(),
+                    aliases,
+                    inputs.game_context,
+                    inputs.adapter,
+                )
+            })
                 .map(|target| {
                     let keep_name = target == "."
                         && !crate::planning::readme_prose::is_game_root_folder_name(

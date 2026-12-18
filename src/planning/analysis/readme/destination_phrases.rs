@@ -29,6 +29,7 @@ pub(in crate::planning::analysis) fn line_stated_target(
     line: &str,
     source: Option<&str>,
     aliases: &[String],
+    game_context: &crate::game::GameContext,
     adapter: Option<GameAdapterId>,
 ) -> Option<String>
 {
@@ -37,7 +38,7 @@ pub(in crate::planning::analysis) fn line_stated_target(
     {
         return None;
     }
-    return infer_target_from_line(line, source, aliases, adapter);
+    return infer_target_from_line(line, source, aliases, game_context, adapter);
 }
 
 /// The words of an instruction before it says where its content goes: the

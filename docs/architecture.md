@@ -187,7 +187,8 @@ historical SA fallback) and passed through the plan build and readme contexts.
 
 External packages extend the same engine without host changes. `package.toml`
 declares capabilities whose files are validated on load: `game` (display name
-and Nexus/Vortex integration ids), `save-layout`,
+and Nexus/Vortex integration ids), `readme` (loader vocabulary, veto and
+loader-free phrases), `save-layout`,
 `progress`, `world-map`, plus `discovery` (executables, nested roots, loaders),
 `placement` (destination map, overlay folders/aliases, unknown-folder
 retention), `components` (package-defined content rules and per-component

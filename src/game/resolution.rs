@@ -309,6 +309,93 @@ impl GameContext
         return adapter.and_then(|adapter| adapter.manual_payload_rule(extension));
     }
 
+    /// Readme loader vocabulary the loaded package declares, for the compiled
+    /// adapter's package or a matching external package.
+    pub(crate) fn readme_spec(
+        &self,
+    ) -> Option<&crate::capabilities::package_store::ReadmeSpec>
+    {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.readme.as_ref();
+        }
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.readme.as_ref());
+    }
+
+    /// Whether a lowercased readme rules out this game's loader layout.
+    pub(crate) fn readme_loader_ruled_out(
+        &self,
+        adapter: Option<GameAdapterId>,
+        lower: &str,
+    ) -> bool
+    {
+        if let Some(spec) = self.readme_spec()
+        {
+            if spec
+                .loader_veto_phrases
+                .iter()
+                .any(|phrase| lower.contains(phrase))
+            {
+                return true;
+            }
+            if !spec
+                .loader_free_phrases
+                .iter()
+                .any(|phrase| lower.contains(phrase))
+            {
+                return false;
+            }
+            let mut rest = lower.to_string();
+            for phrase in &spec.loader_free_phrases
+            {
+                rest = rest.replace(phrase, " ");
+            }
+            return !spec.loader_names.iter().any(|name| rest.contains(name));
+        }
+        let Some(adapter) = adapter else
+        {
+            return false;
+        };
+        if adapter
+            .placement_veto_phrases()
+            .iter()
+            .any(|phrase| lower.contains(phrase))
+        {
+            return true;
+        }
+        let free = adapter.loader_free_phrases();
+        if !free.iter().any(|phrase| lower.contains(phrase))
+        {
+            return false;
+        }
+        let mut rest = lower.to_string();
+        for phrase in free
+        {
+            rest = rest.replace(phrase, " ");
+        }
+        return !adapter.loader_readme_names().iter().any(|name| rest.contains(name));
+    }
+
+    /// Whether a readme line names this game's loader folder.
+    pub(crate) fn readme_loader_named(
+        &self,
+        adapter: Option<GameAdapterId>,
+        line: &str,
+    ) -> bool
+    {
+        let lower = line.to_ascii_lowercase();
+        if let Some(spec) = self.readme_spec()
+        {
+            return spec.loader_names.iter().any(|name| lower.contains(name));
+        }
+        let names = ["modloader", "mod loader", "mod-loader"];
+        return names.iter().any(|name| line.contains(name))
+            && adapter.is_none_or(GameAdapterId::has_sa_runtime_mechanics);
+    }
+
     /// Whether a file name is one of this game's save files, using the loaded
     /// package's save specification when present and the compiled adapter
     /// strategy otherwise.

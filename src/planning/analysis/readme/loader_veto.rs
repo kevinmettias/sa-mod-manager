@@ -10,14 +10,17 @@ use super::{PackageReport, BTreeSet, Component, GameAdapterId};
 /// `modloader/<mod>` and delivers any root-level ASI a second time.
 pub(in crate::planning::analysis) fn apply_readme_placement_vetoes(report: &mut PackageReport, context: &crate::game::GameContext)
 {
-    let Some(adapter) = context.adapter() else
+    let adapter = context.adapter();
+    if adapter.is_none() && context.readme_spec().is_none()
     {
         return;
-    };
+    }
     let vetoed = report
         .readme_documents
         .iter()
-        .any(|document| is_loader_ruled_out(&document.text.to_lowercase(), adapter));
+        .any(|document| {
+            context.readme_loader_ruled_out(adapter, &document.text.to_lowercase())
+        });
     if !vetoed
     {
         return;

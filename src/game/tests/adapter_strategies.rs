@@ -428,6 +428,82 @@ fn bundled_placement_readme_vocabulary_matches_compiled_paths()
 }
 
 #[test]
+fn bundled_readme_vocabulary_matches_the_compiled_loader_phrases()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    for adapter in [
+        GameAdapterId::GtaSa,
+        GameAdapterId::GtaIv,
+        GameAdapterId::GtaV,
+        GameAdapterId::SaintsRow2,
+        GameAdapterId::SaintsRow3,
+        GameAdapterId::SaintsRow3Remastered,
+    ]
+    {
+        let spec = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    Some(package.readme.as_ref())
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package");
+        let (names, veto, free) = match spec
+        {
+            Some(spec) =>
+            {
+                (
+                    spec.loader_names.clone(),
+                    spec.loader_veto_phrases.clone(),
+                    spec.loader_free_phrases.clone(),
+                )
+            }
+            None => (Vec::new(), Vec::new(), Vec::new()),
+        };
+        assert_eq!(
+            names,
+            adapter
+                .loader_readme_names()
+                .iter()
+                .map(|phrase| (*phrase).to_string())
+                .collect::<Vec<_>>(),
+            "{} loader names",
+            adapter.as_str()
+        );
+        assert_eq!(
+            veto,
+            adapter
+                .placement_veto_phrases()
+                .iter()
+                .map(|phrase| (*phrase).to_string())
+                .collect::<Vec<_>>(),
+            "{} loader veto phrases",
+            adapter.as_str()
+        );
+        assert_eq!(
+            free,
+            adapter
+                .loader_free_phrases()
+                .iter()
+                .map(|phrase| (*phrase).to_string())
+                .collect::<Vec<_>>(),
+            "{} loader free phrases",
+            adapter.as_str()
+        );
+    }
+}
+
+#[test]
 fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};

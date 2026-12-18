@@ -64,7 +64,12 @@ pub(in crate::planning::analysis) fn readme_document_instructions(
         {
             multi
         };
-        if is_loader_free_alternative(&context, &document_lower, inputs.adapter)
+        if is_loader_free_alternative(
+            &context,
+            &document_lower,
+            inputs.game_context,
+            inputs.adapter,
+        )
         {
             found.iter_mut().for_each(offer_without_applying);
         }
@@ -77,14 +82,35 @@ pub(in crate::planning::analysis) fn readme_document_instructions(
 /// heading or paragraph says "without Mod Loader") in a readme that also
 /// installs through it: the manager installs through the loader, so that
 /// method is the other one, not this install's.
-pub(in crate::planning::analysis) fn is_loader_free_alternative(context: &ReadmeLineContext, document_lower: &str, adapter: Option<GameAdapterId>) -> bool
+pub(in crate::planning::analysis) fn is_loader_free_alternative(
+    context: &ReadmeLineContext,
+    document_lower: &str,
+    game_context: &crate::game::GameContext,
+    adapter: Option<GameAdapterId>,
+) -> bool
 {
-    let Some(adapter) = adapter else {
-        return false;
+    let scope = format!(
+        "{} {}",
+        context.section.as_deref().unwrap_or_default(),
+        context.paragraph
+    )
+    .to_lowercase();
+    let names_loader_free = if let Some(spec) = game_context.readme_spec()
+    {
+        spec.loader_free_phrases
+            .iter()
+            .any(|phrase| scope.contains(phrase))
+    }
+    else
+    {
+        adapter.is_some_and(|adapter| {
+            adapter
+                .loader_free_phrases()
+                .iter()
+                .any(|phrase| scope.contains(phrase))
+        })
     };
-    let scope = format!("{} {}", context.section.as_deref().unwrap_or_default(), context.paragraph).to_lowercase();
-    let names_loader_free = adapter.loader_free_phrases().iter().any(|phrase| scope.contains(phrase));
-    return names_loader_free && !is_loader_ruled_out(document_lower, adapter);
+    return names_loader_free && !game_context.readme_loader_ruled_out(adapter, document_lower);
 }
 
 /// Keep a copy step as an offer below the automatic threshold, with the
