@@ -242,6 +242,62 @@ impl GameContext
         return adapter.and_then(|adapter| adapter.manual_payload_rule(extension));
     }
 
+    /// Whether a file name is one of this game's save files, using the loaded
+    /// package's save specification when present and the compiled adapter
+    /// strategy otherwise.
+    pub(crate) fn is_save_file_name(
+        &self,
+        adapter: Option<GameAdapterId>,
+        name: &str,
+    ) -> bool
+    {
+        let package = if self.install.is_some()
+        {
+            self.compiled_package()
+        }
+        else
+        {
+            self.external_packages
+                .iter()
+                .find(|package| package.saves.is_some())
+        };
+        if let Some(spec) = package.and_then(|package| package.saves.as_ref())
+        {
+            return spec.matches_file_name(name);
+        }
+        return adapter.is_some_and(|adapter| adapter.is_save_file_name(name));
+    }
+
+    /// Whether a file name belongs to the player's profile/user-data files
+    /// written beside saves, using package content rules when present.
+    pub(crate) fn is_user_data_file_name(
+        &self,
+        adapter: Option<GameAdapterId>,
+        name: &str,
+    ) -> bool
+    {
+        if self.is_save_file_name(adapter, name)
+        {
+            return true;
+        }
+        if let Some(spec) = self.compatibility()
+        {
+            let lower = name.to_ascii_lowercase();
+            return spec
+                .content
+                .user_data_suffixes
+                .iter()
+                .any(|suffix| lower.ends_with(suffix))
+                || spec.content.user_data_names.iter().any(|known| known == &lower)
+                || spec
+                    .content
+                    .user_data_prefixes
+                    .iter()
+                    .any(|prefix| lower.starts_with(prefix));
+        }
+        return adapter.is_some_and(|adapter| adapter.is_user_data_file_name(name));
+    }
+
     /// The asset family an extension belongs to, when the loaded package or
     /// compiled adapter declares one.
     pub(crate) fn asset_family(

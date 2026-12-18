@@ -56,21 +56,18 @@ pub(crate) fn collect_manual_payloads_for_context(
         .flat_map(|candidate| candidate.file_paths.iter())
         .map(|path| normalize_path(path).to_ascii_lowercase())
         .collect();
-    let has_save = adapter.is_some_and(|adapter| {
-        entries
-            .iter()
-            .filter(|entry| !entry.is_dir)
-            .filter_map(|entry| normalize_path(&entry.path).rsplit('/').next().map(str::to_string))
-            .any(|name| adapter.is_save_file_name(&name))
-    });
+    let has_save = entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .filter_map(|entry| normalize_path(&entry.path).rsplit('/').next().map(str::to_string))
+        .any(|name| context.is_save_file_name(adapter, &name));
     let mut payloads: Vec<ManualPayload> = Vec::new();
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let path = normalize_path(&entry.path);
         let name = path.rsplit('/').next().unwrap_or(&path);
-        let user_data = adapter.is_some_and(|adapter| {
-            adapter.is_save_file_name(name) || (has_save && adapter.is_user_data_file_name(name))
-        });
+        let user_data = context.is_save_file_name(adapter, name)
+            || (has_save && context.is_user_data_file_name(adapter, name));
         if user_data
         {
             payloads.push(ManualPayload {

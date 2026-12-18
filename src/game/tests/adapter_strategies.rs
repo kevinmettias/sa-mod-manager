@@ -560,6 +560,50 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
                 adapter.as_str()
             );
         }
+        let package_saves = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.saves.as_ref()
+                }
+                _ => None,
+            });
+        for name in [
+            "gta_sa.set",
+            "cinfo.bin",
+            "adjustable.cfg",
+            "stream.ini",
+            "fastman92limitadjuster.asi",
+            "notes.txt",
+            "GTASAsf2.b",
+            "SGTA400",
+            "sr3save_01.sr3s",
+            "slot1.bbsave",
+        ]
+        {
+            let lower = name.to_ascii_lowercase();
+            let declared_user_data = spec
+                .content
+                .user_data_suffixes
+                .iter()
+                .any(|suffix| lower.ends_with(suffix))
+                || spec.content.user_data_names.iter().any(|known| known == &lower)
+                || spec
+                    .content
+                    .user_data_prefixes
+                    .iter()
+                    .any(|prefix| lower.starts_with(prefix))
+                || package_saves.is_some_and(|saves| saves.matches_file_name(name));
+            assert_eq!(
+                declared_user_data,
+                adapter.is_user_data_file_name(name),
+                "{} user data classification for {name}",
+                adapter.as_str()
+            );
+        }
         let compiled_addon = adapter.add_on_pack_registration_reason("MyPack/dlc.rpf").is_some();
         assert_eq!(
             spec.addon_packs.is_some(),

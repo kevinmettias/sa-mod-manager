@@ -19,6 +19,10 @@ installer_extensions = ["oiv"]
 tool_step_extensions = ["oiv", "vcdiff", "xdelta"]
 
 [content]
+user_data_suffixes = [".set"]
+user_data_names = ["cinfo.bin", "adjustable.cfg", "stream.ini"]
+user_data_prefixes = ["fastman92limitadjuster"]
+
 [[content.asset_family]]
 family = "texture"
 extensions = ["txd"]

@@ -99,6 +99,6 @@ pub(crate) fn is_save_file(file: &Path, game_root: &Path) -> bool
     {
         return false;
     };
-    return discover_install_at(game_root)
-        .is_some_and(|install| install.adapter.is_save_file_name(name));
+    let context = crate::game::GameContext::resolve(game_root);
+    return context.is_save_file_name(context.adapter(), name);
 }

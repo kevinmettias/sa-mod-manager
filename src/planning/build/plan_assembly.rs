@@ -77,9 +77,8 @@ pub(super) fn drop_user_data_operations(
     warnings: &mut Vec<String>,
 )
 {
-    let Some(adapter) = discover_install_at(&options.game_root).map(|install| install.adapter) else {
-        return;
-    };
+    let context = crate::game::GameContext::resolve(&options.game_root);
+    let adapter = context.adapter();
     operations.retain(|operation| {
         let source = normalize_path(&operation.source_root).to_ascii_lowercase();
         let names: Vec<&str> = report
@@ -95,11 +94,13 @@ pub(super) fn drop_user_data_operations(
             .filter_map(|entry| entry.path.rsplit('/').next())
             .filter(|name| !is_documentation_file_name(name))
             .collect();
-        let has_save = names.iter().any(|name| adapter.is_save_file_name(name));
+        let has_save = names
+            .iter()
+            .any(|name| context.is_save_file_name(adapter, name));
         let user_data_only = has_save
             && names
                 .iter()
-                .all(|name| adapter.is_user_data_file_name(name));
+                .all(|name| context.is_user_data_file_name(adapter, name));
         if user_data_only
         {
             warnings.push(format!(

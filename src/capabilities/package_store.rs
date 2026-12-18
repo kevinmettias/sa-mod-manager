@@ -438,6 +438,9 @@ pub(crate) struct ContentRulesSpec
     pub(crate) game_directories_below_root_only: bool,
     pub(crate) variant_folders: Vec<String>,
     pub(crate) asset_families: Vec<AssetFamilySpec>,
+    pub(crate) user_data_suffixes: Vec<String>,
+    pub(crate) user_data_names: Vec<String>,
+    pub(crate) user_data_prefixes: Vec<String>,
 }
 
 /// Content compatibility and manual-step rules a package declares in
@@ -1379,6 +1382,41 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             validate_discovery_name("variant folder", &folder)?;
             variant_folders.push(folder.to_ascii_lowercase());
         }
+        let mut user_data_suffixes = Vec::new();
+        for suffix in optional_string_list(table, "user_data_suffixes")?
+        {
+            let lower = suffix.to_ascii_lowercase();
+            if !lower.starts_with('.') || lower.len() < 2 || lower.contains('/') || lower.contains('\\')
+            {
+                return Err(format!(
+                    "{} content user_data_suffix `{suffix}` must be a file suffix like `.set`",
+                    path.display()
+                ));
+            }
+            user_data_suffixes.push(lower);
+        }
+        let mut user_data_names = Vec::new();
+        for name in optional_string_list(table, "user_data_names")?
+        {
+            validate_discovery_name("user data file", &name)?;
+            user_data_names.push(name.to_ascii_lowercase());
+        }
+        let mut user_data_prefixes = Vec::new();
+        for prefix in optional_string_list(table, "user_data_prefixes")?
+        {
+            if prefix.is_empty()
+                || prefix.len() > 64
+                || !prefix
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-' || character == '.')
+            {
+                return Err(format!(
+                    "{} content user_data_prefix `{prefix}` is not a file prefix",
+                    path.display()
+                ));
+            }
+            user_data_prefixes.push(prefix.to_ascii_lowercase());
+        }
         let mut asset_families = Vec::new();
         if let Some(entries) = table.get("asset_family")
         {
@@ -1443,6 +1481,9 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             game_directories_below_root_only,
             variant_folders,
             asset_families,
+            user_data_suffixes,
+            user_data_names,
+            user_data_prefixes,
         }
     }
     else
