@@ -339,6 +339,55 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
 }
 
 #[test]
+fn bundled_placement_readme_vocabulary_matches_compiled_paths()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let root = PathBuf::from("game");
+    let cases = [
+        (
+            GameAdapterId::GtaSa,
+            "GTA San Andreas\\data\\handling.cfg",
+        ),
+        (GameAdapterId::GtaIv, "GTAIV\\common\\data\\handling.dat"),
+        (GameAdapterId::GtaV, "GTAV\\update\\x64\\dlcpacks\\pack"),
+        (GameAdapterId::SaintsRow2, "mods\\MyMod\\x.xtbl"),
+        (GameAdapterId::SaintsRow3, "mods\\MyMod\\x.xtbl"),
+        (
+            GameAdapterId::SaintsRow3Remastered,
+            "mods\\MyMod\\x.xtbl",
+        ),
+    ];
+    for (adapter, line) in cases
+    {
+        let placement = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.placement.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares placement data");
+        let map = DestinationMap::from_spec(placement);
+        assert_eq!(
+            map.readme_path_target(&root, line),
+            adapter.readme_path_target(&root, line),
+            "{} readme path for `{line}`",
+            adapter.as_str()
+        );
+    }
+}
+
+#[test]
 fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};

@@ -170,6 +170,39 @@ impl GameContext
         return self.metadata()?.vortex.as_deref();
     }
 
+    /// Placement data the loaded package declares, for the compiled adapter's
+    /// package or a matching external package.
+    pub(crate) fn placement_spec(
+        &self,
+    ) -> Option<&crate::capabilities::package_store::PlacementSpec>
+    {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.placement.as_ref();
+        }
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.placement.as_ref());
+    }
+
+    /// The game-relative destination a readme line spells out as a path, using
+    /// the loaded package's readme vocabulary when present, else the compiled
+    /// adapter vocabulary.
+    pub(crate) fn readme_path_target(
+        &self,
+        adapter: Option<GameAdapterId>,
+        line: &str,
+    ) -> Option<PathBuf>
+    {
+        if let Some(spec) = self.placement_spec()
+        {
+            return crate::game_strategies::DestinationMap::from_spec(spec)
+                .readme_path_target(&self.root, line);
+        }
+        return adapter.and_then(|adapter| adapter.readme_path_target(&self.root, line));
+    }
+
     /// Content compatibility rules the loaded package declares, for the
     /// compiled adapter's package or a matching external package.
     pub(crate) fn compatibility(

@@ -271,6 +271,15 @@ impl DestinationMap
         return self.keep_unknown_folders;
     }
 
+    /// The game-relative destination a readme line spells out as a path, using
+    /// this package's overlay folders and root aliases as its vocabulary.
+    pub(crate) fn readme_path_target(&self, game_root: &Path, line: &str) -> Option<PathBuf>
+    {
+        let aliases: Vec<&str> = self.root_aliases.iter().map(String::as_str).collect();
+        let folders: Vec<&str> = self.overlay_folders.iter().map(String::as_str).collect();
+        return super::readme_path::absolute_path_target(game_root, line, &aliases, &folders);
+    }
+
     pub(crate) fn target_root(&self, kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
     {
         let key = kind.to_string();

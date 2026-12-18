@@ -8,11 +8,12 @@ pub(in crate::planning::analysis) fn collect_readme_instructions(report: &mut Pa
 {
     let source_candidates = package_source_candidates(report);
     let adapter = context.adapter();
-    let game_root_aliases = install_root_aliases(context.install.as_ref());
+    let game_root_aliases = install_root_aliases(context);
     let line_inputs = ReadmeLineInputs {
         source_candidates: &source_candidates,
         adapter,
         game_root_aliases: &game_root_aliases,
+        game_context: context,
     };
     let mut instructions = Vec::new();
     for document in &report.readme_documents

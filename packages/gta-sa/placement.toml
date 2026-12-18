@@ -9,3 +9,7 @@
 "scripts" = "scripts"
 "bootstrap" = "."
 "direct-managed" = "."
+
+[overlay]
+folders = ["modloader", "cleo", "data", "models", "text", "anim", "audio"]
+root_aliases = ["gta san andreas", "gta sa", "san andreas"]

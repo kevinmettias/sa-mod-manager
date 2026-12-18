@@ -273,8 +273,9 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
     // not this line's.
     let names_own_source = named_source.is_some();
     let mut source = named_source.or_else(|| infer_source_from_line(&evidence_context, candidates, &document_folder));
-    let absolute_target = inputs.adapter
-        .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
+    let absolute_target = inputs
+        .game_context
+        .readme_path_target(inputs.adapter, &target_context)
         .and_then(|path| relative_game_target(&report.game_root, &path));
     // A quoted file name is the source of the copy when the folder the parser
     // matched is really a destination segment: "Drag and drop \"handling.dat\"

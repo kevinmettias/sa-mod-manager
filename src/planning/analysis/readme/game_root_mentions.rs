@@ -1,6 +1,6 @@
 //! How a readme names the game's install folder: game-name aliases and `main ... folder` phrases.
 
-use super::GameInstall;
+use crate::game::GameContext;
 
 pub(in crate::planning::analysis) fn has_install_folder_name(line: &str, aliases: &[String]) -> bool
 {
@@ -30,23 +30,42 @@ pub(in crate::planning::analysis) fn has_game_name_root_mention(line: &str, alia
     return false;
 }
 
-/// The adapter's own root vocabulary plus the detected display name, so both
-/// "GTA 5 directory" and "Grand Theft Auto V folder" name the install root.
-pub(in crate::planning::analysis) fn install_root_aliases(install: Option<&GameInstall>) -> Vec<String>
+/// The game's root vocabulary: a loaded package's placement root aliases (or
+/// the compiled adapter's), plus the display name, so both "GTA 5 directory"
+/// and "Grand Theft Auto V folder" name the install root.
+pub(in crate::planning::analysis) fn install_root_aliases(context: &GameContext) -> Vec<String>
 {
-    let mut aliases: Vec<String> = install
-        .map(|install| {
-            install
-                .adapter
-                .root_aliases()
-                .iter()
-                .map(|alias| alias.to_string())
-                .collect()
-        })
-        .unwrap_or_default();
-    if let Some(install) = install
+    let mut aliases: Vec<String> = if let Some(spec) = context.placement_spec()
     {
-        for alias in game_name_aliases(&install.display_name)
+        spec.root_aliases.clone()
+    }
+    else if let Some(install) = context.install.as_ref()
+    {
+        install
+            .adapter
+            .root_aliases()
+            .iter()
+            .map(|alias| alias.to_string())
+            .collect()
+    }
+    else
+    {
+        Vec::new()
+    };
+    let display_name: Option<String> = context
+        .install
+        .as_ref()
+        .map(|install| install.display_name.clone())
+        .or_else(|| context.metadata().and_then(|metadata| metadata.name.clone()))
+        .or_else(|| {
+            context
+                .external_packages
+                .first()
+                .map(|package| package.game.as_str().to_string())
+        });
+    if let Some(display_name) = display_name
+    {
+        for alias in game_name_aliases(&display_name)
         {
             if !aliases.contains(&alias)
             {

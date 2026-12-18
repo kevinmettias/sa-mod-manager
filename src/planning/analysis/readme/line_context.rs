@@ -172,6 +172,7 @@ pub(in crate::planning::analysis) struct ReadmeLineInputs<'a>
     pub(in crate::planning::analysis) adapter: Option<GameAdapterId>,
     /// Readme-usable names for the game's install folder ("gta san andreas").
     pub(in crate::planning::analysis) game_root_aliases: &'a [String],
+    pub(in crate::planning::analysis) game_context: &'a crate::game::GameContext,
 }
 
 /// The instruction line plus a wrapped following line (when the line trails
