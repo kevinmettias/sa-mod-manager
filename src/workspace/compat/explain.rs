@@ -96,7 +96,8 @@ pub(crate) fn explain_target_with_diff(
     let index = build_content_index(&mods);
     let priorities = super::super::modloader_priority::profile_modloader_priorities(game_root, profile_name);
     let winners = profile_winner_map(game_root, profile_name)?;
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    let context = crate::game::GameContext::resolve(game_root);
+    let adapter = context.adapter();
     // Spelled as a game file: `./x` and `.\x` (typed in a shell at the game
     // folder) name `x`.
     let normalized = crate::reporting::normalize_game_file_path(query.trim()).to_ascii_lowercase();
@@ -148,8 +149,7 @@ pub(crate) fn explain_target_with_diff(
             winner_override: claims.first().cloned(),
             protected: protected_target_kind(adapter, &entry.target),
             documentation: is_documentation_target(&entry.target),
-            mergeable: adapter
-                .is_some_and(|adapter| adapter.has_game_resource_file_merge(&entry.target)),
+            mergeable: context.has_game_resource_file_merge(adapter, &entry.target),
             differences,
         });
     }

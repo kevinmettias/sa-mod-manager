@@ -22,6 +22,7 @@ pub(crate) use self::readme_path::{tighten_path_segments, trim_path_tail};
 pub(crate) use self::conflict::ConflictStrategy;
 pub(crate) use self::deployment::DeploymentStrategy;
 pub(crate) use self::launch::LaunchStrategy;
+pub(crate) use self::merge_semantics::has_game_resource_file_merge_with;
 pub(crate) use self::load_order::LoadOrderStrategy;
 pub(crate) use self::placement::{DestinationMap, PlacementStrategy, destination_map_for_adapter, destination_map_for_root, platform_destination_map_for_root};
 pub(crate) use self::saves::{SaveScanKind, SaveSnapshotKind, SavesStrategy};

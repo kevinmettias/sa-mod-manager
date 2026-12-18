@@ -13,25 +13,7 @@ impl GameAdapterId
     /// override, not a merge.
     pub(crate) fn has_game_resource_file_merge(self, target: &str) -> bool
     {
-        if !self.conflict_strategy().merges_game_resources()
-        {
-            return false;
-        }
-        let normalized = normalize_path(target).to_ascii_lowercase();
-        let mut segments = normalized.split('/');
-        if segments.next() != Some("modloader")
-        {
-            return false;
-        }
-        let Some(folder) = segments.next() else
-        {
-            return false;
-        };
-        if folder.is_empty() || folder.starts_with('.')
-        {
-            return false;
-        }
-        return crate::planning::is_mergeable_game_resource_file(&normalized);
+        return has_game_resource_file_merge_with(self.conflict_strategy(), target);
     }
 
     /// Whether the game's loader reads this file by its name from anywhere in a
@@ -48,6 +30,34 @@ impl GameAdapterId
         return crate::planning::is_mergeable_game_resource_file(path)
             || OVERRIDE_ONLY_LOADER_DATA.contains(&name.as_str());
     }
+}
+
+/// Whether a target under `modloader/<folder>/` is a shared game resource the
+/// conflict strategy merges by record.
+pub(crate) fn has_game_resource_file_merge_with(
+    strategy: crate::game::ConflictStrategy,
+    target: &str,
+) -> bool
+{
+    if !strategy.merges_game_resources()
+    {
+        return false;
+    }
+    let normalized = normalize_path(target).to_ascii_lowercase();
+    let mut segments = normalized.split('/');
+    if segments.next() != Some("modloader")
+    {
+        return false;
+    }
+    let Some(folder) = segments.next() else
+    {
+        return false;
+    };
+    if folder.is_empty() || folder.starts_with('.')
+    {
+        return false;
+    }
+    return crate::planning::is_mergeable_game_resource_file(&normalized);
 }
 
 /// San Andreas data files `ModLoader` reads by name from a mod folder without

@@ -203,6 +203,73 @@ impl GameContext
         return adapter.and_then(|adapter| adapter.readme_path_target(&self.root, line));
     }
 
+    /// How a run materializes files for this game: package deployment policy
+    /// when present, else the compiled adapter's selected strategy.
+    pub(crate) fn deployment_strategy(
+        &self,
+        adapter: Option<GameAdapterId>,
+    ) -> Option<crate::game::DeploymentStrategy>
+    {
+        let package = if self.install.is_some()
+        {
+            self.compiled_package()
+        }
+        else
+        {
+            self.external_packages
+                .iter()
+                .find(|package| package.deployment.is_some())
+        };
+        if let Some(spec) = package.and_then(|package| package.deployment.as_ref())
+        {
+            return crate::game::DeploymentStrategy::from_id(&spec.strategy);
+        }
+        return adapter.map(|adapter| adapter.deployment_strategy());
+    }
+
+    /// Conflict policy for this game: package conflicts policy when present,
+    /// else the compiled adapter's selected strategy (or path when unknown).
+    pub(crate) fn conflict_strategy(
+        &self,
+        adapter: Option<GameAdapterId>,
+    ) -> crate::game::ConflictStrategy
+    {
+        let package = if self.install.is_some()
+        {
+            self.compiled_package()
+        }
+        else
+        {
+            self.external_packages
+                .iter()
+                .find(|package| package.conflicts.is_some())
+        };
+        if let Some(spec) = package.and_then(|package| package.conflicts.as_ref())
+        {
+            if let Some(strategy) = crate::game::ConflictStrategy::from_id(&spec.strategy)
+            {
+                return strategy;
+            }
+        }
+        return adapter
+            .map(|adapter| adapter.conflict_strategy())
+            .unwrap_or(crate::game::ConflictStrategy::Path);
+    }
+
+    /// Whether a target under a mod folder is a shared game resource this
+    /// game's conflict strategy merges by record.
+    pub(crate) fn has_game_resource_file_merge(
+        &self,
+        adapter: Option<GameAdapterId>,
+        target: &str,
+    ) -> bool
+    {
+        return crate::game_strategies::has_game_resource_file_merge_with(
+            self.conflict_strategy(adapter),
+            target,
+        );
+    }
+
     /// Content compatibility rules the loaded package declares, for the
     /// compiled adapter's package or a matching external package.
     pub(crate) fn compatibility(

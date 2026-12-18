@@ -132,7 +132,8 @@ pub(crate) fn collect_profile_conflict_report(
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
     let winners = profile_winner_map(game_root, profile_name)?;
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    let context = crate::game::GameContext::resolve(game_root);
+    let adapter = context.adapter();
     let mut conflicts = Vec::new();
     for entry in &index.entries
     {
@@ -149,8 +150,7 @@ pub(crate) fn collect_profile_conflict_report(
             winner_override: claims.first().cloned(),
             protected: protected_target_kind(adapter, &entry.target),
             documentation: is_documentation_target(&entry.target),
-            mergeable: adapter
-                .is_some_and(|adapter| adapter.has_game_resource_file_merge(&entry.target)),
+            mergeable: context.has_game_resource_file_merge(adapter, &entry.target),
         });
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));

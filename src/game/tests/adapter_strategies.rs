@@ -428,6 +428,69 @@ fn bundled_placement_readme_vocabulary_matches_compiled_paths()
 }
 
 #[test]
+fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    for adapter in [
+        GameAdapterId::GtaSa,
+        GameAdapterId::GtaIv,
+        GameAdapterId::GtaV,
+        GameAdapterId::SaintsRow2,
+        GameAdapterId::SaintsRow3,
+        GameAdapterId::SaintsRow3Remastered,
+    ]
+    {
+        let package = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    Some(package)
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package");
+        let deployment = package
+            .deployment
+            .as_ref()
+            .expect("bundled package declares deployment data");
+        assert_eq!(
+            deployment.strategy,
+            adapter.deployment_strategy().id(),
+            "{} deployment strategy",
+            adapter.as_str()
+        );
+        let conflicts = package
+            .conflicts
+            .as_ref()
+            .expect("bundled package declares conflicts data");
+        assert_eq!(
+            conflicts.strategy,
+            adapter.conflict_strategy().id(),
+            "{} conflict strategy",
+            adapter.as_str()
+        );
+        assert_eq!(
+            crate::game_strategies::has_game_resource_file_merge_with(
+                ConflictStrategy::from_id(&conflicts.strategy).expect("valid conflict strategy"),
+                "modloader/ModA/data/handling.cfg"
+            ),
+            adapter.has_game_resource_file_merge("modloader/ModA/data/handling.cfg"),
+            "{} merge semantics",
+            adapter.as_str()
+        );
+    }
+}
+
+#[test]
 fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};

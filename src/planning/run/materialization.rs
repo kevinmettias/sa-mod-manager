@@ -178,13 +178,18 @@ pub(super) fn materialize_profile_for_run_inner(
     // prior modloader.ini.
     // ModLoader priorities are an SA-specific runtime mechanism; other games use
     // their own load-order/overlay strategies.
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
-    if let Some(adapter) = adapter
-        && !adapter.deployment_strategy().supports_copy_materialization()
+    let context = crate::game::GameContext::resolve(game_root);
+    let adapter = context.adapter();
+    if let Some(strategy) = context.deployment_strategy(adapter)
+        && !strategy.supports_copy_materialization()
     {
+        let name = adapter
+            .map(|adapter| adapter.as_str().to_string())
+            .or_else(|| context.metadata().and_then(|metadata| metadata.name.clone()))
+            .unwrap_or_else(|| "game".to_string());
         return Err(AppError::Usage(format!(
             "adapter {} selects a deployment strategy this run cannot materialize",
-            adapter.as_str()
+            name
         )));
     }
     let sa_runtime = adapter

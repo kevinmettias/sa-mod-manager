@@ -456,6 +456,22 @@ pub(crate) struct CompatibilitySpec
     pub(crate) addon_packs: Option<AddonPacksSpec>,
 }
 
+/// How a run materializes files into the game folder, declared by
+/// `deployment.toml`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct DeploymentSpec
+{
+    pub(crate) strategy: String,
+}
+
+/// How the game's loader resolves two mods sharing one asset, declared by
+/// `conflicts.toml`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct ConflictsSpec
+{
+    pub(crate) strategy: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LoadedPackage
 {
@@ -470,6 +486,8 @@ pub(crate) struct LoadedPackage
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) compatibility: Option<CompatibilitySpec>,
+    pub(crate) deployment: Option<DeploymentSpec>,
+    pub(crate) conflicts: Option<ConflictsSpec>,
     pub(crate) discovery: Option<DiscoverySpec>,
     pub(crate) placement: Option<PlacementSpec>,
     pub(crate) saves: Option<SaveSpec>,
@@ -1110,6 +1128,30 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let deployment = if capabilities
+        .iter()
+        .any(|capability| capability.as_str() == "deployment")
+    {
+        Some(parse_deployment_spec(
+            &location.directory.join("deployment.toml"),
+        )?)
+    }
+    else
+    {
+        None
+    };
+    let conflicts = if capabilities
+        .iter()
+        .any(|capability| capability.as_str() == "conflicts")
+    {
+        Some(parse_conflicts_spec(
+            &location.directory.join("conflicts.toml"),
+        )?)
+    }
+    else
+    {
+        None
+    };
     let discovery = if capabilities.iter().any(|capability| capability.as_str() == "discovery")
     {
         Some(parse_discovery_spec(&location.directory.join("discovery.toml"))?)
@@ -1209,6 +1251,8 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         capabilities,
         metadata,
         compatibility,
+        deployment,
+        conflicts,
         discovery,
         placement,
         saves,
@@ -1540,6 +1584,40 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
         content,
         addon_packs,
     });
+}
+
+fn parse_deployment_spec(path: &Path) -> Result<DeploymentSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let Some(table) = root.get("deployment").and_then(toml::Value::as_table) else
+    {
+        return Err(format!("{} must have a [deployment] table", path.display()));
+    };
+    let strategy = required_text(table, "strategy")?.to_string();
+    if strategy != "copy"
+    {
+        return Err(format!(
+            "deployment strategy `{strategy}` must be `copy`"
+        ));
+    }
+    return Ok(DeploymentSpec { strategy });
+}
+
+fn parse_conflicts_spec(path: &Path) -> Result<ConflictsSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let Some(table) = root.get("conflicts").and_then(toml::Value::as_table) else
+    {
+        return Err(format!("{} must have a [conflicts] table", path.display()));
+    };
+    let strategy = required_text(table, "strategy")?.to_string();
+    if !matches!(strategy.as_str(), "path" | "modloader-virtual")
+    {
+        return Err(format!(
+            "conflicts strategy `{strategy}` must be `path` or `modloader-virtual`"
+        ));
+    }
+    return Ok(ConflictsSpec { strategy });
 }
 
 fn parse_relative_folders(
