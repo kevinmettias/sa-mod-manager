@@ -56,6 +56,7 @@ use self::config_schema::{
 };
 pub(crate) use self::example_config::write_example_config;
 use self::environment_overrides::{EnvironmentOverrides, environment_overrides, environment_variable_nonempty};
+pub(crate) use self::environment_overrides::environment_package_roots;
 use self::startup_warnings::{
     warn_if_configured_game_root_invalid, warn_if_configured_mod_roots_missing,
     warn_if_configured_seven_zip_missing,
@@ -164,6 +165,14 @@ static SETTINGS: OnceLock<Settings> = OnceLock::new();
 pub(crate) fn settings_initialized() -> bool
 {
     return SETTINGS.get().is_some();
+}
+
+/// Resolve settings now, so later package lookups (such as `--install` selector
+/// resolution) see configured package roots. Must not be called from settings
+/// initialization itself.
+pub(crate) fn ensure_initialized()
+{
+    let _ = settings();
 }
 
 /// The configured console log level, used when no `-v`/`-q` flag is present.

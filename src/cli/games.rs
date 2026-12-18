@@ -1,6 +1,6 @@
 //! `games`, `game` and `game version`: discovered installs, the installed mod infrastructure and the game version.
 
-use crate::prelude::{AppError, discover_external_installs, discover_installs, discovery_roots, env, evaluate_all_game_compat, GameCompatStatus, inspect_game, load_instances, PathBuf, refresh_game_version, register_installs, unregister_instance};
+use crate::prelude::{AppError, discover_external_installs, discover_installs, discovery_roots, env, evaluate_all_game_compat, GameCompatStatus, inspect_game, load_instances, PathBuf, refresh_game_version, register_external_installs, register_installs, unregister_instance};
 use super::{optional_game_root_from_raw_arguments, usage_error, default_game_root_path, GAME_FLAG, GAME_FLAG_REQUIRES_PATH, print_json_report};
 
 pub(super) fn handle_game_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -151,9 +151,19 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
     }
     if register
     {
-        match register_installs(&installs)?
+        let compiled_written = register_installs(&installs)?;
+        let external_written = if external_installs.is_empty()
         {
-            Some(path) => println!("registered {} installs in {}", installs.len(), path.display()),
+            None
+        }
+        else
+        {
+            register_external_installs(&external_installs)?
+        };
+        let count = installs.len().saturating_add(external_installs.len());
+        match external_written.or(compiled_written)
+        {
+            Some(path) => println!("registered {count} installs in {}", path.display()),
             None => println!("could not determine a registry location; set a config path"),
         }
     }

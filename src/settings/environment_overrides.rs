@@ -70,7 +70,7 @@ pub(super) fn environment_mod_roots() -> Option<Vec<PathBuf>>
     return Some(roots);
 }
 
-pub(super) fn environment_package_roots() -> Option<Vec<PathBuf>>
+pub(crate) fn environment_package_roots() -> Option<Vec<PathBuf>>
 {
     let value = env::var_os("SA_MOD_MANAGER_PACKAGE_ROOTS")?;
     let roots: Vec<PathBuf> = env::split_paths(&value)

@@ -28,7 +28,9 @@ pub(crate) fn platform_package_roots() -> Result<PackageRoots, AppError>
     }
     else
     {
-        Vec::new()
+        // Settings startup warnings can probe game executables before settings
+        // exist. Environment-configured package roots are safe to read then.
+        crate::settings::environment_package_roots().unwrap_or_default()
     };
     return Ok(PackageRoots {
         configured,

@@ -274,6 +274,9 @@ fn run() -> Result<(), AppError>
             .collect();
         crate::settings::set_cli_mod_roots(roots);
     }
+    // Settings carry configured package roots, which `--install` selector
+    // resolution needs to recognize an external-package game.
+    crate::settings::ensure_initialized();
     // `--install` selects a registered game instance (or a direct path); it wins
     // over every other game-root source. `--variant` selects the executable
     // launch target inside that install.

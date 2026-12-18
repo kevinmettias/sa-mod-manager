@@ -98,7 +98,12 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write adopt spec");
     fs::write(game.join("Seventh.log"), "loader: failed to load plugin\n").expect("write log fixture");
     let packages_arg = packages.display().to_string();
-    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str())];
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
 
     let output = run_with_env(
         &root,
@@ -216,6 +221,27 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             && inspected_text.contains("game id: the-seventh-game")
             && inspected_text.contains("seventh-classic"),
         "game inspection describes the external package game: {inspected_text}"
+    );
+    // Registering the external install lets later commands select it by its
+    // package game metadata display name.
+    let registered = run_with_env(
+        &root,
+        &["games", "--roots", &root.display().to_string(), "--register"],
+        &env,
+    );
+    let registered_text = String::from_utf8_lossy(&registered.stdout);
+    assert!(
+        registered_text.contains("registered 1 installs"),
+        "the external install is registered: {registered_text}"
+    );
+    let by_name = run_with_env(
+        &root,
+        &["game", "--install", "The Seventh Game"],
+        &env,
+    );
+    assert!(
+        String::from_utf8_lossy(&by_name.stdout).contains("external package game: The Seventh Game"),
+        "a registered external game resolves by display name"
     );
     run_with_env(&root, &["init", "--game", &game_arg], &env);
     let save_root = root.join("saves");
@@ -403,6 +429,21 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     );
     assert!(game.join(".sa-mod-manager").join("profiles").join("default.json").is_file());
     assert_eq!(fs::read(save_root.join("seventh_01.sv7")).expect("read preserved save"), b"save");
+    let missing_adapter = run_failing_with_env(
+        &root,
+        &["game", "--install", "The Seventh Game"],
+        &env,
+    );
+    let missing_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&missing_adapter.stdout),
+        String::from_utf8_lossy(&missing_adapter.stderr)
+    );
+    assert!(
+        missing_text.contains("missing adapter")
+            && missing_text.contains("the-seventh-game"),
+        "a registered external game without its package reports a missing adapter: {missing_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

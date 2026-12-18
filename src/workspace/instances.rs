@@ -67,21 +67,51 @@ pub(crate) fn load_instances() -> Vec<GameInstance>
 /// the discovery time. Returns the registry path that was written.
 pub(crate) fn register_installs(installs: &[GameInstall]) -> Result<Option<PathBuf>, AppError>
 {
-    let Some(path) = instance_registry_path() else {
-        return Ok(None);
-    };
-    let mut file = read_registry_for_update(&path)?;
     let now = unix_now();
-    for install in installs
-    {
-        let record = GameInstance {
+    let records: Vec<GameInstance> = installs
+        .iter()
+        .map(|install| GameInstance {
             id: install.id.clone(),
             adapter: install.adapter.as_str().to_string(),
             root: install.root.clone(),
             display_name: install.display_name.clone(),
             variants: install.variants.iter().map(|variant| variant.id.clone()).collect(),
             last_seen_unix: now,
-        };
+        })
+        .collect();
+    return register_instances(records);
+}
+
+/// Merge discovered external-package installs into the registry by open game
+/// id (matched by stable id), stamping the discovery time.
+pub(crate) fn register_external_installs(
+    installs: &[crate::game::ExternalInstall],
+) -> Result<Option<PathBuf>, AppError>
+{
+    let now = unix_now();
+    let records: Vec<GameInstance> = installs
+        .iter()
+        .map(|install| GameInstance {
+            id: safe_name(&format!("{}-{}", install.game, install.root.display())),
+            adapter: install.game.as_str().to_string(),
+            root: install.root.display().to_string(),
+            display_name: install.display_name.clone(),
+            variants: install.variants.iter().map(|variant| variant.id.clone()).collect(),
+            last_seen_unix: now,
+        })
+        .collect();
+    return register_instances(records);
+}
+
+fn register_instances(records: Vec<GameInstance>) -> Result<Option<PathBuf>, AppError>
+{
+    let Some(path) = instance_registry_path() else
+    {
+        return Ok(None);
+    };
+    let mut file = read_registry_for_update(&path)?;
+    for record in records
+    {
         if let Some(existing) = file.instances.iter_mut().find(|item| item.id == record.id)
         {
             *existing = record;
@@ -166,7 +196,7 @@ pub(crate) fn last_used_instance_root() -> Option<PathBuf>
     let id = file.last_used?;
     let record = file.instances.into_iter().find(|item| item.id == id)?;
     let root = PathBuf::from(record.root);
-    if crate::game::discover_install_at(&root).is_some()
+    if crate::game::game_root_is_recognized(&root)
     {
         return Some(root);
     }
@@ -182,20 +212,35 @@ pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
     let as_path = PathBuf::from(trimmed);
     if as_path.exists()
     {
-        if crate::game::discover_install_at(&as_path).is_some()
+        if crate::game::game_root_is_recognized(&as_path)
         {
             return Ok(crate::game::install_root_for(&as_path));
         }
         return Err(AppError::Usage(format!(
-            "`{}` is not a supported game install (no GTA SA, GTA IV/EFLC or Saints Row executable)",
+            "`{}` is not a supported game install (no compiled adapter or package matches it)",
             as_path.display()
         )));
     }
     let instances = load_instances();
     let record = select_instance(&instances, trimmed)?;
     let root = PathBuf::from(&record.root);
-    if crate::game::discover_install_at(&root).is_none()
+    if !crate::game::game_root_is_recognized(&root)
     {
+        if let Ok(game) = crate::model::GameId::parse(&record.adapter)
+            && let Ok(package_roots) = crate::capabilities::platform_package_roots()
+            && let Ok(packages) = crate::capabilities::load_packages(&package_roots)
+            && matches!(
+                crate::game::resolve_game_id(&game, &packages),
+                crate::game::GameResolution::MissingAdapter(_)
+            )
+        {
+            return Err(AppError::Usage(format!(
+                "registered instance `{}` needs a package for game `{}` (missing adapter) at {}",
+                record.id,
+                game,
+                root.display()
+            )));
+        }
         return Err(AppError::Usage(format!(
             "registered instance `{}` no longer points at a supported install ({})",
             record.id,

@@ -223,7 +223,7 @@ pub(crate) use import::{
 };
 pub(crate) use instances::{
     discovery_roots, last_used_instance_root, load_instances, mark_instance_used,
-    register_installs,
+    register_external_installs, register_installs,
     resolve_instance_root, unregister_instance,
 };
 pub(crate) use integrity::{

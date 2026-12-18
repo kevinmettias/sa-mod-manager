@@ -33,8 +33,10 @@ components, variants, bootstrap, saves, diagnostics, codecs, load-order and
 adopt policies, and runs the real binary through discovery, `game` inspection,
 `init`, save discovery/snapshot/restore, bootstrap verify, doctor diagnostics
 and log findings, preview, import/classification/placement, variant refusal,
-adopt, `prepare-run`, `cleanup-run`, and package removal with profile/save
-preservation. Ambiguous roots are reported by `games`, including a smoke test.
+adopt, `prepare-run`, `cleanup-run`, registration by `games --register`, selection
+by display name through `--install`, and package removal with profile/save
+preservation plus a missing-adapter error for the registered instance.
+Ambiguous roots are reported by `games`, including a smoke test.
 
 Remaining for a full acceptance match: a live launched process from an external
 package; an executable sandbox runtime for external codec modules; and moving

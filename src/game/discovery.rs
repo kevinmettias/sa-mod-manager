@@ -282,9 +282,15 @@ pub(crate) fn install_root_for(path: &Path) -> PathBuf
     // root: a relative one (`--game .`) read from another working folder named
     // other files, so a run prepared with it could not be cleaned up elsewhere.
     let path = crate::reporting::absolute_path(without_stray_quote(path));
-    return discover_install_at(&path)
-        .map(|install| PathBuf::from(install.root))
-        .unwrap_or(path);
+    if let Some(install) = discover_install_at(&path)
+    {
+        return PathBuf::from(install.root);
+    }
+    if let Some(external) = crate::game::GameContext::resolve(&path).external_install()
+    {
+        return external.root;
+    }
+    return path;
 }
 
 /// A folder typed on the Windows command line as `"F:\Games\GTA SA\"` arrives as

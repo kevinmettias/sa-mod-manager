@@ -299,7 +299,7 @@ mod prelude
         PreflightOutcome, load_profile_for_edit, print_last_run, profile_launch_executable,
         profile_launch_settings, profile_variant, launch_variant, export_profile_bundle, import_profile_bundle, BundleImportRequest, ProfileBundleImport, set_profile_launch_executable,
         set_profile_variant,
-        register_installs, unregister_instance, resolve_instance_root, preflight_profile, preflight_profile_verified,
+        register_external_installs, register_installs, unregister_instance, resolve_instance_root, preflight_profile, preflight_profile_verified,
         browse_packages,
         read_active_profile, read_executables, read_import_manifest, read_mod_meta,
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,
