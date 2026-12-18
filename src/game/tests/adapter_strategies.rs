@@ -428,6 +428,102 @@ fn bundled_placement_readme_vocabulary_matches_compiled_paths()
 }
 
 #[test]
+fn bundled_adopt_data_matches_compiled_strategy()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let cases = [
+        (GameAdapterId::GtaSa, "modloader", Vec::<String>::new()),
+        (
+            GameAdapterId::GtaIv,
+            "loose",
+            vec!["plugins".to_string(), "scripts".to_string()],
+        ),
+        (
+            GameAdapterId::GtaV,
+            "loose",
+            vec![
+                "mods".to_string(),
+                "scripts".to_string(),
+                "lml".to_string(),
+                "plugins".to_string(),
+            ],
+        ),
+        (GameAdapterId::SaintsRow2, "mods-tree", Vec::new()),
+        (GameAdapterId::SaintsRow3, "mods-tree", Vec::new()),
+        (
+            GameAdapterId::SaintsRow3Remastered,
+            "mods-tree",
+            Vec::new(),
+        ),
+    ];
+    for (adapter, style, folders) in cases
+    {
+        let spec = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.adopt.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares adopt data");
+        assert_eq!(spec.style, style, "{} adopt style", adapter.as_str());
+        assert_eq!(spec.folders, folders, "{} adopt folders", adapter.as_str());
+        let declared_bootstrap: Vec<(String, String)> = spec
+            .bootstrap
+            .iter()
+            .map(|item| (item.label.clone(), item.path.clone()))
+            .collect();
+        let compiled_bootstrap: Vec<(String, String)> = adapter
+            .adopt_bootstrap_items()
+            .iter()
+            .map(|(label, path)| ((*label).to_string(), (*path).to_string()))
+            .collect();
+        assert_eq!(
+            declared_bootstrap,
+            compiled_bootstrap,
+            "{} adopt bootstrap items",
+            adapter.as_str()
+        );
+        if adapter == GameAdapterId::SaintsRow2
+        {
+            assert_eq!(spec.runtime_patch_names, vec!["juiced".to_string()]);
+            assert_eq!(
+                spec.runtime_patch_prefixes,
+                vec!["juiced -".to_string(), "juiced-".to_string()]
+            );
+        }
+        for name in ["JUICED", "JUICED - Patch 1.9", "juiced-1", "MyMod"]
+        {
+            let lower = name.to_ascii_lowercase();
+            let declared_patch = spec
+                .runtime_patch_names
+                .iter()
+                .any(|known| known == &lower)
+                || spec
+                    .runtime_patch_prefixes
+                    .iter()
+                    .any(|prefix| lower.starts_with(prefix));
+            assert_eq!(
+                declared_patch,
+                adapter.is_runtime_patch_folder(name),
+                "{} runtime patch folder {name}",
+                adapter.as_str()
+            );
+        }
+    }
+}
+
+#[test]
 fn bundled_readme_vocabulary_matches_the_compiled_loader_phrases()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};

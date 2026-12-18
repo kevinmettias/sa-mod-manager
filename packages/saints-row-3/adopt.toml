@@ -1,2 +1,10 @@
 [adopt]
 style = "mods-tree"
+
+[[adopt.bootstrap]]
+label = "SaintsRowTheThird.exe"
+path = "SaintsRowTheThird.exe"
+
+[[adopt.bootstrap]]
+label = "packfiles/pc"
+path = "packfiles/pc"

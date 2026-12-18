@@ -197,7 +197,7 @@ merge/path conflict strategy), `compatibility` (manual-payload extension rules, 
 extensions, loose-override/game-directory content rules, asset families, user-data file patterns and add-on pack layout), `saves` (locations, suffixes, digit prefixes, snapshot extras),
 `variants` (launchable variants), `bootstrap` and `diagnostics` (file/folder
 checks and log rules), `load-order`, `codecs` (versioned external module
-declarations), `adopt` (loose folders and bootstrap items) and `launch`
+declarations), `adopt` (loose folders, bootstrap items and runtime-patch folder prefixes) and `launch`
 (direct game programs, store-launcher handoff games and store launcher
 programs). `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
 (a known game id with no loaded package or compiled adapter) or `Unknown`;

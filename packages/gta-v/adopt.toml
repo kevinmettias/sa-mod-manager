@@ -7,6 +7,10 @@ label = "GTA5.exe"
 path = "GTA5.exe"
 
 [[adopt.bootstrap]]
+label = "GTA5_Enhanced.exe"
+path = "GTA5_Enhanced.exe"
+
+[[adopt.bootstrap]]
 label = "PlayGTAV.exe"
 path = "PlayGTAV.exe"
 
@@ -15,5 +19,13 @@ label = "ASI loader"
 path = "dinput8.dll"
 
 [[adopt.bootstrap]]
+label = "ASI loader (version.dll)"
+path = "version.dll"
+
+[[adopt.bootstrap]]
 label = "ScriptHookV"
 path = "ScriptHookV.dll"
+
+[[adopt.bootstrap]]
+label = "ScriptHookVDotNet"
+path = "ScriptHookVDotNet.asi"

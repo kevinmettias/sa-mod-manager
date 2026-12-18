@@ -1,2 +1,20 @@
 [adopt]
 style = "mods-tree"
+runtime_patch_names = ["juiced"]
+runtime_patch_prefixes = ["juiced - ", "juiced-"]
+
+[[adopt.bootstrap]]
+label = "SR2_pc.exe"
+path = "SR2_pc.exe"
+
+[[adopt.bootstrap]]
+label = "Patched exe backup"
+path = "SR2_pc.exe.bak"
+
+[[adopt.bootstrap]]
+label = "Juiced patch"
+path = "Juiced"
+
+[[adopt.bootstrap]]
+label = "Juiced launcher"
+path = "JuicedSteamXDel.bat"

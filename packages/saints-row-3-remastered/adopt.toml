@@ -1,2 +1,10 @@
 [adopt]
 style = "mods-tree"
+
+[[adopt.bootstrap]]
+label = "SRTTR.exe"
+path = "SRTTR.exe"
+
+[[adopt.bootstrap]]
+label = "steam_api64.dll"
+path = "steam_api64.dll"

@@ -19,6 +19,14 @@ label = "FusionFix"
 path = "plugins/GTAIV.EFLC.FusionFix.asi"
 
 [[adopt.bootstrap]]
+label = "DXVK d3d9"
+path = "d3d9.dll"
+
+[[adopt.bootstrap]]
+label = "DXVK vulkan"
+path = "vulkan.dll"
+
+[[adopt.bootstrap]]
 label = "TLAD"
 path = "TLAD"
 

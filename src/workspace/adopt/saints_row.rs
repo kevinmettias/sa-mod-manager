@@ -2,7 +2,11 @@
 
 use super::{Path, GameInstall, AdoptReport, manager_mod_ids, fs, collect_files_recursive, AdoptCandidate, CONFIDENCE_EXACT_ID, read_active_profile, BTreeMap, safe_name};
 
-pub(super) fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
+pub(super) fn collect_saints_row_adopt(
+    game_root: &Path,
+    install: &GameInstall,
+    spec: Option<&crate::capabilities::package_store::AdoptSpec>,
+) -> AdoptReport
 {
     let mut candidates = Vec::new();
     let known_ids = manager_mod_ids(game_root);
@@ -34,7 +38,22 @@ pub(super) fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) 
             }
             // "JUICED - ..." folders are the patch's own core content, not user
             // mods.
-            if install.adapter.is_runtime_patch_folder(&name)
+            let runtime_patch = match spec
+            {
+                Some(spec) =>
+                {
+                    let lower = name.to_ascii_lowercase();
+                    spec.runtime_patch_names
+                        .iter()
+                        .any(|known| known == &lower)
+                        || spec
+                            .runtime_patch_prefixes
+                            .iter()
+                            .any(|prefix| lower.starts_with(prefix))
+                }
+                None => install.adapter.is_runtime_patch_folder(&name),
+            };
+            if runtime_patch
             {
                 juiced_core.push(format!("{prefix}/{name}"));
                 continue;
@@ -58,8 +77,21 @@ pub(super) fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) 
     }
     candidates.sort_by(|left, right| left.folder.cmp(&right.folder));
     let mut bootstrap = Vec::new();
-    let bootstrap_items = install.adapter.adopt_bootstrap_items();
-    for (label, relative) in bootstrap_items
+    let bootstrap_items: Vec<(String, String)> = match spec
+    {
+        Some(spec) => spec
+            .bootstrap
+            .iter()
+            .map(|item| (item.label.clone(), item.path.clone()))
+            .collect(),
+        None => install
+            .adapter
+            .adopt_bootstrap_items()
+            .iter()
+            .map(|(label, path)| ((*label).to_string(), (*path).to_string()))
+            .collect(),
+    };
+    for (label, relative) in &bootstrap_items
     {
         if game_root.join(relative).exists()
         {

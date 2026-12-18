@@ -90,7 +90,14 @@ pub(crate)     use crate::game::AdoptStyle;
                         Some(&spec),
                     ));
                 }
-                "mods-tree" => return Ok(collect_saints_row_adopt(game_root, install)),
+                "mods-tree" =>
+                {
+                    return Ok(collect_saints_row_adopt(
+                        game_root,
+                        install,
+                        Some(&spec),
+                    ));
+                }
                 _ => {}
             }
         }
@@ -100,7 +107,10 @@ pub(crate)     use crate::game::AdoptStyle;
             {
                 return Ok(collect_loose_adopt(game_root, install, folders));
             }
-            AdoptStyle::SaintsRow => return Ok(collect_saints_row_adopt(game_root, install)),
+            AdoptStyle::SaintsRow =>
+            {
+                return Ok(collect_saints_row_adopt(game_root, install, None));
+            }
             AdoptStyle::ModLoader => {}
         }
     }

@@ -365,6 +365,10 @@ pub(crate) struct AdoptSpec
     pub(crate) style: String,
     pub(crate) folders: Vec<String>,
     pub(crate) bootstrap: Vec<AdoptBootstrapItem>,
+    /// Folder names that are a runtime patch's own core content rather than
+    /// user mods.
+    pub(crate) runtime_patch_names: Vec<String>,
+    pub(crate) runtime_patch_prefixes: Vec<String>,
 }
 
 /// A store launcher program a launch hands off to, identified by its program
@@ -2497,6 +2501,17 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
             });
         }
     }
+    let runtime_patch_names: Vec<String> = optional_string_list(table, "runtime_patch_names")?
+        .into_iter()
+        .map(|name| name.trim().to_lowercase())
+        .filter(|name| !name.is_empty())
+        .collect();
+    let runtime_patch_prefixes: Vec<String> =
+        optional_string_list(table, "runtime_patch_prefixes")?
+            .into_iter()
+            .map(|prefix| prefix.trim().to_lowercase())
+            .filter(|prefix| !prefix.is_empty())
+            .collect();
     if style == "loose" && folders.is_empty() && bootstrap.is_empty()
     {
         return Err("loose adopt capability must declare `folders` or `bootstrap`".to_string());
@@ -2505,6 +2520,8 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
         style,
         folders,
         bootstrap,
+        runtime_patch_names,
+        runtime_patch_prefixes,
     });
 }
 
