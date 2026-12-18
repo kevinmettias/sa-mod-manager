@@ -12,14 +12,21 @@ pub(super) const MIN_PATH_PARTS: usize = 2;
 /// mutually exclusive options.
 pub(super) fn detect_loose_content_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    let adapter = detection.adapter?;
-    let extensions = adapter.loose_content_extensions();
-    if extensions.is_empty()
-    {
-        return None;
-    }
     let extension = detection.lower.rsplit_once('.')?.1;
-    if !extensions.contains(&extension)
+    let matches = if let Some(compatibility) = detection.compatibility
+    {
+        compatibility
+            .content
+            .loose_extensions
+            .iter()
+            .any(|known| known == extension)
+    }
+    else
+    {
+        let adapter = detection.adapter?;
+        adapter.loose_content_extensions().contains(&extension)
+    };
+    if !matches
     {
         return None;
     }
@@ -64,8 +71,14 @@ pub(super) fn loose_content_source_root(parts: &[&str]) -> String
 /// still a tool step.
 pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    let adapter = detection.adapter?;
-    let folder = adapter.loose_overlay_folder()?;
+    let folder = if let Some(compatibility) = detection.compatibility
+    {
+        compatibility.content.loose_overlay_folder.as_deref()?
+    }
+    else
+    {
+        detection.adapter?.loose_overlay_folder()?
+    };
     let file_index = detection.parts.len().checked_sub(1)?;
     let overlay_index = detection.parts.iter().position(|part| *part == folder)?;
     let depth_below_overlay = file_index.checked_sub(overlay_index).filter(|depth| *depth > 0)?;
@@ -74,7 +87,20 @@ pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> 
         .rsplit_once('.')
         .map(|(_, extension)| extension)
         .unwrap_or("");
-    if adapter.is_tool_step_extension(extension)
+    let tool_step = if let Some(compatibility) = detection.compatibility
+    {
+        compatibility
+            .tool_step_extensions
+            .iter()
+            .any(|known| known == extension)
+    }
+    else
+    {
+        detection
+            .adapter
+            .is_some_and(|adapter| adapter.is_tool_step_extension(extension))
+    };
+    if tool_step
     {
         return None;
     }

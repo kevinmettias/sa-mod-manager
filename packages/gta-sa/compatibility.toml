@@ -16,3 +16,4 @@ reason = "binary patch must be applied by the game's patcher, not copied"
 
 [tool_steps]
 installer_extensions = ["oiv"]
+tool_step_extensions = ["oiv", "vcdiff", "xdelta"]

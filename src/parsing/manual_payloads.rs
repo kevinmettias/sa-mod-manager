@@ -31,7 +31,6 @@ pub(crate) fn collect_manual_payloads_for_context(
     candidates: &[InstallCandidate],
 ) -> Vec<ManualPayload>
 {
-    let game_root = context.root.as_path();
     let install = context.install.as_ref();
     let adapter = context.adapter();
     let compatibility_declared = context.compatibility().is_some();

@@ -16,3 +16,10 @@ reason = "binary patch must be applied by the game's patcher, not copied"
 
 [tool_steps]
 installer_extensions = ["oiv"]
+tool_step_extensions = ["oiv", "vcdiff", "xdelta"]
+
+[content]
+loose_overlay_folder = "update"
+loose_game_folders = ["pc/textures"]
+game_directories_below_root_only = true
+variant_folders = ["iv", "eflc", "tbogt", "tlad"]

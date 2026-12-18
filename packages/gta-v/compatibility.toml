@@ -20,3 +20,9 @@ official_folder = "update/x64/dlcpacks"
 
 [tool_steps]
 installer_extensions = ["oiv"]
+tool_step_extensions = ["oiv", "vcdiff", "xdelta"]
+
+[content]
+loose_overlay_folder = "lml"
+game_directories_below_root_only = true
+variant_folders = ["legacy", "enhanced"]

@@ -416,6 +416,19 @@ pub(crate) struct AddonPacksSpec
     pub(crate) official_folder: String,
 }
 
+/// Content-rule data a package declares in `compatibility.toml`'s `[content]`
+/// table: how the game loads loose overrides, whose folders overlay it, and
+/// which folder names select a game edition.
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
+pub(crate) struct ContentRulesSpec
+{
+    pub(crate) loose_overlay_folder: Option<String>,
+    pub(crate) loose_game_folders: Vec<String>,
+    pub(crate) loose_extensions: Vec<String>,
+    pub(crate) game_directories_below_root_only: bool,
+    pub(crate) variant_folders: Vec<String>,
+}
+
 /// Content compatibility and manual-step rules a package declares in
 /// `compatibility.toml`.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -423,6 +436,8 @@ pub(crate) struct CompatibilitySpec
 {
     pub(crate) manual_payloads: Vec<ManualPayloadRuleSpec>,
     pub(crate) installer_package_extensions: Vec<String>,
+    pub(crate) tool_step_extensions: Vec<String>,
+    pub(crate) content: ContentRulesSpec,
     pub(crate) addon_packs: Option<AddonPacksSpec>,
 }
 
@@ -1259,13 +1274,69 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
         }
     }
     let mut installer_package_extensions = Vec::new();
+    let mut tool_step_extensions = Vec::new();
     if let Some(value) = root.get("tool_steps")
     {
         let Some(table) = value.as_table() else
         {
             return Err(format!("{} field `tool_steps` must be a table", path.display()));
         };
-        for extension in optional_string_list(table, "installer_extensions")?
+        for (key, target) in [
+            ("installer_extensions", &mut installer_package_extensions),
+            ("tool_step_extensions", &mut tool_step_extensions),
+        ]
+        {
+            for extension in optional_string_list(table, key)?
+            {
+                let lower = extension.trim_start_matches('.').to_ascii_lowercase();
+                if lower.is_empty()
+                    || lower.len() > 24
+                    || !lower
+                        .chars()
+                        .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+                {
+                    return Err(format!(
+                        "{} {key} entry `{extension}` is not a file extension",
+                        path.display()
+                    ));
+                }
+                target.push(lower);
+            }
+        }
+    }
+    let content = if let Some(value) = root.get("content")
+    {
+        let Some(table) = value.as_table() else
+        {
+            return Err(format!("{} field `content` must be a table", path.display()));
+        };
+        let loose_overlay_folder = match table.get("loose_overlay_folder")
+        {
+            None => None,
+            Some(value) =>
+            {
+                let Some(folder) = value.as_str() else
+                {
+                    return Err(format!(
+                        "{} field `content.loose_overlay_folder` must be a string",
+                        path.display()
+                    ));
+                };
+                let trimmed = folder.trim_matches('/');
+                if trimmed.is_empty()
+                    || trimmed.split('/').any(|part| part.is_empty() || part == ".." || part == ".")
+                {
+                    return Err(format!(
+                        "{} content loose_overlay_folder `{folder}` must be a relative folder",
+                        path.display()
+                    ));
+                }
+                Some(trimmed.to_string())
+            }
+        };
+        let loose_game_folders = parse_relative_folders(table, "loose_game_folders", path)?;
+        let mut loose_extensions = Vec::new();
+        for extension in optional_string_list(table, "loose_extensions")?
         {
             let lower = extension.trim_start_matches('.').to_ascii_lowercase();
             if lower.is_empty()
@@ -1275,13 +1346,40 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
                     .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
             {
                 return Err(format!(
-                    "{} installer extension `{extension}` is not a file extension",
+                    "{} content loose extension `{extension}` is not a file extension",
                     path.display()
                 ));
             }
-            installer_package_extensions.push(lower);
+            loose_extensions.push(lower);
+        }
+        let game_directories_below_root_only = table
+            .get("game_directories_below_root_only")
+            .map_or(Ok(false), |value| {
+                value.as_bool().ok_or_else(|| {
+                    format!(
+                        "{} field `content.game_directories_below_root_only` must be a boolean",
+                        path.display()
+                    )
+                })
+            })?;
+        let mut variant_folders = Vec::new();
+        for folder in optional_string_list(table, "variant_folders")?
+        {
+            validate_discovery_name("variant folder", &folder)?;
+            variant_folders.push(folder.to_ascii_lowercase());
+        }
+        ContentRulesSpec {
+            loose_overlay_folder,
+            loose_game_folders,
+            loose_extensions,
+            game_directories_below_root_only,
+            variant_folders,
         }
     }
+    else
+    {
+        ContentRulesSpec::default()
+    };
     let addon_packs = if let Some(value) = root.get("addon_packs")
     {
         let Some(table) = value.as_table() else
@@ -1308,18 +1406,45 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
     };
     if manual_payloads.is_empty()
         && installer_package_extensions.is_empty()
+        && tool_step_extensions.is_empty()
+        && content == ContentRulesSpec::default()
         && addon_packs.is_none()
     {
         return Err(format!(
-            "{} declares no manual payload rules, installer package extensions or add-on pack layout",
+            "{} declares no manual payload rules, tool steps, content rules or add-on pack layout",
             path.display()
         ));
     }
     return Ok(CompatibilitySpec {
         manual_payloads,
         installer_package_extensions,
+        tool_step_extensions,
+        content,
         addon_packs,
     });
+}
+
+fn parse_relative_folders(
+    table: &toml::Table,
+    key: &str,
+    path: &Path,
+) -> Result<Vec<String>, String>
+{
+    let mut folders = Vec::new();
+    for folder in optional_string_list(table, key)?
+    {
+        let trimmed = folder.trim_matches('/');
+        if trimmed.is_empty()
+            || trimmed.split('/').any(|part| part.is_empty() || part == ".." || part == ".")
+        {
+            return Err(format!(
+                "{} field `{key}` folder `{folder}` must be a relative folder",
+                path.display()
+            ));
+        }
+        folders.push(trimmed.to_string());
+    }
+    Ok(folders)
 }
 
 fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>

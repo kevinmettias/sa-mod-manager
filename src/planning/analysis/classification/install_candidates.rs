@@ -1,7 +1,7 @@
 //! Classifies one package entry into an install candidate, with the script and mod roots it belongs to.
 use crate::prelude::TargetStrategy;
 
-use super::{PackageEntry, BTreeMap, InstallCandidate, EntryClassificationState, GameAdapterId, normalize_path, file_name, is_readme_name, classify_component, classify_context, classify_risk, is_documentation_path, is_uninstall_path, detect_option_group, BTreeSet, Component, detect_install_candidate};
+use super::{PackageEntry, BTreeMap, InstallCandidate, EntryClassificationState, GameAdapterId, normalize_path, file_name, is_readme_name, classify_component, classify_context, classify_risk, is_documentation_path, is_uninstall_path, detect_option_group, BTreeSet, Component, detect_install_candidate_with_rules};
 
 pub(in crate::planning::analysis) const MIN_PATH_PARTS: usize = 2;
 
@@ -11,6 +11,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     state: &mut EntryClassificationState,
     adapter: Option<GameAdapterId>,
     package_components: &[crate::capabilities::package_store::PackageComponentRule],
+    compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
 )
 {
     let path = normalize_path(&entry.path);
@@ -31,6 +32,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
             entry,
             path: &path,
             adapter,
+            compatibility,
         },
         roots,
         state,
@@ -44,6 +46,7 @@ pub(in crate::planning::analysis) struct CandidateView<'a>
     pub(in crate::planning::analysis) entry: &'a PackageEntry,
     pub(in crate::planning::analysis) path: &'a str,
     pub(in crate::planning::analysis) adapter: Option<GameAdapterId>,
+    pub(in crate::planning::analysis) compatibility: Option<&'a crate::capabilities::package_store::CompatibilitySpec>,
 }
 
 pub(in crate::planning::analysis) fn classify_install_candidate(
@@ -57,6 +60,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         entry,
         path,
         adapter,
+        compatibility,
     } = candidate;
     // Example/template/docs folders carry reference material, not payload; a
     // readme root or detector must not install them.
@@ -133,7 +137,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         return;
     }
 
-    if let Some(candidate) = detect_install_candidate(path, entry.size, adapter)
+    if let Some(candidate) = detect_install_candidate_with_rules(path, entry.size, adapter, compatibility)
     {
         merge_install_candidate(roots, candidate);
         return;

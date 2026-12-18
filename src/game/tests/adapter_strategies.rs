@@ -492,7 +492,57 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
                 "{} installer package rule for .{extension}",
                 adapter.as_str()
             );
+            let declared_tool_step = spec
+                .tool_step_extensions
+                .iter()
+                .any(|known| known == extension);
+            assert_eq!(
+                declared_tool_step,
+                adapter.is_tool_step_extension(extension),
+                "{} tool step rule for .{extension}",
+                adapter.as_str()
+            );
+            assert_eq!(
+                spec.content.loose_extensions.iter().any(|known| known == extension),
+                adapter.loose_content_extensions().contains(&extension),
+                "{} loose content extension `{extension}`",
+                adapter.as_str()
+            );
         }
+        assert_eq!(
+            spec.content.loose_overlay_folder.as_deref(),
+            adapter.loose_overlay_folder(),
+            "{} loose overlay folder",
+            adapter.as_str()
+        );
+        let compiled_loose_folders: Vec<String> = adapter
+            .loose_game_folders()
+            .iter()
+            .map(|folder| (*folder).to_string())
+            .collect();
+        assert_eq!(
+            spec.content.loose_game_folders,
+            compiled_loose_folders,
+            "{} loose game folders",
+            adapter.as_str()
+        );
+        assert_eq!(
+            spec.content.game_directories_below_root_only,
+            adapter.is_game_directories_below_root_only(),
+            "{} game directories below root only",
+            adapter.as_str()
+        );
+        let compiled_variants: Vec<String> = adapter
+            .variant_folder_tokens()
+            .iter()
+            .map(|token| (*token).to_string())
+            .collect();
+        assert_eq!(
+            spec.content.variant_folders,
+            compiled_variants,
+            "{} variant folders",
+            adapter.as_str()
+        );
         let compiled_addon = adapter.add_on_pack_registration_reason("MyPack/dlc.rpf").is_some();
         assert_eq!(
             spec.addon_packs.is_some(),

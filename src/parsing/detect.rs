@@ -34,6 +34,16 @@ pub(crate) fn detect_install_candidate(
     adapter: Option<GameAdapterId>,
 ) -> Option<InstallCandidate>
 {
+    return detect_install_candidate_with_rules(path, size, adapter, None);
+}
+
+pub(crate) fn detect_install_candidate_with_rules(
+    path: &str,
+    size: u64,
+    adapter: Option<GameAdapterId>,
+    compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
+) -> Option<InstallCandidate>
+{
     let lower = path.to_ascii_lowercase();
     let parts: Vec<&str> = lower.split('/').filter(|part| !part.is_empty()).collect();
     if parts.is_empty()
@@ -49,6 +59,7 @@ pub(crate) fn detect_install_candidate(
         original_parts: &original_parts,
         size,
         adapter,
+        compatibility,
     };
     // The runtime layer is checked first: `modloader.asi` is the loader an ASI
     // loader must find at the game root, not content for the `modloader/` tree

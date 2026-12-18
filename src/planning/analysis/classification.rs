@@ -2,7 +2,7 @@
 
 use crate::prelude::{
     BTreeMap, BTreeSet, Component, EntryClassificationState, GameAdapterId, InstallCandidate, PackageEntry,
-    PackageReport, Path, classify_component, classify_context, classify_risk, detect_install_candidate,
+    PackageReport, Path, classify_component, classify_context, classify_risk, detect_install_candidate_with_rules,
     detect_option_group, discover_install_at, file_name, has_cleo_script_extension, is_conditional_folder_name,
     is_documentation_path, is_legal_document_name, is_package_reads_in_process, is_parenthesized_name, is_readme_name,
     is_text_document_name, is_translation_folder_name, is_uninstall_path, normalize_path, option_family_root,
@@ -61,7 +61,14 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
         {
             promoted_readmes.push(entry.path.clone());
         }
-        classify_package_entry(entry, &mut roots, &mut state, adapter, &package_components);
+        classify_package_entry(
+            entry,
+            &mut roots,
+            &mut state,
+            adapter,
+            &package_components,
+            context.compatibility(),
+        );
     }
     // Instruction documents found by content go first: they are the documents
     // that say how to install, and the readme sample below is bounded.
@@ -80,9 +87,23 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     mark_variant_option_groups(&report.entries, &mut state);
     mark_replace_only_delivery_hint(&report.entries, adapter, &mut state);
     split_translation_container_candidates(&report.entries, &mut roots, &mut state);
-    let variant_tokens = adapter
-        .map(GameAdapterId::variant_folder_tokens)
-        .unwrap_or(&[]);
+    let variant_refs: Vec<&str>;
+    let variant_tokens: &[&str] = if let Some(compatibility) = context.compatibility()
+    {
+        variant_refs = compatibility
+            .content
+            .variant_folders
+            .iter()
+            .map(String::as_str)
+            .collect();
+        &variant_refs
+    }
+    else
+    {
+        adapter
+            .map(GameAdapterId::variant_folder_tokens)
+            .unwrap_or(&[])
+    };
     mark_edition_option_families(&report.entries, variant_tokens, &mut state);
     mark_shared_payload_options(&roots, variant_tokens, &mut state);
     mark_identical_payload_siblings(&report.entries, adapter, &mut state);

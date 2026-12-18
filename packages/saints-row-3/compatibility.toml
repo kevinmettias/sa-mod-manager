@@ -3,3 +3,9 @@
 extensions = ["vcdiff", "xdelta"]
 tool = "xdelta3-compatible patcher"
 reason = "binary patch must be applied by the game's patcher, not copied"
+
+[tool_steps]
+tool_step_extensions = ["vcdiff", "xdelta"]
+
+[content]
+loose_extensions = ["xtbl", "str2_pc", "asm_pc", "crc"]
