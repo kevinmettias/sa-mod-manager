@@ -55,16 +55,10 @@ pub(crate) fn resolve_save_policy(
     {
         policy.retention = Some(retention);
     }
-    let install = discover_install_at(game_root);
-    let adapter = install.as_ref().map(|install| install.adapter);
-    let package_saves = if adapter.is_none()
-    {
-        crate::game::external_save_spec_for_root(game_root)
-    }
-    else
-    {
-        None
-    };
+    let context = crate::game::GameContext::resolve(game_root);
+    let install = &context.install;
+    let adapter = context.adapter();
+    let package_saves = context.save_spec();
     let package_rules = package_saves.clone().map(SaveRules::Package);
     // An EFLC-bound profile prefers the standalone EFLC save folder. With no
     // variant chosen, an install that has only one is that variant: a GTA V

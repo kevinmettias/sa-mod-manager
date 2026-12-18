@@ -322,6 +322,23 @@ pub(crate) struct LoadOrderSpec
     pub(crate) strategy: String,
 }
 
+/// One runtime file an adopted profile keeps visible, labelled for the report.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct AdoptBootstrapItem
+{
+    pub(crate) label: String,
+    pub(crate) path: String,
+}
+
+/// How a package's live game folder is adopted in place: game-relative loose
+/// folders and runtime files reported as already present.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct AdoptSpec
+{
+    pub(crate) folders: Vec<String>,
+    pub(crate) bootstrap: Vec<AdoptBootstrapItem>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LoadedPackage
 {
@@ -343,6 +360,7 @@ pub(crate) struct LoadedPackage
     pub(crate) diagnostics: Option<DiagnosticsSpec>,
     pub(crate) codecs: Option<CodecsSpec>,
     pub(crate) load_order: Option<LoadOrderSpec>,
+    pub(crate) adopt: Option<AdoptSpec>,
     pub(crate) depends: Vec<String>,
     pub(crate) content_identity: String,
 }
@@ -1024,6 +1042,14 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let adopt = if capabilities.iter().any(|capability| capability.as_str() == "adopt")
+    {
+        Some(parse_adopt_spec(&location.directory.join("adopt.toml"))?)
+    }
+    else
+    {
+        None
+    };
     let depends = optional_string_list(table, "depends")?;
     let content_identity = package_content_identity(&location.directory)
         .map_err(|reason| format!("content identity: {reason}"))?;
@@ -1042,6 +1068,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         diagnostics,
         codecs,
         load_order,
+        adopt,
         depends,
         content_identity,
     });
@@ -1465,6 +1492,58 @@ fn is_webassembly_binary(path: &Path) -> Result<bool, String>
         read = read.saturating_add(count);
     }
     return Ok(header == *b"\0asm\x01\0\0\0");
+}
+
+fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let Some(table) = root.get("adopt").and_then(toml::Value::as_table) else
+    {
+        return Err(format!("{} must have an [adopt] table", path.display()));
+    };
+    let folders = optional_string_list(table, "folders")?;
+    for folder in &folders
+    {
+        let trimmed = folder.trim_matches('/');
+        if trimmed.is_empty()
+            || trimmed == "."
+            || trimmed.split('/').any(|part| part.is_empty() || part == "..")
+            || folder.contains('\\')
+        {
+            return Err(format!("adopt folder `{folder}` must be a relative game folder"));
+        }
+    }
+    let mut bootstrap = Vec::new();
+    if let Some(entries) = table.get("bootstrap")
+    {
+        let Some(entries) = entries.as_array() else
+        {
+            return Err("field `adopt.bootstrap` must be an array of tables".to_string());
+        };
+        for entry in entries
+        {
+            let Some(entry) = entry.as_table() else
+            {
+                return Err("adopt.bootstrap entries must be tables".to_string());
+            };
+            let label = required_text(entry, "label")?.to_string();
+            let item_path = required_text(entry, "path")?.to_string();
+            validate_relative_destination("adopt item", &item_path)?;
+            if item_path.trim_matches('/').is_empty() || item_path.trim_matches('/') == "."
+            {
+                return Err(format!("adopt item `{label}` path must name a file or folder"));
+            }
+            bootstrap.push(AdoptBootstrapItem {
+                label,
+                path: item_path.replace('\\', "/"),
+            });
+        }
+    }
+    if folders.is_empty() && bootstrap.is_empty()
+    {
+        return Err("adopt capability must declare `folders` or `bootstrap`".to_string());
+    }
+    return Ok(AdoptSpec { folders, bootstrap });
 }
 
 fn parse_load_order_spec(path: &Path) -> Result<LoadOrderSpec, String>

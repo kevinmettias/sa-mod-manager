@@ -13,7 +13,7 @@ impl GameAdapterId
     /// override, not a merge.
     pub(crate) fn has_game_resource_file_merge(self, target: &str) -> bool
     {
-        if !matches!(self, GameAdapterId::GtaSa)
+        if !self.conflict_strategy().merges_game_resources()
         {
             return false;
         }

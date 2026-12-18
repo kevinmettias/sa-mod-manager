@@ -63,9 +63,45 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
         roots = discovery_roots(&default_game_root_path(), &load_instances());
     }
     let installs = discover_installs(&roots);
-    let external_installs = crate::capabilities::platform_package_roots()
+    let packages = crate::capabilities::platform_package_roots()
         .and_then(|package_roots| crate::capabilities::load_packages(&package_roots))
-        .map(|packages| discover_external_installs(&roots, &packages))
+        .ok();
+    let external_installs = packages
+        .as_ref()
+        .map(|packages| discover_external_installs(&roots, packages))
+        .unwrap_or_default();
+    let mut candidates = Vec::new();
+    for root in &roots
+    {
+        candidates.push(root.clone());
+        if let Ok(entries) = std::fs::read_dir(root)
+        {
+            for entry in entries.filter_map(|entry| entry.ok())
+            {
+                if entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false)
+                {
+                    candidates.push(entry.path());
+                }
+            }
+        }
+    }
+    let ambiguous: Vec<(PathBuf, Vec<crate::model::GameId>)> = packages
+        .as_ref()
+        .map(|packages| {
+            candidates
+                .iter()
+                .filter_map(|root| {
+                    match crate::game::resolve_game_at(root, packages)
+                    {
+                        crate::game::GameResolution::Ambiguous(games) =>
+                        {
+                            Some((root.clone(), games))
+                        }
+                        _ => None,
+                    }
+                })
+                .collect()
+        })
         .unwrap_or_default();
     if json
     {
@@ -86,15 +122,32 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
                 "variants": external.variants,
             }));
         }
+        for (root, games) in &ambiguous
+        {
+            entries.push(serde_json::json!({
+                "kind": "ambiguous",
+                "root": root.display().to_string(),
+                "games": games,
+            }));
+        }
         let text = serde_json::to_string_pretty(&entries)
             .map_err(|err| AppError::Tool(format!("serialize game installs: {err}")))?;
         println!("{text}");
         return Ok(());
     }
-    if installs.is_empty() && external_installs.is_empty()
+    if installs.is_empty() && external_installs.is_empty() && ambiguous.is_empty()
     {
         println!("No supported game installs found. Pass --roots <steam common folder>.");
         return Ok(());
+    }
+    for (root, games) in &ambiguous
+    {
+        let names: Vec<&str> = games.iter().map(|game| game.as_str()).collect();
+        println!(
+            "warning: {} matches more than one game ({}); resolve or remove one",
+            root.display(),
+            names.join(", ")
+        );
     }
     if register
     {

@@ -41,7 +41,8 @@ pub(crate) struct BootstrapReport
 pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
 {
 pub(crate)     use crate::game::BootstrapKind;
-    if let Some(install) = discover_install_at(game_root)
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(install) = context.install.as_ref()
     {
         match install.adapter.bootstrap_kind()
         {
@@ -54,7 +55,7 @@ pub(crate)     use crate::game::BootstrapKind;
             BootstrapKind::GtaSa => {}
         }
     }
-    else if let Some(spec) = crate::game::external_bootstrap_spec_for_root(game_root)
+    else if let Some(spec) = context.bootstrap_spec()
     {
         let mut checks = Vec::new();
         for check in &spec.checks

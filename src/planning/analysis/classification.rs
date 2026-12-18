@@ -42,9 +42,9 @@ pub(super) fn classify_entries(report: &mut PackageReport)
     let mut state = EntryClassificationState::default();
     // Placement overrides that are adapter-specific: scripts/ () for GTA IV/V and
     // Mods/ trees for Saints Row.
-    let adapter = discover_install_at(&report.game_root).map(|install| install.adapter);
-    let package_components =
-        crate::game::external_component_rules_for_root(&report.game_root);
+    let context = crate::game::GameContext::resolve(&report.game_root);
+    let adapter = context.adapter();
+    let package_components = context.component_rules();
 
     let mut probes_left = if is_package_reads_in_process(&report.package)
     {

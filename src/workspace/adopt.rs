@@ -10,7 +10,7 @@ mod identity_overrides;
 mod local_packages;
 mod live_folders;
 
-use self::loose_folders::collect_loose_adopt;
+use self::loose_folders::{collect_loose_adopt, collect_package_adopt};
 use self::saints_row::collect_saints_row_adopt;
 #[cfg(test)]
 use self::saints_row::matched_manager_mod;
@@ -84,6 +84,18 @@ pub(crate)     use crate::game::AdoptStyle;
             }
             AdoptStyle::SaintsRow => return Ok(collect_saints_row_adopt(game_root, &install)),
             AdoptStyle::ModLoader => {}
+        }
+    }
+    else
+    {
+        let context = crate::game::GameContext::resolve(game_root);
+        if let Some(external) = context.external_install()
+        {
+            return Ok(collect_package_adopt(
+                game_root,
+                &external,
+                context.adopt_spec().as_ref(),
+            ));
         }
     }
     let profile = read_active_profile(game_root);

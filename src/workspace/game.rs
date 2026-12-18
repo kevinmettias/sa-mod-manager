@@ -21,7 +21,8 @@ pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
     println!("exists: {}", game_root.exists());
     println!();
     print_interrupted_install_notice(game_root)?;
-    if let Some(external) = crate::game::external_install_for_root(game_root)
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(external) = context.external_install()
     {
         println!("external package game: {}", external.game);
         println!("root: {}", external.root.display());
@@ -40,7 +41,7 @@ pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
         }
         return Ok(());
     }
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    let adapter = context.adapter();
     print_game_infrastructure(game_root, adapter);
     match adapter
     {

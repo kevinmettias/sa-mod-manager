@@ -129,21 +129,22 @@ fn collect_adapter_doctor_report(
     runtime_root: &Path,
 ) -> Result<DoctorReport, AppError>
 {
-    if let Some(install) = discover_install_at(game_root)
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(install) = context.install.as_ref()
     {
         match install.adapter
         {
-            GameAdapterId::GtaIv => return Ok(collect_gta_iv_doctor(game_root, &install)),
-            GameAdapterId::GtaV => return Ok(collect_gta_v_doctor(game_root, &install)),
+            GameAdapterId::GtaIv => return Ok(collect_gta_iv_doctor(game_root, install)),
+            GameAdapterId::GtaV => return Ok(collect_gta_v_doctor(game_root, install)),
             GameAdapterId::SaintsRow2
             | GameAdapterId::SaintsRow3
             | GameAdapterId::SaintsRow3Remastered => {
-                return Ok(collect_saints_row_doctor(game_root, &install));
+                return Ok(collect_saints_row_doctor(game_root, install));
             }
             GameAdapterId::GtaSa => {}
         }
     }
-    else if let Some(spec) = crate::game::external_diagnostics_spec_for_root(game_root)
+    else if let Some(spec) = context.diagnostics_spec()
     {
         return Ok(collect_external_package_doctor(game_root, &spec));
     }

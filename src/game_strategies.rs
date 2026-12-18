@@ -7,6 +7,9 @@
 //! on `GameAdapterId` in `game.rs`.
 
 mod placement;
+mod conflict;
+mod deployment;
+mod launch;
 mod package_content;
 mod loader_readme_phrases;
 mod overlay;
@@ -15,6 +18,9 @@ mod saves;
 mod merge_semantics;
 
 pub(crate) use self::readme_path::{tighten_path_segments, trim_path_tail};
+pub(crate) use self::conflict::ConflictStrategy;
+pub(crate) use self::deployment::DeploymentStrategy;
+pub(crate) use self::launch::LaunchStrategy;
 pub(crate) use self::placement::{DestinationMap, PlacementStrategy, destination_map_for_root, platform_destination_map_for_root};
 pub(crate) use self::saves::{SaveScanKind, SaveSnapshotKind, SavesStrategy};
 

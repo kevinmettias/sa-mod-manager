@@ -33,7 +33,8 @@ pub(crate) fn game_executable_path_for_launch(
             )));
         }
         let mut roots = vec![game_root.to_path_buf()];
-        if let Some(install) = crate::game::discover_install_at(game_root)
+        let context = crate::game::GameContext::resolve(game_root);
+        if let Some(install) = context.install.as_ref()
         {
             let install_root = PathBuf::from(&install.root);
             if install_root != game_root
@@ -73,7 +74,9 @@ fn game_executable_path_for_variant_impl(
     variant: Option<&str>,
 ) -> Result<Option<PathBuf>, AppError>
 {
-    if let Some(install) = crate::game::discover_install_at(game_root)
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(install) = context.install.as_ref()
+        && install.adapter.launch_strategy() == crate::game::LaunchStrategy::Exe
     {
         let install_root = PathBuf::from(&install.root);
         let selected: Vec<&GameVariant> = match variant
@@ -114,7 +117,7 @@ fn game_executable_path_for_variant_impl(
             )));
         }
     }
-    if let Some(external) = crate::game::external_install_for_root(game_root)
+    if let Some(external) = context.external_install()
     {
         let selected: Vec<&crate::game::ExternalVariant> = match variant
         {

@@ -298,6 +298,62 @@ fn runtime_logs_are_an_adapter_strategy()
 }
 
 #[test]
+fn conflict_selection_is_authoritative()
+{
+    for adapter in SAMPLE_ADAPTERS
+    {
+        let selected = adapter.strategy_selection().conflict;
+        let strategy = adapter.conflict_strategy();
+        assert_eq!(strategy.id(), selected, "{}", adapter.as_str());
+        assert_eq!(strategy.merges_game_resources(), adapter == GameAdapterId::GtaSa);
+    }
+    for strategy in ConflictStrategy::ALL
+    {
+        assert_eq!(ConflictStrategy::from_id(strategy.id()), Some(strategy));
+    }
+    assert!(GameAdapterId::GtaSa.has_game_resource_file_merge("modloader/Mod/data/handling.cfg"));
+    assert!(!GameAdapterId::GtaIv.has_game_resource_file_merge("modloader/Mod/data/handling.cfg"));
+}
+
+#[test]
+fn launch_selection_is_authoritative()
+{
+    for adapter in SAMPLE_ADAPTERS
+    {
+        assert_eq!(
+            adapter.launch_strategy().id(),
+            adapter.strategy_selection().launch,
+            "{}",
+            adapter.as_str()
+        );
+    }
+    for strategy in LaunchStrategy::ALL
+    {
+        assert_eq!(LaunchStrategy::from_id(strategy.id()), Some(strategy));
+    }
+}
+
+#[test]
+fn deployment_selection_is_authoritative()
+{
+    for adapter in SAMPLE_ADAPTERS
+    {
+        let strategy = adapter.deployment_strategy();
+        assert_eq!(
+            strategy.id(),
+            adapter.strategy_selection().deployment,
+            "{}",
+            adapter.as_str()
+        );
+        assert!(strategy.supports_copy_materialization());
+    }
+    for strategy in DeploymentStrategy::ALL
+    {
+        assert_eq!(DeploymentStrategy::from_id(strategy.id()), Some(strategy));
+    }
+}
+
+#[test]
 fn bootstrap_is_an_adapter_strategy()
 {
     assert_eq!(GameAdapterId::GtaIv.bootstrap_kind(), BootstrapKind::GtaIv);

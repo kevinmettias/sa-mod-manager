@@ -150,12 +150,12 @@ mod tests
 
     fn entry(id: &str, load_order: i32) -> ProfileModEntry
     {
-        return ProfileModEntry {
-            id: id.to_string(),
-            enabled: true,
-            load_order,
-            config: format!("{id}/mod.json"),
-        };
+        let mut entry = ProfileModEntry::default();
+        entry.id = id.to_string();
+        entry.enabled = true;
+        entry.load_order = load_order;
+        entry.config = std::path::PathBuf::from(format!("{id}/mod.json"));
+        return entry;
     }
 
     #[test]

@@ -63,10 +63,11 @@ so a profile can override one without recompiling. Current implementations:
 routing resolve the `placement` id through `PlacementStrategy`; saves
 locations, scanning, snapshots and in-tree user data resolve the `saves` id
 through `SavesStrategy`; bootstrap verification resolves the `bootstrap` id
-through `BootstrapKind`. Changing a selected id changes the behavior, and the
-reported id is the resolved strategy's own id. The remaining concerns
-(deployment, load order, conflict, launch) still dispatch through adapter
-methods while their strategy implementations are extracted.
+through `BootstrapKind`; conflict behavior resolves through `ConflictStrategy`
+(`modloader-virtual` merges shared game resources, `path` does not); launch
+resolution and deployment materialization resolve `LaunchStrategy` and
+`DeploymentStrategy`. Changing a selected id changes the behavior, and the
+reported id is the resolved strategy's own id.
 
 Save classification has one predicate: `SaveScanKind::matches_file_name`, which
 scanning, snapshots, package content classification, copy protection and
@@ -188,7 +189,8 @@ declares capabilities whose files are validated on load: `save-layout`,
 retention), `components` (package-defined content rules and per-component
 destinations), `saves` (locations, suffixes, digit prefixes, snapshot extras),
 `variants` (launchable variants), `bootstrap` and `diagnostics` (file/folder
-checks). `GameResolution` reports `Resolved`, `Ambiguous`, `MissingAdapter` or
+checks and log rules), `load-order`, `codecs` (versioned external module
+declarations) and `adopt` (loose folders and bootstrap items). `GameResolution` reports `Resolved`, `Ambiguous`, `MissingAdapter` or
 `Unknown`; external package games are listed by `games`, accepted by `init`,
 resolved for save scanning/snapshots/restore, launch executables, bootstrap
 and doctor checks. `depends` entries resolve package ids with optional version

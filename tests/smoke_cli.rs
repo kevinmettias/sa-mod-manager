@@ -39,7 +39,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     fs::create_dir_all(&package).expect("create package folder");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\"]\ndepends = []\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = []\n",
     )
     .expect("write package manifest");
     fs::write(
@@ -86,6 +86,11 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write codecs spec");
     fs::write(package.join("load-order.toml"), "[load_order]\nstrategy = \"alphabetical\"\n")
         .expect("write load-order spec");
+    fs::write(
+        package.join("adopt.toml"),
+        "[adopt]\nfolders = [\"plugins\"]\n\n[[adopt.bootstrap]]\nlabel = \"Seventh proxy loader\"\npath = \"SeventhProxy.dll\"\n",
+    )
+    .expect("write adopt spec");
     fs::write(game.join("Seventh.log"), "loader: failed to load plugin\n").expect("write log fixture");
     let packages_arg = packages.display().to_string();
     let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str())];
@@ -334,6 +339,25 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     run_with_env(&root, &["prepare-run", "default", "--game", &game_arg], &env);
     assert!(game.join("plugins").join("Thing.asi").is_file());
     assert!(game.join("custom").join("seventh-mod").join("Pack.sev").is_file());
+    let adopted = run_with_env(
+        &root,
+        &["adopt", "--json", "--game", &game_arg],
+        &env,
+    );
+    let adopted_json: serde_json::Value = serde_json::from_slice(&adopted.stdout).expect("parse adopt json");
+    assert_eq!(
+        adopted_json
+            .pointer("/candidates/0/folder")
+            .and_then(serde_json::Value::as_str),
+        Some("plugins")
+    );
+    assert!(
+        adopted_json
+            .pointer("/warnings/0")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|warning| warning.contains("the-seventh-game")),
+        "{adopted_json}"
+    );
     let journals = game.join(".sa-mod-manager").join("journals");
     let journal = fs::read_dir(&journals)
         .expect("read journals")
@@ -368,6 +392,52 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     );
     assert!(game.join(".sa-mod-manager").join("profiles").join("default.json").is_file());
     assert_eq!(fs::read(save_root.join("seventh_01.sv7")).expect("read preserved save"), b"save");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn a_root_matched_by_a_compiled_adapter_and_external_package_is_reported_ambiguous()
+{
+    let root = temp_root("ambiguous-external-game");
+    let game = root.join("SeventhGame");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("GTAIV.exe"), b"exe").expect("write compiled fixture");
+    fs::write(game.join("Seventh.exe"), b"exe").expect("write external fixture");
+    let package = root.join("packages").join("seventh-game");
+    fs::create_dir_all(&package).expect("create package folder");
+    fs::write(
+        package.join("package.toml"),
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"Seventh.exe\"]\n",
+    )
+    .expect("write discovery spec");
+    let packages_arg = root.join("packages").display().to_string();
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str())];
+    let output = run_with_env(
+        &root,
+        &["games", "--roots", &root.display().to_string(), "--json"],
+        &env,
+    );
+    let listing: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse games json");
+    let ambiguous = listing
+        .as_array()
+        .expect("games array")
+        .iter()
+        .find(|entry| entry.pointer("/kind").and_then(serde_json::Value::as_str) == Some("ambiguous"))
+        .expect("the ambiguous root is reported");
+    let games = ambiguous
+        .pointer("/games")
+        .and_then(serde_json::Value::as_array)
+        .expect("ambiguous games list");
+    assert!(
+        games.iter().any(|game| game.as_str() == Some("gta-iv"))
+            && games.iter().any(|game| game.as_str() == Some("the-seventh-game")),
+        "{games:?}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

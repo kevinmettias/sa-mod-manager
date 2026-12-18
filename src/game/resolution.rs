@@ -3,7 +3,7 @@
 
 use super::{GameAdapterId, GameId};
 use crate::capabilities::package_store::{PackageOutcome, PackageSet};
-use crate::prelude::{Path, PathBuf, Serialize, fs};
+use crate::prelude::{CodecId, Path, PathBuf, Serialize, fs};
 
 /// The four ways a game root resolves. `MissingAdapter` is a game a loaded
 /// package declares but this binary has no compiled adapter for; it is never
@@ -77,14 +77,143 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
     return GameResolution::Ambiguous(ambiguous);
 }
 
-/// Loaded external packages whose discovery spec claims `root`. Empty when a
-/// compiled adapter claims the root or no package matches.
-fn external_packages_for_root(root: &Path) -> Vec<crate::capabilities::package_store::LoadedPackage>
+/// A root resolved once for one operation: the compiled install (if any) and
+/// the loaded external packages whose discovery spec claims the root. Callers
+/// that need several pieces of game data ask this context instead of
+/// rediscovering the root and reloading packages per helper.
+pub(crate) struct GameContext
 {
-    if super::discover_install_at(root).is_some()
+    pub(crate) root: PathBuf,
+    pub(crate) install: Option<super::GameInstall>,
+    pub(crate) external_packages: Vec<crate::capabilities::package_store::LoadedPackage>,
+}
+
+impl GameContext
+{
+    pub(crate) fn resolve(root: &Path) -> Self
     {
-        return Vec::new();
+        let install = super::discover_install_at(root);
+        let external_packages = if install.is_some()
+        {
+            Vec::new()
+        }
+        else
+        {
+            load_matching_external_packages(root)
+        };
+        return Self {
+            root: root.to_path_buf(),
+            install,
+            external_packages,
+        };
     }
+
+    pub(crate) fn adapter(&self) -> Option<GameAdapterId>
+    {
+        return self.install.as_ref().map(|install| install.adapter);
+    }
+
+    /// The external-package install at this context's root, when no compiled
+    /// adapter claims it.
+    pub(crate) fn external_install(&self) -> Option<ExternalInstall>
+    {
+        for package in &self.external_packages
+        {
+            let Some(discovery) = package.discovery.as_ref() else
+            {
+                continue;
+            };
+            let Some((game_root, executable)) = discovery.matched_install(&self.root) else
+            {
+                continue;
+            };
+            if super::discover_install_at(&game_root).is_some()
+            {
+                continue;
+            }
+            let variants = external_variants(package, &executable);
+            return Some(ExternalInstall {
+                game: package.game.clone(),
+                root: game_root,
+                executable,
+                variants,
+            });
+        }
+        return None;
+    }
+
+    pub(crate) fn component_rules(&self) -> Vec<crate::capabilities::package_store::PackageComponentRule>
+    {
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.components.as_ref())
+            .map(|components| components.rules.clone())
+            .unwrap_or_default();
+    }
+
+    pub(crate) fn bootstrap_spec(&self) -> Option<crate::capabilities::package_store::BootstrapSpec>
+    {
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.bootstrap.clone());
+    }
+
+    pub(crate) fn diagnostics_spec(&self) -> Option<crate::capabilities::package_store::DiagnosticsSpec>
+    {
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.diagnostics.clone());
+    }
+
+    pub(crate) fn load_order_spec(&self) -> Option<crate::capabilities::package_store::LoadOrderSpec>
+    {
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.load_order.clone());
+    }
+
+    pub(crate) fn save_spec(&self) -> Option<crate::prelude::SaveSpec>
+    {
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.saves.clone());
+    }
+
+    pub(crate) fn adopt_spec(&self) -> Option<crate::capabilities::package_store::AdoptSpec>
+    {
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.adopt.clone());
+    }
+
+    pub(crate) fn external_codec_ids(&self) -> Vec<CodecId>
+    {
+        let mut ids = Vec::new();
+        for package in &self.external_packages
+        {
+            let Some(spec) = &package.codecs else
+            {
+                continue;
+            };
+            for external in &spec.codecs
+            {
+                ids.push(external.id.clone());
+            }
+        }
+        return ids;
+    }
+}
+
+/// Loaded external packages whose discovery spec claims `root`, without
+/// checking compiled adapters.
+fn load_matching_external_packages(root: &Path) -> Vec<crate::capabilities::package_store::LoadedPackage>
+{
     let Ok(package_roots) = crate::capabilities::platform_package_roots() else
     {
         return Vec::new();
@@ -116,6 +245,17 @@ fn external_packages_for_root(root: &Path) -> Vec<crate::capabilities::package_s
     return matching;
 }
 
+/// Loaded external packages whose discovery spec claims `root`. Empty when a
+/// compiled adapter claims the root or no package matches.
+fn external_packages_for_root(root: &Path) -> Vec<crate::capabilities::package_store::LoadedPackage>
+{
+    if super::discover_install_at(root).is_some()
+    {
+        return Vec::new();
+    }
+    return load_matching_external_packages(root);
+}
+
 /// Whether `root` is a game install this manager can recognize: a compiled
 /// adapter match or a game a loaded external package declares.
 pub(crate) fn game_root_is_recognized(root: &Path) -> bool
@@ -127,29 +267,7 @@ pub(crate) fn game_root_is_recognized(root: &Path) -> bool
 /// The external-package install at `root`, when no compiled adapter claims it.
 pub(crate) fn external_install_for_root(root: &Path) -> Option<ExternalInstall>
 {
-    for package in external_packages_for_root(root)
-    {
-        let Some(discovery) = package.discovery.as_ref() else
-        {
-            continue;
-        };
-        let Some((game_root, executable)) = discovery.matched_install(root) else
-        {
-            continue;
-        };
-        if super::discover_install_at(&game_root).is_some()
-        {
-            continue;
-        }
-        let variants = external_variants(&package, &executable);
-        return Some(ExternalInstall {
-            game: package.game.clone(),
-            root: game_root,
-            executable,
-            variants,
-        });
-    }
-    return None;
+    return GameContext::resolve(root).external_install();
 }
 
 /// Package-defined content component rules for the game at `root`, when no
@@ -158,11 +276,7 @@ pub(crate) fn external_component_rules_for_root(
     root: &Path,
 ) -> Vec<crate::capabilities::package_store::PackageComponentRule>
 {
-    return external_packages_for_root(root)
-        .iter()
-        .find_map(|package| package.components.as_ref())
-        .map(|components| components.rules.clone())
-        .unwrap_or_default();
+    return GameContext::resolve(root).component_rules();
 }
 
 /// The bootstrap checks a loaded external package declares for the game at
@@ -171,9 +285,7 @@ pub(crate) fn external_bootstrap_spec_for_root(
     root: &Path,
 ) -> Option<crate::capabilities::package_store::BootstrapSpec>
 {
-    return external_packages_for_root(root)
-        .iter()
-        .find_map(|package| package.bootstrap.clone());
+    return GameContext::resolve(root).bootstrap_spec();
 }
 
 /// The doctor checks a loaded external package declares for the game at
@@ -182,9 +294,7 @@ pub(crate) fn external_diagnostics_spec_for_root(
     root: &Path,
 ) -> Option<crate::capabilities::package_store::DiagnosticsSpec>
 {
-    return external_packages_for_root(root)
-        .iter()
-        .find_map(|package| package.diagnostics.clone());
+    return GameContext::resolve(root).diagnostics_spec();
 }
 
 /// The load-order policy a loaded external package declares for the game at
@@ -193,18 +303,14 @@ pub(crate) fn external_load_order_spec_for_root(
     root: &Path,
 ) -> Option<crate::capabilities::package_store::LoadOrderSpec>
 {
-    return external_packages_for_root(root)
-        .iter()
-        .find_map(|package| package.load_order.clone());
+    return GameContext::resolve(root).load_order_spec();
 }
 
 /// The saves specification a loaded external package declares for the game at
 /// `root`, when no compiled adapter claims the root.
 pub(crate) fn external_save_spec_for_root(root: &Path) -> Option<crate::prelude::SaveSpec>
 {
-    return external_packages_for_root(root)
-        .iter()
-        .find_map(|package| package.saves.clone());
+    return GameContext::resolve(root).save_spec();
 }
 
 /// One launchable variant of an external-package game.
