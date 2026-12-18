@@ -100,6 +100,9 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
     // Steam's Stop ends the shim that started this; the game then ends too,
     // and the child below, seeing it close, cleans up as after any session.
     crate::game_launch::end_game_when_launcher_exits(&game_root);
+    // A game that freezes is dumped while it is stuck, so the freeze can be
+    // diagnosed: otherwise it leaves no record at all.
+    crate::game_launch::capture_hung_game(&game_root);
     // As the UI's Play does: an environment never built is built, and one the
     // profile or the game changed since is rebuilt, before it launches.
     if matches!(mode, DeploymentMode::Environment)

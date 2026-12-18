@@ -317,3 +317,131 @@ pub(super) fn terminate_program(pid: u32) -> bool
     unsafe { CloseHandle(handle) };
     return ended;
 }
+
+/// Access to read a process for a memory dump.
+const PROGRAM_DUMP_ACCESS: Dword = Dword(0x0400 | 0x0010 | 0x0040);
+/// The window that owns another (a dialog's parent); none for a main window.
+const GW_OWNER: u32 = 4;
+/// A message that does nothing, sent to see whether a window answers.
+const WM_NULL: u32 = 0;
+/// Return at once for a window Windows already judges hung.
+const SMTO_ABORTIFHUNG: u32 = 0x0002;
+/// How long a window has to answer.
+const WINDOW_ANSWER_MS: u32 = 2000;
+
+type WindowHandle = *mut c_void;
+type EnumWindowsCallback = unsafe extern "system" fn(WindowHandle, isize) -> Bool;
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    #[link_name = "EnumWindows"]
+    fn enum_windows(callback: EnumWindowsCallback, data: isize) -> Bool;
+    #[link_name = "GetWindowThreadProcessId"]
+    fn window_program_id(window: WindowHandle, program_id: *mut u32) -> u32;
+    #[link_name = "IsWindowVisible"]
+    fn is_window_visible(window: WindowHandle) -> Bool;
+    #[link_name = "SendMessageTimeoutW"]
+    fn send_message_timeout(
+        window: WindowHandle,
+        message: u32,
+        word: usize,
+        long: isize,
+        flags: u32,
+        timeout_ms: u32,
+        result: *mut usize,
+    ) -> isize;
+    #[link_name = "GetWindow"]
+    fn related_window(window: WindowHandle, relation: u32) -> WindowHandle;
+}
+
+#[link(name = "dbghelp")]
+unsafe extern "system" {
+    #[link_name = "MiniDumpWriteDump"]
+    fn write_mini_dump(
+        program: Handle,
+        program_id: u32,
+        file: Handle,
+        dump_type: u32,
+        exception: *const c_void,
+        user_stream: *const c_void,
+        callback: *const c_void,
+    ) -> Bool;
+}
+
+/// What the window walk collects for one program.
+struct WindowSurvey
+{
+    program_id: u32,
+    visible: u32,
+    hung: u32,
+}
+
+unsafe extern "system" fn survey_window(window: WindowHandle, data: isize) -> Bool
+{
+    // SAFETY: `data` is the address of the `WindowSurvey` `program_windows_hung` lends for this walk.
+    let survey = unsafe { &mut *(data as *mut WindowSurvey) };
+    let mut owner = 0u32;
+    // SAFETY: `window` comes from EnumWindows and `owner` is storage we own.
+    unsafe { window_program_id(window, &mut owner) };
+    // SAFETY: plain window handle queries.
+    let is_main = unsafe { is_window_visible(window) } != Bool(0) && unsafe { related_window(window, GW_OWNER) }.is_null();
+    if owner == survey.program_id && is_main
+    {
+        survey.visible = survey.visible.saturating_add(1);
+        // Ask the window to answer a message that does nothing, as Task
+        // Manager does for "Not Responding": one that does not answer within
+        // the timeout is stuck. (IsHungAppWindow only judges a window that
+        // has a message waiting, so a frozen game with none read as fine.)
+        let mut answer = 0usize;
+        // SAFETY: a bounded call on a window handle EnumWindows gave; the answer is storage we own.
+        let answered = unsafe {
+            send_message_timeout(window, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, WINDOW_ANSWER_MS, &mut answer)
+        };
+        if answered == 0
+        {
+            survey.hung = survey.hung.saturating_add(1);
+        }
+    }
+    return Bool(1);
+}
+
+/// Whether the program's main windows have stopped responding, as Windows
+/// judges it for "(Not Responding)": `None` while it shows no main window.
+pub(super) fn program_windows_hung(pid: u32) -> Option<bool>
+{
+    let mut survey = WindowSurvey { program_id: pid, visible: 0, hung: 0 };
+    // SAFETY: the callback only reads windows and writes the survey, which outlives the walk.
+    unsafe { enum_windows(survey_window, &mut survey as *mut WindowSurvey as isize) };
+    if survey.visible == 0
+    {
+        return None;
+    }
+    return Some(survey.hung > 0);
+}
+
+/// Write a memory dump of a running program: its threads, stacks, modules,
+/// handles and data segments, enough to see what it is stuck on.
+pub(super) fn write_program_dump(pid: u32, destination: &std::path::Path) -> Result<(), String>
+{
+    use std::os::windows::io::AsRawHandle;
+    /// MiniDumpWithDataSegs | WithHandleData | WithUnloadedModules |
+    /// WithIndirectlyReferencedMemory | WithFullMemoryInfo | WithThreadInfo.
+    const DUMP_TYPE: u32 = 0x0001 | 0x0004 | 0x0020 | 0x0040 | 0x0800 | 0x1000;
+    // SAFETY: FFI call taking a plain PID; returns a null handle on failure.
+    let handle = unsafe { open_program_handle(PROGRAM_DUMP_ACCESS, Bool(0), Dword(pid)) };
+    if handle.is_null()
+    {
+        return Err(format!("process {pid} could not be opened"));
+    }
+    let file = std::fs::File::create(destination).map_err(|err| err.to_string());
+    let written = file.and_then(|file| {
+        // SAFETY: `handle` is a process handle with read access, and the file handle stays open for the call.
+        let ok = unsafe {
+            write_mini_dump(handle, pid, file.as_raw_handle(), DUMP_TYPE, std::ptr::null(), std::ptr::null(), std::ptr::null())
+        };
+        return if ok == Bool(0) { Err("MiniDumpWriteDump failed".to_string()) } else { Ok(()) };
+    });
+    // SAFETY: `handle` came from the `OpenProcess` above and is closed once.
+    unsafe { CloseHandle(handle) };
+    return written;
+}

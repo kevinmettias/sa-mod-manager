@@ -189,3 +189,49 @@ fn a_crash_exit_is_told_from_an_ordinary_exit()
     assert!(!is_crash_exit(clean));
     assert!(!is_crash_exit(error));
 }
+
+#[test]
+fn a_game_is_dumped_once_after_staying_unresponsive_for_the_whole_window()
+{
+    // A GTA IV session froze and left no evidence of what it was stuck on.
+    use super::hang_capture::{HUNG_FOR, HangTracker};
+    let start = std::time::Instant::now();
+    let mut tracker = HangTracker::default();
+    assert!(!tracker.observe(7, Some(true), start), "just stopped responding");
+    assert!(!tracker.observe(7, Some(true), start + HUNG_FOR / 2));
+    assert!(tracker.observe(7, Some(true), start + HUNG_FOR), "stuck for the whole window");
+    assert!(!tracker.observe(7, Some(true), start + HUNG_FOR * 2), "dumped once");
+
+    assert!(!tracker.observe(8, Some(true), start));
+    assert!(!tracker.observe(8, Some(false), start + HUNG_FOR / 2), "it responded again");
+    assert!(!tracker.observe(8, Some(true), start + HUNG_FOR), "the count starts again");
+    assert!(!tracker.observe(8, None, start + HUNG_FOR + HUNG_FOR / 2), "no window to judge");
+    assert!(!tracker.observe(8, Some(true), start + HUNG_FOR * 2));
+    assert!(tracker.observe(8, Some(true), start + HUNG_FOR * 3));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_running_program_can_be_dumped()
+{
+    let root = temporary_root("hang_dump");
+    let mut program = Command::new("ping")
+        .args(["-n", "10", "127.0.0.1"])
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .expect("a running program");
+    let dump = root.join("program.dmp");
+
+    let written = super::winproc::write_program_dump(program.id(), &dump);
+
+    let _ = program.kill();
+    let _ = program.wait();
+    written.expect("the dump is written");
+    let bytes = fs::read(&dump).expect("read the dump");
+    assert!(bytes.starts_with(b"MDMP"), "a minidump");
+    assert_eq!(super::winproc::program_windows_hung(program.id()), None, "a console program shows no window of its own");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+
+
