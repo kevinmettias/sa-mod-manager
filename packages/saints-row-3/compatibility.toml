@@ -8,4 +8,5 @@ reason = "binary patch must be applied by the game's patcher, not copied"
 tool_step_extensions = ["vcdiff", "xdelta"]
 
 [content]
+mods_folder_mod_root = true
 loose_extensions = ["xtbl", "str2_pc", "asm_pc", "crc"]

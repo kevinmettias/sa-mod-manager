@@ -6,3 +6,6 @@ reason = "binary patch must be applied by the game's patcher, not copied"
 
 [tool_steps]
 tool_step_extensions = ["vcdiff", "xdelta"]
+
+[content]
+mods_folder_mod_root = true

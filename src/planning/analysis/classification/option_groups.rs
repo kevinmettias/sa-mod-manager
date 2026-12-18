@@ -113,12 +113,17 @@ pub(in crate::planning::analysis) fn mark_variant_option_groups(entries: &[Packa
 pub(in crate::planning::analysis) fn mark_replace_only_delivery_hint(
     entries: &[PackageEntry],
     adapter: Option<GameAdapterId>,
+    compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     state: &mut EntryClassificationState,
 )
 {
-    let addon_dlc = adapter
-        .map(|adapter| adapter.has_add_on_delivery_support())
-        .unwrap_or(false);
+    let addon_dlc = match compatibility
+    {
+        Some(compatibility) => compatibility.content.add_on_delivery_support,
+        None => adapter
+            .map(|adapter| adapter.has_add_on_delivery_support())
+            .unwrap_or(false),
+    };
     if !addon_dlc
     {
         return;

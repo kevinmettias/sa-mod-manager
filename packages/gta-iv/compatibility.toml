@@ -22,6 +22,7 @@ tool_step_extensions = ["oiv", "vcdiff", "xdelta"]
 loose_overlay_folder = "update"
 loose_game_folders = ["pc/textures"]
 game_directories_below_root_only = true
+scripts_folder_root = true
 variant_folders = ["iv", "eflc", "tbogt", "tlad"]
 
 [[content.asset_family]]

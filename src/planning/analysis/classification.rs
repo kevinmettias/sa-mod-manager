@@ -85,7 +85,12 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     mark_plugin_config_siblings(&mut roots, &report.entries);
     mark_named_option_folders(&report.entries, &mut state);
     mark_variant_option_groups(&report.entries, &mut state);
-    mark_replace_only_delivery_hint(&report.entries, adapter, &mut state);
+    mark_replace_only_delivery_hint(
+        &report.entries,
+        adapter,
+        context.compatibility(),
+        &mut state,
+    );
     split_translation_container_candidates(&report.entries, &mut roots, &mut state);
     let variant_refs: Vec<&str>;
     let variant_tokens: &[&str] = if let Some(compatibility) = context.compatibility()
@@ -107,7 +112,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     mark_edition_option_families(&report.entries, variant_tokens, &mut state);
     mark_shared_payload_options(&roots, variant_tokens, &mut state);
     mark_identical_payload_siblings(&report.entries, adapter, &mut state);
-    release_own_architecture_build(adapter, &mut state);
+    release_own_architecture_build(adapter, context.compatibility(), &mut state);
     let preset_choices = crate::planning::graphics_overlay::mark_graphics_overlay_root_files(&report.entries, &mut roots);
     state.option_roots.extend(preset_choices);
 

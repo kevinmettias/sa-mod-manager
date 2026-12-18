@@ -437,6 +437,10 @@ pub(crate) struct ContentRulesSpec
     pub(crate) loose_extensions: Vec<String>,
     pub(crate) game_directories_below_root_only: bool,
     pub(crate) variant_folders: Vec<String>,
+    pub(crate) scripts_folder_root: bool,
+    pub(crate) mods_folder_mod_root: bool,
+    pub(crate) add_on_delivery_support: bool,
+    pub(crate) is_64_bit: bool,
     pub(crate) asset_families: Vec<AssetFamilySpec>,
     pub(crate) modloader_overlay_folders: Vec<String>,
     pub(crate) user_data_suffixes: Vec<String>,
@@ -1433,16 +1437,18 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             }
             loose_extensions.push(lower);
         }
-        let game_directories_below_root_only = table
-            .get("game_directories_below_root_only")
-            .map_or(Ok(false), |value| {
+        let bool_field = |key: &str| -> Result<bool, String> {
+            table.get(key).map_or(Ok(false), |value| {
                 value.as_bool().ok_or_else(|| {
-                    format!(
-                        "{} field `content.game_directories_below_root_only` must be a boolean",
-                        path.display()
-                    )
+                    format!("{} field `content.{key}` must be a boolean", path.display())
                 })
-            })?;
+            })
+        };
+        let game_directories_below_root_only = bool_field("game_directories_below_root_only")?;
+        let scripts_folder_root = bool_field("scripts_folder_root")?;
+        let mods_folder_mod_root = bool_field("mods_folder_mod_root")?;
+        let add_on_delivery_support = bool_field("add_on_delivery_support")?;
+        let is_64_bit = bool_field("is_64_bit")?;
         let mut variant_folders = Vec::new();
         for folder in optional_string_list(table, "variant_folders")?
         {
@@ -1553,6 +1559,10 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             loose_extensions,
             game_directories_below_root_only,
             variant_folders,
+            scripts_folder_root,
+            mods_folder_mod_root,
+            add_on_delivery_support,
+            is_64_bit,
             asset_families,
             modloader_overlay_folders,
             user_data_suffixes,
@@ -1615,7 +1625,7 @@ fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
     {
         return Err(format!("{} must have a [loader] table", path.display()));
     };
-    let mut read_spec = |key: &str| -> Result<Vec<String>, String> {
+    let read_spec = |key: &str| -> Result<Vec<String>, String> {
         let mut entries = Vec::new();
         for phrase in optional_string_list(table, key)?
         {

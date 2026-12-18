@@ -671,6 +671,30 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
             "{} game directories below root only",
             adapter.as_str()
         );
+        assert_eq!(
+            spec.content.scripts_folder_root,
+            adapter.has_scripts_folder(),
+            "{} scripts folder root",
+            adapter.as_str()
+        );
+        assert_eq!(
+            spec.content.mods_folder_mod_root,
+            adapter.is_mods_folder_mod_root(),
+            "{} Mods folder mod root",
+            adapter.as_str()
+        );
+        assert_eq!(
+            spec.content.add_on_delivery_support,
+            adapter.has_add_on_delivery_support(),
+            "{} add-on delivery support",
+            adapter.as_str()
+        );
+        assert_eq!(
+            spec.content.is_64_bit,
+            adapter.is_64_bit_game(),
+            "{} 64-bit game",
+            adapter.as_str()
+        );
         let compiled_variants: Vec<String> = adapter
             .variant_folder_tokens()
             .iter()
