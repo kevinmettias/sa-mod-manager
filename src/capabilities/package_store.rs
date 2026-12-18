@@ -342,6 +342,14 @@ pub(crate) struct AdoptSpec
     pub(crate) bootstrap: Vec<AdoptBootstrapItem>,
 }
 
+/// Launch behavior a package declares: game programs that play the game
+/// themselves, without a launcher in front of them.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct LaunchSpec
+{
+    pub(crate) direct_programs: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LoadedPackage
 {
@@ -364,6 +372,7 @@ pub(crate) struct LoadedPackage
     pub(crate) codecs: Option<CodecsSpec>,
     pub(crate) load_order: Option<LoadOrderSpec>,
     pub(crate) adopt: Option<AdoptSpec>,
+    pub(crate) launch: Option<LaunchSpec>,
     pub(crate) depends: Vec<String>,
     pub(crate) content_identity: String,
 }
@@ -1053,6 +1062,14 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let launch = if capabilities.iter().any(|capability| capability.as_str() == "launch")
+    {
+        Some(parse_launch_spec(&location.directory.join("launch.toml"))?)
+    }
+    else
+    {
+        None
+    };
     let depends = optional_string_list(table, "depends")?;
     let content_identity = package_content_identity(&location.directory)
         .map_err(|reason| format!("content identity: {reason}"))?;
@@ -1072,6 +1089,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         codecs,
         load_order,
         adopt,
+        launch,
         depends,
         content_identity,
     });
@@ -1594,6 +1612,25 @@ fn is_webassembly_binary(path: &Path) -> Result<bool, String>
         read = read.saturating_add(count);
     }
     return Ok(header == *b"\0asm\x01\0\0\0");
+}
+
+fn parse_launch_spec(path: &Path) -> Result<LaunchSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let Some(table) = root.get("launch").and_then(toml::Value::as_table) else
+    {
+        return Err(format!("{} must have a [launch] table", path.display()));
+    };
+    let direct_programs = optional_string_list(table, "direct_programs")?;
+    for program in &direct_programs
+    {
+        validate_discovery_name("direct program", program)?;
+    }
+    if direct_programs.is_empty()
+    {
+        return Err("launch capability must declare a `direct_programs` entry".to_string());
+    }
+    return Ok(LaunchSpec { direct_programs });
 }
 
 fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>

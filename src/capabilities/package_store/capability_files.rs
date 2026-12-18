@@ -3,7 +3,7 @@
 
 use crate::prelude::*;
 
-const CAPABILITY_FILES: [(&str, &str); 13] = [
+const CAPABILITY_FILES: [(&str, &str); 14] = [
     ("save-layout", "save-layout.toml"),
     ("progress", "progress.toml"),
     ("world-map", "world-map.toml"),
@@ -17,6 +17,7 @@ const CAPABILITY_FILES: [(&str, &str); 13] = [
     ("codecs", "codecs.toml"),
     ("load-order", "load-order.toml"),
     ("adopt", "adopt.toml"),
+    ("launch", "launch.toml"),
 ];
 
 pub(super) fn validate_capability_files(

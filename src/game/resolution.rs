@@ -206,6 +206,20 @@ impl GameContext
             .find_map(|package| package.saves.clone());
     }
 
+    pub(crate) fn launch_spec(&self) -> Option<crate::capabilities::package_store::LaunchSpec>
+    {
+        if self.install.is_some()
+        {
+            return self
+                .compiled_package()
+                .and_then(|package| package.launch.clone());
+        }
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.launch.clone());
+    }
+
     pub(crate) fn adopt_spec(&self) -> Option<crate::capabilities::package_store::AdoptSpec>
     {
         return self

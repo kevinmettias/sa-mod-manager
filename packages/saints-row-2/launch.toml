@@ -1,0 +1,2 @@
+[launch]
+direct_programs = ["sr2_pc.exe"]

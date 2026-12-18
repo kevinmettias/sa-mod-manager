@@ -1,0 +1,2 @@
+[launch]
+direct_programs = ["gta_sa.exe", "gta-sa.exe"]

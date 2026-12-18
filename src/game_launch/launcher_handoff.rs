@@ -56,12 +56,33 @@ const LAUNCHER_SETTLE_LIMIT: Duration = Duration::from_secs(1);
 /// hands off to one, and long when the program is not known.
 pub(crate) fn quick_exit_for(program: Option<&str>) -> Duration
 {
-    let direct = program.is_some_and(|name| {
-        crate::constants::direct_game_program_names()
-            .iter()
-            .any(|direct| direct.eq_ignore_ascii_case(name))
-    });
+    let direct = program.is_some_and(is_direct_game_program);
     return if direct { DIRECT_GAME_QUICK_EXIT } else { QUICK_EXIT };
+}
+
+fn is_direct_game_program(name: &str) -> bool
+{
+    return crate::constants::direct_game_program_names()
+        .iter()
+        .any(|direct| direct.eq_ignore_ascii_case(name));
+}
+
+fn quick_exit_for_install(game_root: &Path, program: Option<&str>) -> Duration
+{
+    let package_direct = program.is_some_and(|name| {
+        crate::game::GameContext::resolve(game_root)
+            .launch_spec()
+            .is_some_and(|spec| {
+                spec.direct_programs
+                    .iter()
+                    .any(|direct| direct.eq_ignore_ascii_case(name))
+            })
+    });
+    if package_direct || program.is_some_and(is_direct_game_program)
+    {
+        return DIRECT_GAME_QUICK_EXIT;
+    }
+    return QUICK_EXIT;
 }
 
 /// Return once no game program of this install runs. The process a launch
@@ -87,7 +108,7 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
             .iter()
             .any(|game| game.eq_ignore_ascii_case(name))
     });
-    let quick_exit = quick_exit_for(program);
+    let quick_exit = quick_exit_for_install(game_root, program);
     let is_nothing_running = running_install_programs(game_root).is_empty();
     if launched_for < quick_exit && is_nothing_running
     {
