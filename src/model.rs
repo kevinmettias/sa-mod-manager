@@ -15,7 +15,7 @@ pub(crate) use display::{
     DisplayThumbnail, EffectiveDisplay, ModDisplayRecord, humanize_mod_name, repair_mojibake,
     summarize_text,
 };
-pub(crate) use identifiers::{CapabilityId, CodecId, GameId, PackageId, VariantId};
+pub(crate) use identifiers::{CapabilityId, CodecId, ComponentId, DestinationId, GameId, PackageId, VariantId};
 pub(crate) use config::{
     ModConfigJson, ModInstallRootJson, ReadmeConflictEntry, ReadmeOrderEntry,
 };

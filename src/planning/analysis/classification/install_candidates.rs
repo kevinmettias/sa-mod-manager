@@ -151,7 +151,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
                 source_root: path.to_string(),
                 target_strategy: TargetStrategy::PackageComponent.label().to_string(),
                 target: TargetStrategy::PackageComponent,
-                package_component: Some(rule.id.clone()),
+                package_component: Some(rule.id.as_str().to_string()),
                 file_count: 1,
                 total_bytes: entry.size,
                 component_paths: BTreeSet::new(),

@@ -363,7 +363,10 @@ fn package_store_validates_placement_destinations()
     let valid = loaded_record(&set, "valid-map");
     let placement = valid.placement.as_ref().expect("a placement spec");
     assert_eq!(
-        placement.destinations.get("direct-managed").map(String::as_str),
+        placement
+            .destinations
+            .get(&DestinationId::parse("direct-managed").expect("valid destination id"))
+            .map(String::as_str),
         Some("mods/{package}")
     );
     assert_eq!(placement.overlay_folders, vec!["Data".to_string()]);

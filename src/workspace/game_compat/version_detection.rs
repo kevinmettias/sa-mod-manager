@@ -1,6 +1,6 @@
 //! Detects the installed game version from the install's adapter, executable and Steam manifest.
 
-use super::{Path, fs, GameVersionInfo, AppError, discover_install_at, game_executable_path_for_launch, collect_steam_status, unix_now, detect_game_version, GameVersion};
+use super::{Path, fs, GameAdapterId, GameVersionInfo, AppError, discover_install_at, game_executable_path_for_launch, collect_steam_status, unix_now, detect_game_version, GameVersion};
 
 pub(super) fn exe_fingerprint(path: &Path) -> Option<String>
 {
@@ -67,7 +67,7 @@ pub(crate) fn detect_game_version_info(
         generation: 1,
         evidence: install.evidence.clone(),
     };
-    if adapter == "gta-sa"
+    if install.adapter == GameAdapterId::GtaSa
     {
         let version = exe_path
             .as_deref()

@@ -1,7 +1,7 @@
 #![cfg_attr(not(test), allow(dead_code))]
-//! Code families package data cannot express (MM-D19, OD1): the interim
-//! registry value the host builds at startup and passes to the generic
-//! engines. There is no global or static lookup.
+//! Code families package data cannot express (MM-D19, OD1): the host builds
+//! this registry value at startup and passes it to the generic engines. There
+//! is no global or static lookup.
 
 pub(crate) mod gta_sa;
 pub(crate) mod volition_texture;
@@ -14,61 +14,61 @@ use crate::prelude::{AppError, CodecId, Path};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A host-side codec implementation keyed by `CodecId`. Every operation has a
-/// default "not handled" result so a codec only implements what it knows.
-pub(crate) trait Codec
+/// Reads item names from a game file.
+pub(crate) trait ItemNamesCodec
 {
     fn item_names(
         &self,
-        _codec_id: &str,
-        _install_root: &Path,
-        _file: &str,
-        _prefix: &str,
-    ) -> Result<Option<Vec<(String, String)>>, AppError>
-    {
-        return Ok(None);
-    }
+        codec_id: &str,
+        install_root: &Path,
+        file: &str,
+        prefix: &str,
+    ) -> Result<Option<Vec<(String, String)>>, AppError>;
+}
 
+/// Identity of the source files a codec reads.
+pub(crate) trait SourceIdentityCodec
+{
     fn source_identity(
         &self,
-        _codec_id: &str,
-        _install_root: &Path,
-        _grid: Option<[usize; 2]>,
-        _name: Option<&str>,
-    ) -> Result<Option<String>, AppError>
-    {
-        return Ok(None);
-    }
+        codec_id: &str,
+        install_root: &Path,
+        grid: Option<[usize; 2]>,
+        name: Option<&str>,
+    ) -> Result<Option<String>, AppError>;
+}
 
+/// Decodes a map image from the install's own files.
+pub(crate) trait MapDecoder
+{
     fn map_image(
         &self,
-        _codec_id: &str,
-        _install_root: &Path,
-        _grid: Option<[usize; 2]>,
-        _name: Option<&str>,
-    ) -> Result<Option<MapImage>, AppError>
-    {
-        return Ok(None);
-    }
+        codec_id: &str,
+        install_root: &Path,
+        grid: Option<[usize; 2]>,
+        name: Option<&str>,
+    ) -> Result<Option<MapImage>, AppError>;
+}
 
+/// Decodes a save body that wraps an encrypted or packed format.
+pub(crate) trait SaveDecoder
+{
     fn decrypt_save(
         &self,
-        _codec_id: &str,
-        _install_root: &Path,
-        _bytes: &[u8],
-    ) -> Result<Option<Vec<u8>>, AppError>
-    {
-        return Ok(None);
-    }
+        codec_id: &str,
+        install_root: &Path,
+        bytes: &[u8],
+    ) -> Result<Option<Vec<u8>>, AppError>;
+}
 
+/// Reads marker world positions in progress-item order.
+pub(crate) trait MarkerProvider
+{
     fn marker_positions(
         &self,
-        _codec_id: &str,
-        _install_root: &Path,
-    ) -> Result<Option<Vec<[f64; 2]>>, AppError>
-    {
-        return Ok(None);
-    }
+        codec_id: &str,
+        install_root: &Path,
+    ) -> Result<Option<Vec<[f64; 2]>>, AppError>;
 }
 
 struct GtaSaRadarCodec
@@ -76,7 +76,7 @@ struct GtaSaRadarCodec
     family: gta_sa::GtaSaCodecs,
 }
 
-impl Codec for GtaSaRadarCodec
+impl SourceIdentityCodec for GtaSaRadarCodec
 {
     fn source_identity(
         &self,
@@ -88,7 +88,10 @@ impl Codec for GtaSaRadarCodec
     {
         return self.family.radar_source_identity(install_root, grid);
     }
+}
 
+impl MapDecoder for GtaSaRadarCodec
+{
     fn map_image(
         &self,
         _codec_id: &str,
@@ -106,7 +109,7 @@ struct GtaSaPositionsCodec
     family: gta_sa::GtaSaCodecs,
 }
 
-impl Codec for GtaSaPositionsCodec
+impl SourceIdentityCodec for GtaSaPositionsCodec
 {
     fn source_identity(
         &self,
@@ -118,7 +121,10 @@ impl Codec for GtaSaPositionsCodec
     {
         return self.family.position_source_identity(install_root);
     }
+}
 
+impl MarkerProvider for GtaSaPositionsCodec
+{
     fn marker_positions(
         &self,
         codec_id: &str,
@@ -134,7 +140,7 @@ struct GtaVSaveCodec
     family: gta_v::GtaVCodecs,
 }
 
-impl Codec for GtaVSaveCodec
+impl SaveDecoder for GtaVSaveCodec
 {
     fn decrypt_save(
         &self,
@@ -152,7 +158,7 @@ struct SaintsRow2CtsCodec
     family: saints_row_2::SaintsRow2Codecs,
 }
 
-impl Codec for SaintsRow2CtsCodec
+impl ItemNamesCodec for SaintsRow2CtsCodec
 {
     fn item_names(
         &self,
@@ -164,7 +170,10 @@ impl Codec for SaintsRow2CtsCodec
     {
         return self.family.item_names(codec_id, install_root, file, prefix);
     }
+}
 
+impl SourceIdentityCodec for SaintsRow2CtsCodec
+{
     fn source_identity(
         &self,
         _codec_id: &str,
@@ -185,7 +194,7 @@ struct SaintsRow2CdsCodec
     family: saints_row_2::SaintsRow2Codecs,
 }
 
-impl Codec for SaintsRow2CdsCodec
+impl SourceIdentityCodec for SaintsRow2CdsCodec
 {
     fn source_identity(
         &self,
@@ -200,7 +209,10 @@ impl Codec for SaintsRow2CdsCodec
             .file_source_identity(install_root, "cds_sr2_city.cts")
             .map(Some);
     }
+}
 
+impl MarkerProvider for SaintsRow2CdsCodec
+{
     fn marker_positions(
         &self,
         codec_id: &str,
@@ -216,7 +228,7 @@ struct SaintsRow2PegCodec
     family: saints_row_2::SaintsRow2Codecs,
 }
 
-impl Codec for SaintsRow2PegCodec
+impl SourceIdentityCodec for SaintsRow2PegCodec
 {
     fn source_identity(
         &self,
@@ -228,7 +240,10 @@ impl Codec for SaintsRow2PegCodec
     {
         return self.family.texture_source_identity(install_root, name).map(Some);
     }
+}
 
+impl MapDecoder for SaintsRow2PegCodec
+{
     fn map_image(
         &self,
         _codec_id: &str,
@@ -246,7 +261,7 @@ struct SaintsRow3VbmCodec
     family: saints_row_3::SaintsRow3Codecs,
 }
 
-impl Codec for SaintsRow3VbmCodec
+impl SourceIdentityCodec for SaintsRow3VbmCodec
 {
     fn source_identity(
         &self,
@@ -258,7 +273,10 @@ impl Codec for SaintsRow3VbmCodec
     {
         return self.family.texture_source_identity(install_root, name).map(Some);
     }
+}
 
+impl MapDecoder for SaintsRow3VbmCodec
+{
     fn map_image(
         &self,
         _codec_id: &str,
@@ -289,95 +307,277 @@ impl CodecPattern
     }
 }
 
-/// Typed codec implementations keyed by `CodecId`, plus pattern families for
-/// ids with a shared name shape.
+fn validate_exact_id<'a>(
+    existing: impl Iterator<Item = &'a CodecId>,
+    patterns: impl Iterator<Item = &'a CodecPattern>,
+    id: &str,
+) -> Result<CodecId, String>
+{
+    let codec_id = CodecId::parse(id)?;
+    for known in existing
+    {
+        if known == &codec_id
+        {
+            return Err(format!("codec `{codec_id}` is registered twice"));
+        }
+    }
+    for pattern in patterns
+    {
+        if pattern.matches(&codec_id)
+        {
+            return Err(format!(
+                "codec `{codec_id}` is already covered by the `{}.*{}` family",
+                pattern.namespace, pattern.suffix
+            ));
+        }
+    }
+    return Ok(codec_id);
+}
+
+/// Typed codec collections keyed by `CodecId`; each capability has its own
+/// registry so support is explicit rather than a broad trait's `None`.
 struct CodecRegistry
 {
-    exact: BTreeMap<CodecId, Box<dyn Codec>>,
-    patterns: Vec<(CodecPattern, Box<dyn Codec>)>,
+    item_names: BTreeMap<CodecId, Box<dyn ItemNamesCodec>>,
+    source_identities: BTreeMap<CodecId, Box<dyn SourceIdentityCodec>>,
+    source_identity_patterns: Vec<(CodecPattern, Box<dyn SourceIdentityCodec>)>,
+    map_decoders: BTreeMap<CodecId, Box<dyn MapDecoder>>,
+    save_decoders: BTreeMap<CodecId, Box<dyn SaveDecoder>>,
+    marker_providers: BTreeMap<CodecId, Box<dyn MarkerProvider>>,
+    marker_patterns: Vec<(CodecPattern, Box<dyn MarkerProvider>)>,
 }
 
 impl CodecRegistry
 {
     fn new() -> Self
     {
-        let mut exact: BTreeMap<CodecId, Box<dyn Codec>> = BTreeMap::new();
-        let register = |map: &mut BTreeMap<CodecId, Box<dyn Codec>>, id: &str, codec: Box<dyn Codec>| {
-            if let Ok(codec_id) = CodecId::parse(id)
-            {
-                map.insert(codec_id, codec);
-            }
+        return Self {
+            item_names: BTreeMap::new(),
+            source_identities: BTreeMap::new(),
+            source_identity_patterns: Vec::new(),
+            map_decoders: BTreeMap::new(),
+            save_decoders: BTreeMap::new(),
+            marker_providers: BTreeMap::new(),
+            marker_patterns: Vec::new(),
         };
-        register(
-            &mut exact,
-            "gta-sa.radar-tiles",
-            Box::new(GtaSaRadarCodec {
-                family: gta_sa::GtaSaCodecs::new(),
-            }),
-        );
-        register(
-            &mut exact,
-            "gta-v.save",
-            Box::new(GtaVSaveCodec {
-                family: gta_v::GtaVCodecs::new(),
-            }),
-        );
-        register(
-            &mut exact,
-            "saints-row-2.cts-navpoints",
-            Box::new(SaintsRow2CtsCodec {
-                family: saints_row_2::SaintsRow2Codecs::new(),
-            }),
-        );
-        register(
-            &mut exact,
-            "saints-row-2.cds-positions",
-            Box::new(SaintsRow2CdsCodec {
-                family: saints_row_2::SaintsRow2Codecs::new(),
-            }),
-        );
-        register(
-            &mut exact,
-            "saints-row-2.peg-pc",
-            Box::new(SaintsRow2PegCodec {
-                family: saints_row_2::SaintsRow2Codecs::new(),
-            }),
-        );
-        register(
-            &mut exact,
-            "saints-row-3.vbm-pc",
-            Box::new(SaintsRow3VbmCodec {
-                family: saints_row_3::SaintsRow3Codecs::new(),
-            }),
-        );
-        let patterns = vec![(
-            CodecPattern {
-                namespace: "gta-sa",
-                suffix: "-positions",
-            },
-            Box::new(GtaSaPositionsCodec {
-                family: gta_sa::GtaSaCodecs::new(),
-            }) as Box<dyn Codec>,
-        )];
-        return Self { exact, patterns };
     }
 
-    fn find(&self, codec_id: &str) -> Option<&dyn Codec>
+    fn register_item_names(
+        &mut self,
+        id: &str,
+        codec: Box<dyn ItemNamesCodec>,
+    ) -> Result<(), String>
     {
-        let parsed = CodecId::parse(codec_id).ok()?;
-        if let Some(codec) = self.exact.get(&parsed)
-        {
-            return Some(codec.as_ref());
-        }
-        for (pattern, codec) in &self.patterns
-        {
-            if pattern.matches(&parsed)
-            {
-                return Some(codec.as_ref());
-            }
-        }
-        return None;
+        let codec_id = validate_exact_id(
+            self.item_names.keys(),
+            std::iter::empty(),
+            id,
+        )?;
+        self.item_names.insert(codec_id, codec);
+        return Ok(());
     }
+
+    fn register_source_identity(
+        &mut self,
+        id: &str,
+        codec: Box<dyn SourceIdentityCodec>,
+    ) -> Result<(), String>
+    {
+        let codec_id = validate_exact_id(
+            self.source_identities.keys(),
+            self.source_identity_patterns.iter().map(|(pattern, _)| pattern),
+            id,
+        )?;
+        self.source_identities.insert(codec_id, codec);
+        return Ok(());
+    }
+
+    fn register_map_decoder(
+        &mut self,
+        id: &str,
+        codec: Box<dyn MapDecoder>,
+    ) -> Result<(), String>
+    {
+        let codec_id = validate_exact_id(
+            self.map_decoders.keys(),
+            std::iter::empty(),
+            id,
+        )?;
+        self.map_decoders.insert(codec_id, codec);
+        return Ok(());
+    }
+
+    fn register_save_decoder(
+        &mut self,
+        id: &str,
+        codec: Box<dyn SaveDecoder>,
+    ) -> Result<(), String>
+    {
+        let codec_id = validate_exact_id(
+            self.save_decoders.keys(),
+            std::iter::empty(),
+            id,
+        )?;
+        self.save_decoders.insert(codec_id, codec);
+        return Ok(());
+    }
+
+    fn register_marker_provider(
+        &mut self,
+        id: &str,
+        codec: Box<dyn MarkerProvider>,
+    ) -> Result<(), String>
+    {
+        let codec_id = validate_exact_id(
+            self.marker_providers.keys(),
+            self.marker_patterns.iter().map(|(pattern, _)| pattern),
+            id,
+        )?;
+        self.marker_providers.insert(codec_id, codec);
+        return Ok(());
+    }
+
+    fn register_source_identity_pattern(
+        &mut self,
+        namespace: &'static str,
+        suffix: &'static str,
+        codec: Box<dyn SourceIdentityCodec>,
+    ) -> Result<(), String>
+    {
+        let pattern = CodecPattern { namespace, suffix };
+        if self
+            .source_identity_patterns
+            .iter()
+            .any(|(existing, _)| existing.namespace == namespace && existing.suffix == suffix)
+        {
+            return Err(format!(
+                "codec pattern `{namespace}.*{suffix}` is registered twice"
+            ));
+        }
+        if let Some(id) = self.source_identities.keys().find(|id| pattern.matches(id))
+        {
+            return Err(format!(
+                "codec pattern `{namespace}.*{suffix}` overlaps registered codec `{id}`"
+            ));
+        }
+        self.source_identity_patterns.push((pattern, codec));
+        return Ok(());
+    }
+
+    fn register_marker_pattern(
+        &mut self,
+        namespace: &'static str,
+        suffix: &'static str,
+        codec: Box<dyn MarkerProvider>,
+    ) -> Result<(), String>
+    {
+        let pattern = CodecPattern { namespace, suffix };
+        if self
+            .marker_patterns
+            .iter()
+            .any(|(existing, _)| existing.namespace == namespace && existing.suffix == suffix)
+        {
+            return Err(format!(
+                "codec pattern `{namespace}.*{suffix}` is registered twice"
+            ));
+        }
+        if let Some(id) = self.marker_providers.keys().find(|id| pattern.matches(id))
+        {
+            return Err(format!(
+                "codec pattern `{namespace}.*{suffix}` overlaps registered codec `{id}`"
+            ));
+        }
+        self.marker_patterns.push((pattern, codec));
+        return Ok(());
+    }
+}
+
+/// Register the codec implementations compiled into this host. Registration is
+/// fallible: malformed ids, duplicate ids and overlapping families fail before
+/// any registry is exposed to consumers.
+fn register_builtin_codecs(registry: &mut CodecRegistry) -> Result<(), String>
+{
+    registry.register_source_identity(
+        "gta-sa.radar-tiles",
+        Box::new(GtaSaRadarCodec {
+            family: gta_sa::GtaSaCodecs::new(),
+        }),
+    )?;
+    registry.register_map_decoder(
+        "gta-sa.radar-tiles",
+        Box::new(GtaSaRadarCodec {
+            family: gta_sa::GtaSaCodecs::new(),
+        }),
+    )?;
+    registry.register_source_identity_pattern(
+        "gta-sa",
+        "-positions",
+        Box::new(GtaSaPositionsCodec {
+            family: gta_sa::GtaSaCodecs::new(),
+        }),
+    )?;
+    registry.register_marker_pattern(
+        "gta-sa",
+        "-positions",
+        Box::new(GtaSaPositionsCodec {
+            family: gta_sa::GtaSaCodecs::new(),
+        }),
+    )?;
+    registry.register_save_decoder(
+        "gta-v.save",
+        Box::new(GtaVSaveCodec {
+            family: gta_v::GtaVCodecs::new(),
+        }),
+    )?;
+    registry.register_item_names(
+        "saints-row-2.cts-navpoints",
+        Box::new(SaintsRow2CtsCodec {
+            family: saints_row_2::SaintsRow2Codecs::new(),
+        }),
+    )?;
+    registry.register_source_identity(
+        "saints-row-2.cts-navpoints",
+        Box::new(SaintsRow2CtsCodec {
+            family: saints_row_2::SaintsRow2Codecs::new(),
+        }),
+    )?;
+    registry.register_source_identity(
+        "saints-row-2.cds-positions",
+        Box::new(SaintsRow2CdsCodec {
+            family: saints_row_2::SaintsRow2Codecs::new(),
+        }),
+    )?;
+    registry.register_marker_provider(
+        "saints-row-2.cds-positions",
+        Box::new(SaintsRow2CdsCodec {
+            family: saints_row_2::SaintsRow2Codecs::new(),
+        }),
+    )?;
+    registry.register_source_identity(
+        "saints-row-2.peg-pc",
+        Box::new(SaintsRow2PegCodec {
+            family: saints_row_2::SaintsRow2Codecs::new(),
+        }),
+    )?;
+    registry.register_map_decoder(
+        "saints-row-2.peg-pc",
+        Box::new(SaintsRow2PegCodec {
+            family: saints_row_2::SaintsRow2Codecs::new(),
+        }),
+    )?;
+    registry.register_source_identity(
+        "saints-row-3.vbm-pc",
+        Box::new(SaintsRow3VbmCodec {
+            family: saints_row_3::SaintsRow3Codecs::new(),
+        }),
+    )?;
+    registry.register_map_decoder(
+        "saints-row-3.vbm-pc",
+        Box::new(SaintsRow3VbmCodec {
+            family: saints_row_3::SaintsRow3Codecs::new(),
+        }),
+    )?;
+    return Ok(());
 }
 
 /// The codec set value passed to the capability engines.
@@ -391,8 +591,11 @@ impl CodecSet
 {
     pub(crate) fn new() -> Self
     {
+        let mut registry = CodecRegistry::new();
+        register_builtin_codecs(&mut registry)
+            .expect("built-in codec registrations are valid and unique");
         return Self {
-            registry: CodecRegistry::new(),
+            registry,
             external: RefCell::new(BTreeSet::new()),
         };
     }
@@ -405,14 +608,29 @@ impl CodecSet
         self.external.borrow_mut().insert(codec_id);
     }
 
-    fn codec_for(&self, codec_id: &str) -> Result<Option<&dyn Codec>, AppError>
+    fn find<'a, T: ?Sized>(
+        &'a self,
+        exact: &'a BTreeMap<CodecId, Box<T>>,
+        patterns: &'a [(CodecPattern, Box<T>)],
+        codec_id: &str,
+    ) -> Result<Option<&'a T>, AppError>
     {
-        if let Some(codec) = self.registry.find(codec_id)
+        let Ok(parsed) = CodecId::parse(codec_id) else
         {
-            return Ok(Some(codec));
+            return Ok(None);
+        };
+        if let Some(codec) = exact.get(&parsed)
+        {
+            return Ok(Some(codec.as_ref()));
         }
-        if let Ok(parsed) = CodecId::parse(codec_id)
-            && self.external.borrow().contains(&parsed)
+        for (pattern, codec) in patterns
+        {
+            if pattern.matches(&parsed)
+            {
+                return Ok(Some(codec.as_ref()));
+            }
+        }
+        if self.external.borrow().contains(&parsed)
         {
             return Err(AppError::Usage(format!(
                 "codec `{codec_id}` is an external module declared by a package; this host has no sandbox runtime to execute codec modules"
@@ -430,7 +648,11 @@ impl CodecSet
         prefix: &str,
     ) -> Result<Option<Vec<(String, String)>>, AppError>
     {
-        let Some(codec) = self.codec_for(codec_id)? else
+        let Some(codec) = self.find(
+            &self.registry.item_names,
+            &[],
+            codec_id,
+        )? else
         {
             return Ok(None);
         };
@@ -446,7 +668,11 @@ impl CodecSet
         name: Option<&str>,
     ) -> Result<Option<String>, AppError>
     {
-        let Some(codec) = self.codec_for(codec_id)? else
+        let Some(codec) = self.find(
+            &self.registry.source_identities,
+            &self.registry.source_identity_patterns,
+            codec_id,
+        )? else
         {
             return Ok(None);
         };
@@ -462,7 +688,11 @@ impl CodecSet
         name: Option<&str>,
     ) -> Result<Option<MapImage>, AppError>
     {
-        let Some(codec) = self.codec_for(codec_id)? else
+        let Some(codec) = self.find(
+            &self.registry.map_decoders,
+            &[],
+            codec_id,
+        )? else
         {
             return Ok(None);
         };
@@ -477,7 +707,11 @@ impl CodecSet
         bytes: &[u8],
     ) -> Result<Option<Vec<u8>>, AppError>
     {
-        let Some(codec) = self.codec_for(codec_id)? else
+        let Some(codec) = self.find(
+            &self.registry.save_decoders,
+            &[],
+            codec_id,
+        )? else
         {
             return Ok(None);
         };
@@ -491,7 +725,11 @@ impl CodecSet
         install_root: &Path,
     ) -> Result<Option<Vec<[f64; 2]>>, AppError>
     {
-        let Some(codec) = self.codec_for(codec_id)? else
+        let Some(codec) = self.find(
+            &self.registry.marker_providers,
+            &self.registry.marker_patterns,
+            codec_id,
+        )? else
         {
             return Ok(None);
         };
@@ -517,5 +755,49 @@ mod tests
             .decrypt_save("unknown.save", Path::new("."), &[])
             .expect("an undeclared codec is still unknown")
             .is_none());
+    }
+
+    #[test]
+    fn invalid_and_duplicate_codec_registrations_are_rejected()
+    {
+        let mut registry = CodecRegistry::new();
+        register_builtin_codecs(&mut registry).expect("built-in codecs register");
+        let error = registry
+            .register_save_decoder(
+                "gta-v.save",
+                Box::new(GtaVSaveCodec {
+                    family: gta_v::GtaVCodecs::new(),
+                }),
+            )
+            .expect_err("duplicate exact registration is rejected");
+        assert!(error.contains("registered twice"), "{error}");
+        let error = registry
+            .register_save_decoder(
+                "Not A Codec Id",
+                Box::new(GtaVSaveCodec {
+                    family: gta_v::GtaVCodecs::new(),
+                }),
+            )
+            .expect_err("malformed codec id is rejected");
+        assert!(error.contains("codec id"), "{error}");
+        let error = registry
+            .register_source_identity(
+                "gta-sa.foo-positions",
+                Box::new(GtaSaPositionsCodec {
+                    family: gta_sa::GtaSaCodecs::new(),
+                }),
+            )
+            .expect_err("exact id overlapping a pattern family is rejected");
+        assert!(error.contains("family"), "{error}");
+        let error = registry
+            .register_marker_pattern(
+                "gta-sa",
+                "-positions",
+                Box::new(GtaSaPositionsCodec {
+                    family: gta_sa::GtaSaCodecs::new(),
+                }),
+            )
+            .expect_err("duplicate pattern is rejected");
+        assert!(error.contains("registered twice"), "{error}");
     }
 }

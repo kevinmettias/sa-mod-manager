@@ -45,7 +45,7 @@ mod prelude
     pub(crate) use crate::logging::{log_debug, log_error, log_info, log_warn};
     pub(crate) use crate::model::{
         AppError, AppErrorKind, ArchiveEntryFields, CapabilityId, CandidateDetection, CandidateMetadata,
-        CodecId, GameId, PackageId, VariantId,
+        CodecId, ComponentId, DestinationId, GameId, PackageId, VariantId,
         CommandOptions, CompletedPlanParts, Component, ComponentRule, ContextRule,
         CopyJournalContext, DisplayThumbnail, Activation, DryRun, ForceMode, HashDepth, RootShape, EffectiveDisplay, EntryClassificationState,
         ErrorContext, InstallApplyState,

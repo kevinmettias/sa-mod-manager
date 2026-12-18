@@ -235,7 +235,7 @@ pub(super) fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DestinationMap
 {
-    destinations: std::collections::BTreeMap<String, String>,
+    destinations: std::collections::BTreeMap<crate::prelude::DestinationId, String>,
     overlay_folders: Vec<String>,
     root_aliases: Vec<String>,
     keep_unknown_folders: bool,
@@ -289,7 +289,9 @@ impl DestinationMap
         package_id: &str,
     ) -> Option<PathBuf>
     {
-        let destination = self.destinations.get(key)?;
+        let destination = self
+            .destinations
+            .get(&crate::prelude::DestinationId::parse(key).ok()?)?;
         let resolved = if destination.contains("{modloader_package}")
         {
             destination

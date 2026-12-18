@@ -38,6 +38,75 @@ fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
     }
 }
 
+/// Production code outside the adapter packages must not compare a game
+/// identity to a literal string or bridge a `GameId` back to a compiled
+/// adapter except in the package loader that tags packages.
+#[test]
+fn production_code_does_not_match_games_by_string_or_bridge_everywhere()
+{
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let allowed_bridge = ["model/identifiers.rs", "capabilities/package_store.rs"];
+    let mut pending = vec![root];
+    while let Some(directory) = pending.pop()
+    {
+        let Ok(entries) = std::fs::read_dir(&directory) else
+        {
+            continue;
+        };
+        for entry in entries.flatten()
+        {
+            let path = entry.path();
+            if is_test_only(&path)
+            {
+                continue;
+            }
+            if path.is_dir()
+            {
+                pending.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "rs")
+            {
+                continue;
+            }
+            let relative = path
+                .strip_prefix(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"))
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let source = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+            for (index, line) in production_source(&source).lines().enumerate()
+            {
+                let line_number = index.saturating_add(1);
+                let compares_id = [
+                    "gta-sa",
+                    "gta-iv",
+                    "gta-v",
+                    "saints-row-2",
+                    "saints-row-3",
+                    "saints-row-3-remastered",
+                ]
+                .iter()
+                .any(|id| {
+                    line.contains(&format!("== \"{id}\"")) || line.contains(&format!("\"{id}\" =="))
+                });
+                assert!(
+                    !compares_id,
+                    "{relative}:{line_number} compares a game id to a literal string: {line}"
+                );
+                if !allowed_bridge.contains(&relative.as_str())
+                {
+                    assert!(
+                        !line.contains("known_adapter("),
+                        "{relative}:{line_number} resolves a GameId through the compiled adapter bridge: {line}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// The production source of a module: its root file and every submodule
 /// file beneath the folder of the same name, each read up to its first
 /// `#[cfg(test)]`. Test-only files are skipped. A missing root fails the

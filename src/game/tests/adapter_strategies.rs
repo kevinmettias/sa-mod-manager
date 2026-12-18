@@ -180,8 +180,14 @@ fn a_package_destination_map_places_content()
 {
     let spec = crate::capabilities::package_store::PlacementSpec {
         destinations: BTreeMap::from([
-            ("direct-managed".to_string(), "mods/{package}".to_string()),
-            ("asi".to_string(), "plugins".to_string()),
+            (
+                DestinationId::parse("direct-managed").expect("valid destination id"),
+                "mods/{package}".to_string(),
+            ),
+            (
+                DestinationId::parse("asi").expect("valid destination id"),
+                "plugins".to_string(),
+            ),
         ]),
         overlay_folders: vec!["Data".to_string(), "Scripts".to_string()],
         root_aliases: vec!["Seventh Game".to_string()],

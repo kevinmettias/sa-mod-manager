@@ -162,6 +162,71 @@ impl fmt::Display for CodecId
     }
 }
 
+open_identifier!(
+    /// A package-defined content component identity.
+    ComponentId,
+    "component id"
+);
+
+/// A package-defined placement destination identity. Target-kind keys use
+/// underscores (`cleo_text`, `direct-managed`), so it allows `_` as well as
+/// lowercase letters, digits and single hyphens.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub(crate) struct DestinationId(Box<str>);
+
+impl DestinationId
+{
+    pub(crate) fn parse(text: &str) -> Result<Self, String>
+    {
+        if text.is_empty() || text.len() > 64
+        {
+            return Err(format!("destination id `{text}` must be 1 to 64 characters"));
+        }
+        if text.starts_with('-') || text.ends_with('-') || text.starts_with('_') || text.ends_with('_')
+        {
+            return Err(format!("destination id `{text}` must start and end alphanumeric"));
+        }
+        if text.contains("--") || text.contains("__")
+        {
+            return Err(format!("destination id `{text}` must not have an empty segment"));
+        }
+        for character in text.chars()
+        {
+            if !(character.is_ascii_lowercase()
+                || character.is_ascii_digit()
+                || character == '-'
+                || character == '_')
+            {
+                return Err(format!(
+                    "destination id `{text}` contains `{character}`; use lowercase letters, digits, `-` or `_`"
+                ));
+            }
+        }
+        return Ok(Self(text.into()));
+    }
+
+    pub(crate) fn as_str(&self) -> &str
+    {
+        return &self.0;
+    }
+}
+
+impl fmt::Display for DestinationId
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(&self.0);
+    }
+}
+
+impl AsRef<str> for DestinationId
+{
+    fn as_ref(&self) -> &str
+    {
+        return &self.0;
+    }
+}
+
 impl GameId
 {
     /// The compiled adapter for this game, when the host implements one.

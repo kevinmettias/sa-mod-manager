@@ -157,7 +157,7 @@ impl DiscoverySpec
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PlacementSpec
 {
-    pub(crate) destinations: std::collections::BTreeMap<String, String>,
+    pub(crate) destinations: std::collections::BTreeMap<DestinationId, String>,
     /// Folder prefixes a package source may already carry as a game-tree path
     /// (`update/`, `common/`, ...); the tree is kept from that segment onward.
     pub(crate) overlay_folders: Vec<String>,
@@ -174,7 +174,7 @@ pub(crate) struct PlacementSpec
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct PackageComponentRule
 {
-    pub(crate) id: String,
+    pub(crate) id: ComponentId,
     pub(crate) contains: Vec<String>,
     pub(crate) prefixes: Vec<String>,
     pub(crate) suffixes: Vec<String>,
@@ -1160,8 +1160,10 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         {
             return Err(format!("destination for `{kind}` must be a string"));
         };
+        let destination_id = DestinationId::parse(kind)
+            .map_err(|reason| format!("destination key: {reason}"))?;
         validate_relative_destination(kind, destination)?;
-        map.insert(kind.clone(), destination.replace('\\', "/"));
+        map.insert(destination_id, destination.replace('\\', "/"));
     }
     let (overlay_folders, root_aliases) = match root.get("overlay").and_then(toml::Value::as_table)
     {
@@ -1492,9 +1494,8 @@ fn parse_components_spec(path: &Path) -> Result<ComponentsSpec, String>
         {
             return Err(format!("{} has a component that is not a table", path.display()));
         };
-        let id = required_text(table, "id")?.to_string();
-        PackageId::parse(&id).map_err(|reason| format!("component id: {reason}"))?;
-        if !seen.insert(id.clone())
+        let id = ComponentId::parse(required_text(table, "id")?)?;
+        if !seen.insert(id.as_str().to_string())
         {
             return Err(format!("component `{id}` is declared twice"));
         }
