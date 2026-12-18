@@ -11,11 +11,11 @@ priority list and what remains.
 | Priority | Item | State | Evidence |
 |---|---|---|---|
 | P0 | Consolidate save classification and protection | Done | `SaveScanKind::matches_file_name` / `slot_for` is the single predicate. Scanning, snapshots, package classification, copy protection and session capture ask it. Saints Row 3 `.sr3s` is recognized everywhere. |
-| P0 | Make strategy selection authoritative | Done for placement, saves, bootstrap | `StrategySelection::for_adapter` is the single reported table; `PlacementStrategy`, `SavesStrategy` and `BootstrapKind` resolve the selected id and execute it. Deployment, load order, conflict and launch still use adapter methods. |
+| P0 | Make strategy selection authoritative | Done | `StrategySelection::for_adapter` is the single reported table; placement, saves, bootstrap, conflict, launch and deployment resolve typed strategies and execute them. External packages additionally supply `load-order.toml` policy. |
 | P1 | Open game and capability identifiers | Done | `GameId`, `PackageId`, `VariantId`, `CapabilityId` and `CodecId` in `src/model/identifiers.rs`; `LoadedPackage` carries `game` and optional compiled `adapter`. |
 | P1 | Package-driven discovery and variants | Done for external packages | `discovery.toml` (executables, nested roots, loaders) and `variants.toml`; `GameResolution { Resolved, Ambiguous, MissingAdapter, Unknown }`; `games` lists external installs; external executables resolve for launch. |
 | P1 | Replace implicit SA defaults | Done at the review's six sites | Compatibility catalog, manual payloads, readme installer rules and save-root discovery no longer assume SA for an unresolved root; planning resolves `PlanPlacement` once (compiled adapter, package map, historical fallback). |
-| P2 | Externalize executable, folder and classification data | External packages done; built-ins partly | Package `discovery` contributes executables/loaders to copy protection, process detection and classification; `placement` supplies destination maps, overlay folders/aliases, unknown-folder retention; `components` supplies package component rules. Bundled packages now own placement and adoption for all five adapter packages (six adapters), with compiled fallbacks; discovery/classification/bootstrap/diagnostic built-in tables remain compiled. |
+| P2 | Externalize executable, folder and classification data | External packages done; built-ins partly | Package `discovery` contributes executables/loaders to copy protection, process detection and classification; `placement` supplies destination maps, overlay folders/aliases, unknown-folder retention; `components` supplies package component rules. Bundled packages own placement, adoption, saves and launch direct-program data (five packages covering six adapters) with compiled fallbacks; discovery/classification/bootstrap/diagnostic built-in tables remain compiled. |
 | P2 | Generalize components and destinations | External packages done | Package components are data; per-component destination ids route through `DestinationMap`; built-in `TargetKind`/`Component` remain compiled. |
 | P2 | Remove human-readable strings from execution | Done | Typed `TargetStrategy` on `InstallCandidate`; execution never reads `target_strategy` labels. |
 | P2 | Resolve strategies once per operation | Done for planning and analysis | `PlanPlacement` resolves placement once per build; `GameContext` resolves the install and external packages once per operation for analysis, bootstrap, doctor, inspection, launch, adoption and save policy. |
@@ -29,11 +29,13 @@ priority list and what remains.
 
 `tests/smoke_cli.rs::an_external_package_game_is_discovered_and_placed_by_its_package`
 creates a fictional `the-seventh-game` package declaring discovery, placement,
-components, variants, bootstrap, saves and diagnostics, and runs the real
-binary through discovery, `init`, save discovery/snapshot/restore, bootstrap
-verify, doctor, import/classification/placement, `prepare-run`, `cleanup-run`,
-and package removal with profile/save preservation.
+components, variants, bootstrap, saves, diagnostics, codecs, load-order and
+adopt policies, and runs the real binary through discovery, `game` inspection,
+`init`, save discovery/snapshot/restore, bootstrap verify, doctor diagnostics
+and log findings, preview, import/classification/placement, variant refusal,
+adopt, `prepare-run`, `cleanup-run`, and package removal with profile/save
+preservation. Ambiguous roots are reported by `games`, including a smoke test.
 
-Remaining for a full acceptance match: a launched process from an external
+Remaining for a full acceptance match: a live launched process from an external
 package; an executable sandbox runtime for external codec modules; and moving
 adapter packages into independent repositories (P5).
