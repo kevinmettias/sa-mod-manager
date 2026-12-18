@@ -339,6 +339,48 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
 }
 
 #[test]
+fn bundled_discovery_data_covers_the_compiled_executables()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let mut declared: Vec<String> = Vec::new();
+    for record in set.records()
+    {
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
+        };
+        let discovery = package
+            .discovery
+            .as_ref()
+            .expect("bundled package declares discovery data");
+        declared.extend(
+            discovery
+                .executables
+                .iter()
+                .map(|name| name.to_ascii_lowercase()),
+        );
+    }
+    declared.sort();
+    declared.dedup();
+    let mut compiled: Vec<String> = crate::constants::game_executable_names()
+        .iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+    compiled.sort();
+    compiled.dedup();
+    assert_eq!(
+        declared, compiled,
+        "bundled discovery executables cover the compiled game executable table"
+    );
+}
+
+#[test]
 fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};

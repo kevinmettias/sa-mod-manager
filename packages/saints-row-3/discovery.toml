@@ -1,0 +1,2 @@
+[discovery]
+executables = ["SaintsRowTheThird.exe", "SaintsRowTheThird_DX11.exe", "game_launcher.exe", "sr3_pc.exe"]

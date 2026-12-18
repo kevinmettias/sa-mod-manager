@@ -1,0 +1,3 @@
+[discovery]
+executables = ["GTAIV.exe", "EFLC.exe", "PlayGTAIV.exe"]
+nested_roots = ["GTAIV"]

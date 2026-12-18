@@ -2,5 +2,5 @@ id = "gta-v"
 version = "0.1.0"
 contract = "1.0-draft"
 adapter = "gta-v"
-capabilities = ["game", "save-layout", "progress", "adopt", "placement", "saves", "diagnostics", "launch"]
+capabilities = ["discovery", "game", "save-layout", "progress", "adopt", "placement", "saves", "diagnostics", "launch"]
 depends = []
