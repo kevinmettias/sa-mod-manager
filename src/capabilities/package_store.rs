@@ -2085,10 +2085,10 @@ fn parse_load_order_spec(path: &Path) -> Result<LoadOrderSpec, String>
         return Err(format!("{} must have a [load_order] table", path.display()));
     };
     let strategy = required_text(table, "strategy")?.to_string();
-    if !matches!(strategy.as_str(), "profile" | "alphabetical")
+    if !matches!(strategy.as_str(), "profile" | "alphabetical" | "none")
     {
         return Err(format!(
-            "load_order strategy `{strategy}` must be `profile` or `alphabetical`"
+            "load_order strategy `{strategy}` must be `profile`, `alphabetical` or `none`"
         ));
     }
     return Ok(LoadOrderSpec { strategy });

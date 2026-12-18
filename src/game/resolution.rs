@@ -371,6 +371,10 @@ impl GameContext
 
     pub(crate) fn load_order_spec(&self) -> Option<crate::capabilities::package_store::LoadOrderSpec>
     {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.load_order.clone();
+        }
         return self
             .external_packages
             .iter()

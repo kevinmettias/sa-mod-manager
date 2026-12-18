@@ -42,12 +42,14 @@ impl LoadOrderStrategy
 
     /// Map a package's `load-order.toml` policy name to the host strategy
     /// that implements it. `profile` orders by the profile's numeric load
-    /// order; `alphabetical` orders by id.
+    /// order; `alphabetical` orders by id; `none` selects the no-policy
+    /// strategy.
     pub(crate) fn from_package_strategy(strategy: &str) -> Self
     {
         return match strategy
         {
             "alphabetical" => LoadOrderStrategy::AsiAlpha,
+            "none" => LoadOrderStrategy::None,
             _ => LoadOrderStrategy::ModLoaderPriority,
         };
     }

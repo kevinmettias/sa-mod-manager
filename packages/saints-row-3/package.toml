@@ -2,5 +2,5 @@ id = "saints-row-3"
 version = "0.1.0"
 contract = "1.0-draft"
 adapter = "saints-row-3"
-capabilities = ["compatibility", "discovery", "game", "save-layout", "progress", "world-map", "adopt", "placement", "saves", "launch", "bootstrap"]
+capabilities = ["load-order", "compatibility", "discovery", "game", "save-layout", "progress", "world-map", "adopt", "placement", "saves", "launch", "bootstrap"]
 depends = []

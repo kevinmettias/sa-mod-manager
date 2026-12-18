@@ -339,6 +339,46 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
 }
 
 #[test]
+fn bundled_load_order_policy_matches_the_compiled_strategy()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    for adapter in [
+        GameAdapterId::GtaSa,
+        GameAdapterId::GtaIv,
+        GameAdapterId::GtaV,
+        GameAdapterId::SaintsRow2,
+        GameAdapterId::SaintsRow3,
+        GameAdapterId::SaintsRow3Remastered,
+    ]
+    {
+        let spec = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.load_order.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares load-order data");
+        assert_eq!(
+            LoadOrderStrategy::from_package_strategy(&spec.strategy),
+            adapter.load_order_strategy(),
+            "{} load order strategy",
+            adapter.as_str()
+        );
+    }
+}
+
+#[test]
 fn bundled_placement_readme_vocabulary_matches_compiled_paths()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
