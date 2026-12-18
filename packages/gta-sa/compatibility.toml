@@ -17,3 +17,12 @@ reason = "binary patch must be applied by the game's patcher, not copied"
 [tool_steps]
 installer_extensions = ["oiv"]
 tool_step_extensions = ["oiv", "vcdiff", "xdelta"]
+
+[content]
+[[content.asset_family]]
+family = "texture"
+extensions = ["txd"]
+
+[[content.asset_family]]
+family = "model"
+extensions = ["dff"]

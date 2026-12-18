@@ -192,7 +192,7 @@ and Nexus/Vortex integration ids), `save-layout`,
 `placement` (destination map, overlay folders/aliases, unknown-folder
 retention), `components` (package-defined content rules and per-component
 destinations), `compatibility` (manual-payload extension rules, installer and tool-step
-extensions, loose-override/game-directory content rules and add-on pack layout), `saves` (locations, suffixes, digit prefixes, snapshot extras),
+extensions, loose-override/game-directory content rules, asset families and add-on pack layout), `saves` (locations, suffixes, digit prefixes, snapshot extras),
 `variants` (launchable variants), `bootstrap` and `diagnostics` (file/folder
 checks and log rules), `load-order`, `codecs` (versioned external module
 declarations), `adopt` (loose folders and bootstrap items) and `launch`

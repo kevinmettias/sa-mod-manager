@@ -543,6 +543,23 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
             "{} variant folders",
             adapter.as_str()
         );
+        for extension in [
+            "txd", "dff", "wtd", "ytd", "wdd", "wdr", "ydr", "yft", "txt", "xtbl",
+        ]
+        {
+            let declared_family = spec
+                .content
+                .asset_families
+                .iter()
+                .find(|family| family.extensions.iter().any(|known| known == extension))
+                .map(|family| family.family.as_str());
+            assert_eq!(
+                declared_family,
+                adapter.asset_family(extension),
+                "{} asset family for .{extension}",
+                adapter.as_str()
+            );
+        }
         let compiled_addon = adapter.add_on_pack_registration_reason("MyPack/dlc.rpf").is_some();
         assert_eq!(
             spec.addon_packs.is_some(),

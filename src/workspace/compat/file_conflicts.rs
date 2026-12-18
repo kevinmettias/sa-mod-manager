@@ -73,14 +73,15 @@ pub(super) fn is_false_flag(value: &bool) -> bool
 /// same texture are still one file conflict, but the grouping answers "how many
 /// texture/model assets are contested" without game-specific branches here.
 pub(crate) fn group_conflicts_by_asset_family(
+    context: &crate::game::GameContext,
     adapter: Option<GameAdapterId>,
     conflicts: &[ProfileConflict],
 ) -> BTreeMap<String, Vec<String>>
 {
-    let Some(adapter) = adapter else
+    if adapter.is_none() && context.compatibility().is_none()
     {
         return BTreeMap::new();
-    };
+    }
     let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for conflict in conflicts
     {
@@ -89,7 +90,7 @@ pub(crate) fn group_conflicts_by_asset_family(
             .rsplit_once('.')
             .map(|(_, extension)| extension)
             .unwrap_or_default();
-        if let Some(family) = adapter.asset_family(extension)
+        if let Some(family) = context.asset_family(adapter, extension)
         {
             groups
                 .entry(family.to_string())

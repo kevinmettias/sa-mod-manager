@@ -8,8 +8,9 @@ use crate::planning::{
     locate_source_for_target, is_winner_pattern_match,
 };
 use crate::prelude::{
-    AppError, discover_install_at, write_text_atomic,
+    AppError, write_text_atomic,
 };
+use crate::game::GameContext;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -39,7 +40,8 @@ pub(crate) fn compose_package(
         .iter()
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
         .collect();
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    let context = GameContext::resolve(game_root);
+    let adapter = context.adapter();
     let mut files: Vec<ComposedFile> = Vec::new();
     let mut unmatched = Vec::new();
     let mut written: BTreeSet<String> = BTreeSet::new();
@@ -49,16 +51,19 @@ pub(crate) fn compose_package(
         {
             Some(family) =>
             {
-                let Some(adapter) = adapter else {
+                if adapter.is_none() && context.compatibility().is_none()
+                {
                     return Err(AppError::Usage(
                         "compose --take-family needs a detected game install (no adapter found)"
                             .to_string(),
                     ));
-                };
+                }
                 index
                     .entries
                     .iter()
-                    .filter(|entry| target_family(adapter, &entry.target) == Some(family.as_str()))
+                    .filter(|entry| {
+                        target_family(&context, adapter, &entry.target) == Some(family.as_str())
+                    })
                     .collect()
             }
             None => index

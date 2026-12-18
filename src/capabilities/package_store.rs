@@ -416,9 +416,19 @@ pub(crate) struct AddonPacksSpec
     pub(crate) official_folder: String,
 }
 
+/// Asset family an extension belongs to (`texture`, `model`), for asset-level
+/// composition and conflict grouping.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct AssetFamilySpec
+{
+    pub(crate) family: String,
+    pub(crate) extensions: Vec<String>,
+}
+
 /// Content-rule data a package declares in `compatibility.toml`'s `[content]`
-/// table: how the game loads loose overrides, whose folders overlay it, and
-/// which folder names select a game edition.
+/// table: how the game loads loose overrides, whose folders overlay it,
+/// which folder names select a game edition and which extensions form an asset
+/// family.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
 pub(crate) struct ContentRulesSpec
 {
@@ -427,6 +437,7 @@ pub(crate) struct ContentRulesSpec
     pub(crate) loose_extensions: Vec<String>,
     pub(crate) game_directories_below_root_only: bool,
     pub(crate) variant_folders: Vec<String>,
+    pub(crate) asset_families: Vec<AssetFamilySpec>,
 }
 
 /// Content compatibility and manual-step rules a package declares in
@@ -1368,12 +1379,70 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             validate_discovery_name("variant folder", &folder)?;
             variant_folders.push(folder.to_ascii_lowercase());
         }
+        let mut asset_families = Vec::new();
+        if let Some(entries) = table.get("asset_family")
+        {
+            let Some(entries) = entries.as_array() else
+            {
+                return Err(format!(
+                    "{} field `content.asset_family` must be an array of tables",
+                    path.display()
+                ));
+            };
+            for entry in entries
+            {
+                let Some(entry) = entry.as_table() else
+                {
+                    return Err(format!(
+                        "{} content.asset_family entries must be tables",
+                        path.display()
+                    ));
+                };
+                let family = required_text(entry, "family")?.trim().to_ascii_lowercase();
+                if family.is_empty()
+                    || !family
+                        .chars()
+                        .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+                {
+                    return Err(format!(
+                        "{} asset family `{family}` is not a short identifier",
+                        path.display()
+                    ));
+                }
+                let mut extensions = Vec::new();
+                for extension in optional_string_list(entry, "extensions")?
+                {
+                    let lower = extension.trim_start_matches('.').to_ascii_lowercase();
+                    if lower.is_empty()
+                        || lower.len() > 24
+                        || !lower
+                            .chars()
+                            .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+                    {
+                        return Err(format!(
+                            "{} asset family extension `{extension}` is not a file extension",
+                            path.display()
+                        ));
+                    }
+                    extensions.push(lower);
+                }
+                if extensions.is_empty()
+                {
+                    return Err(format!(
+                        "{} asset family `{family}` must declare extensions",
+                        path.display()
+                    ));
+                }
+                asset_families.push(AssetFamilySpec { family, extensions });
+            }
+        }
         ContentRulesSpec {
             loose_overlay_folder,
             loose_game_folders,
             loose_extensions,
             game_directories_below_root_only,
             variant_folders,
+            asset_families,
         }
     }
     else

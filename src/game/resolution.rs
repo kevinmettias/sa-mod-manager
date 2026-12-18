@@ -242,6 +242,29 @@ impl GameContext
         return adapter.and_then(|adapter| adapter.manual_payload_rule(extension));
     }
 
+    /// The asset family an extension belongs to, when the loaded package or
+    /// compiled adapter declares one.
+    pub(crate) fn asset_family(
+        &self,
+        adapter: Option<GameAdapterId>,
+        extension: &str,
+    ) -> Option<&str>
+    {
+        if let Some(spec) = self.compatibility()
+        {
+            let lower = extension.to_ascii_lowercase();
+            for family in &spec.content.asset_families
+            {
+                if family.extensions.iter().any(|known| known == &lower)
+                {
+                    return Some(family.family.as_str());
+                }
+            }
+            return None;
+        }
+        return adapter.and_then(|adapter| adapter.asset_family(extension));
+    }
+
     /// Whether an extension names an installer package a tool applies (an
     /// OpenIV `.oiv` or a package-declared installer extension).
     pub(crate) fn is_installer_package_extension(

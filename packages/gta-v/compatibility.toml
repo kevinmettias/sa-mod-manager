@@ -26,3 +26,11 @@ tool_step_extensions = ["oiv", "vcdiff", "xdelta"]
 loose_overlay_folder = "lml"
 game_directories_below_root_only = true
 variant_folders = ["legacy", "enhanced"]
+
+[[content.asset_family]]
+family = "texture"
+extensions = ["wtd", "ytd"]
+
+[[content.asset_family]]
+family = "model"
+extensions = ["wdd", "wdr", "ydr", "yft"]

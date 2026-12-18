@@ -330,13 +330,15 @@ fn conflicts_group_by_adapter_asset_family()
     ));
     fs::create_dir_all(&root).expect("create fixture");
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
-    let adapter = discover_install_at(&root).map(|install| install.adapter);
-    let groups = group_conflicts_by_asset_family(adapter, &conflicts);
+    let context = crate::game::GameContext::resolve(&root);
+    let adapter = context.adapter();
+    let groups = group_conflicts_by_asset_family(&context, adapter, &conflicts);
     assert_eq!(groups.get("texture").map(Vec::len), Some(1));
     assert_eq!(groups.get("model").map(Vec::len), Some(1));
     assert!(!groups.contains_key("config"));
+    let none_context = crate::game::GameContext::resolve(&root.join("nothing"));
     assert!(
-        group_conflicts_by_asset_family(None, &conflicts).is_empty(),
+        group_conflicts_by_asset_family(&none_context, None, &conflicts).is_empty(),
         "an unknown adapter declares no asset families"
     );
     fs::remove_dir_all(&root).expect("remove fixture");

@@ -23,3 +23,11 @@ loose_overlay_folder = "update"
 loose_game_folders = ["pc/textures"]
 game_directories_below_root_only = true
 variant_folders = ["iv", "eflc", "tbogt", "tlad"]
+
+[[content.asset_family]]
+family = "texture"
+extensions = ["wtd", "ytd"]
+
+[[content.asset_family]]
+family = "model"
+extensions = ["wdd", "wdr", "ydr", "yft"]

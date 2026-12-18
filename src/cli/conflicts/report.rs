@@ -77,8 +77,9 @@ pub(in crate::cli) fn handle_conflicts_command(arguments: Vec<String>) -> Result
             ));
         }
         let conflicts = collect_profile_conflicts(&game_root, &profile)?;
-        let adapter = discover_install_at(&game_root).map(|install| install.adapter);
-        let groups = group_conflicts_by_asset_family(adapter, &conflicts);
+        let context = crate::game::GameContext::resolve(&game_root);
+        let adapter = context.adapter();
+        let groups = group_conflicts_by_asset_family(&context, adapter, &conflicts);
         if json
         {
             let text = serde_json::to_string_pretty(&serde_json::json!({
