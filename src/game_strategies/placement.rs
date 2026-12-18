@@ -290,7 +290,19 @@ impl DestinationMap
     ) -> Option<PathBuf>
     {
         let destination = self.destinations.get(key)?;
-        let resolved = destination.replace("{package}", package_id);
+        let resolved = if destination.contains("{modloader_package}")
+        {
+            destination
+                .replace("{package}", package_id)
+                .replace(
+                    "{modloader_package}",
+                    &crate::settings::modloader_folder_name(package_id),
+                )
+        }
+        else
+        {
+            destination.replace("{package}", package_id)
+        };
         let trimmed = resolved.trim_matches('/');
         if trimmed.is_empty() || trimmed == "."
         {
@@ -298,6 +310,31 @@ impl DestinationMap
         }
         return Some(game_root.join(trimmed));
     }
+}
+
+/// The destination map the loaded package for a compiled adapter declares,
+/// when packaged placement data accompanies that adapter.
+pub(crate) fn destination_map_for_adapter(adapter: GameAdapterId) -> Option<DestinationMap>
+{
+    let roots = crate::capabilities::platform_package_roots().ok()?;
+    let packages = crate::capabilities::load_packages(&roots).ok()?;
+    for record in packages.records()
+    {
+        let crate::capabilities::package_store::PackageOutcome::Loaded(package) = &record.outcome
+        else
+        {
+            continue;
+        };
+        if package.adapter != Some(adapter)
+        {
+            continue;
+        }
+        if let Some(placement) = &package.placement
+        {
+            return Some(DestinationMap::from_spec(placement));
+        }
+    }
+    return None;
 }
 
 /// The destination map an external package declares for `root`, loaded from

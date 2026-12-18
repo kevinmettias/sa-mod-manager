@@ -335,6 +335,9 @@ pub(crate) struct AdoptBootstrapItem
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct AdoptSpec
 {
+    /// `loose` (folder trees), `modloader` (ModLoader sandbox adoption) or
+    /// `mods-tree` (a `Mods/` folder tree plus runtime patch content).
+    pub(crate) style: String,
     pub(crate) folders: Vec<String>,
     pub(crate) bootstrap: Vec<AdoptBootstrapItem>,
 }
@@ -1501,6 +1504,24 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
     {
         return Err(format!("{} must have an [adopt] table", path.display()));
     };
+    let style = match table.get("style")
+    {
+        None => "loose".to_string(),
+        Some(value) =>
+        {
+            let Some(style) = value.as_str() else
+            {
+                return Err("field `adopt.style` must be a string".to_string());
+            };
+            if !matches!(style, "loose" | "modloader" | "mods-tree")
+            {
+                return Err(format!(
+                    "adopt style `{style}` must be `loose`, `modloader` or `mods-tree`"
+                ));
+            }
+            style.to_string()
+        }
+    };
     let folders = optional_string_list(table, "folders")?;
     for folder in &folders
     {
@@ -1539,11 +1560,15 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
             });
         }
     }
-    if folders.is_empty() && bootstrap.is_empty()
+    if style == "loose" && folders.is_empty() && bootstrap.is_empty()
     {
-        return Err("adopt capability must declare `folders` or `bootstrap`".to_string());
+        return Err("loose adopt capability must declare `folders` or `bootstrap`".to_string());
     }
-    return Ok(AdoptSpec { folders, bootstrap });
+    return Ok(AdoptSpec {
+        style,
+        folders,
+        bootstrap,
+    });
 }
 
 fn parse_load_order_spec(path: &Path) -> Result<LoadOrderSpec, String>

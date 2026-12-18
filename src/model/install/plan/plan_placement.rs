@@ -19,10 +19,13 @@ impl PlanPlacement
     {
         if let Some(install) = discover_install_at(game_root)
         {
+            // A package's placement data for a compiled adapter owns routing
+            // when it is loaded; the compiled strategy remains the fallback.
+            let mapped = crate::game::destination_map_for_adapter(install.adapter);
             return Self {
                 game_root: game_root.to_path_buf(),
                 adapter: Some(install.adapter),
-                external: None,
+                external: mapped,
             };
         }
         if let Some(map) = platform_destination_map_for_root(game_root)
@@ -64,13 +67,13 @@ impl PlanPlacement
 
     pub(crate) fn overlay_target(&self, source: &str) -> Option<PathBuf>
     {
-        if let Some(adapter) = self.adapter
-        {
-            return adapter.overlay_target(&self.game_root, source);
-        }
         if let Some(map) = &self.external
         {
             return map.overlay_target(&self.game_root, source);
+        }
+        if let Some(adapter) = self.adapter
+        {
+            return adapter.overlay_target(&self.game_root, source);
         }
         return None;
     }
@@ -81,21 +84,24 @@ impl PlanPlacement
         shape: SourceShape,
     ) -> Option<PathBuf>
     {
+        if let Some(map) = &self.external
+        {
+            if !map.keeps_unknown_folders()
+            {
+                return None;
+            }
+            let source = normalize_path(source);
+            if matches!(shape, SourceShape::File) || source.is_empty() || source == "."
+            {
+                return None;
+            }
+            return Some(self.game_root.join(&source));
+        }
         if let Some(adapter) = self.adapter
         {
             return adapter.unknown_folder_target(&self.game_root, source, shape);
         }
-        let map = self.external.as_ref()?;
-        if !map.keeps_unknown_folders()
-        {
-            return None;
-        }
-        let source = normalize_path(source);
-        if matches!(shape, SourceShape::File) || source.is_empty() || source == "."
-        {
-            return None;
-        }
-        return Some(self.game_root.join(&source));
+        return None;
     }
 
     /// A package component's own destination, when an external package maps

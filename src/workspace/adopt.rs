@@ -10,7 +10,7 @@ mod identity_overrides;
 mod local_packages;
 mod live_folders;
 
-use self::loose_folders::{collect_loose_adopt, collect_package_adopt};
+use self::loose_folders::{collect_loose_adopt, collect_package_adopt, collect_spec_adopt};
 use self::saints_row::collect_saints_row_adopt;
 #[cfg(test)]
 use self::saints_row::matched_manager_mod;
@@ -76,6 +76,23 @@ pub(crate)     use crate::game::AdoptStyle;
     }
     if let Some(install) = discover_install_at(game_root)
     {
+        if let Some(spec) = crate::game::adopt_spec_for_adapter(install.adapter)
+        {
+            match spec.style.as_str()
+            {
+                "loose" =>
+                {
+                    return Ok(collect_spec_adopt(
+                        game_root,
+                        install.adapter.as_str(),
+                        install.variants.len(),
+                        Some(&spec),
+                    ));
+                }
+                "mods-tree" => return Ok(collect_saints_row_adopt(game_root, &install)),
+                _ => {}
+            }
+        }
         match install.adapter.adopt_style()
         {
             AdoptStyle::Loose(folders) =>

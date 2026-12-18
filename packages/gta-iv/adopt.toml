@@ -1,0 +1,27 @@
+[adopt]
+style = "loose"
+folders = ["plugins", "scripts"]
+
+[[adopt.bootstrap]]
+label = "GTAIV.exe"
+path = "GTAIV.exe"
+
+[[adopt.bootstrap]]
+label = "PlayGTAIV.exe"
+path = "PlayGTAIV.exe"
+
+[[adopt.bootstrap]]
+label = "ASI loader"
+path = "dinput8.dll"
+
+[[adopt.bootstrap]]
+label = "FusionFix"
+path = "plugins/GTAIV.EFLC.FusionFix.asi"
+
+[[adopt.bootstrap]]
+label = "TLAD"
+path = "TLAD"
+
+[[adopt.bootstrap]]
+label = "TBoGT"
+path = "TBoGT"

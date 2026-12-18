@@ -648,6 +648,30 @@ fn package_store_validates_external_codec_declarations()
 }
 
 #[test]
+fn bundled_repository_packages_load_with_their_adopt_policy()
+{
+    let scratch = temp_root("bundled");
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: scratch.join("installed"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+
+    let set = load_packages(&roots).expect("load repository packages");
+
+    assert_eq!(set.records().len(), 5);
+    for record in set.records()
+    {
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
+        };
+        assert!(package.adopt.is_some(), "{} declares an adopt policy", record.id);
+    }
+    fs::remove_dir_all(&scratch).expect("remove test root");
+}
+
+#[test]
 fn package_store_returns_an_empty_set_when_roots_are_missing()
 {
     let root = temp_root("empty");

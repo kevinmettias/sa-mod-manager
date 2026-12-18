@@ -1,0 +1,11 @@
+[destinations]
+"modloader" = "modloader/{modloader_package}"
+"cleo" = "CLEO"
+"cleo_text" = "CLEO/cleo_text"
+"cleo_plugins" = "CLEO/cleo_plugins"
+"cleo_modules" = "CLEO/cleo_modules"
+"cleo_saves" = "CLEO/cleo_saves"
+"asi" = "."
+"scripts" = "scripts"
+"bootstrap" = "."
+"direct-managed" = "."

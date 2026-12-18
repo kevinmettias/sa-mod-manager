@@ -298,6 +298,68 @@ fn runtime_logs_are_an_adapter_strategy()
 }
 
 #[test]
+fn bundled_placement_data_matches_the_compiled_strategy()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let root = PathBuf::from("game");
+    let cases = [
+        (GameAdapterId::GtaSa, "update/update.rpf"),
+        (GameAdapterId::GtaIv, "update/pc"),
+        (GameAdapterId::GtaV, "update/update.rpf"),
+        (GameAdapterId::SaintsRow2, "mods/MyMod/x.xtbl"),
+        (GameAdapterId::SaintsRow3, "mods/MyMod/x.xtbl"),
+    ];
+    for (adapter, overlay_source) in cases
+    {
+        let placement = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.placement.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares placement data");
+        let map = DestinationMap::from_spec(placement);
+        for kind in [
+            TargetKind::ModLoader,
+            TargetKind::Cleo,
+            TargetKind::CleoText,
+            TargetKind::CleoPlugin,
+            TargetKind::CleoModules,
+            TargetKind::CleoSaves,
+            TargetKind::Asi,
+            TargetKind::Scripts,
+            TargetKind::Bootstrap,
+            TargetKind::DirectManaged,
+        ]
+        {
+            assert_eq!(
+                map.target_root(&kind, &root, "pkg"),
+                adapter.target_root(&kind, &root, "pkg"),
+                "{} placement for {kind}",
+                adapter.as_str()
+            );
+        }
+        assert_eq!(
+            map.overlay_target(&root, overlay_source),
+            adapter.overlay_target(&root, overlay_source),
+            "{} overlay for {overlay_source}",
+            adapter.as_str()
+        );
+    }
+}
+
+#[test]
 fn conflict_selection_is_authoritative()
 {
     for adapter in SAMPLE_ADAPTERS

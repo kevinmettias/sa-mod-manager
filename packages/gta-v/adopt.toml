@@ -1,0 +1,19 @@
+[adopt]
+style = "loose"
+folders = ["mods", "scripts", "lml", "plugins"]
+
+[[adopt.bootstrap]]
+label = "GTA5.exe"
+path = "GTA5.exe"
+
+[[adopt.bootstrap]]
+label = "PlayGTAV.exe"
+path = "PlayGTAV.exe"
+
+[[adopt.bootstrap]]
+label = "ASI loader"
+path = "dinput8.dll"
+
+[[adopt.bootstrap]]
+label = "ScriptHookV"
+path = "ScriptHookV.dll"

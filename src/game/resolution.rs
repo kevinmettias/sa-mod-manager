@@ -256,6 +256,31 @@ fn external_packages_for_root(root: &Path) -> Vec<crate::capabilities::package_s
     return load_matching_external_packages(root);
 }
 
+/// The adopt policy a loaded package declares for a compiled adapter.
+pub(crate) fn adopt_spec_for_adapter(
+    adapter: GameAdapterId,
+) -> Option<crate::capabilities::package_store::AdoptSpec>
+{
+    let package_roots = crate::capabilities::platform_package_roots().ok()?;
+    let packages = crate::capabilities::load_packages(&package_roots).ok()?;
+    for record in packages.records()
+    {
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            continue;
+        };
+        if package.adapter != Some(adapter)
+        {
+            continue;
+        }
+        if let Some(adopt) = &package.adopt
+        {
+            return Some(adopt.clone());
+        }
+    }
+    return None;
+}
+
 /// Whether `root` is a game install this manager can recognize: a compiled
 /// adapter match or a game a loaded external package declares.
 pub(crate) fn game_root_is_recognized(root: &Path) -> bool

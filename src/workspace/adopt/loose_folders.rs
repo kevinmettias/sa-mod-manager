@@ -30,6 +30,21 @@ pub(super) fn collect_package_adopt(
     spec: Option<&crate::capabilities::package_store::AdoptSpec>,
 ) -> AdoptReport
 {
+    return collect_spec_adopt(
+        game_root,
+        external.game.as_str(),
+        external.variants.len(),
+        spec,
+    );
+}
+
+pub(super) fn collect_spec_adopt(
+    game_root: &Path,
+    label: &str,
+    variant_count: usize,
+    spec: Option<&crate::capabilities::package_store::AdoptSpec>,
+) -> AdoptReport
+{
     let (folders, bootstrap_items) = match spec
     {
         Some(spec) =>
@@ -47,8 +62,8 @@ pub(super) fn collect_package_adopt(
         game_root,
         &folders,
         &bootstrap_items,
-        external.game.as_str(),
-        external.variants.len(),
+        label,
+        variant_count,
     );
 }
 

@@ -1,0 +1,17 @@
+keep_unknown_folders = true
+
+[destinations]
+"modloader" = "plugins"
+"cleo_plugins" = "plugins"
+"cleo_modules" = "plugins"
+"asi" = "plugins"
+"cleo" = "scripts"
+"cleo_text" = "scripts"
+"cleo_saves" = "scripts"
+"scripts" = "scripts"
+"bootstrap" = "."
+"direct-managed" = "."
+
+[overlay]
+folders = ["update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT"]
+root_aliases = ["gtaiv", "iv", "eflc", "gta 4"]

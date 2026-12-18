@@ -1,0 +1,17 @@
+keep_unknown_folders = true
+
+[destinations]
+"cleo" = "scripts"
+"cleo_text" = "scripts"
+"cleo_saves" = "scripts"
+"scripts" = "scripts"
+"modloader" = "."
+"cleo_plugins" = "."
+"cleo_modules" = "."
+"asi" = "."
+"bootstrap" = "."
+"direct-managed" = "."
+
+[overlay]
+folders = ["update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye"]
+root_aliases = ["gtav", "gta v", "gta 5", "grand theft auto v"]
