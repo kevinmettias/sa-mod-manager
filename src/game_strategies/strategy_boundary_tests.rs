@@ -45,7 +45,13 @@ fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
 fn production_code_does_not_match_games_by_string_or_bridge_everywhere()
 {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let allowed_bridge = ["model/identifiers.rs", "capabilities/package_store.rs"];
+    // Game resolution is where a known game identity is matched against the
+    // compiled adapter registry; the package loader tags packages the same way.
+    let allowed_bridge = [
+        "model/identifiers.rs",
+        "capabilities/package_store.rs",
+        "game/resolution.rs",
+    ];
     let mut pending = vec![root];
     while let Some(directory) = pending.pop()
     {

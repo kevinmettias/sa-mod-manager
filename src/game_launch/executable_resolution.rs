@@ -160,10 +160,7 @@ fn game_executable_path_for_variant_impl(
             )));
         }
     }
-    return Ok(first_executable_named(
-        game_root,
-        &["gta_sa.exe".to_string(), "gta-sa.exe".to_string()],
-    ));
+    return Ok(None);
 }
 
 /// The first executable one of the candidate variants names under `root`.

@@ -116,7 +116,7 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
                 "kind": "external-package",
                 "game": external.game,
                 "adapter": null,
-                "display_name": external.game.as_str(),
+                "display_name": external.display_name,
                 "root": external.root.display().to_string(),
                 "executable": external.executable,
                 "variants": external.variants,
@@ -161,9 +161,13 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
     {
         println!(
             "{} [external package game] {}",
-            external.game,
+            external.display_name,
             external.root.display()
         );
+        if external.display_name != external.game.as_str()
+        {
+            println!("  game: {}", external.game);
+        }
         println!("  executable: {}", external.executable);
         for variant in &external.variants
         {

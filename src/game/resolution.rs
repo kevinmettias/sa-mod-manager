@@ -5,13 +5,14 @@ use super::{GameAdapterId, GameId};
 use crate::capabilities::package_store::{PackageOutcome, PackageSet};
 use crate::prelude::{CodecId, Path, PathBuf, Serialize, fs};
 
-/// The four ways a game root resolves. `MissingAdapter` is a game a loaded
-/// package declares but this binary has no compiled adapter for; it is never
-/// silently treated as another game.
+/// The four ways a game root resolves. `Resolved` carries the open game id
+/// whether a compiled adapter or an external package supplies the behavior;
+/// `MissingAdapter` is a known game id whose package/adapter the host does not
+/// have; `Unknown` is a root nothing recognizes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum GameResolution
 {
-    Resolved(GameAdapterId),
+    Resolved(GameId),
     Ambiguous(Vec<GameId>),
     MissingAdapter(GameId),
     Unknown,
@@ -23,15 +24,16 @@ pub(crate) enum GameResolution
 pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolution
 {
     let compiled = super::discovery::matching_installs(root);
-    let mut matched_compiled: Vec<GameAdapterId> = Vec::new();
+    let mut matched_compiled: Vec<GameId> = Vec::new();
     for install in &compiled
     {
-        if !matched_compiled.contains(&install.adapter)
+        let game = GameId::from_adapter(install.adapter);
+        if !matched_compiled.contains(&game)
         {
-            matched_compiled.push(install.adapter);
+            matched_compiled.push(game);
         }
     }
-    let mut missing: Vec<GameId> = Vec::new();
+    let mut external_games: Vec<GameId> = Vec::new();
     for record in packages.records()
     {
         let PackageOutcome::Loaded(package) = &record.outcome else
@@ -46,24 +48,21 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
         {
             continue;
         };
-        if discovery.matches_root(root) && !missing.contains(&package.game)
+        if discovery.matches_root(root) && !external_games.contains(&package.game)
         {
-            missing.push(package.game.clone());
+            external_games.push(package.game.clone());
         }
     }
-    if matched_compiled.len() == 1 && missing.is_empty()
+    if matched_compiled.len() == 1 && external_games.is_empty()
     {
-        return GameResolution::Resolved(matched_compiled[0]);
+        return GameResolution::Resolved(matched_compiled[0].clone());
     }
-    if matched_compiled.is_empty() && missing.len() == 1
+    if matched_compiled.is_empty() && external_games.len() == 1
     {
-        return GameResolution::MissingAdapter(missing[0].clone());
+        return GameResolution::Resolved(external_games[0].clone());
     }
-    let mut ambiguous: Vec<GameId> = matched_compiled
-        .into_iter()
-        .map(GameId::from_adapter)
-        .collect();
-    for game in missing
+    let mut ambiguous = matched_compiled;
+    for game in external_games
     {
         if !ambiguous.contains(&game)
         {
@@ -75,6 +74,21 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
         return GameResolution::Unknown;
     }
     return GameResolution::Ambiguous(ambiguous);
+}
+
+/// Resolve a known game id against the compiled adapters and loaded packages:
+/// a compiled adapter or a package declaring the game resolves it; otherwise
+/// the game has no adapter loaded.
+pub(crate) fn resolve_game_id(game: &GameId, packages: &PackageSet) -> GameResolution
+{
+    let loaded = packages.records().iter().any(|record| {
+        matches!(&record.outcome, PackageOutcome::Loaded(package) if package.game == *game)
+    });
+    if loaded || game.known_adapter().is_some()
+    {
+        return GameResolution::Resolved(game.clone());
+    }
+    return GameResolution::MissingAdapter(game.clone());
 }
 
 /// A root resolved once for one operation: the compiled install (if any) and
@@ -182,6 +196,7 @@ impl GameContext
             let variants = external_variants(package, &executable);
             return Some(ExternalInstall {
                 game: package.game.clone(),
+                display_name: external_display_name(package),
                 root: game_root,
                 executable,
                 variants,
@@ -456,9 +471,20 @@ pub(crate) struct ExternalVariant
 pub(crate) struct ExternalInstall
 {
     pub(crate) game: GameId,
+    /// The package's `game.toml` display name, or the game id when it declares none.
+    pub(crate) display_name: String,
     pub(crate) root: PathBuf,
     pub(crate) executable: String,
     pub(crate) variants: Vec<ExternalVariant>,
+}
+
+fn external_display_name(package: &crate::capabilities::package_store::LoadedPackage) -> String
+{
+    return package
+        .metadata
+        .as_ref()
+        .and_then(|metadata| metadata.name.clone())
+        .unwrap_or_else(|| package.game.as_str().to_string());
 }
 
 fn external_variants(package: &crate::capabilities::package_store::LoadedPackage, executable: &str) -> Vec<ExternalVariant>
@@ -537,6 +563,7 @@ pub(crate) fn discover_external_installs(
                 let variants = external_variants(package, &executable);
                 let install = ExternalInstall {
                     game: package.game.clone(),
+                    display_name: external_display_name(package),
                     root: game_root,
                     executable,
                     variants,

@@ -59,14 +59,14 @@ fn a_compiled_install_resolves_to_its_adapter()
     let packages = empty_packages(&root);
     assert_eq!(
         resolve_game_at(&game, &packages),
-        GameResolution::Resolved(GameAdapterId::GtaIv)
+        GameResolution::Resolved(GameId::from_adapter(GameAdapterId::GtaIv))
     );
     assert_eq!(resolve_game_at(&root.join("nowhere"), &packages), GameResolution::Unknown);
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
 #[test]
-fn an_external_package_discovery_match_resolves_as_missing_adapter()
+fn an_external_package_discovery_match_resolves_as_its_game()
 {
     let root = resolution_root("external");
     let game = root.join("wrapper");
@@ -74,14 +74,34 @@ fn an_external_package_discovery_match_resolves_as_missing_adapter()
     fs::write(game.join("Game").join("Seventh.exe"), b"exe").expect("write fixture");
 
     let packages = packages_with_external(&root);
+    let seventh = GameId::parse("the-seventh-game").expect("valid game id");
     assert_eq!(
         resolve_game_at(&game, &packages),
-        GameResolution::MissingAdapter(GameId::parse("the-seventh-game").expect("valid game id"))
+        GameResolution::Resolved(seventh.clone()),
+        "a loaded external package resolves its game"
     );
     // The wrapper root alone is not an install; discovery is bounded to the
     // declared nested root.
     assert_eq!(resolve_game_at(&root, &packages), GameResolution::Unknown);
+    // A known game id without its package is the missing-adapter state.
+    let empty_root = resolution_root("external-missing");
+    assert_eq!(
+        resolve_game_id(&seventh, &empty_packages(&empty_root)),
+        GameResolution::MissingAdapter(seventh.clone())
+    );
+    assert_eq!(
+        resolve_game_id(&seventh, &packages),
+        GameResolution::Resolved(seventh)
+    );
+    assert_eq!(
+        resolve_game_id(
+            &GameId::from_adapter(GameAdapterId::GtaSa),
+            &empty_packages(&empty_root)
+        ),
+        GameResolution::Resolved(GameId::from_adapter(GameAdapterId::GtaSa))
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
+    fs::remove_dir_all(&empty_root).expect("remove fixture");
 }
 
 #[test]

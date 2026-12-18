@@ -24,7 +24,11 @@ pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
     let context = crate::game::GameContext::resolve(game_root);
     if let Some(external) = context.external_install()
     {
-        println!("external package game: {}", external.game);
+        println!("external package game: {}", external.display_name);
+        if external.display_name != external.game.as_str()
+        {
+            println!("game id: {}", external.game);
+        }
         println!("root: {}", external.root.display());
         for variant in &external.variants
         {

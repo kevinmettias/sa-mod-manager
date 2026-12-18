@@ -39,9 +39,14 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     fs::create_dir_all(&package).expect("create package folder");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = []\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = []\n",
     )
     .expect("write package manifest");
+    fs::write(
+        package.join("game.toml"),
+        "[game]\nname = \"The Seventh Game\"\n\n[integrations]\nnexus = \"seventhgame\"\nvortex = \"seventhgame\"\n",
+    )
+    .expect("write game metadata");
     fs::write(
         package.join("discovery.toml"),
         "[discovery]\nexecutables = [\"Seventh.exe\"]\nloaders = [\"SeventhProxy.dll\"]\n",
@@ -107,6 +112,11 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         .find(|entry| entry.pointer("/kind").and_then(serde_json::Value::as_str) == Some("external-package"))
         .expect("the external package game is listed");
     assert_eq!(external.pointer("/game").and_then(serde_json::Value::as_str), Some("the-seventh-game"));
+    assert_eq!(
+        external.pointer("/display_name").and_then(serde_json::Value::as_str),
+        Some("The Seventh Game"),
+        "the package game metadata supplies the display name"
+    );
     assert_eq!(external.pointer("/executable").and_then(serde_json::Value::as_str), Some("Seventh.exe"));
     assert_eq!(
         external.pointer("/variants/0/id").and_then(serde_json::Value::as_str),
@@ -202,7 +212,8 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     let inspected = run_with_env(&root, &["game", &game_arg], &env);
     let inspected_text = String::from_utf8_lossy(&inspected.stdout);
     assert!(
-        inspected_text.contains("external package game: the-seventh-game")
+        inspected_text.contains("external package game: The Seventh Game")
+            && inspected_text.contains("game id: the-seventh-game")
             && inspected_text.contains("seventh-classic"),
         "game inspection describes the external package game: {inspected_text}"
     );

@@ -20,7 +20,7 @@ pub(crate) use self::resolution::{
     discover_external_installs,
     external_bootstrap_spec_for_root, external_component_rules_for_root,
     external_diagnostics_spec_for_root, external_install_for_root,
-    external_save_spec_for_root, game_root_is_recognized, resolve_game_at, saves_spec_for_adapter,
+    external_save_spec_for_root, game_root_is_recognized, resolve_game_at, resolve_game_id, saves_spec_for_adapter,
 };
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
 pub(crate) use self::content_guidance::ContentHazardKind;
