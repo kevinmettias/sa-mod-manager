@@ -102,9 +102,34 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
     let mut seen_since: Option<Instant> = None;
     let mut played = false;
     let mut idle_since = Instant::now();
+    // The launch package declares which games hand off to a store launcher and
+    // which launcher programs those are; compiled tables are the fallback when
+    // no package launch policy is loaded.
+    let launch_context = crate::game::GameContext::resolve(game_root);
+    let launch_spec = launch_context.launch_spec();
+    let platform_launcher_games: Vec<String> = match &launch_spec
+    {
+        Some(spec) => spec.platform_launcher_games.clone(),
+        None => crate::constants::platform_launcher_game_programs()
+            .iter()
+            .map(|game| (*game).to_string())
+            .collect(),
+    };
+    let platform_launchers: Vec<(String, String)> = match &launch_spec
+    {
+        Some(spec) => spec
+            .platform_launchers
+            .iter()
+            .map(|launcher| (launcher.program.clone(), launcher.folder.clone()))
+            .collect(),
+        None => crate::constants::platform_launcher_programs()
+            .iter()
+            .map(|(program, folder)| ((*program).to_string(), (*folder).to_string()))
+            .collect(),
+    };
     // Only a game that hands itself to a store launcher waits on one.
     let uses_platform_launcher = program.is_some_and(|name| {
-        crate::constants::platform_launcher_game_programs()
+        platform_launcher_games
             .iter()
             .any(|game| game.eq_ignore_ascii_case(name))
     });
@@ -139,14 +164,14 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
             {
                 if uses_platform_launcher
                 {
-                    wait_for_platform_launcher_settle(launched_unix);
+                    wait_for_platform_launcher_settle(launched_unix, &platform_launchers);
                 }
                 return;
             }
             // A store launcher this launch started still holds the hand-off.
             if uses_platform_launcher
                 && idle_since.elapsed() < LAUNCHER_HOLD_LIMIT
-                && is_platform_launcher_running_since(launched_unix)
+                && is_platform_launcher_running_since(launched_unix, &platform_launchers)
             {
                 if !held
                 {
@@ -195,14 +220,14 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
 /// cloud saves and exit, so the session ends on the saves the launcher left in
 /// the folder. Bounded: a launcher the player keeps open must not hold the
 /// session forever.
-fn wait_for_platform_launcher_settle(launched_unix: u64)
+fn wait_for_platform_launcher_settle(launched_unix: u64, launchers: &[(String, String)])
 {
     let Some(deadline) = Instant::now().checked_add(LAUNCHER_SETTLE_LIMIT) else
     {
         return;
     };
     let mut announced = false;
-    while Instant::now() < deadline && is_platform_launcher_running_since(launched_unix)
+    while Instant::now() < deadline && is_platform_launcher_running_since(launched_unix, launchers)
     {
         if !announced
         {
@@ -269,18 +294,24 @@ pub(crate) fn quick_exit_window() -> Duration
     return QUICK_EXIT;
 }
 
-/// Whether a store launcher (see `constants::platform_launcher_programs`)
-/// started at or after `since_unix` is running. One already open before the
-/// launch (left in the tray by another game) does not hold it. Always `false`
-/// off Windows.
-pub(crate) fn is_platform_launcher_running_since(since_unix: u64) -> bool
+/// Whether a store launcher (declared by the package's launch policy, or
+/// `constants::platform_launcher_programs` when none is loaded) started at or
+/// after `since_unix` is running. One already open before the launch (left in
+/// the tray by another game) does not hold it. Always `false` off Windows.
+pub(crate) fn is_platform_launcher_running_since(
+    since_unix: u64,
+    launchers: &[(String, String)],
+) -> bool
 {
     #[cfg(windows)]
     {
-        let launchers = crate::constants::platform_launcher_programs();
         return winproc::running_programs().into_iter().any(|(name, pid)| {
             let name = name.to_ascii_lowercase();
-            let Some((_, folder)) = launchers.iter().find(|(program, _)| *program == name) else {
+            let Some((_, folder)) = launchers
+                .iter()
+                .find(|(program, _)| program.eq_ignore_ascii_case(&name))
+            else
+            {
                 return false;
             };
             let in_folder = winproc::program_image_path(pid)
@@ -291,7 +322,7 @@ pub(crate) fn is_platform_launcher_running_since(since_unix: u64) -> bool
     }
     #[cfg(not(windows))]
     return {
-        let _ = since_unix;
+        let _ = (since_unix, launchers);
         false
     };
 }

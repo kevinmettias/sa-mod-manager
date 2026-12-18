@@ -1,0 +1,11 @@
+# Launch handoff to the Rockstar Games Launcher for GTA IV and EFLC.
+[launch]
+platform_launcher_games = ["gtaiv.exe", "eflc.exe", "playgtaiv.exe"]
+
+[[launch.platform_launcher]]
+program = "launcher.exe"
+folder = '\rockstar games\launcher\'
+
+[[launch.platform_launcher]]
+program = "launcherpatcher.exe"
+folder = '\rockstar games\launcher\'

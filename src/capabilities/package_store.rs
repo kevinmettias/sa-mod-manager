@@ -367,12 +367,25 @@ pub(crate) struct AdoptSpec
     pub(crate) bootstrap: Vec<AdoptBootstrapItem>,
 }
 
+/// A store launcher program a launch hands off to, identified by its program
+/// name and a folder fragment that tells it apart from any other program of
+/// the same name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct PlatformLauncherSpec
+{
+    pub(crate) program: String,
+    pub(crate) folder: String,
+}
+
 /// Launch behavior a package declares: game programs that play the game
-/// themselves, without a launcher in front of them.
+/// themselves, game programs that hand off to a store launcher, and the store
+/// launcher programs themselves.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct LaunchSpec
 {
     pub(crate) direct_programs: Vec<String>,
+    pub(crate) platform_launcher_games: Vec<String>,
+    pub(crate) platform_launchers: Vec<PlatformLauncherSpec>,
 }
 
 /// Game metadata and external integration identifiers a package declares in
@@ -1775,11 +1788,50 @@ fn parse_launch_spec(path: &Path) -> Result<LaunchSpec, String>
     {
         validate_discovery_name("direct program", program)?;
     }
-    if direct_programs.is_empty()
+    let platform_launcher_games = optional_string_list(table, "platform_launcher_games")?;
+    for program in &platform_launcher_games
     {
-        return Err("launch capability must declare a `direct_programs` entry".to_string());
+        validate_discovery_name("platform launcher game", program)?;
     }
-    return Ok(LaunchSpec { direct_programs });
+    let mut platform_launchers = Vec::new();
+    if let Some(entries) = table.get("platform_launcher")
+    {
+        let Some(entries) = entries.as_array() else
+        {
+            return Err("field `launch.platform_launcher` must be an array of tables".to_string());
+        };
+        for entry in entries
+        {
+            let Some(entry) = entry.as_table() else
+            {
+                return Err("launch.platform_launcher entries must be tables".to_string());
+            };
+            let program = required_text(entry, "program")?.to_string();
+            validate_discovery_name("platform launcher program", &program)?;
+            let folder = required_text(entry, "folder")?.to_string();
+            if folder.trim().is_empty() || folder.contains('/')
+            {
+                return Err(format!(
+                    "platform launcher folder `{folder}` must be a non-empty Windows path fragment"
+                ));
+            }
+            platform_launchers.push(PlatformLauncherSpec { program, folder });
+        }
+    }
+    if direct_programs.is_empty()
+        && platform_launcher_games.is_empty()
+        && platform_launchers.is_empty()
+    {
+        return Err(
+            "launch capability must declare direct programs, platform launcher games or platform launchers"
+                .to_string(),
+        );
+    }
+    return Ok(LaunchSpec {
+        direct_programs,
+        platform_launcher_games,
+        platform_launchers,
+    });
 }
 
 fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>

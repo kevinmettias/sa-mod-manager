@@ -193,7 +193,9 @@ retention), `components` (package-defined content rules and per-component
 destinations), `saves` (locations, suffixes, digit prefixes, snapshot extras),
 `variants` (launchable variants), `bootstrap` and `diagnostics` (file/folder
 checks and log rules), `load-order`, `codecs` (versioned external module
-declarations) and `adopt` (loose folders and bootstrap items). `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
+declarations), `adopt` (loose folders and bootstrap items) and `launch`
+(direct game programs, store-launcher handoff games and store launcher
+programs). `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
 (a known game id with no loaded package or compiled adapter) or `Unknown`;
 external package games are listed by `games` (with their `game.toml` display
 name), accepted by `init`,

@@ -339,6 +339,64 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
 }
 
 #[test]
+fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let compiled_launchers: Vec<(String, String)> = crate::constants::platform_launcher_programs()
+        .iter()
+        .map(|(program, folder)| (program.to_string(), folder.to_string()))
+        .collect();
+    let mut declared_games: Vec<String> = Vec::new();
+    for adapter in [GameAdapterId::GtaIv, GameAdapterId::GtaV]
+    {
+        let spec = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.launch.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares launch data");
+        assert!(
+            spec.direct_programs.is_empty(),
+            "{} game programs hand off to a launcher rather than running the game directly",
+            adapter.as_str()
+        );
+        declared_games.extend(spec.platform_launcher_games.iter().cloned());
+        let declared_launchers: Vec<(String, String)> = spec
+            .platform_launchers
+            .iter()
+            .map(|launcher| (launcher.program.clone(), launcher.folder.clone()))
+            .collect();
+        assert_eq!(
+            declared_launchers, compiled_launchers,
+            "{} platform launchers",
+            adapter.as_str()
+        );
+    }
+    let expected_games: Vec<String> = crate::constants::platform_launcher_game_programs()
+        .iter()
+        .map(|game| game.to_ascii_lowercase())
+        .collect();
+    declared_games.sort();
+    declared_games.dedup();
+    let mut expected_sorted = expected_games.clone();
+    expected_sorted.sort();
+    expected_sorted.dedup();
+    assert_eq!(declared_games, expected_sorted);
+}
+
+#[test]
 fn bundled_game_metadata_matches_the_compiled_integrations()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};

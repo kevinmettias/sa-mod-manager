@@ -1,0 +1,11 @@
+# Launch handoff to the Rockstar Games Launcher for GTA V editions.
+[launch]
+platform_launcher_games = ["gta5.exe", "gta5_enhanced.exe", "playgtav.exe"]
+
+[[launch.platform_launcher]]
+program = "launcher.exe"
+folder = '\rockstar games\launcher\'
+
+[[launch.platform_launcher]]
+program = "launcherpatcher.exe"
+folder = '\rockstar games\launcher\'
