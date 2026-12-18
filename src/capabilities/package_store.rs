@@ -438,6 +438,7 @@ pub(crate) struct ContentRulesSpec
     pub(crate) game_directories_below_root_only: bool,
     pub(crate) variant_folders: Vec<String>,
     pub(crate) asset_families: Vec<AssetFamilySpec>,
+    pub(crate) modloader_overlay_folders: Vec<String>,
     pub(crate) user_data_suffixes: Vec<String>,
     pub(crate) user_data_names: Vec<String>,
     pub(crate) user_data_prefixes: Vec<String>,
@@ -1382,6 +1383,12 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             validate_discovery_name("variant folder", &folder)?;
             variant_folders.push(folder.to_ascii_lowercase());
         }
+        let mut modloader_overlay_folders = Vec::new();
+        for folder in optional_string_list(table, "modloader_overlay_folders")?
+        {
+            validate_discovery_name("modloader overlay folder", &folder)?;
+            modloader_overlay_folders.push(folder.to_ascii_lowercase());
+        }
         let mut user_data_suffixes = Vec::new();
         for suffix in optional_string_list(table, "user_data_suffixes")?
         {
@@ -1481,6 +1488,7 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             game_directories_below_root_only,
             variant_folders,
             asset_families,
+            modloader_overlay_folders,
             user_data_suffixes,
             user_data_names,
             user_data_prefixes,

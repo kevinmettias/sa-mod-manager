@@ -560,6 +560,30 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
                 adapter.as_str()
             );
         }
+        for target in [
+            "models/car.dff",
+            "data/handling.cfg",
+            "text/american.gxt",
+            "anim/anim.img",
+            "audio/x.wav",
+            "scripts/main.asi",
+            "CLEO/x.cs",
+            "modloader/x.asi",
+        ]
+        {
+            let first = target.split('/').next().unwrap_or_default().to_ascii_lowercase();
+            let declared_overlay = spec
+                .content
+                .modloader_overlay_folders
+                .iter()
+                .any(|folder| folder == &first);
+            assert_eq!(
+                declared_overlay,
+                adapter.is_modloader_overlay_target(target),
+                "{} modloader overlay target {target}",
+                adapter.as_str()
+            );
+        }
         let package_saves = set
             .records()
             .iter()

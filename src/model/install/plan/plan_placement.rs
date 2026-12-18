@@ -2,13 +2,14 @@
 //! external package's destination map, or the historical GTA SA fallback.
 
 use crate::prelude::*;
-use crate::game::{DestinationMap, platform_destination_map_for_root};
+use crate::game::DestinationMap;
 
 pub(crate) struct PlanPlacement
 {
     game_root: PathBuf,
     adapter: Option<GameAdapterId>,
     external: Option<DestinationMap>,
+    compatibility: Option<crate::capabilities::package_store::CompatibilitySpec>,
 }
 
 impl PlanPlacement
@@ -17,30 +18,48 @@ impl PlanPlacement
     /// an external package's destination map, else the historical SA fallback.
     pub(crate) fn resolve(game_root: &Path) -> Self
     {
-        if let Some(install) = discover_install_at(game_root)
-        {
-            // A package's placement data for a compiled adapter owns routing
-            // when it is loaded; the compiled strategy remains the fallback.
-            let mapped = crate::game::destination_map_for_adapter(install.adapter);
-            return Self {
-                game_root: game_root.to_path_buf(),
-                adapter: Some(install.adapter),
-                external: mapped,
-            };
-        }
-        if let Some(map) = platform_destination_map_for_root(game_root)
+        let context = crate::game::GameContext::resolve(game_root);
+        let adapter = context.adapter();
+        // A package's placement data for a compiled adapter or external game
+        // owns routing when loaded; the compiled strategy remains the fallback.
+        let external = context
+            .placement_spec()
+            .map(DestinationMap::from_spec);
+        let compatibility = context.compatibility().cloned();
+        if adapter.is_some() || external.is_some()
         {
             return Self {
                 game_root: game_root.to_path_buf(),
-                adapter: None,
-                external: Some(map),
+                adapter,
+                external,
+                compatibility,
             };
         }
         return Self {
             game_root: game_root.to_path_buf(),
             adapter: Some(GameAdapterId::GtaSa),
             external: None,
+            compatibility,
         };
+    }
+
+    /// Whether a readme target is a game asset folder this game overlays
+    /// through its loader, using package content rules when present.
+    pub(crate) fn is_modloader_overlay_target(&self, target: &str) -> bool
+    {
+        if let Some(spec) = &self.compatibility
+        {
+            let normalized = normalize_path(target).to_ascii_lowercase();
+            let first = normalized.split('/').next().unwrap_or("");
+            return spec
+                .content
+                .modloader_overlay_folders
+                .iter()
+                .any(|folder| folder == first);
+        }
+        return self
+            .adapter
+            .is_some_and(|adapter| adapter.is_modloader_overlay_target(target));
     }
 
     pub(crate) fn game_root(&self) -> &Path

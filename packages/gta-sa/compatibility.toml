@@ -19,6 +19,7 @@ installer_extensions = ["oiv"]
 tool_step_extensions = ["oiv", "vcdiff", "xdelta"]
 
 [content]
+modloader_overlay_folders = ["models", "data", "text", "anim", "audio"]
 user_data_suffixes = [".set"]
 user_data_names = ["cinfo.bin", "adjustable.cfg", "stream.ini"]
 user_data_prefixes = ["fastman92limitadjuster"]
