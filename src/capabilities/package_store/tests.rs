@@ -662,7 +662,7 @@ fn bundled_repository_packages_load_with_their_adopt_policy()
 
     let set = load_packages(&roots).expect("load repository packages");
 
-    assert_eq!(set.records().len(), 5);
+    assert_eq!(set.records().len(), 6);
     for record in set.records()
     {
         let PackageOutcome::Loaded(package) = &record.outcome else

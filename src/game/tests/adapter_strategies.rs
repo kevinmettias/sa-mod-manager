@@ -320,6 +320,7 @@ fn bundled_placement_data_matches_the_compiled_strategy()
         (GameAdapterId::GtaV, "update/update.rpf"),
         (GameAdapterId::SaintsRow2, "mods/MyMod/x.xtbl"),
         (GameAdapterId::SaintsRow3, "mods/MyMod/x.xtbl"),
+        (GameAdapterId::SaintsRow3Remastered, "mods/MyMod/x.xtbl"),
     ];
     for (adapter, overlay_source) in cases
     {
@@ -390,6 +391,7 @@ fn bundled_saves_data_matches_the_compiled_strategy()
         GameAdapterId::GtaV,
         GameAdapterId::SaintsRow2,
         GameAdapterId::SaintsRow3,
+        GameAdapterId::SaintsRow3Remastered,
     ]
     {
         let spec = set

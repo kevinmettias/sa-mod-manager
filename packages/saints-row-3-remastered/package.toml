@@ -1,0 +1,6 @@
+id = "saints-row-3-remastered"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "saints-row-3-remastered"
+capabilities = ["adopt", "placement", "saves", "launch"]
+depends = []

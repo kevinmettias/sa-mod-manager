@@ -332,6 +332,13 @@ const CAPABILITY_FORBIDDEN_TOKENS: [&str; 11] = [
 
 /// Lowercase text with every run of punctuation or whitespace folded to one
 /// space and padded at both ends, so whole-word tokens can be matched.
+fn package_adapter_id(directory: &Path) -> Option<String>
+{
+    let text = fs::read_to_string(directory.join("package.toml")).ok()?;
+    let table: toml::Table = toml::from_str(&text).ok()?;
+    return table.get("adapter").and_then(toml::Value::as_str).map(str::to_string);
+}
+
 fn normalized_words(text: &str) -> String
 {
     let mut normalized = String::from(" ");
@@ -420,11 +427,27 @@ fn a_package_never_names_another_games_package()
             .filter(|(other, _)| other != id)
             .map(|(other, _)| other.as_str())
             .collect();
+        // A package's own identifier can contain another package's id as a
+        // prefix (`saints-row-3-remastered` names `saints-row-3` inside its
+        // own id). That is not naming the other package; mask the package's
+        // own id and adapter before looking for other package ids.
+        let mut own_identifiers = vec![id.clone()];
+        if let Some(adapter) = package_adapter_id(directory)
+        {
+            own_identifiers.push(adapter);
+        }
+        own_identifiers.sort_by(|left, right| right.len().cmp(&left.len()));
         for file in files_under(directory)
         {
             let contents = fs::read(&file).expect("read package file");
             let text = String::from_utf8_lossy(&contents);
-            let normalized = normalized_words(&text);
+            let mut normalized = normalized_words(&text);
+            for own in &own_identifiers
+            {
+                let own_words = normalized_words(own);
+                let own_needle = format!(" {} ", own_words.trim());
+                normalized = normalized.replace(&own_needle, " ");
+            }
             for other in &other_ids
             {
                 let other_words = normalized_words(other);
