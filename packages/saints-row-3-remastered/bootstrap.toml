@@ -1,0 +1,26 @@
+# Runtime checks for a Saints Row: The Third Remastered install.
+[[check]]
+id = "exe"
+label = "Saints Row executable"
+path = "SRTTR.exe"
+required = true
+
+[[check]]
+id = "cache"
+label = "Remastered cache archives"
+path = "cache"
+required = true
+kind = "directory"
+
+[[check]]
+id = "videos"
+label = "Game videos"
+path = "videos"
+required = false
+kind = "directory"
+
+[[check]]
+id = "steam-api"
+label = "steam_api64.dll"
+path = "steam_api64.dll"
+required = false

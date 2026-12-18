@@ -1,0 +1,24 @@
+# Runtime checks for a Saints Row: The Third install and the executables
+# whose large-address-aware flags the bootstrap report shows.
+[[check]]
+id = "exe"
+label = "Saints Row executable"
+path = "SaintsRowTheThird.exe"
+required = true
+
+[[check]]
+id = "packfiles"
+label = "packfiles/pc data"
+path = "packfiles/pc"
+required = true
+kind = "directory"
+
+[[large_address_aware]]
+id = "laa-saintsrowthethird"
+label = "SaintsRowTheThird.exe 4GB / LAA patch"
+path = "SaintsRowTheThird.exe"
+
+[[large_address_aware]]
+id = "laa-saintsrowthethird_dx11"
+label = "SaintsRowTheThird_DX11.exe 4GB / LAA patch"
+path = "SaintsRowTheThird_DX11.exe"

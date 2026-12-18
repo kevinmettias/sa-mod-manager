@@ -265,10 +265,23 @@ pub(crate) struct BootstrapCheckSpec
     pub(crate) directory: bool,
 }
 
+/// An executable whose large-address-aware PE flag a package's bootstrap
+/// report checks. Present files get a check entry; absent files are skipped.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct BootstrapLaaSpec
+{
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) path: String,
+    /// Detail shown when the executable is not large-address-aware.
+    pub(crate) missing_detail: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct BootstrapSpec
 {
     pub(crate) checks: Vec<BootstrapCheckSpec>,
+    pub(crate) large_address_aware: Vec<BootstrapLaaSpec>,
 }
 
 /// A log file the package's game writes and a substring that marks a problem.
@@ -1587,8 +1600,49 @@ fn parse_variants_spec(path: &Path) -> Result<VariantsSpec, String>
 fn parse_bootstrap_spec(path: &Path) -> Result<BootstrapSpec, String>
 {
     let root = parse_toml_table(path)?;
+    let checks = parse_checks_table(&root, path)?;
+    let large_address_aware = match root.get("large_address_aware").and_then(toml::Value::as_array)
+    {
+        Some(entries) =>
+        {
+            let mut specs = Vec::with_capacity(entries.len());
+            for entry in entries
+            {
+                let Some(table) = entry.as_table() else
+                {
+                    return Err(format!("{} has a large_address_aware that is not a table", path.display()));
+                };
+                let id = required_text(table, "id")?.to_string();
+                if id.is_empty()
+                    || id.len() > 96
+                    || !id
+                        .chars()
+                        .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-' || character == '_')
+                {
+                    return Err(format!("large_address_aware id `{id}` is not a lowercase identifier"));
+                }
+                let label = required_text(table, "label")?.to_string();
+                let relative = required_text(table, "path")?.to_string();
+                validate_discovery_name("large-address-aware executable", &relative)?;
+                let missing_detail = table
+                    .get("missing_detail")
+                    .and_then(toml::Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| "not large-address-aware".to_string());
+                specs.push(BootstrapLaaSpec {
+                    id,
+                    label,
+                    path: relative,
+                    missing_detail,
+                });
+            }
+            specs
+        }
+        None => Vec::new(),
+    };
     return Ok(BootstrapSpec {
-        checks: parse_checks_table(&root, path)?,
+        checks,
+        large_address_aware,
     });
 }
 

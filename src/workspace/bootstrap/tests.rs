@@ -120,6 +120,68 @@ fn gta_iv_fusionfix_is_required_only_for_complete_edition()
 }
 
 #[test]
+fn package_bootstrap_spec_runs_checks_and_large_address_aware_flags()
+{
+    use crate::capabilities::package_store::{
+        BootstrapCheckSpec, BootstrapLaaSpec, BootstrapSpec,
+    };
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-bootstrap-spec-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).expect("create fixture");
+    let mut pe = vec![0u8; 0x60];
+    pe[0x3c..0x40].copy_from_slice(&0x40u32.to_le_bytes());
+    pe[0x40..0x44].copy_from_slice(b"PE\0\0");
+    fs::write(root.join("Game.exe"), pe).expect("write PE fixture");
+    let spec = BootstrapSpec {
+        checks: vec![
+            BootstrapCheckSpec {
+                id: "exe".to_string(),
+                label: "Game executable".to_string(),
+                path: "Game.exe".to_string(),
+                required: true,
+                directory: false,
+            },
+            BootstrapCheckSpec {
+                id: "mods".to_string(),
+                label: "Mods folder".to_string(),
+                path: "Mods".to_string(),
+                required: false,
+                directory: true,
+            },
+        ],
+        large_address_aware: vec![BootstrapLaaSpec {
+            id: "laa-game".to_string(),
+            label: "Game.exe 4GB patch".to_string(),
+            path: "Game.exe".to_string(),
+            missing_detail: "not large-address-aware (apply the patch)".to_string(),
+        }],
+    };
+    let report = collect_spec_bootstrap(&root, &spec);
+    assert_eq!(report.errors, 0);
+    assert_eq!(
+        report.warnings, 2,
+        "the missing Mods folder and the missing large-address-aware flag are warnings"
+    );
+    let exe = report
+        .checks
+        .iter()
+        .find(|check| check.id == "exe")
+        .expect("exe check");
+    assert!(exe.ok);
+    let laa = report
+        .checks
+        .iter()
+        .find(|check| check.id == "laa-game")
+        .expect("large-address-aware check");
+    assert!(!laa.present && !laa.ok, "the flag is absent");
+    assert_eq!(laa.detail, "not large-address-aware (apply the patch)");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn missing_required_bootstrap_is_an_error()
 {
     let root = env::temp_dir().join(format!(

@@ -1,0 +1,45 @@
+# Runtime checks for a Saints Row 2 install and the executable whose
+# large-address-aware flag the bootstrap report shows.
+[[check]]
+id = "exe"
+label = "Saints Row executable"
+path = "SR2_pc.exe"
+required = true
+
+[[check]]
+id = "juiced"
+label = "Juiced patch"
+path = "Juiced"
+required = false
+kind = "directory"
+
+[[check]]
+id = "mods"
+label = "Loose mods folder"
+path = "Mods"
+required = false
+kind = "directory"
+
+[[check]]
+id = "d3d9"
+label = "d3d9.dll (proxy/loader)"
+path = "d3d9.dll"
+required = false
+
+[[check]]
+id = "unpatched-backup"
+label = "Unpatched executable backup"
+path = "sr2_pc_unpatched.exe"
+required = false
+
+[[check]]
+id = "xdelta"
+label = "Juiced xdelta patcher"
+path = "patches/xdelta3.exe"
+required = false
+
+[[large_address_aware]]
+id = "laa"
+label = "4GB / large-address-aware patch"
+path = "SR2_pc.exe"
+missing_detail = "not large-address-aware (apply the 4GB patch via Juiced)"

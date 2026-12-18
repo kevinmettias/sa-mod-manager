@@ -44,6 +44,12 @@ pub(crate)     use crate::game::BootstrapKind;
     let context = crate::game::GameContext::resolve(game_root);
     if let Some(install) = context.install.as_ref()
     {
+        if let Some(spec) = context
+            .compiled_package()
+            .and_then(|package| package.bootstrap.as_ref())
+        {
+            return collect_spec_bootstrap(game_root, spec);
+        }
         match install.adapter.bootstrap_kind()
         {
             BootstrapKind::GtaIv => return collect_gta_iv_bootstrap(game_root),
@@ -57,25 +63,7 @@ pub(crate)     use crate::game::BootstrapKind;
     }
     else if let Some(spec) = context.bootstrap_spec()
     {
-        let mut checks = Vec::new();
-        for check in &spec.checks
-        {
-            let check_spec = CheckSpec {
-                id: &check.id,
-                label: &check.label,
-                relative: &check.path,
-                required: check.required,
-            };
-            if check.directory
-            {
-                check_dir(game_root, check_spec, &mut checks);
-            }
-            else
-            {
-                check_file(game_root, check_spec, &mut checks);
-            }
-        }
-        return finish_bootstrap_report(game_root, checks);
+        return collect_spec_bootstrap(game_root, &spec);
     }
     let mut checks = Vec::new();
     check_executable(game_root, &mut checks);
@@ -128,6 +116,63 @@ pub(crate)     use crate::game::BootstrapKind;
             required: false,
         }, &mut checks);
     check_essentials(game_root, &mut checks);
+    return finish_bootstrap_report(game_root, checks);
+}
+
+/// Run the checks a package's `bootstrap.toml` declares: file/folder checks
+/// first, then large-address-aware flags for the declared executables.
+fn collect_spec_bootstrap(
+    game_root: &Path,
+    spec: &crate::capabilities::package_store::BootstrapSpec,
+) -> BootstrapReport
+{
+    let mut checks = Vec::new();
+    for check in &spec.checks
+    {
+        let check_spec = CheckSpec {
+            id: &check.id,
+            label: &check.label,
+            relative: &check.path,
+            required: check.required,
+        };
+        if check.directory
+        {
+            check_dir(game_root, check_spec, &mut checks);
+        }
+        else
+        {
+            check_file(game_root, check_spec, &mut checks);
+        }
+    }
+    for laa in &spec.large_address_aware
+    {
+        let path = game_root.join(&laa.path);
+        if !path.is_file()
+        {
+            continue;
+        }
+        let Some(is_laa) = pe_large_address_aware(&path) else
+        {
+            continue;
+        };
+        let detail = if is_laa
+        {
+            "large-address-aware".to_string()
+        }
+        else
+        {
+            laa.missing_detail.clone()
+        };
+        checks.push(BootstrapCheck {
+            id: laa.id.clone(),
+            label: laa.label.clone(),
+            path: laa.path.clone(),
+            required: false,
+            present: is_laa,
+            ok: is_laa,
+            detail,
+        });
+    }
     return finish_bootstrap_report(game_root, checks);
 }
 

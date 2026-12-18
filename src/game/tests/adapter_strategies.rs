@@ -339,6 +339,94 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
 }
 
 #[test]
+fn bundled_bootstrap_data_matches_the_compiled_strategy()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    for adapter in [
+        GameAdapterId::SaintsRow2,
+        GameAdapterId::SaintsRow3,
+        GameAdapterId::SaintsRow3Remastered,
+    ]
+    {
+        let spec = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.bootstrap.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares bootstrap data");
+        let exe = adapter.runtime_executable().expect("Saints Row runtime executable");
+        let mut expected_checks = vec![(
+            "exe".to_string(),
+            "Saints Row executable".to_string(),
+            exe.to_string(),
+            true,
+            false,
+        )];
+        for check in adapter.runtime_checks()
+        {
+            expected_checks.push((
+                check.id.to_string(),
+                check.label.to_string(),
+                check.relative.to_string(),
+                check.required,
+                check.directory,
+            ));
+        }
+        let declared_checks: Vec<(String, String, String, bool, bool)> = spec
+            .checks
+            .iter()
+            .map(|check| {
+                (
+                    check.id.clone(),
+                    check.label.clone(),
+                    check.path.clone(),
+                    check.required,
+                    check.directory,
+                )
+            })
+            .collect();
+        assert_eq!(declared_checks, expected_checks, "{} bootstrap checks", adapter.as_str());
+        let expected_laa: Vec<(String, String, String, String)> = adapter
+            .large_address_aware_executables()
+            .iter()
+            .map(|exe| {
+                (
+                    adapter.large_address_aware_id(exe),
+                    adapter.large_address_aware_label(exe),
+                    (*exe).to_string(),
+                    adapter.large_address_aware_missing_detail().to_string(),
+                )
+            })
+            .collect();
+        let declared_laa: Vec<(String, String, String, String)> = spec
+            .large_address_aware
+            .iter()
+            .map(|laa| {
+                (
+                    laa.id.clone(),
+                    laa.label.clone(),
+                    laa.path.clone(),
+                    laa.missing_detail.clone(),
+                )
+            })
+            .collect();
+        assert_eq!(declared_laa, expected_laa, "{} large-address-aware checks", adapter.as_str());
+    }
+}
+
+#[test]
 fn bundled_runtime_logs_match_the_compiled_strategy()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
