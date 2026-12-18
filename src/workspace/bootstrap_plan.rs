@@ -258,9 +258,7 @@ fn is_game_executable(file: &Path) -> bool
     {
         return false;
     };
-    return crate::constants::game_executable_names()
-        .iter()
-        .any(|known| known.eq_ignore_ascii_case(name));
+    return crate::constants::is_game_executable_name(name);
 }
 
 #[cfg(test)]

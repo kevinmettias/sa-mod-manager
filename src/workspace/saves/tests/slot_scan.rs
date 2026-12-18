@@ -47,6 +47,64 @@ fn saints_row3_remastered_saves_are_found_in_steam_remote()
 }
 
 #[test]
+fn saints_row3_accepts_both_save_spellings_everywhere()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-sr3-both-saves-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).fixture("create fixture");
+    fs::write(root.join("sr3save_00.sr3s_pc"), b"one").fixture("write fixture");
+    fs::write(root.join("sr3save_01.sr3s"), b"two").fixture("write fixture");
+    fs::write(root.join("notes.txt"), b"x").fixture("write fixture");
+
+    for adapter in [GameAdapterId::SaintsRow3, GameAdapterId::SaintsRow3Remastered]
+    {
+        let saves = scan_saves_for_adapter(&root, Some(adapter)).fixture("scan");
+        assert_eq!(saves.len(), SAMPLE_COUNT, "{}", adapter.as_str());
+        assert!(is_save_file_name("sr3save_01.sr3s", Some(adapter)));
+        assert!(adapter.is_save_file_name("sr3save_01.sr3s"));
+        assert!(!is_save_file_name("notes.txt", Some(adapter)));
+    }
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn package_save_rules_scan_matching_files()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-package-saves-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let nested = root.join("slots");
+    fs::create_dir_all(&nested).fixture("create fixture");
+    fs::write(root.join("seventh_01.sv7"), b"one").fixture("write fixture");
+    fs::write(root.join("Slot07"), b"two").fixture("write fixture");
+    fs::write(nested.join("seventh_02.sv7"), b"three").fixture("write fixture");
+    fs::write(root.join("notes.txt"), b"x").fixture("write fixture");
+
+    let spec = SaveSpec {
+        documents_folders: Vec::new(),
+        local_app_data_folder: None,
+        steam_app_id: None,
+        suffixes: vec![".sv7".to_string()],
+        digit_prefixes: vec!["slot".to_string()],
+        snapshot_extra_files: vec!["profile.dat".to_string()],
+        recursive: true,
+    };
+    let rules = SaveRules::Package(spec);
+
+    let saves = scan_saves_for_rules(&root, Some(&rules)).fixture("scan");
+    assert_eq!(saves.len(), SAMPLE_COUNT + 1);
+    assert!(saves.iter().all(|save| save.slot.is_none()));
+    assert!(rules.matches_file_name("SLOT12"));
+    assert!(!rules.matches_file_name("slot.bak"));
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
 fn saints_row2_bbsave_saves_are_found()
 {
     let root = env::temp_dir().join(format!(

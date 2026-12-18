@@ -196,6 +196,8 @@ pub(in crate::planning::analysis::tests) fn shared_candidate(source: &str, files
     return InstallCandidate {
         source_root: source.to_string(),
         target_strategy: "modloader/<mod>".to_string(),
+        target: crate::prelude::TargetStrategy::ModLoader,
+        package_component: None,
         file_count: files.len(),
         total_bytes: 1,
         component_paths: BTreeSet::new(),

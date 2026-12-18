@@ -1,6 +1,6 @@
 //! The target kind a candidate installs as and the folder the game's adapter places it in.
 
-use super::{TargetKind, Path, InstallCandidate, Component, PathBuf, normalize_path, SourceShape, GameAdapterId, discover_install_at};
+use super::{TargetKind, Path, InstallCandidate, Component, PathBuf, normalize_path, SourceShape, GameAdapterId, discover_install_at, PlanPlacement};
 
 /// An operation whose target is not inside a `modloader/` tree is a direct
 /// game-tree copy. GTA IV/V (and any adapter without ModLoader) route
@@ -34,7 +34,7 @@ pub(super) fn target_kind(candidate: &InstallCandidate) -> TargetKind
 {
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if candidate.component_paths.contains(&Component::ModLoader)
-        || candidate.target_strategy == "game root"
+        || candidate.target.is_game_root()
         || is_bootstrap_payload_candidate(candidate)
     {
         TargetKind::Bootstrap
@@ -67,7 +67,7 @@ pub(super) fn target_kind(candidate: &InstallCandidate) -> TargetKind
     {
         TargetKind::Asi
     } else if candidate.component_paths.contains(&Component::ModLoaderContent)
-        || candidate.target_strategy.contains("modloader")
+        || candidate.target.mentions_modloader()
     {
         TargetKind::ModLoader
     }
@@ -81,7 +81,7 @@ pub(super) fn target_kind(candidate: &InstallCandidate) -> TargetKind
 /// keeps its own name under the game root (`menyooStuff/` for Menyoo). Without
 /// this its contents would be flattened into the root.
 pub(super) fn adapter_unknown_folder_target(
-    game_root: &Path,
+    placement: &PlanPlacement,
     source: &str,
     candidate: &InstallCandidate,
 ) -> Option<PathBuf>
@@ -99,7 +99,7 @@ pub(super) fn adapter_unknown_folder_target(
     {
         SourceShape::Folder
     };
-    return plan_adapter(game_root).unknown_folder_target(game_root, &source, shape);
+    return placement.unknown_folder_target(&source, shape);
 }
 
 /// A payload that contains a runtime loader/proxy DLL or a game executable is
@@ -107,38 +107,33 @@ pub(super) fn adapter_unknown_folder_target(
 /// replace the runtime layer without approval.
 pub(super) fn is_bootstrap_payload_candidate(candidate: &InstallCandidate) -> bool
 {
-    let loaders = crate::constants::loader_proxy_file_names();
-    let executables = crate::constants::game_executable_names();
     return candidate.file_paths.iter().any(|path| {
-        let name = path
-            .rsplit('/')
-            .next()
-            .unwrap_or(path)
-            .to_ascii_lowercase();
-        loaders.iter().any(|known| *known == name) || executables.iter().any(|known| *known == name)
+        let name = path.rsplit('/').next().unwrap_or(path);
+        crate::constants::is_runtime_layer_name(name)
     });
 }
 
-pub(super) fn adapter_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
+pub(super) fn adapter_overlay_target(placement: &PlanPlacement, source: &str) -> Option<PathBuf>
 {
-    // Overlay recognition is the adapter's strategy: each game knows which
-    // tree prefixes its install already carries.
-    return plan_adapter(game_root).overlay_target(game_root, source);
+    return placement.overlay_target(source);
 }
 
-pub(super) fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
+/// A package-defined component's own destination, when the external package's
+/// placement map keys one by the component id.
+pub(super) fn package_component_target_root(
+    placement: &PlanPlacement,
+    component_id: &str,
+    package_id: &str,
+) -> Option<PathBuf>
 {
-    // Placement is the adapter's strategy: GTA IV/V loader layouts, Saints Row's
-    // game-root content, and the SA ModLoader/CLEO layout live in `game.rs`.
-    return plan_adapter(game_root).target_root(kind, game_root, package_id);
+    return placement.component_target_root(component_id, package_id);
 }
 
-/// The adapter that owns a plan target. Detection is local and read-only; an
-/// undetected root keeps the historical SA placement so existing behaviour is
-/// unchanged.
-pub(super) fn plan_adapter(game_root: &Path) -> GameAdapterId
+pub(super) fn target_root_for(
+    placement: &PlanPlacement,
+    kind: &TargetKind,
+    package_id: &str,
+) -> PathBuf
 {
-    return discover_install_at(game_root)
-        .map(|install| install.adapter)
-        .unwrap_or(GameAdapterId::GtaSa);
+    return placement.target_root(kind, package_id);
 }

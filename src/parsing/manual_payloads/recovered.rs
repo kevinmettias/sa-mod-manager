@@ -12,9 +12,7 @@ pub(crate) fn recovered_manual_payloads(
     plan: &InstallPlan,
 ) -> Vec<ManualPayload>
 {
-    let adapter = discover_install_at(&report.game_root)
-        .map(|install| install.adapter)
-        .unwrap_or(GameAdapterId::GtaSa);
+    let adapter = discover_install_at(&report.game_root).map(|install| install.adapter);
     let mut covered: Vec<String> = plan
         .operations
         .iter()
@@ -42,7 +40,7 @@ pub(crate) fn recovered_manual_payloads(
         {
             continue;
         }
-        let rule = manual_rule_for(&adapter, &lower);
+        let rule = manual_rule_for(adapter, &lower);
         recovered.push(ManualPayload {
             path,
             tool: rule.tool,
@@ -74,11 +72,16 @@ pub(super) fn is_source_path_accounted(source: &str, path: &str) -> bool
     return path.starts_with(&format!("{source}/"));
 }
 
-pub(super) fn manual_rule_for(adapter: &GameAdapterId, path_lower: &str) -> ManualRule
+pub(super) fn manual_rule_for(adapter: Option<GameAdapterId>, path_lower: &str) -> ManualRule
 {
     if let Some((_, extension)) = path_lower.rsplit_once('.')
     {
-        if let Some((tool, reason)) = adapter.manual_payload_rule(extension)
+        let rule = match adapter
+        {
+            Some(adapter) => adapter.manual_payload_rule(extension),
+            None => super::neutral_manual_rule(extension),
+        };
+        if let Some((tool, reason)) = rule
         {
             return ManualRule { tool: tool.to_string(), reason: reason.to_string() };
         }

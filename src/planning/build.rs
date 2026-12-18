@@ -26,8 +26,8 @@ use self::selection::{
     warn_unmatched_includes,
 };
 use self::target_placement::{
-    adapter_overlay_target, adapter_unknown_folder_target, honest_target_kind, plan_adapter, target_kind,
-    target_root_for,
+    adapter_overlay_target, adapter_unknown_folder_target, honest_target_kind,
+    package_component_target_root, target_kind, target_root_for,
 };
 pub(crate) use self::apply_order::sort_operations_for_apply;
 use self::manifest_operations::{ManifestPlanContext, add_manifest_operations};
@@ -90,6 +90,9 @@ fn build_install_plan_with_thresholds(
     let package_id = id_override
         .map(safe_name)
         .unwrap_or_else(|| package_id(&report.package));
+    // Resolve placement once for the whole plan instead of rediscovering the
+    // install and loading package data for every candidate and readme target.
+    let placement = PlanPlacement::resolve(&options.game_root);
     let mut operations = Vec::new();
     let mut warnings = build_plan_warnings(report);
     let mut collections = PlanBuildCollections {
@@ -115,12 +118,13 @@ fn build_install_plan_with_thresholds(
         // for sources the candidate set does not already place, so generic
         // "how to install a CLEO mod" guidance cannot rewrite the plan for a
         // self-describing package.
-        add_candidate_operations(report, options, &package_id, &mut collections);
+        add_candidate_operations(report, options, &placement, &package_id, &mut collections);
         add_readme_operations(
             PlanReadmeContext {
                 report,
                 index: &index,
                 options,
+                placement: &placement,
                 package_id: &package_id,
                 auto_confidence: thresholds.auto,
             },

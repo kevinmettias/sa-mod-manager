@@ -1,4 +1,5 @@
 //! Readmes that rule out the adapter's loader layout, and the target strategy a vetoed package gets.
+use crate::prelude::TargetStrategy;
 
 use super::{PackageReport, discover_install_at, BTreeSet, Component, GameAdapterId};
 
@@ -31,12 +32,13 @@ pub(in crate::planning::analysis) fn apply_readme_placement_vetoes(report: &mut 
         .any(|candidate| candidate.source_root == ".");
     for mut candidate in candidates
     {
-        if !candidate.target_strategy.contains("modloader")
+        if !candidate.target.mentions_modloader()
         {
             kept.push(candidate);
             continue;
         }
-        candidate.target_strategy = README_VETO_TARGET_STRATEGY.to_string();
+        candidate.target = TargetStrategy::ReadmeVeto;
+        candidate.target_strategy = candidate.target.label().to_string();
         candidate.component_paths.remove(&Component::ModLoaderContent);
         if has_whole_package_root && candidate.source_root != "."
         {

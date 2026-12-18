@@ -70,8 +70,8 @@ pub(super) fn decomposed_destination(
         .and_then(|start| parts.get(start..))
         .map_or_default(|rest| rest.join("/"));
     let loader = target_root_for(
+        context.placement,
         &TargetKind::ModLoader,
-        &context.options.game_root,
         context.package_id,
     );
     let target = if rest.is_empty() {

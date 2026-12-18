@@ -20,6 +20,7 @@ fn restore_refuses_newer_saves_and_records_safety_snapshot()
     fs::write(&save, b"original").fixture("write fixture");
     let policy = ResolvedSavePolicy {
         adapter: None,
+        package_saves: None,
         mode: SaveBackupMode::Snapshot,
         save_root: Some(save_root.clone()),
         backup_dir: backup_root.clone(),
@@ -59,6 +60,7 @@ fn damaged_snapshot_is_refused_before_overwriting()
     fs::write(&save, b"original").fixture("write fixture");
     let policy = ResolvedSavePolicy {
         adapter: None,
+        package_saves: None,
         mode: SaveBackupMode::Snapshot,
         save_root: Some(save_root.clone()),
         backup_dir: backup_root,
@@ -122,6 +124,7 @@ fn a_snapshot_cannot_restore_a_file_outside_the_save_folder()
     write_snapshot_manifest(&snapshot).fixture("write manifest");
     let policy = ResolvedSavePolicy {
         adapter: None,
+        package_saves: None,
         mode: SaveBackupMode::Snapshot,
         save_root: Some(save_root.clone()),
         backup_dir: backup_root.clone(),

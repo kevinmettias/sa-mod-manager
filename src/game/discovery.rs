@@ -1,32 +1,36 @@
 //! Finding game installs on disk: per-game executable detection, nested Steam roots and the game root a user-supplied path resolves to.
 
-use super::{log_warn, Path, GameInstall, GameAdapterId, GameVariant, StrategySelection, fs, PathBuf, safe_name};
+use super::{log_warn, Path, GameInstall, GameAdapterId, GameVariant, fs, PathBuf, safe_name};
 
 /// Inspect one directory as a game root (or a Steam wrapper containing a nested
 /// game root). Returns `None` when no supported executable is present.
 pub(crate) fn discover_install_at(root: &Path) -> Option<GameInstall>
 {
+    return matching_installs(root).into_iter().next();
+}
+
+/// Every compiled adapter whose install markers are present at `root`, in the
+/// historical precedence order. One root normally matches at most one; more
+/// than one is an ambiguous resolution, not a silent first-wins choice.
+pub(crate) fn matching_installs(root: &Path) -> Vec<GameInstall>
+{
+    let mut installs = Vec::new();
     if !root.is_dir()
     {
-        return None;
+        return installs;
     }
-    if let Some(install) = discover_gta_sa(root)
+    for install in [
+        discover_gta_sa(root),
+        discover_gta_iv(root),
+        discover_gta_v(root),
+        discover_saints_row(root),
+    ]
+    .into_iter()
+    .flatten()
     {
-        return Some(install);
+        installs.push(install);
     }
-    if let Some(install) = discover_gta_iv(root)
-    {
-        return Some(install);
-    }
-    if let Some(install) = discover_gta_v(root)
-    {
-        return Some(install);
-    }
-    if let Some(install) = discover_saints_row(root)
-    {
-        return Some(install);
-    }
-    return None;
+    return installs;
 }
 
 pub(super) fn discover_gta_sa(root: &Path) -> Option<GameInstall>
@@ -44,7 +48,7 @@ pub(super) fn discover_gta_sa(root: &Path) -> Option<GameInstall>
             display_name: "GTA SA 1.0".to_string(),
             executables: vec![exe.to_string()],
             episodes: Vec::new(),
-            strategies: StrategySelection::sa(),
+            strategies: GameAdapterId::GtaSa.strategy_selection(),
             evidence: vec![format!("executable: {exe}")],
         }],
         evidence: vec![format!("executable: {exe}")],
@@ -104,7 +108,7 @@ pub(super) fn discover_gta_iv(root: &Path) -> Option<GameInstall>
         display_name: variant_name.to_string(),
         executables,
         episodes: episodes.clone(),
-        strategies: StrategySelection::gta_iv(),
+        strategies: GameAdapterId::GtaIv.strategy_selection(),
         evidence,
     });
     if game_root.join("EFLC.exe").is_file()
@@ -114,7 +118,7 @@ pub(super) fn discover_gta_iv(root: &Path) -> Option<GameInstall>
             display_name: "Episodes from Liberty City".to_string(),
             executables: vec!["EFLC.exe".to_string()],
             episodes: episodes.clone(),
-            strategies: StrategySelection::gta_iv(),
+            strategies: GameAdapterId::GtaIv.strategy_selection(),
             evidence: vec!["executable: EFLC.exe".to_string()],
         });
     }
@@ -159,7 +163,7 @@ pub(super) fn discover_gta_v(root: &Path) -> Option<GameInstall>
             display_name: "GTA V (Legacy)".to_string(),
             executables,
             episodes: Vec::new(),
-            strategies: StrategySelection::gta_v(),
+            strategies: GameAdapterId::GtaV.strategy_selection(),
             evidence: vec![format!(
                 "executable: {}",
                 root.join("GTA5.exe").display()
@@ -179,7 +183,7 @@ pub(super) fn discover_gta_v(root: &Path) -> Option<GameInstall>
             display_name: "GTA V Enhanced".to_string(),
             executables,
             episodes: Vec::new(),
-            strategies: StrategySelection::gta_v(),
+            strategies: GameAdapterId::GtaV.strategy_selection(),
             evidence: vec![format!(
                 "executable: {}",
                 root.join("GTA5_Enhanced.exe").display()
@@ -258,7 +262,7 @@ pub(super) fn discover_saints_row(root: &Path) -> Option<GameInstall>
             display_name: adapter.display_name().to_string(),
             executables,
             episodes: Vec::new(),
-            strategies: StrategySelection::saints_row(),
+            strategies: adapter.strategy_selection(),
             evidence: vec![format!("executable: {exe}")],
         }],
         evidence: vec![format!("executable: {exe}")],

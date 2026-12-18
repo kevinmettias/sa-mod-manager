@@ -130,7 +130,7 @@ pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
         risks.insert(risk);
     }
     let file_name = lower.rsplit('/').next().unwrap_or(lower);
-    if crate::constants::loader_proxy_file_names().contains(&file_name)
+    if crate::constants::is_loader_proxy_file_name(file_name)
     {
         let risk = "contains loader/proxy runtime files".to_string();
         risks.insert(risk);

@@ -1,9 +1,47 @@
 //! Which files in a save folder each game's snapshot kind takes.
 
 use crate::prelude::{
-    AppError, ErrorContext, OsStr, Path, PathBuf,
+    AppError, ErrorContext, OsStr, Path, PathBuf, SaveRules,
     GameAdapterId, collect_files_recursive, fs,
 };
+
+/// Snapshot candidates under resolved save rules: a compiled adapter's
+/// snapshot strategy or an external package's saves specification.
+pub(crate) fn snapshot_candidates_for_rules(
+    root: &Path,
+    rules: Option<&SaveRules>,
+) -> Result<Vec<PathBuf>, AppError>
+{
+    let Some(SaveRules::Package(spec)) = rules else
+    {
+        let adapter = match rules
+        {
+            None => None,
+            Some(SaveRules::Adapter(adapter)) => Some(*adapter),
+            Some(SaveRules::Package(_)) => None,
+        };
+        return snapshot_candidates_for_adapter(root, adapter);
+    };
+    let files = collect_files_recursive(root)?;
+    let extra_files: Vec<String> = spec
+        .snapshot_extra_files
+        .iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+    let mut selected: Vec<PathBuf> = files
+        .into_iter()
+        .filter(|path| {
+            let name = path
+                .file_name()
+                .and_then(OsStr::to_str)
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            return spec.matches_file_name(&name) || extra_files.contains(&name);
+        })
+        .collect();
+    selected.sort();
+    return Ok(selected);
+}
 
 pub(crate) fn snapshot_candidates_for_adapter(
     root: &Path,
@@ -18,6 +56,7 @@ pub(crate) fn snapshot_candidates_for_adapter(
         crate::game::SaveSnapshotKind::SaintsRow2 =>
         {
             let files = collect_files_recursive(root)?;
+            let saves = GameAdapterId::SaintsRow2.save_scan_kind();
             Ok(files
                 .into_iter()
                 .filter(|path| {
@@ -26,22 +65,22 @@ pub(crate) fn snapshot_candidates_for_adapter(
                         .and_then(OsStr::to_str)
                         .unwrap_or("")
                         .to_ascii_lowercase();
-                    name.ends_with(".bbsave") || name == "profile.dat" || name == "settings.dat"
+                    saves.matches_file_name(&name) || name == "profile.dat" || name == "settings.dat"
                 })
                 .collect())
         }
         crate::game::SaveSnapshotKind::SaintsRow3 =>
         {
             let files = collect_files_recursive(root)?;
+            let saves = GameAdapterId::SaintsRow3.save_scan_kind();
             Ok(files
                 .into_iter()
                 .filter(|path| {
                     let name = path
                         .file_name()
                         .and_then(OsStr::to_str)
-                        .unwrap_or("")
-                        .to_ascii_lowercase();
-                    name.ends_with(".sr3s_pc") || name.ends_with(".sr3s")
+                        .unwrap_or("");
+                    saves.matches_file_name(name)
                 })
                 .collect())
         }
@@ -97,10 +136,9 @@ fn snapshot_candidates(root: &Path) -> Result<Vec<PathBuf>, AppError>
     return Ok(files);
 }
 
-pub(crate) fn is_save_slot_name(name: &str) -> bool
+fn is_save_slot_name(name: &str) -> bool
 {
-    let lower = name.to_ascii_lowercase();
-    return lower.starts_with("gtasasf") && lower.ends_with(".b");
+    return crate::game::SaveScanKind::Generic.matches_file_name(name);
 }
 
 #[cfg(test)]

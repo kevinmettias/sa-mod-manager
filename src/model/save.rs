@@ -48,13 +48,96 @@ pub(crate) struct SavePolicy
     pub(crate) retention: Option<usize>,
 }
 
+/// Where a package's game keeps its saves and which files are saves, declared
+/// by the `saves` capability. Matching rules the host understands: a suffix
+/// list (`.sv7`) and prefix-plus-digits names (`slot7`, like `sgta5` saves).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SaveSpec
+{
+    pub(crate) documents_folders: Vec<Vec<String>>,
+    pub(crate) local_app_data_folder: Option<Vec<String>>,
+    pub(crate) steam_app_id: Option<String>,
+    pub(crate) suffixes: Vec<String>,
+    pub(crate) digit_prefixes: Vec<String>,
+    pub(crate) snapshot_extra_files: Vec<String>,
+    pub(crate) recursive: bool,
+}
+
+impl SaveSpec
+{
+    /// Whether `name` is one of this game's save files.
+    pub(crate) fn matches_file_name(&self, name: &str) -> bool
+    {
+        let lower = name.to_ascii_lowercase();
+        if self.suffixes.iter().any(|suffix| lower.ends_with(suffix))
+        {
+            return true;
+        }
+        for prefix in &self.digit_prefixes
+        {
+            if let Some(rest) = lower.strip_prefix(prefix)
+                && !rest.is_empty()
+                && rest.chars().all(|character| character.is_ascii_digit())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+/// Save rules for an operation: a compiled adapter's strategy, or an external
+/// package's declared save specification.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SaveRules
+{
+    Adapter(GameAdapterId),
+    Package(SaveSpec),
+}
+
+impl SaveRules
+{
+    pub(crate) fn matches_file_name(&self, name: &str) -> bool
+    {
+        return match self
+        {
+            SaveRules::Adapter(adapter) => adapter.is_save_file_name(name),
+            SaveRules::Package(spec) => spec.matches_file_name(name),
+        };
+    }
+
+    pub(crate) fn package_spec(&self) -> Option<&SaveSpec>
+    {
+        return match self
+        {
+            SaveRules::Adapter(_) => None,
+            SaveRules::Package(spec) => Some(spec),
+        };
+    }
+}
+
 /// The fully resolved policy used for one run.
 #[derive(Clone, Debug)]
 pub(crate) struct ResolvedSavePolicy
 {
     pub(crate) adapter: Option<GameAdapterId>,
+    pub(crate) package_saves: Option<SaveSpec>,
     pub(crate) mode: SaveBackupMode,
     pub(crate) save_root: Option<PathBuf>,
     pub(crate) backup_dir: PathBuf,
     pub(crate) retention: usize,
+}
+
+impl ResolvedSavePolicy
+{
+    /// The save rules this policy names: the compiled adapter, else an
+    /// external package's saves spec. `None` keeps the historical SA default.
+    pub(crate) fn save_rules(&self) -> Option<SaveRules>
+    {
+        if let Some(adapter) = self.adapter
+        {
+            return Some(SaveRules::Adapter(adapter));
+        }
+        return self.package_saves.clone().map(SaveRules::Package);
+    }
 }

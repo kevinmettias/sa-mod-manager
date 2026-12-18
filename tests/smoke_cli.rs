@@ -27,6 +27,351 @@ fn game_inspects_the_folder_it_is_given()
 }
 
 #[test]
+fn an_external_package_game_is_discovered_and_placed_by_its_package()
+{
+    let root = temp_root("external-game-package");
+    let game = root.join("SeventhGame");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("Seventh.exe"), b"exe").expect("write game executable");
+    fs::write(game.join("SeventhProxy.dll"), b"dll").expect("write loader proxy");
+    let packages = root.join("packages");
+    let package = packages.join("seventh-game");
+    fs::create_dir_all(&package).expect("create package folder");
+    fs::write(
+        package.join("package.toml"),
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"Seventh.exe\"]\nloaders = [\"SeventhProxy.dll\"]\n",
+    )
+    .expect("write discovery spec");
+    fs::write(
+        package.join("placement.toml"),
+        "[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\"seventh-mod\" = \"custom/{package}\"\n\"asi\" = \"plugins\"\n",
+    )
+    .expect("write placement spec");
+    fs::write(
+        package.join("components.toml"),
+        "[[component]]\nid = \"seventh-mod\"\nsuffixes = [\".sev\"]\n",
+    )
+    .expect("write components spec");
+    fs::write(
+        package.join("variants.toml"),
+        "[[variant]]\nid = \"seventh-classic\"\ndisplay_name = \"Seventh Classic\"\nexecutables = [\"Seventh.exe\"]\n",
+    )
+    .expect("write variants spec");
+    fs::write(
+        package.join("bootstrap.toml"),
+        "[[check]]\nid = \"seventh-proxy\"\nlabel = \"Seventh proxy loader\"\npath = \"SeventhProxy.dll\"\nrequired = true\n",
+    )
+    .expect("write bootstrap spec");
+    fs::write(
+        package.join("saves.toml"),
+        "[saves]\nsuffixes = [\".sv7\"]\nsnapshot_extra_files = [\"profile.dat\"]\n",
+    )
+    .expect("write saves spec");
+    fs::write(
+        package.join("diagnostics.toml"),
+        "[[check]]\nid = \"seventh-proxy\"\nlabel = \"Seventh proxy loader\"\npath = \"SeventhProxy.dll\"\nrequired = true\n\n[[log]]\nid = \"loader-error\"\nlabel = \"Seventh loader reported an error\"\npath = \"Seventh.log\"\ncontains = \"failed to load\"\nseverity = \"info\"\n",
+    )
+    .expect("write diagnostics spec");
+    fs::create_dir_all(package.join("codecs")).expect("create codec folder");
+    fs::write(package.join("codecs").join("seventh-save.wasm"), b"\0asm\x01\0\0\0").expect("write codec module");
+    fs::write(
+        package.join("codecs.toml"),
+        "[[codec]]\nid = \"seventh.save\"\nmodule = \"codecs/seventh-save.wasm\"\ncontract = \"1.0\"\n",
+    )
+    .expect("write codecs spec");
+    fs::write(package.join("load-order.toml"), "[load_order]\nstrategy = \"alphabetical\"\n")
+        .expect("write load-order spec");
+    fs::write(game.join("Seventh.log"), "loader: failed to load plugin\n").expect("write log fixture");
+    let packages_arg = packages.display().to_string();
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str())];
+
+    let output = run_with_env(
+        &root,
+        &["games", "--roots", &root.display().to_string(), "--json"],
+        &env,
+    );
+    let listing: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse games json");
+    let entries = listing.as_array().expect("games array");
+    let external = entries
+        .iter()
+        .find(|entry| entry.pointer("/kind").and_then(serde_json::Value::as_str) == Some("external-package"))
+        .expect("the external package game is listed");
+    assert_eq!(external.pointer("/game").and_then(serde_json::Value::as_str), Some("the-seventh-game"));
+    assert_eq!(external.pointer("/executable").and_then(serde_json::Value::as_str), Some("Seventh.exe"));
+    assert_eq!(
+        external.pointer("/variants/0/id").and_then(serde_json::Value::as_str),
+        Some("seventh-classic")
+    );
+    assert_eq!(
+        external.pointer("/variants/0/executables/0").and_then(serde_json::Value::as_str),
+        Some("Seventh.exe")
+    );
+    let bootstrap = run_with_env(
+        &root,
+        &["bootstrap", "verify", "--game", &game.display().to_string(), "--json"],
+        &env,
+    );
+    let report: serde_json::Value = serde_json::from_slice(&bootstrap.stdout).expect("parse bootstrap json");
+    assert_eq!(
+        report.pointer("/checks/0/id").and_then(serde_json::Value::as_str),
+        Some("seventh-proxy")
+    );
+    assert_eq!(report.pointer("/checks/0/ok").and_then(serde_json::Value::as_bool), Some(true));
+    let doctor = run_with_env(
+        &root,
+        &["doctor", "--json", "--game", &game.display().to_string()],
+        &env,
+    );
+    let doctor: serde_json::Value = serde_json::from_slice(&doctor.stdout).expect("parse doctor json");
+    let engine_findings = doctor
+        .pointer("/findings")
+        .and_then(serde_json::Value::as_array)
+        .expect("doctor findings");
+    assert!(
+        engine_findings.iter().any(|finding| {
+            finding.pointer("/id").and_then(serde_json::Value::as_str) == Some("package.seventh-proxy")
+                && finding.pointer("/severity").and_then(serde_json::Value::as_str) == Some("info")
+        }),
+        "the package diagnostic check is reported by doctor: {doctor}"
+    );
+    assert!(
+        engine_findings.iter().any(|finding| {
+            finding.pointer("/id").and_then(serde_json::Value::as_str) == Some("package.log.loader-error")
+                && finding.pointer("/severity").and_then(serde_json::Value::as_str) == Some("info")
+        }),
+        "the package log rule is reported by doctor: {doctor}"
+    );
+
+    // A variant the package does not declare is refused before anything is
+    // copied, naming the variants the package does declare.
+    run_with_env(
+        &root,
+        &[
+            "profile-variant",
+            "default",
+            "missing-variant",
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let refused = run_failing_with_env(
+        &root,
+        &[
+            "prepare-run",
+            "default",
+            "--launch",
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let refused_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&refused.stdout),
+        String::from_utf8_lossy(&refused.stderr)
+    );
+    assert!(
+        refused_text.contains("seventh-classic"),
+        "the refusal lists the package variants: {refused_text}"
+    );
+    run_with_env(
+        &root,
+        &[
+            "profile-variant",
+            "default",
+            "none",
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+
+    // Content placed by the package's destination map lands in its folder.
+    let game_arg = game.display().to_string();
+    let inspected = run_with_env(&root, &["game", &game_arg], &env);
+    let inspected_text = String::from_utf8_lossy(&inspected.stdout);
+    assert!(
+        inspected_text.contains("external package game: the-seventh-game")
+            && inspected_text.contains("seventh-classic"),
+        "game inspection describes the external package game: {inspected_text}"
+    );
+    run_with_env(&root, &["init", "--game", &game_arg], &env);
+    let save_root = root.join("saves");
+    fs::create_dir_all(&save_root).expect("create save folder");
+    fs::write(save_root.join("seventh_01.sv7"), b"save").expect("write save fixture");
+    fs::write(save_root.join("profile.dat"), b"profile").expect("write profile fixture");
+    fs::write(save_root.join("notes.txt"), b"notes").expect("write non-save fixture");
+    let saved = run_with_env(
+        &root,
+        &[
+            "saves",
+            "discover",
+            "--game",
+            &game_arg,
+            "--save-root",
+            &save_root.display().to_string(),
+        ],
+        &env,
+    );
+    let saved_text = String::from_utf8_lossy(&saved.stdout);
+    assert!(saved_text.contains("seventh_01.sv7"), "{saved_text}");
+    assert!(!saved_text.contains("notes.txt"), "the package save rule ignores other files: {saved_text}");
+    let backup_dir = root.join("save-backups");
+    let snapshot = run_with_env(
+        &root,
+        &[
+            "saves",
+            "snapshot",
+            "--game",
+            &game_arg,
+            "--save-root",
+            &save_root.display().to_string(),
+            "--save-backup-dir",
+            &backup_dir.display().to_string(),
+        ],
+        &env,
+    );
+    let snapshot_text = String::from_utf8_lossy(&snapshot.stdout);
+    let snapshot_dir = snapshot_text
+        .lines()
+        .find_map(|line| line.strip_prefix("snapshot: "))
+        .expect("snapshot output names its directory")
+        .trim()
+        .to_string();
+    assert!(snapshot_dir.starts_with(&backup_dir.display().to_string()), "{snapshot_dir}");
+    let snapshot_files: Vec<String> = fs::read_dir(&snapshot_dir)
+        .expect("read snapshot directory")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.file_name().to_string_lossy().to_string())
+        .collect();
+    assert!(snapshot_files.iter().any(|name| name == "seventh_01.sv7"), "{snapshot_files:?}");
+    assert!(snapshot_files.iter().any(|name| name == "profile.dat"), "the extra snapshot file is kept: {snapshot_files:?}");
+    assert!(!snapshot_files.iter().any(|name| name == "notes.txt"), "{snapshot_files:?}");
+    fs::write(save_root.join("seventh_01.sv7"), b"changed").expect("modify save fixture");
+    run_with_env(
+        &root,
+        &[
+            "saves",
+            "restore",
+            &snapshot_dir,
+            "--yes",
+            "--force",
+            "--game",
+            &game_arg,
+            "--save-root",
+            &save_root.display().to_string(),
+            "--save-backup-dir",
+            &backup_dir.display().to_string(),
+        ],
+        &env,
+    );
+    assert_eq!(fs::read(save_root.join("seventh_01.sv7")).expect("read restored save"), b"save");
+    let payload = root.join("seventh-mod.zip");
+    write_zip(&payload, &[("Thing.asi", b"asi"), ("Pack.sev", b"sev")]);
+    let preview = run_with_env(
+        &root,
+        &[
+            "dry-install",
+            &payload.display().to_string(),
+            "--game",
+            &game_arg,
+        ],
+        &env,
+    );
+    let preview_text = String::from_utf8_lossy(&preview.stdout);
+    assert!(
+        preview_text.contains("plugins") && preview_text.contains("custom"),
+        "the preview shows both package-defined destinations: {preview_text}"
+    );
+    run_with_env(
+        &root,
+        &["import", &payload.display().to_string(), "--game", &game_arg],
+        &env,
+    );
+    let info = run_with_env(
+        &root,
+        &["mod", "info", "seventh-mod", "--game", &game_arg, "--json"],
+        &env,
+    );
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let roots = info.pointer("/roots").and_then(serde_json::Value::as_array).expect("roots");
+    assert!(
+        roots.iter().any(|root| root.pointer("/target").and_then(serde_json::Value::as_str) == Some("plugins")),
+        "the package destination map places the ASI in plugins: {info}"
+    );
+    assert!(
+        roots.iter().any(|root| {
+            root.pointer("/target")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|target| target.starts_with("custom/"))
+        }),
+        "the package component id routes to its own destination: {info}"
+    );
+
+    // Materializing a run deploys the placed files and cleanup removes them.
+    let mod_config = game
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("seventh-mod")
+        .join("mod.json");
+    run_with_env(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &mod_config.display().to_string(),
+            "--game",
+            &game_arg,
+        ],
+        &env,
+    );
+    run_with_env(&root, &["prepare-run", "default", "--game", &game_arg], &env);
+    assert!(game.join("plugins").join("Thing.asi").is_file());
+    assert!(game.join("custom").join("seventh-mod").join("Pack.sev").is_file());
+    let journals = game.join(".sa-mod-manager").join("journals");
+    let journal = fs::read_dir(&journals)
+        .expect("read journals")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|extension| extension == "journal"))
+        .expect("a run journal");
+    run_with_env(
+        &root,
+        &["cleanup-run", &journal.display().to_string(), "--game", &game_arg],
+        &env,
+    );
+    assert!(!game.join("plugins").join("Thing.asi").exists());
+    assert!(!game.join("custom").join("seventh-mod").join("Pack.sev").exists());
+
+    // Removing the package removes the game from discovery while preserving
+    // the profile and the player's saves.
+    fs::remove_dir_all(&package).expect("remove package");
+    let after_removal = run_with_env(
+        &root,
+        &["games", "--roots", &root.display().to_string(), "--json"],
+        &env,
+    );
+    let after: serde_json::Value = serde_json::from_slice(&after_removal.stdout).expect("parse games json");
+    assert!(
+        !after
+            .as_array()
+            .expect("games array")
+            .iter()
+            .any(|entry| entry.pointer("/kind").and_then(serde_json::Value::as_str) == Some("external-package")),
+        "the external game is no longer discovered without its package: {after}"
+    );
+    assert!(game.join(".sa-mod-manager").join("profiles").join("default.json").is_file());
+    assert_eq!(fs::read(save_root.join("seventh_01.sv7")).expect("read preserved save"), b"save");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn a_preset_mix_never_writes_over_the_preset_it_reads()
 {
     // `preset mix base overlay --output base` replaced the base preset in

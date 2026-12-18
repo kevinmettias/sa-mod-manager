@@ -1,6 +1,7 @@
 mod app_error;
 mod config;
 mod display;
+mod identifiers;
 mod install;
 mod mode;
 mod package;
@@ -14,12 +15,13 @@ pub(crate) use display::{
     DisplayThumbnail, EffectiveDisplay, ModDisplayRecord, humanize_mod_name, repair_mojibake,
     summarize_text,
 };
+pub(crate) use identifiers::{CapabilityId, CodecId, GameId, PackageId, VariantId};
 pub(crate) use config::{
     ModConfigJson, ModInstallRootJson, ReadmeConflictEntry, ReadmeOrderEntry,
 };
 pub(crate) use install::{
     CompletedPlanParts, CopyJournalContext, InstallApplyState, InstallOperation, InstallPlan,
-    PlanBuildCollections, PlanBuildContext, RunApplyState, RunInstallContext, TargetKind,
+    PlanBuildCollections, PlanBuildContext, PlanPlacement, RunApplyState, RunInstallContext, TargetKind,
 };
 pub(crate) use mode::{Activation, DryRun, ForceMode, HashDepth, RootShape};
 pub(crate) use package::{
@@ -35,8 +37,9 @@ pub(crate) use profile::{
 };
 pub(crate) use rules::{
     CandidateDetection, CandidateMetadata, Component, ComponentRule, ContextRule, InstallCandidate,
+    TargetStrategy,
 };
-pub(crate) use save::{ResolvedSavePolicy, SaveBackupMode, SavePolicy};
+pub(crate) use save::{ResolvedSavePolicy, SaveBackupMode, SavePolicy, SaveRules, SaveSpec};
 pub(crate) use update::{
     GameVersionRange, ModGameCompatibility, ModUpdatePolicy, ModUpdateSource,
 };

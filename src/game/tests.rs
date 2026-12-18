@@ -3,4 +3,5 @@
 use super::*;
 
 mod discovery;
+mod resolution;
 mod adapter_strategies;

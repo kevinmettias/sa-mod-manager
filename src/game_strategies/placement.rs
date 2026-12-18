@@ -4,6 +4,79 @@ use crate::game::GameAdapterId;
 use crate::prelude::TargetKind;
 use std::path::{Path, PathBuf};
 
+/// The placement strategy a variant's `StrategySelection.placement` id names.
+/// Execution dispatches on this enum, never on the adapter identity, so the
+/// strategy reported in `games` is the strategy that runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PlacementStrategy
+{
+    ModLoader,
+    GtaIvLoose,
+    GtaVLoose,
+    SaintsRowLoose,
+}
+
+impl PlacementStrategy
+{
+    pub(crate) const ALL: [PlacementStrategy; 4] = [
+        PlacementStrategy::ModLoader,
+        PlacementStrategy::GtaIvLoose,
+        PlacementStrategy::GtaVLoose,
+        PlacementStrategy::SaintsRowLoose,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            PlacementStrategy::ModLoader => "modloader",
+            PlacementStrategy::GtaIvLoose => "gta-iv-loose",
+            PlacementStrategy::GtaVLoose => "gta-v-loose",
+            PlacementStrategy::SaintsRowLoose => "saints-row-loose",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|strategy| strategy.id() == id);
+    }
+
+    /// Where a target kind materializes under this placement strategy.
+    pub(crate) fn target_root(self, kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
+    {
+        return match self
+        {
+            PlacementStrategy::ModLoader => gta_sa_target_root(kind, game_root, package_id),
+            PlacementStrategy::GtaIvLoose => gta_iv_target_root(kind, game_root),
+            PlacementStrategy::GtaVLoose => gta_v_target_root(kind, game_root),
+            PlacementStrategy::SaintsRowLoose => game_root.to_path_buf(),
+        };
+    }
+
+    /// Whether a package tree already belongs to this game's overlay layout,
+    /// and where it lands.
+    pub(crate) fn overlay_target(self, game_root: &Path, source: &str) -> Option<PathBuf>
+    {
+        return match self
+        {
+            PlacementStrategy::ModLoader => None,
+            PlacementStrategy::GtaIvLoose => super::overlay::gta_iv_overlay_target(game_root, source),
+            PlacementStrategy::GtaVLoose => super::overlay::gta_v_overlay_target(game_root, source),
+            PlacementStrategy::SaintsRowLoose =>
+            {
+                super::overlay::saints_row_overlay_target(game_root, source)
+            }
+        };
+    }
+
+    /// Whether an unrecognised top-level payload folder keeps its own name
+    /// under the game root instead of being flattened into the root.
+    pub(crate) fn keeps_unknown_folders(self) -> bool
+    {
+        return matches!(self, PlacementStrategy::GtaIvLoose | PlacementStrategy::GtaVLoose);
+    }
+}
+
 /// Presentation and scaffold strategies: the placement guidance the game panel
 /// shows, and whether OpenIV `.oiv` scaffolding applies (RPF/IMG edits are
 /// manual there).
@@ -57,6 +130,34 @@ impl GameAdapterId
 /// historical GTA SA placement so existing behaviour is unchanged.
 impl GameAdapterId
 {
+    /// The placement strategy this adapter's selected `StrategySelection`
+    /// names. Execution routes through it, so the strategy reported for a
+    /// variant is the one that runs.
+    pub(crate) fn placement_strategy(self) -> PlacementStrategy
+    {
+        let selected = self.strategy_selection().placement;
+        return PlacementStrategy::from_id(&selected).unwrap_or_else(|| {
+            crate::logging::log_warn!(
+                "adapter {} selects unknown placement strategy `{selected}`; using its default",
+                self.as_str()
+            );
+            return self.default_placement_strategy();
+        });
+    }
+
+    fn default_placement_strategy(self) -> PlacementStrategy
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => PlacementStrategy::ModLoader,
+            GameAdapterId::GtaIv => PlacementStrategy::GtaIvLoose,
+            GameAdapterId::GtaV => PlacementStrategy::GtaVLoose,
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => PlacementStrategy::SaintsRowLoose,
+        };
+    }
+
     pub(crate) fn target_root(
         self,
         kind: &TargetKind,
@@ -64,18 +165,9 @@ impl GameAdapterId
         package_id: &str,
     ) -> PathBuf
     {
-        return match self
-        {
-            GameAdapterId::GtaIv => gta_iv_target_root(kind, game_root),
-            GameAdapterId::GtaV => gta_v_target_root(kind, game_root),
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered =>
-            {
-                game_root.to_path_buf()
-            }
-            GameAdapterId::GtaSa => gta_sa_target_root(kind, game_root, package_id),
-        };
+        return self
+            .placement_strategy()
+            .target_root(kind, game_root, package_id);
     }
 }
 
@@ -135,4 +227,123 @@ pub(super) fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
         | TargetKind::Bootstrap
         | TargetKind::DirectManaged => game_root.to_path_buf(),
     };
+}
+
+/// Package-defined placement for a game with no compiled adapter: a
+/// destination map from target kind key to a folder relative to the game
+/// root. A kind the package does not map installs at the game root.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DestinationMap
+{
+    destinations: std::collections::BTreeMap<String, String>,
+    overlay_folders: Vec<String>,
+    root_aliases: Vec<String>,
+    keep_unknown_folders: bool,
+}
+
+impl DestinationMap
+{
+    pub(crate) fn from_spec(spec: &crate::capabilities::package_store::PlacementSpec) -> Self
+    {
+        return Self {
+            destinations: spec.destinations.clone(),
+            overlay_folders: spec.overlay_folders.clone(),
+            root_aliases: spec.root_aliases.clone(),
+            keep_unknown_folders: spec.keep_unknown_folders,
+        };
+    }
+
+    /// Whether a package source already carries a game-tree prefix this
+    /// placement declares (`update/...`, `Mods/...`) and where it lands.
+    pub(crate) fn overlay_target(&self, game_root: &Path, source: &str) -> Option<PathBuf>
+    {
+        if self.overlay_folders.is_empty() && self.root_aliases.is_empty()
+        {
+            return None;
+        }
+        let folders: Vec<&str> = self.overlay_folders.iter().map(String::as_str).collect();
+        let aliases: Vec<&str> = self.root_aliases.iter().map(String::as_str).collect();
+        return super::overlay::nested_overlay_target(game_root, source, &aliases, &folders);
+    }
+
+    pub(crate) fn keeps_unknown_folders(&self) -> bool
+    {
+        return self.keep_unknown_folders;
+    }
+
+    pub(crate) fn target_root(&self, kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
+    {
+        let key = kind.to_string();
+        return self
+            .destination_target_root(&key, game_root, package_id)
+            .unwrap_or_else(|| game_root.to_path_buf());
+    }
+
+    /// The destination for one placement key (a target kind name or a package
+    /// component id), when the map declares it. `None` lets the caller fall
+    /// back to the general target kind.
+    pub(crate) fn destination_target_root(
+        &self,
+        key: &str,
+        game_root: &Path,
+        package_id: &str,
+    ) -> Option<PathBuf>
+    {
+        let destination = self.destinations.get(key)?;
+        let resolved = destination.replace("{package}", package_id);
+        let trimmed = resolved.trim_matches('/');
+        if trimmed.is_empty() || trimmed == "."
+        {
+            return Some(game_root.to_path_buf());
+        }
+        return Some(game_root.join(trimmed));
+    }
+}
+
+/// The destination map an external package declares for `root`, loaded from
+/// the platform package roots.
+pub(crate) fn platform_destination_map_for_root(root: &Path) -> Option<DestinationMap>
+{
+    let roots = crate::capabilities::platform_package_roots().ok()?;
+    let packages = crate::capabilities::load_packages(&roots).ok()?;
+    return destination_map_for_root(root, &packages);
+}
+
+/// The destination map a loaded external package declares for the game at
+/// `root`, when no compiled adapter claims the root. A compiled install is
+/// never overridden by an external package map.
+pub(crate) fn destination_map_for_root(
+    root: &Path,
+    packages: &crate::capabilities::package_store::PackageSet,
+) -> Option<DestinationMap>
+{
+    if crate::game::discover_install_at(root).is_some()
+    {
+        return None;
+    }
+    for record in packages.records()
+    {
+        let crate::capabilities::package_store::PackageOutcome::Loaded(package) = &record.outcome
+        else
+        {
+            continue;
+        };
+        if package.adapter.is_some()
+        {
+            continue;
+        }
+        let Some(discovery) = &package.discovery else
+        {
+            continue;
+        };
+        if !discovery.matches_root(root)
+        {
+            continue;
+        }
+        if let Some(placement) = &package.placement
+        {
+            return Some(DestinationMap::from_spec(placement));
+        }
+    }
+    return None;
 }

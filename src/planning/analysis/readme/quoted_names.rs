@@ -41,7 +41,7 @@ pub(in crate::planning::analysis) fn quoted_file_source(report: &PackageReport, 
 /// The first quoted installer-package file the line names. Package names can
 /// contain spaces ("Tunnel Light Fix for patch 7,8 and EFLC.oiv"), so this
 /// reads whole quoted spans rather than the bare-file scanner.
-pub(in crate::planning::analysis) fn installer_package_named_in_text(line: &str, adapter: GameAdapterId) -> Option<String>
+pub(in crate::planning::analysis) fn installer_package_named_in_text(line: &str, adapter: Option<GameAdapterId>) -> Option<String>
 {
     return quoted_spans_in_text(line)
         .into_iter()

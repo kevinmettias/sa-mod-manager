@@ -1,0 +1,132 @@
+//! Tests that a game root resolves to a compiled adapter, an external package's game, an ambiguity, or nothing.
+
+use super::*;
+use crate::capabilities::package_store::{PackageRoots, PackageSet, load_packages};
+
+fn resolution_root(name: &str) -> PathBuf
+{
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-resolution-{name}-{}-{nanos}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&root).expect("create test root");
+    return root;
+}
+
+fn empty_packages(root: &Path) -> PackageSet
+{
+    return load_packages(&PackageRoots {
+        configured: Vec::new(),
+        installed: root.join("installed"),
+        bundled: root.join("bundled"),
+    })
+    .expect("load empty packages");
+}
+
+fn packages_with_external(root: &Path) -> PackageSet
+{
+    let bundled = root.join("bundled").join("seventh-game");
+    fs::create_dir_all(&bundled).expect("create package directory");
+    fs::write(
+        bundled.join("package.toml"),
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        bundled.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"Seventh.exe\"]\nnested_roots = [\"Game\"]\n",
+    )
+    .expect("write discovery spec");
+    return load_packages(&PackageRoots {
+        configured: Vec::new(),
+        installed: root.join("installed"),
+        bundled: root.join("bundled"),
+    })
+    .expect("load packages");
+}
+
+#[test]
+fn a_compiled_install_resolves_to_its_adapter()
+{
+    let root = resolution_root("compiled");
+    let game = root.join("gta");
+    fs::create_dir_all(&game).expect("create game root");
+    fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
+
+    let packages = empty_packages(&root);
+    assert_eq!(
+        resolve_game_at(&game, &packages),
+        GameResolution::Resolved(GameAdapterId::GtaIv)
+    );
+    assert_eq!(resolve_game_at(&root.join("nowhere"), &packages), GameResolution::Unknown);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn an_external_package_discovery_match_resolves_as_missing_adapter()
+{
+    let root = resolution_root("external");
+    let game = root.join("wrapper");
+    fs::create_dir_all(game.join("Game")).expect("create nested game root");
+    fs::write(game.join("Game").join("Seventh.exe"), b"exe").expect("write fixture");
+
+    let packages = packages_with_external(&root);
+    assert_eq!(
+        resolve_game_at(&game, &packages),
+        GameResolution::MissingAdapter(GameId::parse("the-seventh-game").expect("valid game id"))
+    );
+    // The wrapper root alone is not an install; discovery is bounded to the
+    // declared nested root.
+    assert_eq!(resolve_game_at(&root, &packages), GameResolution::Unknown);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn external_package_installs_are_discovered_under_search_roots()
+{
+    let root = resolution_root("external-discover");
+    let wrapper = root.join("search");
+    fs::create_dir_all(wrapper.join("Game")).expect("create nested game root");
+    fs::write(wrapper.join("Game").join("Seventh.exe"), b"exe").expect("write fixture");
+    let packages = packages_with_external(&root);
+
+    let found = discover_external_installs(&[wrapper.clone()], &packages);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let install = &found[0];
+    assert_eq!(install.game.as_str(), "the-seventh-game");
+    assert_eq!(install.root, wrapper.join("Game"));
+    assert_eq!(install.executable, "Seventh.exe");
+
+    // A compiled adapter claiming the same folder hides the external match.
+    fs::write(wrapper.join("Game").join("GTAIV.exe"), b"exe").expect("write fixture");
+    assert!(discover_external_installs(&[wrapper], &packages).is_empty());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn a_compiled_and_external_match_is_ambiguous()
+{
+    let root = resolution_root("ambiguous");
+    let game = root.join("gta");
+    fs::create_dir_all(&game).expect("create game root");
+    fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
+    fs::write(game.join("Seventh.exe"), b"exe").expect("write fixture");
+
+    let packages = packages_with_external(&root);
+    match resolve_game_at(&game, &packages)
+    {
+        GameResolution::Ambiguous(games) =>
+        {
+            assert!(games.contains(&GameId::from_adapter(GameAdapterId::GtaIv)), "{games:?}");
+            assert!(
+                games.contains(&GameId::parse("the-seventh-game").expect("valid game id")),
+                "{games:?}"
+            );
+        }
+        other => panic!("expected ambiguity, got {other:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

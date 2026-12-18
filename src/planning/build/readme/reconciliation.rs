@@ -25,7 +25,7 @@ pub(in crate::planning::build) fn should_push_readme_operation(
         Some(value) => normalize_path(value),
         None => return false,
     };
-    let source = collapse_modloader_source(context.report, &context.options.game_root, &source);
+    let source = collapse_modloader_source(context.report, context.placement, &source);
     // An excluded root is left out whichever operation names it; readme
     // operations never checked, so excluding their root installed it anyway.
     if is_excluded_path(&source, &context.options.excludes)
@@ -82,7 +82,7 @@ pub(in crate::planning::build) fn should_push_readme_operation(
             return false;
         }
     }
-    let readme_target = match resolve_readme_target(&context.options.game_root, context.package_id, &target)
+    let readme_target = match resolve_readme_target(context.placement, context.package_id, &target)
     {
         Ok(readme_target) => readme_target,
         Err(err) => {

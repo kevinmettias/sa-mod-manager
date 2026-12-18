@@ -119,18 +119,7 @@ impl GameAdapterId
     /// content to copy.
     pub(crate) fn is_save_file_name(self, name: &str) -> bool
     {
-        let lower = name.to_ascii_lowercase();
-        return match self
-        {
-            GameAdapterId::GtaSa => lower.starts_with("gtasasf") && lower.ends_with(".b"),
-            GameAdapterId::GtaIv => lower.starts_with("sgta4"),
-            GameAdapterId::GtaV => lower.starts_with("sgta5"),
-            GameAdapterId::SaintsRow2 => lower.ends_with(".bbsave"),
-            GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered =>
-            {
-                lower.ends_with(".sr3s_pc")
-            }
-        };
+        return self.save_scan_kind().matches_file_name(name);
     }
 
     /// Whether a file name belongs to the player's profile/user-data folder

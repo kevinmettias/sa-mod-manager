@@ -1,4 +1,5 @@
 //! ModLoader trees, at the package root or below wrapper folders, and the ModLoader runtime ASI.
+use crate::prelude::TargetStrategy;
 
 use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, DETECTION_OFFSET};
 
@@ -46,7 +47,7 @@ pub(super) fn modloader_content_candidate(detection: &CandidateDetection) -> Ins
     return install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: &source_root,
-            target: "modloader content",
+            target: TargetStrategy::ModLoaderContent,
         },
         detection.size,
         metadata,
@@ -85,7 +86,7 @@ pub(super) fn nested_modloader_content_candidate(
     return install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: &source_root,
-            target: "modloader content",
+            target: TargetStrategy::ModLoaderContent,
         },
         detection.size,
         metadata,
@@ -115,7 +116,7 @@ pub(super) fn modloader_runtime_candidate(detection: &CandidateDetection) -> Ins
     return install_candidate_from_detection(
         DetectedInstallTarget {
             source_root,
-            target: "game root",
+            target: TargetStrategy::GameRoot,
         },
         detection.size,
         metadata,

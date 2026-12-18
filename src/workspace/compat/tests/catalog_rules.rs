@@ -29,7 +29,7 @@ fn sa_rules_are_not_applied_to_other_adapters()
         .is_empty());
     fs::remove_dir_all(&iv_root).expect("remove fixture");
 
-    // Without a detected install the historical SA behaviour is unchanged.
+    // An unresolved root applies no game-specific catalog.
     let unknown_root = env::temp_dir().join(format!(
         "sa-mod-manager-compat-unknown-{}-{}",
         std::process::id(),
@@ -37,7 +37,7 @@ fn sa_rules_are_not_applied_to_other_adapters()
     ));
     fs::create_dir_all(&unknown_root).expect("create fixture");
     write_profile_fixture(&unknown_root);
-    assert!(!check_profile_compat(&unknown_root, "p")
+    assert!(check_profile_compat(&unknown_root, "p")
         .expect("check")
         .is_empty());
     fs::remove_dir_all(&unknown_root).expect("remove fixture");
@@ -52,6 +52,8 @@ fn ignore_file_rule_fires_and_fix_writes_profile_list()
         unix_now()
     ));
     let state = state_directory(&root);
+    fs::create_dir_all(&root).fixture("create game");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
     let rosa_source = state
         .join("library")
         .join("rosa_evolved_june")
@@ -144,7 +146,15 @@ fn a_catalog_rule_fires_only_for_the_game_it_is_scoped_to()
         return ids;
     };
 
-    assert_eq!(fired(None), vec!["any"], "San Andreas runs its own catalog");
+    assert!(
+        fired(None).is_empty(),
+        "an unresolved root applies no game-specific catalog"
+    );
+    assert_eq!(
+        fired(Some("gta_sa.exe")),
+        vec!["any"],
+        "San Andreas runs its own catalog"
+    );
     assert_eq!(fired(Some("GTAIV.exe")), vec!["iv"]);
 }
 
@@ -190,6 +200,8 @@ fn only_an_ignore_entry_the_profile_uses_clears_an_ignore_file_rule()
         unix_now()
     ));
     let state = state_directory(&root);
+    fs::create_dir_all(&root).fixture("create game");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
     let rosa_source = state.join("library").join("rosa_evolved_june").join("source");
     fs::create_dir_all(&rosa_source).fixture("create fixture");
     fs::write(rosa_source.join("weapon.dat"), b"weapon").fixture("write fixture");
@@ -282,6 +294,8 @@ fn exact_rule_tokens_distinguish_a_mod_from_its_variant()
         unix_now()
     ));
     let state = state_directory(&root);
+    fs::create_dir_all(&root).fixture("create game");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
     let profiles = state.join("profiles");
     fs::create_dir_all(&profiles).fixture("create fixture");
     let write_profile = |ids: &[&str]| {

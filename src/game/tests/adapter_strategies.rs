@@ -42,8 +42,46 @@ fn save_and_user_data_file_names_are_adapter_specific()
     assert!(GameAdapterId::GtaSa.is_user_data_file_name("stream.ini"));
     assert!(!GameAdapterId::GtaSa.is_user_data_file_name("data/handling.cfg"));
     assert!(GameAdapterId::SaintsRow3.is_user_data_file_name("sr3save_02.sr3s_pc"));
+    assert!(GameAdapterId::SaintsRow3.is_user_data_file_name("sr3save_02.sr3s"));
+    assert!(GameAdapterId::SaintsRow3Remastered.is_save_file_name("sr3save_02.sr3s"));
     // Only GTA SA has the extra profile files today.
     assert!(!GameAdapterId::GtaV.is_user_data_file_name("cinfo.bin"));
+}
+
+#[test]
+fn every_save_path_uses_one_classification_predicate()
+{
+    // Save scanning, snapshot selection, package content classification and
+    // copy protection all ask the adapter, which asks its scan kind. A second
+    // hand-written list in any of them drifted before (`.sr3s` was missing
+    // from package classification and copy protection).
+    for adapter in SAMPLE_ADAPTERS
+    {
+        let kind = adapter.save_scan_kind();
+        for name in [
+            "GTASAsf1.b",
+            "SGTA400",
+            "SGTA50001",
+            "slot1.bbsave",
+            "sr3save_01.sr3s_pc",
+            "sr3save_01.sr3s",
+            "notes.txt",
+        ]
+        {
+            assert_eq!(
+                adapter.is_save_file_name(name),
+                kind.matches_file_name(name),
+                "{} disagrees on {name}",
+                adapter.as_str()
+            );
+        }
+    }
+    assert!(GameAdapterId::SaintsRow3.save_scan_kind().matches_file_name("sr3save_01.sr3s"));
+    assert!(GameAdapterId::SaintsRow3Remastered.save_scan_kind().matches_file_name("sr3save_01.sr3s"));
+    assert_eq!(GameAdapterId::GtaIv.save_scan_kind().slot_for("SGTA407"), Some(7));
+    assert_eq!(GameAdapterId::GtaV.save_scan_kind().slot_for("SGTA50015"), Some(15));
+    assert_eq!(GameAdapterId::GtaSa.save_scan_kind().slot_for("GTASAsf2.b"), Some(2));
+    assert_eq!(GameAdapterId::SaintsRow3.save_scan_kind().slot_for("sr3save_01.sr3s"), None);
 }
 
 /// The adapter ids the policy surface must answer for.
@@ -88,6 +126,92 @@ fn target_placement_is_an_adapter_strategy()
         GameAdapterId::GtaSa.target_root(&TargetKind::CleoPlugin, &root, "pkg"),
         root.join("CLEO").join("cleo_plugins")
     );
+}
+
+#[test]
+fn placement_selection_is_authoritative()
+{
+    let root = PathBuf::from("game");
+    // Reporting and execution resolve the same selected id for every adapter.
+    for adapter in SAMPLE_ADAPTERS
+    {
+        let selected = adapter.strategy_selection().placement;
+        let strategy = adapter.placement_strategy();
+        assert_eq!(strategy.id(), selected, "{}", adapter.as_str());
+        for kind in [
+            TargetKind::Asi,
+            TargetKind::Cleo,
+            TargetKind::CleoPlugin,
+            TargetKind::Scripts,
+            TargetKind::ModLoader,
+        ]
+        {
+            assert_eq!(
+                adapter.target_root(&kind, &root, "pkg"),
+                strategy.target_root(&kind, &root, "pkg"),
+                "{} places a target as its selected strategy does",
+                adapter.as_str()
+            );
+        }
+    }
+    // Changing the selected id changes execution: GTA IV selecting `modloader`
+    // routes CLEO plug-ins as the ModLoader placement strategy does.
+    let mut changed = GameAdapterId::GtaIv.strategy_selection();
+    changed.placement = PlacementStrategy::ModLoader.id().to_string();
+    let resolved = PlacementStrategy::from_id(&changed.placement).expect("a registered placement strategy");
+    assert_eq!(
+        resolved.target_root(&TargetKind::CleoPlugin, &root, "pkg"),
+        root.join("CLEO").join("cleo_plugins")
+    );
+    assert_eq!(
+        resolved.overlay_target(&root, "update/update.rpf"),
+        None,
+        "and the overlay follows the selected strategy too"
+    );
+    // Every registered strategy round-trips through its id.
+    for strategy in PlacementStrategy::ALL
+    {
+        assert_eq!(PlacementStrategy::from_id(strategy.id()), Some(strategy));
+    }
+}
+
+#[test]
+fn a_package_destination_map_places_content()
+{
+    let spec = crate::capabilities::package_store::PlacementSpec {
+        destinations: BTreeMap::from([
+            ("direct-managed".to_string(), "mods/{package}".to_string()),
+            ("asi".to_string(), "plugins".to_string()),
+        ]),
+        overlay_folders: vec!["Data".to_string(), "Scripts".to_string()],
+        root_aliases: vec!["Seventh Game".to_string()],
+        keep_unknown_folders: true,
+    };
+    let map = DestinationMap::from_spec(&spec);
+    let root = PathBuf::from("game");
+    assert_eq!(
+        map.target_root(&TargetKind::DirectManaged, &root, "pkg"),
+        root.join("mods").join("pkg")
+    );
+    assert_eq!(
+        map.target_root(&TargetKind::Asi, &root, "pkg"),
+        root.join("plugins")
+    );
+    assert_eq!(
+        map.target_root(&TargetKind::Scripts, &root, "pkg"),
+        root,
+        "an unmapped kind installs at the game root"
+    );
+    assert_eq!(
+        map.overlay_target(&root, "Author/Main/Scripts/mod.sev"),
+        Some(root.join("Scripts").join("mod.sev"))
+    );
+    assert_eq!(
+        map.overlay_target(&root, "Seventh Game/Data/pack.sev"),
+        Some(root.join("Data").join("pack.sev"))
+    );
+    assert_eq!(map.overlay_target(&root, "random/file.sev"), None);
+    assert!(map.keeps_unknown_folders());
 }
 
 #[test]
@@ -213,6 +337,19 @@ fn bootstrap_is_an_adapter_strategy()
         GameAdapterId::SaintsRow3.large_address_aware_id("SaintsRowTheThird_DX11.exe"),
         "laa-saintsrowthethird_dx11"
     );
+    for adapter in SAMPLE_ADAPTERS
+    {
+        assert_eq!(
+            adapter.bootstrap_kind().id(),
+            adapter.strategy_selection().bootstrap,
+            "{} runs the bootstrap strategy it reports",
+            adapter.as_str()
+        );
+    }
+    for kind in BootstrapKind::ALL
+    {
+        assert_eq!(BootstrapKind::from_id(kind.id()), Some(kind));
+    }
 }
 
 #[test]
@@ -281,6 +418,44 @@ fn unknown_folder_placement_is_an_adapter_strategy()
     assert_eq!(
         GameAdapterId::GtaV.unknown_folder_target(&root, ".", SourceShape::Folder),
         None
+    );
+}
+
+#[test]
+fn saves_selection_is_authoritative()
+{
+    for adapter in SAMPLE_ADAPTERS
+    {
+        let selected = adapter.strategy_selection().saves;
+        let strategy = adapter.saves_strategy();
+        assert_eq!(strategy.id(), selected, "{}", adapter.as_str());
+        assert_eq!(adapter.save_scan_kind(), strategy.save_scan_kind());
+        assert_eq!(adapter.save_snapshot_kind(), strategy.save_snapshot_kind());
+        assert_eq!(
+            adapter.save_locations().documents_folders,
+            strategy.save_locations().documents_folders
+        );
+        assert_eq!(
+            adapter.game_tree_user_data_folders(),
+            strategy.game_tree_user_data_folders()
+        );
+    }
+    for strategy in SavesStrategy::ALL
+    {
+        assert_eq!(SavesStrategy::from_id(strategy.id()), Some(strategy));
+    }
+    // Selecting another game's save strategy changes the scan and snapshot
+    // behavior, not just the reported label.
+    let gta_sa = SavesStrategy::from_id("gta-sa").expect("a registered saves strategy");
+    assert_eq!(gta_sa.save_scan_kind(), SaveScanKind::Generic);
+    let sr3 = SavesStrategy::from_id("saints-row-3").expect("a registered saves strategy");
+    assert!(sr3.save_scan_kind().matches_file_name("sr3save_01.sr3s"));
+    assert_eq!(sr3.save_snapshot_kind(), SaveSnapshotKind::SaintsRow3);
+    assert_ne!(sr3.save_snapshot_kind(), gta_sa.save_snapshot_kind());
+    assert_eq!(
+        SavesStrategy::SaintsRow2.id(),
+        "saints-row-2",
+        "Saints Row games select distinct save strategies"
     );
 }
 

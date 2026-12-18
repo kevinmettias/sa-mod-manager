@@ -1,4 +1,5 @@
 //! Recognizes a package that ships the Mod Loader runtime itself: a runtime distribution, not a mod.
+use crate::prelude::TargetStrategy;
 
 use super::{BTreeMap, InstallCandidate, PackageEntry, GameAdapterId, normalize_path, merge_install_candidate, BTreeSet, Component};
 
@@ -48,7 +49,9 @@ pub(in crate::planning::analysis) fn mark_loader_distribution(
         roots,
         InstallCandidate {
             source_root: "modloader".to_string(),
-            target_strategy: "loader root".to_string(),
+            target_strategy: TargetStrategy::LoaderRoot.label().to_string(),
+            target: TargetStrategy::LoaderRoot,
+            package_component: None,
             file_count: files.len(),
             total_bytes: files.iter().map(|entry| entry.size).sum(),
             component_paths: BTreeSet::from([Component::ModLoader]),

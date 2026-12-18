@@ -1,10 +1,12 @@
 //! Operations for the analyzer's install candidates: whole roots, or file by file when one folder holds several kinds.
 
-use super::{PackageReport, CommandOptions, PlanBuildCollections, PlanBuildContext, SourceStatsIndex, BTreeMap, BTreeSet, TargetKind, normalize_path, target_kind, PackageShape, PackageEntry, InstallCandidate, adapter_overlay_target, target_root_for, honest_target_kind, is_excluded_path, is_optional_source, is_option_selected, InstallOperation, collapse_modloader_source, file_name, adapter_unknown_folder_target, is_source_inside_option, option_paths_under, is_options_payload_variants, selected_option_sources, decomposed_option_sources, is_source_file, is_readme_name, decomposed_destination, DecomposedChild};
+use super::{PackageReport, CommandOptions, PlanBuildCollections, PlanBuildContext, SourceStatsIndex, BTreeMap, BTreeSet, TargetKind, normalize_path, target_kind, PackageShape, PackageEntry, InstallCandidate, adapter_overlay_target, target_root_for, honest_target_kind, is_excluded_path, is_optional_source, is_option_selected, InstallOperation, collapse_modloader_source, file_name, adapter_unknown_folder_target, is_source_inside_option, option_paths_under, is_options_payload_variants, selected_option_sources, decomposed_option_sources, is_source_file, is_readme_name, decomposed_destination, DecomposedChild, package_component_target_root};
+use crate::prelude::{PlanPlacement, TargetStrategy};
 
 pub(super) fn add_candidate_operations(
     report: &PackageReport,
     options: &CommandOptions,
+    placement: &PlanPlacement,
     package_id: &str,
     collections: &mut PlanBuildCollections,
 )
@@ -12,6 +14,7 @@ pub(super) fn add_candidate_operations(
     let mut context = PlanBuildContext {
         report,
         options,
+        placement,
         package_id,
         operations: collections.operations,
         warnings: collections.warnings,
@@ -106,8 +109,8 @@ pub(super) fn push_split_operations(
     // the source dropped every file of it as soon as it held an option.
     let option_groups = &context.report.option_groups;
     let target_kind = target_kind(candidate);
-    let target_root = adapter_overlay_target(&context.options.game_root, source)
-        .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
+    let target_root = adapter_overlay_target(context.placement, source)
+        .unwrap_or_else(|| target_root_for(context.placement, &target_kind, context.package_id));
     let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
     for file in &candidate.file_paths
     {
@@ -154,19 +157,28 @@ pub(super) fn push_plan_operation(
         context.report.shape,
         &context.report.entries,
     );
-    let source = collapse_modloader_source(context.report, &context.options.game_root, &source);
+    let source = collapse_modloader_source(context.report, context.placement, &source);
     if is_excluded_path(&source, &context.options.excludes)
     {
         return;
     }
     let target_kind = target_kind(candidate);
-    let target_root = if candidate.target_strategy == "loader root"
+    let target_root = if let Some(component) = &candidate.package_component
+        && let Some(root) = package_component_target_root(
+            context.placement,
+            component,
+            context.package_id,
+        )
+    {
+        root
+    }
+    else if candidate.target == TargetStrategy::LoaderRoot
     {
         // The loader distribution's own tree installs into the game's loader
         // folder; sandboxing it would hide its plugins from the loader.
         context.options.game_root.join("modloader")
     }
-    else if candidate.target_strategy == crate::planning::graphics_overlay::ENGINE_FOLDER_STRATEGY
+    else if candidate.target == TargetStrategy::EngineFolder
     {
         // ENB's engine folder keeps its name beside the game executable.
         context.options.game_root.join(file_name(&source))
@@ -187,11 +199,11 @@ pub(super) fn push_plan_operation(
         {
             source.as_str()
         };
-        adapter_overlay_target(&context.options.game_root, overlay_source)
+        adapter_overlay_target(context.placement, overlay_source)
             .or_else(|| {
                 if target_kind == TargetKind::ModLoader
                 {
-                    adapter_unknown_folder_target(&context.options.game_root, &source, candidate)
+                    adapter_unknown_folder_target(context.placement, &source, candidate)
                 }
                 else
                 {
@@ -200,8 +212,8 @@ pub(super) fn push_plan_operation(
             })
             .unwrap_or_else(|| {
                 target_root_for(
+                    context.placement,
                     &target_kind,
-                    &context.options.game_root,
                     context.package_id,
                 )
             })

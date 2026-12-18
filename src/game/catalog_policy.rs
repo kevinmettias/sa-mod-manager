@@ -6,13 +6,14 @@ use super::{GameInstall, GameAdapterId};
 /// none) is about the game `install`. A scoped rule applies to that game
 /// alone; an unscoped one belongs to the SA catalog, whose rules encode SA
 /// runtime semantics, so another game never matches one by coincidence. An
-/// install the manager cannot identify (`None`) is treated as San Andreas, the
-/// catalog's home.
+/// install the manager cannot identify (`None`) resolves no adapter, so no
+/// game-specific rule applies to it.
 pub(crate) fn is_compat_rule_applicable(install: Option<&GameInstall>, scope: Option<&str>) -> bool
 {
-    let adapter = install
-        .map(|install| install.adapter)
-        .unwrap_or(GameAdapterId::GtaSa);
+    let Some(adapter) = install.map(|install| install.adapter) else
+    {
+        return false;
+    };
     return match scope
     {
         Some(scope) => scope.trim().eq_ignore_ascii_case(adapter.as_str()),

@@ -1,0 +1,178 @@
+// check-test-coverage: allow-untested The identifier types are exercised through the package store tests that validate manifests and reject bad identifiers.
+//! Open, validated identifiers for games, packages, variants and capabilities.
+//!
+//! A closed enum is right for states the host itself owns (transaction state,
+//! package outcome). Extensible domain identities are data: a package can
+//! name a game the compiled host has never seen. Validation keeps them safe to
+//! store, log and display; `GameId::known_adapter` resolves the compiled
+//! adapters when one exists, and `None` means a missing adapter, never a
+//! silent fallback.
+
+use crate::prelude::*;
+use std::fmt;
+
+/// A valid identifier: lowercase ASCII letters and digits, separated by
+/// single hyphens; it starts and ends alphanumeric and is at most 64 bytes.
+pub(crate) fn validate_identifier(kind: &str, text: &str) -> Result<(), String>
+{
+    if text.is_empty()
+    {
+        return Err(format!("{kind} is empty"));
+    }
+    if text.len() > 64
+    {
+        return Err(format!("{kind} `{text}` is longer than 64 characters"));
+    }
+    if text.starts_with('-') || text.ends_with('-') || text.contains("--")
+    {
+        return Err(format!("{kind} `{text}` must not have an empty segment"));
+    }
+    for character in text.chars()
+    {
+        if !(character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+        {
+            return Err(format!(
+                "{kind} `{text}` contains `{character}`; use lowercase letters, digits and single hyphens"
+            ));
+        }
+    }
+    return Ok(());
+}
+
+macro_rules! open_identifier
+{
+    ($(#[$meta:meta])* $name:ident, $kind:literal) =>
+    {
+        $(#[$meta])*
+        #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+        pub(crate) struct $name(Box<str>);
+
+        impl $name
+        {
+            /// Parse and validate a persistent identifier.
+            pub(crate) fn parse(text: &str) -> Result<Self, String>
+            {
+                validate_identifier($kind, text)?;
+                return Ok(Self(text.into()));
+            }
+
+            /// The identifier as stored. A value of this type is always valid.
+            pub(crate) fn as_str(&self) -> &str
+            {
+                return &self.0;
+            }
+        }
+
+        impl fmt::Display for $name
+        {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+            {
+                return formatter.write_str(&self.0);
+            }
+        }
+
+        impl AsRef<str> for $name
+        {
+            fn as_ref(&self) -> &str
+            {
+                return &self.0;
+            }
+        }
+    };
+}
+
+open_identifier!(
+    /// A game identity, stable across installations and releases. The compiled
+    /// `GameAdapterId` is an optional adapter for it, not the identity itself.
+    GameId,
+    "game id"
+);
+
+open_identifier!(
+    /// A package identity (the directory name under a package root).
+    PackageId,
+    "package id"
+);
+
+open_identifier!(
+    /// A game variant identity (`sa-1.0`, `iv-ce`, `gtav-enhanced`, ...).
+    VariantId,
+    "variant id"
+);
+
+open_identifier!(
+    /// A capability identity named in `package.toml` (`save-layout`, ...).
+    CapabilityId,
+    "capability id"
+);
+
+/// A codec implementation identity (`gta-sa.radar-tiles`, `gta-v.save`):
+/// dot-separated segments of lowercase kebab-case.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub(crate) struct CodecId(Box<str>);
+
+impl CodecId
+{
+    /// Parse a codec id: dot-separated segments of lowercase kebab-case.
+    pub(crate) fn parse(text: &str) -> Result<Self, String>
+    {
+        if text.is_empty() || text.len() > 96
+        {
+            return Err(format!("codec id `{text}` must be 1 to 96 characters"));
+        }
+        if text.starts_with('.') || text.ends_with('.') || text.contains("..")
+        {
+            return Err(format!("codec id `{text}` must not have an empty segment"));
+        }
+        for segment in text.split('.')
+        {
+            if segment.is_empty()
+            {
+                return Err(format!("codec id `{text}` must not have an empty segment"));
+            }
+            validate_identifier("codec id", segment)
+                .map_err(|_| format!("codec id `{text}` has an invalid segment `{segment}`"))?;
+        }
+        return Ok(Self(text.into()));
+    }
+
+    /// The part before the first dot (the whole id when it has no dot).
+    pub(crate) fn namespace(&self) -> &str
+    {
+        return self.0.split_once('.').map_or(&self.0, |(namespace, _)| namespace);
+    }
+
+    /// The part after the first dot (the whole id when it has no dot).
+    pub(crate) fn name(&self) -> &str
+    {
+        return self.0.split_once('.').map_or(&self.0, |(_, name)| name);
+    }
+
+    pub(crate) fn as_str(&self) -> &str
+    {
+        return &self.0;
+    }
+}
+
+impl fmt::Display for CodecId
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(&self.0);
+    }
+}
+
+impl GameId
+{
+    /// The compiled adapter for this game, when the host implements one.
+    pub(crate) fn known_adapter(&self) -> Option<GameAdapterId>
+    {
+        return GameAdapterId::from_key(self.as_str());
+    }
+
+    /// The identity of a compiled adapter.
+    pub(crate) fn from_adapter(adapter: GameAdapterId) -> Self
+    {
+        return Self(adapter.as_str().into());
+    }
+}

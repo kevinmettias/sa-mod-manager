@@ -1,4 +1,5 @@
 //! Readme placements that outrank the detector: a folder the author puts in the game folder, or names as the one source.
+use crate::prelude::TargetStrategy;
 
 use super::{PackageReport, BTreeSet, ReadmeAction, normalize_path, BTreeMap, InstallCandidate, Component, is_path_under_source, has_alternative_list_instruction, ReadmeInstruction, path_component_words, quoted_spans_in_text};
 
@@ -28,7 +29,7 @@ pub(in crate::planning::analysis) fn apply_readme_placement_instructions(report:
     let mirrored_sources: BTreeSet<String> = report
         .install_candidates
         .iter()
-        .filter(|candidate| candidate.target_strategy.contains("modloader"))
+        .filter(|candidate| candidate.target.mentions_modloader())
         .map(|candidate| normalize_path(&candidate.source_root).to_ascii_lowercase())
         .filter(|source| placements.contains(source))
         .collect();
@@ -52,6 +53,8 @@ pub(in crate::planning::analysis) fn apply_readme_placement_instructions(report:
         let entry = merged.entry(source).or_insert_with(|| InstallCandidate {
             source_root: candidate.source_root.clone(),
             target_strategy: String::new(),
+            target: TargetStrategy::Other,
+            package_component: None,
             file_count: 0,
             total_bytes: 0,
             component_paths: BTreeSet::new(),
@@ -65,7 +68,8 @@ pub(in crate::planning::analysis) fn apply_readme_placement_instructions(report:
     let mut placed = Vec::new();
     for (_, mut candidate) in merged
     {
-        candidate.target_strategy = README_PLACEMENT_TARGET_STRATEGY.to_string();
+        candidate.target = TargetStrategy::ReadmePlacement;
+        candidate.target_strategy = candidate.target.label().to_string();
         candidate.component_paths.remove(&Component::ModLoaderContent);
         let source_path = normalize_path(&candidate.source_root);
         candidate.file_paths = report
@@ -110,13 +114,7 @@ pub(in crate::planning::analysis) fn is_runtime_payload_path(path: &str) -> bool
     let Some(name) = path.rsplit('/').next() else {
         return false;
     };
-    let name = name.to_ascii_lowercase();
-    return crate::constants::loader_proxy_file_names()
-        .iter()
-        .any(|known| *known == name)
-        || crate::constants::game_executable_names()
-            .iter()
-            .any(|known| *known == name);
+    return crate::constants::is_runtime_layer_name(name);
 }
 
 /// When a package's readme names exactly one source folder with high

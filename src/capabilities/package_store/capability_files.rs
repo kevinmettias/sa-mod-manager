@@ -3,15 +3,24 @@
 
 use crate::prelude::*;
 
-const CAPABILITY_FILES: [(&str, &str); 3] = [
+const CAPABILITY_FILES: [(&str, &str); 12] = [
     ("save-layout", "save-layout.toml"),
     ("progress", "progress.toml"),
     ("world-map", "world-map.toml"),
+    ("discovery", "discovery.toml"),
+    ("placement", "placement.toml"),
+    ("saves", "saves.toml"),
+    ("components", "components.toml"),
+    ("variants", "variants.toml"),
+    ("bootstrap", "bootstrap.toml"),
+    ("diagnostics", "diagnostics.toml"),
+    ("codecs", "codecs.toml"),
+    ("load-order", "load-order.toml"),
 ];
 
 pub(super) fn validate_capability_files(
     directory: &Path,
-    capabilities: &[String],
+    capabilities: &[CapabilityId],
 ) -> Result<(), String>
 {
     let mut declared = BTreeSet::new();
@@ -21,7 +30,7 @@ pub(super) fn validate_capability_files(
         {
             return Err(format!("capability `{capability}` is listed twice"));
         }
-        let Some(file) = capability_file(capability) else
+        let Some(file) = capability_file(capability.as_str()) else
         {
             return Err(format!("unknown capability `{capability}`"));
         };

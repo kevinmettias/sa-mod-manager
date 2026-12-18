@@ -1,6 +1,6 @@
 //! `games`, `game` and `game version`: discovered installs, the installed mod infrastructure and the game version.
 
-use crate::prelude::{AppError, discover_installs, discovery_roots, env, evaluate_all_game_compat, GameCompatStatus, inspect_game, load_instances, PathBuf, refresh_game_version, register_installs, unregister_instance};
+use crate::prelude::{AppError, discover_external_installs, discover_installs, discovery_roots, env, evaluate_all_game_compat, GameCompatStatus, inspect_game, load_instances, PathBuf, refresh_game_version, register_installs, unregister_instance};
 use super::{optional_game_root_from_raw_arguments, usage_error, default_game_root_path, GAME_FLAG, GAME_FLAG_REQUIRES_PATH, print_json_report};
 
 pub(super) fn handle_game_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -63,14 +63,35 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
         roots = discovery_roots(&default_game_root_path(), &load_instances());
     }
     let installs = discover_installs(&roots);
+    let external_installs = crate::capabilities::platform_package_roots()
+        .and_then(|package_roots| crate::capabilities::load_packages(&package_roots))
+        .map(|packages| discover_external_installs(&roots, &packages))
+        .unwrap_or_default();
     if json
     {
-        let text = serde_json::to_string_pretty(&installs)
+        let mut entries: Vec<serde_json::Value> = installs
+            .iter()
+            .map(|install| serde_json::to_value(install))
+            .collect::<Result<_, _>>()
+            .map_err(|err| AppError::Tool(format!("serialize game installs: {err}")))?;
+        for external in &external_installs
+        {
+            entries.push(serde_json::json!({
+                "kind": "external-package",
+                "game": external.game,
+                "adapter": null,
+                "display_name": external.game.as_str(),
+                "root": external.root.display().to_string(),
+                "executable": external.executable,
+                "variants": external.variants,
+            }));
+        }
+        let text = serde_json::to_string_pretty(&entries)
             .map_err(|err| AppError::Tool(format!("serialize game installs: {err}")))?;
         println!("{text}");
         return Ok(());
     }
-    if installs.is_empty()
+    if installs.is_empty() && external_installs.is_empty()
     {
         println!("No supported game installs found. Pass --roots <steam common folder>.");
         return Ok(());
@@ -81,6 +102,28 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
         {
             Some(path) => println!("registered {} installs in {}", installs.len(), path.display()),
             None => println!("could not determine a registry location; set a config path"),
+        }
+    }
+    for external in &external_installs
+    {
+        println!(
+            "{} [external package game] {}",
+            external.game,
+            external.root.display()
+        );
+        println!("  executable: {}", external.executable);
+        for variant in &external.variants
+        {
+            println!(
+                "  {} ({}): {}",
+                variant.display_name,
+                variant.id,
+                variant.executables.join(", ")
+            );
+            if !variant.episodes.is_empty()
+            {
+                println!("    episodes: {}", variant.episodes.join(", "));
+            }
         }
     }
     for install in installs

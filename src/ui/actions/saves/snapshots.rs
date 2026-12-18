@@ -3,7 +3,8 @@
 use super::super::super::san_andreas_mod_ui::{
     ConfirmAction, PendingConfirm, SanAndreasModUi,
 };
-use super::{resolve_save_policy, SavePolicyOverrides, scan_saves_for_adapter, list_save_snapshots, save_history, SaveBackupMode, PathBuf, set_profile_save_policy, acquire_run_lock, restore_save_snapshot, ForceMode, snapshot_saves};
+use super::{resolve_save_policy, SavePolicyOverrides, list_save_snapshots, save_history, SaveBackupMode, PathBuf, set_profile_save_policy, acquire_run_lock, restore_save_snapshot, ForceMode, snapshot_saves};
+use crate::prelude::scan_saves_for_rules;
 
 impl SanAndreasModUi
 {
@@ -17,7 +18,11 @@ impl SanAndreasModUi
         {
             // Match the CLI: scan for the install's adapter (SA slots vs GTA IV
             // SGTA4xx / Saints Row), not the SA pattern only.
-            Some(root) => scan_saves_for_adapter(root, policy.adapter).unwrap_or_default(),
+            Some(root) =>
+            {
+                let rules = policy.save_rules();
+                scan_saves_for_rules(root, rules.as_ref()).unwrap_or_default()
+            }
             None => Vec::new(),
         };
         self.save_panel.policy = Some(policy.clone());

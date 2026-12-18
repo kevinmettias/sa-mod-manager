@@ -88,13 +88,7 @@ pub(super) fn is_protected_runtime_file(file: &Path) -> bool
     let Some(name) = file.file_name().and_then(OsStr::to_str) else {
         return false;
     };
-    let name = name.to_ascii_lowercase();
-    return crate::constants::loader_proxy_file_names()
-        .iter()
-        .any(|known| *known == name)
-        || crate::constants::game_executable_names()
-            .iter()
-            .any(|known| *known == name);
+    return crate::constants::is_runtime_layer_name(name);
 }
 
 /// Whether the adapter treats this file name as game save data, which belongs

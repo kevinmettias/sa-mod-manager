@@ -43,6 +43,8 @@ pub(super) fn classify_entries(report: &mut PackageReport)
     // Placement overrides that are adapter-specific: scripts/ () for GTA IV/V and
     // Mods/ trees for Saints Row.
     let adapter = discover_install_at(&report.game_root).map(|install| install.adapter);
+    let package_components =
+        crate::game::external_component_rules_for_root(&report.game_root);
 
     let mut probes_left = if is_package_reads_in_process(&report.package)
     {
@@ -60,7 +62,7 @@ pub(super) fn classify_entries(report: &mut PackageReport)
         {
             promoted_readmes.push(entry.path.clone());
         }
-        classify_package_entry(entry, &mut roots, &mut state, adapter);
+        classify_package_entry(entry, &mut roots, &mut state, adapter, &package_components);
     }
     // Instruction documents found by content go first: they are the documents
     // that say how to install, and the readme sample below is bounded.

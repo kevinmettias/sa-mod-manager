@@ -1,7 +1,8 @@
-//! Listing a save folder's slots for each game's naming: GTA SA slots, Rockstar profile saves and Saints Row saves.
+//! Listing a save folder's slots: one scan per save strategy kind, matching names with the shared `SaveScanKind` predicate.
 
-use super::super::saves_reconstruction::is_save_slot_name;
 use super::{Serialize, Path, AppError, ErrorContext, fs, GameAdapterId, collect_files_recursive, OsStr, UNIX_EPOCH};
+use crate::game::SaveScanKind;
+use crate::prelude::{SaveRules, SaveSpec};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaveFile
@@ -16,29 +17,7 @@ pub(crate) struct SaveFile
 /// Save slots under `root` (`GTASAsf*.b`), sorted by name.
 pub(crate) fn scan_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
 {
-    let entries = fs::read_dir(root)
-        .with_context(|| format!("read save directory {}", root.display()))?;
-    let mut saves = Vec::new();
-    for entry in entries
-    {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().to_string();
-        if !is_save_slot_name(&name)
-        {
-            continue;
-        }
-        let path = entry.path();
-        let metadata = entry.metadata()?;
-        saves.push(SaveFile {
-            slot: save_slot(&name),
-            name,
-            path: path.display().to_string(),
-            size: metadata.len(),
-            mtime_unix: modified_unix(&metadata),
-        });
-    }
-    saves.sort_by(|left, right| left.name.cmp(&right.name));
-    return Ok(saves);
+    return scan_saves_by_kind(root, SaveScanKind::Generic);
 }
 
 pub(crate) fn scan_saves_for_adapter(
@@ -46,77 +25,44 @@ pub(crate) fn scan_saves_for_adapter(
     adapter: Option<GameAdapterId>,
 ) -> Result<Vec<SaveFile>, AppError>
 {
-    let kind = adapter
-        .map(|adapter| adapter.save_scan_kind())
-        .unwrap_or(crate::game::SaveScanKind::Generic);
-    return match kind
+    return scan_saves_for_rules(root, adapter.map(SaveRules::Adapter).as_ref());
+}
+
+/// Scan `root` using resolved save rules: a compiled adapter's strategy or an
+/// external package's saves specification. With no rules, the historical SA
+/// layout applies.
+pub(crate) fn scan_saves_for_rules(
+    root: &Path,
+    rules: Option<&SaveRules>,
+) -> Result<Vec<SaveFile>, AppError>
+{
+    return match rules
     {
-        crate::game::SaveScanKind::Star(prefix) => scan_rstar_saves(root, prefix),
-        crate::game::SaveScanKind::SaintsRow2 => scan_saints_row2_saves(root),
-        crate::game::SaveScanKind::SaintsRow3 => scan_saints_row3_saves(root),
-        crate::game::SaveScanKind::Generic => scan_saves(root),
+        None => scan_saves_by_kind(root, SaveScanKind::Generic),
+        Some(SaveRules::Adapter(adapter)) => scan_saves_by_kind(root, adapter.save_scan_kind()),
+        Some(SaveRules::Package(spec)) => scan_package_saves(root, spec),
     };
 }
 
-/// Rockstar profile saves: `SGTA4xx` (GTA IV/EFLC) and `SGTA5xxx` (GTA V) live
-/// under `Profiles/<id>/`, so the scan is recursive.
-pub(super) fn scan_rstar_saves(root: &Path, prefix: &str) -> Result<Vec<SaveFile>, AppError>
+fn scan_package_saves(root: &Path, spec: &SaveSpec) -> Result<Vec<SaveFile>, AppError>
 {
-    let files = collect_files_recursive(root)?;
-    let mut saves = Vec::new();
-    for path in files
+    let paths = if spec.recursive
     {
-        let name = path
-            .file_name()
-            .and_then(OsStr::to_str)
-            .unwrap_or("")
-            .to_string();
-        if !is_rstar_save_name(&name, prefix)
-        {
-            continue;
-        }
-        let metadata = fs::metadata(&path)?;
-        saves.push(SaveFile {
-            slot: rstar_save_slot(&name, prefix),
-            name,
-            path: path.display().to_string(),
-            size: metadata.len(),
-            mtime_unix: modified_unix(&metadata),
-        });
+        collect_files_recursive(root)?
     }
-    saves.sort_by(|left, right| left.path.cmp(&right.path));
-    return Ok(saves);
-}
-
-pub(super) fn is_rstar_save_name(name: &str, prefix: &str) -> bool
-{
-    let lower = name.to_ascii_lowercase();
-    return lower.starts_with(prefix)
-        && lower.len() > prefix.len()
-        && lower[prefix.len()..].chars().all(|character| character.is_ascii_digit());
-}
-
-pub(super) fn rstar_save_slot(name: &str, prefix: &str) -> Option<u32>
-{
-    let lower = name.to_ascii_lowercase();
-    let digits = lower.strip_prefix(prefix)?;
-    return digits.parse::<u32>().ok();
-}
-
-/// Saints Row 2 saves are `*.bbsave` files beside `profile.dat`/`settings.dat`
-/// under `%LOCALAPPDATA%\THQ\Saints Row 2`.
-pub(super) fn scan_saints_row2_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
-{
-    let files = collect_files_recursive(root)?;
+    else
+    {
+        flat_files(root)?
+    };
     let mut saves = Vec::new();
-    for path in files
+    for path in paths
     {
         let name = path
             .file_name()
             .and_then(OsStr::to_str)
             .unwrap_or("")
             .to_string();
-        if !name.to_ascii_lowercase().ends_with(".bbsave")
+        if !spec.matches_file_name(&name)
         {
             continue;
         }
@@ -133,42 +79,66 @@ pub(super) fn scan_saints_row2_saves(root: &Path) -> Result<Vec<SaveFile>, AppEr
     return Ok(saves);
 }
 
-/// Saints Row 3/Remastered saves are `*.sr3s_pc` (Remastered) or `*.sr3s`
-/// files inside the Steam cloud `remote` folder.
-pub(super) fn scan_saints_row3_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
+/// Rockstar profile saves (`SGTA4xx`, `SGTA5xxx`), Saints Row saves
+/// (`*.bbsave`, `*.sr3s_pc`/`*.sr3s`) live under subfolders, so those kinds
+/// scan recursively; the generic GTA SA layout is a flat folder.
+fn scan_saves_by_kind(root: &Path, kind: SaveScanKind) -> Result<Vec<SaveFile>, AppError>
 {
-    let files = collect_files_recursive(root)?;
+    let paths = match kind
+    {
+        SaveScanKind::Generic => flat_files(root)?,
+        SaveScanKind::Star(_) | SaveScanKind::SaintsRow2 | SaveScanKind::SaintsRow3 =>
+        {
+            collect_files_recursive(root)?
+        }
+    };
     let mut saves = Vec::new();
-    for path in files
+    for path in paths
     {
         let name = path
             .file_name()
             .and_then(OsStr::to_str)
             .unwrap_or("")
             .to_string();
-        let lower = name.to_ascii_lowercase();
-        if !(lower.ends_with(".sr3s_pc") || lower.ends_with(".sr3s"))
+        if !kind.matches_file_name(&name)
         {
             continue;
         }
         let metadata = fs::metadata(&path)?;
         saves.push(SaveFile {
-            slot: None,
+            slot: kind.slot_for(&name),
             name,
             path: path.display().to_string(),
             size: metadata.len(),
             mtime_unix: modified_unix(&metadata),
         });
     }
-    saves.sort_by(|left, right| left.path.cmp(&right.path));
+    if kind == SaveScanKind::Generic
+    {
+        saves.sort_by(|left, right| left.name.cmp(&right.name));
+    }
+    else
+    {
+        saves.sort_by(|left, right| left.path.cmp(&right.path));
+    }
     return Ok(saves);
 }
 
-pub(super) fn save_slot(name: &str) -> Option<u32>
+fn flat_files(root: &Path) -> Result<Vec<std::path::PathBuf>, AppError>
 {
-    let lower = name.to_ascii_lowercase();
-    let digits = lower.strip_prefix("gtasasf")?.strip_suffix(".b")?;
-    return digits.parse::<u32>().ok();
+    let entries = fs::read_dir(root)
+        .with_context(|| format!("read save directory {}", root.display()))?;
+    let mut paths = Vec::new();
+    for entry in entries
+    {
+        paths.push(entry?.path());
+    }
+    return Ok(paths);
+}
+
+fn save_slot(name: &str) -> Option<u32>
+{
+    return SaveScanKind::Generic.slot_for(name);
 }
 
 pub(super) fn modified_unix(metadata: &fs::Metadata) -> u64
@@ -181,19 +151,24 @@ pub(super) fn modified_unix(metadata: &fs::Metadata) -> u64
         .unwrap_or(0);
 }
 
-/// Whether a file name is one of this game's save slots, by the naming the
-/// scans above use; with no adapter known, every file counts.
+/// Whether a file name is one of this game's save slots, by the shared
+/// `SaveScanKind` predicate the scans also use; with no adapter known, every
+/// file counts.
 pub(crate) fn is_save_file_name(name: &str, adapter: Option<GameAdapterId>) -> bool
 {
     let Some(adapter) = adapter else {
         return true;
     };
-    let lower = name.to_ascii_lowercase();
-    return match adapter.save_scan_kind()
+    return adapter.is_save_file_name(name);
+}
+
+/// Whether `name` is a save under resolved rules; with no rules, every file
+/// counts as before.
+pub(crate) fn is_save_file_name_for_rules(name: &str, rules: Option<&SaveRules>) -> bool
+{
+    let Some(rules) = rules else
     {
-        crate::game::SaveScanKind::Star(prefix) => is_rstar_save_name(name, prefix),
-        crate::game::SaveScanKind::SaintsRow2 => lower.ends_with(".bbsave"),
-        crate::game::SaveScanKind::SaintsRow3 => lower.ends_with(".sr3s_pc") || lower.ends_with(".sr3s"),
-        crate::game::SaveScanKind::Generic => is_save_slot_name(name),
+        return true;
     };
+    return rules.matches_file_name(name);
 }

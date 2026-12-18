@@ -345,6 +345,8 @@ fn candidate_shape(path: &str) -> InstallCandidate
     return InstallCandidate {
         source_root: path.to_string(),
         target_strategy: "game root".to_string(),
+        target: TargetStrategy::GameRoot,
+        package_component: None,
         file_count: 1,
         total_bytes: 1,
         component_paths: BTreeSet::new(),

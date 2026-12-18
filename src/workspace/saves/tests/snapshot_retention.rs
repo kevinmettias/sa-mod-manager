@@ -20,6 +20,7 @@ fn snapshots_are_copied_and_pruned_to_retention()
         .expect("the test fixture is created before this assertion reads it");
     let policy = ResolvedSavePolicy {
         adapter: None,
+        package_saves: None,
         mode: SaveBackupMode::Snapshot,
         save_root: Some(save_root.clone()),
         backup_dir: backup_root.clone(),
@@ -65,6 +66,7 @@ pub(super) fn snapshot_fixture(name: &str, retention: usize) -> SnapshotFixture
     fs::write(saves.join("GTASAsf1.b"), b"one").fixture("write save");
     let policy = ResolvedSavePolicy {
         adapter: None,
+        package_saves: None,
         mode: SaveBackupMode::Snapshot,
         save_root: Some(saves.clone()),
         backup_dir: root.join("backups"),

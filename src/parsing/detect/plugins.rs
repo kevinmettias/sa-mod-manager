@@ -1,4 +1,5 @@
 //! Loader proxy DLLs, ASI plugins, ScriptHookDotNet scripts and the plugin configs that sit beside them.
+use crate::prelude::TargetStrategy;
 
 use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, component_root};
 
@@ -11,7 +12,7 @@ pub(super) fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> O
     let [name] = detection.parts else {
         return None;
     };
-    if !crate::constants::loader_proxy_file_names().contains(name)
+    if !crate::constants::is_loader_proxy_file_name(name)
     {
         return None;
     }
@@ -26,7 +27,7 @@ pub(super) fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> O
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: detection.path,
-            target: "game root",
+            target: TargetStrategy::GameRoot,
         },
         detection.size,
         metadata,
@@ -53,7 +54,7 @@ pub(super) fn detect_asi_candidate(detection: &CandidateDetection) -> Option<Ins
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root,
-                target: "game root or modloader/<mod>",
+                target: TargetStrategy::GameRootOrModLoader,
             },
             size,
             metadata,
@@ -82,7 +83,7 @@ pub(super) fn detect_scripts_candidate(detection: &CandidateDetection) -> Option
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root,
-            target: "scripts folder",
+            target: TargetStrategy::ScriptsFolder,
         },
         detection.size,
         metadata,
@@ -106,7 +107,7 @@ pub(super) fn detect_plugin_config_candidate(detection: &CandidateDetection) -> 
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root,
-                target: "same target as plugin",
+                target: TargetStrategy::SameAsPlugin,
             },
             size,
             metadata,

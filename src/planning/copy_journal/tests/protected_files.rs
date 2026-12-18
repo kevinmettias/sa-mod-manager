@@ -25,6 +25,27 @@ fn runtime_layer_files_are_protected_at_copy_time()
     ));
     assert!(protected_file_kind(Path::new("plugins/thing.asi"), &root.join("plugins").join("thing.asi"), &root).is_none());
     fs::remove_dir_all(&root).expect("remove fixture");
+
+    // Both Saints Row 3 save spellings are saves for copy protection.
+    let sr3 = env::temp_dir().join(format!(
+        "sa-mod-manager-sr3-save-guard-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&sr3).expect("create fixture");
+    fs::write(sr3.join("SaintsRowTheThird.exe"), b"exe").expect("write fixture");
+    for name in ["sr3save_00.sr3s_pc", "sr3save_01.sr3s"]
+    {
+        let path = sr3.join("saves").join(name);
+        assert!(
+            matches!(
+                protected_file_kind(&sr3.join("saves").join(name), &path, &sr3),
+                Some(ProtectedFileKind::SaveData)
+            ),
+            "{name} is save data"
+        );
+    }
+    fs::remove_dir_all(&sr3).expect("remove fixture");
 }
 
 /// Every folder the state-destination fixture writes into.

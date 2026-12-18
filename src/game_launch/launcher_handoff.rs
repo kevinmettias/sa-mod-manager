@@ -42,6 +42,15 @@ const LAUNCHER_HOLD_LIMIT: Duration = Duration::from_secs(15 * 60);
 #[cfg(test)]
 const LAUNCHER_HOLD_LIMIT: Duration = Duration::from_secs(4);
 
+/// How long to wait after the game closes for the store launcher started by
+/// this launch to finish its cloud-save sync and exit. A save session must not
+/// capture or normalise the save folder while the launcher is still swapping
+/// the synced saves into it.
+#[cfg(not(test))]
+const LAUNCHER_SETTLE_LIMIT: Duration = Duration::from_secs(20);
+#[cfg(test)]
+const LAUNCHER_SETTLE_LIMIT: Duration = Duration::from_secs(1);
+
 /// How long a launched program must run to count as the play session itself:
 /// short for a program that is the game, long for a launcher or a program that
 /// hands off to one, and long when the program is not known.
@@ -107,6 +116,10 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
             }
             if played
             {
+                if uses_platform_launcher
+                {
+                    wait_for_platform_launcher_settle(launched_unix);
+                }
                 return;
             }
             // A store launcher this launch started still holds the hand-off.
@@ -157,6 +170,28 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
     }
 }
 
+/// Wait for the store launcher that started for this launch to finish syncing
+/// cloud saves and exit, so the session ends on the saves the launcher left in
+/// the folder. Bounded: a launcher the player keeps open must not hold the
+/// session forever.
+fn wait_for_platform_launcher_settle(launched_unix: u64)
+{
+    let Some(deadline) = Instant::now().checked_add(LAUNCHER_SETTLE_LIMIT) else
+    {
+        return;
+    };
+    let mut announced = false;
+    while Instant::now() < deadline && is_platform_launcher_running_since(launched_unix)
+    {
+        if !announced
+        {
+            announced = true;
+            log_info!("the game closed; waiting for the store launcher to finish its cloud-save sync");
+        }
+        std::thread::sleep(HANDOFF_POLL);
+    }
+}
+
 /// Process ids running one of this install's game executables (by name, then
 /// confirmed by the image's full path, so a copy of the game elsewhere does not
 /// count). Always empty off Windows.
@@ -164,10 +199,7 @@ pub(crate) fn running_install_programs(game_root: &Path) -> Vec<u32>
 {
     #[cfg(windows)]
     {
-        let names: Vec<String> = crate::constants::game_executable_names()
-            .iter()
-            .map(|name| name.to_ascii_lowercase())
-            .collect();
+        let names: Vec<String> = crate::constants::all_game_executable_names();
         let root = comparable_path(&game_root.canonicalize().unwrap_or_else(|_| game_root.to_path_buf()));
         return winproc::running_programs()
             .into_iter()

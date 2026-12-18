@@ -1,7 +1,7 @@
 //! Recording the saves a run wrote, read from its journal after the game exits.
 
 use crate::workspace::saves_reconstruction::{append_jsonl, provenance_path};
-use super::{Path, AppError, read_capped, MAX_CONTROL_FILE_BYTES, resolve_save_policy, SavePolicyOverrides, scan_saves_for_adapter, fs, json_escape, unescape_value};
+use super::{Path, AppError, read_capped, MAX_CONTROL_FILE_BYTES, resolve_save_policy, SavePolicyOverrides, scan_saves_for_rules, fs, json_escape, unescape_value};
 
 /// Record the saves whose mtimes fall inside a run, once per save+mtime. Called
 /// after the game exits, before rollback.
@@ -19,10 +19,11 @@ pub(crate) fn observe_saves_for_journal(
         .and_then(|value| value.parse::<u64>().ok())
         .unwrap_or(0);
     let policy = resolve_save_policy(game_root, &profile, &SavePolicyOverrides::default());
+    let rules = policy.save_rules();
     let Some(root) = policy.save_root else {
         return Ok(());
     };
-    let saves = scan_saves_for_adapter(&root, policy.adapter)?;
+    let saves = scan_saves_for_rules(&root, rules.as_ref())?;
     let path = provenance_path(game_root, "saves.jsonl");
     let existing = fs::read_to_string(&path).unwrap_or_default();
     for save in saves

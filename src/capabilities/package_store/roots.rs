@@ -18,8 +18,20 @@ pub(crate) fn platform_package_roots() -> Result<PackageRoots, AppError>
             executable.display()
         )));
     };
+    // Settings initialization itself asks for game executables (startup
+    // warnings), which may consult package discovery: reading configured
+    // roots through `settings()` there would re-enter the OnceLock. Until
+    // settings exist, only installed and bundled roots are scanned.
+    let configured = if crate::settings::settings_initialized()
+    {
+        crate::settings::configured_package_roots()
+    }
+    else
+    {
+        Vec::new()
+    };
     return Ok(PackageRoots {
-        configured: crate::settings::configured_package_roots(),
+        configured,
         installed,
         bundled: folder.join("packages"),
     });

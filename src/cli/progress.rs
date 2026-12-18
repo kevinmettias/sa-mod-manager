@@ -7,7 +7,7 @@ use crate::capabilities::progress::{
 };
 use crate::prelude::{
     AppError, Path, PathBuf, SavePolicyOverrides, fs, read_active_profile, resolve_save_policy,
-    scan_saves_for_adapter,
+    scan_saves_for_rules,
 };
 use super::{default_game_root_path, print_json_report, usage_error};
 
@@ -68,13 +68,14 @@ pub(super) fn default_save_path() -> Result<PathBuf, AppError>
     let game_root = default_game_root_path();
     let profile = read_active_profile(&game_root);
     let policy = resolve_save_policy(&game_root, &profile, &SavePolicyOverrides::default());
+    let rules = policy.save_rules();
     let Some(root) = policy.save_root else
     {
         return Err(AppError::Usage(
             "no default save root was resolved; pass a save file".to_string(),
         ));
     };
-    let saves = scan_saves_for_adapter(&root, policy.adapter)?;
+    let saves = scan_saves_for_rules(&root, rules.as_ref())?;
     let mut newest: Option<(u64, PathBuf)> = None;
     for save in saves
     {

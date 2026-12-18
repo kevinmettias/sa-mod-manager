@@ -1,6 +1,7 @@
 //! `saves policy` and `saves discover`: the resolved save policy and the save roots it finds.
 
-use super::{ResolvedSavePolicy, AppError, discover_save_root_for_adapter, scan_saves_for_adapter};
+use super::{ResolvedSavePolicy, AppError};
+use crate::prelude::{discover_save_root_for_policy, scan_saves_for_rules};
 
 /// Print the resolved save policy for the active profile.
 pub(in crate::cli) fn print_saves_policy(profile: &str, policy: &ResolvedSavePolicy) -> Result<(), AppError>
@@ -22,9 +23,10 @@ pub(in crate::cli) fn print_saves_policy(profile: &str, policy: &ResolvedSavePol
 
 pub(in crate::cli) fn print_saves_discovery(policy: &ResolvedSavePolicy) -> Result<(), AppError>
 {
-    let root = discover_save_root_for_adapter(policy.adapter, policy.save_root.as_deref())?;
+    let root = discover_save_root_for_policy(policy, policy.save_root.as_deref())?;
     println!("save root: {}", root.display());
-    let saves = scan_saves_for_adapter(&root, policy.adapter)?;
+    let rules = policy.save_rules();
+    let saves = scan_saves_for_rules(&root, rules.as_ref())?;
     if saves.is_empty()
     {
         println!("(no GTASAsf*.b saves)");

@@ -143,6 +143,10 @@ fn collect_adapter_doctor_report(
             GameAdapterId::GtaSa => {}
         }
     }
+    else if let Some(spec) = crate::game::external_diagnostics_spec_for_root(game_root)
+    {
+        return Ok(collect_external_package_doctor(game_root, &spec));
+    }
     let mut findings = Vec::new();
     collect_infrastructure_findings(game_root, runtime_root, &mut findings);
     collect_version_findings(runtime_root, &mut findings);
@@ -171,6 +175,90 @@ fn collect_adapter_doctor_report(
             latest_journal,
             last_run,
         }));
+}
+
+fn collect_external_package_doctor(
+    game_root: &Path,
+    spec: &crate::capabilities::package_store::DiagnosticsSpec,
+) -> DoctorReport
+{
+    let mut findings = Vec::new();
+    for check in &spec.checks
+    {
+        let path = game_root.join(&check.path);
+        let present = if check.directory
+        {
+            path.is_dir()
+        }
+        else
+        {
+            path.is_file()
+        };
+        let severity = if present
+        {
+            Severity::Info
+        }
+        else if check.required
+        {
+            Severity::Error
+        }
+        else
+        {
+            Severity::Warning
+        };
+        let title = if present
+        {
+            format!("{} is present", check.label)
+        }
+        else
+        {
+            format!("{} is missing", check.label)
+        };
+        let id = format!("package.{}", check.id);
+        FindingDraft::new("package", &id, severity, &title)
+        .detail(format!(
+            "{} ({})",
+            check.path,
+            if present { "present" } else { "missing" }
+        ))
+        .evidence(vec![format!("path: {}", path.display())])
+        .push(&mut findings);
+    }
+    for log in &spec.logs
+    {
+        let path = game_root.join(&log.path);
+        let Ok(text) = fs::read_to_string(&path) else
+        {
+            continue;
+        };
+        if !text.to_ascii_lowercase().contains(&log.contains.to_ascii_lowercase())
+        {
+            continue;
+        }
+        let severity = match log.severity.as_str()
+        {
+            "error" => Severity::Error,
+            "info" => Severity::Info,
+            _ => Severity::Warning,
+        };
+        let id = format!("package.log.{}", log.id);
+        FindingDraft::new("package", &id, severity, &log.label)
+            .detail(format!(
+                "{} matched `{}`",
+                log.path, log.contains
+            ))
+            .evidence(vec![format!("path: {}", path.display())])
+            .push(&mut findings);
+    }
+    let profile = read_active_profile(game_root);
+    return DoctorReport::new(DoctorReportSeed {
+        game_root,
+        profile,
+        activated_profile: None,
+        findings,
+        latest_journal: None,
+        last_run: None,
+    });
 }
 
 fn count_files(root: &Path) -> usize

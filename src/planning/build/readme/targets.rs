@@ -1,6 +1,6 @@
 //! Where a readme copy instruction's target lands, and the install root an accepted readme proposal adds.
 
-use super::{Path, ModInstallRootJson, normalize_path, target_template, AppError, target_root_for, path_from_package_root, plan_adapter, TargetKind, PathBuf};
+use super::{Path, ModInstallRootJson, normalize_path, target_template, AppError, target_root_for, path_from_package_root, PlanPlacement, TargetKind, PathBuf};
 
 /// Build the `mod.json` install root a readme "copy source -> target" instruction
 /// implies, using the exact kind/target mapping the automatic import path uses so
@@ -20,7 +20,8 @@ pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> Mo
 {
     let source = normalize_path(request.source);
     let target = normalize_path(request.target);
-    let Ok(resolved) = resolve_readme_target(request.game_root, request.package_id, &target) else
+    let placement = PlanPlacement::resolve(request.game_root);
+    let Ok(resolved) = resolve_readme_target(&placement, request.package_id, &target) else
     {
         // A target that leaves the game: kept as written, so the install-root
         // validation the caller runs refuses it.
@@ -53,12 +54,13 @@ pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> Mo
 /// manager's own package folder, the same target the detector candidates use;
 /// a literal path stays under the game root; and on a ModLoader game a game
 /// asset folder goes into the package's own ModLoader folder.
-pub(in crate::planning::build) fn resolve_readme_target(game_root: &Path, package_id: &str, target: &str) -> Result<ReadmeTarget, AppError>
+pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacement, package_id: &str, target: &str) -> Result<ReadmeTarget, AppError>
 {
+    let game_root = placement.game_root();
     let target_kind = readme_target_kind(target);
     let target_root = if is_canonical_readme_target(target)
     {
-        let root = target_root_for(&target_kind, game_root, package_id);
+        let root = target_root_for(placement, &target_kind, package_id);
         if is_package_gta3_img_target(target)
         {
             root.join("gta3.img")
@@ -74,7 +76,7 @@ pub(in crate::planning::build) fn resolve_readme_target(game_root: &Path, packag
         game_root.join(path)
     };
     return Ok(overlay_readme_target(OverlayReadmeTarget {
-        game_root,
+        placement,
         package_id,
         target,
         target_kind,
@@ -116,13 +118,16 @@ pub(in crate::planning::build) fn overlay_readme_target(
 ) -> ReadmeTarget
 {
     let OverlayReadmeTarget {
-        game_root,
+        placement,
         package_id,
         target,
         target_kind,
         target_root,
     } = request;
-    let adapter = plan_adapter(game_root);
+    let Some(adapter) = placement.adapter() else
+    {
+        return ReadmeTarget { kind: target_kind, root: target_root };
+    };
     if target_kind != TargetKind::DirectManaged || !adapter.is_modloader_overlay_target(target)
     {
         return ReadmeTarget { kind: target_kind, root: target_root };
@@ -131,7 +136,7 @@ pub(in crate::planning::build) fn overlay_readme_target(
     {
         return ReadmeTarget { kind: target_kind, root: target_root };
     };
-    let loader = target_root_for(&TargetKind::ModLoader, game_root, package_id);
+    let loader = target_root_for(placement, &TargetKind::ModLoader, package_id);
     return ReadmeTarget { kind: TargetKind::ModLoader, root: loader.join(relative) };
 }
 
@@ -147,7 +152,7 @@ pub(in crate::planning::build) struct ReadmeTarget
 /// A readme-declared target to resolve against the adapter's overlay rules.
 pub(in crate::planning::build) struct OverlayReadmeTarget<'a>
 {
-    pub(in crate::planning::build) game_root: &'a Path,
+    pub(in crate::planning::build) placement: &'a PlanPlacement,
     pub(in crate::planning::build) package_id: &'a str,
     pub(in crate::planning::build) target: &'a str,
     pub(in crate::planning::build) target_kind: TargetKind,

@@ -1,4 +1,5 @@
 //! Places a plugin's config beside its plugin: plugin stems, config siblings and their game-tree mirror.
+use crate::prelude::TargetStrategy;
 
 use super::{BTreeSet, Component, BTreeMap, InstallCandidate, PackageEntry, normalize_path, merge_install_candidate, has_cleo_script_extension};
 
@@ -57,7 +58,7 @@ pub(crate) fn plugin_stem(name: &str) -> Option<&str>
 pub(in crate::planning::analysis) struct GameTreeMirror
 {
     pub(in crate::planning::analysis) source: String,
-    pub(in crate::planning::analysis) strategy: String,
+    pub(in crate::planning::analysis) strategy: TargetStrategy,
     pub(in crate::planning::analysis) component: Option<Component>,
 }
 
@@ -77,9 +78,9 @@ pub(in crate::planning::analysis) fn game_tree_mirror(path: &str) -> Option<Game
         let lower = part.to_ascii_lowercase();
         let (strategy, component, include_segment) = match lower.as_str()
         {
-            "cleo" => ("cleo", Some(Component::Cleo), true),
-            "modloader" => ("modloader", None, true),
-            "data" | "models" | "text" | "anim" | "audio" => (".", None, false),
+            "cleo" => (TargetStrategy::MirrorCleo, Some(Component::Cleo), true),
+            "modloader" => (TargetStrategy::MirrorModLoader, None, true),
+            "data" | "models" | "text" | "anim" | "audio" => (TargetStrategy::MirrorRoot, None, false),
             _ => continue,
         };
         let end = if include_segment
@@ -95,7 +96,7 @@ pub(in crate::planning::analysis) fn game_tree_mirror(path: &str) -> Option<Game
         };
         return Some(GameTreeMirror {
             source: source_parts.join("/"),
-            strategy: strategy.to_string(),
+            strategy,
             component,
         });
     }
@@ -203,23 +204,24 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
         {
             notes.insert(format!("Config follows its matching plugin `{stem}`"));
         }
+        let target = matching_candidate_strategy(roots, &source_root).unwrap_or_else(|| {
+            mirror.as_ref().map(|mirror| mirror.strategy).unwrap_or_else(|| {
+                if cleo_config
+                {
+                    TargetStrategy::Cleo
+                }
+                else
+                {
+                    TargetStrategy::SameAsPlugin
+                }
+            })
+        });
         merge_install_candidate(
             roots,
             InstallCandidate {
-                target_strategy: matching_candidate_strategy(roots, &source_root).unwrap_or_else(
-                    || mirror.as_ref().map(|mirror| mirror.strategy.clone()).unwrap_or_else(
-                        || {
-                            if cleo_config
-                            {
-                                "CLEO or game root".to_string()
-                            }
-                            else
-                            {
-                                "same target as plugin".to_string()
-                            }
-                        },
-                    ),
-                ),
+                target_strategy: target.label().to_string(),
+                target,
+                package_component: None,
                 source_root,
                 file_count: 1,
                 total_bytes: entry.size,
@@ -300,12 +302,12 @@ pub(in crate::planning::analysis) fn try_detach_config_from_coarse(
 pub(in crate::planning::analysis) fn matching_candidate_strategy(
     roots: &BTreeMap<String, InstallCandidate>,
     source: &str,
-) -> Option<String>
+) -> Option<TargetStrategy>
 {
     return roots
         .values()
         .find(|candidate| candidate.source_root == source)
-        .map(|candidate| candidate.target_strategy.clone());
+        .map(|candidate| candidate.target);
 }
 
 /// Whether a file in the same folder as `file_lower` has a matching name.

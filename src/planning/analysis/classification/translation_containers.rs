@@ -68,6 +68,8 @@ pub(in crate::planning::analysis) fn split_translation_container_candidates(
                 InstallCandidate {
                     source_root: child.clone(),
                     target_strategy: candidate.target_strategy.clone(),
+                    target: candidate.target,
+                    package_component: candidate.package_component.clone(),
                     file_count,
                     total_bytes,
                     component_paths: candidate.component_paths.clone(),

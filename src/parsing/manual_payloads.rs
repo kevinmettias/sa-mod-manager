@@ -20,40 +20,44 @@ pub(crate) fn collect_manual_payloads(
 ) -> Vec<ManualPayload>
 {
     let install = discover_install_at(game_root);
-    let adapter = install
-        .as_ref()
-        .map(|install| install.adapter)
-        .unwrap_or(GameAdapterId::GtaSa);
+    let adapter = install.as_ref().map(|install| install.adapter);
     // The game's own executables are runtime, never mod content. A package that
     // ships one would otherwise lose it silently (flagged as a risk only).
-    let game_executables: BTreeSet<String> = install
-        .as_ref()
-        .map(|install| {
+    let game_executables: BTreeSet<String> = match install.as_ref()
+    {
+        Some(install) =>
+        {
             install
                 .variants
                 .iter()
                 .flat_map(|variant| variant.executables.iter())
                 .map(|name| name.to_ascii_lowercase())
                 .collect()
-        })
-        .unwrap_or_default();
+        }
+        None => crate::constants::all_game_executable_names()
+            .into_iter()
+            .collect(),
+    };
     let covered: BTreeSet<String> = candidates
         .iter()
         .flat_map(|candidate| candidate.file_paths.iter())
         .map(|path| normalize_path(path).to_ascii_lowercase())
         .collect();
-    let has_save = entries
-        .iter()
-        .filter(|entry| !entry.is_dir)
-        .filter_map(|entry| normalize_path(&entry.path).rsplit('/').next().map(str::to_string))
-        .any(|name| adapter.is_save_file_name(&name));
+    let has_save = adapter.is_some_and(|adapter| {
+        entries
+            .iter()
+            .filter(|entry| !entry.is_dir)
+            .filter_map(|entry| normalize_path(&entry.path).rsplit('/').next().map(str::to_string))
+            .any(|name| adapter.is_save_file_name(&name))
+    });
     let mut payloads: Vec<ManualPayload> = Vec::new();
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let path = normalize_path(&entry.path);
         let name = path.rsplit('/').next().unwrap_or(&path);
-        let user_data = adapter.is_save_file_name(name)
-            || (has_save && adapter.is_user_data_file_name(name));
+        let user_data = adapter.is_some_and(|adapter| {
+            adapter.is_save_file_name(name) || (has_save && adapter.is_user_data_file_name(name))
+        });
         if user_data
         {
             payloads.push(ManualPayload {
@@ -105,15 +109,31 @@ pub(crate) fn collect_manual_payloads(
             continue;
         };
         let extension = extension.to_ascii_lowercase();
-        let Some((tool, reason)) = adapter.manual_payload_rule(&extension) else {
-            continue;
+        let (tool, reason) = match adapter
+        {
+            Some(adapter) =>
+            {
+                let Some((tool, reason)) = adapter.manual_payload_rule(&extension) else
+                {
+                    continue;
+                };
+                let reason = adapter
+                    .add_on_pack_registration_reason(&path)
+                    .unwrap_or_else(|| reason.to_string());
+                (tool.to_string(), reason)
+            }
+            None =>
+            {
+                let Some((tool, reason)) = neutral_manual_rule(&extension) else
+                {
+                    continue;
+                };
+                (tool.to_string(), reason.to_string())
+            }
         };
-        let reason = adapter
-            .add_on_pack_registration_reason(&path)
-            .unwrap_or_else(|| reason.to_string());
         payloads.push(ManualPayload {
             path,
-            tool: tool.to_string(),
+            tool,
             reason,
             readme_evidence: None,
             choice_group: None,
@@ -122,6 +142,32 @@ pub(crate) fn collect_manual_payloads(
     payloads.sort_by(|left, right| left.path.cmp(&right.path));
     payloads.dedup_by(|left, right| left.path.eq_ignore_ascii_case(&right.path));
     return payloads;
+}
+
+/// Tool rules that apply whatever the game is, for a root whose game does not
+/// resolve to a compiled adapter.
+pub(super) fn neutral_manual_rule(extension: &str) -> Option<(&'static str, &'static str)>
+{
+    return match extension
+    {
+        "oiv" => Some((
+            "OpenIV",
+            "OpenIV package (.oiv); apply it in OpenIV, not as loose files",
+        )),
+        "img" | "rpf" => Some((
+            "OpenIV",
+            "game archive content must be inserted with OpenIV; the manager does not edit archives",
+        )),
+        "vpp_pc" => Some((
+            "the game's own packfile tools",
+            "packfiles are replaced with the game's own tools",
+        )),
+        "vcdiff" | "xdelta" => Some((
+            "xdelta3-compatible patcher",
+            "binary patch must be applied by the game's patcher, not copied",
+        )),
+        _ => None,
+    };
 }
 
 #[cfg(test)]

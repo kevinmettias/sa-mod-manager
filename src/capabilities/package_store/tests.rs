@@ -54,6 +54,10 @@ fn write_package(root: &Path, id: &str, text: &str)
             Some("save-layout") => Some("save-layout.toml"),
             Some("progress") => Some("progress.toml"),
             Some("world-map") => Some("world-map.toml"),
+            Some("discovery") => Some("discovery.toml"),
+            Some("placement") => Some("placement.toml"),
+            Some("saves") => Some("saves.toml"),
+            Some("codecs") => Some("codecs.toml"),
             _ => None,
         };
         if let Some(file) = file
@@ -110,7 +114,7 @@ fn package_store_lists_sorted_and_installed_overrides_bundled()
     assert_eq!(loaded_record(&set, "zeta").version, "9.0.0");
     assert_eq!(
         loaded_record(&set, "zeta").capabilities,
-        vec!["progress".to_string()]
+        vec![CapabilityId::parse("progress").expect("a valid capability id")]
     );
     assert_eq!(
         set.find(GameAdapterId::GtaSa).map(|record| record.id.as_str()),
@@ -239,7 +243,7 @@ fn package_store_rejects_invalid_manifests_with_reasons()
     fs::create_dir_all(roots.bundled.join("missing-manifest")).expect("create directory");
     write_package(&roots.bundled, "invalid-toml", "not = [valid");
     write_manifest_package(&roots.bundled, "bad-contract", adapter, "banana");
-    write_manifest_package(&roots.bundled, "bad-adapter", "not-an-adapter", HOST_CONTRACT);
+    write_manifest_package(&roots.bundled, "bad-adapter", "Not An Adapter", HOST_CONTRACT);
     let wrong_id = manifest_text("different-id", adapter, HOST_CONTRACT);
     write_package(&roots.bundled, "wrong-id", &wrong_id);
     let bad_capabilities = format!(
@@ -264,9 +268,382 @@ fn package_store_rejects_invalid_manifests_with_reasons()
     assert!(reasons.get("missing-manifest").expect("reason").contains("package.toml"));
     assert!(reasons.get("invalid-toml").expect("reason").contains("invalid"));
     assert!(reasons.get("bad-contract").expect("reason").contains("banana"));
-    assert!(reasons.get("bad-adapter").expect("reason").contains("not-an-adapter"));
+    assert!(reasons.get("bad-adapter").expect("reason").contains("Not An Adapter"));
     assert!(reasons.get("wrong-id").expect("reason").contains("does not match"));
     assert!(reasons.get("bad-capabilities").expect("reason").contains("array of strings"));
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_loads_an_external_game_package_without_a_compiled_adapter()
+{
+    let root = temp_root("external-game");
+    let roots = roots_under(&root);
+    write_manifest_package(&roots.bundled, "seventh-game", "the-seventh-game", HOST_CONTRACT);
+
+    let set = load_packages(&roots).expect("load packages");
+
+    let external = loaded_record(&set, "seventh-game");
+    assert_eq!(external.game.as_str(), "the-seventh-game");
+    assert_eq!(external.adapter, None, "no compiled adapter is silently borrowed");
+    assert!(set.find_by_game(&external.game).is_some());
+    assert!(set.find(GameAdapterId::GtaSa).is_none());
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_validates_discovery_spec_names()
+{
+    let root = temp_root("discovery-names");
+    let roots = roots_under(&root);
+    let discovery_manifest = |id: &str, game: &str| {
+        format!(
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{game}\"\ncapabilities = [\"discovery\"]\n"
+        )
+    };
+    write_package(&roots.bundled, "escape", &discovery_manifest("escape", "escape-game"));
+    fs::write(
+        roots.bundled.join("escape").join("discovery.toml"),
+        "[discovery]\nexecutables = [\"../escape.exe\"]\n",
+    )
+    .expect("write discovery spec");
+    write_package(&roots.bundled, "valid", &discovery_manifest("valid", "valid-game"));
+    fs::write(
+        roots.bundled.join("valid").join("discovery.toml"),
+        "[discovery]\nexecutables = [\"Valid.exe\"]\nnested_roots = [\"Game\"]\nloaders = [\"ValidProxy.dll\"]\ndirectories = [\"Data\"]\n",
+    )
+    .expect("write discovery spec");
+
+    let set = load_packages(&roots).expect("load packages");
+
+    match &set
+        .records()
+        .iter()
+        .find(|record| record.id == "escape")
+        .expect("escape record")
+        .outcome
+    {
+        PackageOutcome::Rejected { reason } => assert!(reason.contains("../escape.exe"), "{reason}"),
+        other => panic!("expected rejection, got {other:?}"),
+    }
+    let valid = loaded_record(&set, "valid");
+    let discovery = valid.discovery.as_ref().expect("a discovery spec");
+    assert_eq!(discovery.executables, vec!["Valid.exe".to_string()]);
+    assert_eq!(discovery.nested_roots, vec!["Game".to_string()]);
+    assert_eq!(discovery.loaders, vec!["ValidProxy.dll".to_string()]);
+    assert_eq!(discovery.directories, vec!["Data".to_string()]);
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_validates_placement_destinations()
+{
+    let root = temp_root("placement");
+    let roots = roots_under(&root);
+    let manifest = |id: &str, game: &str| {
+        format!(
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{game}\"\ncapabilities = [\"placement\"]\n"
+        )
+    };
+    write_package(&roots.bundled, "valid-map", &manifest("valid-map", "valid-game"));
+    fs::write(
+        roots.bundled.join("valid-map").join("placement.toml"),
+        "keep_unknown_folders = true\n\n[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\"asi\" = \"plugins\"\n\n[overlay]\nfolders = [\"Data\"]\nroot_aliases = [\"Seventh Game\"]\n",
+    )
+    .expect("write placement spec");
+    write_package(&roots.bundled, "escaping-map", &manifest("escaping-map", "escape-game"));
+    fs::write(
+        roots.bundled.join("escaping-map").join("placement.toml"),
+        "[destinations]\n\"asi\" = \"../outside\"\n",
+    )
+    .expect("write placement spec");
+
+    let set = load_packages(&roots).expect("load packages");
+
+    let valid = loaded_record(&set, "valid-map");
+    let placement = valid.placement.as_ref().expect("a placement spec");
+    assert_eq!(
+        placement.destinations.get("direct-managed").map(String::as_str),
+        Some("mods/{package}")
+    );
+    assert_eq!(placement.overlay_folders, vec!["Data".to_string()]);
+    assert_eq!(placement.root_aliases, vec!["Seventh Game".to_string()]);
+    assert!(placement.keep_unknown_folders);
+    match &set
+        .records()
+        .iter()
+        .find(|record| record.id == "escaping-map")
+        .expect("escaping-map record")
+        .outcome
+    {
+        PackageOutcome::Rejected { reason } => assert!(reason.contains("../outside"), "{reason}"),
+        other => panic!("expected rejection, got {other:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_dependencies_resolve_versions_and_order()
+{
+    let root = temp_root("dependencies");
+    let roots = roots_under(&root);
+    let manifest = |id: &str, version: &str, depends: &str| {
+        format!(
+            "id = \"{id}\"\nversion = \"{version}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = []\ndepends = [{depends}]\n"
+        )
+    };
+    write_package(
+        &roots.bundled,
+        "z-engine",
+        &manifest("z-engine", "1.2.0", ""),
+    );
+    write_package(
+        &roots.bundled,
+        "a-game",
+        &manifest("a-game", "0.1.0", "\"z-engine >= 1.0.0\""),
+    );
+    write_package(
+        &roots.bundled,
+        "too-new",
+        &manifest("too-new", "0.1.0", "\"z-engine >= 2.0.0\""),
+    );
+    write_package(
+        &roots.bundled,
+        "absent",
+        &manifest("absent", "0.1.0", "\"not-here\""),
+    );
+
+    let set = load_packages(&roots).expect("load packages");
+
+    assert_eq!(loaded_record(&set, "z-engine").version, "1.2.0");
+    assert_eq!(loaded_record(&set, "a-game").version, "0.1.0");
+    for id in ["too-new", "absent"]
+    {
+        let record = set
+            .records()
+            .iter()
+            .find(|record| record.id == id)
+            .expect("record exists");
+        assert!(
+            matches!(record.outcome, PackageOutcome::Rejected { .. }),
+            "{id} should be rejected: {:?}",
+            record.outcome
+        );
+    }
+    let ordered: Vec<&str> = set
+        .dependency_order()
+        .iter()
+        .map(|record| record.id.as_str())
+        .collect();
+    assert_eq!(ordered, vec!["z-engine", "a-game"], "a dependency comes first");
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_dependency_cycles_are_rejected()
+{
+    let root = temp_root("dependency-cycle");
+    let roots = roots_under(&root);
+    for (id, dependency) in [("cycle-a", "cycle-b"), ("cycle-b", "cycle-a")]
+    {
+        let text = format!(
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = []\ndepends = [\"{dependency}\"]\n"
+        );
+        write_package(&roots.bundled, id, &text);
+    }
+
+    let set = load_packages(&roots).expect("load packages");
+
+    for record in set.records()
+    {
+        match &record.outcome
+        {
+            PackageOutcome::Rejected { reason } => assert!(reason.contains("cycle"), "{reason}"),
+            other => panic!("{} should be rejected, got {other:?}", record.id),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_parses_saves_specs_and_matches_names()
+{
+    let root = temp_root("saves-capability");
+    let roots = roots_under(&root);
+    let manifest = |id: &str| {
+        format!(
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [\"saves\"]\n"
+        )
+    };
+    write_package(&roots.bundled, "seventh-game", &manifest("seventh-game"));
+    fs::write(
+        roots.bundled.join("seventh-game").join("saves.toml"),
+        "[saves]\ndocuments_folders = [[\"Studio\", \"Seventh\"]]\nlocal_app_data_folder = [\"Studio\", \"SeventhGame\"]\nsteam_app_id = \"123456\"\nsuffixes = [\".SV7\"]\ndigit_prefixes = [\"slot\"]\nsnapshot_extra_files = [\"profile.dat\"]\n",
+    )
+    .expect("write saves spec");
+    write_package(&roots.bundled, "bad-saves", &manifest("bad-saves"));
+    fs::write(
+        roots.bundled.join("bad-saves").join("saves.toml"),
+        "[saves]\nsuffixes = [\"sv7\"]\n",
+    )
+    .expect("write saves spec");
+
+    let set = load_packages(&roots).expect("load packages");
+
+    let saves = loaded_record(&set, "seventh-game").saves.as_ref().expect("a saves spec");
+    assert_eq!(saves.documents_folders, vec![vec!["Studio".to_string(), "Seventh".to_string()]]);
+    assert_eq!(
+        saves.local_app_data_folder,
+        Some(vec!["Studio".to_string(), "SeventhGame".to_string()])
+    );
+    assert_eq!(saves.steam_app_id.as_deref(), Some("123456"));
+    assert!(saves.matches_file_name("seventh_01.sv7"));
+    assert!(saves.matches_file_name("Slot07"));
+    assert!(!saves.matches_file_name("slot.bak"));
+    assert!(!saves.matches_file_name("notes.txt"));
+    match &set
+        .records()
+        .iter()
+        .find(|record| record.id == "bad-saves")
+        .expect("bad-saves record")
+        .outcome
+    {
+        PackageOutcome::Rejected { reason } => assert!(reason.contains("sv7"), "{reason}"),
+        other => panic!("expected rejection, got {other:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_validates_diagnostics_checks_and_logs()
+{
+    let root = temp_root("diagnostics");
+    let roots = roots_under(&root);
+    let manifest = |id: &str| {
+        format!(
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [\"diagnostics\"]\n"
+        )
+    };
+    write_package(&roots.bundled, "valid-diagnostics", &manifest("valid-diagnostics"));
+    fs::write(
+        roots.bundled.join("valid-diagnostics").join("diagnostics.toml"),
+        "[[check]]\nid = \"loader\"\nlabel = \"Loader\"\npath = \"loader.dll\"\nrequired = true\n\n[[log]]\nid = \"load-error\"\nlabel = \"Load error\"\npath = \"game.log\"\ncontains = \"failed\"\nseverity = \"error\"\n",
+    )
+    .expect("write diagnostics spec");
+    write_package(&roots.bundled, "bad-diagnostics", &manifest("bad-diagnostics"));
+    fs::write(
+        roots.bundled.join("bad-diagnostics").join("diagnostics.toml"),
+        "[[log]]\nid = \"load-error\"\nlabel = \"Load error\"\npath = \"game.log\"\ncontains = \"failed\"\nseverity = \"fatal\"\n",
+    )
+    .expect("write diagnostics spec");
+
+    let set = load_packages(&roots).expect("load packages");
+
+    let diagnostics = loaded_record(&set, "valid-diagnostics")
+        .diagnostics
+        .as_ref()
+        .expect("a diagnostics spec");
+    assert_eq!(diagnostics.checks.len(), 1);
+    assert_eq!(diagnostics.logs.len(), 1);
+    assert_eq!(diagnostics.logs.first().expect("a log rule").severity, "error");
+    match &set
+        .records()
+        .iter()
+        .find(|record| record.id == "bad-diagnostics")
+        .expect("bad-diagnostics record")
+        .outcome
+    {
+        PackageOutcome::Rejected { reason } => assert!(reason.contains("fatal"), "{reason}"),
+        other => panic!("expected rejection, got {other:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_validates_external_codec_declarations()
+{
+    let root = temp_root("codecs");
+    let roots = roots_under(&root);
+    let manifest = |id: &str| {
+        format!(
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [\"codecs\"]\n"
+        )
+    };
+    write_package(&roots.bundled, "valid-codec", &manifest("valid-codec"));
+    let codec_dir = roots.bundled.join("valid-codec").join("codecs");
+    fs::create_dir_all(&codec_dir).expect("create codec directory");
+    fs::write(codec_dir.join("seventh-save.wasm"), b"\0asm\x01\0\0\0").expect("write module");
+    fs::write(
+        roots.bundled.join("valid-codec").join("codecs.toml"),
+        "[[codec]]\nid = \"seventh.save\"\nmodule = \"codecs/seventh-save.wasm\"\ncontract = \"1.0\"\n",
+    )
+    .expect("write codec manifest");
+    write_package(&roots.bundled, "bad-codec", &manifest("bad-codec"));
+    fs::write(
+        roots.bundled.join("bad-codec").join("codecs.toml"),
+        "[[codec]]\nid = \"seventh.save\"\nmodule = \"codecs/missing.wasm\"\ncontract = \"1.0\"\n",
+    )
+    .expect("write codec manifest");
+    write_package(&roots.bundled, "future-codec", &manifest("future-codec"));
+    let future_dir = roots.bundled.join("future-codec").join("codecs");
+    fs::create_dir_all(&future_dir).expect("create codec directory");
+    fs::write(future_dir.join("future.wasm"), b"\0asm\x01\0\0\0").expect("write module");
+    let invalid_root = temp_root("codecs-invalid");
+    let invalid_roots = roots_under(&invalid_root);
+    write_package(&invalid_roots.bundled, "binary-codec", &manifest("binary-codec"));
+    let invalid_dir = invalid_roots.bundled.join("binary-codec").join("codecs");
+    fs::create_dir_all(&invalid_dir).expect("create codec directory");
+    fs::write(invalid_dir.join("binary.wasm"), b"not wasm").expect("write module");
+    fs::write(
+        invalid_roots.bundled.join("binary-codec").join("codecs.toml"),
+        "[[codec]]\nid = \"binary.save\"\nmodule = \"codecs/binary.wasm\"\ncontract = \"1.0\"\n",
+    )
+    .expect("write codec manifest");
+    let invalid_set = load_packages(&invalid_roots).expect("load packages");
+    match &invalid_set
+        .records()
+        .iter()
+        .find(|record| record.id == "binary-codec")
+        .expect("binary-codec record")
+        .outcome
+    {
+        PackageOutcome::Rejected { reason } => assert!(reason.contains("WebAssembly"), "{reason}"),
+        other => panic!("expected rejection, got {other:?}"),
+    }
+    fs::remove_dir_all(&invalid_root).expect("remove test root");
+    fs::write(
+        roots.bundled.join("future-codec").join("codecs.toml"),
+        "[[codec]]\nid = \"future.save\"\nmodule = \"codecs/future.wasm\"\ncontract = \"2.0\"\n",
+    )
+    .expect("write codec manifest");
+
+    let set = load_packages(&roots).expect("load packages");
+
+    let codecs = loaded_record(&set, "valid-codec").codecs.as_ref().expect("a codecs spec");
+    let codec = codecs.codecs.first().expect("a codec");
+    assert_eq!(codec.id.as_str(), "seventh.save");
+    assert_eq!(codec.module, "codecs/seventh-save.wasm");
+    assert_eq!(codec.contract, EXTERNAL_CODEC_CONTRACT);
+    match &set
+        .records()
+        .iter()
+        .find(|record| record.id == "bad-codec")
+        .expect("bad-codec record")
+        .outcome
+    {
+        PackageOutcome::Rejected { reason } => assert!(reason.contains("missing.wasm"), "{reason}"),
+        other => panic!("expected rejection, got {other:?}"),
+    }
+    match &set
+        .records()
+        .iter()
+        .find(|record| record.id == "future-codec")
+        .expect("future-codec record")
+        .outcome
+    {
+        PackageOutcome::Rejected { reason } => assert!(reason.contains("2.0"), "{reason}"),
+        other => panic!("expected rejection, got {other:?}"),
+    }
     fs::remove_dir_all(&root).expect("remove test root");
 }
 

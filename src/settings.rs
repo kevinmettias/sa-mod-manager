@@ -158,6 +158,14 @@ struct UpdateCheckDefaults
 // scope: allow: settings load once at startup and are immutable afterwards; the OnceLock holds the process's one copy
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
 
+/// Whether settings have been initialized. Callers reachable from settings
+/// initialization (startup warnings) use this to avoid re-entering the
+/// `OnceLock` through `settings()`.
+pub(crate) fn settings_initialized() -> bool
+{
+    return SETTINGS.get().is_some();
+}
+
 /// The configured console log level, used when no `-v`/`-q` flag is present.
 pub(crate) fn configured_log_level() -> crate::logging::Level
 {

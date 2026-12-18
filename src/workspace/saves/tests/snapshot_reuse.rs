@@ -16,6 +16,7 @@ fn an_unchanged_automatic_snapshot_is_reused()
     fs::write(saves.join("GTASAsf1.b"), b"one").fixture("write save");
     let policy = ResolvedSavePolicy {
         adapter: None,
+        package_saves: None,
         mode: SaveBackupMode::Snapshot,
         save_root: Some(saves.clone()),
         backup_dir: root.join("backups"),
@@ -62,6 +63,7 @@ fn a_launch_after_saves_return_to_an_older_state_takes_a_fresh_snapshot()
     fs::create_dir_all(&saves).fixture("create fixture");
     let policy = ResolvedSavePolicy {
         adapter: None,
+        package_saves: None,
         mode: SaveBackupMode::Snapshot,
         save_root: Some(saves.clone()),
         backup_dir: root.join("backups"),
@@ -107,6 +109,7 @@ fn a_snapshot_of_another_save_folder_is_neither_reused_nor_pruned()
     let policy_for = |saves: &Path| {
         return ResolvedSavePolicy {
             adapter: None,
+        package_saves: None,
             mode: SaveBackupMode::Snapshot,
             save_root: Some(saves.to_path_buf()),
             backup_dir: backups.clone(),

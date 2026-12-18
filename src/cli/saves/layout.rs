@@ -126,6 +126,13 @@ pub(super) fn load_route(path: &Path, bytes: &[u8]) -> Result<Option<SaveRoute>,
         if let Some(mut route) = route_from_layout(layout, &file_name, size, used)
         {
             route.codec_root = codec_root_for_saves();
+            if let Some(spec) = &package.codecs
+            {
+                for external in &spec.codecs
+                {
+                    route.codecs.declare_external(external.id.clone());
+                }
+            }
             return Ok(Some(route));
         }
     }

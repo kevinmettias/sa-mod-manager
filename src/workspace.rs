@@ -396,9 +396,9 @@ pub(crate) use save_sets::{
     set_profile_save_set,
 };
 pub(crate) use saves::{
-    SaveFile, SavePolicyOverrides, discover_save_root_for_adapter,
+    SaveFile, SavePolicyOverrides, discover_save_root_for_adapter, discover_save_root_for_policy, discover_save_root_for_rules,
     observe_saves_for_journal, prune_save_snapshots, resolve_save_policy,
-    scan_saves_for_adapter, set_profile_save_policy, snapshot_saves,
+    scan_saves_for_adapter, scan_saves_for_rules, set_profile_save_policy, snapshot_saves,
 };
 pub(crate) use saves_reconstruction::{
     SaveProfileRecord, SaveReconstruction, SaveSnapshotSummary, list_save_snapshots, profile_for_save, record_current_saves, save_history,

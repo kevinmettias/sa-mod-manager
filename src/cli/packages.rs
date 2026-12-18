@@ -56,7 +56,8 @@ fn package_entry(record: &PackageRecord) -> serde_json::Value
             "directory": record.directory.display().to_string(),
             "version": package.version,
             "contract": package.contract,
-            "adapter": package.adapter,
+            "game": package.game,
+            "adapter": package.adapter.map(|adapter| adapter.as_str()),
             "capabilities": package.capabilities,
             "content_identity": package.content_identity,
             "shadows": record.shadows,
@@ -99,7 +100,12 @@ fn print_package_record(record: &PackageRecord)
             }
             else
             {
-                package.capabilities.join(", ")
+                package
+                    .capabilities
+                    .iter()
+                    .map(|capability| capability.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             };
             println!(
                 "{} {} contract {} capabilities {} [{}] {}{}",

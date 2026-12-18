@@ -1,4 +1,5 @@
 //! Archive files, loose models and textures, loader data files and main-script files a package replaces.
+use crate::prelude::TargetStrategy;
 
 use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, component_root, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root};
 
@@ -25,7 +26,7 @@ pub(super) fn detect_archive_file_candidate(detection: &CandidateDetection) -> O
             source_root,
             // Not "game root": that maps to the bootstrap kind, which runs never
             // execute. An archive file is a managed direct copy.
-            target: "archive file",
+            target: TargetStrategy::ArchiveFile,
         },
         detection.size,
         metadata,
@@ -53,7 +54,7 @@ pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<Ins
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root,
-                target: "modloader/<mod>",
+                target: TargetStrategy::ModLoader,
             },
             size,
             metadata,
@@ -81,7 +82,7 @@ pub(super) fn detect_loader_data_candidate(detection: &CandidateDetection) -> Op
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: top_install_root(detection.path),
-            target: "modloader/<mod>",
+            target: TargetStrategy::ModLoader,
         },
         detection.size,
         metadata,
@@ -105,7 +106,7 @@ pub(super) fn detect_script_candidate(detection: &CandidateDetection) -> Option<
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root,
-                target: "modloader/<mod>/data/script",
+                target: TargetStrategy::ModLoaderDataScript,
             },
             size,
             metadata,

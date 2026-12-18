@@ -1,4 +1,5 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
+use crate::prelude::TargetStrategy;
 use crate::prelude::BTreeMap;
 use crate::prelude::BTreeSet;
 use crate::prelude::InstallCandidate;
@@ -77,7 +78,9 @@ pub(crate) fn mark_graphics_overlay_root_files(
             source.clone(),
             InstallCandidate {
                 source_root: source,
-                target_strategy: "engine root".to_string(),
+                target_strategy: TargetStrategy::EngineRoot.label().to_string(),
+                target: TargetStrategy::EngineRoot,
+                package_component: None,
                 file_count: 1,
                 total_bytes: entry.size,
                 component_paths: BTreeSet::new(),
@@ -115,7 +118,9 @@ fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<String, 
         folder.clone(),
         InstallCandidate {
             source_root: folder,
-            target_strategy: ENGINE_FOLDER_STRATEGY.to_string(),
+            target_strategy: TargetStrategy::EngineFolder.label().to_string(),
+            target: TargetStrategy::EngineFolder,
+            package_component: None,
             file_count: files.len(),
             total_bytes: files.iter().map(|entry| entry.size).sum(),
             component_paths: BTreeSet::new(),
@@ -165,7 +170,9 @@ fn mark_overlay_preset_folders(
             folder.clone(),
             InstallCandidate {
                 source_root: folder.clone(),
-                target_strategy: "engine root".to_string(),
+                target_strategy: TargetStrategy::EngineRoot.label().to_string(),
+                target: TargetStrategy::EngineRoot,
+                package_component: None,
                 file_count: files.len(),
                 total_bytes: files.iter().map(|entry| entry.size).sum(),
                 component_paths: BTreeSet::new(),

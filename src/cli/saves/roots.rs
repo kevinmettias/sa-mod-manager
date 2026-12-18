@@ -1,6 +1,7 @@
 //! The live save roots a profile or an explicit root resolves to.
 
-use super::{PathBuf, Path, AppError, safe_name, read_active_profile, resolve_save_policy, SavePolicyOverrides, discover_save_root_for_adapter, usage_error, SaveRootSource};
+use super::{PathBuf, Path, AppError, safe_name, read_active_profile, resolve_save_policy, SavePolicyOverrides, usage_error, SaveRootSource};
+use crate::prelude::discover_save_root_for_policy;
 
 /// Resolve the live save roots for a profile or an explicit root. Save sets are
 /// single-root for now, but the manifest format already carries a root list.
@@ -42,7 +43,7 @@ pub(in crate::cli) fn save_roots_for_command(
     let root = policy
         .save_root
         .clone()
-        .or_else(|| discover_save_root_for_adapter(policy.adapter, None).ok())
+        .or_else(|| discover_save_root_for_policy(&policy, None).ok())
         .ok_or_else(|| {
             usage_error(
                 "no save root resolved; pass --save-root or configure the save policy",

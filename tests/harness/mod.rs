@@ -136,6 +136,45 @@ pub fn run(root: &Path, args: &[&str]) -> Output
     return output;
 }
 
+/// Run a command with extra environment variables.
+pub fn run_with_env(root: &Path, args: &[&str], env: &[(&str, &str)]) -> Output
+{
+    let mut command = manager_command(root);
+    command.args(args);
+    for (name, value) in env
+    {
+        command.env(name, value);
+    }
+    let output = command.output().expect("run sa-mod-manager");
+    assert!(
+        output.status.success(),
+        "command {:?} failed\nstdout:\n{}\nstderr:\n{}",
+        args,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    return output;
+}
+
+/// Run a command expected to fail, with extra environment variables.
+pub fn run_failing_with_env(root: &Path, args: &[&str], env: &[(&str, &str)]) -> Output
+{
+    let mut command = manager_command(root);
+    command.args(args);
+    for (name, value) in env
+    {
+        command.env(name, value);
+    }
+    let output = command.output().expect("run sa-mod-manager");
+    assert!(
+        !output.status.success(),
+        "command {:?} unexpectedly succeeded\nstdout:\n{}",
+        args,
+        String::from_utf8_lossy(&output.stdout)
+    );
+    return output;
+}
+
 /// Run a command that is expected to be refused, returning its output so the
 /// test can assert on the explanation. A command that unexpectedly succeeds is
 /// a test failure, not a silent pass.

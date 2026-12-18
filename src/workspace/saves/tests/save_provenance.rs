@@ -63,6 +63,7 @@ fn record_current_saves_makes_manual_launches_answerable()
     fs::write(save_root.join("GTASAsf2.b"), b"save").expect("write fixture");
     let policy = ResolvedSavePolicy {
         adapter: None,
+        package_saves: None,
         mode: SaveBackupMode::Off,
         save_root: Some(save_root),
         backup_dir: root.join("backups"),

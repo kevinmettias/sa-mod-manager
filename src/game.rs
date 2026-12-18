@@ -11,9 +11,16 @@ mod bootstrap_checks;
 mod adoption;
 mod unknown_folder_placement;
 mod foreign_content;
+mod resolution;
 
 pub(crate) use self::install::{GameInstall, GameVariant, StrategySelection};
 pub(crate) use self::discovery::{discover_install_at, discover_installs, install_root_for};
+pub(crate) use self::resolution::{
+    ExternalInstall, ExternalVariant, GameResolution, discover_external_installs,
+    external_bootstrap_spec_for_root, external_component_rules_for_root,
+    external_diagnostics_spec_for_root, external_install_for_root, external_load_order_spec_for_root,
+    external_save_spec_for_root, game_root_is_recognized, resolve_game_at,
+};
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
 pub(crate) use self::content_guidance::ContentHazardKind;
 pub(crate) use self::bootstrap_checks::BootstrapKind;
@@ -81,7 +88,8 @@ impl GameAdapterId
     }
 }
 
-pub(crate) use crate::game_strategies::{SaveScanKind, SaveSnapshotKind};
+pub(crate) use crate::game_strategies::{DestinationMap, PlacementStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
+pub(crate) use crate::game_strategies::platform_destination_map_for_root;
 
 #[cfg(test)]
 mod tests;

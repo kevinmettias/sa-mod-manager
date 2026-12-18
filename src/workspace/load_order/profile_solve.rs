@@ -119,10 +119,19 @@ pub(super) fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Ve
     let profile = read_profile_json(&path)?;
     let mut enabled: Vec<ProfileModEntry> =
         profile.mods.into_iter().filter(|entry| entry.enabled).collect();
-    enabled.sort_by(|left, right| {
-        left.load_order
-            .cmp(&right.load_order)
-            .then_with(|| left.id.cmp(&right.id))
-    });
+    let alphabetical = crate::game::external_load_order_spec_for_root(game_root)
+        .is_some_and(|spec| spec.strategy == "alphabetical");
+    if alphabetical
+    {
+        enabled.sort_by(|left, right| left.id.cmp(&right.id));
+    }
+    else
+    {
+        enabled.sort_by(|left, right| {
+            left.load_order
+                .cmp(&right.load_order)
+                .then_with(|| left.id.cmp(&right.id))
+        });
+    }
     return Ok(enabled);
 }

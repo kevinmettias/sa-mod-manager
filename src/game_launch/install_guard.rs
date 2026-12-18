@@ -10,7 +10,7 @@ use super::{Path, AppError};
 /// unrelated directory.
 pub(crate) fn ensure_gta_install(game_root: &Path) -> Result<(), AppError>
 {
-    if crate::game::discover_install_at(game_root).is_some()
+    if crate::game::game_root_is_recognized(game_root)
     {
         return Ok(());
     }

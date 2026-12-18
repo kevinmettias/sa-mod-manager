@@ -48,10 +48,11 @@ fn cleo_components_route_to_their_own_folders()
 {
     // literal: allow test fixture value is the specimen under judgment
     let game = Path::new("/game"); // literal: allow test fixture value is the specimen under judgment
+    let placement = PlanPlacement::resolve(game);
     for (component, relative) in SAMPLE_CLEO_TARGETS
     {
         let kind = target_kind(&candidate_with(component));
-        assert_eq!(target_root_for(&kind, game, "pkg"), game.join(relative));
+        assert_eq!(target_root_for(&placement, &kind, "pkg"), game.join(relative));
     }
 }
 
@@ -142,11 +143,12 @@ fn gta_iv_targets_route_plugins_scripts_and_overlays()
     fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     fs::write(root.join("GTAIV.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
     let game = root.clone();
+    let placement = PlanPlacement::resolve(&game);
 
-    assert_eq!(target_root_for(&TargetKind::Asi, &game, "pkg"), game.join("plugins"));
-    assert_eq!(target_root_for(&TargetKind::Cleo, &game, "pkg"), game.join("scripts"));
-    assert_eq!(target_root_for(&TargetKind::Scripts, &game, "pkg"), game.join("scripts"));
-    assert_eq!(target_root_for(&TargetKind::Bootstrap, &game, "pkg"), game);
+    assert_eq!(target_root_for(&placement, &TargetKind::Asi, "pkg"), game.join("plugins"));
+    assert_eq!(target_root_for(&placement, &TargetKind::Cleo, "pkg"), game.join("scripts"));
+    assert_eq!(target_root_for(&placement, &TargetKind::Scripts, "pkg"), game.join("scripts"));
+    assert_eq!(target_root_for(&placement, &TargetKind::Bootstrap, "pkg"), game);
     assert_eq!(
         GameAdapterId::GtaIv.overlay_target(&game, "update/pc"),
         Some(game.join("update").join("pc"))
@@ -297,11 +299,12 @@ fn unnamed_gta_payload_folders_keep_their_name_under_the_game_root()
     fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     fs::write(root.join("GTA5.exe"), b"exe")
         .expect("the test fixture is created before this assertion reads it");
+    let placement = PlanPlacement::resolve(&root);
     let mut folder = candidate_with(Component::ModLoaderContent);
     folder.source_root = "menyooStuff".to_string();
     folder.file_paths = vec!["menyooStuff/config.xml".to_string()];
     assert_eq!(
-        adapter_unknown_folder_target(&root, "menyooStuff", &folder),
+        adapter_unknown_folder_target(&placement, "menyooStuff", &folder),
         Some(root.join("menyooStuff"))
     );
 
@@ -309,7 +312,7 @@ fn unnamed_gta_payload_folders_keep_their_name_under_the_game_root()
     file.source_root = "plugin.asi".to_string();
     file.file_paths = vec!["plugin.asi".to_string()];
     assert_eq!(
-        adapter_unknown_folder_target(&root, "plugin.asi", &file),
+        adapter_unknown_folder_target(&placement, "plugin.asi", &file),
         None
     );
     fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
@@ -331,6 +334,8 @@ fn candidate_with(component: Component) -> InstallCandidate
     return InstallCandidate {
         source_root: "pkg".to_string(),
         target_strategy: "CLEO".to_string(),
+        target: TargetStrategy::Other,
+        package_component: None,
         file_count: 1,
         total_bytes: 1,
         component_paths: BTreeSet::from([component]),

@@ -11,18 +11,7 @@ impl GameAdapterId
 {
     pub(crate) fn overlay_target(self, game_root: &Path, source: &str) -> Option<PathBuf>
     {
-        return match self
-        {
-            GameAdapterId::GtaIv => gta_iv_overlay_target(game_root, source),
-            GameAdapterId::GtaV => gta_v_overlay_target(game_root, source),
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered =>
-            {
-                saints_row_overlay_target(game_root, source)
-            }
-            GameAdapterId::GtaSa => None,
-        };
+        return self.placement_strategy().overlay_target(game_root, source);
     }
 }
 
@@ -89,7 +78,7 @@ pub(super) const SAINTS_ROW_OVERLAY_FOLDERS: [&str; 3] = ["mods", "packfiles", "
 /// An overlay folder keeps everything from that segment onward; a root alias is
 /// dropped, leaving the install-relative suffix. Wrapper segments before the
 /// match are ignored, so `Author/Main Files/common` is the `common` tree.
-pub(super) fn nested_overlay_target(
+pub(crate) fn nested_overlay_target(
     game_root: &Path,
     source: &str,
     root_aliases: &[&str],

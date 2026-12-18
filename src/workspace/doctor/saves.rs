@@ -1,6 +1,6 @@
 //! Findings about save data: save sets and their revisions, bound sets, interrupted save sessions and the save folder.
 
-use super::{Path, Finding, load_profile_for_edit, Severity, fs, read_capped, MAX_CONTROL_FILE_BYTES, safe_name, read_active_profile, resolve_save_policy, SavePolicyOverrides, FindingDraft, scan_saves_for_adapter};
+use super::{Path, Finding, load_profile_for_edit, Severity, fs, read_capped, MAX_CONTROL_FILE_BYTES, safe_name, read_active_profile, resolve_save_policy, SavePolicyOverrides, FindingDraft, scan_saves_for_rules};
 
 /// A profile bound to a set whose active revision is machine state would fail
 /// at the next materialize. New bindings are refused; this catches bindings
@@ -298,7 +298,8 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
         }
         return;
     };
-    let Ok(saves) = scan_saves_for_adapter(root, policy.adapter) else {
+    let rules = policy.save_rules();
+    let Ok(saves) = scan_saves_for_rules(root, rules.as_ref()) else {
         return;
     };
     if saves.is_empty()

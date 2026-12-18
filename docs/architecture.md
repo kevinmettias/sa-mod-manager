@@ -55,12 +55,22 @@ so a profile can override one without recompiling. Current implementations:
 | deployment | `copy` (journaled) | `copy` | `copy` | `copy` |
 | load order | `modloader-priority` | `asi-alpha` | `asi-alpha` | `none` |
 | conflict | `modloader-virtual` | `path` | `path` | `path` |
-| saves | `gta-sa` | `gta-iv` | `gta-v` | `saints-row` |
+| saves | `gta-sa` | `gta-iv` | `gta-v` | `saints-row-2` / `saints-row-3` / `saints-row-3-remastered` |
 | bootstrap | `gta-sa` | `gta-iv` | `gta-v` | `saints-row` |
 
-Strategy selection is consumed by doctor, bootstrap, saves, adopt, plan target
-routing and launch. It is not yet a trait-object registry; the string ids are the
-stable seam a later extraction can map onto implementations.
+`StrategySelection` is the one table discovery reports and execution resolves
+(`StrategySelection::for_adapter`). Placement, overlay and unknown-folder
+routing resolve the `placement` id through `PlacementStrategy`; saves
+locations, scanning, snapshots and in-tree user data resolve the `saves` id
+through `SavesStrategy`; bootstrap verification resolves the `bootstrap` id
+through `BootstrapKind`. Changing a selected id changes the behavior, and the
+reported id is the resolved strategy's own id. The remaining concerns
+(deployment, load order, conflict, launch) still dispatch through adapter
+methods while their strategy implementations are extracted.
+
+Save classification has one predicate: `SaveScanKind::matches_file_name`, which
+scanning, snapshots, package content classification, copy protection and
+session capture all ask. A second hand-written list in any of them is a defect.
 
 Adapters also supply data the package layer consults without naming a mod:
 declared executables (a bundled game executable becomes an explicit manual
@@ -167,7 +177,22 @@ adapter-aware: SA uses ModLoader/CLEO bootstrap destinations; GTA IV routes
 ASI/plugin content to `plugins/`, script content to `scripts/`, proxy DLLs to
 the root, and preserves package trees that start with `update/`, `common`,
 `pc`, `platform`, `TLAD`, `TBoGT`, `EFLC`, `GTAIV`, `plugins` or `scripts`;
-Saints Row content is loose under the game root.
+Saints Row content is loose under the game root. Placement is resolved once per
+plan as a `PlanPlacement` (compiled adapter, external package map, or the
+historical SA fallback) and passed through the plan build and readme contexts.
+
+External packages extend the same engine without host changes. `package.toml`
+declares capabilities whose files are validated on load: `save-layout`,
+`progress`, `world-map`, plus `discovery` (executables, nested roots, loaders),
+`placement` (destination map, overlay folders/aliases, unknown-folder
+retention), `components` (package-defined content rules and per-component
+destinations), `saves` (locations, suffixes, digit prefixes, snapshot extras),
+`variants` (launchable variants), `bootstrap` and `diagnostics` (file/folder
+checks). `GameResolution` reports `Resolved`, `Ambiguous`, `MissingAdapter` or
+`Unknown`; external package games are listed by `games`, accepted by `init`,
+resolved for save scanning/snapshots/restore, launch executables, bootstrap
+and doctor checks. `depends` entries resolve package ids with optional version
+requirements, rejecting missing, mismatched or cyclic dependencies.
 
 Archive packaging outside that flow is explicit: `oiv export` writes an OpenIV
 package scaffold from a mod's source and never edits the game; dependency

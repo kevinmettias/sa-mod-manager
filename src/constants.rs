@@ -75,6 +75,93 @@ pub(crate) fn loader_proxy_file_names() -> &'static [&'static str]
     ];
 }
 
+/// Executable and loader names contributed by loaded packages' `discovery`
+/// capabilities. Loaded once per process; adding a package takes effect on
+/// the next run of the manager.
+fn package_runtime_names() -> &'static (Vec<String>, Vec<String>)
+{
+    static NAMES: std::sync::OnceLock<(Vec<String>, Vec<String>)> = std::sync::OnceLock::new();
+    return NAMES.get_or_init(|| {
+        let mut executables = Vec::new();
+        let mut loaders = Vec::new();
+        let Ok(roots) = crate::capabilities::platform_package_roots() else
+        {
+            return (executables, loaders);
+        };
+        let Ok(packages) = crate::capabilities::load_packages(&roots) else
+        {
+            return (executables, loaders);
+        };
+        for record in packages.records()
+        {
+            let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
+            {
+                continue;
+            };
+            let Some(discovery) = &package.discovery else
+            {
+                continue;
+            };
+            for executable in &discovery.executables
+            {
+                executables.push(executable.to_ascii_lowercase());
+            }
+            for loader in &discovery.loaders
+            {
+                loaders.push(loader.to_ascii_lowercase());
+            }
+        }
+        executables.sort();
+        executables.dedup();
+        loaders.sort();
+        loaders.dedup();
+        return (executables, loaders);
+    });
+}
+
+/// Whether `name` is a loader/proxy file name: a built-in one or one a loaded
+/// package declares. Compared case-insensitively.
+pub(crate) fn is_loader_proxy_file_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return loader_proxy_file_names()
+        .iter()
+        .any(|known| *known == lower)
+        || package_runtime_names().1.iter().any(|known| known == &lower);
+}
+
+/// Whether `name` is a game executable: a built-in one or one a loaded
+/// package declares. Compared case-insensitively.
+pub(crate) fn is_game_executable_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return game_executable_names()
+        .iter()
+        .any(|known| *known == lower)
+        || package_runtime_names().0.iter().any(|known| known == &lower);
+}
+
+/// Whether `name` is any runtime-layer file (a game executable or loader
+/// proxy), built-in or package-declared. Compared case-insensitively.
+pub(crate) fn is_runtime_layer_name(name: &str) -> bool
+{
+    return is_loader_proxy_file_name(name) || is_game_executable_name(name);
+}
+
+/// Every game executable name, built-in and package-declared, lowercased, for
+/// process detection.
+pub(crate) fn all_game_executable_names() -> Vec<String>
+{
+    let mut names: Vec<String> = game_executable_names()
+        .iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+    names.extend(package_runtime_names().0.iter().cloned());
+    names.sort();
+    names.dedup();
+    return names;
+}
+
 /// Game executables and the launchers the manager starts them through, which
 /// a package must never overwrite through an ordinary copy: replacing one is
 /// a bootstrap action, not mod content. Every executable a game adapter

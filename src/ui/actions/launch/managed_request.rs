@@ -6,7 +6,8 @@ use super::super::super::san_andreas_mod_ui::{
     NativeLaunchSettings,
     PendingVaultChoice, SanAndreasModUi, VaultBackend,
 };
-use super::{PathBuf, AppError, resolve_save_policy, SavePolicyOverrides, discover_save_root_for_adapter, is_save_set_present, ManagedLaunchPlan, default_vault_name, set_profile_save_set, SaveRootSource, NewSaveSetSource, create_save_set, preflight_save_session, SessionPreflight, update_user_config};
+use super::{PathBuf, AppError, resolve_save_policy, SavePolicyOverrides, is_save_set_present, ManagedLaunchPlan, default_vault_name, set_profile_save_set, SaveRootSource, NewSaveSetSource, create_save_set, preflight_save_session, SessionPreflight, update_user_config};
+use crate::prelude::discover_save_root_for_policy;
 
 pub(in crate::ui::actions) type UiSaveRoots = (Vec<(String, PathBuf)>, Option<String>);
 
@@ -48,7 +49,7 @@ impl SanAndreasModUi
         let root = policy
             .save_root
             .clone()
-            .or_else(|| discover_save_root_for_adapter(policy.adapter, None).ok())
+            .or_else(|| discover_save_root_for_policy(&policy, None).ok())
             .ok_or_else(|| {
                 AppError::Usage(
                     "no save root resolved; configure the profile's save policy or use the CLI"

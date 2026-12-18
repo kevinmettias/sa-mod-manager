@@ -1,0 +1,39 @@
+# Architecture review response — 2026-12-18
+
+Source: a read-only architecture review of `dev` at `1073a8d`. Its central
+finding: the manager has an adapter abstraction, but game identity is still a
+closed enum that determines behavior, and the strategy selection it reports is
+mostly descriptive. This page records what changed against the review's
+priority list and what remains.
+
+## Landed
+
+| Priority | Item | State | Evidence |
+|---|---|---|---|
+| P0 | Consolidate save classification and protection | Done | `SaveScanKind::matches_file_name` / `slot_for` is the single predicate. Scanning, snapshots, package classification, copy protection and session capture ask it. Saints Row 3 `.sr3s` is recognized everywhere. |
+| P0 | Make strategy selection authoritative | Done for placement, saves, bootstrap | `StrategySelection::for_adapter` is the single reported table; `PlacementStrategy`, `SavesStrategy` and `BootstrapKind` resolve the selected id and execute it. Deployment, load order, conflict and launch still use adapter methods. |
+| P1 | Open game and capability identifiers | Done | `GameId`, `PackageId`, `VariantId`, `CapabilityId` and `CodecId` in `src/model/identifiers.rs`; `LoadedPackage` carries `game` and optional compiled `adapter`. |
+| P1 | Package-driven discovery and variants | Done for external packages | `discovery.toml` (executables, nested roots, loaders) and `variants.toml`; `GameResolution { Resolved, Ambiguous, MissingAdapter, Unknown }`; `games` lists external installs; external executables resolve for launch. |
+| P1 | Replace implicit SA defaults | Done at the review's six sites | Compatibility catalog, manual payloads, readme installer rules and save-root discovery no longer assume SA for an unresolved root; planning resolves `PlanPlacement` once (compiled adapter, package map, historical fallback). |
+| P2 | Externalize executable, folder and classification data | External packages done | Package `discovery` contributes executables/loaders to copy protection, process detection and classification; `placement` supplies destination maps, overlay folders/aliases, unknown-folder retention; `components` supplies package component rules. Built-in adapters still use compiled tables. |
+| P2 | Generalize components and destinations | External packages done | Package components are data; per-component destination ids route through `DestinationMap`; built-in `TargetKind`/`Component` remain compiled. |
+| P2 | Remove human-readable strings from execution | Done | Typed `TargetStrategy` on `InstallCandidate`; execution never reads `target_strategy` labels. |
+| P2 | Resolve strategies once per operation | Done for planning | `PlanPlacement` resolved once per build and passed through `PlanBuildContext` and `PlanReadmeContext`. |
+| P3 | Externalize save, bootstrap and diagnostic policies | External packages done | `saves.toml` drives save roots, scanning, snapshots and restore; `bootstrap.toml` drives bootstrap checks; `diagnostics.toml` drives doctor checks and log rules. |
+| P3 | Package dependency resolution | Done | `depends` supports id and `id <op> version`; missing/mismatched/cyclic dependencies reject the package; `PackageSet::dependency_order`. |
+| P4 | Codec registry keyed by CodecId | Done (host-side) | `CodecId` and typed `CodecRegistry`/`CodecRoute` replace ad-hoc string dispatch in `CodecSet`. |
+| P4 | Sandboxed executable extensions | Started | `codecs.toml` declares external codec modules with id, module file and contract version (`1.0`); `CodecSet` reports an explicit missing-sandbox error when a declared external codec is invoked. Execution runtime remains. |
+| P5 | Separate adapter repositories | Not started | Distribution boundary (MM-D18 through MM-D20). |
+
+## Acceptance test
+
+`tests/smoke_cli.rs::an_external_package_game_is_discovered_and_placed_by_its_package`
+creates a fictional `the-seventh-game` package declaring discovery, placement,
+components, variants, bootstrap, saves and diagnostics, and runs the real
+binary through discovery, `init`, save discovery/snapshot/restore, bootstrap
+verify, doctor, import/classification/placement, `prepare-run`, `cleanup-run`,
+and package removal with profile/save preservation.
+
+Remaining for a full acceptance match: a launched process from an external
+package; an executable sandbox runtime for external codec modules; and moving
+adapter packages into independent repositories (P5).

@@ -33,8 +33,9 @@ mod prelude
         archive_password, clear_archive_password, set_archive_password,
     };
     pub(crate) use crate::game::{
-        GameAdapterId, GameInstall, GameVariant, SourceShape, discover_install_at, discover_installs,
-        refuse_content_for_another_game,
+        GameAdapterId, GameInstall, GameVariant, SourceShape, discover_external_installs,
+        discover_install_at, discover_installs, external_component_rules_for_root,
+        external_save_spec_for_root, refuse_content_for_another_game,
     };
     pub(crate) use crate::game_launch::{
         ensure_gta_install, game_executable_path, game_executable_path_for_launch,
@@ -43,11 +44,12 @@ mod prelude
     };
     pub(crate) use crate::logging::{log_debug, log_error, log_info, log_warn};
     pub(crate) use crate::model::{
-        AppError, AppErrorKind, ArchiveEntryFields, CandidateDetection, CandidateMetadata,
+        AppError, AppErrorKind, ArchiveEntryFields, CapabilityId, CandidateDetection, CandidateMetadata,
+        CodecId, GameId, PackageId, VariantId,
         CommandOptions, CompletedPlanParts, Component, ComponentRule, ContextRule,
         CopyJournalContext, DisplayThumbnail, Activation, DryRun, ForceMode, HashDepth, RootShape, EffectiveDisplay, EntryClassificationState,
         ErrorContext, InstallApplyState,
-        InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson,
+        InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson, PlanPlacement, TargetStrategy,
         ModDisplayRecord, ProfileDisplay, humanize_mod_name, profile_display, profile_label,
         repair_mojibake, summarize_text,
         DeclaredDependency, ManualPayload, ModInstallRootJson, NestedArchiveInfo, PackageEntry,
@@ -60,7 +62,7 @@ mod prelude
         ProfileRootOverride, ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind,
         ReadmeConflictEntry, ReadmeOrderEntry,
         ReadmeInstruction, ResolvedSavePolicy, RunApplyState, RunInstallContext, SaveBackupMode,
-        SavePolicy, TargetKind,
+        SavePolicy, SaveRules, SaveSpec, TargetKind,
         GameVersionRange, ModGameCompatibility, ModUpdatePolicy, ModUpdateSource,
     };
     pub(crate) use crate::parsing::{
@@ -303,10 +305,10 @@ mod prelude
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,
         ImportedMod, inspect_imported_mod, list_imported_mods,
         set_mod_config_review, repair_lossy_path, repair_mod_config_package,
-        discover_save_root_for_adapter, observe_saves_for_journal,
+        discover_save_root_for_adapter, discover_save_root_for_policy, discover_save_root_for_rules, observe_saves_for_journal,
         prune_save_snapshots, resolve_save_policy, save_history, restore_history, scan_roots,
         SaveProfileRecord, SaveReconstruction, profile_for_save, reconstruct_save,
-        scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
+        scan_saves_for_adapter, scan_saves_for_rules, set_active_profile, set_all_profile_mods, set_profile_launch_args,
         OnlinePolicy, OnlineReadiness, online_launch_gate, profile_online_policy,
         profile_online_readiness, is_profile_online_risk_acknowledged, set_profile_online_policy,
         set_profile_online_risk_acknowledged,

@@ -1,7 +1,7 @@
 //! Taking a save snapshot: its manifest types, the copy into the backup folder, and reusing an unchanged automatic snapshot.
 
 use crate::workspace::saves_reconstruction::{append_jsonl, provenance_path};
-use super::super::saves_reconstruction::snapshot_candidates_for_adapter;
+use super::super::saves_reconstruction::snapshot_candidates_for_rules;
 use std::sync::atomic::{AtomicU64, Ordering};
 use super::{Serialize, Deserialize, log_warn, log_info, safe_name, Path, ResolvedSavePolicy, AppError, PathBuf, SaveBackupMode, fs, sha256_file, modified_unix, unix_now, ErrorContext, prune_snapshots, snapshot_recency, BTreeMap};
 
@@ -125,7 +125,8 @@ pub(crate) fn snapshot_saves_keeping(
     let Some(save_root) = &policy.save_root else {
         return Ok(None);
     };
-    let files = snapshot_candidates_for_adapter(save_root, policy.adapter)?;
+    let rules = policy.save_rules();
+    let files = snapshot_candidates_for_rules(save_root, rules.as_ref())?;
     if files.is_empty()
     {
         log_warn!("no save files found under {}", save_root.display());

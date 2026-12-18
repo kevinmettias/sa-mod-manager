@@ -95,13 +95,254 @@ pub(crate) struct PackageRoots
 }
 
 /// The validated contents of one loaded package.
+/// How a package's game is recognized on disk: executable names relative to
+/// the game root (or a nested root folder below a wrapper), as declared by the
+/// `discovery` capability.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DiscoverySpec
+{
+    pub(crate) executables: Vec<String>,
+    pub(crate) nested_roots: Vec<String>,
+    /// Loader/proxy file names the game loads from its root; a package copy
+    /// never overwrites one and process detection knows the executable names.
+    pub(crate) loaders: Vec<String>,
+    /// Folder markers that must also exist at the matched game root.
+    pub(crate) directories: Vec<String>,
+}
+
+impl DiscoverySpec
+{
+    /// Whether `root` is this game's install: an executable is present either
+    /// directly in `root` or inside one of the declared nested root folders.
+    pub(crate) fn matches_root(&self, root: &Path) -> bool
+    {
+        return self.matched_install(root).is_some();
+    }
+
+    /// The actual game root and executable name when `root` (or one of its
+    /// declared nested roots) contains a declared executable.
+    pub(crate) fn matched_install(&self, root: &Path) -> Option<(PathBuf, String)>
+    {
+        for executable in &self.executables
+        {
+            if root.join(executable).is_file() && self.has_directory_markers(root)
+            {
+                return Some((root.to_path_buf(), executable.clone()));
+            }
+            for nested in &self.nested_roots
+            {
+                let nested_root = root.join(nested);
+                if nested_root.join(executable).is_file() && self.has_directory_markers(&nested_root)
+                {
+                    return Some((nested_root, executable.clone()));
+                }
+            }
+        }
+        return None;
+    }
+
+    fn has_directory_markers(&self, root: &Path) -> bool
+    {
+        return self
+            .directories
+            .iter()
+            .all(|directory| root.join(directory).is_dir());
+    }
+}
+
+/// Where a package's game puts each kind of content, declared by the
+/// `placement` capability as a destination map: target kind key -> relative
+/// folder under the game root. `{package}` in a destination is replaced by the
+/// installing package id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PlacementSpec
+{
+    pub(crate) destinations: std::collections::BTreeMap<String, String>,
+    /// Folder prefixes a package source may already carry as a game-tree path
+    /// (`update/`, `common/`, ...); the tree is kept from that segment onward.
+    pub(crate) overlay_folders: Vec<String>,
+    /// Wrapper folder names that name the game itself and are stripped.
+    pub(crate) root_aliases: Vec<String>,
+    /// Whether an unrecognized top-level payload folder keeps its own name
+    /// under the game root instead of flattening into it.
+    pub(crate) keep_unknown_folders: bool,
+}
+
+/// One package-defined content component: a recognition rule for a game's own
+/// mod file kinds. Matching files become direct-managed content the package's
+/// placement destination map routes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct PackageComponentRule
+{
+    pub(crate) id: String,
+    pub(crate) contains: Vec<String>,
+    pub(crate) prefixes: Vec<String>,
+    pub(crate) suffixes: Vec<String>,
+}
+
+impl PackageComponentRule
+{
+    /// Whether a lowercased package path matches this component rule with the
+    /// same semantics built-in component rules use: `contains` at a path or
+    /// stem boundary, a path prefix, or a file suffix.
+    pub(crate) fn matches(&self, lower: &str) -> bool
+    {
+        if self.prefixes.iter().any(|prefix| lower.starts_with(prefix.as_str()))
+        {
+            return true;
+        }
+        if self.suffixes.iter().any(|suffix| lower.ends_with(suffix.as_str()))
+        {
+            return true;
+        }
+        for needle in &self.contains
+        {
+            if needle.is_empty()
+            {
+                continue;
+            }
+            for (position, _) in lower.char_indices()
+            {
+                let Some(rest) = lower.get(position..) else
+                {
+                    continue;
+                };
+                if rest.starts_with(needle.as_str()) && is_boundary(lower, position)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}
+
+fn is_boundary(text: &str, position: usize) -> bool
+{
+    if position == 0
+    {
+        return true;
+    }
+    return !text
+        .get(..position)
+        .and_then(|prefix| prefix.chars().next_back())
+        .map(|character| character.is_ascii_alphanumeric())
+        .unwrap_or(false);
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct ComponentsSpec
+{
+    pub(crate) rules: Vec<PackageComponentRule>,
+}
+
+/// One launchable variant a package declares: an edition or episode set with
+/// its own executable names.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct VariantSpec
+{
+    pub(crate) id: String,
+    pub(crate) display_name: String,
+    pub(crate) executables: Vec<String>,
+    pub(crate) episodes: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct VariantsSpec
+{
+    pub(crate) variants: Vec<VariantSpec>,
+}
+
+/// One runtime requirement a package's game needs to load mods, checked at the
+/// game root.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct BootstrapCheckSpec
+{
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) path: String,
+    pub(crate) required: bool,
+    pub(crate) directory: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct BootstrapSpec
+{
+    pub(crate) checks: Vec<BootstrapCheckSpec>,
+}
+
+/// A log file the package's game writes and a substring that marks a problem.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct DiagnosticsLogSpec
+{
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) path: String,
+    pub(crate) contains: String,
+    pub(crate) severity: String,
+}
+
+/// Health checks and log findings a package declares for its game root;
+/// `doctor` reports missing required checks as errors and optional ones as
+/// warnings, and log matches at the declared severity.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct DiagnosticsSpec
+{
+    pub(crate) checks: Vec<BootstrapCheckSpec>,
+    pub(crate) logs: Vec<DiagnosticsLogSpec>,
+}
+
+/// The external executable codec contract version this host understands.
+pub(crate) const EXTERNAL_CODEC_CONTRACT: &str = "1.0";
+
+/// A codec a package ships as an external module outside the host's compiled
+/// implementations. The host validates the declaration; executing the module
+/// needs a sandboxed runtime it does not provide yet, so using the codec
+/// reports that explicitly instead of pretending it is unknown.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct ExternalCodecSpec
+{
+    pub(crate) id: CodecId,
+    pub(crate) module: String,
+    pub(crate) contract: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct CodecsSpec
+{
+    pub(crate) codecs: Vec<ExternalCodecSpec>,
+}
+
+/// Ordering policy a package declares for its game's mods.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct LoadOrderSpec
+{
+    /// `profile` orders by the profile's load order then id; `alphabetical`
+    /// orders enabled mods by id alone.
+    pub(crate) strategy: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LoadedPackage
 {
     pub(crate) version: String,
     pub(crate) contract: String,
-    pub(crate) adapter: GameAdapterId,
-    pub(crate) capabilities: Vec<String>,
+    /// The open game identity the package declares.
+    pub(crate) game: GameId,
+    /// The compiled adapter for `game`, when the host has one. `None` is a
+    /// loaded package for a game with no compiled adapter yet: the package is
+    /// valid data, its game is merely not runnable here.
+    pub(crate) adapter: Option<GameAdapterId>,
+    pub(crate) capabilities: Vec<CapabilityId>,
+    pub(crate) discovery: Option<DiscoverySpec>,
+    pub(crate) placement: Option<PlacementSpec>,
+    pub(crate) saves: Option<SaveSpec>,
+    pub(crate) components: Option<ComponentsSpec>,
+    pub(crate) variants: Option<VariantsSpec>,
+    pub(crate) bootstrap: Option<BootstrapSpec>,
+    pub(crate) diagnostics: Option<DiagnosticsSpec>,
+    pub(crate) codecs: Option<CodecsSpec>,
+    pub(crate) load_order: Option<LoadOrderSpec>,
     pub(crate) depends: Vec<String>,
     pub(crate) content_identity: String,
 }
@@ -153,7 +394,73 @@ impl PackageSet
             {
                 continue;
             };
-            if package.adapter == adapter
+            if package.adapter == Some(adapter)
+            {
+                return Some(record);
+            }
+        }
+        return None;
+    }
+
+    /// Loaded package ids in dependency order: a package follows everything it
+    /// depends on. Ties are broken by id. `load_packages` rejects cycles, so
+    /// every loaded package appears.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn dependency_order(&self) -> Vec<&PackageRecord>
+    {
+        let mut loaded: BTreeMap<&str, &PackageRecord> = BTreeMap::new();
+        for record in &self.records
+        {
+            if matches!(record.outcome, PackageOutcome::Loaded(_))
+            {
+                loaded.insert(record.id.as_str(), record);
+            }
+        }
+        let mut ordered: Vec<&PackageRecord> = Vec::new();
+        let mut emitted: BTreeSet<&str> = BTreeSet::new();
+        while ordered.len() < loaded.len()
+        {
+            let mut progressed = false;
+            for (id, record) in &loaded
+            {
+                if emitted.contains(id)
+                {
+                    continue;
+                }
+                let PackageOutcome::Loaded(package) = &record.outcome else
+                {
+                    continue;
+                };
+                let ready = dependency_ids(&package.depends).into_iter().all(|dependency| {
+                    return !loaded.contains_key(dependency.as_str())
+                        || emitted.contains(dependency.as_str());
+                });
+                if ready
+                {
+                    ordered.push(record);
+                    emitted.insert(id);
+                    progressed = true;
+                }
+            }
+            if !progressed
+            {
+                break;
+            }
+        }
+        return ordered;
+    }
+
+    /// Find a loaded package by its open game id.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn find_by_game(&self, game: &GameId) -> Option<&PackageRecord>
+    {
+        for record in &self.records
+        {
+            let PackageOutcome::Loaded(package) = &record.outcome else
+            {
+                continue;
+            };
+            if &package.game == game
             {
                 return Some(record);
             }
@@ -211,9 +518,303 @@ pub(crate) fn load_packages(roots: &PackageRoots) -> Result<PackageSet, AppError
     }
     load_root(PackageSourceKind::Installed, &roots.installed, host_version, &mut records)?;
     load_root(PackageSourceKind::Bundled, &roots.bundled, host_version, &mut records)?;
+    resolve_dependencies(&mut records);
     return Ok(PackageSet {
         records: records.into_values().collect(),
     });
+}
+
+/// A loaded package version: numeric `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct PackageVersion
+{
+    major: u64,
+    minor: u64,
+    patch: u64,
+}
+
+impl PackageVersion
+{
+    fn parse(text: &str) -> Result<Self, String>
+    {
+        let parts: Vec<&str> = text.split('.').collect();
+        if parts.len() < 2 || parts.len() > 3
+        {
+            return Err(format!("version `{text}` is not MAJOR.MINOR[.PATCH]"));
+        }
+        let mut numbers = [0u64; 3];
+        for (index, part) in parts.iter().enumerate()
+        {
+            if part.is_empty() || !part.chars().all(|character| character.is_ascii_digit())
+            {
+                return Err(format!("version `{text}` has a non-numeric part `{part}`"));
+            }
+            let Ok(number) = part.parse::<u64>() else
+            {
+                return Err(format!("version `{text}` has an out-of-range part `{part}`"));
+            };
+            if index == 0
+            {
+                numbers[0] = number;
+            }
+            else if index == 1
+            {
+                numbers[1] = number;
+            }
+            else
+            {
+                numbers[2] = number;
+            }
+        }
+        return Ok(Self {
+            major: numbers[0],
+            minor: numbers[1],
+            patch: numbers[2],
+        });
+    }
+}
+
+#[derive(Clone, Copy)]
+enum VersionOp
+{
+    GreaterOrEqual,
+    Greater,
+    LessOrEqual,
+    Less,
+    Equal,
+}
+
+impl VersionOp
+{
+    fn parse(text: &str) -> Option<Self>
+    {
+        return match text
+        {
+            ">=" => Some(VersionOp::GreaterOrEqual),
+            ">" => Some(VersionOp::Greater),
+            "<=" => Some(VersionOp::LessOrEqual),
+            "<" => Some(VersionOp::Less),
+            "=" => Some(VersionOp::Equal),
+            _ => None,
+        };
+    }
+
+    fn label(self) -> &'static str
+    {
+        return match self
+        {
+            VersionOp::GreaterOrEqual => ">=",
+            VersionOp::Greater => ">",
+            VersionOp::LessOrEqual => "<=",
+            VersionOp::Less => "<",
+            VersionOp::Equal => "=",
+        };
+    }
+
+    fn accepts(self, actual: PackageVersion, required: PackageVersion) -> bool
+    {
+        return match self
+        {
+            VersionOp::GreaterOrEqual => actual >= required,
+            VersionOp::Greater => actual > required,
+            VersionOp::LessOrEqual => actual <= required,
+            VersionOp::Less => actual < required,
+            VersionOp::Equal => actual == required,
+        };
+    }
+}
+
+/// One `depends` entry: a package id, optionally followed by a version
+/// requirement such as `renderware >= 1.2.0`.
+struct PackageDependency
+{
+    id: String,
+    requirement: Option<(VersionOp, PackageVersion, String)>,
+}
+
+fn parse_dependency(text: &str) -> Result<PackageDependency, String>
+{
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    let (id_text, requirement) = match tokens.as_slice()
+    {
+        [id] => (*id, None),
+        [id, op, version] =>
+        {
+            let Some(op) = VersionOp::parse(*op) else
+            {
+                return Err(format!(
+                    "dependency `{text}` has unknown version operator `{op}`"
+                ));
+            };
+            let parsed_version = PackageVersion::parse(version)
+                .map_err(|reason| format!("dependency `{text}`: {reason}"))?;
+            (*id, Some((op, parsed_version, (*version).to_string())))
+        }
+        _ => return Err(format!("dependency `{text}` must be `id` or `id <op> <version>`")),
+    };
+    PackageId::parse(id_text)?;
+    return Ok(PackageDependency {
+        id: id_text.to_string(),
+        requirement,
+    });
+}
+
+fn dependency_ids(depends: &[String]) -> Vec<String>
+{
+    let mut ids = Vec::new();
+    for text in depends
+    {
+        if let Ok(dependency) = parse_dependency(text)
+        {
+            ids.push(dependency.id);
+        }
+    }
+    return ids;
+}
+
+/// Validate every loaded package's `depends`: the dependency must be loaded and
+/// its version must satisfy each requirement. Packages left in a cycle (or
+/// depending on one) are rejected rather than loaded half-resolved.
+fn resolve_dependencies(records: &mut BTreeMap<String, PackageRecord>)
+{
+    let mut rejections: Vec<(String, String)> = Vec::new();
+    for (id, record) in records.iter()
+    {
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            continue;
+        };
+        for text in &package.depends
+        {
+            let dependency = match parse_dependency(text)
+            {
+                Ok(dependency) => dependency,
+                Err(reason) =>
+                {
+                    rejections.push((id.clone(), reason));
+                    continue;
+                }
+            };
+            let Some(target) = records.get(&dependency.id) else
+            {
+                rejections.push((
+                    id.clone(),
+                    format!("depends on `{}`, which is not present", dependency.id),
+                ));
+                continue;
+            };
+            let PackageOutcome::Loaded(target_package) = &target.outcome else
+            {
+                rejections.push((
+                    id.clone(),
+                    format!("depends on `{}`, which did not load", dependency.id),
+                ));
+                continue;
+            };
+            if let Some((op, required, version_text)) = dependency.requirement
+            {
+                let actual = match PackageVersion::parse(&target_package.version)
+                {
+                    Ok(actual) => actual,
+                    Err(reason) =>
+                    {
+                        rejections.push((
+                            id.clone(),
+                            format!("dependency `{}` has an invalid version: {reason}", dependency.id),
+                        ));
+                        continue;
+                    }
+                };
+                if !op.accepts(actual, required)
+                {
+                    rejections.push((
+                        id.clone(),
+                        format!(
+                            "depends on `{}` {} {}, but loaded version is `{}`",
+                            dependency.id,
+                            op.label(),
+                            version_text,
+                            target_package.version
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    for (id, reason) in rejections
+    {
+        if let Some(record) = records.get_mut(&id)
+        {
+            record.outcome = PackageOutcome::Rejected { reason };
+        }
+    }
+    // Anything still loaded whose dependencies cannot all be emitted is in a
+    // dependency cycle; reject those packages too.
+    loop
+    {
+        let mut remaining: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (id, record) in records.iter()
+        {
+            let PackageOutcome::Loaded(package) = &record.outcome else
+            {
+                continue;
+            };
+            remaining.insert(id.clone(), dependency_ids(&package.depends));
+        }
+        let ordered = topological_ids(&remaining);
+        if ordered.len() == remaining.len()
+        {
+            return;
+        }
+        let cycle_ids: Vec<String> = remaining
+            .keys()
+            .filter(|id| !ordered.contains(id))
+            .cloned()
+            .collect();
+        for id in &cycle_ids
+        {
+            if let Some(record) = records.get_mut(id)
+            {
+                record.outcome = PackageOutcome::Rejected {
+                    reason: format!(
+                        "package dependency cycle among: {}",
+                        cycle_ids.join(", ")
+                    ),
+                };
+            }
+        }
+    }
+}
+
+fn topological_ids(graph: &BTreeMap<String, Vec<String>>) -> Vec<String>
+{
+    let mut ordered: Vec<String> = Vec::new();
+    let mut emitted: BTreeSet<String> = BTreeSet::new();
+    while ordered.len() < graph.len()
+    {
+        let mut progressed = false;
+        for (id, dependencies) in graph
+        {
+            if emitted.contains(id)
+            {
+                continue;
+            }
+            let ready = dependencies
+                .iter()
+                .all(|dependency| !graph.contains_key(dependency) || emitted.contains(dependency));
+            if ready
+            {
+                ordered.push(id.clone());
+                emitted.insert(id.clone());
+                progressed = true;
+            }
+        }
+        if !progressed
+        {
+            break;
+        }
+    }
+    return ordered;
 }
 
 fn load_root(
@@ -338,26 +939,753 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
             location.id
         ));
     }
+    PackageId::parse(id)?;
     let version = required_text(table, "version")?.to_string();
     let contract = required_text(table, "contract")?.to_string();
-    let adapter_text = required_text(table, "adapter")?;
-    let Some(adapter) = GameAdapterId::from_key(adapter_text) else
+    let game_text = required_text(table, "adapter")?;
+    let game = GameId::parse(game_text)?;
+    let adapter = game.known_adapter();
+    let capability_texts = string_list(table, "capabilities")?;
+    let mut capabilities = Vec::with_capacity(capability_texts.len());
+    for capability in &capability_texts
     {
-        return Err(format!("unknown adapter `{adapter_text}`"));
-    };
-    let capabilities = string_list(table, "capabilities")?;
+        capabilities.push(CapabilityId::parse(capability)?);
+    }
     capability_files::validate_capability_files(&location.directory, &capabilities)?;
+    let discovery = if capabilities.iter().any(|capability| capability.as_str() == "discovery")
+    {
+        Some(parse_discovery_spec(&location.directory.join("discovery.toml"))?)
+    }
+    else
+    {
+        None
+    };
+    let placement = if capabilities.iter().any(|capability| capability.as_str() == "placement")
+    {
+        Some(parse_placement_spec(&location.directory.join("placement.toml"))?)
+    }
+    else
+    {
+        None
+    };
+    let saves = if capabilities.iter().any(|capability| capability.as_str() == "saves")
+    {
+        Some(parse_saves_spec(&location.directory.join("saves.toml"))?)
+    }
+    else
+    {
+        None
+    };
+    let components = if capabilities.iter().any(|capability| capability.as_str() == "components")
+    {
+        Some(parse_components_spec(&location.directory.join("components.toml"))?)
+    }
+    else
+    {
+        None
+    };
+    let variants = if capabilities.iter().any(|capability| capability.as_str() == "variants")
+    {
+        Some(parse_variants_spec(&location.directory.join("variants.toml"))?)
+    }
+    else
+    {
+        None
+    };
+    let bootstrap = if capabilities.iter().any(|capability| capability.as_str() == "bootstrap")
+    {
+        Some(parse_bootstrap_spec(&location.directory.join("bootstrap.toml"))?)
+    }
+    else
+    {
+        None
+    };
+    let diagnostics = if capabilities.iter().any(|capability| capability.as_str() == "diagnostics")
+    {
+        Some(parse_diagnostics_spec(&location.directory.join("diagnostics.toml"))?)
+    }
+    else
+    {
+        None
+    };
+    let codecs = if capabilities.iter().any(|capability| capability.as_str() == "codecs")
+    {
+        Some(parse_codecs_spec(&location.directory, &location.directory.join("codecs.toml"))?)
+    }
+    else
+    {
+        None
+    };
+    let load_order = if capabilities.iter().any(|capability| capability.as_str() == "load-order")
+    {
+        Some(parse_load_order_spec(&location.directory.join("load-order.toml"))?)
+    }
+    else
+    {
+        None
+    };
     let depends = optional_string_list(table, "depends")?;
     let content_identity = package_content_identity(&location.directory)
         .map_err(|reason| format!("content identity: {reason}"))?;
     return Ok(LoadedPackage {
         version,
         contract,
+        game,
         adapter,
         capabilities,
+        discovery,
+        placement,
+        saves,
+        components,
+        variants,
+        bootstrap,
+        diagnostics,
+        codecs,
+        load_order,
         depends,
         content_identity,
     });
+}
+
+fn parse_discovery_spec(path: &Path) -> Result<DiscoverySpec, String>
+{
+    let text = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let parsed: toml::Value = toml::from_str(&text)
+        .map_err(|err| format!("invalid {}: {err}", path.display()))?;
+    let toml::Value::Table(root) = parsed else
+    {
+        return Err(format!("{} is not a TOML table", path.display()));
+    };
+    let Some(table) = root.get("discovery").and_then(toml::Value::as_table) else
+    {
+        return Err(format!("{} must have a [discovery] table", path.display()));
+    };
+    let executables = string_list(table, "executables")?;
+    if executables.is_empty()
+    {
+        return Err("field `executables` must name at least one executable".to_string());
+    }
+    for executable in &executables
+    {
+        validate_discovery_name("executable", executable)?;
+    }
+    let nested_roots = optional_string_list(table, "nested_roots")?;
+    for nested in &nested_roots
+    {
+        validate_discovery_name("nested root", nested)?;
+    }
+    let loaders = optional_string_list(table, "loaders")?;
+    for loader in &loaders
+    {
+        validate_discovery_name("loader", loader)?;
+    }
+    let directories = optional_string_list(table, "directories")?;
+    for directory in &directories
+    {
+        validate_discovery_name("directory marker", directory)?;
+    }
+    return Ok(DiscoverySpec {
+        executables,
+        nested_roots,
+        loaders,
+        directories,
+    });
+}
+
+fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
+{
+    let text = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let parsed: toml::Value = toml::from_str(&text)
+        .map_err(|err| format!("invalid {}: {err}", path.display()))?;
+    let toml::Value::Table(root) = parsed else
+    {
+        return Err(format!("{} is not a TOML table", path.display()));
+    };
+    let Some(destinations) = root.get("destinations").and_then(toml::Value::as_table) else
+    {
+        return Err(format!("{} must have a [destinations] table", path.display()));
+    };
+    let mut map = std::collections::BTreeMap::new();
+    for (kind, value) in destinations
+    {
+        let Some(destination) = value.as_str() else
+        {
+            return Err(format!("destination for `{kind}` must be a string"));
+        };
+        validate_relative_destination(kind, destination)?;
+        map.insert(kind.clone(), destination.replace('\\', "/"));
+    }
+    let (overlay_folders, root_aliases) = match root.get("overlay").and_then(toml::Value::as_table)
+    {
+        Some(overlay) =>
+        {
+            let folders = optional_string_list(overlay, "folders")?;
+            for folder in &folders
+            {
+                validate_folder_name("overlay folder", folder)?;
+            }
+            let aliases = optional_string_list(overlay, "root_aliases")?;
+            for alias in &aliases
+            {
+                validate_folder_name("root alias", alias)?;
+            }
+            (folders, aliases)
+        }
+        None => (Vec::new(), Vec::new()),
+    };
+    let keep_unknown_folders = match root.get("keep_unknown_folders")
+    {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| "field `keep_unknown_folders` must be a boolean".to_string())?,
+    };
+    return Ok(PlacementSpec {
+        destinations: map,
+        overlay_folders,
+        root_aliases,
+        keep_unknown_folders,
+    });
+}
+
+fn validate_folder_name(kind: &str, name: &str) -> Result<(), String>
+{
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains('/')
+        || name.contains('\\')
+        || name.contains(':')
+    {
+        return Err(format!("{kind} `{name}` must be one folder name"));
+    }
+    return Ok(());
+}
+
+/// A placement destination is a relative folder under the game root: it may be
+/// empty or `.` for the root itself, but never absolute or containing `..`.
+fn validate_relative_destination(kind: &str, destination: &str) -> Result<(), String>
+{
+    let normalized = destination.replace('\\', "/");
+    if normalized.starts_with('/') || normalized.contains(':')
+    {
+        return Err(format!(
+            "destination `{destination}` for `{kind}` must be relative to the game root"
+        ));
+    }
+    for segment in normalized.split('/')
+    {
+        if segment == ".."
+        {
+            return Err(format!(
+                "destination `{destination}` for `{kind}` must stay inside the game root"
+            ));
+        }
+    }
+    return Ok(());
+}
+
+fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
+{
+    let text = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let parsed: toml::Value = toml::from_str(&text)
+        .map_err(|err| format!("invalid {}: {err}", path.display()))?;
+    let toml::Value::Table(root) = parsed else
+    {
+        return Err(format!("{} is not a TOML table", path.display()));
+    };
+    let Some(table) = root.get("saves").and_then(toml::Value::as_table) else
+    {
+        return Err(format!("{} must have a [saves] table", path.display()));
+    };
+    let documents_folders = if table.contains_key("documents_folders")
+    {
+        parse_folder_list(table, "documents_folders")?
+    }
+    else
+    {
+        Vec::new()
+    };
+    let local_app_data_folder = if table.contains_key("local_app_data_folder")
+    {
+        Some(parse_folder_segments(
+            "local_app_data_folder",
+            table.get("local_app_data_folder"),
+        )?)
+    }
+    else
+    {
+        None
+    };
+    let steam_app_id = if table.contains_key("steam_app_id")
+    {
+        let Some(value) = table.get("steam_app_id").and_then(toml::Value::as_str) else
+        {
+            return Err("field `steam_app_id` must be a string".to_string());
+        };
+        if value.is_empty() || !value.chars().all(|character| character.is_ascii_digit())
+        {
+            return Err(format!("steam_app_id `{value}` is not a number"));
+        }
+        Some(value.to_string())
+    }
+    else
+    {
+        None
+    };
+    let suffixes = optional_string_list(table, "suffixes")?;
+    for suffix in &suffixes
+    {
+        if !suffix.starts_with('.') || suffix.len() < 2 || suffix.contains('/') || suffix.contains('\\')
+        {
+            return Err(format!("save suffix `{suffix}` must be a file extension like `.sv7`"));
+        }
+    }
+    let digit_prefixes = optional_string_list(table, "digit_prefixes")?;
+    for prefix in &digit_prefixes
+    {
+        if prefix.is_empty()
+            || !prefix
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+        {
+            return Err(format!("save digit prefix `{prefix}` must be letters, digits, `_` or `-`"));
+        }
+    }
+    if suffixes.is_empty() && digit_prefixes.is_empty()
+    {
+        return Err("saves capability must declare `suffixes` or `digit_prefixes`".to_string());
+    }
+    let snapshot_extra_files = optional_string_list(table, "snapshot_extra_files")?;
+    for file in &snapshot_extra_files
+    {
+        validate_discovery_name("snapshot file", file)?;
+    }
+    let recursive = table
+        .get("recursive")
+        .map_or(Ok(true), |value| {
+            value
+                .as_bool()
+                .ok_or_else(|| "field `recursive` must be a boolean".to_string())
+        })?;
+    return Ok(SaveSpec {
+        documents_folders,
+        local_app_data_folder,
+        steam_app_id,
+        suffixes: suffixes.into_iter().map(|suffix| suffix.to_ascii_lowercase()).collect(),
+        digit_prefixes: digit_prefixes.into_iter().map(|prefix| prefix.to_ascii_lowercase()).collect(),
+        snapshot_extra_files,
+        recursive,
+    });
+}
+
+fn parse_folder_list(table: &toml::Table, key: &str) -> Result<Vec<Vec<String>>, String>
+{
+    let Some(items) = table.get(key).and_then(toml::Value::as_array) else
+    {
+        return Err(format!("field `{key}` must be an array of folder paths"));
+    };
+    let mut folders = Vec::with_capacity(items.len());
+    for item in items
+    {
+        folders.push(parse_folder_segments(key, Some(item))?);
+    }
+    return Ok(folders);
+}
+
+fn parse_folder_segments(key: &str, value: Option<&toml::Value>) -> Result<Vec<String>, String>
+{
+    let Some(items) = value.and_then(toml::Value::as_array) else
+    {
+        return Err(format!("field `{key}` must be an array of folder names"));
+    };
+    if items.is_empty()
+    {
+        return Err(format!("field `{key}` must name at least one folder"));
+    }
+    let mut segments = Vec::with_capacity(items.len());
+    for item in items
+    {
+        let Some(segment) = item.as_str() else
+        {
+            return Err(format!("field `{key}` must be an array of folder names"));
+        };
+        if segment.is_empty()
+            || segment == "."
+            || segment == ".."
+            || segment.contains('/')
+            || segment.contains('\\')
+            || segment.contains(':')
+        {
+            return Err(format!("folder name `{segment}` in `{key}` must be one path segment"));
+        }
+        segments.push(segment.to_string());
+    }
+    return Ok(segments);
+}
+
+fn parse_components_spec(path: &Path) -> Result<ComponentsSpec, String>
+{
+    let text = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let parsed: toml::Value = toml::from_str(&text)
+        .map_err(|err| format!("invalid {}: {err}", path.display()))?;
+    let toml::Value::Table(root) = parsed else
+    {
+        return Err(format!("{} is not a TOML table", path.display()));
+    };
+    let Some(entries) = root.get("component").and_then(toml::Value::as_array) else
+    {
+        return Err(format!("{} must have [[component]] entries", path.display()));
+    };
+    let mut rules = Vec::with_capacity(entries.len());
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for entry in entries
+    {
+        let Some(table) = entry.as_table() else
+        {
+            return Err(format!("{} has a component that is not a table", path.display()));
+        };
+        let id = required_text(table, "id")?.to_string();
+        PackageId::parse(&id).map_err(|reason| format!("component id: {reason}"))?;
+        if !seen.insert(id.clone())
+        {
+            return Err(format!("component `{id}` is declared twice"));
+        }
+        let contains = optional_string_list(table, "contains")?;
+        let prefixes = optional_string_list(table, "prefixes")?;
+        let suffixes = optional_string_list(table, "suffixes")?;
+        if contains.is_empty() && prefixes.is_empty() && suffixes.is_empty()
+        {
+            return Err(format!("component `{id}` has no matching rule"));
+        }
+        rules.push(PackageComponentRule {
+            id,
+            contains: contains.into_iter().map(|value| value.to_ascii_lowercase()).collect(),
+            prefixes: prefixes.into_iter().map(|value| value.to_ascii_lowercase()).collect(),
+            suffixes: suffixes.into_iter().map(|value| value.to_ascii_lowercase()).collect(),
+        });
+    }
+    if rules.is_empty()
+    {
+        return Err(format!("{} declares no components", path.display()));
+    }
+    return Ok(ComponentsSpec { rules });
+}
+
+fn parse_variants_spec(path: &Path) -> Result<VariantsSpec, String>
+{
+    let text = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let parsed: toml::Value = toml::from_str(&text)
+        .map_err(|err| format!("invalid {}: {err}", path.display()))?;
+    let toml::Value::Table(root) = parsed else
+    {
+        return Err(format!("{} is not a TOML table", path.display()));
+    };
+    let Some(entries) = root.get("variant").and_then(toml::Value::as_array) else
+    {
+        return Err(format!("{} must have [[variant]] entries", path.display()));
+    };
+    let mut variants = Vec::with_capacity(entries.len());
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for entry in entries
+    {
+        let Some(table) = entry.as_table() else
+        {
+            return Err(format!("{} has a variant that is not a table", path.display()));
+        };
+        let id = required_text(table, "id")?.to_string();
+        VariantId::parse(&id).map_err(|reason| format!("variant id: {reason}"))?;
+        if !seen.insert(id.clone())
+        {
+            return Err(format!("variant `{id}` is declared twice"));
+        }
+        let display_name = required_text(table, "display_name")?.to_string();
+        let executables = string_list(table, "executables")?;
+        if executables.is_empty()
+        {
+            return Err(format!("variant `{id}` must name at least one executable"));
+        }
+        for executable in &executables
+        {
+            validate_discovery_name("variant executable", executable)?;
+        }
+        let episodes = optional_string_list(table, "episodes")?;
+        variants.push(VariantSpec {
+            id,
+            display_name,
+            executables,
+            episodes,
+        });
+    }
+    if variants.is_empty()
+    {
+        return Err(format!("{} declares no variants", path.display()));
+    }
+    return Ok(VariantsSpec { variants });
+}
+
+fn parse_bootstrap_spec(path: &Path) -> Result<BootstrapSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    return Ok(BootstrapSpec {
+        checks: parse_checks_table(&root, path)?,
+    });
+}
+
+fn parse_toml_table(path: &Path) -> Result<toml::Table, String>
+{
+    let text = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let parsed: toml::Value = toml::from_str(&text)
+        .map_err(|err| format!("invalid {}: {err}", path.display()))?;
+    let toml::Value::Table(root) = parsed else
+    {
+        return Err(format!("{} is not a TOML table", path.display()));
+    };
+    return Ok(root);
+}
+
+/// The eight-byte header `\0asm` + version 1 every WebAssembly 1.0 module
+/// starts with.
+fn is_webassembly_binary(path: &Path) -> Result<bool, String>
+{
+    use std::io::Read;
+    let mut file = fs::File::open(path)
+        .map_err(|err| format!("open {}: {err}", path.display()))?;
+    let mut header = [0u8; 8];
+    let mut read = 0usize;
+    while read < header.len()
+    {
+        let count = file
+            .read(&mut header[read..])
+            .map_err(|err| format!("read {}: {err}", path.display()))?;
+        if count == 0
+        {
+            return Ok(false);
+        }
+        read = read.saturating_add(count);
+    }
+    return Ok(header == *b"\0asm\x01\0\0\0");
+}
+
+fn parse_load_order_spec(path: &Path) -> Result<LoadOrderSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let Some(table) = root.get("load_order").and_then(toml::Value::as_table) else
+    {
+        return Err(format!("{} must have a [load_order] table", path.display()));
+    };
+    let strategy = required_text(table, "strategy")?.to_string();
+    if !matches!(strategy.as_str(), "profile" | "alphabetical")
+    {
+        return Err(format!(
+            "load_order strategy `{strategy}` must be `profile` or `alphabetical`"
+        ));
+    }
+    return Ok(LoadOrderSpec { strategy });
+}
+
+fn parse_codecs_spec(directory: &Path, path: &Path) -> Result<CodecsSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let Some(entries) = root.get("codec").and_then(toml::Value::as_array) else
+    {
+        return Err(format!("{} must have [[codec]] entries", path.display()));
+    };
+    let mut codecs = Vec::with_capacity(entries.len());
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for entry in entries
+    {
+        let Some(table) = entry.as_table() else
+        {
+            return Err(format!("{} has a codec that is not a table", path.display()));
+        };
+        let id_text = required_text(table, "id")?;
+        let id = CodecId::parse(id_text).map_err(|reason| format!("codec {reason}"))?;
+        if !seen.insert(id.as_str().to_string())
+        {
+            return Err(format!("codec `{id}` is declared twice"));
+        }
+        let module = required_text(table, "module")?.replace('\\', "/");
+        validate_relative_destination("codec", &module)?;
+        if module.trim_matches('/').is_empty() || module.trim_matches('/') == "."
+        {
+            return Err(format!("codec `{id}` module must name a file"));
+        }
+        let module_path = directory.join(&module);
+        if !module_path.is_file()
+        {
+            return Err(format!(
+                "codec `{id}` module `{module}` is not a file in the package"
+            ));
+        }
+        if !is_webassembly_binary(&module_path)?
+        {
+            return Err(format!(
+                "codec `{id}` module `{module}` is not a WebAssembly 1.0 binary"
+            ));
+        }
+        let contract = required_text(table, "contract")?.to_string();
+        if contract != EXTERNAL_CODEC_CONTRACT
+        {
+            return Err(format!(
+                "codec `{id}` contract `{contract}` is not supported (host contract is `{EXTERNAL_CODEC_CONTRACT}`)"
+            ));
+        }
+        codecs.push(ExternalCodecSpec { id, module, contract });
+    }
+    if codecs.is_empty()
+    {
+        return Err(format!("{} declares no codecs", path.display()));
+    }
+    return Ok(CodecsSpec { codecs });
+}
+
+fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let checks = if root.contains_key("check")
+    {
+        parse_checks_table(&root, path)?
+    }
+    else
+    {
+        Vec::new()
+    };
+    let logs = match root.get("log").and_then(toml::Value::as_array)
+    {
+        Some(entries) =>
+        {
+            let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+            let mut logs = Vec::with_capacity(entries.len());
+            for entry in entries
+            {
+                let Some(table) = entry.as_table() else
+                {
+                    return Err(format!("{} has a log that is not a table", path.display()));
+                };
+                let id = required_text(table, "id")?.to_string();
+                PackageId::parse(&id).map_err(|reason| format!("log id: {reason}"))?;
+                if !seen.insert(id.clone())
+                {
+                    return Err(format!("log `{id}` is declared twice"));
+                }
+                let label = required_text(table, "label")?.to_string();
+                let log_path = required_text(table, "path")?.to_string();
+                validate_relative_destination("log", &log_path)?;
+                if log_path.trim_matches('/').is_empty() || log_path.trim_matches('/') == "."
+                {
+                    return Err(format!("log `{id}` path must name a file"));
+                }
+                let contains = required_text(table, "contains")?.to_string();
+                let severity = table
+                    .get("severity")
+                    .and_then(toml::Value::as_str)
+                    .unwrap_or("warning")
+                    .to_string();
+                if !matches!(severity.as_str(), "error" | "warning" | "info")
+                {
+                    return Err(format!(
+                        "log `{id}` severity `{severity}` must be error, warning or info"
+                    ));
+                }
+                logs.push(DiagnosticsLogSpec {
+                    id,
+                    label,
+                    path: log_path.replace('\\', "/"),
+                    contains,
+                    severity,
+                });
+            }
+            logs
+        }
+        None => Vec::new(),
+    };
+    if checks.is_empty() && logs.is_empty()
+    {
+        return Err(format!("{} declares no checks or logs", path.display()));
+    }
+    return Ok(DiagnosticsSpec { checks, logs });
+}
+
+fn parse_checks_table(root: &toml::Table, path: &Path) -> Result<Vec<BootstrapCheckSpec>, String>
+{
+    let Some(entries) = root.get("check").and_then(toml::Value::as_array) else
+    {
+        return Err(format!("{} must have [[check]] entries", path.display()));
+    };
+    let mut checks = Vec::with_capacity(entries.len());
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for entry in entries
+    {
+        let Some(table) = entry.as_table() else
+        {
+            return Err(format!("{} has a check that is not a table", path.display()));
+        };
+        let id = required_text(table, "id")?.to_string();
+        PackageId::parse(&id).map_err(|reason| format!("check id: {reason}"))?;
+        if !seen.insert(id.clone())
+        {
+            return Err(format!("check `{id}` is declared twice"));
+        }
+        let label = required_text(table, "label")?.to_string();
+        let relative = required_text(table, "path")?.to_string();
+        validate_relative_destination("check", &relative)?;
+        if relative.trim_matches('/').is_empty() || relative.trim_matches('/') == "."
+        {
+            return Err(format!("check `{id}` path must name a file or folder"));
+        }
+        let required = table
+            .get("required")
+            .map_or(Ok(true), |value| {
+                value
+                    .as_bool()
+                    .ok_or_else(|| format!("check `{id}` field `required` must be a boolean"))
+            })?;
+        let directory = match table.get("kind")
+        {
+            None => false,
+            Some(value) =>
+            {
+                let Some(kind) = value.as_str() else
+                {
+                    return Err(format!("check `{id}` field `kind` must be a string"));
+                };
+                match kind
+                {
+                    "file" => false,
+                    "directory" | "folder" => true,
+                    other => return Err(format!("check `{id}` has unknown kind `{other}`")),
+                }
+            }
+        };
+        checks.push(BootstrapCheckSpec {
+            id,
+            label,
+            path: relative.replace('\\', "/"),
+            required,
+            directory,
+        });
+    }
+    if checks.is_empty()
+    {
+        return Err(format!("{} declares no checks", path.display()));
+    }
+    return Ok(checks);
+}
+
+/// A discovery name is one relative path segment: no separators and no `.`/`..`.
+fn validate_discovery_name(kind: &str, name: &str) -> Result<(), String>
+{
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains('/')
+        || name.contains('\\')
+        || name.contains(':')
+    {
+        return Err(format!("discovery {kind} `{name}` must be one file or folder name"));
+    }
+    return Ok(());
 }
 
 fn required_text<'a>(table: &'a toml::Table, key: &str) -> Result<&'a str, String>

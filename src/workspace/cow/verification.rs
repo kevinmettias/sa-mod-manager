@@ -360,7 +360,5 @@ pub(super) fn is_volatile_environment_file(path: &str) -> bool
 pub(super) fn is_loader_proxy_settings(name: &str) -> bool
 {
     let stem = name.strip_suffix(".ini").unwrap_or(name);
-    return crate::constants::loader_proxy_file_names()
-        .iter()
-        .any(|proxy| proxy.strip_suffix(".dll") == Some(stem));
+    return crate::constants::is_loader_proxy_file_name(&format!("{stem}.dll"));
 }

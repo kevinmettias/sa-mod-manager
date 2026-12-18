@@ -118,6 +118,13 @@ pub(crate) fn load_world_map_model(
         {
             continue;
         };
+        if let Some(spec) = &package.codecs
+        {
+            for external in &spec.codecs
+            {
+                codecs.declare_external(external.id.clone());
+            }
+        }
         let layout_path = record.directory.join("save-layout.toml");
         if !layout_path.is_file()
         {

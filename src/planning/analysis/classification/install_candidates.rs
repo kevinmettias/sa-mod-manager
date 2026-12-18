@@ -1,4 +1,5 @@
 //! Classifies one package entry into an install candidate, with the script and mod roots it belongs to.
+use crate::prelude::TargetStrategy;
 
 use super::{PackageEntry, BTreeMap, InstallCandidate, EntryClassificationState, GameAdapterId, normalize_path, file_name, is_readme_name, classify_component, classify_context, classify_risk, is_documentation_path, is_uninstall_path, detect_option_group, BTreeSet, Component, detect_install_candidate};
 
@@ -9,6 +10,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     roots: &mut BTreeMap<String, InstallCandidate>,
     state: &mut EntryClassificationState,
     adapter: Option<GameAdapterId>,
+    package_components: &[crate::capabilities::package_store::PackageComponentRule],
 )
 {
     let path = normalize_path(&entry.path);
@@ -32,6 +34,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
         },
         roots,
         state,
+        package_components,
     );
 }
 
@@ -47,6 +50,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
     candidate: CandidateView<'_>,
     roots: &mut BTreeMap<String, InstallCandidate>,
     state: &mut EntryClassificationState,
+    package_components: &[crate::capabilities::package_store::PackageComponentRule],
 )
 {
     let CandidateView {
@@ -91,7 +95,9 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
             roots,
             InstallCandidate {
                 source_root,
-                target_strategy: "scripts folder".to_string(),
+                target_strategy: TargetStrategy::ScriptsFolder.label().to_string(),
+                target: TargetStrategy::ScriptsFolder,
+                package_component: None,
                 file_count: 1,
                 total_bytes: entry.size,
                 component_paths,
@@ -114,7 +120,9 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
             roots,
             InstallCandidate {
                 source_root,
-                target_strategy: "mods folder".to_string(),
+                target_strategy: TargetStrategy::ModsFolder.label().to_string(),
+                target: TargetStrategy::ModsFolder,
+                package_component: None,
                 file_count: 1,
                 total_bytes: entry.size,
                 component_paths: BTreeSet::new(),
@@ -128,6 +136,29 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
     if let Some(candidate) = detect_install_candidate(path, entry.size, adapter)
     {
         merge_install_candidate(roots, candidate);
+        return;
+    }
+    let lower_for_components = path.to_ascii_lowercase();
+    if let Some(rule) = package_components
+        .iter()
+        .find(|rule| rule.matches(&lower_for_components))
+    {
+        let mut notes = BTreeSet::new();
+        notes.insert("package-defined content component".to_string());
+        merge_install_candidate(
+            roots,
+            InstallCandidate {
+                source_root: path.to_string(),
+                target_strategy: TargetStrategy::PackageComponent.label().to_string(),
+                target: TargetStrategy::PackageComponent,
+                package_component: Some(rule.id.clone()),
+                file_count: 1,
+                total_bytes: entry.size,
+                component_paths: BTreeSet::new(),
+                notes,
+                file_paths: vec![path.to_string()],
+            },
+        );
     }
 }
 

@@ -1,6 +1,6 @@
 //! Which save set and save roots a VFS launch runs with.
 
-use super::{Path, PathBuf, resolve_save_policy, SavePolicyOverrides, discover_save_root_for_adapter};
+use super::{Path, PathBuf, resolve_save_policy, SavePolicyOverrides, discover_save_root_for_policy};
 
 /// Per-run save-set precedence: an unmanaged launch has none, an explicit
 /// selection wins, otherwise the profile binding applies (and the caller may
@@ -53,6 +53,6 @@ pub(super) fn save_roots_for_profile(
     let root = policy
         .save_root
         .clone()
-        .or_else(|| discover_save_root_for_adapter(policy.adapter, None).ok())?;
+        .or_else(|| discover_save_root_for_policy(&policy, None).ok())?;
     return Some(vec![("saves".to_string(), root)]);
 }

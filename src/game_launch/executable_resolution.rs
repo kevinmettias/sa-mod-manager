@@ -114,6 +114,49 @@ fn game_executable_path_for_variant_impl(
             )));
         }
     }
+    if let Some(external) = crate::game::external_install_for_root(game_root)
+    {
+        let selected: Vec<&crate::game::ExternalVariant> = match variant
+        {
+            Some(id) =>
+            {
+                let matched: Vec<&crate::game::ExternalVariant> = external
+                    .variants
+                    .iter()
+                    .filter(|candidate| candidate.id == id)
+                    .collect();
+                if matched.is_empty()
+                {
+                    let available: Vec<&str> = external
+                        .variants
+                        .iter()
+                        .map(|candidate| candidate.id.as_str())
+                        .collect();
+                    return Err(AppError::Usage(format!(
+                        "variant `{id}` is not available for {} (known: {})",
+                        external.game,
+                        available.join(", ")
+                    )));
+                }
+                matched
+            }
+            None => external.variants.iter().collect(),
+        };
+        for candidate in &selected
+        {
+            if let Some(path) = first_executable_named(&external.root, &candidate.executables)
+            {
+                return Ok(Some(path));
+            }
+        }
+        if let Some(id) = variant
+        {
+            return Err(AppError::Usage(format!(
+                "variant `{id}` has no executable under {}",
+                external.root.display()
+            )));
+        }
+    }
     return Ok(first_executable_named(
         game_root,
         &["gta_sa.exe".to_string(), "gta-sa.exe".to_string()],

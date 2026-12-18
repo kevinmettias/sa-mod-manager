@@ -1,4 +1,5 @@
 //! Loose override files and loose overlay content the adapter's game loads from its install folder.
+use crate::prelude::TargetStrategy;
 
 use super::{CandidateDetection, InstallCandidate, BTreeSet, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget};
 
@@ -32,7 +33,7 @@ pub(super) fn detect_loose_content_candidate(detection: &CandidateDetection) -> 
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: &source_root,
-            target: "loose content",
+            target: TargetStrategy::LooseContent,
         },
         detection.size,
         metadata,
@@ -98,7 +99,7 @@ pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> 
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: &source_root,
-            target: "loose overlay",
+            target: TargetStrategy::LooseOverlay,
         },
         detection.size,
         metadata,

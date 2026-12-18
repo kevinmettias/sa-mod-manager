@@ -15,7 +15,8 @@ mod saves;
 mod merge_semantics;
 
 pub(crate) use self::readme_path::{tighten_path_segments, trim_path_tail};
-pub(crate) use self::saves::{SaveScanKind, SaveSnapshotKind};
+pub(crate) use self::placement::{DestinationMap, PlacementStrategy, destination_map_for_root, platform_destination_map_for_root};
+pub(crate) use self::saves::{SaveScanKind, SaveSnapshotKind, SavesStrategy};
 
 #[cfg(test)]
 mod strategy_boundary_tests;

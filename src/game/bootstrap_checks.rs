@@ -12,6 +12,32 @@ pub(crate) enum BootstrapKind
     GtaSa,
 }
 
+impl BootstrapKind
+{
+    pub(crate) const ALL: [BootstrapKind; 4] = [
+        BootstrapKind::GtaIv,
+        BootstrapKind::GtaV,
+        BootstrapKind::SaintsRow,
+        BootstrapKind::GtaSa,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            BootstrapKind::GtaIv => "gta-iv",
+            BootstrapKind::GtaV => "gta-v",
+            BootstrapKind::SaintsRow => "saints-row",
+            BootstrapKind::GtaSa => "gta-sa",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
 /// One runtime-layer entry a bootstrap report checks: a file or folder the
 /// game needs to load mods (an executable, a loader DLL, a pack tree).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +54,22 @@ pub(crate) struct RuntimeCheckSpec
 /// the entries it checks and which executables must be large-address-aware.
 impl GameAdapterId
 {
+    /// The bootstrap strategy this adapter's selected
+    /// `StrategySelection.bootstrap` names. Execution routes through it, so
+    /// the strategy reported for a variant is the one that runs.
     pub(crate) fn bootstrap_kind(self) -> BootstrapKind
+    {
+        let selected = self.strategy_selection().bootstrap;
+        return BootstrapKind::from_id(&selected).unwrap_or_else(|| {
+            crate::logging::log_warn!(
+                "adapter {} selects unknown bootstrap strategy `{selected}`; using its default",
+                self.as_str()
+            );
+            return self.default_bootstrap_kind();
+        });
+    }
+
+    fn default_bootstrap_kind(self) -> BootstrapKind
     {
         return match self
         {

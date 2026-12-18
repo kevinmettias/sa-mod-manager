@@ -1,4 +1,5 @@
 //! CLEO scripts and the CLEO plugin, module, save and text folders.
+use crate::prelude::TargetStrategy;
 
 use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, component_root, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root, has_cleo_script_extension};
 
@@ -20,7 +21,7 @@ pub(super) fn detect_cleo_plugin_candidate(detection: &CandidateDetection) -> Op
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root,
-                target: "CLEO/cleo_plugins",
+                target: TargetStrategy::CleoPlugin,
             },
             size,
             metadata,
@@ -47,7 +48,7 @@ pub(super) fn detect_cleo_modules_candidate(detection: &CandidateDetection) -> O
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root,
-                target: "CLEO/cleo_modules",
+                target: TargetStrategy::CleoModules,
             },
             size,
             metadata,
@@ -73,7 +74,7 @@ pub(super) fn detect_cleo_saves_candidate(detection: &CandidateDetection) -> Opt
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root,
-                target: "CLEO/cleo_saves",
+                target: TargetStrategy::CleoSaves,
             },
             size,
             metadata,
@@ -98,7 +99,7 @@ pub(super) fn detect_cleo_text_candidate(detection: &CandidateDetection) -> Opti
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root,
-                target: "CLEO/cleo_text",
+                target: TargetStrategy::CleoText,
             },
             size,
             metadata,
@@ -123,7 +124,7 @@ pub(super) fn detect_cleo_candidate(detection: &CandidateDetection) -> Option<In
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root,
-                target: "CLEO or game root",
+                target: TargetStrategy::Cleo,
             },
             size,
             metadata,

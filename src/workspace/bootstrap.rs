@@ -54,6 +54,28 @@ pub(crate)     use crate::game::BootstrapKind;
             BootstrapKind::GtaSa => {}
         }
     }
+    else if let Some(spec) = crate::game::external_bootstrap_spec_for_root(game_root)
+    {
+        let mut checks = Vec::new();
+        for check in &spec.checks
+        {
+            let check_spec = CheckSpec {
+                id: &check.id,
+                label: &check.label,
+                relative: &check.path,
+                required: check.required,
+            };
+            if check.directory
+            {
+                check_dir(game_root, check_spec, &mut checks);
+            }
+            else
+            {
+                check_file(game_root, check_spec, &mut checks);
+            }
+        }
+        return finish_bootstrap_report(game_root, checks);
+    }
     let mut checks = Vec::new();
     check_executable(game_root, &mut checks);
     check_file(game_root, CheckSpec {
@@ -105,6 +127,11 @@ pub(crate)     use crate::game::BootstrapKind;
             required: false,
         }, &mut checks);
     check_essentials(game_root, &mut checks);
+    return finish_bootstrap_report(game_root, checks);
+}
+
+fn finish_bootstrap_report(game_root: &Path, checks: Vec<BootstrapCheck>) -> BootstrapReport
+{
     let errors = checks
         .iter()
         .filter(|check| check.required && !check.ok)

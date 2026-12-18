@@ -32,7 +32,7 @@ impl GameAdapterId
     ) -> Option<PathBuf>
     {
         let source_is_file = source_shape.is_file();
-        let keeps_unknown_folders = matches!(self, GameAdapterId::GtaIv | GameAdapterId::GtaV);
+        let keeps_unknown_folders = self.placement_strategy().keeps_unknown_folders();
         if !keeps_unknown_folders
         {
             return None;

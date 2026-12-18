@@ -1,6 +1,6 @@
 //! The coarse operations a more specific readme instruction replaces, absorbs or confirms.
 
-use super::{InstallOperation, Path, is_same_source_root, is_same_target_root, is_strictly_contained_by_source, InstallCandidate, is_path_under_folder, normalize_path, PlanReadmeContext, plan_adapter, is_source_file, TargetKind};
+use super::{InstallOperation, Path, is_same_source_root, is_same_target_root, is_strictly_contained_by_source, InstallCandidate, is_path_under_folder, normalize_path, PlanReadmeContext, is_source_file, TargetKind};
 
 /// Remove the other candidate placements of a source the readme names as one
 /// destination: the same folder cannot be both mirrored to the game root and
@@ -132,7 +132,10 @@ pub(in crate::planning::build) fn is_loaded_by_name_where_it_lies(
     check: &RefinedSandboxCheck<'_>,
 ) -> bool
 {
-    let adapter = plan_adapter(&context.options.game_root);
+    let Some(adapter) = context.placement.adapter() else
+    {
+        return false;
+    };
     if !is_source_file(check.source, &context.report.entries) || !adapter.is_loose_loader_data_file(check.source)
     {
         return false;

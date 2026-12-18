@@ -2,7 +2,7 @@
 
 use crate::prelude::{
     AppError, ErrorContext, Path, PathBuf,
-    ResolvedSavePolicy, fs, scan_saves_for_adapter, state_directory, Write,
+    ResolvedSavePolicy, fs, scan_saves_for_rules, state_directory, Write,
 };
 
 /// Record the current save files for a profile without a run. This makes a
@@ -18,7 +18,8 @@ pub(crate) fn record_current_saves(
             "no save root resolved; set save_root or pass --save-root".to_string(),
         ));
     };
-    let saves = scan_saves_for_adapter(save_root, policy.adapter)?;
+    let rules = policy.save_rules();
+    let saves = scan_saves_for_rules(save_root, rules.as_ref())?;
     let path = provenance_path(game_root, "saves.jsonl");
     let mut recorded = 0usize;
     for save in saves
