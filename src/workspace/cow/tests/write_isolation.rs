@@ -171,3 +171,38 @@ fn a_mods_large_assets_are_linked_to_the_library_and_its_small_files_copied()
     assert!(verify_environment(&root, "p").fixture("verify").ok);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn a_linked_file_verifies_however_many_other_links_come_and_go()
+{
+    // Rebuilding environments in turn left the previous one in the trash,
+    // linking the same game files; deleting it lowered every file's link
+    // count below the one recorded, every linked file read as changed, and no
+    // launch of the environment verified.
+    let root = fixture();
+    let base = root.join("models").join("bar.img");
+    let other_environment = root.join("other-link.img");
+    fs::hard_link(&base, &other_environment).fixture("another environment links the asset");
+    build_environment_with_options(
+        &root,
+        "p",
+        CowBuildOptions {
+            hardlink: true,
+            hash_links: false,
+            clone: false,
+            force: ForceMode::Unforced,
+        },
+    )
+    .fixture("build");
+    fs::remove_file(&other_environment).fixture("the other environment is deleted");
+
+    assert!(verify_environment(&root, "p").fixture("verify").ok, "still shared, still valid");
+
+    let linked = environment_root(&root, "p").join("models").join("bar.img");
+    let content = fs::read(&linked).fixture("read");
+    fs::remove_file(&linked).fixture("break the link");
+    fs::write(&linked, content).fixture("replace it with a copy");
+    let broken = verify_environment(&root, "p").fixture("verify");
+    assert!(!broken.ok && broken.changed.iter().any(|path| path.ends_with("bar.img")), "a broken link is caught: {broken:?}");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

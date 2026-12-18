@@ -58,6 +58,10 @@ pub(super) fn is_fast_entry_match(path: &Path, entry: &CowEntry, metadata: &fs::
     };
 }
 
+/// The link count of a file still shared with the install: its own name and the
+/// environment's.
+const MIN_SHARED_LINKS: u64 = 2;
+
 /// How many unexpected entries a verification report names.
 pub(super) const UNEXPECTED_ENTRY_LIMIT: usize = 200;
 
@@ -179,14 +183,14 @@ pub(super) fn verify_environment_with(
             report.changed.push(entry.path.clone());
             continue;
         }
-        if entry.kind == "link"
+        // A linked file must still be shared with the install: a count of one
+        // means the link was broken and the file replaced. Any count above
+        // that is shared, however many other environments also link it; one
+        // deleted dropped the count below the one recorded at build time, and
+        // every linked file read as changed, so no launch verified.
+        if entry.kind == "link" && link_count(&path).unwrap_or(0) < MIN_SHARED_LINKS
         {
-            let current = link_count(&path).unwrap_or(0);
-            let expected = entry.nlink.unwrap_or(1);
-            if current < expected
-            {
-                report.changed.push(entry.path.clone());
-            }
+            report.changed.push(entry.path.clone());
         }
     }
     for entry in winners.values()
