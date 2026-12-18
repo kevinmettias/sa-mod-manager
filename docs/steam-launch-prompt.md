@@ -39,7 +39,7 @@ Every failure is also written down, whichever game folder it was for:
 | `%APPDATA%\sa-mod-manager\logs\errors.log` | Every manager command that failed (with its command line, passwords hidden), every panic, and every save session recovered automatically. |
 | `%APPDATA%\sa-mod-manager\logs\shim.log` | Each Steam launch: the choice made, the processes started, their exit codes and the full text of any error shown. |
 | `<game>\.sa-mod-manager\logs\sa-mod-manager.log` | The per-game diagnostic log. |
-| `<game>\.sa-mod-manager\logs\hang-<program>-<pid>-<time>.dmp` | A memory dump of a game that stopped responding: a launch from Steam checks the game's windows every 5 seconds, as Task Manager does for "Not Responding", and dumps a game that has not answered for 30 seconds, once per game process. The newest three are kept. A frozen game otherwise leaves no record. |
+| `<game>\.sa-mod-manager\logs\hang-<program>-<pid>-<time>.dmp` | A memory dump of a game that stopped responding: a launch from Steam checks the game's windows every 5 seconds, as Task Manager does for "Not Responding", and dumps a game that has not answered for 30 seconds, once per game process; one still frozen at 60 seconds is ended, so a game frozen in fullscreen gives the screen back (Task Manager and every other window stay behind it), and the launch cleans up keeping the last save. The newest three dumps are kept. A frozen game otherwise leaves no record. |
 
 Each file rolls over to `<name>.1` past its size limit. `SA_MOD_MANAGER_LOG_DIR`
 moves the shared folder; the test harness points it at a fixture so test runs

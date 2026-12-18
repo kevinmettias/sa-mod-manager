@@ -1,46 +1,77 @@
-//! Saving a memory dump of a game that stops responding, so a freeze leaves evidence of what it was stuck on.
+//! A game that stops responding: a memory dump of it while it is stuck, then its end, so a freeze leaves evidence and the player gets the screen back.
 
 use crate::prelude::{BTreeMap, BTreeSet, Path, PathBuf, log_warn};
 use std::time::{Duration, Instant};
 
 /// How long a game's window must stay not responding before it is dumped:
 /// long enough that a loading screen or a stall does not count.
+#[cfg(not(test))]
 pub(super) const HUNG_FOR: Duration = Duration::from_secs(30);
+#[cfg(test)]
+pub(super) const HUNG_FOR: Duration = Duration::from_secs(3);
+
+/// How long a game may stay not responding before it is ended. A frozen game
+/// in exclusive fullscreen holds the screen: Task Manager and every other
+/// window stay behind it, and the player could not get out short of signing
+/// out, which could not end it either.
+#[cfg(not(test))]
+pub(super) const ENDED_AFTER: Duration = Duration::from_secs(60);
+#[cfg(test)]
+pub(super) const ENDED_AFTER: Duration = Duration::from_secs(6);
+
+/// What to do about a game that stopped responding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum HangAction
+{
+    /// Save a memory dump of it while it is stuck.
+    Dump,
+    /// End it, to give the player the screen back.
+    End,
+}
 
 /// How often the game's windows are checked.
+#[cfg(not(test))]
 const CHECK_EVERY: Duration = Duration::from_secs(5);
+#[cfg(test)]
+const CHECK_EVERY: Duration = Duration::from_secs(1);
 
 /// How many freeze dumps a game's log folder keeps; each can be hundreds of MB.
 const DUMPS_KEPT: usize = 3;
 
 /// Which game processes have been seen not responding, since when, and which
-/// were already dumped: one dump per process per launch.
+/// were already dumped or ended: each once per process.
 #[derive(Default)]
 pub(super) struct HangTracker
 {
     hung_since: BTreeMap<u32, Instant>,
     dumped: BTreeSet<u32>,
+    ended: BTreeSet<u32>,
 }
 
 impl HangTracker
 {
-    /// Record one check of a process; `true` once it has been not responding
-    /// for [`HUNG_FOR`] and has not been dumped yet. A responding check, or no
-    /// window to judge (still starting, closing), starts the count again.
-    pub(super) fn observe(&mut self, pid: u32, hung: Option<bool>, now: Instant) -> bool
+    /// Record one check of a process: a dump once it has been not responding
+    /// for [`HUNG_FOR`], then its end once for [`ENDED_AFTER`]. A responding
+    /// check, or no window to judge (still starting, closing), starts the
+    /// count again.
+    pub(super) fn observe(&mut self, pid: u32, hung: Option<bool>, now: Instant) -> Option<HangAction>
     {
         if hung != Some(true)
         {
             self.hung_since.remove(&pid);
-            return false;
+            return None;
         }
         let since = *self.hung_since.entry(pid).or_insert(now);
-        if now.saturating_duration_since(since) < HUNG_FOR || self.dumped.contains(&pid)
+        let stuck_for = now.saturating_duration_since(since);
+        if stuck_for >= ENDED_AFTER && self.ended.insert(pid)
         {
-            return false;
+            return Some(HangAction::End);
         }
-        self.dumped.insert(pid);
-        return true;
+        if stuck_for >= HUNG_FOR && self.dumped.insert(pid)
+        {
+            return Some(HangAction::Dump);
+        }
+        return None;
     }
 
     /// Forget processes that are no longer running.
@@ -67,9 +98,11 @@ pub(crate) fn capture_hung_game(game_root: &Path)
             tracker.retain(&running);
             for pid in running
             {
-                if tracker.observe(pid, windows_hung(pid), Instant::now())
+                match tracker.observe(pid, windows_hung(pid), Instant::now())
                 {
-                    dump_hung_program(&game_root, pid);
+                    Some(HangAction::Dump) => dump_hung_program(&game_root, pid),
+                    Some(HangAction::End) => end_hung_program(pid),
+                    None => {}
                 }
             }
         }
@@ -142,4 +175,35 @@ fn prune_old_dumps(logs: &Path)
     {
         let _ = std::fs::remove_file(old);
     }
+}
+
+/// End a game that stayed frozen, so the player has the screen back; the
+/// launch then cleans up as after any session, keeping the last save.
+fn end_hung_program(pid: u32)
+{
+    let program = super::program_image_name(pid).unwrap_or_else(|| "the game".to_string());
+    if terminate(pid)
+    {
+        log_warn!(
+            "{program} (process {pid}) has not responded for {}s; ended it to give the screen back (its memory dump was saved at {}s)",
+            ENDED_AFTER.as_secs(),
+            HUNG_FOR.as_secs()
+        );
+    }
+    else
+    {
+        log_warn!("{program} (process {pid}) has not responded for {}s and could not be ended", ENDED_AFTER.as_secs());
+    }
+}
+
+#[cfg(windows)]
+fn terminate(pid: u32) -> bool
+{
+    return super::winproc::terminate_program(pid);
+}
+
+#[cfg(not(windows))]
+fn terminate(_pid: u32) -> bool
+{
+    return false;
 }

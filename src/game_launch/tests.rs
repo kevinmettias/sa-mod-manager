@@ -191,23 +191,26 @@ fn a_crash_exit_is_told_from_an_ordinary_exit()
 }
 
 #[test]
-fn a_game_is_dumped_once_after_staying_unresponsive_for_the_whole_window()
+fn a_frozen_game_is_dumped_then_ended_and_a_recovering_one_is_left_alone()
 {
-    // A GTA IV session froze and left no evidence of what it was stuck on.
-    use super::hang_capture::{HUNG_FOR, HangTracker};
+    // A GTA IV session froze and left no evidence; in fullscreen it also held
+    // the screen, so the player could reach nothing else to end it.
+    use super::hang_capture::{ENDED_AFTER, HUNG_FOR, HangAction, HangTracker};
     let start = std::time::Instant::now();
     let mut tracker = HangTracker::default();
-    assert!(!tracker.observe(7, Some(true), start), "just stopped responding");
-    assert!(!tracker.observe(7, Some(true), start + HUNG_FOR / 2));
-    assert!(tracker.observe(7, Some(true), start + HUNG_FOR), "stuck for the whole window");
-    assert!(!tracker.observe(7, Some(true), start + HUNG_FOR * 2), "dumped once");
+    assert_eq!(tracker.observe(7, Some(true), start), None, "just stopped responding");
+    assert_eq!(tracker.observe(7, Some(true), start + HUNG_FOR / 2), None);
+    assert_eq!(tracker.observe(7, Some(true), start + HUNG_FOR), Some(HangAction::Dump), "stuck long enough to dump");
+    assert_eq!(tracker.observe(7, Some(true), start + HUNG_FOR + HUNG_FOR / 2), None, "dumped once");
+    assert_eq!(tracker.observe(7, Some(true), start + ENDED_AFTER), Some(HangAction::End), "then ended");
+    assert_eq!(tracker.observe(7, Some(true), start + ENDED_AFTER * 2), None, "ended once");
 
-    assert!(!tracker.observe(8, Some(true), start));
-    assert!(!tracker.observe(8, Some(false), start + HUNG_FOR / 2), "it responded again");
-    assert!(!tracker.observe(8, Some(true), start + HUNG_FOR), "the count starts again");
-    assert!(!tracker.observe(8, None, start + HUNG_FOR + HUNG_FOR / 2), "no window to judge");
-    assert!(!tracker.observe(8, Some(true), start + HUNG_FOR * 2));
-    assert!(tracker.observe(8, Some(true), start + HUNG_FOR * 3));
+    assert_eq!(tracker.observe(8, Some(true), start), None);
+    assert_eq!(tracker.observe(8, Some(false), start + HUNG_FOR / 2), None, "it responded again");
+    assert_eq!(tracker.observe(8, Some(true), start + HUNG_FOR), None, "the count starts again");
+    assert_eq!(tracker.observe(8, None, start + HUNG_FOR + HUNG_FOR / 2), None, "no window to judge");
+    assert_eq!(tracker.observe(8, Some(true), start + HUNG_FOR * 2), None);
+    assert_eq!(tracker.observe(8, Some(true), start + HUNG_FOR * 3), Some(HangAction::Dump));
 }
 
 #[cfg(windows)]
@@ -232,6 +235,7 @@ fn a_running_program_can_be_dumped()
     assert_eq!(super::winproc::program_windows_hung(program.id()), None, "a console program shows no window of its own");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
 
 
 
