@@ -88,6 +88,24 @@ Sources:
   *Confidence: verified for the counters; per-item state unknown.*
   *Source: GTAMods List of statistics (GTA4); owner saves 2026-12-15.*
 
+## Save selection at startup and in-game recency
+
+- GTA IV Complete Edition loads the save file with the newest modification
+  time at startup, among the base-game SGTA4xx saves. *Confidence: community
+  reports (Steam forums) and observed on the owner's profile 2026-12-18: a
+  launcher cloud-save sync gave `SGTA404` and `SGTA412` the same modification
+  time (`09:39:02`) and the game loaded the older manual `SGTA404` state.*
+- Block 0 simple vars carry in-game date and play time relative to the block
+  size field (`anchor`): month `anchor + 0x2c`, day `+0x30`, hour `+0x34`,
+  minute `+0x38`, `day_of_week` `+0x3c`, `game_timer` `+0x44` (little-endian
+  u32). Verified on the owner's SGTA400–414 saves: `SGTA412` 2026-12-18
+  morning has month 1, day 8, 12:37, `game_timer` 15,330,281 against `SGTA404`
+  month 1, day 8, 06:05, `game_timer` 14,549,870. *Confidence: verified.*
+- The manager never uses these in-game fields across different playthroughs
+  as a player-facing "newest save" rule; they break a tie between save files
+  that already share the newest modification time, or order a legacy
+  manifest that recorded none.
+
 ## Map image and world bounds
 
 - The pause/radar map image is part of the game's own texture data and is not

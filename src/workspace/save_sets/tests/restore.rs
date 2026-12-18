@@ -171,6 +171,7 @@ fn a_save_set_manifest_cannot_name_a_file_outside_its_root()
             sha256: sha256_file(&object).fixture("hash"),
             // literal: allow: the fixture value is the specimen under judgment
             bytes: 7,
+            mtime_unix_nanos: None,
         }],
         // literal: allow: the fixture value is the specimen under judgment
         total_bytes: 7,
@@ -218,6 +219,7 @@ fn a_restore_replaces_and_removes_saves_marked_read_only()
             path: "GTASAsf1.b".to_string(),
             sha256: sha256_file(&object).fixture("hash"),
             bytes: size,
+            mtime_unix_nanos: None,
         }],
         total_bytes: size,
     };

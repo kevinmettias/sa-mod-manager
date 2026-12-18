@@ -1,6 +1,6 @@
 //! Capturing the live save roots as a new revision, idempotent under a journaled revision id.
 
-use super::{Path, SaveRootSource, SaveSetRevision, AppError, read_save_set_index, manifest_for_roots, revision_from_roots, save_metadata_from_roots, safe_name, store_revision, RevisionStore, write_save_set_index, read_meta, unix_now, write_meta};
+use super::{Path, SaveRootSource, SaveSetRevision, AppError, read_save_set_index, manifest_for_roots, revision_from_roots, save_metadata_from_roots, safe_name, store_revision, RevisionStore, write_save_set_index, read_meta, unix_now, write_meta, manifests_content_equal};
 
 /// How a capture identifies itself. `revision_id` makes a journaled capture
 /// idempotent: a session records the id before capturing, so a crash between
@@ -61,7 +61,7 @@ pub(crate) fn capture_save_set_with_options(
         // The previous run already wrote this revision. Adopt it only when the
         // live saves still match: the game may have saved more after the
         // manager died, and that progress must become a new revision.
-        if existing.roots == manifests
+        if manifests_content_equal(&existing.roots, &manifests)
         {
             return Ok(existing.clone());
         }

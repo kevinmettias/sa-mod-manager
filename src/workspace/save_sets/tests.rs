@@ -12,6 +12,7 @@ mod revision_labels;
 mod branching;
 mod profile_binding;
 mod revision_diff;
+mod save_times;
 
 use self::fixtures::SAMPLE_FILE_COUNT;
 use self::fixtures::fixture;

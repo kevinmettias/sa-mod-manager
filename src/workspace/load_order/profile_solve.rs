@@ -121,6 +121,14 @@ pub(super) fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Ve
         profile.mods.into_iter().filter(|entry| entry.enabled).collect();
     let alphabetical = crate::game::external_load_order_spec_for_root(game_root)
         .is_some_and(|spec| spec.strategy == "alphabetical");
+    sort_enabled_entries(&mut enabled, alphabetical);
+    return Ok(enabled);
+}
+
+/// Order enabled profile entries: alphabetical by id for a package's
+/// `alphabetical` policy, else by load order then id.
+fn sort_enabled_entries(enabled: &mut [ProfileModEntry], alphabetical: bool)
+{
     if alphabetical
     {
         enabled.sort_by(|left, right| left.id.cmp(&right.id));
@@ -133,5 +141,34 @@ pub(super) fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Ve
                 .then_with(|| left.id.cmp(&right.id))
         });
     }
-    return Ok(enabled);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn entry(id: &str, load_order: i32) -> ProfileModEntry
+    {
+        return ProfileModEntry {
+            id: id.to_string(),
+            enabled: true,
+            load_order,
+            config: format!("{id}/mod.json"),
+        };
+    }
+
+    #[test]
+    fn alphabetical_policy_orders_by_id_and_profile_policy_by_load_order()
+    {
+        let mut profile_order = vec![entry("zeta", 10), entry("alpha", 20)];
+        sort_enabled_entries(&mut profile_order, false);
+        let ids: Vec<&str> = profile_order.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, vec!["zeta", "alpha"]);
+
+        let mut alphabetical = vec![entry("zeta", 10), entry("alpha", 20)];
+        sort_enabled_entries(&mut alphabetical, true);
+        let ids: Vec<&str> = alphabetical.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, vec!["alpha", "zeta"]);
+    }
 }

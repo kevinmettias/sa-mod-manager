@@ -503,3 +503,68 @@ fn a_launcher_rewriting_a_profile_file_does_not_make_the_old_saves_the_line()
     assert_eq!(fs::read(profile.join("SGTA412")).fixture("read"), b"new autosave", "and it stays");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn ending_a_kept_session_restores_the_newest_save_after_a_cloud_sync_tie()
+{
+    // GTA IV auto-loads the save file with the newest modification time. The
+    // Rockstar Launcher syncs changed saves after the game closes and swaps
+    // them into place at the same second, so both the older manual slot and
+    // the newer autosave ended up equally new and the game loaded the older
+    // manual save. The session captures the tied folder (ordering the files by
+    // in-game state) and writes the ordered times back to the live folder.
+    use super::super::super::save_sets::{file_mtime_nanos, sample_gta_iv_save_bytes, set_file_mtime_nanos};
+    let SessionFixture { root, live } = fixture();
+    let profile = live.join("Profiles").join("C3BFDF1A");
+    fs::create_dir_all(&profile).fixture("profile folder");
+    let manual = profile.join("SGTA404");
+    let autosave = profile.join("SGTA412");
+    let base = 1_700_000_000_000_000_000u64;
+    fs::write(&manual, sample_gta_iv_save_bytes(14_000_000, 1, 7, 18, 0)).fixture("manual save");
+    fs::write(&autosave, sample_gta_iv_save_bytes(14_100_000, 1, 7, 20, 0)).fixture("autosave");
+    set_file_mtime_nanos(&manual, base).fixture("date manual save");
+    set_file_mtime_nanos(&autosave, base + 1_000_000_000).fixture("date autosave");
+    make_set(&root, &live);
+    let roots = [SaveRootSource {
+        label: "saves",
+        path: &live,
+    }];
+    let session = begin_save_session(BeginSaveSession {
+        game_root: &root,
+        save_set: "main",
+        revision: None,
+        profile: "p",
+        adapter: Some("gta-iv"),
+        backend: "environment",
+        roots: &roots,
+        accept_external: false,
+        allow_cloud: true,
+    })
+    .fixture("begin");
+    // The player progresses and both slots are written.
+    fs::write(&manual, sample_gta_iv_save_bytes(15_000_000, 1, 8, 6, 5)).fixture("manual progress");
+    fs::write(&autosave, sample_gta_iv_save_bytes(15_500_000, 1, 8, 12, 37)).fixture("autosave progress");
+    // The launcher's cloud-save sync swaps both changed saves in place in the
+    // same second, tying their modification times.
+    let tied = base + 3_600 * 1_000_000_000;
+    set_file_mtime_nanos(&manual, tied).fixture("tie manual save");
+    set_file_mtime_nanos(&autosave, tied).fixture("tie autosave");
+
+    let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Auto).fixture("end");
+
+    assert!(!ended.live_restored, "the session keeps its saves in the folder");
+    let newest_time = file_mtime_nanos(&autosave).fixture("autosave time");
+    assert!(newest_time > tied, "the newer in-game save is moved past the tied second: {newest_time} vs {tied}");
+    assert_eq!(file_mtime_nanos(&manual), Some(tied), "the older manual save keeps its cloud-synced time");
+    let index = read_save_set_index(&root, "main").fixture("index");
+    let last_live = index.last_live.expect("last live manifest");
+    let recorded_autosave = last_live[0]
+        .files
+        .iter()
+        .find(|file| file.path.ends_with("SGTA412"))
+        .expect("autosave entry")
+        .mtime_unix_nanos
+        .expect("recorded autosave time");
+    assert_eq!(recorded_autosave, newest_time, "the set records the ordered live times");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

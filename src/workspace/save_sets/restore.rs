@@ -1,6 +1,6 @@
 //! Writing a revision's files back into live save roots: verifying every source first, pairing roots by label, refusing machine state.
 
-use super::{Path, SaveRootManifest, SaveFileManifest, PathBuf, AppError, is_unowned_save_path, is_manifest_path_safe, sha256_file, BTreeSet, collect_files_recursive, normalize_path, ErrorContext, fs, copy_file_atomic, SaveRootSource, read_save_set_index, revision_directory, BTreeMap, save_content_store};
+use super::{Path, SaveRootManifest, SaveFileManifest, PathBuf, AppError, is_unowned_save_path, is_manifest_path_safe, sha256_file, BTreeSet, collect_files_recursive, normalize_path, ErrorContext, fs, copy_file_atomic, SaveRootSource, read_save_set_index, revision_directory, BTreeMap, save_content_store, effective_mtimes, file_mtime_nanos, set_file_mtime_nanos};
 
 /// Make `root` match the manifest: remove files the manifest does not name,
 /// then copy every named file from `source_for` and verify its hash. Only files
@@ -11,6 +11,16 @@ pub(crate) fn replace_root_from_sources(
     root: &Path,
     manifest: &SaveRootManifest,
     source_for: impl Fn(&SaveFileManifest) -> PathBuf,
+) -> Result<usize, AppError>
+{
+    return replace_root_from_sources_at(root, manifest, source_for, None);
+}
+
+fn replace_root_from_sources_at(
+    root: &Path,
+    manifest: &SaveRootManifest,
+    source_for: impl Fn(&SaveFileManifest) -> PathBuf,
+    default_time_nanos: Option<u64>,
 ) -> Result<usize, AppError>
 {
     let files: Vec<&SaveFileManifest> =
@@ -67,6 +77,7 @@ pub(crate) fn replace_root_from_sources(
         fs::create_dir_all(root)?;
     }
     let mut restored = 0usize;
+    let mut unchanged: BTreeSet<String> = BTreeSet::new();
     for file in &files
     {
         let source = source_for(file);
@@ -76,6 +87,7 @@ pub(crate) fn replace_root_from_sources(
         // watching the folder read each one as changed.
         if destination.is_file() && sha256_file(&destination).is_ok_and(|actual| actual == file.sha256)
         {
+            unchanged.insert(file.path.clone());
             restored = restored.saturating_add(1);
             continue;
         }
@@ -97,6 +109,26 @@ pub(crate) fn replace_root_from_sources(
             )));
         }
         restored = restored.saturating_add(1);
+    }
+    // Put every save's modification time back where the manifest recorded it.
+    // A file whose bytes were already right still needs this: the cloud-save
+    // client rewrites the changed saves' times to the same second when it
+    // syncs them, and GTA IV loads the newest file it finds.
+    let effective = effective_mtimes(
+        &files,
+        |file| {
+            if unchanged.contains(&file.path)
+            {
+                return file_mtime_nanos(&root.join(&file.path));
+            }
+            return None;
+        },
+        |file| Some(source_for(file)),
+        default_time_nanos,
+    );
+    for (path, nanos) in effective
+    {
+        set_file_mtime_nanos(&root.join(&path), nanos)?;
     }
     return Ok(restored);
 }
@@ -224,15 +256,20 @@ pub(crate) fn materialize_revision(
         };
         let legacy = directory.join("roots").join(index.to_string());
         let store = save_content_store(game_root);
-        let restored_in_root = replace_root_from_sources(root.path, manifest, |file| {
-            if store.has_object(&file.sha256)
-            {
-                return store.object_path(&file.sha256);
-            }
-            // A revision written before the object store keeps its files under
-            // roots/.
-            return legacy.join(&file.path);
-        })?;
+        let restored_in_root = replace_root_from_sources_at(
+            root.path,
+            manifest,
+            |file| {
+                if store.has_object(&file.sha256)
+                {
+                    return store.object_path(&file.sha256);
+                }
+                // A revision written before the object store keeps its files under
+                // roots/.
+                return legacy.join(&file.path);
+            },
+            Some(revision.captured_unix.saturating_mul(1_000_000_000)),
+        )?;
         restored = restored.saturating_add(restored_in_root);
     }
     return Ok(restored);

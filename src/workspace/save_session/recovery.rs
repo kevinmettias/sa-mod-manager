@@ -3,6 +3,7 @@
 use super::super::save_sets::{
     CaptureOptions, CaptureRequest, SaveRootManifest, capture_save_set_with_options,
     manifest_for_roots, read_save_set_index, replace_root_from_manifest, write_save_set_index,
+    apply_manifest_timestamps,
 };
 use super::super::transaction::{is_process_alive, is_process_alive_with_identity};
 use super::{log_warn, Serialize, Path, SaveSession, SaveSetRevision, AppError, captured_diff, SessionState, unix_now, write_session, list_sessions, PathBuf, source_roots, manifests_for_session_roots, session_directory, pre_root_directory, fs, release_root_locks, safe_name, state_directory};
@@ -290,6 +291,16 @@ fn keep_session_saves(
         .map(|root| (root.label.clone(), PathBuf::from(&root.path)))
         .collect();
     let live = manifest_for_roots(&source_roots(&roots))?;
+    for ((_, root_path), manifest) in roots.iter().zip(live.iter())
+    {
+        if let Err(err) = apply_manifest_timestamps(root_path, manifest)
+        {
+            log_warn!(
+                "could not restore the save modification times under {}: {err}",
+                root_path.display()
+            );
+        }
+    }
     let mut index = read_save_set_index(game_root, &session.save_set)?;
     index.last_live = Some(live);
     write_save_set_index(game_root, &index)?;

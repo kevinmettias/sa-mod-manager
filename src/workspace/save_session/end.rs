@@ -3,9 +3,10 @@
 use super::super::save_sets::{
     CaptureOptions, CaptureRequest, SaveRootManifest, capture_save_set_with_options,
     manifest_for_roots, read_save_set_index, replace_root_from_manifest, write_save_set_index,
+    apply_manifest_timestamps,
 };
 use super::super::transaction::is_process_alive_with_identity;
-use super::{Serialize, SaveSessionDiff, Path, SaveSession, SaveSetRevision, AppError, SessionState, write_session, active_session, read_session, PathBuf, source_roots, safe_name, unix_now, captured_diff, pre_root_directory, manifests_for_session_roots, fs, state_directory, release_root_locks};
+use super::{log_warn, Serialize, SaveSessionDiff, Path, SaveSession, SaveSetRevision, AppError, SessionState, write_session, active_session, read_session, PathBuf, source_roots, safe_name, unix_now, captured_diff, pre_root_directory, manifests_for_session_roots, fs, state_directory, release_root_locks};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaveSessionEnd
@@ -186,6 +187,21 @@ pub(crate) fn end_save_session(
     }
     else
     {
+        // A cloud-save client may have synced the saves and given every
+        // changed one the same modification time. Put the captured, ordered
+        // times back on the live files so a game that loads the newest file
+        // at startup (GTA IV) picks the save the player actually made.
+        for (index, root) in session.roots.iter().enumerate()
+        {
+            if let Some(manifest) = captured.roots.get(index)
+                && let Err(err) = apply_manifest_timestamps(Path::new(&root.path), manifest)
+            {
+                log_warn!(
+                    "could not restore the save modification times under {}: {err}",
+                    root.path
+                );
+            }
+        }
         session
             .notes
             .push("left the session's saves in place: the save folder holds the set's line".to_string());

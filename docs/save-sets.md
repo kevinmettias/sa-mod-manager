@@ -315,6 +315,26 @@ override is `environment launch --allow-cloud`.
 8. **Finalize** — record the result revision and the live manifest; release the
    lock.
 
+**Save modification times.** GTA IV chooses the save to load at startup by the
+newest file modification time. The Rockstar Games Launcher's cloud-save sync
+swaps changed saves into place while the game exits, which can give every save
+it syncs the same second; the game then picks the lower slot (for example the
+older manual `SGTA404` over the newer autosave `SGTA412`). Every file manifest
+therefore records its modification time (nanoseconds since the Unix epoch).
+Materializing a revision restores those times, including for files whose bytes
+already match, and the session's end waits (bounded, 20 seconds) for the store
+launcher started by the launch to finish its cloud-save sync before capturing
+or restoring the saves and then puts the ordered times back on the live files.
+
+When GTA IV save files share the newest recorded time (or a legacy manifest
+written before times were kept has none), the file newest by its in-game
+`game_timer` and game date/time (block 0 simple vars; slot order if the header
+cannot be read) is moved one second later than the tie. Only that newest save
+moves: the older files keep the time the launcher last synced them at, so the
+launcher can upload the newest file again without ever dating an older save
+ahead of it. Capturing an unchanged folder remains idempotent because
+manifest comparison for capture checks content, not times.
+
 The journal is written before live files are touched. An interrupted session is
 reported by `saves session recover`, which captures recoverable progress as a
 `recovered` revision, then keeps or restores the saves as step 7 does; a swap

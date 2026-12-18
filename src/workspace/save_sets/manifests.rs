@@ -1,6 +1,6 @@
 //! Root manifests: scanning a save root, copying the files a manifest names, comparing manifests, and leaving the player's media out.
 
-use super::{Path, SaveRootManifest, AppError, collect_files_recursive, normalize_path, ErrorContext, fs, sha256_file, SaveFileManifest, SaveRootSource, copy_file_atomic, BTreeMap};
+use super::{Path, SaveRootManifest, AppError, collect_files_recursive, normalize_path, ErrorContext, fs, sha256_file, SaveFileManifest, SaveRootSource, copy_file_atomic, BTreeMap, UNIX_EPOCH, effective_mtimes};
 
 /// Folders a save root can hold that are the player's media, not game state:
 /// GTA San Andreas keeps the radio's own tracks and the camera's photos in
@@ -64,19 +64,34 @@ pub(crate) fn manifest_for_root(
             {
                 continue;
             }
-            let bytes = fs::metadata(&file)
-                .with_context(|| format!("read metadata {}", file.display()))?
-                .len();
+            let metadata = fs::metadata(&file)
+                .with_context(|| format!("read metadata {}", file.display()))?;
+            let bytes = metadata.len();
+            let mtime_unix_nanos = metadata
+                .modified()
+                .ok()
+                .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
+                .map(|duration| u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX));
             let sha256 = sha256_file(&file)?;
             total_bytes = total_bytes.saturating_add(bytes);
             files.push(SaveFileManifest {
                 path,
                 sha256,
                 bytes,
+                mtime_unix_nanos,
             });
         }
     }
     files.sort_by(|left, right| left.path.cmp(&right.path));
+    let references: Vec<&SaveFileManifest> = files.iter().collect();
+    let times = effective_mtimes(&references, |_| None, |file| Some(root.join(&file.path)), None);
+    for file in &mut files
+    {
+        if let Some(time) = times.get(&file.path)
+        {
+            file.mtime_unix_nanos = Some(*time);
+        }
+    }
     return Ok(SaveRootManifest {
         label: label.to_string(),
         files,
@@ -128,6 +143,26 @@ pub(crate) fn copy_manifest_files(
 pub(super) fn is_manifest_path_safe(path: &str) -> bool
 {
     return crate::reporting::is_contained_relative_path(path);
+}
+
+/// Whether two manifest lists hold the same save files with the same content.
+/// Modification times are metadata (and a cloud-save client can rewrite them
+/// without changing a byte), so an idempotent capture compares content only.
+pub(crate) fn manifests_content_equal(left: &[SaveRootManifest], right: &[SaveRootManifest]) -> bool
+{
+    if left.len() != right.len()
+    {
+        return false;
+    }
+    return left.iter().zip(right.iter()).all(|(expected, actual)| {
+        return expected.label == actual.label
+            && expected.files.len() == actual.files.len()
+            && expected.files.iter().zip(actual.files.iter()).all(|(left_file, right_file)| {
+                return left_file.path == right_file.path
+                    && left_file.sha256 == right_file.sha256
+                    && left_file.bytes == right_file.bytes;
+            });
+    });
 }
 
 /// Human-readable differences between the expected and current manifests.
