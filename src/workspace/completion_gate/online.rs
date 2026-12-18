@@ -18,7 +18,8 @@ pub(super) fn collect_online_item(
     items: &mut Vec<GateItem>,
 ) -> Result<(), AppError>
 {
-    let Some(install) = crate::prelude::discover_install_at(game_root) else
+    let context = crate::game::GameContext::resolve(game_root);
+    if !context.has_resolved_game()
     {
         items.push(GateItem {
             id: "online".to_string(),
@@ -28,10 +29,18 @@ pub(super) fn collect_online_item(
             evidence: Vec::new(),
         });
         return Ok(());
-    };
+    }
+    let adapter = context.adapter();
     let policy = crate::prelude::profile_online_policy(game_root, profile_name)?;
     let readiness = crate::prelude::profile_online_readiness(game_root, profile_name, policy);
-    let online = online_policy_item(install.adapter, policy, readiness, profile_name);
+    let online = online_policy_item_for_game(
+        &context.game_display_name(adapter),
+        context.has_online_services(adapter),
+        &context.verified_offline_launch_arguments(adapter),
+        policy,
+        readiness,
+        profile_name,
+    );
     let mut status = online.status;
     let mut detail = online.detail;
     let mut evidence = vec![
@@ -79,6 +88,7 @@ pub(super) fn collect_online_item(
 /// never bypasses anti-cheat or multiplayer restrictions: it can only say
 /// whether a managed launch is substantiated as offline, and refuse when it is
 /// not. An undeclared policy on an online-capable game is not safe to assume.
+#[cfg(test)]
 pub(super) fn online_policy_item(
     adapter: crate::prelude::GameAdapterId,
     policy: crate::prelude::OnlinePolicy,
@@ -86,17 +96,40 @@ pub(super) fn online_policy_item(
     profile_name: &str,
 ) -> OnlinePolicyStatus
 {
-    if !adapter.has_online_services()
+    let arguments: Vec<String> = adapter
+        .verified_offline_launch_arguments()
+        .iter()
+        .map(|argument| (*argument).to_string())
+        .collect();
+    return online_policy_item_for_game(
+        adapter.display_name(),
+        adapter.has_online_services(),
+        &arguments,
+        policy,
+        readiness,
+        profile_name,
+    );
+}
+
+pub(super) fn online_policy_item_for_game(
+    game_name: &str,
+    has_online_services: bool,
+    verified_arguments: &[String],
+    policy: crate::prelude::OnlinePolicy,
+    readiness: crate::prelude::OnlineReadiness,
+    profile_name: &str,
+) -> OnlinePolicyStatus
+{
+    if !has_online_services
     {
         return online_status(
             GateStatus::Ok,
             format!(
-                "{} has no online services; the profile is single-player by nature",
-                adapter.display_name()
+                "{game_name} has no online services; the profile is single-player by nature"
             ),
         );
     }
-    let verified = adapter.verified_offline_launch_arguments();
+    let verified = verified_arguments;
     return match policy
     {
         crate::prelude::OnlinePolicy::Online
@@ -144,8 +177,7 @@ pub(super) fn online_policy_item(
             online_status(
                 GateStatus::Attention,
                 format!(
-                    "profile is single-player, but {} has no verified offline launch; managed launches are refused",
-                    adapter.display_name()
+                    "profile is single-player, but {game_name} has no verified offline launch; managed launches are refused"
                 ),
             )
         }
@@ -154,8 +186,7 @@ pub(super) fn online_policy_item(
             online_status(
                 GateStatus::Attention,
                 format!(
-                    "online policy is not declared; {} has online services, so the manager cannot tell whether a managed launch is safe. Declare it with `profile-online {profile_name} single-player|online`",
-                    adapter.display_name()
+                    "online policy is not declared; {game_name} has online services, so the manager cannot tell whether a managed launch is safe. Declare it with `profile-online {profile_name} single-player|online`"
                 ),
             )
         }

@@ -4,3 +4,6 @@ name = "Saints Row: The Third"
 [integrations]
 nexus = "saintsrowthethird"
 vortex = "saintsrowthethird"
+
+[online]
+services = true

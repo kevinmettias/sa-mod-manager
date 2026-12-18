@@ -1,10 +1,11 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::{
     ProfileModActivation,
-    AppError, Deserialize, GameAdapterId, Serialize, command_word, discover_install_at,
+    AppError, Deserialize, GameAdapterId, Serialize, command_word,
     has_extension_equal_to, list_matching, load_profile_for_edit, read_profile_json, state_directory,
     write_profile_json,
 };
+use crate::game::GameContext;
 use std::path::Path;
 
 /// Whether a profile is meant for online play, for single-player only, or has
@@ -177,12 +178,14 @@ pub(crate) fn profile_online_readiness(
 {
     if policy == OnlinePolicy::SinglePlayer
     {
-        let Some(install) = discover_install_at(game_root) else {
+        let context = GameContext::resolve(game_root);
+        if !context.has_resolved_game() {
             return OnlineReadiness::Unknown;
-        };
-        return if install.adapter.has_online_services()
+        }
+        let adapter = context.adapter();
+        return if context.has_online_services(adapter)
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-            && !install.adapter.verified_offline_launch_arguments().is_empty()
+            && !context.verified_offline_launch_arguments(adapter).is_empty()
         {
             OnlineReadiness::AuthorizedOffline
         }
@@ -284,26 +287,29 @@ pub(crate) fn online_launch_gate(
     {
         return Ok(Vec::new());
     }
-    let Some(install) = discover_install_at(game_root) else
+    let context = GameContext::resolve(game_root);
+    if !context.has_resolved_game()
     {
         return Err(AppError::Usage(format!(
             "profile `{profile_name}` is marked single-player, but no supported game was found under {} to verify an offline launch",
             game_root.display()
         )));
+    }
+    let adapter = context.adapter();
+    let services = if context.has_online_services(adapter)
+    {
+        OnlineServices::Present
+    }
+    else
+    {
+        OnlineServices::Absent
     };
-    let adapter = install.adapter;
-    return resolve_offline_arguments(
+    let arguments = context.verified_offline_launch_arguments(adapter);
+    return resolve_offline_arguments_named(
         profile_name,
-        adapter,
-        if adapter.has_online_services()
-        {
-            OnlineServices::Present
-        }
-        else
-        {
-            OnlineServices::Absent
-        },
-        adapter.verified_offline_launch_arguments(),
+        &context.game_display_name(adapter),
+        services,
+        &arguments,
     );
 }
 
@@ -332,6 +338,25 @@ pub(crate) fn resolve_offline_arguments(
     verified_arguments: &[&str],
 ) -> Result<Vec<String>, AppError>
 {
+    let arguments: Vec<String> = verified_arguments
+        .iter()
+        .map(|argument| (*argument).to_string())
+        .collect();
+    return resolve_offline_arguments_named(
+        profile_name,
+        adapter.display_name(),
+        services,
+        &arguments,
+    );
+}
+
+fn resolve_offline_arguments_named(
+    profile_name: &str,
+    game_name: &str,
+    services: OnlineServices,
+    verified_arguments: &[String],
+) -> Result<Vec<String>, AppError>
+{
     let has_online_services = services.is_present();
     if !has_online_services
     {
@@ -340,14 +365,10 @@ pub(crate) fn resolve_offline_arguments(
     if verified_arguments.is_empty()
     {
         return Err(AppError::Usage(format!(
-            "profile `{profile_name}` is marked single-player, but {} has online services and no verified offline launch; refusing the managed launch. Mark the profile online, or launch it outside the manager after installing the runtime layer yourself.",
-            adapter.display_name()
+            "profile `{profile_name}` is marked single-player, but {game_name} has online services and no verified offline launch; refusing the managed launch. Mark the profile online, or launch it outside the manager after installing the runtime layer yourself."
         )));
     }
-    return Ok(verified_arguments
-        .iter()
-        .map(ToString::to_string)
-        .collect());
+    return Ok(verified_arguments.to_vec());
 }
 
 /// Content the manager still has in the game folder, each with the command

@@ -968,6 +968,22 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
         assert_eq!(metadata.name.as_deref(), Some(name), "{} name", adapter.as_str());
         assert_eq!(metadata.nexus.as_deref(), Some(nexus), "{} nexus domain", adapter.as_str());
         assert_eq!(metadata.vortex.as_deref(), Some(vortex), "{} vortex bucket", adapter.as_str());
+        assert_eq!(
+            metadata.online_services,
+            Some(adapter.has_online_services()),
+            "{} online services",
+            adapter.as_str()
+        );
+        assert_eq!(
+            metadata.offline_launch_args,
+            adapter
+                .verified_offline_launch_arguments()
+                .iter()
+                .map(|argument| (*argument).to_string())
+                .collect::<Vec<_>>(),
+            "{} verified offline launch arguments",
+            adapter.as_str()
+        );
 
         let root = scratch.join(adapter.as_str());
         fs::create_dir_all(&root).expect("create game fixture");

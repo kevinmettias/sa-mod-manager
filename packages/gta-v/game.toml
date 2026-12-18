@@ -4,3 +4,7 @@ name = "GTA V"
 [integrations]
 nexus = "gta5"
 vortex = "gta5"
+
+[online]
+services = true
+offline_launch_args = ["-scofflineonly"]

@@ -170,6 +170,70 @@ impl GameContext
         return self.metadata()?.vortex.as_deref();
     }
 
+    /// Whether the game has official online services, from package metadata
+    /// when declared and the compiled adapter otherwise.
+    pub(crate) fn has_online_services(&self, adapter: Option<GameAdapterId>) -> bool
+    {
+        if let Some(services) = self
+            .metadata()
+            .and_then(|metadata| metadata.online_services)
+        {
+            return services;
+        }
+        return adapter.is_some_and(|adapter| adapter.has_online_services());
+    }
+
+    /// Verified offline launch arguments for a single-player managed launch,
+    /// from package metadata when declared and the compiled adapter otherwise.
+    pub(crate) fn verified_offline_launch_arguments(
+        &self,
+        adapter: Option<GameAdapterId>,
+    ) -> Vec<String>
+    {
+        if let Some(metadata) = self.metadata()
+            && (metadata.online_services.is_some() || !metadata.offline_launch_args.is_empty())
+        {
+            return metadata.offline_launch_args.clone();
+        }
+        return adapter
+            .map(|adapter| {
+                adapter
+                    .verified_offline_launch_arguments()
+                    .iter()
+                    .map(|argument| (*argument).to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
+    }
+
+    pub(crate) fn game_display_name(&self, adapter: Option<GameAdapterId>) -> String
+    {
+        if let Some(install) = self.install.as_ref()
+        {
+            return install.display_name.clone();
+        }
+        if let Some(name) = self.metadata().and_then(|metadata| metadata.name.clone())
+        {
+            return name;
+        }
+        if let Some(adapter) = adapter
+        {
+            return adapter.display_name().to_string();
+        }
+        return self
+            .external_packages
+            .first()
+            .map(|package| package.game.as_str().to_string())
+            .unwrap_or_else(|| "game".to_string());
+    }
+
+    /// Whether any game (compiled install or loaded external package) is
+    /// resolved for this context.
+    pub(crate) fn has_resolved_game(&self) -> bool
+    {
+        return self.install.is_some() || !self.external_packages.is_empty();
+    }
+
     /// Placement data the loaded package declares, for the compiled adapter's
     /// package or a matching external package.
     pub(crate) fn placement_spec(

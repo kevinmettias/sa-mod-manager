@@ -396,6 +396,8 @@ pub(crate) struct GameMetadataSpec
     pub(crate) name: Option<String>,
     pub(crate) nexus: Option<String>,
     pub(crate) vortex: Option<String>,
+    pub(crate) online_services: Option<bool>,
+    pub(crate) offline_launch_args: Vec<String>,
 }
 
 /// An extension a package's game cannot install by copying, and the external
@@ -1769,9 +1771,46 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
             *field = Some(trimmed.to_string());
         }
     }
-    if spec.name.is_none() && spec.nexus.is_none() && spec.vortex.is_none()
+    if let Some(online) = root.get("online")
     {
-        return Err(format!("{} declares no game metadata or integrations", path.display()));
+        let Some(table) = online.as_table() else
+        {
+            return Err(format!("{} field `online` must be a table", path.display()));
+        };
+        if let Some(services) = table.get("services")
+        {
+            let Some(value) = services.as_bool() else
+            {
+                return Err(format!(
+                    "{} field `online.services` must be a boolean",
+                    path.display()
+                ));
+            };
+            spec.online_services = Some(value);
+        }
+        for argument in optional_string_list(table, "offline_launch_args")?
+        {
+            let trimmed = argument.trim();
+            if trimmed.is_empty()
+            {
+                return Err(format!(
+                    "{} field `online.offline_launch_args` has an empty argument",
+                    path.display()
+                ));
+            }
+            spec.offline_launch_args.push(trimmed.to_string());
+        }
+    }
+    if spec.name.is_none()
+        && spec.nexus.is_none()
+        && spec.vortex.is_none()
+        && spec.online_services.is_none()
+        && spec.offline_launch_args.is_empty()
+    {
+        return Err(format!(
+            "{} declares no game metadata, integrations or online policy",
+            path.display()
+        ));
     }
     return Ok(spec);
 }
