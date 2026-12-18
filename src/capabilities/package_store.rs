@@ -398,6 +398,33 @@ pub(crate) struct GameMetadataSpec
     pub(crate) vortex: Option<String>,
 }
 
+/// An extension a package's game cannot install by copying, and the external
+/// tool that applies it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct ManualPayloadRuleSpec
+{
+    pub(crate) extensions: Vec<String>,
+    pub(crate) tool: String,
+    pub(crate) reason: String,
+}
+
+/// A game's add-on pack layout: packs copied under `official_folder` also need
+/// listing in the game's pack list, so a copied pack stays a manual step.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct AddonPacksSpec
+{
+    pub(crate) official_folder: String,
+}
+
+/// Content compatibility and manual-step rules a package declares in
+/// `compatibility.toml`.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct CompatibilitySpec
+{
+    pub(crate) manual_payloads: Vec<ManualPayloadRuleSpec>,
+    pub(crate) addon_packs: Option<AddonPacksSpec>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LoadedPackage
 {
@@ -411,6 +438,7 @@ pub(crate) struct LoadedPackage
     pub(crate) adapter: Option<GameAdapterId>,
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
+    pub(crate) compatibility: Option<CompatibilitySpec>,
     pub(crate) discovery: Option<DiscoverySpec>,
     pub(crate) placement: Option<PlacementSpec>,
     pub(crate) saves: Option<SaveSpec>,
@@ -1039,6 +1067,18 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let compatibility = if capabilities
+        .iter()
+        .any(|capability| capability.as_str() == "compatibility")
+    {
+        Some(parse_compatibility_spec(
+            &location.directory.join("compatibility.toml"),
+        )?)
+    }
+    else
+    {
+        None
+    };
     let discovery = if capabilities.iter().any(|capability| capability.as_str() == "discovery")
     {
         Some(parse_discovery_spec(&location.directory.join("discovery.toml"))?)
@@ -1137,6 +1177,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         adapter,
         capabilities,
         metadata,
+        compatibility,
         discovery,
         placement,
         saves,
@@ -1150,6 +1191,106 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         launch,
         depends,
         content_identity,
+    });
+}
+
+fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let mut manual_payloads = Vec::new();
+    let mut seen_extensions: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    if let Some(entries) = root.get("manual_payload")
+    {
+        let Some(entries) = entries.as_array() else
+        {
+            return Err(format!("{} field `manual_payload` must be an array of tables", path.display()));
+        };
+        for entry in entries
+        {
+            let Some(table) = entry.as_table() else
+            {
+                return Err(format!("{} manual_payload entries must be tables", path.display()));
+            };
+            let extensions = optional_string_list(table, "extensions")?;
+            if extensions.is_empty()
+            {
+                return Err(format!("{} manual_payload must declare extensions", path.display()));
+            }
+            let mut normalized = Vec::with_capacity(extensions.len());
+            for extension in extensions
+            {
+                let lower = extension.trim_start_matches('.').to_ascii_lowercase();
+                if lower.is_empty()
+                    || lower.len() > 24
+                    || !lower
+                        .chars()
+                        .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+                {
+                    return Err(format!(
+                        "{} manual_payload extension `{extension}` is not a file extension",
+                        path.display()
+                    ));
+                }
+                if !seen_extensions.insert(lower.clone())
+                {
+                    return Err(format!(
+                        "{} manual_payload extension `{lower}` is declared twice",
+                        path.display()
+                    ));
+                }
+                normalized.push(lower);
+            }
+            let tool = required_text(table, "tool")?.trim().to_string();
+            if tool.is_empty()
+            {
+                return Err(format!("{} manual_payload tool must not be empty", path.display()));
+            }
+            let reason = required_text(table, "reason")?.trim().to_string();
+            if reason.is_empty()
+            {
+                return Err(format!("{} manual_payload reason must not be empty", path.display()));
+            }
+            manual_payloads.push(ManualPayloadRuleSpec {
+                extensions: normalized,
+                tool,
+                reason,
+            });
+        }
+    }
+    let addon_packs = if let Some(value) = root.get("addon_packs")
+    {
+        let Some(table) = value.as_table() else
+        {
+            return Err(format!("{} field `addon_packs` must be a table", path.display()));
+        };
+        let official_folder = required_text(table, "official_folder")?
+            .replace('\\', "/")
+            .trim_matches('/')
+            .to_string();
+        if official_folder.is_empty()
+            || official_folder.split('/').any(|part| part.is_empty() || part == ".." || part == ".")
+        {
+            return Err(format!(
+                "{} addon_packs official_folder must be a relative game folder",
+                path.display()
+            ));
+        }
+        Some(AddonPacksSpec { official_folder })
+    }
+    else
+    {
+        None
+    };
+    if manual_payloads.is_empty() && addon_packs.is_none()
+    {
+        return Err(format!(
+            "{} declares no manual payload rules or add-on pack layout",
+            path.display()
+        ));
+    }
+    return Ok(CompatibilitySpec {
+        manual_payloads,
+        addon_packs,
     });
 }
 

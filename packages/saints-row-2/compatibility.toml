@@ -1,0 +1,5 @@
+# Extensions Saints Row packages cannot install by copying.
+[[manual_payload]]
+extensions = ["vcdiff", "xdelta"]
+tool = "xdelta3-compatible patcher"
+reason = "binary patch must be applied by the game's patcher, not copied"

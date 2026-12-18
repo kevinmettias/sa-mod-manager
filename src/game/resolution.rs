@@ -170,6 +170,88 @@ impl GameContext
         return self.metadata()?.vortex.as_deref();
     }
 
+    /// Content compatibility rules the loaded package declares, for the
+    /// compiled adapter's package or a matching external package.
+    pub(crate) fn compatibility(
+        &self,
+    ) -> Option<&crate::capabilities::package_store::CompatibilitySpec>
+    {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.compatibility.as_ref();
+        }
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.compatibility.as_ref());
+    }
+
+    /// The manual-payload rule for one extension: a loaded package's
+    /// `compatibility.toml` rule when present, else the compiled adapter rule.
+    pub(crate) fn manual_payload_rule(
+        &self,
+        adapter: Option<GameAdapterId>,
+        extension: &str,
+    ) -> Option<(&str, &str)>
+    {
+        if let Some(spec) = self.compatibility()
+        {
+            let lower = extension.to_ascii_lowercase();
+            if let Some(rule) = spec
+                .manual_payloads
+                .iter()
+                .find(|rule| rule.extensions.iter().any(|known| known == &lower))
+            {
+                return Some((rule.tool.as_str(), rule.reason.as_str()));
+            }
+            return None;
+        }
+        return adapter.and_then(|adapter| adapter.manual_payload_rule(extension));
+    }
+
+    /// Guidance for an add-on pack that must be listed in the game's pack list
+    /// before the game loads it.
+    pub(crate) fn add_on_pack_registration_reason(
+        &self,
+        adapter: Option<GameAdapterId>,
+        path: &str,
+    ) -> Option<String>
+    {
+        if let Some(spec) = self.compatibility()
+        {
+            let addon = spec.addon_packs.as_ref()?;
+            let folder = super::content_guidance::addon_package_folder(path)?;
+            return Some(format!(
+                "add-on DLC folder `{folder}`: copy it under mods/{}/ (or insert `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to dlclist.xml with OpenIV",
+                addon.official_folder
+            ));
+        }
+        return adapter.and_then(|adapter| adapter.add_on_pack_registration_reason(path));
+    }
+
+    /// Whether a copied add-on pack still needs a pack-list entry.
+    pub(crate) fn needs_pack_listing(
+        &self,
+        adapter: Option<GameAdapterId>,
+        game_root: &Path,
+        path: &str,
+    ) -> bool
+    {
+        if let Some(spec) = self.compatibility()
+        {
+            let Some(addon) = spec.addon_packs.as_ref() else
+            {
+                return false;
+            };
+            let Some(folder) = super::content_guidance::addon_package_folder(path) else
+            {
+                return false;
+            };
+            return !game_root.join(&addon.official_folder).join(folder).is_dir();
+        }
+        return adapter.is_some_and(|adapter| adapter.needs_pack_listing(game_root, path));
+    }
+
     pub(crate) fn adapter(&self) -> Option<GameAdapterId>
     {
         return self.install.as_ref().map(|install| install.adapter);

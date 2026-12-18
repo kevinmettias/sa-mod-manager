@@ -1,6 +1,6 @@
 //! Manual payloads the final install plan does not already cover.
 
-use super::{PackageReport, InstallPlan, ManualPayload, discover_install_at, GameAdapterId, normalize_path};
+use super::{PackageReport, InstallPlan, ManualPayload, normalize_path};
 
 /// Manual steps the final plan does not already install. Analysis does not
 /// know which readme rules the plan accepts; a file a planned operation
@@ -11,20 +11,21 @@ pub(crate) fn manual_payloads_not_planned<'a>(
     plan: &InstallPlan,
 ) -> Vec<&'a ManualPayload>
 {
-    let adapter = discover_install_at(&plan.game_root).map(|install| install.adapter);
+    let context = crate::game::GameContext::resolve(&plan.game_root);
     return report
         .manual_payloads
         .iter()
-        .filter(|payload| !is_payload_planned(payload, plan, adapter))
+        .filter(|payload| !is_payload_planned(payload, plan, &context))
         .collect();
 }
 
 pub(super) fn is_payload_planned(
     payload: &ManualPayload,
     plan: &InstallPlan,
-    adapter: Option<GameAdapterId>,
+    context: &crate::game::GameContext,
 ) -> bool
 {
+    let adapter = context.adapter();
     // Save data is never materialized by an operation (copy-time guard), so it
     // stays a manual step even when a readme root names the folder.
     if payload.tool == "game saves"
@@ -41,7 +42,7 @@ pub(super) fn is_payload_planned(
         return false;
     }
     // A copied GTA V add-on pack still has to be listed in dlclist.xml.
-    if adapter.is_some_and(|adapter| adapter.needs_pack_listing(&plan.game_root, &path))
+    if context.needs_pack_listing(adapter, &plan.game_root, &path)
     {
         return false;
     }

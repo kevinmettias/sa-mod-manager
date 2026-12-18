@@ -19,20 +19,22 @@ pub(crate) fn collect_manual_payloads(
     candidates: &[InstallCandidate],
 ) -> Vec<ManualPayload>
 {
-    let install = discover_install_at(game_root);
-    return collect_manual_payloads_for_install(game_root, install.as_ref(), entries, candidates);
+    let context = crate::game::GameContext::resolve(game_root);
+    return collect_manual_payloads_for_context(&context, entries, candidates);
 }
 
-/// As `collect_manual_payloads`, with the game install resolved once by the
+/// As `collect_manual_payloads`, with the game context resolved once by the
 /// caller.
-pub(crate) fn collect_manual_payloads_for_install(
-    game_root: &Path,
-    install: Option<&GameInstall>,
+pub(crate) fn collect_manual_payloads_for_context(
+    context: &crate::game::GameContext,
     entries: &[PackageEntry],
     candidates: &[InstallCandidate],
 ) -> Vec<ManualPayload>
 {
-    let adapter = install.map(|install| install.adapter);
+    let game_root = context.root.as_path();
+    let install = context.install.as_ref();
+    let adapter = context.adapter();
+    let compatibility_declared = context.compatibility().is_some();
     // The game's own executables are runtime, never mod content. A package that
     // ships one would otherwise lose it silently (flagged as a risk only).
     let game_executables: BTreeSet<String> = match install
@@ -121,20 +123,16 @@ pub(crate) fn collect_manual_payloads_for_install(
             continue;
         };
         let extension = extension.to_ascii_lowercase();
-        let (tool, reason) = match adapter
+        let (tool, reason) = match context.manual_payload_rule(adapter, &extension)
         {
-            Some(adapter) =>
+            Some((tool, reason)) =>
             {
-                let Some((tool, reason)) = adapter.manual_payload_rule(&extension) else
-                {
-                    continue;
-                };
-                let reason = adapter
-                    .add_on_pack_registration_reason(&path)
+                let reason = context
+                    .add_on_pack_registration_reason(adapter, &path)
                     .unwrap_or_else(|| reason.to_string());
                 (tool.to_string(), reason)
             }
-            None =>
+            None if adapter.is_none() && !compatibility_declared =>
             {
                 let Some((tool, reason)) = neutral_manual_rule(&extension) else
                 {
@@ -142,6 +140,7 @@ pub(crate) fn collect_manual_payloads_for_install(
                 };
                 (tool.to_string(), reason.to_string())
             }
+            None => continue,
         };
         payloads.push(ManualPayload {
             path,

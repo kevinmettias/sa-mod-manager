@@ -1,0 +1,15 @@
+# Extensions San Andreas packages cannot install by copying.
+[[manual_payload]]
+extensions = ["img", "rpf"]
+tool = "OpenIV"
+reason = "game archive content must be inserted with OpenIV; the manager does not edit archives"
+
+[[manual_payload]]
+extensions = ["oiv"]
+tool = "OpenIV"
+reason = "OpenIV package (.oiv); apply it in OpenIV, not as loose files"
+
+[[manual_payload]]
+extensions = ["vcdiff", "xdelta"]
+tool = "xdelta3-compatible patcher"
+reason = "binary patch must be applied by the game's patcher, not copied"

@@ -339,6 +339,86 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
 }
 
 #[test]
+fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let extensions = [
+        "img", "rpf", "wtd", "wad", "dff", "txd", "dat", "wdr", "wft", "wbn", "ydr", "yft",
+        "ydd", "ymap", "oiv", "vcdiff", "xdelta", "txt", "asi",
+    ];
+    let scratch = env::temp_dir().join(format!(
+        "sa-mod-manager-compatibility-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&scratch).expect("create test root");
+    for adapter in [
+        GameAdapterId::GtaSa,
+        GameAdapterId::GtaIv,
+        GameAdapterId::GtaV,
+        GameAdapterId::SaintsRow2,
+        GameAdapterId::SaintsRow3,
+        GameAdapterId::SaintsRow3Remastered,
+    ]
+    {
+        let spec = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.compatibility.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares compatibility data");
+        for extension in extensions
+        {
+            let declared = spec
+                .manual_payloads
+                .iter()
+                .find(|rule| rule.extensions.iter().any(|known| known == extension))
+                .map(|rule| (rule.tool.as_str(), rule.reason.as_str()));
+            let compiled = adapter.manual_payload_rule(extension);
+            assert_eq!(
+                declared,
+                compiled,
+                "{} manual payload rule for .{extension}",
+                adapter.as_str()
+            );
+        }
+        let compiled_addon = adapter.add_on_pack_registration_reason("MyPack/dlc.rpf").is_some();
+        assert_eq!(
+            spec.addon_packs.is_some(),
+            compiled_addon,
+            "{} add-on pack registration",
+            adapter.as_str()
+        );
+        if let Some(addon) = &spec.addon_packs
+        {
+            let absent = adapter.needs_pack_listing(&scratch, "MyPack/dlc.rpf");
+            let declared_absent = !scratch.join(&addon.official_folder).join("MyPack").is_dir();
+            assert_eq!(declared_absent, absent);
+            let pack = scratch.join(&addon.official_folder).join("MyPack");
+            fs::create_dir_all(&pack).expect("create pack fixture");
+            let present = adapter.needs_pack_listing(&scratch, "MyPack/dlc.rpf");
+            let declared_present = !scratch.join(&addon.official_folder).join("MyPack").is_dir();
+            assert_eq!(declared_present, present);
+            assert!(!present, "an official pack needs no listing");
+            fs::remove_dir_all(&pack).expect("remove pack fixture");
+        }
+    }
+    fs::remove_dir_all(&scratch).expect("remove test root");
+}
+
+#[test]
 fn bundled_discovery_data_covers_the_compiled_executables()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};

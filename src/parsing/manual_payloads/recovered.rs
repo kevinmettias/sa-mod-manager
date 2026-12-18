@@ -1,6 +1,6 @@
 //! Package files that neither a plan operation nor a manual payload covers, recovered as manual steps with the adapter's tool rule.
 
-use super::{PackageReport, ManualPayload, InstallPlan, discover_install_at, GameAdapterId, normalize_path, is_documentation_path, is_uninstall_path, option_group_for};
+use super::{PackageReport, ManualPayload, InstallPlan, GameAdapterId, normalize_path, is_documentation_path, is_uninstall_path, option_group_for};
 
 /// Package files that neither a plan operation nor a manual payload covers.
 /// A readme instruction that refines a coarse package root can leave the rest
@@ -12,7 +12,8 @@ pub(crate) fn recovered_manual_payloads(
     plan: &InstallPlan,
 ) -> Vec<ManualPayload>
 {
-    let adapter = discover_install_at(&report.game_root).map(|install| install.adapter);
+    let context = crate::game::GameContext::resolve(&report.game_root);
+    let adapter = context.adapter();
     let mut covered: Vec<String> = plan
         .operations
         .iter()
@@ -40,7 +41,7 @@ pub(crate) fn recovered_manual_payloads(
         {
             continue;
         }
-        let rule = manual_rule_for(adapter, &lower);
+        let rule = manual_rule_for(&context, adapter, &lower);
         recovered.push(ManualPayload {
             path,
             tool: rule.tool,
@@ -72,16 +73,20 @@ pub(super) fn is_source_path_accounted(source: &str, path: &str) -> bool
     return path.starts_with(&format!("{source}/"));
 }
 
-pub(super) fn manual_rule_for(adapter: Option<GameAdapterId>, path_lower: &str) -> ManualRule
+pub(super) fn manual_rule_for(
+    context: &crate::game::GameContext,
+    adapter: Option<GameAdapterId>,
+    path_lower: &str,
+) -> ManualRule
 {
     if let Some((_, extension)) = path_lower.rsplit_once('.')
     {
-        let rule = match adapter
+        if let Some((tool, reason)) = context.manual_payload_rule(adapter, extension)
         {
-            Some(adapter) => adapter.manual_payload_rule(extension),
-            None => super::neutral_manual_rule(extension),
-        };
-        if let Some((tool, reason)) = rule
+            return ManualRule { tool: tool.to_string(), reason: reason.to_string() };
+        }
+        if adapter.is_none() && context.compatibility().is_none()
+            && let Some((tool, reason)) = super::neutral_manual_rule(extension)
         {
             return ManualRule { tool: tool.to_string(), reason: reason.to_string() };
         }

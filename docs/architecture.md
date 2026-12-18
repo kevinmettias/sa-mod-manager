@@ -190,7 +190,8 @@ and Nexus/Vortex integration ids), `save-layout`,
 `progress`, `world-map`, plus `discovery` (executables, nested roots, loaders),
 `placement` (destination map, overlay folders/aliases, unknown-folder
 retention), `components` (package-defined content rules and per-component
-destinations), `saves` (locations, suffixes, digit prefixes, snapshot extras),
+destinations), `compatibility` (manual-payload extension rules and add-on pack
+layout), `saves` (locations, suffixes, digit prefixes, snapshot extras),
 `variants` (launchable variants), `bootstrap` and `diagnostics` (file/folder
 checks and log rules), `load-order`, `codecs` (versioned external module
 declarations), `adopt` (loose folders and bootstrap items) and `launch`
