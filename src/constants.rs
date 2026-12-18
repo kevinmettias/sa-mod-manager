@@ -130,6 +130,14 @@ pub(crate) fn platform_launcher_programs() -> &'static [(&'static str, &'static 
     ];
 }
 
+/// The game programs that hand themselves to the store launcher above: only a
+/// launch of one of them waits on that launcher. A San Andreas launch held
+/// for a Rockstar launcher the player had just opened for GTA IV.
+pub(crate) fn platform_launcher_game_programs() -> &'static [&'static str]
+{
+    return &["gtaiv.exe", "eflc.exe", "playgtaiv.exe", "gta5.exe", "gta5_enhanced.exe", "playgtav.exe"];
+}
+
 /// The built-in component-classification rules. Users can add more via the
 /// config file; those are appended to these (see [`crate::settings`]).
 pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>

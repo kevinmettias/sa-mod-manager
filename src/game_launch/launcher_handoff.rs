@@ -72,6 +72,12 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
     let mut seen_since: Option<Instant> = None;
     let mut played = false;
     let mut idle_since = Instant::now();
+    // Only a game that hands itself to a store launcher waits on one.
+    let uses_platform_launcher = program.is_some_and(|name| {
+        crate::constants::platform_launcher_game_programs()
+            .iter()
+            .any(|game| game.eq_ignore_ascii_case(name))
+    });
     let quick_exit = quick_exit_for(program);
     let is_nothing_running = running_install_programs(game_root).is_empty();
     if launched_for < quick_exit && is_nothing_running
@@ -104,7 +110,9 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
                 return;
             }
             // A store launcher this launch started still holds the hand-off.
-            if idle_since.elapsed() < LAUNCHER_HOLD_LIMIT && is_platform_launcher_running_since(launched_unix)
+            if uses_platform_launcher
+                && idle_since.elapsed() < LAUNCHER_HOLD_LIMIT
+                && is_platform_launcher_running_since(launched_unix)
             {
                 if !held
                 {
