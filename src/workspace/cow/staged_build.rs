@@ -285,7 +285,19 @@ pub(super) fn build_environment_with_options_and_progress_locked(
             }
             continue;
         }
-        copy_file_atomic(&placement.source, &destination)?;
+        // A mod's large read-only assets (texture and model archives) are
+        // linked to the library copy as the game's own are to the install:
+        // copying them put a second copy of every mod into each environment
+        // (13.9 GB for one San Andreas profile). Patches replace a file
+        // rather than write into it, so a link never carries an edit back.
+        let source_bytes = fs::metadata(&placement.source).map(|metadata| metadata.len()).unwrap_or(0);
+        let linked = hardlink
+            && super::base_placement::should_link(relative, source_bytes)
+            && fs::hard_link(&placement.source, &destination).is_ok();
+        if !linked
+        {
+            copy_file_atomic(&placement.source, &destination)?;
+        }
         let metadata = fs::metadata(&destination)
             .with_context(|| format!("read metadata {}", destination.display()))?;
         let bytes = metadata.len();

@@ -143,3 +143,31 @@ fn disk_space_shortfall_reserves_room_and_reports_both_sides()
     );
     assert!(free_space_bytes(&env::temp_dir()).is_some());
 }
+
+#[test]
+fn a_mods_large_assets_are_linked_to_the_library_and_its_small_files_copied()
+{
+    // Every mod file was copied from the library into each environment: one
+    // San Andreas profile's texture packs made 13.9 GB of second copies.
+    let root = fixture();
+    let payload = state_directory(&root).join("library").join("m").join("source").join("payload");
+    fs::write(payload.join("textures.img"), vec![SAMPLE_SEVEN_BYTE; SAMPLE_PAGE_BYTES]).fixture("a mod's texture archive");
+    let report = build_environment_with_options(
+        &root,
+        "p",
+        CowBuildOptions {
+            hardlink: true,
+            hash_links: false,
+            clone: false,
+            force: ForceMode::Unforced,
+        },
+    )
+    .fixture("build");
+    let env = environment_root(&root, "p");
+
+    assert!(link_count(&env.join("data").join("textures.img")).is_some_and(|links| links > 1), "the archive is the library's file");
+    assert_eq!(link_count(&env.join("data").join("mod.dat")), Some(1), "a data table is a copy");
+    assert!(report.stats.overlay_files >= SAMPLE_OVERLAY_COUNT);
+    assert!(verify_environment(&root, "p").fixture("verify").ok);
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

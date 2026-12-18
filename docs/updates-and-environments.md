@@ -328,7 +328,9 @@ sa-mod-manager environment delete vanilla-fixes --yes
   may write (executables, loaders, configs, data tables, scripts, logs). A game
   does not write its own archives, so its writes land in copies and never reach
   the install. Copying every base file filled the disk: a 24 GB copy of GTA IV
-  per profile. `--copy` makes a full, fully independent copy; `--hardlink`
+  per profile. A mod's large assets are linked the same way to its copy in the
+  manager's library (patches replace a file rather than write into it, so an
+  edit never reaches the library). `--copy` makes a full, fully independent copy; `--hardlink`
   links large assets even where cloning works; `--hash-links` records hashes
   of linked files so verification can detect a write through a link.
   `environment status` reports `write_isolated` (false while any file is
