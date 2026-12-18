@@ -11,12 +11,26 @@ pub(crate) fn protected_target_kind(
     target: &str,
 ) -> Option<String>
 {
+    return protected_target_kind_for_context(None, adapter, target);
+}
+
+pub(crate) fn protected_target_kind_for_context(
+    context: Option<&crate::game::GameContext>,
+    adapter: Option<GameAdapterId>,
+    target: &str,
+) -> Option<String>
+{
     if is_runtime_layer_file(Path::new(target))
     {
         return Some("runtime-layer".to_string());
     }
     let name = target.rsplit('/').next().unwrap_or(target);
-    if adapter.is_some_and(|adapter| adapter.is_save_file_name(name))
+    let is_save = match context
+    {
+        Some(context) => context.is_save_file_name(adapter, name),
+        None => adapter.is_some_and(|adapter| adapter.is_save_file_name(name)),
+    };
+    if is_save
     {
         return Some("save".to_string());
     }

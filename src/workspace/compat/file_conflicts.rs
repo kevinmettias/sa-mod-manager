@@ -15,7 +15,7 @@ pub(crate) use self::winner_overrides::profile_winner_map;
 pub(crate) use self::winner_overrides::pick_effective_winner;
 pub(crate) use self::winner_overrides::idle_winner_rules;
 pub(crate) use self::winner_overrides::winner_override_problems;
-pub(crate) use self::target_classification::protected_target_kind;
+pub(crate) use self::target_classification::{protected_target_kind, protected_target_kind_for_context};
 pub(crate) use self::target_classification::is_documentation_target;
 pub(crate) use self::shadowed_mods::ShadowedMod;
 pub(super) use self::shadowed_mods::shadowed_mods;
@@ -148,13 +148,13 @@ pub(crate) fn collect_profile_conflict_report(
             providers: entry.providers.clone(),
             winner: winner.unwrap_or_default(),
             winner_override: claims.first().cloned(),
-            protected: protected_target_kind(adapter, &entry.target),
+            protected: protected_target_kind_for_context(Some(&context), adapter, &entry.target),
             documentation: is_documentation_target(&entry.target),
             mergeable: context.has_game_resource_file_merge(adapter, &entry.target),
         });
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));
-    let shadowed = shadowed_mods(&index.entries, &winners, adapter);
+    let shadowed = shadowed_mods(&index.entries, &winners, Some(&context), adapter);
     return Ok(ProfileConflictReport {
         conflicts,
         shadowed,

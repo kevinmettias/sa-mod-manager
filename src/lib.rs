@@ -259,7 +259,7 @@ mod prelude
 
         ConflictDifferenceReport, ManualStepTarget, ManualStepTargetReport, ProviderDifference,
         BaselineDiff, create_baseline, diff_baseline,
-        pick_effective_winner, profile_winner_map, protected_target_kind, is_documentation_target,
+        pick_effective_winner, profile_winner_map, protected_target_kind, protected_target_kind_for_context, is_documentation_target,
         is_config_conflict_target,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,
         apply_load_order, export_profile_order, import_loot_order, import_profile_order,

@@ -177,7 +177,7 @@ pub(crate) use compat::{
     set_step_choice, ConflictDifferenceReport, ManualStepTarget,
     DifferenceDetail, ManualStepTargetReport, ProviderDifference, explain_target_with_diff,
     patch_template_for_target, pick_effective_winner, profile_winner_map,
-    protected_target_kind, is_documentation_target, is_config_conflict_target,
+    protected_target_kind, protected_target_kind_for_context, is_documentation_target, is_config_conflict_target,
 };
 pub(crate) use content_identity::{hash_tree, sha256_file};
 pub(crate) use declared_dependencies::{

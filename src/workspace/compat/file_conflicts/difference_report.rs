@@ -1,6 +1,6 @@
 //! Line-level evidence and identity proof for every file conflict in a profile in one pass.
 
-use super::{Serialize, ProviderDifference, Path, AppError, indexed_mods, build_content_index, profile_winner_map, discover_install_at, MIN_PROVIDERS_FOR_CONFLICT, protected_target_kind, is_documentation_target, winner_claims, pick_effective_winner, provider_differences};
+use super::{Serialize, ProviderDifference, Path, AppError, indexed_mods, build_content_index, profile_winner_map, MIN_PROVIDERS_FOR_CONFLICT, protected_target_kind_for_context, is_documentation_target, winner_claims, pick_effective_winner, provider_differences};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct TextConflictDifference
@@ -68,7 +68,8 @@ pub(crate) fn collect_conflict_differences(
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
     let winners = profile_winner_map(game_root, profile_name)?;
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    let context = crate::game::GameContext::resolve(game_root);
+    let adapter = context.adapter();
     let mut entries = Vec::new();
     let mut undecided = Vec::new();
     let mut conflicts = 0usize;
@@ -83,7 +84,7 @@ pub(crate) fn collect_conflict_differences(
             continue;
         }
         conflicts = conflicts.saturating_add(1);
-        if protected_target_kind(adapter, &entry.target).is_some()
+        if protected_target_kind_for_context(Some(&context), adapter, &entry.target).is_some()
         {
             protected = protected.saturating_add(1);
             continue;

@@ -387,7 +387,13 @@ fn has_outside_save_changes(
 ) -> bool
 {
     use std::collections::BTreeMap;
-    let adapter = adapter.and_then(crate::game::GameAdapterId::from_key);
+    let context = crate::game::GameContext::resolve(game_root);
+    let adapter_id = context
+        .adapter()
+        .or_else(|| adapter.and_then(crate::game::GameAdapterId::from_key));
+    let has_known_save_rules = adapter_id.is_some()
+        || context.save_spec().is_some()
+        || context.compiled_saves_spec().is_some();
     let Some(recorded) = super::super::save_sets::read_save_set_index(game_root, save_set)
         .ok()
         .and_then(|index| index.last_live)
@@ -404,7 +410,7 @@ fn has_outside_save_changes(
             .filter(|(path, _)| {
                 let name = path.rsplit('/').next().unwrap_or(path);
                 return !super::super::save_sets::is_unowned_save_path(path)
-                    && super::super::saves::is_save_file_name(name, adapter);
+                    && (!has_known_save_rules || context.is_save_file_name(adapter_id, name));
             })
             .collect();
     };

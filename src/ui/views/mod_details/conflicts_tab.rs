@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use super::super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::{ContentEntry, profile_winner_map, discover_install_at, protected_target_kind, is_documentation_target, winner_claims, pick_effective_winner, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, MODLOADER_GRID_COLUMNS, LOG_PREVIEW_GRID_MIN_COL_WIDTH, ProviderDifference, pair_lines_by_key, key_value_of_line};
+use super::{ContentEntry, profile_winner_map, protected_target_kind_for_context, is_documentation_target, winner_claims, pick_effective_winner, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, MODLOADER_GRID_COLUMNS, LOG_PREVIEW_GRID_MIN_COL_WIDTH, ProviderDifference, pair_lines_by_key, key_value_of_line};
 
 /// How many keyed override lines the Conflicts tab previews for one file.
 pub(in crate::ui::views) const MOD_CONFLICT_PREVIEW_PAIRS: usize = 40;
@@ -29,7 +29,8 @@ impl SanAndreasModUi
         // Report the same winner a run would materialize: profile `winners`
         // overrides can beat load order (or suppress every copy).
         let winners = profile_winner_map(&self.game_root(), &self.selected_profile).unwrap_or_default();
-        let adapter = discover_install_at(&self.game_root()).map(|install| install.adapter);
+        let context = crate::game::GameContext::resolve(&self.game_root());
+        let adapter = context.adapter();
         let mut wins = 0usize;
         let mut overwritten = 0usize;
         let mut undecided = 0usize;
@@ -37,7 +38,7 @@ impl SanAndreasModUi
         let mut documentation = 0usize;
         for entry in &conflicts
         {
-            if protected_target_kind(adapter, &entry.target).is_some()
+            if protected_target_kind_for_context(Some(&context), adapter, &entry.target).is_some()
             {
                 protected = protected.saturating_add(1);
                 continue;
@@ -104,7 +105,7 @@ impl SanAndreasModUi
                             let winner = pick_effective_winner(&entry.providers, &claims);
                             ui.monospace(&entry.target);
                             let wins = winner.as_deref() == Some(id);
-                            let protected = protected_target_kind(adapter, &entry.target).is_some();
+                            let protected = protected_target_kind_for_context(Some(&context), adapter, &entry.target).is_some();
                             let documentation = is_documentation_target(&entry.target);
                             if wins
                             {

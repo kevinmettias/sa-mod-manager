@@ -1,6 +1,6 @@
 //! Explains one queried target: its providers, the winner, and the external steps, collisions and `ModLoader` state behind it.
 
-use super::{Serialize, ProviderDifference, is_false_flag, ManualStepTarget, CrossKindCollision, BootstrapCollision, Path, AppError, indexed_mods, build_content_index, profile_winner_map, discover_install_at, winner_claims, pick_effective_winner, provider_differences, protected_target_kind, is_documentation_target, collect_cross_kind_collisions, collect_bootstrap_collisions, BTreeSet, collect_profile_modloader_conflicts, profile_ignore_entries, collect_manual_step_inventory};
+use super::{Serialize, ProviderDifference, is_false_flag, ManualStepTarget, CrossKindCollision, BootstrapCollision, Path, AppError, indexed_mods, build_content_index, profile_winner_map, winner_claims, pick_effective_winner, provider_differences, protected_target_kind_for_context, is_documentation_target, collect_cross_kind_collisions, collect_bootstrap_collisions, BTreeSet, collect_profile_modloader_conflicts, profile_ignore_entries, collect_manual_step_inventory};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct ProviderInfo
@@ -147,7 +147,7 @@ pub(crate) fn explain_target_with_diff(
             providers,
             winner: winner_id,
             winner_override: claims.first().cloned(),
-            protected: protected_target_kind(adapter, &entry.target),
+            protected: protected_target_kind_for_context(Some(&context), adapter, &entry.target),
             documentation: is_documentation_target(&entry.target),
             mergeable: context.has_game_resource_file_merge(adapter, &entry.target),
             differences,

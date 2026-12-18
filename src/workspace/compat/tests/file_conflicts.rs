@@ -367,7 +367,7 @@ fn only_a_mod_that_wins_none_of_its_copyable_targets_is_shadowed()
         fixture_entry("solo.dat", &["partial"]),
         fixture_entry("readme.txt", &["old", "new"]),
     ];
-    let shadowed = shadowed_mods(&entries, &BTreeMap::new(), None);
+    let shadowed = shadowed_mods(&entries, &BTreeMap::new(), None, None);
     assert_eq!(shadowed.len(), 1, "only `old` wins nothing: {shadowed:?}");
     let old = shadowed.first().fixture("one shadowed mod");
     assert_eq!(old.mod_id, "old");
@@ -384,7 +384,7 @@ fn a_mod_with_an_undecided_claim_is_not_called_shadowed()
     winners.insert("a.dat".to_string(), "old".to_string());
     winners.insert("*.dat".to_string(), "new".to_string());
     assert!(
-        shadowed_mods(&entries, &winners, None).is_empty(),
+        shadowed_mods(&entries, &winners, None, None).is_empty(),
         "conflicting winner claims are a different problem, not shadowing"
     );
 }

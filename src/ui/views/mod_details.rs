@@ -4,7 +4,7 @@ use eframe::egui;
 use super::super::san_andreas_mod_ui::{
     ModDetailsTab, SanAndreasModUi,
 };
-use super::{log_warn, human_bytes, ContentEntry, profile_winner_map, discover_install_at, protected_target_kind, is_documentation_target, winner_claims, pick_effective_winner, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, MODLOADER_GRID_COLUMNS, ProviderDifference, pair_lines_by_key, key_value_of_line, option_tree_lines, ReadmeOrderEntry, CONTENT_GRID_COLUMNS, BTreeSet, WIDE_FIELD_WIDTH, ANALYSIS_NOTES_MAX_HEIGHT, compose_command_line, ManualStepTarget, MOD_COLORS};
+use super::{log_warn, human_bytes, ContentEntry, profile_winner_map, discover_install_at, protected_target_kind, protected_target_kind_for_context, is_documentation_target, winner_claims, pick_effective_winner, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, MODLOADER_GRID_COLUMNS, ProviderDifference, pair_lines_by_key, key_value_of_line, option_tree_lines, ReadmeOrderEntry, CONTENT_GRID_COLUMNS, BTreeSet, WIDE_FIELD_WIDTH, ANALYSIS_NOTES_MAX_HEIGHT, compose_command_line, ManualStepTarget, MOD_COLORS};
 
 mod overview_tab;
 mod files_tab;
