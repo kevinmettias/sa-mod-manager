@@ -3,7 +3,8 @@
 
 use crate::prelude::*;
 
-const CAPABILITY_FILES: [(&str, &str); 14] = [
+const CAPABILITY_FILES: [(&str, &str); 15] = [
+    ("game", "game.toml"),
     ("save-layout", "save-layout.toml"),
     ("progress", "progress.toml"),
     ("world-map", "world-map.toml"),

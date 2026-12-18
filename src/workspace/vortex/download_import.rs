@@ -80,7 +80,7 @@ pub(super) fn import_vortex_downloads_from(
     let wanted_game = options
         .vortex_game
         .clone()
-        .or_else(|| mapped_game.map(str::to_string))
+        .or(mapped_game)
         .ok_or_else(|| {
             AppError::Usage(
                 "this install has no known Vortex game id; pass --vortex-game <id>"
@@ -123,7 +123,7 @@ pub(super) fn import_vortex_downloads_from(
         Some(acquire_run_lock(game_root)?)
     };
     let existing = existing_package_paths(game_root);
-    let domain = super::super::update_check::default_nexus_domain(game_root).map(str::to_string);
+    let domain = super::super::update_check::default_nexus_domain(game_root);
     for download in downloads
     {
         let normalized = normalize_path(&download.path).to_ascii_lowercase();

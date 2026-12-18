@@ -145,7 +145,7 @@ let Some(mod_id) = source.nexus_mod_id else {
                         .filter(|domain| !domain.is_empty())
                         .map(str::to_string)
                         .or_else(|| {
-                            default_nexus_domain(game_root).map(str::to_string)
+                            default_nexus_domain(game_root)
                         });
                     let Some(domain) = domain else {
                         return SourceLookup::Skipped(format!(

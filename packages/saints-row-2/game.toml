@@ -1,0 +1,6 @@
+[game]
+name = "Saints Row 2"
+
+[integrations]
+nexus = "saintsrow2"
+vortex = "saintsrow2"

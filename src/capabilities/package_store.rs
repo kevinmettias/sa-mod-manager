@@ -375,6 +375,16 @@ pub(crate) struct LaunchSpec
     pub(crate) direct_programs: Vec<String>,
 }
 
+/// Game metadata and external integration identifiers a package declares in
+/// `game.toml`: a display name, a Nexus game domain and a Vortex game bucket.
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
+pub(crate) struct GameMetadataSpec
+{
+    pub(crate) name: Option<String>,
+    pub(crate) nexus: Option<String>,
+    pub(crate) vortex: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LoadedPackage
 {
@@ -387,6 +397,7 @@ pub(crate) struct LoadedPackage
     /// valid data, its game is merely not runnable here.
     pub(crate) adapter: Option<GameAdapterId>,
     pub(crate) capabilities: Vec<CapabilityId>,
+    pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) discovery: Option<DiscoverySpec>,
     pub(crate) placement: Option<PlacementSpec>,
     pub(crate) saves: Option<SaveSpec>,
@@ -1007,6 +1018,14 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         capabilities.push(CapabilityId::parse(capability)?);
     }
     capability_files::validate_capability_files(&location.directory, &capabilities)?;
+    let metadata = if capabilities.iter().any(|capability| capability.as_str() == "game")
+    {
+        Some(parse_game_metadata_spec(&location.directory.join("game.toml"))?)
+    }
+    else
+    {
+        None
+    };
     let discovery = if capabilities.iter().any(|capability| capability.as_str() == "discovery")
     {
         Some(parse_discovery_spec(&location.directory.join("discovery.toml"))?)
@@ -1104,6 +1123,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         game,
         adapter,
         capabilities,
+        metadata,
         discovery,
         placement,
         saves,
@@ -1118,6 +1138,68 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         depends,
         content_identity,
     });
+}
+
+fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let mut spec = GameMetadataSpec::default();
+    if let Some(game) = root.get("game")
+    {
+        let Some(table) = game.as_table() else
+        {
+            return Err(format!("{} field `game` must be a table", path.display()));
+        };
+        if let Some(name) = table.get("name")
+        {
+            let Some(text) = name.as_str() else
+            {
+                return Err(format!("{} field `game.name` must be a string", path.display()));
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty()
+            {
+                return Err(format!("{} field `game.name` must not be empty", path.display()));
+            }
+            spec.name = Some(trimmed.to_string());
+        }
+    }
+    if let Some(integrations) = root.get("integrations")
+    {
+        let Some(table) = integrations.as_table() else
+        {
+            return Err(format!("{} field `integrations` must be a table", path.display()));
+        };
+        for (key, field) in [("nexus", &mut spec.nexus), ("vortex", &mut spec.vortex)]
+        {
+            let Some(value) = table.get(key) else
+            {
+                continue;
+            };
+            let Some(text) = value.as_str() else
+            {
+                return Err(format!("{} field `integrations.{key}` must be a string", path.display()));
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty()
+                || trimmed.len() > 64
+                || !trimmed
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+            {
+                return Err(format!(
+                    "{} integration `{key}` value `{text}` must be a short identifier",
+                    path.display()
+                ));
+            }
+            *field = Some(trimmed.to_string());
+        }
+    }
+    if spec.name.is_none() && spec.nexus.is_none() && spec.vortex.is_none()
+    {
+        return Err(format!("{} declares no game metadata or integrations", path.display()));
+    }
+    return Ok(spec);
 }
 
 fn parse_discovery_spec(path: &Path) -> Result<DiscoverySpec, String>

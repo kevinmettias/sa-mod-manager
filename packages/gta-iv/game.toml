@@ -1,0 +1,6 @@
+[game]
+name = "GTA IV / EFLC"
+
+[integrations]
+nexus = "gta4"
+vortex = "gta4"

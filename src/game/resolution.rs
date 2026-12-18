@@ -130,6 +130,32 @@ impl GameContext
         return self.compiled_package().and_then(|package| package.saves.clone());
     }
 
+    /// Game metadata and integration ids the loaded package declares, for the
+    /// compiled adapter's package or a matching external package.
+    pub(crate) fn metadata(
+        &self,
+    ) -> Option<&crate::capabilities::package_store::GameMetadataSpec>
+    {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.metadata.as_ref();
+        }
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.metadata.as_ref());
+    }
+
+    pub(crate) fn nexus_domain(&self) -> Option<&str>
+    {
+        return self.metadata()?.nexus.as_deref();
+    }
+
+    pub(crate) fn vortex_game(&self) -> Option<&str>
+    {
+        return self.metadata()?.vortex.as_deref();
+    }
+
     pub(crate) fn adapter(&self) -> Option<GameAdapterId>
     {
         return self.install.as_ref().map(|install| install.adapter);

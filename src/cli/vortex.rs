@@ -31,7 +31,7 @@ pub(super) fn print_vortex_downloads(
     let downloads = list_vortex_downloads(include_extensions)?;
     let wanted = vortex_game
         .clone()
-        .or_else(|| vortex_game_for_root(game_root).map(str::to_string));
+        .or_else(|| vortex_game_for_root(game_root));
     let downloads: Vec<VortexDownload> = downloads
         .into_iter()
         .filter(|download| {

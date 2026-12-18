@@ -311,7 +311,7 @@ pub(crate) use operation::{
 };
 pub(crate) use update_check::{
     UpdateCheckItem, UpdateCheckReport, check_updates, check_updates_in_profile,
-    check_updates_matching, read_update_cache, required_dependency_ids,
+    check_updates_matching, default_nexus_domain, read_update_cache, required_dependency_ids,
 };
 pub(crate) use update_config::{
     confirm_mod_update_source, set_mod_game_compatibility, set_mod_release_version,

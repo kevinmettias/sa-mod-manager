@@ -339,6 +339,79 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
 }
 
 #[test]
+fn bundled_game_metadata_matches_the_compiled_integrations()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let scratch = env::temp_dir().join(format!(
+        "sa-mod-manager-package-metadata-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&scratch).expect("create test root");
+    let cases = [
+        (GameAdapterId::GtaSa, "gta_sa.exe", "GTA San Andreas", "gtasanandreas", "gtasa"),
+        (GameAdapterId::GtaIv, "GTAIV.exe", "GTA IV / EFLC", "gta4", "gta4"),
+        (GameAdapterId::GtaV, "GTA5.exe", "GTA V", "gta5", "gta5"),
+        (GameAdapterId::SaintsRow2, "SR2_pc.exe", "Saints Row 2", "saintsrow2", "saintsrow2"),
+        (
+            GameAdapterId::SaintsRow3,
+            "SaintsRowTheThird.exe",
+            "Saints Row: The Third",
+            "saintsrowthethird",
+            "saintsrowthethird",
+        ),
+        (
+            GameAdapterId::SaintsRow3Remastered,
+            "SRTTR.exe",
+            "Saints Row: The Third Remastered",
+            "saintsrowthethirdremastered",
+            "saintsrowthethirdremastered",
+        ),
+    ];
+    for (adapter, exe, name, nexus, vortex) in cases
+    {
+        let metadata = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.metadata.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares game metadata");
+        assert_eq!(metadata.name.as_deref(), Some(name), "{} name", adapter.as_str());
+        assert_eq!(metadata.nexus.as_deref(), Some(nexus), "{} nexus domain", adapter.as_str());
+        assert_eq!(metadata.vortex.as_deref(), Some(vortex), "{} vortex bucket", adapter.as_str());
+
+        let root = scratch.join(adapter.as_str());
+        fs::create_dir_all(&root).expect("create game fixture");
+        fs::write(root.join(exe), b"exe").expect("write executable fixture");
+        assert_eq!(
+            crate::workspace::default_nexus_domain(&root),
+            Some(nexus.to_string()),
+            "{} compiled Nexus domain",
+            adapter.as_str()
+        );
+        assert_eq!(
+            crate::workspace::vortex_game_for_root(&root),
+            Some(vortex.to_string()),
+            "{} compiled Vortex bucket",
+            adapter.as_str()
+        );
+    }
+    fs::remove_dir_all(&scratch).expect("remove test root");
+}
+
+#[test]
 fn bundled_bootstrap_data_matches_the_compiled_strategy()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};

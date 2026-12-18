@@ -63,6 +63,7 @@ pub(crate) fn detect_update_sources(
         written: Vec::new(),
     };
     let nexus_domain = super::update_check::default_nexus_domain(game_root);
+    let nexus_domain = nexus_domain.as_deref();
     let mut found_requested = false;
     for (dir_id, path) in configs
     {

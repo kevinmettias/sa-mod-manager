@@ -1,0 +1,6 @@
+[game]
+name = "GTA San Andreas"
+
+[integrations]
+nexus = "gtasanandreas"
+vortex = "gtasa"
