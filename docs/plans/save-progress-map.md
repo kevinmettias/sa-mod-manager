@@ -3,7 +3,11 @@
 Status: designed 2026-12-14 (owner direction, MM-D23 to MM-D26). M5 to M13
 were committed on 2026-12-14. The audit of 2026-12-15 (below) found that their
 tests pass but the features fail on the owner's real saves and install; M14 to
-M18 correct that, and they come before any new game or feature.
+M18 correct that. As of the review of 2026-12-16 (below), M14, M15 and M17 are
+done and verified on real data; M16 and M18 are not started; GTA IV, GTA V and
+Saints Row 3 packages landed without a step. M19 to M24 close the gaps between
+what exists and what the owner asked for. Order: M16, M18, M19, M20, M21; M22
+and M23 need the owner in game; M24 is research.
 
 Authority:
 
@@ -11,7 +15,7 @@ Authority:
   owns the contract families these features add (MM-D23 to MM-D26). If this
   page and §5c disagree, §5c wins and this page is corrected.
 - [`xvpe-migration-plan.md`](xvpe-migration-plan.md) owns phase and gate order;
-  its M5 to M18 are the steps below.
+  its M5 to M24 are the steps below.
 - [`../formats/saints-row-2-save.md`](../formats/saints-row-2-save.md) holds the
   Saints Row 2 save facts and their evidence;
   [`../formats/saints-row-2-packfiles.md`](../formats/saints-row-2-packfiles.md)
@@ -138,6 +142,20 @@ Two additions, both from the 2026-12-15 audit:
   (the default) only `saves layout`, `saves raw`, progress and the map read the
   layout, and the game's built-in reader keeps the saves commands (MM-D12).
 
+Three more keys landed with M15 and the GTA V work; they are recorded here as
+built (review of 2026-12-16):
+
+- **`decode` on a format**: `decode = "gta-v.save"` names a codec that turns
+  the stored file into the bytes the layout describes (GTA V's AES-256 body)
+  before interpretation; the raw view shows the decoded bytes. Interim Rust
+  codec until the module runtime (OD1); keys are derived at run time (OD4).
+- **`count = { field = "<path>", divisor = N }`**: a field-driven count divided
+  by `N` (a stored byte length turned into an element count).
+- **`count = { until_next = true, trailing = N, divisor = M }`**: the elements
+  run from the array's start to the next occurrence of its anchor, less `N`
+  trailing bytes, divided by `M`. Only for anchored arrays (GTA SA's ENEX
+  records).
+
 The interpreter produces an **annotated layout**: every field with its path,
 byte range, type, raw bytes, decoded value, unit, category, description,
 confidence and source; every region; the checksum's covered range, stored
@@ -162,6 +180,21 @@ name = "Tags"
 items = { count = 100, id_format = "tag-{:03}" }
 state = { array = "collectibles.tags" }
 ```
+
+Forms as built (review of 2026-12-16):
+
+- `game_percent = { field = "<path>" }` reads a number;
+  `{ field = "header.title", extract = "percent" }` takes the `(33.7%)` out of a
+  text field (GTA V's save title).
+- `state = { array = "<path>" }` (an element per item, truthy),
+  `{ array, field = "<element field>" }`, and either `equals = <value>` or
+  `at_least = <value>` (never both) for the done test.
+- `state = { count_field = "<path>" }`: the game stores only how many are done
+  (GTA SA's collectible stats, GTA IV's pigeons). As built, the engine marks
+  the first `count` items done, which puts false done and missing marks on
+  specific map markers. M19 changes this: the category reports `count / total`,
+  and each item is `unknown`. A per-item source is preferred whenever the save
+  has one.
 
 Totals come from the package data or from a codec reading the **effective**
 game files (mods included; GOTR's files count). The engine reports, per
@@ -229,8 +262,10 @@ value (in its stored form, e.g. cents), field path or byte pattern.
   Default: positions and totals are read from the user's install at run time;
   only hand-written names, how-to text and checklist structure are committed.
   Never commit a map image, a texture, a save or a game file.
-- **OD4, GTA V save encryption.** Any key is derived at run time from the
-  user's own game files and never committed. Research (M13) first.
+- **OD4, GTA V encryption.** Any key is derived at run time from the user's own
+  game files and never committed; only a fingerprint to find it may be (as the
+  `gta-v.save` codec does). The same rule covers archive keys a GTA V map image
+  would need (M24).
 - **OD5, editing completion %.** `+0x78` in a Saints Row 2 save stays read-only
   until the owner confirms in game, on a copy, what loading restores.
 - **OD6, the Saints Row 2 map transform.** The world-to-pause-map transform is
@@ -241,6 +276,11 @@ value (in its stored form, e.g. cents), field path or byte pattern.
 - **OD7, routing GTA SA saves through the interpreter.** GTA SA's `.b` saves
   keep the Rust reader for the saves commands until M15's real-save parity
   passes and the owner agrees to switch (setting `route = true`).
+- **OD8, packages that landed without a step.** GTA IV, GTA V and Saints Row 3
+  packages were committed on 2026-12-15 without a step on this page; each
+  commit records a real-data check. GTA IV and GTA V are games the owner named,
+  and M24 continues them. Saints Row 3 is not; it is kept and tested but gets
+  no further work until the owner asks for it.
 
 ## Audit 2026-12-15 (Fable)
 
@@ -279,6 +319,51 @@ owner's real data, these failed:
 
 No step authorizes packages for GTA IV, GTA V or any other game yet; such a
 package needs a step on this page first.
+
+## Review 2026-12-16 (Fable)
+
+Tests: 1,666 pass; clippy has warnings only. Measured on the owner's saves and
+installs:
+
+- **Done and verified:** M14 (Saints Row 2: 50 CDs from `common.vpp_pc` in the
+  Steam folder and from the loose original-locations file in the `full`
+  environment; the 2048 × 2048 pause map decodes; the map reports itself
+  uncalibrated), M15 (GTA SA parity on both real saves), M17 (packages ship and
+  are found through `package_roots`). Each commit names its real-data check.
+- **Not started:** M16 (with packages loaded, `saves inspect` on a GTA SA save
+  prints the layout instead of name, money and missions; without them a
+  `.bbsave` still falls through to the GTA SA reader) and M18.
+- **Landed without a step** (OD8): GTA IV (89 fields; stunt jumps, pigeons,
+  most wanted), GTA V (AES body decoded with a run-time key; title and its
+  percentage only), Saints Row 3 (layout, checklist, pause map), and decoded
+  map images in the map model and panel.
+- **Not usable by the owner yet:** the Steam launcher's build
+  (`target\release`) predates M5, and the owner's `package_roots` is empty, so
+  the app shows none of this. M18 ends with both fixed, with the owner's OK.
+
+Against what the owner asked for (top of this page):
+
+1. **Viewer and editor for every game:** only on the command line. The app's
+   Save Editor opens every file with the GTA SA reader. Editable: GTA SA (its
+   built-in editor), Saints Row 2 cash, GTA IV money, health and armor (M20).
+2. **Raw view:** `saves raw --html` works for every package; in the app it is
+   reachable only through the GTA SA editor (M20).
+3. **True 100%:** collectibles only. GTA SA counts tags (95/100) and unique
+   stunt jumps (2/70), which agree with the Rust reader. Snapshots, horseshoes
+   and oysters read stat indices with no cited source and show 0/50, while
+   nearby stats on the owner's save read 50 and 11 (M23). Saints Row 2 lists 50
+   CDs, all `unknown`, because their save state is unmapped (M22). Missions,
+   activities, diversions, strongholds, races, territories and cribs are not
+   counted for any game (M22, M23).
+4. **IGN-style map:** the Map panel is a fixed 420 × 300 canvas with no pan or
+   zoom, the square image stretched to it, and markers as a text list. The tile
+   cache is built but unused, the deep link is command line only, and GTA IV
+   and GTA V have no map (M21, M24).
+5. **Synced from saves:** no. The save watcher is built but unused; the panels
+   need a typed path. The default save is wrong for Saints Row 2 (the stale
+   pre-session save in the live folder, 36%, not the vault's newest, 48%) and
+   for GTA V Enhanced (a legacy-profile save from March, not today's Enhanced
+   save) (M19).
 
 ## Steps
 
@@ -455,10 +540,9 @@ audit):
 - *Forbidden:* code; committing keys or saves (OD4).
 - *Predicate:* the documents exist and cite a source for every fact.
 
-M14 to M18 correct the 2026-12-15 audit's findings. Uncommitted work in the
-canonical checkout on 2026-12-15 (an `add` location term, a GTA SA layout using
-it, Saints Row 2 codec rewrites) is the start of M14 and M15; it is done when it
-meets these steps, including the real-data rule.
+M14 to M18 correct the 2026-12-15 audit's findings. M14 (`1b681c32`), M15
+(`9787caf7`) and M17 (`746012c4`) are done and verified (review of
+2026-12-16); M16 and M18 are open. M19 to M24 follow.
 
 ### M14 - Saints Row 2 codecs on the real formats (replaces M12's codecs)
 
@@ -594,11 +678,176 @@ meets these steps, including the real-data rule.
   - GTA SA: `progress` evaluates every category in `progress.toml` with
     totals from the package. `map --json` places markers with done or missing
     state from the save.
+  - GTA IV, GTA V and Saints Row 3 (OD8): `saves layout` verifies each
+    checksum; GTA V decrypts with the key from the owner's own executable and
+    reports the title's percentage; `progress` evaluates without error.
   - The Completion and Map panels show the same numbers as the CLI for the
     same save; check them with a screenshot of each panel.
+  - Last, report to the owner the two actions that make this visible in the
+    app: rebuilding `target\release` (the Steam launcher's build) and setting
+    `package_roots` to the repository's `packages\`. Do neither without the
+    owner's OK.
 - *Forbidden:* committing a save, a screenshot or a game-derived image.
 - *Predicate:* `cargo test --test real_data`, run with the variables set and
   with them unset (it then reports each check as skipped).
+
+### M19 - default save, live sync and honest counts
+
+- *Territory:* the default-save resolution used by `src/cli/progress.rs`,
+  `src/cli/map.rs` and both panels (one shared function in
+  `src/capabilities/` or `src/workspace/saves/`);
+  `src/capabilities/world_map/watcher.rs`;
+  `src/ui/san_andreas_mod_ui/completion_panel.rs` and `map_panel.rs`;
+  `src/capabilities/progress/report.rs` (count states only).
+- *Required:*
+  - One default-save rule everywhere, as "Save sync" says: the newest save in
+    the live folder while a managed session runs; otherwise the newest save of
+    the profile's save set (its vault revision, read from the object store);
+    otherwise the newest in the live save root. The save root follows the
+    install's variant (GTA V Enhanced reads
+    `Documents\Rockstar Games\GTAV Enhanced\Profiles\<id>\`).
+  - The Completion and Map panels load the default save when opened, show
+    which save they read, and keep a field to pick another.
+  - The watcher (save roots and the save-set object store) refreshes both
+    panels after a write settles (about one second). A write in progress is
+    never read half-written: re-read only after the size and time stay
+    unchanged across the debounce.
+  - Count states (`count_field`): the category reports `count / total`; each
+    item is `unknown` with the reason "the save stores only a count"; markers
+    are drawn in a neutral colour.
+- *Real-data check:* on the owner's machine, with no session running:
+  - Saints Row 2's default is a save from the newest `vault-full` revision, not
+    the live folder's pre-session save;
+  - GTA V Enhanced's default is the newest `SGTA5*` under the Enhanced
+    profile;
+  - GTA SA's default is the newest `GTASAsf*.b`.
+
+  Then copy a save into a scratch save root and confirm the panel refreshes
+  without a click.
+- *Forbidden:* writing to the vault, the object store or the live folder
+  while reading; materializing a vault revision into the live folder in order
+  to read it.
+- *Predicate:* `cargo test default_save`, `cargo test save_watcher`, and the
+  real-data check.
+
+### M20 - the Saves panel for every package game
+
+- *Territory:* `src/ui/views/save_editor.rs` and `src/ui/views/save_editor/`;
+  `src/ui/san_andreas_mod_ui/save_editor.rs` and `save_panel.rs`; the shared
+  edit path in `src/cli/saves/` (moved out of the CLI only if both need it,
+  without changing its rules).
+- *Required:*
+  - A save whose package format matches opens in a package view: a field tree
+    from the annotated layout (path, value, unit, confidence, source, byte
+    range), the regions, the checksum state, and the raw tab.
+  - Editable fields (`edit` bounds; never `inferred` or `unknown`) are staged
+    and applied through the same code as `saves patch`: write a copy or the
+    original after a verified backup, recompute the checksum, rename the file
+    when an `in_file_name` field changed, re-read and verify.
+  - GTA SA keeps the built-in editor (OD7), with the package raw tab beside it
+    as now. A file no package matches gets M16's refusal, never the GTA SA
+    reader.
+- *Real-data check:* on copies, open the owner's Saints Row 2, GTA IV, GTA V
+  and Saints Row 3 saves in the panel. Change Saints Row 2 cash on a copy and
+  confirm the CRC verifies and `saves layout` reads the new value. Screenshot
+  each view; do not commit the screenshots.
+- *Forbidden:* an edit without a verified backup or a separate output; any
+  edit of a field whose confidence is `inferred` or `unknown`.
+- *Predicate:* `cargo test save_editor`, and the real-data check.
+
+### M21 - the Map view (IGN-style)
+
+- *Territory:* `src/ui/views/map_view.rs`, `src/ui/san_andreas_mod_ui/map_panel.rs`;
+  `src/capabilities/world_map/` (transform, tile cache use, calibration
+  store); `src/cli/map.rs` (the deep link only).
+- *Required:*
+  - The map fills the panel at the image's own aspect ratio. Drag pans; the
+    wheel zooms about the cursor. Tiles come from the tile cache for the zoom
+    level, built on first use under
+    `<game>\.sa-mod-manager\cache\map\<source identity>\`.
+  - A category sidebar: each category with `done / total` and a show/hide
+    toggle; search; "only missing". Clicking a marker or a list row selects it
+    and shows its name, state, world position and how-to text when the package
+    has it. Markers are coloured done, missing or unknown.
+  - The transform uses calibration pairs when present (two pairs fit scale and
+    offset, three or more a full affine fit), otherwise sourced bounds. An
+    uncalibrated map shows the image and the list but draws no markers.
+  - A calibration mode for OD6: pick a marker with a known world position,
+    click where it belongs on the image, repeat. Pairs are stored per user
+    under `<game>\.sa-mod-manager\cache\map\calibration.toml`, never in the
+    package or the repository, and can be cleared.
+  - Deep link: `sa-mod-manager map --marker <package>:<category>:<item> --open`
+    opens the app's Map tab centred on that marker.
+- *Real-data check:* on the owner's GTA SA save, the Grove Street tags land in
+  Ganton on the radar image, and two more markers at places you name in the
+  commit land where those places are. On Saints Row 2, the map stays
+  uncalibrated until pairs exist, then draws all 50 CDs. Screenshot each; do
+  not commit them.
+- *Forbidden:* fitting bounds to the extent of the markers; writing
+  calibration into a package; committing any map image or tile.
+- *Predicate:* `cargo test world_map`, and the real-data check.
+
+### M22 - Saints Row 2 progress state, mapped with the owner
+
+- *Territory:* `docs/formats/saints-row-2-save.md`;
+  `packages/saints-row-2/save-layout.toml` and `progress.toml`. No engine code.
+- *Required:*
+  - Map, in this order, where the save records: each CD; each activity and
+    diversion and its level; strongholds and story missions; cribs;
+    territories (format page, open question 2). SR2-Decomp's save analysis is
+    the starting point.
+  - Each mapping comes from save pairs the owner makes around one in-game
+    change: save, collect one CD, save. Use `saves raw --diff` on copies, and
+    confirm with a second, different change before recording it.
+  - For each category, a total read from the effective game files where they
+    hold it, otherwise a hand-written total with its source (OD3).
+  - Before playing, write the owner a short list of the exact save pairs
+    needed, one line each, and wait for them.
+- *Forbidden:* recording a mapping from a single diff; guessing a total.
+- *Predicate:* the format page records each mapping with its two diffs;
+  `progress` on the owner's newest save shows CDs as done or missing, not
+  `unknown`.
+
+### M23 - GTA SA's true 100%
+
+- *Territory:* `packages/gta-sa/progress.toml`, `packages/gta-sa/save-layout.toml`;
+  `docs/formats/` (a new `gta-sa-progress.md` for sources).
+- *Required:*
+  - Confirm or correct the stat indices for snapshots, horseshoes and oysters.
+    Use a cited source (the stat list, or the increments in the owner's own
+    `main.scm`) or the owner's save pair around one pickup. On the owner's
+    save of 2026-12-16 those indices (`stats.int[149]`, `[159]`, `[161]`) read
+    0, while `stats.int[109]`, `[110]`, `[112]`, `[122]` and `[124]` read 50
+    and `stats.int[123]` reads 11.
+  - Prefer per-item pickup state where the save has it, so markers are exact
+    (M19's count rule applies otherwise).
+  - Add the rest of a true 100%, each with its source: story and side
+    missions, races, schools, territories, assets, and the game's own
+    completion figure as `game_percent`.
+- *Forbidden:* an index without a source or a measured diff.
+- *Predicate:* `progress` on the owner's save agrees with the Rust reader for
+  every category the reader also counts; every new category has its source in
+  the page.
+
+### M24 - GTA IV and GTA V maps and GTA V's checklist (research first)
+
+- *Territory:* `docs/formats/gta-iv-save.md`, `docs/formats/gta-v-save.md`;
+  then, after Fable reviews the pages, `packages/gta-iv/`, `packages/gta-v/`
+  and `src/adapter_codecs/gta_iv/`, `src/adapter_codecs/gta_v/`.
+- *Required:*
+  - Document, with sources and confidence:
+    - the map image in each install (archive, texture format, size) and its
+      world bounds;
+    - marker positions for each category (from game data files where
+      possible);
+    - for GTA V, where the decoded save body records each collectible and
+      100% item.
+  - Then the codecs and package data, following the real-data rule.
+- *Forbidden:* committing a key (OD4), a texture or an extracted file (OD3);
+  code before the pages are reviewed.
+- *Predicate:* the pages cite a source for every fact; after review, each map
+  decodes from the owner's install and `progress` reports per-item state for
+  at least one GTA V category.
 
 Launch and deployment move into the adapter packages through the existing M3
 and M4 (GTA SA adapter package; engine and developer packages), unchanged by

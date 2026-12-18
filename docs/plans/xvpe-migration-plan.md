@@ -11,7 +11,7 @@ Where the authority lies:
   MM-D14 to MM-D17, MM-D19 to MM-D22 and MM-D23 to MM-D26, and corrections C1
   to C4. It is `f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`.
 - MM-D12, MM-D13 and MM-D18 are this file's.
-- Steps M5 to M18 (save layouts, raw view, completion, world maps) are
+- Steps M5 to M24 (save layouts, raw view, completion, world maps) are
   specified in full in `docs/plans/save-progress-map.md`; the Saints Row 2
   facts are in `docs/formats/saints-row-2-save.md` and
   `docs/formats/saints-row-2-packfiles.md`.
@@ -169,7 +169,7 @@ links XVPE crates during Phases 1 and 2. Adapter packages need no XVPE edge
 - **M4 - engine and developer packages** (for example RAGE for GTA IV and V),
   created when a second adapter would otherwise duplicate data (MM-D7). With M3
   they follow MM-D18, and M4 adds its dependency guard.
-- **M5 to M18 - save layouts, raw view, completion and world maps**
+- **M5 to M24 - save layouts, raw view, completion and world maps**
   (MM-D23 to MM-D26). They need no XVPE edge and do not wait on S5:
   they write `packages/<game>/` in the MM-D18 shape with a `contract =
   "1.0-draft"` envelope that S5 and S6 later replace, and keep the generic
@@ -190,7 +190,13 @@ links XVPE crates during Phases 1 and 2. Adapter packages need no XVPE edge
     on the real formats, GTA SA's layout at parity on real saves, saves routing
     by format, shipping and finding the packages, and end-to-end acceptance on
     the owner's data. They come before any new game or feature, and a step is
-    done only when its real-data check passes.
+    done only when its real-data check passes;
+  - M19 to M24, from the 2026-12-16 review (M14, M15 and M17 verified; M16
+    and M18 open; GTA IV, GTA V and Saints Row 3 packages landed without a
+    step): one default save and live sync, the app's Saves panel for every
+    package game, an IGN-style Map view with calibration, Saints Row 2's
+    progress state and GTA SA's true 100% (both mapped with the owner in
+    game), and GTA IV and GTA V maps (research first).
 
   Launch and deployment reach the packages through M3 and M4; the owner
   confirmed on 2026-12-14 that everything game-specific, launch and deployment
