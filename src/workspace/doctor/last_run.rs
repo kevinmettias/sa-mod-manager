@@ -1,6 +1,6 @@
 //! The last run: its journal findings and the `last-run` printout with log tails.
 
-use super::{Path, AppError, collect_doctor_report, human_datetime, is_environment_session_newer, RUN_RESULT_SUCCESS, PathBuf, discover_install_at, GameAdapterId, OsStr, fs, RunOutcome, Finding, state_directory, interrupted_install, FindingDraft, Severity, read_run_outcome_for_journal, read_capped, MAX_CONTROL_FILE_BYTES, RUN_RESULT_LAUNCH_FAILED, read_text_any_encoding_capped};
+use super::{Path, AppError, collect_doctor_report, human_datetime, is_environment_session_newer, RUN_RESULT_SUCCESS, PathBuf, OsStr, fs, RunOutcome, Finding, state_directory, interrupted_install, FindingDraft, Severity, read_run_outcome_for_journal, read_capped, MAX_CONTROL_FILE_BYTES, RUN_RESULT_LAUNCH_FAILED, read_text_any_encoding_capped};
 
 /// `print_tail` shows this many trailing log lines.
 pub(super) const LOG_TAIL_LINES: usize = 30;
@@ -77,15 +77,31 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
         .as_ref()
         .map(PathBuf::from)
         .unwrap_or_else(|| game_root.to_path_buf());
-    let adapter = discover_install_at(&runtime_root).map(|install| install.adapter);
-    let log_files = adapter
-        .map(|adapter| adapter.runtime_log_files())
-        .unwrap_or(GameAdapterId::GtaSa.runtime_log_files());
-    for log in log_files
+    let context = crate::game::GameContext::resolve(&runtime_root);
+    let log_files: Vec<(String, usize)> = match context.runtime_logs()
     {
-        let path = runtime_root.join(log.path);
-        let name = path.file_name().and_then(OsStr::to_str).unwrap_or(log.path);
-        print_tail(&path, name, log.lines);
+        Some(specs) => specs
+            .into_iter()
+            .map(|log| (log.path, log.lines))
+            .collect(),
+        None => context
+            .install
+            .as_ref()
+            .map(|install| {
+                install
+                    .adapter
+                    .runtime_log_files()
+                    .iter()
+                    .map(|log| (log.path.to_string(), log.lines))
+                    .collect()
+            })
+            .unwrap_or_default(),
+    };
+    for (log_path, lines) in log_files
+    {
+        let path = runtime_root.join(&log_path);
+        let name = path.file_name().and_then(OsStr::to_str).unwrap_or(&log_path);
+        print_tail(&path, name, lines);
     }
     for name in ["CrashInfo.log", "crashinfo.log"]
     {

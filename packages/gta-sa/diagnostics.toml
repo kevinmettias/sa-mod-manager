@@ -1,0 +1,8 @@
+# Runtime logs a failed San Andreas run writes, whose tails last-run prints.
+[[runtime_log]]
+path = "modloader/modloader.log"
+lines = 30
+
+[[runtime_log]]
+path = "cleo.log"
+lines = 20

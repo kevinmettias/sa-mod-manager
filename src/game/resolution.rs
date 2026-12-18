@@ -206,6 +206,31 @@ impl GameContext
             .find_map(|package| package.saves.clone());
     }
 
+    /// Runtime log tails the loaded package declares for `last-run`, when it
+    /// declares any. `None` lets the caller use the compiled adapter table.
+    pub(crate) fn runtime_logs(
+        &self,
+    ) -> Option<Vec<crate::capabilities::package_store::RuntimeLogSpec>>
+    {
+        if self.install.is_some()
+        {
+            let diagnostics = self.compiled_package()?.diagnostics.as_ref()?;
+            return (!diagnostics.runtime_logs.is_empty()).then(|| diagnostics.runtime_logs.clone());
+        }
+        for package in &self.external_packages
+        {
+            let Some(diagnostics) = &package.diagnostics else
+            {
+                continue;
+            };
+            if !diagnostics.runtime_logs.is_empty()
+            {
+                return Some(diagnostics.runtime_logs.clone());
+            }
+        }
+        return None;
+    }
+
     pub(crate) fn launch_spec(&self) -> Option<crate::capabilities::package_store::LaunchSpec>
     {
         if self.install.is_some()

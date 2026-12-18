@@ -282,14 +282,26 @@ pub(crate) struct DiagnosticsLogSpec
     pub(crate) severity: String,
 }
 
+/// A runtime log a failed run's tail explains, with how many trailing lines to
+/// keep. Declared by `diagnostics.toml` so last-run tails come from package
+/// data rather than a compiled per-game table.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct RuntimeLogSpec
+{
+    pub(crate) path: String,
+    pub(crate) lines: usize,
+}
+
 /// Health checks and log findings a package declares for its game root;
 /// `doctor` reports missing required checks as errors and optional ones as
-/// warnings, and log matches at the declared severity.
+/// warnings, and log matches at the declared severity. `runtime_logs` names
+/// the loader/script-hook logs whose tails `last-run` prints.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct DiagnosticsSpec
 {
     pub(crate) checks: Vec<BootstrapCheckSpec>,
     pub(crate) logs: Vec<DiagnosticsLogSpec>,
+    pub(crate) runtime_logs: Vec<RuntimeLogSpec>,
 }
 
 /// The external executable codec contract version this host understands.
@@ -1841,11 +1853,52 @@ fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, String>
         }
         None => Vec::new(),
     };
-    if checks.is_empty() && logs.is_empty()
+    let runtime_logs = match root.get("runtime_log").and_then(toml::Value::as_array)
     {
-        return Err(format!("{} declares no checks or logs", path.display()));
+        Some(entries) =>
+        {
+            let mut runtime_logs = Vec::with_capacity(entries.len());
+            for entry in entries
+            {
+                let Some(table) = entry.as_table() else
+                {
+                    return Err(format!("{} has a runtime_log that is not a table", path.display()));
+                };
+                let log_path = required_text(table, "path")?.to_string();
+                validate_relative_destination("runtime log", &log_path)?;
+                if log_path.trim_matches('/').is_empty() || log_path.trim_matches('/') == "."
+                {
+                    return Err(format!("runtime log path must name a file"));
+                }
+                let lines = match table.get("lines")
+                {
+                    Some(value) => value
+                        .as_integer()
+                        .and_then(|count| usize::try_from(count).ok())
+                        .filter(|count| (1..=1000).contains(count))
+                        .ok_or_else(|| {
+                            format!("runtime log lines for `{log_path}` must be between 1 and 1000")
+                        })?,
+                    None => 30,
+                };
+                runtime_logs.push(RuntimeLogSpec {
+                    path: log_path.replace('\\', "/"),
+                    lines,
+                });
+            }
+            runtime_logs
+        }
+        None => Vec::new(),
+    };
+    if checks.is_empty() && logs.is_empty() && runtime_logs.is_empty()
+    {
+        return Err(format!("{} declares no checks, logs or runtime logs", path.display()));
     }
-    return Ok(DiagnosticsSpec { checks, logs });
+    return Ok(DiagnosticsSpec {
+        checks,
+        logs,
+        runtime_logs,
+    });
 }
 
 fn parse_checks_table(root: &toml::Table, path: &Path) -> Result<Vec<BootstrapCheckSpec>, String>

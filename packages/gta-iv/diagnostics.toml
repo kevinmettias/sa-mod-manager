@@ -1,0 +1,12 @@
+# Runtime logs a failed GTA IV run writes, whose tails last-run prints.
+[[runtime_log]]
+path = "ScriptHook.log"
+lines = 30
+
+[[runtime_log]]
+path = "ScriptHookDotNet.log"
+lines = 30
+
+[[runtime_log]]
+path = "asiloader.log"
+lines = 30

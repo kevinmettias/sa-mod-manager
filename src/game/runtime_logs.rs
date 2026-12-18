@@ -48,8 +48,8 @@ pub(super) const SA: [RuntimeLogFile; 2] = [
 ];
 
 /// Runtime-log strategy: the loader/script-hook logs a failed run writes,
-/// with how many tail lines the doctor keeps. Saints Row reports the GTA SA
-/// runtime logs as its fallback until it has dedicated tails.
+/// with how many tail lines the doctor keeps. Saints Row has no dedicated
+/// runtime tail and no longer inherits San Andreas's log names.
 impl GameAdapterId
 {
     pub(crate) fn runtime_log_files(self) -> &'static [RuntimeLogFile]
@@ -58,7 +58,10 @@ impl GameAdapterId
         {
             GameAdapterId::GtaIv => &GTA_IV,
             GameAdapterId::GtaV => &GTA_V,
-            _ => &SA,
+            GameAdapterId::GtaSa => &SA,
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => &[],
         };
     }
 }

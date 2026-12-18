@@ -300,7 +300,52 @@ fn runtime_logs_are_an_adapter_strategy()
     let sa_second = sa.get(1).expect("a second San Andreas runtime log");
     assert_eq!(sa_second.path, "cleo.log");
     assert_eq!(sa_second.lines, SA_LINE_LIMIT);
-    assert_eq!(GameAdapterId::SaintsRow2.runtime_log_files(), sa);
+    assert!(
+        GameAdapterId::SaintsRow2.runtime_log_files().is_empty(),
+        "Saints Row has no dedicated runtime log and must not inherit San Andreas's"
+    );
+}
+
+#[test]
+fn bundled_runtime_logs_match_the_compiled_strategy()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    for adapter in [
+        GameAdapterId::GtaSa,
+        GameAdapterId::GtaIv,
+        GameAdapterId::GtaV,
+    ]
+    {
+        let diagnostics = set
+            .records()
+            .iter()
+            .find_map(|record| match &record.outcome
+            {
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                {
+                    package.diagnostics.as_ref()
+                }
+                _ => None,
+            })
+            .expect("bundled adapter package declares diagnostics data");
+        let declared: Vec<(String, usize)> = diagnostics
+            .runtime_logs
+            .iter()
+            .map(|log| (log.path.clone(), log.lines))
+            .collect();
+        let compiled: Vec<(String, usize)> = adapter
+            .runtime_log_files()
+            .iter()
+            .map(|log| (log.path.to_string(), log.lines))
+            .collect();
+        assert_eq!(declared, compiled, "{} runtime logs", adapter.as_str());
+    }
 }
 
 #[test]
