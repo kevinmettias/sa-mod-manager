@@ -206,6 +206,22 @@ impl GameContext
             .find_map(|package| package.saves.clone());
     }
 
+    /// The load-order policy for this game: a package's `load-order.toml`
+    /// when one is loaded, else the compiled adapter's strategy.
+    pub(crate) fn load_order_strategy(&self) -> crate::game::LoadOrderStrategy
+    {
+        if let Some(spec) = self.load_order_spec()
+        {
+            return crate::game::LoadOrderStrategy::from_package_strategy(&spec.strategy);
+        }
+        if let Some(install) = &self.install
+        {
+            return install.adapter.load_order_strategy();
+        }
+        // An unresolved root keeps the manager's generic profile ordering.
+        return crate::game::LoadOrderStrategy::ModLoaderPriority;
+    }
+
     /// Runtime log tails the loaded package declares for `last-run`, when it
     /// declares any. `None` lets the caller use the compiled adapter table.
     pub(crate) fn runtime_logs(
@@ -390,15 +406,6 @@ pub(crate) fn external_diagnostics_spec_for_root(
 ) -> Option<crate::capabilities::package_store::DiagnosticsSpec>
 {
     return GameContext::resolve(root).diagnostics_spec();
-}
-
-/// The load-order policy a loaded external package declares for the game at
-/// `root`, when no compiled adapter claims the root.
-pub(crate) fn external_load_order_spec_for_root(
-    root: &Path,
-) -> Option<crate::capabilities::package_store::LoadOrderSpec>
-{
-    return GameContext::resolve(root).load_order_spec();
 }
 
 /// The saves specification a loaded external package declares for the game at

@@ -19,7 +19,7 @@ pub(crate) use self::resolution::{
     ExternalInstall, ExternalVariant, GameContext, GameResolution, adopt_spec_for_adapter,
     discover_external_installs,
     external_bootstrap_spec_for_root, external_component_rules_for_root,
-    external_diagnostics_spec_for_root, external_install_for_root, external_load_order_spec_for_root,
+    external_diagnostics_spec_for_root, external_install_for_root,
     external_save_spec_for_root, game_root_is_recognized, resolve_game_at, saves_spec_for_adapter,
 };
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
@@ -89,7 +89,7 @@ impl GameAdapterId
     }
 }
 
-pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, PlacementStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
+pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy, PlacementStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
 pub(crate) use crate::game_strategies::platform_destination_map_for_root;
 pub(crate) use crate::game_strategies::destination_map_for_adapter;
 

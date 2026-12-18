@@ -119,27 +119,30 @@ pub(super) fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Ve
     let profile = read_profile_json(&path)?;
     let mut enabled: Vec<ProfileModEntry> =
         profile.mods.into_iter().filter(|entry| entry.enabled).collect();
-    let alphabetical = crate::game::external_load_order_spec_for_root(game_root)
-        .is_some_and(|spec| spec.strategy == "alphabetical");
-    sort_enabled_entries(&mut enabled, alphabetical);
+    let strategy = crate::game::GameContext::resolve(game_root).load_order_strategy();
+    sort_enabled_entries(&mut enabled, strategy);
     return Ok(enabled);
 }
 
-/// Order enabled profile entries: alphabetical by id for a package's
-/// `alphabetical` policy, else by load order then id.
-fn sort_enabled_entries(enabled: &mut [ProfileModEntry], alphabetical: bool)
+/// Order enabled profile entries by the resolved load-order strategy.
+fn sort_enabled_entries(
+    enabled: &mut [ProfileModEntry],
+    strategy: crate::game::LoadOrderStrategy,
+)
 {
-    if alphabetical
+    use crate::game::LoadOrderStrategy;
+    match strategy
     {
-        enabled.sort_by(|left, right| left.id.cmp(&right.id));
-    }
-    else
-    {
-        enabled.sort_by(|left, right| {
-            left.load_order
-                .cmp(&right.load_order)
-                .then_with(|| left.id.cmp(&right.id))
-        });
+        LoadOrderStrategy::AsiAlpha => enabled.sort_by(|left, right| left.id.cmp(&right.id)),
+        // No game-specific policy still uses the manager's generic profile
+        // ordering (numeric load order, then id).
+        LoadOrderStrategy::ModLoaderPriority | LoadOrderStrategy::None => enabled.sort_by(
+            |left, right| {
+                left.load_order
+                    .cmp(&right.load_order)
+                    .then_with(|| left.id.cmp(&right.id))
+            },
+        ),
     }
 }
 
@@ -159,16 +162,22 @@ mod tests
     }
 
     #[test]
-    fn alphabetical_policy_orders_by_id_and_profile_policy_by_load_order()
+    fn each_load_order_strategy_orders_entries_its_way()
     {
-        let mut profile_order = vec![entry("zeta", 10), entry("alpha", 20)];
-        sort_enabled_entries(&mut profile_order, false);
-        let ids: Vec<&str> = profile_order.iter().map(|entry| entry.id.as_str()).collect();
+        use crate::game::LoadOrderStrategy;
+        let mut priority = vec![entry("zeta", 10), entry("alpha", 20)];
+        sort_enabled_entries(&mut priority, LoadOrderStrategy::ModLoaderPriority);
+        let ids: Vec<&str> = priority.iter().map(|entry| entry.id.as_str()).collect();
         assert_eq!(ids, vec!["zeta", "alpha"]);
 
         let mut alphabetical = vec![entry("zeta", 10), entry("alpha", 20)];
-        sort_enabled_entries(&mut alphabetical, true);
+        sort_enabled_entries(&mut alphabetical, LoadOrderStrategy::AsiAlpha);
         let ids: Vec<&str> = alphabetical.iter().map(|entry| entry.id.as_str()).collect();
         assert_eq!(ids, vec!["alpha", "zeta"]);
+
+        let mut unordered = vec![entry("zeta", 10), entry("alpha", 20)];
+        sort_enabled_entries(&mut unordered, LoadOrderStrategy::None);
+        let ids: Vec<&str> = unordered.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, vec!["zeta", "alpha"]);
     }
 }

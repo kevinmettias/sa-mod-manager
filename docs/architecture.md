@@ -64,8 +64,10 @@ routing resolve the `placement` id through `PlacementStrategy`; saves
 locations, scanning, snapshots and in-tree user data resolve the `saves` id
 through `SavesStrategy`; bootstrap verification resolves the `bootstrap` id
 through `BootstrapKind`; conflict behavior resolves through `ConflictStrategy`
-(`modloader-virtual` merges shared game resources, `path` does not); launch
-resolution and deployment materialization resolve `LaunchStrategy` and
+(`modloader-virtual` merges shared game resources, `path` does not); load
+order resolves through `LoadOrderStrategy` (`modloader-priority` and `none`
+use the profile's numeric load order then id, `asi-alpha` orders by id);
+launch resolution and deployment materialization resolve `LaunchStrategy` and
 `DeploymentStrategy`. Changing a selected id changes the behavior, and the
 reported id is the resolved strategy's own id.
 

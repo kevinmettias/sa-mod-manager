@@ -307,6 +307,38 @@ fn runtime_logs_are_an_adapter_strategy()
 }
 
 #[test]
+fn load_order_strategy_ids_resolve_and_follow_selection()
+{
+    use crate::game::LoadOrderStrategy;
+    assert_eq!(
+        GameAdapterId::GtaSa.load_order_strategy(),
+        LoadOrderStrategy::ModLoaderPriority
+    );
+    assert_eq!(GameAdapterId::GtaIv.load_order_strategy(), LoadOrderStrategy::AsiAlpha);
+    assert_eq!(GameAdapterId::GtaV.load_order_strategy(), LoadOrderStrategy::AsiAlpha);
+    assert_eq!(
+        GameAdapterId::SaintsRow2.load_order_strategy(),
+        LoadOrderStrategy::None
+    );
+    for adapter in [
+        GameAdapterId::GtaSa,
+        GameAdapterId::GtaIv,
+        GameAdapterId::GtaV,
+        GameAdapterId::SaintsRow2,
+        GameAdapterId::SaintsRow3,
+        GameAdapterId::SaintsRow3Remastered,
+    ]
+    {
+        assert_eq!(
+            adapter.load_order_strategy().id(),
+            adapter.strategy_selection().load_order,
+            "{} reported load order is the strategy that runs",
+            adapter.as_str()
+        );
+    }
+}
+
+#[test]
 fn bundled_runtime_logs_match_the_compiled_strategy()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
