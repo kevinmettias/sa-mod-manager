@@ -8,7 +8,7 @@ mod retention;
 pub(crate) use self::batch_creation::{copy_paths_to_trash, move_paths_to_trash};
 pub(crate) use self::listing::list_trash;
 pub(crate) use self::restore::restore_trash;
-pub(crate) use self::retention::{empty_trash, prune_trash, prune_trash_kind};
+pub(crate) use self::retention::{delete_trash_batch, empty_trash, prune_trash, prune_trash_kind};
 
 pub(crate) fn trash_root(game_root: &Path) -> PathBuf
 {

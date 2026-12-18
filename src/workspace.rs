@@ -413,7 +413,7 @@ pub(crate) use run_plan::{
 pub(crate) use rules::priority_constraints;
 pub(crate) use provenance::{collect_provenance_report, render_provenance_markdown};
 pub(crate) use state_report::{collect_state_report, render_state_report_markdown};
-pub(crate) use trash::{TrashBatch, copy_paths_to_trash, empty_trash, list_trash, restore_trash};
+pub(crate) use trash::{TrashBatch, copy_paths_to_trash, delete_trash_batch, empty_trash, list_trash, restore_trash};
 pub(crate) use wrap::export_wrap;
 pub(crate) use steam_intercept::{
     SteamInterceptRequest, install_steam_intercept, remove_steam_intercept,

@@ -107,7 +107,7 @@ pub(super) fn handle_trash_command(arguments: Vec<String>) -> Result<(), AppErro
             other => {
                 if restore_batch.is_some()
                 {
-                    return Err(usage_error("trash restore takes one batch name"));
+                    return Err(usage_error("trash restore and delete take one batch name"));
                 }
                 restore_batch = Some(other.to_string());
             }
@@ -118,8 +118,20 @@ pub(super) fn handle_trash_command(arguments: Vec<String>) -> Result<(), AppErro
         "list" => print_trash_list(&game_root, OutputMode::from_json(json)),
         "restore" => restore_trash_command(&game_root, restore_batch, ForceMode::from_force(force)),
         "empty" => empty_trash_command(&game_root, days, Confirmation::from_yes(yes)),
+        "delete" => {
+            let Some(batch) = restore_batch else {
+                return Err(usage_error("trash delete needs a batch name (see trash list)"));
+            };
+            if !yes
+            {
+                return Err(usage_error("trash delete is permanent; re-run with --yes"));
+            }
+            let bytes = crate::workspace::delete_trash_batch(&game_root, &batch)?;
+            println!("deleted trash batch {batch}, freed {}", human_bytes(bytes));
+            Ok(())
+        }
         other => Err(usage_error(&format!(
-            "unknown trash subcommand `{other}`; expected list, restore, or empty"
+            "unknown trash subcommand `{other}`; expected list, restore, delete, or empty"
         ))),
     };
 }

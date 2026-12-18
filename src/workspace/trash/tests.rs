@@ -337,3 +337,34 @@ fn a_move_that_fails_before_anything_moved_leaves_no_batch()
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn one_batch_can_be_deleted_without_emptying_the_rest()
+{
+    // An environment a rebuild replaced (many gigabytes) could only be freed
+    // by emptying the whole trash, small run records and kept files included.
+    let root = env::temp_dir().join(format!("sa-mod-manager-trash-delete-{}-{}", std::process::id(), unix_now()));
+    fs::create_dir_all(&root).fixture("create fixture");
+    let old_environment = root.join("old-environment");
+    let record = root.join("record");
+    for (folder, bytes) in [(&old_environment, b"big".as_slice()), (&record, b"small".as_slice())]
+    {
+        fs::create_dir_all(folder).fixture("create folder");
+        fs::write(folder.join("file.bin"), bytes).fixture("write file");
+    }
+    let environment_batch = move_paths_to_trash(&root, "cow", std::slice::from_ref(&old_environment))
+        .fixture("trash the environment")
+        .fixture("a batch");
+    move_paths_to_trash(&root, "runs", std::slice::from_ref(&record)).fixture("trash the record");
+    let name = environment_batch.file_name().fixture("batch name").to_string_lossy().to_string();
+
+    let freed = delete_trash_batch(&root, &name).fixture("delete one batch");
+
+    assert_eq!(freed, 3);
+    let left: Vec<String> = list_trash(&root).fixture("list").into_iter().map(|batch| batch.name).collect();
+    assert_eq!(left.len(), 1, "the other batch stays: {left:?}");
+    assert!(!left.contains(&name));
+    assert!(delete_trash_batch(&root, &name).is_err(), "it is gone");
+    assert!(delete_trash_batch(&root, "../record").is_err(), "only a listed batch name is accepted");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

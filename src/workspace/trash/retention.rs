@@ -83,3 +83,26 @@ pub(super) fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64
     }
     return Ok((batches, bytes));
 }
+
+/// Permanently remove one batch, named as `list_trash` lists it: to free what
+/// one operation put in the trash (an environment a rebuild replaced) without
+/// emptying everything else. An unfinished or unreadable batch is refused, as
+/// emptying leaves it.
+pub(crate) fn delete_trash_batch(game_root: &Path, name: &str) -> Result<u64, AppError>
+{
+    let _run_lock = crate::planning::acquire_run_lock(game_root)?;
+    // Found by its listed name, never joined from the argument: a name cannot
+    // reach outside the trash.
+    let Some(batch) = list_trash(game_root)?.into_iter().find(|batch| batch.name == name) else {
+        return Err(AppError::Usage(format!("no trash batch `{name}`")));
+    };
+    if batch.in_progress || batch.error.is_some()
+    {
+        return Err(AppError::Usage(format!(
+            "trash batch `{name}` is unfinished or unreadable; inspect it, or restore it with `trash restore`"
+        )));
+    }
+    let path = PathBuf::from(&batch.path);
+    fs::remove_dir_all(&path).with_context(|| format!("delete trash batch {}", path.display()))?;
+    return Ok(batch.bytes);
+}
