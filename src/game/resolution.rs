@@ -577,11 +577,10 @@ impl GameContext
     }
 
     /// Whether a file name is one of this game's save files, using the loaded
-    /// package's save specification when present and the compiled adapter
-    /// strategy otherwise.
+    /// package's save specification.
     pub(crate) fn is_save_file_name(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
         name: &str,
     ) -> bool
     {
@@ -595,15 +594,13 @@ impl GameContext
                 .iter()
                 .find(|package| package.saves.is_some())
         };
-        if let Some(spec) = package.and_then(|package| package.saves.as_ref())
-        {
-            return spec.matches_file_name(name);
-        }
-        return adapter.is_some_and(|adapter| adapter.is_save_file_name(name));
+        return package
+            .and_then(|package| package.saves.as_ref())
+            .is_some_and(|spec| spec.matches_file_name(name));
     }
 
     /// Whether a file name belongs to the player's profile/user-data files
-    /// written beside saves, using package content rules when present.
+    /// written beside saves, using package content rules.
     pub(crate) fn is_user_data_file_name(
         &self,
         adapter: Option<GameAdapterId>,
@@ -614,22 +611,22 @@ impl GameContext
         {
             return true;
         }
-        if let Some(spec) = self.compatibility()
+        let Some(spec) = self.compatibility() else
         {
-            let lower = name.to_ascii_lowercase();
-            return spec
+            return false;
+        };
+        let lower = name.to_ascii_lowercase();
+        return spec
+            .content
+            .user_data_suffixes
+            .iter()
+            .any(|suffix| lower.ends_with(suffix))
+            || spec.content.user_data_names.iter().any(|known| known == &lower)
+            || spec
                 .content
-                .user_data_suffixes
+                .user_data_prefixes
                 .iter()
-                .any(|suffix| lower.ends_with(suffix))
-                || spec.content.user_data_names.iter().any(|known| known == &lower)
-                || spec
-                    .content
-                    .user_data_prefixes
-                    .iter()
-                    .any(|prefix| lower.starts_with(prefix));
-        }
-        return adapter.is_some_and(|adapter| adapter.is_user_data_file_name(name));
+                .any(|prefix| lower.starts_with(prefix));
     }
 
     /// The asset family an extension belongs to, when the loaded package or

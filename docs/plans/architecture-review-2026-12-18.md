@@ -88,7 +88,9 @@ production and test path:
    `components.toml` (`builtin_component_rules` is test-only parity data), and
    runtime loader/proxy and executable names now come only from loaded package
    discovery data (`loader_proxy_file_names` / `game_executable_names` are
-   test-only parity oracles).
+   test-only parity oracles). Save-file and user-data classification on a
+   resolved context now come only from the loaded package's `saves.toml` and
+   `compatibility.toml` content rules.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
