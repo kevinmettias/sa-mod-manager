@@ -69,8 +69,10 @@ pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<Ins
 /// content, not a manual placement.
 pub(super) fn detect_loader_data_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    let adapter = detection.adapter?;
-    if !adapter.is_loose_loader_data_file(detection.lower)
+    if !crate::game_strategies::is_loose_loader_data_file_with(
+        detection.uses_modloader_runtime,
+        detection.lower,
+    )
     {
         return None;
     }

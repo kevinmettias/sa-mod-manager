@@ -132,11 +132,9 @@ pub(in crate::planning::build) fn is_loaded_by_name_where_it_lies(
     check: &RefinedSandboxCheck<'_>,
 ) -> bool
 {
-    let Some(adapter) = context.placement.adapter() else
-    {
-        return false;
-    };
-    if !is_source_file(check.source, &context.report.entries) || !adapter.is_loose_loader_data_file(check.source)
+    if !context.placement.has_modloader_runtime()
+        || !is_source_file(check.source, &context.report.entries)
+        || !crate::game_strategies::is_loose_loader_data_file_with(true, check.source)
     {
         return false;
     }

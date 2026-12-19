@@ -22,14 +22,21 @@ impl GameAdapterId
     /// `.ide` that way, as std.stream finds a loose `.dff`.
     pub(crate) fn is_loose_loader_data_file(self, path: &str) -> bool
     {
-        if !matches!(self, GameAdapterId::GtaSa)
-        {
-            return false;
-        }
-        let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
-        return crate::planning::is_mergeable_game_resource_file(path)
-            || OVERRIDE_ONLY_LOADER_DATA.contains(&name.as_str());
+        return is_loose_loader_data_file_with(self.has_sa_runtime_mechanics(), path);
     }
+}
+
+/// Whether a game with ModLoader-style runtime mechanics reads this data file
+/// by name from a mod folder; package metadata selects the runtime.
+pub(crate) fn is_loose_loader_data_file_with(uses_modloader_runtime: bool, path: &str) -> bool
+{
+    if !uses_modloader_runtime
+    {
+        return false;
+    }
+    let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
+    return crate::planning::is_mergeable_game_resource_file(path)
+        || OVERRIDE_ONLY_LOADER_DATA.contains(&name.as_str());
 }
 
 /// Whether a target under `modloader/<folder>/` is a shared game resource the

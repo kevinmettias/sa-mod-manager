@@ -2,7 +2,7 @@
 
 use crate::prelude::{
     BTreeMap, BTreeSet, Component, EntryClassificationState, GameAdapterId, InstallCandidate, PackageEntry,
-    PackageReport, Path, classify_component, classify_context, classify_risk, detect_install_candidate_with_rules,
+    PackageReport, Path, classify_component, classify_context, classify_risk, detect_install_candidate_with_context,
     detect_option_group, file_name, has_cleo_script_extension, is_conditional_folder_name,
     is_documentation_path, is_legal_document_name, is_package_reads_in_process, is_parenthesized_name, is_readme_name,
     is_text_document_name, is_translation_folder_name, is_uninstall_path, normalize_path, option_family_root,
@@ -69,6 +69,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
             adapter,
             &package_components,
             context.compatibility(),
+            uses_modloader_runtime,
         );
     }
     // Instruction documents found by content go first: they are the documents

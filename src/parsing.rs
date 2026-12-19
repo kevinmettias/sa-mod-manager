@@ -25,7 +25,8 @@ pub(crate) use archive::{
 pub(crate) use classify::{classify_component, classify_context, classify_risk};
 pub(crate) use config::{read_mod_config_json, read_mod_config_value, read_profile_json};
 pub(crate) use detect::{
-    detect_install_candidate, detect_install_candidate_with_rules, detect_option_group, is_conditional_folder_name,
+    detect_install_candidate, detect_install_candidate_with_context, detect_install_candidate_with_rules,
+    detect_option_group, is_conditional_folder_name,
 };
 pub(crate) use documents::document_text;
 pub(crate) use loot::{
