@@ -539,19 +539,11 @@ impl GameContext
     {
         let _ = adapter;
         let lower = line.to_ascii_lowercase();
-        if let Some(spec) = self.readme_spec()
-        {
-            return spec.loader_names.iter().any(|name| lower.contains(name));
-        }
-        // Unknown root historical fallback: an unrecognized folder keeps the
-        // legacy ModLoader vocabulary until a game package resolves it.
-        if self.install.is_some() || !self.external_packages.is_empty()
+        let Some(spec) = self.readme_spec() else
         {
             return false;
-        }
-        return ["modloader", "mod loader", "mod-loader"]
-            .iter()
-            .any(|name| line.contains(name));
+        };
+        return spec.loader_names.iter().any(|name| lower.contains(name));
     }
 
     /// Whether a file name is one of this game's save files, using the loaded

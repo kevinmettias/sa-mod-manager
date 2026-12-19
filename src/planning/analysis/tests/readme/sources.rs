@@ -166,6 +166,7 @@ fn readme_infers_missing_cleo_source_from_package_contents()
 fn an_authors_named_folder_root_outranks_per_file_notes()
 {
     let root = test_root("readme_folder_root");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write game executable fixture");
     let package = root.join("skygfx.zip");
     write_zip_package(
         &package,
