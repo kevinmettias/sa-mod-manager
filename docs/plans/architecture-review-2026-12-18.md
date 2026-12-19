@@ -36,8 +36,10 @@ policies, and runs the real binary through discovery, `game` inspection,
 and log findings, preview, import/classification/placement, variant refusal,
 adopt, `prepare-run`, `cleanup-run`, registration by `games --register`, selection
 by display name through `--install`, and package removal with profile/save
-preservation plus a missing-adapter error for the registered instance.
-Ambiguous roots are reported by `games` and refused by commands that address the root, with a smoke test for both.
+preservation plus a missing-adapter error for the registered instance. It
+also declares a shared dependency package whose compatibility rule makes a
+payload a manual step, proving dependency capability composition works for
+external packages. Ambiguous roots are reported by `games` and refused by commands that address the root, with a smoke test for both.
 
 Remaining for a full acceptance match: a live launched process from an external
 package; an executable sandbox runtime for external codec modules; and moving

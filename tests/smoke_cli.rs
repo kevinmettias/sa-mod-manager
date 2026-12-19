@@ -36,10 +36,22 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     fs::write(game.join("SeventhProxy.dll"), b"dll").expect("write loader proxy");
     let packages = root.join("packages");
     let package = packages.join("seventh-game");
+    let shared_package = packages.join("seventh-shared");
     fs::create_dir_all(&package).expect("create package folder");
+    fs::create_dir_all(&shared_package).expect("create shared package folder");
+    fs::write(
+        shared_package.join("package.toml"),
+        "id = \"seventh-shared\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"seventh-shared\"\ncapabilities = [\"compatibility\"]\ndepends = []\n",
+    )
+    .expect("write shared package manifest");
+    fs::write(
+        shared_package.join("compatibility.toml"),
+        "[[manual_payload]]\nextensions = [\"sv7shared\"]\ntool = \"SharedTool\"\nreason = \"shared payload must be unpacked by SharedTool\"\n",
+    )
+    .expect("write shared compatibility rules");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = []\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = [\"seventh-shared\"]\n",
     )
     .expect("write package manifest");
     fs::write(
@@ -351,6 +363,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             ("Thing.asi", b"asi"),
             ("Pack.sev", b"sev"),
             ("Lib.sv7lib", b"lib"),
+            ("Shared.sv7shared", b"shared"),
         ],
     );
     let preview = run_with_env(
@@ -402,6 +415,14 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
                 && payload.get("tool").and_then(serde_json::Value::as_str) == Some("SeventhTool")
         }),
         "the package compatibility rule makes the .sv7lib payload a manual step: {info}"
+    );
+    assert!(
+        manual.iter().any(|payload| {
+            payload.get("path").and_then(serde_json::Value::as_str)
+                == Some("Shared.sv7shared")
+                && payload.get("tool").and_then(serde_json::Value::as_str) == Some("SharedTool")
+        }),
+        "a dependency package contributes compatibility rules to the external game: {info}"
     );
 
     // Materializing a run deploys the placed files and cleanup removes them.
