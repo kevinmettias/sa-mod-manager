@@ -51,23 +51,23 @@ pub(super) fn check_executable(game_root: &Path, checks: &mut Vec<BootstrapCheck
     });
 }
 
-pub(super) const SUBMODS: [&str; 6] = [
-    "SilentPatch",
-    "Widescreen Fix by ThirteenAG",
-    "Windowed Mode",
-    "FramerateVigilante",
-    "RepairGTA",
-    "RunDLL32 Fix",
+pub(super) const ESSENTIALS: [(&str, &str); 6] = [
+    ("essentials-silentpatch", "SilentPatch"),
+    ("essentials-widescreen-fix", "Widescreen Fix by ThirteenAG"),
+    ("essentials-windowed-mode", "Windowed Mode"),
+    ("essentials-frameratevigilante", "FramerateVigilante"),
+    ("essentials-repairgta", "RepairGTA"),
+    ("essentials-rundll32-fix", "RunDLL32 Fix"),
 ];
 
 pub(super) fn check_essentials(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
 {
     let root = game_root.join("modloader").join("_ESSENTIALS");
-    for submod in SUBMODS
+    for (id, submod) in ESSENTIALS
     {
         let present = root.join(submod).is_dir();
         checks.push(BootstrapCheck {
-            id: format!("essentials.{submod}"),
+            id: id.to_string(),
             label: format!("Essentials: {submod}"),
             path: format!("modloader/_ESSENTIALS/{submod}"),
             required: false,

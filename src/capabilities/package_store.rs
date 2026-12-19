@@ -284,9 +284,25 @@ pub(crate) struct BootstrapLaaSpec
     pub(crate) missing_detail: String,
 }
 
+/// A game executable a package's bootstrap report checks: the first present
+/// alternative is inspected for its detected version and large-address-aware
+/// PE flag, and `require_*` selects which of those the check demands.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct BootstrapExecutableSpec
+{
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) path: String,
+    pub(crate) alternatives: Vec<String>,
+    pub(crate) required: bool,
+    pub(crate) require_laa: bool,
+    pub(crate) require_cleo_supported_version: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct BootstrapSpec
 {
+    pub(crate) executables: Vec<BootstrapExecutableSpec>,
     pub(crate) checks: Vec<BootstrapCheckSpec>,
     pub(crate) large_address_aware: Vec<BootstrapLaaSpec>,
 }
@@ -2320,6 +2336,76 @@ fn parse_bootstrap_spec(path: &Path) -> Result<BootstrapSpec, String>
 {
     let root = parse_toml_table(path)?;
     let checks = parse_checks_table(&root, path)?;
+    let executables = match root.get("executable").and_then(toml::Value::as_array)
+    {
+        Some(entries) =>
+        {
+            let mut specs = Vec::with_capacity(entries.len());
+            let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+            for entry in entries
+            {
+                let Some(table) = entry.as_table() else
+                {
+                    return Err(format!("{} has an executable that is not a table", path.display()));
+                };
+                let id = required_text(table, "id")?.to_string();
+                PackageId::parse(&id).map_err(|reason| format!("executable id: {reason}"))?;
+                if !seen.insert(id.clone())
+                {
+                    return Err(format!("executable `{id}` is declared twice"));
+                }
+                let label = required_text(table, "label")?.to_string();
+                let relative = required_text(table, "path")?.to_string();
+                validate_relative_destination("executable", &relative)?;
+                if relative.trim_matches('/').is_empty() || relative.trim_matches('/') == "."
+                {
+                    return Err(format!("executable `{id}` path must name a file"));
+                }
+                let mut alternatives = Vec::new();
+                for alternative in optional_string_list(table, "any_of")?
+                {
+                    validate_relative_destination("executable alternative", &alternative)?;
+                    if alternative.trim_matches('/').is_empty()
+                        || alternative.trim_matches('/') == "."
+                    {
+                        return Err(format!(
+                            "executable `{id}` alternative path must name a file"
+                        ));
+                    }
+                    alternatives.push(alternative.replace('\\', "/"));
+                }
+                let optional_bool = |key: &str| -> Result<bool, String> {
+                    return match table.get(key)
+                    {
+                        None => Ok(false),
+                        Some(value) => value.as_bool().ok_or_else(|| {
+                            format!("executable `{id}` field `{key}` must be a boolean")
+                        }),
+                    };
+                };
+                let required = match table.get("required")
+                {
+                    None => true,
+                    Some(value) => value.as_bool().ok_or_else(|| {
+                        format!("executable `{id}` field `required` must be a boolean")
+                    })?,
+                };
+                let require_laa = optional_bool("require_laa")?;
+                let require_cleo_supported_version = optional_bool("require_cleo_supported_version")?;
+                specs.push(BootstrapExecutableSpec {
+                    id,
+                    label,
+                    path: relative.replace('\\', "/"),
+                    alternatives,
+                    required,
+                    require_laa,
+                    require_cleo_supported_version,
+                });
+            }
+            specs
+        }
+        None => Vec::new(),
+    };
     let large_address_aware = match root.get("large_address_aware").and_then(toml::Value::as_array)
     {
         Some(entries) =>
@@ -2360,6 +2446,7 @@ fn parse_bootstrap_spec(path: &Path) -> Result<BootstrapSpec, String>
         None => Vec::new(),
     };
     return Ok(BootstrapSpec {
+        executables,
         checks,
         large_address_aware,
     });

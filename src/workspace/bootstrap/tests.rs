@@ -203,6 +203,71 @@ fn bundled_gta_iv_v_bootstrap_data_matches_compiled_collectors()
 }
 
 #[test]
+fn bundled_gta_sa_bootstrap_data_matches_compiled_collector()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let spec = set
+        .records()
+        .iter()
+        .find_map(|record| match &record.outcome
+        {
+            PackageOutcome::Loaded(package)
+                if package.adapter == Some(crate::prelude::GameAdapterId::GtaSa) =>
+            {
+                package.bootstrap.as_ref()
+            }
+            _ => None,
+        })
+        .expect("bundled GTA SA package declares bootstrap data");
+    let scratch = env::temp_dir().join(format!(
+        "sa-mod-manager-bootstrap-sa-parity-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let empty = scratch.join("empty");
+    fs::create_dir_all(&empty).expect("create empty fixture");
+    let populated = scratch.join("populated");
+    fs::create_dir_all(populated.join("modloader").join("_ESSENTIALS").join("SilentPatch"))
+        .expect("create essentials fixture");
+    fs::create_dir_all(populated.join("CLEO")).expect("create CLEO fixture");
+    fs::write(populated.join("gta_sa.exe"), b"exe").expect("write exe");
+    fs::write(populated.join("vorbisFile.dll"), b"dll").expect("write loader");
+    for root in [empty.as_path(), populated.as_path()]
+    {
+        let compiled = super::collect_gta_sa_bootstrap(root);
+        let from_spec = collect_spec_bootstrap(root, spec);
+        let summarize =
+            |report: &BootstrapReport| -> Vec<(String, String, String, bool, bool, bool, String)> {
+                return report
+                    .checks
+                    .iter()
+                    .map(|check| {
+                        (
+                            check.id.clone(),
+                            check.label.clone(),
+                            check.path.clone(),
+                            check.required,
+                            check.present,
+                            check.ok,
+                            check.detail.clone(),
+                        )
+                    })
+                    .collect();
+            };
+        assert_eq!(summarize(&from_spec), summarize(&compiled));
+        assert_eq!(from_spec.errors, compiled.errors);
+        assert_eq!(from_spec.warnings, compiled.warnings);
+    }
+    fs::remove_dir_all(&scratch).expect("remove test root");
+}
+
+#[test]
 fn package_bootstrap_spec_runs_checks_and_large_address_aware_flags()
 {
     use crate::capabilities::package_store::{
@@ -219,6 +284,7 @@ fn package_bootstrap_spec_runs_checks_and_large_address_aware_flags()
     pe[0x40..0x44].copy_from_slice(b"PE\0\0");
     fs::write(root.join("Game.exe"), pe).expect("write PE fixture");
     let spec = BootstrapSpec {
+        executables: Vec::new(),
         checks: vec![
             BootstrapCheckSpec {
                 id: "exe".to_string(),

@@ -1,0 +1,101 @@
+# Runtime checks for a GTA San Andreas install.
+[[executable]]
+id = "exe"
+label = "Game executable"
+path = "gta_sa.exe"
+any_of = ["gta-sa.exe"]
+required = true
+require_laa = true
+require_cleo_supported_version = true
+
+[[check]]
+id = "silent-asi"
+label = "Silent ASI loader"
+path = "vorbisFile.dll"
+required = true
+
+[[check]]
+id = "modloader-asi"
+label = "ModLoader ASI"
+path = "modloader.asi"
+required = true
+
+[[check]]
+id = "modloader"
+label = "ModLoader folder"
+path = "modloader"
+required = true
+kind = "directory"
+
+[[check]]
+id = "cleo-asi"
+label = "CLEO ASI"
+path = "CLEO.asi"
+required = true
+
+[[check]]
+id = "cleo"
+label = "CLEO folder"
+path = "CLEO"
+required = true
+kind = "directory"
+
+[[check]]
+id = "ola-asi"
+label = "Open Limit Adjuster ASI"
+path = "modloader/Open Limit Adjuster/III.VC.SA.LimitAdjuster.asi"
+required = false
+
+[[check]]
+id = "crashinfo"
+label = "CrashInfo"
+path = "CrashInfo.SA.asi"
+required = false
+
+[[check]]
+id = "nodep"
+label = "NoDEP"
+path = "_noDEP.asi"
+required = false
+
+[[check]]
+id = "essentials-silentpatch"
+label = "Essentials: SilentPatch"
+path = "modloader/_ESSENTIALS/SilentPatch"
+required = false
+kind = "directory"
+
+[[check]]
+id = "essentials-widescreen-fix"
+label = "Essentials: Widescreen Fix by ThirteenAG"
+path = "modloader/_ESSENTIALS/Widescreen Fix by ThirteenAG"
+required = false
+kind = "directory"
+
+[[check]]
+id = "essentials-windowed-mode"
+label = "Essentials: Windowed Mode"
+path = "modloader/_ESSENTIALS/Windowed Mode"
+required = false
+kind = "directory"
+
+[[check]]
+id = "essentials-frameratevigilante"
+label = "Essentials: FramerateVigilante"
+path = "modloader/_ESSENTIALS/FramerateVigilante"
+required = false
+kind = "directory"
+
+[[check]]
+id = "essentials-repairgta"
+label = "Essentials: RepairGTA"
+path = "modloader/_ESSENTIALS/RepairGTA"
+required = false
+kind = "directory"
+
+[[check]]
+id = "essentials-rundll32-fix"
+label = "Essentials: RunDLL32 Fix"
+path = "modloader/_ESSENTIALS/RunDLL32 Fix"
+required = false
+kind = "directory"

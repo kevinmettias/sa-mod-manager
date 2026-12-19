@@ -58,13 +58,20 @@ pub(crate)     use crate::game::BootstrapKind;
             {
                 return collect_saints_row_bootstrap(game_root, install.adapter);
             }
-            BootstrapKind::GtaSa => {}
+            BootstrapKind::GtaSa => return collect_gta_sa_bootstrap(game_root),
         }
     }
     else if let Some(spec) = context.bootstrap_spec()
     {
         return collect_spec_bootstrap(game_root, &spec);
     }
+    return collect_gta_sa_bootstrap(game_root);
+}
+
+/// The compiled GTA SA bootstrap checks, retained as the fallback when the
+/// bundled package does not declare `bootstrap.toml`.
+fn collect_gta_sa_bootstrap(game_root: &Path) -> BootstrapReport
+{
     let mut checks = Vec::new();
     check_executable(game_root, &mut checks);
     check_file(game_root, CheckSpec {
@@ -127,6 +134,49 @@ fn collect_spec_bootstrap(
 ) -> BootstrapReport
 {
     let mut checks = Vec::new();
+    for executable in &spec.executables
+    {
+        let mut paths: Vec<&str> = vec![executable.path.as_str()];
+        paths.extend(executable.alternatives.iter().map(String::as_str));
+        let found = paths
+            .iter()
+            .map(|relative| game_root.join(relative))
+            .find(|path| path.is_file());
+        let Some(exe) = found else
+        {
+            checks.push(BootstrapCheck {
+                id: executable.id.clone(),
+                label: executable.label.clone(),
+                path: paths.join(" | "),
+                required: executable.required,
+                present: false,
+                ok: false,
+                detail: "No executable found".to_string(),
+            });
+            continue;
+        };
+        let version = detect_game_version(&exe);
+        let laa = pe_large_address_aware(&exe);
+        let version_ok = !executable.require_cleo_supported_version || version.is_cleo_supported();
+        let laa_ok = !executable.require_laa || laa.unwrap_or(false);
+        checks.push(BootstrapCheck {
+            id: executable.id.clone(),
+            label: executable.label.clone(),
+            path: exe.display().to_string(),
+            required: executable.required,
+            present: true,
+            ok: version_ok && laa_ok,
+            detail: format!(
+                "version {version}; LAA {}",
+                match laa
+                {
+                    Some(true) => "yes",
+                    Some(false) => "NO",
+                    None => "unknown",
+                }
+            ),
+        });
+    }
     for check in &spec.checks
     {
         let required = check.required && check_condition_holds(game_root, check);
