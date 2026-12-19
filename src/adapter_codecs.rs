@@ -921,6 +921,45 @@ mod tests
     }
 
     #[test]
+    fn external_codec_protocols_cover_structured_codec_operations()
+    {
+        let map_path = sandbox_fixture(
+            "map",
+            &decode_wat(r#"{"image":{"width":1,"height":1,"rgba_hex":"ff0000ff"}}"#),
+        );
+        let map_root = map_path.parent().expect("fixture root").to_path_buf();
+        let item_path = sandbox_fixture("items", &decode_wat(r#"{"items":[["a","Alpha"]]}"#));
+        let item_root = item_path.parent().expect("fixture root").to_path_buf();
+        let marker_path = sandbox_fixture("markers", &decode_wat(r#"{"positions":[[1.5,2.5]]}"#));
+        let marker_root = marker_path.parent().expect("fixture root").to_path_buf();
+        let codecs = CodecSet::new();
+        codecs.declare_external(&external_codec("seventh.map", map_path));
+        codecs.declare_external(&external_codec("seventh.items", item_path));
+        codecs.declare_external(&external_codec("seventh.markers", marker_path));
+        let image = codecs
+            .map_image("seventh.map", Path::new("."), Some([2, 3]), Some("radar"))
+            .expect("map image response")
+            .expect("image present");
+        assert_eq!((image.width, image.height), (1, 1));
+        assert_eq!(image.rgba, vec![255, 0, 0, 255]);
+        assert_eq!(
+            codecs
+                .item_names("seventh.items", Path::new("."), "items.dat", "ns")
+                .expect("item names response"),
+            Some(vec![("a".to_string(), "Alpha".to_string())])
+        );
+        assert_eq!(
+            codecs
+                .marker_positions("seventh.markers", Path::new("."))
+                .expect("marker response"),
+            Some(vec![[1.5, 2.5]])
+        );
+        std::fs::remove_dir_all(&map_root).expect("remove map fixture");
+        std::fs::remove_dir_all(&item_root).expect("remove item fixture");
+        std::fs::remove_dir_all(&marker_root).expect("remove marker fixture");
+    }
+
+    #[test]
     fn invalid_and_duplicate_codec_registrations_are_rejected()
     {
         let mut registry = CodecRegistry::new();
