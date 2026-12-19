@@ -50,5 +50,8 @@ package's discovery and launch policy. Ambiguous roots are reported by `games`
 and refused by commands that address the root, with a smoke test for both.
 
 Remaining for a full acceptance match: an executable sandbox runtime for
-external codec modules; and moving adapter packages into independent
-repositories (P5).
+external codec modules (the contract and declaration path are in place and
+unsupported modules fail explicitly; a WebAssembly runtime dependency is
+needed to execute them); and moving adapter packages into independent
+repositories (P5 — packages already follow MM-D18 boundaries, load from
+configured roots, and are self-contained directories ready to move).

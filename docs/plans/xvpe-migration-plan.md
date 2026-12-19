@@ -3,6 +3,20 @@
 Status: approved, private phase; parallel bootstrap started 2026-12-10; design
 pass 2026-12-10 (this revision); Gate 0 still open.
 
+Status update 2026-12-18: the MM-D18 package shape is in place ahead of Phase 4.
+The package contract now covers 20 capability files (game metadata, discovery,
+placement, components, variants, deployment, conflicts, load-order, saves,
+bootstrap, launch, diagnostics, compatibility, hazards, readme, adopt,
+save-layout, progress, world-map and codecs). The six game packages load only
+shared engine/developer/runtime packages with version-ranged dependencies
+(`rockstar-update-overlay`, `rockstar-launcher`, `rockstar-profile-saves`,
+`patch-payloads`, `openiv-payloads`, `rage-asset-families`, `volition-vpp`,
+`volition-loose-placement`, `sr3-save-names`), and dependency packages
+contribute additive capability data through `PackageSet::resolved`. A fictional
+seventh-game package is accepted end-to-end by the compiled binary without host
+changes (`docs/plans/architecture-review-2026-12-18.md`). The sandboxed
+executable-module runtime and the physical repository split remain open.
+
 Where the authority lies:
 
 - This file is the authority for phases, gates and order.
