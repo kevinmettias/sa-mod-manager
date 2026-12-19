@@ -291,10 +291,6 @@ pub(super) fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Ve
 
 pub(super) fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
-    let names: Vec<&str> = GameAdapterId::GtaIv
-        .runtime_log_files()
-        .iter()
-        .map(|log| log.path)
-        .collect();
+    let names = super::script_hook_log::runtime_log_names(game_root, GameAdapterId::GtaIv);
     collect_scripthook_log_findings(game_root, &names, "gta-iv", findings);
 }

@@ -119,6 +119,20 @@ pub(super) fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall)
             .push(&mut findings);
         }
     }
+    let adopt_spec = crate::game::GameContext::resolve(game_root).compiled_adopt_spec();
+    let is_runtime_patch = |name: &str| match &adopt_spec
+    {
+        Some(spec) =>
+        {
+            let lower = name.to_ascii_lowercase();
+            spec.runtime_patch_names.iter().any(|known| known == &lower)
+                || spec
+                    .runtime_patch_prefixes
+                    .iter()
+                    .any(|prefix| lower.starts_with(prefix))
+        }
+        None => install.adapter.is_runtime_patch_folder(name),
+    };
     let mods = game_root.join("mods");
     if mods.is_dir()
     {
@@ -133,7 +147,7 @@ pub(super) fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall)
             .unwrap_or_default();
         let juiced_core = folder_names
             .iter()
-            .filter(|name| install.adapter.is_runtime_patch_folder(name))
+            .filter(|name| is_runtime_patch(name))
             .count();
         FindingDraft::new(
             "content",

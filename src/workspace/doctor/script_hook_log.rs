@@ -2,16 +2,33 @@
 
 use super::{Path, Finding, collect_scripthook_log_summary, FindingDraft, Severity};
 
+/// Runtime log names for a doctor check: the loaded package's diagnostics data
+/// when present, else the compiled adapter table.
+pub(super) fn runtime_log_names(game_root: &Path, adapter: crate::prelude::GameAdapterId) -> Vec<String>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(logs) = context.runtime_logs()
+    {
+        return logs.into_iter().map(|log| log.path).collect();
+    }
+    return adapter
+        .runtime_log_files()
+        .iter()
+        .map(|log| log.path.to_string())
+        .collect();
+}
+
 /// Report script-loader logs: presence is informational, error/exception lines
 /// are warnings with the offending lines as evidence.
 pub(super) fn collect_scripthook_log_findings(
     game_root: &Path,
-    names: &[&str],
+    names: &[String],
     id_prefix: &str,
     findings: &mut Vec<Finding>,
 )
 {
-    let summary = collect_scripthook_log_summary(game_root, names);
+    let name_refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    let summary = collect_scripthook_log_summary(game_root, &name_refs);
     for file in &summary.files
     {
         FindingDraft::new(

@@ -229,11 +229,7 @@ pub(super) fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> 
     let run = collect_run_findings(game_root, &mut findings);
     let latest_journal = run.latest_journal;
     let last_run = run.last_run;
-    let script_hook_logs: Vec<&str> = GameAdapterId::GtaV
-        .runtime_log_files()
-        .iter()
-        .map(|log| log.path)
-        .collect();
+    let script_hook_logs = super::script_hook_log::runtime_log_names(game_root, GameAdapterId::GtaV);
     collect_scripthook_log_findings(game_root, &script_hook_logs, "gta-v", &mut findings);
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
