@@ -943,6 +943,23 @@ mod tests
     }
 
     #[test]
+    fn an_external_codec_response_is_validated()
+    {
+        let module_path = sandbox_fixture(
+            "bad-map",
+            &decode_wat(r#"{"image":{"width":2,"height":1,"rgba_hex":"00000000"}}"#),
+        );
+        let root = module_path.parent().expect("fixture root").to_path_buf();
+        let codecs = CodecSet::new();
+        codecs.declare_external(&external_codec("seventh.bad", module_path));
+        let error = codecs
+            .map_image("seventh.bad", Path::new("."), None, None)
+            .expect_err("mismatched image payload is rejected");
+        assert!(error.to_string().contains("rgba"), "{error}");
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
     fn external_codec_protocols_cover_structured_codec_operations()
     {
         let map_path = sandbox_fixture(

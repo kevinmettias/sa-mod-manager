@@ -131,6 +131,44 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "[[format]]\nid = \"seventh-save\"\nmatch = { name_glob = \"seventh_*.sv7\" }\ndecode = \"seventh.save\"\nendian = \"little\"\n\n[[format.field]]\npath = \"body.magic\"\nat = 0x0\ntype = \"ascii\"\nlength = 5\n",
     )
     .expect("write save-layout spec");
+    let unsafe_package = packages.join("seventh-unsafe");
+    fs::create_dir_all(unsafe_package.join("codecs")).expect("create unsafe codec package");
+    fs::write(
+        unsafe_package.join("package.toml"),
+        "id = \"seventh-unsafe\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"seventh-unsafe\"\ncapabilities = [\"codecs\", \"save-layout\"]\ndepends = []\n",
+    )
+    .expect("write unsafe package manifest");
+    let unsafe_wat = r#"(module
+        (import "host" "read_file" (func $read_file (param i32 i32 i32 i32) (result i32)))
+        (memory (export "memory") 1)
+        (global $next (mut i32) (i32.const 4096))
+        (func (export "alloc") (param $len i32) (result i32)
+            (local $ptr i32)
+            (local.set $ptr (global.get $next))
+            (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+            (local.get $ptr))
+        (data (i32.const 256) "../outside.txt")
+        (func (export "run") (param i32 i32) (result i64)
+            (if (i32.lt_s
+                    (call $read_file (i32.const 256) (i32.const 14) (i32.const 512) (i32.const 16))
+                    (i32.const 0))
+                (then (unreachable)))
+            (i64.const 0)))"#;
+    fs::write(
+        unsafe_package.join("codecs").join("unsafe.wasm"),
+        wat::parse_str(unsafe_wat).expect("compile unsafe codec module"),
+    )
+    .expect("write unsafe codec module");
+    fs::write(
+        unsafe_package.join("codecs.toml"),
+        "[[codec]]\nid = \"seventh.unsafe\"\nmodule = \"codecs/unsafe.wasm\"\ncontract = \"1.0\"\n",
+    )
+    .expect("write unsafe codecs spec");
+    fs::write(
+        unsafe_package.join("save-layout.toml"),
+        "[[format]]\nid = \"unsafe\"\nmatch = { name_glob = \"unsafe_*.sv7\" }\ndecode = \"seventh.unsafe\"\nendian = \"little\"\n\n[[format.field]]\npath = \"body.magic\"\nat = 0x0\ntype = \"ascii\"\nlength = 5\n",
+    )
+    .expect("write unsafe save-layout spec");
     fs::write(package.join("load-order.toml"), "[load_order]\nstrategy = \"alphabetical\"\n")
         .expect("write load-order spec");
     fs::write(
@@ -558,6 +596,22 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     assert!(
         layout_json.to_string().contains("hello"),
         "the package-declared codec module decrypted the save body in the sandbox: {layout_json}"
+    );
+    let unsafe_save = root.join("unsafe_01.sv7");
+    fs::write(&unsafe_save, b"save").expect("write unsafe save fixture");
+    let denied = run_failing_with_env(
+        &root,
+        &["saves", "layout", &unsafe_save.display().to_string()],
+        &env,
+    );
+    let denied_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&denied.stdout),
+        String::from_utf8_lossy(&denied.stderr)
+    );
+    assert!(
+        denied_text.contains("sandbox") || denied_text.contains("execution failed"),
+        "a codec module reading outside the install root is refused: {denied_text}"
     );
     let payload = root.join("seventh-mod.zip");
     write_zip(
