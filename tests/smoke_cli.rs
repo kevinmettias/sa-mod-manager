@@ -360,6 +360,25 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         Some("the-seventh-game"),
         "a profile bundle records the external package game id: {bundle}"
     );
+    run_with_env(
+        &root,
+        &[
+            "profile-import",
+            &bundle_path.display().to_string(),
+            "--name",
+            "seventh-copy",
+            "--game",
+            &game_arg,
+        ],
+        &env,
+    );
+    assert!(
+        game.join(".sa-mod-manager")
+            .join("profiles")
+            .join("seventh-copy.json")
+            .is_file(),
+        "the external game's own bundle imports into itself"
+    );
     let other_game = root.join("OtherGame");
     fs::create_dir_all(&other_game).expect("create other game folder");
     fs::write(other_game.join("gta_sa.exe"), b"exe").expect("write other game executable");

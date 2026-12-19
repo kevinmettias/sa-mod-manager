@@ -33,7 +33,7 @@ discovery, placement, components, variants, bootstrap, saves, diagnostics,
 codecs, load-order, adopt, compatibility, hazards, deployment, conflicts and launch
 policies, and runs the real binary through discovery, `game` inspection and
 version detection, `init`, save discovery/snapshot/restore, bootstrap verify, doctor diagnostics
-and log findings (including active-profile launch-target and save-root checks), completion gate and state/provenance reports naming the external game id, profile bundle export recording the game id and refusal when imported into another game, preview, import/classification/placement, variant refusal,
+and log findings (including active-profile launch-target and save-root checks), completion gate and state/provenance reports naming the external game id, profile bundle export/import round-trip recording the game id and refusal when imported into another game, preview, import/classification/placement, variant refusal,
 load-order solving (the package policy overrides reversed profile orders),
 adopt, `prepare-run`, `rollback`, `cleanup-run`, registration by `games --register`, selection
 by display name through `--install`, and package removal with profile/save
