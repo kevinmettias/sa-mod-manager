@@ -56,7 +56,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write shared hazard rules");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = [\"seventh-shared\"]\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = [\"seventh-shared >= 0.1.0\"]\n",
     )
     .expect("write package manifest");
     fs::write(
@@ -177,6 +177,32 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     assert_eq!(
         external.pointer("/variants/0/executables/0").and_then(serde_json::Value::as_str),
         Some("Seventh.exe")
+    );
+    let packages_output = run_with_env(&root, &["packages", "--json"], &env);
+    let packages_listing: serde_json::Value =
+        serde_json::from_slice(&packages_output.stdout).expect("parse packages json");
+    let packages_array = packages_listing.as_array().expect("packages array");
+    let shared_entry = packages_array
+        .iter()
+        .find(|entry| entry.pointer("/id").and_then(serde_json::Value::as_str) == Some("seventh-shared"))
+        .expect("the shared dependency package is listed");
+    assert_eq!(
+        shared_entry.pointer("/shared").and_then(serde_json::Value::as_bool),
+        Some(true),
+        "shared package identity is visible: {shared_entry}"
+    );
+    let game_entry = packages_array
+        .iter()
+        .find(|entry| entry.pointer("/id").and_then(serde_json::Value::as_str) == Some("seventh-game"))
+        .expect("the external game package is listed");
+    assert_eq!(
+        game_entry.pointer("/shared").and_then(serde_json::Value::as_bool),
+        Some(false)
+    );
+    assert_eq!(
+        game_entry.pointer("/depends/0").and_then(serde_json::Value::as_str),
+        Some("seventh-shared >= 0.1.0"),
+        "package dependencies are visible with their version range: {game_entry}"
     );
     let bootstrap = run_with_env(
         &root,
