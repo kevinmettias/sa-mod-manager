@@ -243,19 +243,11 @@ impl GameContext
             .unwrap_or(false);
     }
 
-    pub(crate) fn game_display_name(&self, adapter: Option<GameAdapterId>) -> String
+    pub(crate) fn game_display_name(&self, _adapter: Option<GameAdapterId>) -> String
     {
         if let Some(name) = self.metadata().and_then(|metadata| metadata.name.clone())
         {
             return name;
-        }
-        if let Some(install) = self.install.as_ref()
-        {
-            return install.display_name.clone();
-        }
-        if let Some(adapter) = adapter
-        {
-            return adapter.display_name().to_string();
         }
         return self
             .external_packages
