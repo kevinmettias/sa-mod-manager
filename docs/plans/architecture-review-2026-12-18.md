@@ -110,7 +110,9 @@ production and test path:
    Cross-game profile bundle/wrap refusal names games from loaded package
    metadata, not compiled adapter keys, and left the allowlist. Edition
    variant-folder tokens used by classification come only from package
-   compatibility content rules (`classification.rs` left the allowlist). Runtime log tails/names
+   compatibility content rules (`classification.rs` left the allowlist). GTA SA
+   executable-version refinement keys off package ModLoader-runtime metadata
+   rather than compiled adapter identity (`version_detection.rs` left the allowlist). Runtime log tails/names
    for last-run and doctor checks come only from package `diagnostics.toml`
    (the compiled runtime-log table module is test-only parity data); GTA IV/V
    doctor script-log checks no longer pass compiled adapter identities, and

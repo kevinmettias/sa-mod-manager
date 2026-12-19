@@ -1,6 +1,6 @@
 //! Detects the installed game version from the install's adapter, executable and Steam manifest.
 
-use super::{Path, fs, GameAdapterId, GameVersionInfo, AppError, game_executable_path_for_launch, collect_steam_status, unix_now, detect_game_version, GameVersion};
+use super::{Path, fs, GameVersionInfo, AppError, game_executable_path_for_launch, collect_steam_status, unix_now, detect_game_version, GameVersion};
 
 pub(super) fn exe_fingerprint(path: &Path) -> Option<String>
 {
@@ -66,6 +66,10 @@ pub(crate) fn detect_game_version_info(
             )],
         });
     }
+    let modloader_runtime = context
+        .metadata()
+        .and_then(|metadata| metadata.modloader_runtime)
+        .unwrap_or(false);
     let install = context.install.ok_or_else(|| {
         AppError::Usage(format!(
             "no supported game install was detected under {}",
@@ -109,7 +113,7 @@ pub(crate) fn detect_game_version_info(
         generation: 1,
         evidence: install.evidence.clone(),
     };
-    if install.adapter == GameAdapterId::GtaSa
+    if modloader_runtime
     {
         let version = exe_path
             .as_deref()
