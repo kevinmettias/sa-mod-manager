@@ -1,7 +1,7 @@
 //! The compatibility catalog's priority rules turned into ordering constraints.
 
 use crate::planning::LoadOrderConstraint;
-use super::{Path, MatchableMod, ConstraintReport, discover_install_at, match_mods, LOAD_ORDER_STATUS_MISSING, report_for_constraint};
+use super::{Path, MatchableMod, ConstraintReport, match_mods, LOAD_ORDER_STATUS_MISSING, report_for_constraint};
 
 pub(super) const LOAD_ORDER_CONSTRAINT_CATALOG: &str = "catalog";
 
@@ -12,13 +12,14 @@ pub(super) fn add_catalog_constraints(
     reports: &mut Vec<ConstraintReport>,
 )
 {
-    let Some(install) = discover_install_at(game_root) else
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(game_identity) = context.game_identity() else
     {
         return;
     };
     for rule in super::super::priority_constraints()
     {
-        if !rule.is_applicable_to(install.adapter)
+        if !rule.is_applicable_to(&game_identity)
         {
             continue;
         }

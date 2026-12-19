@@ -62,7 +62,7 @@ pub(crate) fn compose_package(
                     .entries
                     .iter()
                     .filter(|entry| {
-                        target_family(&context, adapter, &entry.target) == Some(family.as_str())
+                        target_family(&context, &entry.target) == Some(family.as_str())
                     })
                     .collect()
             }

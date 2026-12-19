@@ -1,6 +1,6 @@
 //! Collects install instructions from every line of every readme document.
 
-use super::{PackageReport, package_source_candidates, discover_install_at, install_root_aliases, ReadmeLineInputs, is_change_log_document, ReadmeAction, BTreeSet, ReadmeDocument, ReadmeInstruction, readme_line_contexts, readme_multi_folder_instructions, readme_instruction_from_line, with_other_named_files, ReadmeLineContext, GameAdapterId, MATCH_CONFIDENCE_STEP};
+use super::{PackageReport, package_source_candidates, discover_install_at, install_root_aliases, ReadmeLineInputs, is_change_log_document, ReadmeAction, BTreeSet, ReadmeDocument, ReadmeInstruction, readme_line_contexts, readme_multi_folder_instructions, readme_instruction_from_line, with_other_named_files, ReadmeLineContext, MATCH_CONFIDENCE_STEP};
 
 pub(in crate::planning::analysis) const CONFIDENCE_PERCENT_SCALE: f32 = 100.0;
 
@@ -68,7 +68,6 @@ pub(in crate::planning::analysis) fn readme_document_instructions(
             &context,
             &document_lower,
             inputs.game_context,
-            inputs.adapter,
         )
         {
             found.iter_mut().for_each(offer_without_applying);
@@ -86,7 +85,6 @@ pub(in crate::planning::analysis) fn is_loader_free_alternative(
     context: &ReadmeLineContext,
     document_lower: &str,
     game_context: &crate::game::GameContext,
-    adapter: Option<GameAdapterId>,
 ) -> bool
 {
     let scope = format!(

@@ -167,12 +167,12 @@ impl PriorityConstraint
     /// A rule with no adapter scope applies to any detected game; a scoped
     /// rule applies only to that adapter. This lets the bundled SA catalog
     /// stay SA-only while a user catalog can order GTA IV/V or Saints Row.
-    pub(crate) fn is_applicable_to(&self, adapter: GameAdapterId) -> bool
+    pub(crate) fn is_applicable_to(&self, adapter_key: &str) -> bool
     {
         return self
             .adapter
             .as_deref()
-            .is_none_or(|scope| scope.eq_ignore_ascii_case(adapter.as_str()));
+            .is_none_or(|scope| scope.eq_ignore_ascii_case(adapter_key));
     }
 }
 
@@ -284,13 +284,13 @@ mod tests
             below: "b".to_string(),
             adapter: Some("gta-iv".to_string()),
         };
-        assert!(scoped.is_applicable_to(GameAdapterId::GtaIv));
-        assert!(!scoped.is_applicable_to(GameAdapterId::GtaSa));
+        assert!(scoped.is_applicable_to("gta-iv"));
+        assert!(!scoped.is_applicable_to("gta-sa"));
         let generic = PriorityConstraint {
             adapter: None,
             ..scoped
         };
-        assert!(generic.is_applicable_to(GameAdapterId::SaintsRow2));
+        assert!(generic.is_applicable_to("saints-row-2"));
         std::fs::remove_file(&path).fixture("remove catalog");
     }
 }

@@ -1,10 +1,12 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::{
     ProfileModActivation,
-    AppError, Deserialize, GameAdapterId, Serialize, command_word,
+    AppError, Deserialize, Serialize, command_word,
     has_extension_equal_to, list_matching, load_profile_for_edit, read_profile_json, state_directory,
     write_profile_json,
 };
+#[cfg(test)]
+use crate::prelude::GameAdapterId;
 use crate::game::GameContext;
 use std::path::Path;
 
@@ -182,7 +184,6 @@ pub(crate) fn profile_online_readiness(
         if !context.has_resolved_game() {
             return OnlineReadiness::Unknown;
         }
-        let adapter = context.adapter();
         return if context.has_online_services()
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             && !context.verified_offline_launch_arguments().is_empty()
@@ -295,7 +296,6 @@ pub(crate) fn online_launch_gate(
             game_root.display()
         )));
     }
-    let adapter = context.adapter();
     let services = if context.has_online_services()
     {
         OnlineServices::Present
@@ -331,6 +331,7 @@ impl OnlineServices
 
 /// Pure gate decision, so every policy/adapter combination is testable without
 /// a game install.
+#[cfg(test)]
 pub(crate) fn resolve_offline_arguments(
     profile_name: &str,
     adapter: GameAdapterId,

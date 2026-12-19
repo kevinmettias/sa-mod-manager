@@ -196,7 +196,10 @@ production and test path:
    codec-id families), `CodecSet::new` registers only declarations from loaded
    packages, and a parity test keeps the bundled declarations aligned with the
    compiled implementations; removing a package removes its codecs, while
-   package-declared external modules still override compiled ids.
+   package-declared external modules still override compiled ids. Priority-rule
+   applicability, asset-family lookup, and readme loader-free alternatives now
+   accept open game identity/path inputs rather than compiled adapter
+   arguments.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

@@ -3,9 +3,7 @@
 use crate::planning::{
     build_content_index, is_winner_pattern_match,
 };
-use crate::prelude::{
-    AppError, GameAdapterId,
-};
+use crate::prelude::AppError;
 use crate::game::GameContext;
 use serde::Serialize;
 use std::path::Path;
@@ -14,7 +12,6 @@ use super::profile_mods;
 /// The asset family of a target path, as the loaded package or adapter defines it.
 pub(super) fn target_family<'a>(
     context: &'a GameContext,
-    adapter: Option<GameAdapterId>,
     target: &str,
 ) -> Option<&'a str>
 {
@@ -59,8 +56,7 @@ pub(crate) fn list_profile_assets(
     let mods = profile_mods(game_root, profile)?;
     let index = build_content_index(&mods);
     let context = GameContext::resolve(game_root);
-    let adapter = context.adapter();
-    if family.is_some() && adapter.is_none() && context.compatibility().is_none()
+    if family.is_some() && context.compatibility().is_none()
     {
         return Err(AppError::Usage(
             "asset families need a detected game install (no adapter found)".to_string(),
@@ -69,7 +65,7 @@ pub(crate) fn list_profile_assets(
     let mut assets = Vec::new();
     for entry in &index.entries
     {
-        let entry_family = target_family(&context, adapter, &entry.target)
+        let entry_family = target_family(&context, &entry.target)
             .map(str::to_string);
         if let Some(wanted) = family
             && entry_family.as_deref() != Some(wanted)
