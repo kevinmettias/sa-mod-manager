@@ -294,8 +294,8 @@ impl MapDecoder for SaintsRow3VbmCodec
 /// (`gta-sa.<name>-positions`).
 struct CodecPattern
 {
-    namespace: &'static str,
-    suffix: &'static str,
+    namespace: String,
+    suffix: String,
 }
 
 impl CodecPattern
@@ -303,7 +303,7 @@ impl CodecPattern
     fn matches(&self, id: &CodecId) -> bool
     {
         return id.namespace() == self.namespace
-            && id.name().ends_with(self.suffix)
+            && id.name().ends_with(self.suffix.as_str())
             && id.name().len() > self.suffix.len();
     }
 }
@@ -440,16 +440,21 @@ impl CodecRegistry
 
     fn register_source_identity_pattern(
         &mut self,
-        namespace: &'static str,
-        suffix: &'static str,
+        namespace: &str,
+        suffix: &str,
         codec: Box<dyn SourceIdentityCodec>,
     ) -> Result<(), String>
     {
-        let pattern = CodecPattern { namespace, suffix };
+        let pattern = CodecPattern {
+            namespace: namespace.to_string(),
+            suffix: suffix.to_string(),
+        };
         if self
             .source_identity_patterns
             .iter()
-            .any(|(existing, _)| existing.namespace == namespace && existing.suffix == suffix)
+            .any(|(existing, _)| {
+                existing.namespace == namespace && existing.suffix == suffix
+            })
         {
             return Err(format!(
                 "codec pattern `{namespace}.*{suffix}` is registered twice"
@@ -467,16 +472,21 @@ impl CodecRegistry
 
     fn register_marker_pattern(
         &mut self,
-        namespace: &'static str,
-        suffix: &'static str,
+        namespace: &str,
+        suffix: &str,
         codec: Box<dyn MarkerProvider>,
     ) -> Result<(), String>
     {
-        let pattern = CodecPattern { namespace, suffix };
+        let pattern = CodecPattern {
+            namespace: namespace.to_string(),
+            suffix: suffix.to_string(),
+        };
         if self
             .marker_patterns
             .iter()
-            .any(|(existing, _)| existing.namespace == namespace && existing.suffix == suffix)
+            .any(|(existing, _)| {
+                existing.namespace == namespace && existing.suffix == suffix
+            })
         {
             return Err(format!(
                 "codec pattern `{namespace}.*{suffix}` is registered twice"
@@ -493,91 +503,237 @@ impl CodecRegistry
     }
 }
 
-/// Register the codec implementations compiled into this host. Registration is
-/// fallible: malformed ids, duplicate ids and overlapping families fail before
-/// any registry is exposed to consumers.
+/// Register one compiled codec implementation a package declared active.
+fn register_declared_builtin(
+    registry: &mut CodecRegistry,
+    spec: &crate::capabilities::package_store::BuiltinCodecSpec,
+) -> Result<(), String>
+{
+    use crate::capabilities::package_store::BuiltinCodecSpec;
+    let BuiltinCodecSpec::Exact { id, implementation } = spec
+    else
+    {
+        let BuiltinCodecSpec::Family { namespace, suffix, implementation } = spec else
+        {
+            unreachable!();
+        };
+        return match implementation.as_str()
+        {
+            "gta-sa.positions" =>
+            {
+                registry.register_source_identity_pattern(
+                    namespace,
+                    suffix,
+                    Box::new(GtaSaPositionsCodec {
+                        family: gta_sa::GtaSaCodecs::new(),
+                    }),
+                )?;
+                registry.register_marker_pattern(
+                    namespace,
+                    suffix,
+                    Box::new(GtaSaPositionsCodec {
+                        family: gta_sa::GtaSaCodecs::new(),
+                    }),
+                )
+            }
+            other => Err(format!("unknown built-in codec implementation `{other}`")),
+        };
+    };
+    let id = id.as_str();
+    return match implementation.as_str()
+    {
+        "gta-sa.radar-tiles" =>
+        {
+            registry.register_source_identity(
+                id,
+                Box::new(GtaSaRadarCodec {
+                    family: gta_sa::GtaSaCodecs::new(),
+                }),
+            )?;
+            registry.register_map_decoder(
+                id,
+                Box::new(GtaSaRadarCodec {
+                    family: gta_sa::GtaSaCodecs::new(),
+                }),
+            )
+        }
+        "gta-v.save" => registry.register_save_decoder(
+            id,
+            Box::new(GtaVSaveCodec {
+                family: gta_v::GtaVCodecs::new(),
+            }),
+        ),
+        "saints-row-2.cts-navpoints" =>
+        {
+            registry.register_item_names(
+                id,
+                Box::new(SaintsRow2CtsCodec {
+                    family: saints_row_2::SaintsRow2Codecs::new(),
+                }),
+            )?;
+            registry.register_source_identity(
+                id,
+                Box::new(SaintsRow2CtsCodec {
+                    family: saints_row_2::SaintsRow2Codecs::new(),
+                }),
+            )
+        }
+        "saints-row-2.cds-positions" =>
+        {
+            registry.register_source_identity(
+                id,
+                Box::new(SaintsRow2CdsCodec {
+                    family: saints_row_2::SaintsRow2Codecs::new(),
+                }),
+            )?;
+            registry.register_marker_provider(
+                id,
+                Box::new(SaintsRow2CdsCodec {
+                    family: saints_row_2::SaintsRow2Codecs::new(),
+                }),
+            )
+        }
+        "saints-row-2.peg-pc" =>
+        {
+            registry.register_source_identity(
+                id,
+                Box::new(SaintsRow2PegCodec {
+                    family: saints_row_2::SaintsRow2Codecs::new(),
+                }),
+            )?;
+            registry.register_map_decoder(
+                id,
+                Box::new(SaintsRow2PegCodec {
+                    family: saints_row_2::SaintsRow2Codecs::new(),
+                }),
+            )
+        }
+        "saints-row-3.vbm-pc" =>
+        {
+            registry.register_source_identity(
+                id,
+                Box::new(SaintsRow3VbmCodec {
+                    family: saints_row_3::SaintsRow3Codecs::new(),
+                }),
+            )?;
+            registry.register_map_decoder(
+                id,
+                Box::new(SaintsRow3VbmCodec {
+                    family: saints_row_3::SaintsRow3Codecs::new(),
+                }),
+            )
+        }
+        other => Err(format!("unknown built-in codec implementation `{other}`")),
+    };
+}
+
+/// Built-in codec declarations from all loaded packages, cached while the
+/// package root directories are unchanged.
+fn package_builtin_codecs()
+-> Vec<crate::capabilities::package_store::BuiltinCodecSpec>
+{
+    type Signature = Vec<(PathBuf, Option<std::time::SystemTime>)>;
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<Option<(Signature, Vec<crate::capabilities::package_store::BuiltinCodecSpec>)>>,
+    > = std::sync::OnceLock::new();
+    let Ok(roots) = crate::capabilities::platform_package_roots() else
+    {
+        return Vec::new();
+    };
+    let mut signature = Vec::new();
+    for root in roots
+        .configured
+        .iter()
+        .chain([&roots.installed, &roots.bundled])
+    {
+        signature.push((
+            root.clone(),
+            std::fs::metadata(root)
+                .and_then(|metadata| metadata.modified())
+                .ok(),
+        ));
+    }
+    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((known, builtins)) = guard.as_ref()
+        && *known == signature
+    {
+        return builtins.clone();
+    }
+    let Ok(packages) = crate::capabilities::load_packages(&roots) else
+    {
+        return Vec::new();
+    };
+    let mut builtins = Vec::new();
+    for record in packages.records()
+    {
+        let Some(resolved) = packages.resolved(&record.id) else
+        {
+            continue;
+        };
+        let Some(spec) = resolved.codecs.as_ref() else
+        {
+            continue;
+        };
+        for builtin in &spec.builtins
+        {
+            if !builtins.contains(builtin)
+            {
+                builtins.push(builtin.clone());
+            }
+        }
+    }
+    *guard = Some((signature, builtins.clone()));
+    return builtins;
+}
+
+#[cfg(test)]
+fn compiled_builtin_declarations()
+-> Vec<crate::capabilities::package_store::BuiltinCodecSpec>
+{
+    use crate::capabilities::package_store::BuiltinCodecSpec;
+    return vec![
+        BuiltinCodecSpec::Exact {
+            id: CodecId::parse("gta-sa.radar-tiles").expect("codec id"),
+            implementation: "gta-sa.radar-tiles".to_string(),
+        },
+        BuiltinCodecSpec::Family {
+            namespace: "gta-sa".to_string(),
+            suffix: "-positions".to_string(),
+            implementation: "gta-sa.positions".to_string(),
+        },
+        BuiltinCodecSpec::Exact {
+            id: CodecId::parse("gta-v.save").expect("codec id"),
+            implementation: "gta-v.save".to_string(),
+        },
+        BuiltinCodecSpec::Exact {
+            id: CodecId::parse("saints-row-2.cts-navpoints").expect("codec id"),
+            implementation: "saints-row-2.cts-navpoints".to_string(),
+        },
+        BuiltinCodecSpec::Exact {
+            id: CodecId::parse("saints-row-2.cds-positions").expect("codec id"),
+            implementation: "saints-row-2.cds-positions".to_string(),
+        },
+        BuiltinCodecSpec::Exact {
+            id: CodecId::parse("saints-row-2.peg-pc").expect("codec id"),
+            implementation: "saints-row-2.peg-pc".to_string(),
+        },
+        BuiltinCodecSpec::Exact {
+            id: CodecId::parse("saints-row-3.vbm-pc").expect("codec id"),
+            implementation: "saints-row-3.vbm-pc".to_string(),
+        },
+    ];
+}
+
+#[cfg(test)]
 fn register_builtin_codecs(registry: &mut CodecRegistry) -> Result<(), String>
 {
-    registry.register_source_identity(
-        "gta-sa.radar-tiles",
-        Box::new(GtaSaRadarCodec {
-            family: gta_sa::GtaSaCodecs::new(),
-        }),
-    )?;
-    registry.register_map_decoder(
-        "gta-sa.radar-tiles",
-        Box::new(GtaSaRadarCodec {
-            family: gta_sa::GtaSaCodecs::new(),
-        }),
-    )?;
-    registry.register_source_identity_pattern(
-        "gta-sa",
-        "-positions",
-        Box::new(GtaSaPositionsCodec {
-            family: gta_sa::GtaSaCodecs::new(),
-        }),
-    )?;
-    registry.register_marker_pattern(
-        "gta-sa",
-        "-positions",
-        Box::new(GtaSaPositionsCodec {
-            family: gta_sa::GtaSaCodecs::new(),
-        }),
-    )?;
-    registry.register_save_decoder(
-        "gta-v.save",
-        Box::new(GtaVSaveCodec {
-            family: gta_v::GtaVCodecs::new(),
-        }),
-    )?;
-    registry.register_item_names(
-        "saints-row-2.cts-navpoints",
-        Box::new(SaintsRow2CtsCodec {
-            family: saints_row_2::SaintsRow2Codecs::new(),
-        }),
-    )?;
-    registry.register_source_identity(
-        "saints-row-2.cts-navpoints",
-        Box::new(SaintsRow2CtsCodec {
-            family: saints_row_2::SaintsRow2Codecs::new(),
-        }),
-    )?;
-    registry.register_source_identity(
-        "saints-row-2.cds-positions",
-        Box::new(SaintsRow2CdsCodec {
-            family: saints_row_2::SaintsRow2Codecs::new(),
-        }),
-    )?;
-    registry.register_marker_provider(
-        "saints-row-2.cds-positions",
-        Box::new(SaintsRow2CdsCodec {
-            family: saints_row_2::SaintsRow2Codecs::new(),
-        }),
-    )?;
-    registry.register_source_identity(
-        "saints-row-2.peg-pc",
-        Box::new(SaintsRow2PegCodec {
-            family: saints_row_2::SaintsRow2Codecs::new(),
-        }),
-    )?;
-    registry.register_map_decoder(
-        "saints-row-2.peg-pc",
-        Box::new(SaintsRow2PegCodec {
-            family: saints_row_2::SaintsRow2Codecs::new(),
-        }),
-    )?;
-    registry.register_source_identity(
-        "saints-row-3.vbm-pc",
-        Box::new(SaintsRow3VbmCodec {
-            family: saints_row_3::SaintsRow3Codecs::new(),
-        }),
-    )?;
-    registry.register_map_decoder(
-        "saints-row-3.vbm-pc",
-        Box::new(SaintsRow3VbmCodec {
-            family: saints_row_3::SaintsRow3Codecs::new(),
-        }),
-    )?;
+    for declaration in &compiled_builtin_declarations()
+    {
+        register_declared_builtin(registry, declaration)?;
+    }
     return Ok(());
 }
 
@@ -609,8 +765,15 @@ impl CodecSet
     pub(crate) fn new() -> Self
     {
         let mut registry = CodecRegistry::new();
-        register_builtin_codecs(&mut registry)
-            .expect("built-in codec registrations are valid and unique");
+        for declaration in package_builtin_codecs()
+        {
+            if let Err(err) = register_declared_builtin(&mut registry, &declaration)
+            {
+                crate::logging::log_warn!(
+                    "skipping package-declared codec implementation: {err}"
+                );
+            }
+        }
         return Self {
             registry,
             external: RefCell::new(BTreeMap::new()),
@@ -996,6 +1159,27 @@ mod tests
         std::fs::remove_dir_all(&map_root).expect("remove map fixture");
         std::fs::remove_dir_all(&item_root).expect("remove item fixture");
         std::fs::remove_dir_all(&marker_root).expect("remove marker fixture");
+    }
+
+    #[test]
+    fn bundled_packages_declare_the_compiled_builtin_codecs()
+    {
+        let declared = package_builtin_codecs();
+        let compiled = compiled_builtin_declarations();
+        for expected in &compiled
+        {
+            assert!(
+                declared.contains(expected),
+                "bundled package data declares built-in codec {expected:?}: {declared:?}"
+            );
+        }
+        for declaration in &declared
+        {
+            assert!(
+                compiled.contains(declaration),
+                "package built-in codec {declaration:?} has a compiled implementation"
+            );
+        }
     }
 
     #[test]

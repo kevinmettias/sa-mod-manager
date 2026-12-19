@@ -376,10 +376,29 @@ pub(crate) struct ExternalCodecSpec
     pub(crate) module_path: PathBuf,
 }
 
+/// A codec implementation compiled into the host that a package declares
+/// active for its game, either as one exact codec id or a codec-id family.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BuiltinCodecSpec
+{
+    Exact
+    {
+        id: CodecId,
+        implementation: String,
+    },
+    Family
+    {
+        namespace: String,
+        suffix: String,
+        implementation: String,
+    },
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct CodecsSpec
 {
     pub(crate) codecs: Vec<ExternalCodecSpec>,
+    pub(crate) builtins: Vec<BuiltinCodecSpec>,
 }
 
 /// Ordering policy a package declares for its game's mods.
@@ -1589,8 +1608,16 @@ fn merge_codecs_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loade
                 spec.codecs.push(codec.clone());
             }
         }
+        for builtin in &codecs.builtins
+        {
+            if !spec.builtins.contains(builtin)
+            {
+                spec.builtins.push(builtin.clone());
+            }
+        }
     }
-    resolved.codecs = (declared || !spec.codecs.is_empty()).then_some(spec);
+    resolved.codecs =
+        (declared || !spec.codecs.is_empty() || !spec.builtins.is_empty()).then_some(spec);
 }
 
 fn merge_discovery_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
@@ -4120,9 +4147,17 @@ fn parse_load_order_spec(path: &Path) -> Result<LoadOrderSpec, String>
 fn parse_codecs_spec(directory: &Path, path: &Path) -> Result<CodecsSpec, String>
 {
     let root = parse_toml_table(path)?;
-    let Some(entries) = root.get("codec").and_then(toml::Value::as_array) else
+    let entries = match root.get("codec")
     {
-        return Err(format!("{} must have [[codec]] entries", path.display()));
+        Some(value) =>
+        {
+            let Some(array) = value.as_array() else
+            {
+                return Err(format!("{} field `codec` must be an array of tables", path.display()));
+            };
+            array.as_slice()
+        }
+        None => &[],
     };
     let mut codecs = Vec::with_capacity(entries.len());
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
@@ -4171,11 +4206,69 @@ fn parse_codecs_spec(directory: &Path, path: &Path) -> Result<CodecsSpec, String
             module_path,
         });
     }
-    if codecs.is_empty()
+    let builtin_entries = match root.get("builtin")
+    {
+        Some(value) =>
+        {
+            let Some(array) = value.as_array() else
+            {
+                return Err(format!("{} field `builtin` must be an array of tables", path.display()));
+            };
+            array.as_slice()
+        }
+        None => &[],
+    };
+    let mut builtins = Vec::with_capacity(builtin_entries.len());
+    for entry in builtin_entries
+    {
+        let Some(table) = entry.as_table() else
+        {
+            return Err(format!("{} has a builtin codec that is not a table", path.display()));
+        };
+        let implementation = required_text(table, "implementation")?.to_string();
+        if table.contains_key("id")
+        {
+            let id_text = required_text(table, "id")?;
+            let id = CodecId::parse(id_text).map_err(|reason| format!("codec {reason}"))?;
+            if !seen.insert(id.as_str().to_string())
+            {
+                return Err(format!("codec `{id}` is declared twice"));
+            }
+            builtins.push(BuiltinCodecSpec::Exact { id, implementation });
+        }
+        else
+        {
+            let namespace = required_text(table, "namespace")?.to_string();
+            let parsed = CodecId::parse(&format!("{namespace}.placeholder"))
+                .map_err(|reason| format!("codec namespace: {reason}"))?;
+            if parsed.namespace() != namespace
+            {
+                return Err(format!(
+                    "codec family namespace `{namespace}` must be one lowercase identifier segment"
+                ));
+            }
+            let suffix = required_text(table, "suffix")?.to_string();
+            if suffix.is_empty()
+                || !suffix
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+            {
+                return Err(format!(
+                    "codec family suffix `{suffix}` must be letters, digits, `-` or `_`"
+                ));
+            }
+            builtins.push(BuiltinCodecSpec::Family {
+                namespace,
+                suffix,
+                implementation,
+            });
+        }
+    }
+    if codecs.is_empty() && builtins.is_empty()
     {
         return Err(format!("{} declares no codecs", path.display()));
     }
-    return Ok(CodecsSpec { codecs });
+    return Ok(CodecsSpec { codecs, builtins });
 }
 
 fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, String>

@@ -1,0 +1,10 @@
+# Codec implementations the host provides for GTA San Andreas package data.
+
+[[builtin]]
+id = "gta-sa.radar-tiles"
+implementation = "gta-sa.radar-tiles"
+
+[[builtin]]
+namespace = "gta-sa"
+suffix = "-positions"
+implementation = "gta-sa.positions"

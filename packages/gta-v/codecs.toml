@@ -1,0 +1,5 @@
+# Codec implementations the host provides for GTA V package data.
+
+[[builtin]]
+id = "gta-v.save"
+implementation = "gta-v.save"

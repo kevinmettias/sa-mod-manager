@@ -190,7 +190,13 @@ production and test path:
    `Option<GameAdapterId>` parameter; they read the resolved context directly,
    removing compiled adapter arguments from policy call sites. Conflict
    protection/grouping/shadowed-mod helpers likewise resolve save protection
-   and asset families from the context without an adapter argument.
+   and asset families from the context without an adapter argument. Host-
+   compiled codecs are no longer registered unconditionally: each game package
+   declares its active built-ins in `codecs.toml` (`[[builtin]]` exact ids and
+   codec-id families), `CodecSet::new` registers only declarations from loaded
+   packages, and a parity test keeps the bundled declarations aligned with the
+   compiled implementations; removing a package removes its codecs, while
+   package-declared external modules still override compiled ids.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

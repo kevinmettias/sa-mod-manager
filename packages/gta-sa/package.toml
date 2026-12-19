@@ -2,5 +2,5 @@ id = "gta-sa"
 version = "0.1.0"
 contract = "1.0-draft"
 adapter = "gta-sa"
-capabilities = ["readme", "deployment", "conflicts", "load-order", "compatibility", "compatibility-rules", "discovery", "game", "variants", "save-layout", "progress", "world-map", "adopt", "placement", "saves", "launch", "diagnostics", "bootstrap"]
+capabilities = ["readme", "deployment", "conflicts", "load-order", "compatibility", "compatibility-rules", "discovery", "game", "variants", "codecs", "save-layout", "progress", "world-map", "adopt", "placement", "saves", "launch", "diagnostics", "bootstrap"]
 depends = ["patch-payloads >= 0.1.0", "openiv-payloads >= 0.1.0", "runtime-loaders >= 0.1.0"]

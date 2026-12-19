@@ -1,0 +1,5 @@
+# Codec implementations the host provides for Saints Row: The Third package data.
+
+[[builtin]]
+id = "saints-row-3.vbm-pc"
+implementation = "saints-row-3.vbm-pc"

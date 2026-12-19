@@ -1,0 +1,13 @@
+# Codec implementations the host provides for Saints Row 2 package data.
+
+[[builtin]]
+id = "saints-row-2.cts-navpoints"
+implementation = "saints-row-2.cts-navpoints"
+
+[[builtin]]
+id = "saints-row-2.cds-positions"
+implementation = "saints-row-2.cds-positions"
+
+[[builtin]]
+id = "saints-row-2.peg-pc"
+implementation = "saints-row-2.peg-pc"
