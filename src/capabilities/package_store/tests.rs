@@ -1043,3 +1043,24 @@ fn bundled_packages_load_from_a_configured_root_without_the_bundled_root()
     assert_eq!(set.dependency_order().len(), loaded);
     fs::remove_dir_all(&root).expect("remove test root");
 }
+
+#[test]
+fn cargo_test_package_environment_exposes_the_bundled_packages()
+{
+    let configured = env::var_os("SA_MOD_MANAGER_PACKAGE_ROOTS")
+        .expect("cargo [env] provides the repository package root for test runs");
+    let configured = PathBuf::from(configured);
+    assert!(
+        configured.is_absolute(),
+        "the relative cargo env path resolves to an absolute root: {}",
+        configured.display()
+    );
+    let roots = platform_package_roots().expect("platform package roots");
+    let set = load_packages(&roots).expect("load packages from cargo roots");
+    assert!(
+        set.records()
+            .iter()
+            .any(|record| matches!(&record.outcome, PackageOutcome::Loaded(_))),
+        "the cargo package root provides loaded bundled packages"
+    );
+}

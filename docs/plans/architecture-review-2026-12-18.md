@@ -68,7 +68,11 @@ production and test path:
 1. **Stage 0 — package availability:** embed or stage the bundled packages for
    every executable/test entry point, then add a strict test asserting a
    compiled adapter whose package is absent resolves as `MissingAdapter`
-   instead of using compiled behavior.
+   instead of using compiled behavior. Cargo test/run staging now resolves the
+   repository `packages/` root through `.cargo/config.toml`, the release CI zip
+   already stages packages beside the executables, and a unit test proves the
+   cargo environment exposes the bundled packages (exposing and fixing the
+   GTA SA package overlay-tree parity bug via `overlay.preserve_source_trees`).
 2. **Stage 1 — data fallbacks:** remove compiled discovery, launch, runtime
    loader-name, save-rule and component-recognition fallbacks once stage 0
    passes.

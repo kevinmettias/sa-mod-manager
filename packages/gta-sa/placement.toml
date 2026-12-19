@@ -11,5 +11,6 @@
 "direct-managed" = "."
 
 [overlay]
+preserve_source_trees = false
 folders = ["modloader", "cleo", "data", "models", "text", "anim", "audio"]
 root_aliases = ["gta san andreas", "gta sa", "san andreas"]

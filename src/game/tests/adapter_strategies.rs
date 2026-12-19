@@ -192,6 +192,7 @@ fn a_package_destination_map_places_content()
         overlay_folders: vec!["Data".to_string(), "Scripts".to_string()],
         root_aliases: vec!["Seventh Game".to_string()],
         keep_unknown_folders: true,
+        preserve_source_trees: true,
     };
     let map = DestinationMap::from_spec(&spec);
     let root = PathBuf::from("game");

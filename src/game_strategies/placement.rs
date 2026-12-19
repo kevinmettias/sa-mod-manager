@@ -239,6 +239,7 @@ pub(crate) struct DestinationMap
     overlay_folders: Vec<String>,
     root_aliases: Vec<String>,
     keep_unknown_folders: bool,
+    preserve_source_trees: bool,
 }
 
 impl DestinationMap
@@ -250,6 +251,7 @@ impl DestinationMap
             overlay_folders: spec.overlay_folders.clone(),
             root_aliases: spec.root_aliases.clone(),
             keep_unknown_folders: spec.keep_unknown_folders,
+            preserve_source_trees: spec.preserve_source_trees,
         };
     }
 
@@ -257,6 +259,10 @@ impl DestinationMap
     /// placement declares (`update/...`, `Mods/...`) and where it lands.
     pub(crate) fn overlay_target(&self, game_root: &Path, source: &str) -> Option<PathBuf>
     {
+        if !self.preserve_source_trees
+        {
+            return None;
+        }
         if self.overlay_folders.is_empty() && self.root_aliases.is_empty()
         {
             return None;

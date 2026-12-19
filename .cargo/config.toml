@@ -1,0 +1,2 @@
+[env]
+SA_MOD_MANAGER_PACKAGE_ROOTS = { value = "packages", relative = true }

@@ -166,6 +166,10 @@ pub(crate) struct PlacementSpec
     /// Whether an unrecognized top-level payload folder keeps its own name
     /// under the game root instead of flattening into it.
     pub(crate) keep_unknown_folders: bool,
+    /// Whether a package source carrying a declared game-tree prefix
+    /// (`update/...`, `Mods/...`) keeps that tree. False for a ModLoader game
+    /// whose game-tree names are readme vocabulary rather than overlay roots.
+    pub(crate) preserve_source_trees: bool,
 }
 
 /// One package-defined content component: a recognition rule for a game's own
@@ -918,6 +922,10 @@ impl PackageSet
             .placement
             .as_ref()
             .is_some_and(|spec| spec.keep_unknown_folders);
+        let mut preserve_source_trees = package
+            .placement
+            .as_ref()
+            .is_none_or(|spec| spec.preserve_source_trees);
         for dependency in dependency_ids(&package.depends)
         {
             if !visiting.insert(dependency.clone())
@@ -945,6 +953,7 @@ impl PackageSet
                     }
                 }
                 keep_unknown_folders |= dependency_placement.keep_unknown_folders;
+                preserve_source_trees &= dependency_placement.preserve_source_trees;
             }
             visiting.remove(&dependency);
         }
@@ -957,6 +966,7 @@ impl PackageSet
             overlay_folders,
             root_aliases,
             keep_unknown_folders,
+            preserve_source_trees,
         });
     }
 
@@ -3001,6 +3011,7 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         validate_relative_destination(kind, destination)?;
         map.insert(destination_id, destination.replace('\\', "/"));
     }
+    let mut preserve_source_trees = true;
     let (overlay_folders, root_aliases) = match root.get("overlay").and_then(toml::Value::as_table)
     {
         Some(overlay) =>
@@ -3014,6 +3025,14 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
             for alias in &aliases
             {
                 validate_folder_name("root alias", alias)?;
+            }
+            if let Some(value) = overlay.get("preserve_source_trees")
+            {
+                let Some(enabled) = value.as_bool() else
+                {
+                    return Err("field `overlay.preserve_source_trees` must be a boolean".to_string());
+                };
+                preserve_source_trees = enabled;
             }
             (folders, aliases)
         }
@@ -3031,6 +3050,7 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         overlay_folders,
         root_aliases,
         keep_unknown_folders,
+        preserve_source_trees,
     });
 }
 
