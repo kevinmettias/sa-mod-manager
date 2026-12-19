@@ -206,7 +206,8 @@ programs). `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAda
 external package games are listed by `games` (with their `game.toml` display
 name), accepted by `init`,
 resolved for save scanning/snapshots/restore, launch executables, bootstrap
-and doctor checks, version records (`game version`), completion-gate and
+and doctor checks (an external package with no `diagnostics.toml` gets its
+own empty check set, never San Andreas doctor checks), version records (`game version`), completion-gate and
 state/provenance reports, active-profile doctor launch/save checks, support
 bundle environment snapshots, runtime-bridge adapter validation, VFS save
 sessions, and import standalone-tool detection (its package executables are

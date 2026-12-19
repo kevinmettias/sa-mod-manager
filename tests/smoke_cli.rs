@@ -788,6 +788,21 @@ fn an_external_package_game_can_be_launched_through_its_package()
         "engine inspection recognizes the package-declared loader: {engine}"
     );
     run_with_env(&root, &["init", "--game", &game_arg], &env);
+    let doctor = run_with_env(&root, &["doctor", "--json", "--game", &game_arg], &env);
+    let doctor: serde_json::Value = serde_json::from_slice(&doctor.stdout).expect("parse doctor json");
+    let findings = doctor
+        .pointer("/findings")
+        .and_then(serde_json::Value::as_array)
+        .expect("doctor findings");
+    assert!(
+        !findings.iter().any(|finding| {
+            finding
+                .pointer("/title")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|title| title.contains("CLEO") || title.contains("ModLoader"))
+        }),
+        "a minimal external package gets no San Andreas doctor findings: {doctor}"
+    );
     run_with_env(
         &root,
         &[

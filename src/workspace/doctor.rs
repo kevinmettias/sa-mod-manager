@@ -144,8 +144,11 @@ fn collect_adapter_doctor_report(
             GameAdapterId::GtaSa => {}
         }
     }
-    else if let Some(spec) = context.diagnostics_spec()
+    else if context.external_install().is_some()
     {
+        let spec = context
+            .diagnostics_spec()
+            .unwrap_or_else(crate::capabilities::package_store::DiagnosticsSpec::default);
         return Ok(collect_external_package_doctor(game_root, &spec));
     }
     let mut findings = Vec::new();
