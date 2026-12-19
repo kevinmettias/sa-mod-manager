@@ -295,6 +295,28 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             && inspected_text.contains("seventh-classic"),
         "game inspection describes the external package game: {inspected_text}"
     );
+    let version = run_with_env(
+        &root,
+        &["game", "version", "--game", &game_arg, "--json"],
+        &env,
+    );
+    let version: serde_json::Value =
+        serde_json::from_slice(&version.stdout).expect("parse game version json");
+    assert_eq!(
+        version.pointer("/info/adapter").and_then(serde_json::Value::as_str),
+        Some("the-seventh-game"),
+        "{version}"
+    );
+    assert_eq!(
+        version.pointer("/info/variant").and_then(serde_json::Value::as_str),
+        Some("seventh-classic"),
+        "{version}"
+    );
+    assert_eq!(
+        version.pointer("/info/display").and_then(serde_json::Value::as_str),
+        Some("Seventh Classic"),
+        "{version}"
+    );
     // Registering the external install lets later commands select it by its
     // package game metadata display name.
     let registered = run_with_env(

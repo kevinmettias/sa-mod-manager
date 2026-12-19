@@ -1,6 +1,6 @@
 //! Detects the installed game version from the install's adapter, executable and Steam manifest.
 
-use super::{Path, fs, GameAdapterId, GameVersionInfo, AppError, discover_install_at, game_executable_path_for_launch, collect_steam_status, unix_now, detect_game_version, GameVersion};
+use super::{Path, fs, GameAdapterId, GameVersionInfo, AppError, game_executable_path_for_launch, collect_steam_status, unix_now, detect_game_version, GameVersion};
 
 pub(super) fn exe_fingerprint(path: &Path) -> Option<String>
 {
@@ -24,7 +24,49 @@ pub(crate) fn detect_game_version_info(
     game_root: &Path,
 ) -> Result<GameVersionInfo, AppError>
 {
-    let install = discover_install_at(game_root).ok_or_else(|| {
+    let context = crate::game::GameContext::resolve(game_root);
+    if context.install.is_none()
+        && let Some(external) = context.external_install()
+    {
+        let variant = external.variants.first();
+        let exe_name = variant
+            .and_then(|variant| variant.executables.first())
+            .cloned()
+            .or_else(|| Some(external.executable.clone()));
+        let exe_path = exe_name
+            .as_ref()
+            .map(|name| game_root.join(name))
+            .filter(|path| path.is_file())
+            .or_else(|| {
+                game_executable_path_for_launch(game_root, None, None)
+                    .ok()
+                    .flatten()
+            });
+        return Ok(GameVersionInfo {
+            version: 1,
+            adapter: external.game.as_str().to_string(),
+            variant: variant
+                .map(|variant| variant.id.clone())
+                .unwrap_or_else(|| external.game.as_str().to_string()),
+            display: variant
+                .map(|variant| variant.display_name.clone())
+                .unwrap_or_else(|| external.display_name.clone()),
+            numeric_version: None,
+            build_id: None,
+            steam_last_updated: None,
+            steam_app_id: None,
+            exe_name,
+            exe_fingerprint: exe_path.as_deref().and_then(exe_fingerprint),
+            detected_unix: unix_now(),
+            changed_unix: None,
+            generation: 1,
+            evidence: vec![format!(
+                "external package discovery executable: {}",
+                external.executable
+            )],
+        });
+    }
+    let install = context.install.ok_or_else(|| {
         AppError::Usage(format!(
             "no supported game install was detected under {}",
             game_root.display()
