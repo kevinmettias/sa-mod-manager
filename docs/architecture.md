@@ -210,7 +210,8 @@ and doctor checks (an external package with no `diagnostics.toml` gets its
 own empty check set, never San Andreas doctor checks), version records (`game version`), completion-gate and
 state/provenance reports, active-profile doctor launch/save checks, support
 bundle environment snapshots, runtime-bridge adapter validation, VFS save
-sessions, and import standalone-tool detection (its package executables are
+sessions, explicit-root Steam-intercept app discovery (package save
+`steam_app_id`), and import standalone-tool detection (its package executables are
 known game executables), engine inspection (package-declared loaders are recognized),
 experiment records, and profile-bundle/wrap exports record the external game
 id and refuse import into another detected game. `depends` entries resolve package ids with optional version
