@@ -99,6 +99,10 @@ pub(crate)     use crate::game::AdoptStyle;
                         Some(install.adapter),
                     ));
                 }
+                "modloader" =>
+                {
+                    return collect_modloader_adopt(game_root, Some(&spec));
+                }
                 _ => {}
             }
         }
@@ -117,22 +121,34 @@ pub(crate)     use crate::game::AdoptStyle;
                     Some(install.adapter),
                 ));
             }
-            AdoptStyle::ModLoader => {}
+            AdoptStyle::ModLoader =>
+            {
+                return collect_modloader_adopt(game_root, None);
+            }
         }
     }
     else if let Some(external) = context.external_install()
     {
         let spec = context.adopt_spec();
-        if spec
-            .as_ref()
-            .is_some_and(|spec| spec.style == "mods-tree")
+        if let Some(spec) = spec.as_ref()
         {
-            return Ok(collect_mods_tree_adopt(
-                game_root,
-                external.game.as_str(),
-                spec.as_ref(),
-                None,
-            ));
+            match spec.style.as_str()
+            {
+                "mods-tree" =>
+                {
+                    return Ok(collect_mods_tree_adopt(
+                        game_root,
+                        external.game.as_str(),
+                        Some(spec),
+                        None,
+                    ));
+                }
+                "modloader" =>
+                {
+                    return collect_modloader_adopt(game_root, Some(spec));
+                }
+                _ => {}
+            }
         }
         return Ok(collect_package_adopt(
             game_root,
@@ -140,13 +156,36 @@ pub(crate)     use crate::game::AdoptStyle;
             spec.as_ref(),
         ));
     }
+    return collect_modloader_adopt(game_root, None);
+}
+
+/// Adopt `modloader/<name>` folders and the runtime layer around them.
+fn collect_modloader_adopt(
+    game_root: &Path,
+    spec: Option<&crate::capabilities::package_store::AdoptSpec>,
+) -> Result<AdoptReport, AppError>
+{
     let profile = read_active_profile(game_root);
     let known_folders = manager_mod_folders(game_root);
     let known_ids = manager_mod_ids(game_root);
     let mut candidates = modloader_candidates(game_root, &known_folders, &known_ids)?;
     candidates.sort_by(|left, right| left.folder.cmp(&right.folder));
     let inventory = bootstrap_and_root_asis(game_root);
-    let bootstrap = inventory.bootstrap;
+    let mut bootstrap = inventory.bootstrap;
+    if let Some(spec) = spec
+    {
+        for item in &spec.bootstrap
+        {
+            if game_root.join(&item.path).exists()
+            {
+                let line = format!("{}: {}", item.label, item.path);
+                if !bootstrap.contains(&line)
+                {
+                    bootstrap.push(line);
+                }
+            }
+        }
+    }
     let root_asis = inventory.root_asis;
     let cleo_files = count_files(&game_root.join("CLEO"));
     let direct_changes = direct_changes(game_root);

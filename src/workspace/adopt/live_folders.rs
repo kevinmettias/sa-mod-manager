@@ -1,6 +1,6 @@
 //! Where an adoption candidate lives in the game folder, and whether adopted roots point at it directly.
 
-use super::{AdoptCandidate, Path, discover_install_at};
+use super::{AdoptCandidate, Path};
 
 /// Whether an adapter points adopted roots at the live folders themselves.
 #[derive(Clone, Copy)]
@@ -36,7 +36,20 @@ pub(super) fn live_folder(candidate: &AdoptCandidate, roots: AdoptRoots) -> Stri
 /// `Mods/<name>`), not a ModLoader sandbox that does not exist there.
 pub(super) fn has_adapter_identity_roots(game_root: &Path) -> bool
 {
-    return discover_install_at(game_root)
-        .map(|install| install.adapter.has_adopt_identity_roots())
-        .unwrap_or(false);
+    let context = crate::game::GameContext::resolve(game_root);
+    let package_adopt = if context.install.is_some()
+    {
+        context.compiled_adopt_spec()
+    }
+    else
+    {
+        context.adopt_spec()
+    };
+    if let Some(spec) = package_adopt
+    {
+        return spec.style != "modloader";
+    }
+    return context
+        .adapter()
+        .is_some_and(|adapter| adapter.has_adopt_identity_roots());
 }
