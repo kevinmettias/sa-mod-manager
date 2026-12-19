@@ -517,6 +517,76 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
 }
 
 #[test]
+fn an_external_package_game_can_be_launched_through_its_package()
+{
+    // A real launch runs an executable the compiled manager has never heard of:
+    // `ping.exe` copied under the package's game executable name runs for longer
+    // than the direct-game quick-exit window and exits successfully. Windows
+    // only; other platforms have no `ping.exe` path to copy.
+    let ping = std::path::PathBuf::from(r"C:\Windows\System32\ping.exe");
+    if !ping.is_file()
+    {
+        return;
+    }
+    let root = temp_root("external-game-launch");
+    let game = root.join("SeventhGame");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::copy(&ping, game.join("Seventh.exe")).expect("copy launch fixture");
+    let package = root.join("packages").join("seventh-game");
+    fs::create_dir_all(&package).expect("create package folder");
+    fs::write(
+        package.join("package.toml"),
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"launch\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"Seventh.exe\"]\n",
+    )
+    .expect("write discovery spec");
+    fs::write(
+        package.join("launch.toml"),
+        "[launch]\ndirect_programs = [\"Seventh.exe\"]\n",
+    )
+    .expect("write launch policy");
+    let packages_arg = root.join("packages").display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    let game_arg = game.display().to_string();
+    run_with_env(&root, &["init", "--game", &game_arg], &env);
+    run_with_env(
+        &root,
+        &[
+            "profile-args",
+            "default",
+            "-n",
+            "18",
+            "127.0.0.1",
+            "--game",
+            &game_arg,
+        ],
+        &env,
+    );
+    let launched = run_with_env(
+        &root,
+        &["prepare-run", "default", "--launch", "--json", "--game", &game_arg],
+        &env,
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&launched.stdout).expect("parse prepare-run json");
+    assert_eq!(
+        report.pointer("/launched").and_then(serde_json::Value::as_bool),
+        Some(true),
+        "the external package executable is launched and waited on: {report}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn a_root_matched_by_a_compiled_adapter_and_external_package_is_reported_ambiguous()
 {
     let root = temp_root("ambiguous-external-game");
