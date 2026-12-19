@@ -95,7 +95,10 @@ production and test path:
    Launch classification and store-launcher handoff guidance now come only
    from package `launch.toml` (`direct_game_program_names`,
    `platform_launcher_programs` and `platform_launcher_game_programs` are
-   test-only parity oracles).
+   test-only parity oracles). Resolved-context readme path vocabulary,
+   deployment strategy, conflict strategy and load-order strategy now come
+   from loaded package specs, with neutral defaults when no package declares
+   them rather than compiled adapter fallbacks.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

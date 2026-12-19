@@ -368,23 +368,20 @@ impl GameContext
     /// adapter vocabulary.
     pub(crate) fn readme_path_target(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
         line: &str,
     ) -> Option<PathBuf>
     {
-        if let Some(spec) = self.placement_spec()
-        {
-            return crate::game_strategies::DestinationMap::from_spec(spec)
-                .readme_path_target(&self.root, line);
-        }
-        return adapter.and_then(|adapter| adapter.readme_path_target(&self.root, line));
+        let spec = self.placement_spec()?;
+        return crate::game_strategies::DestinationMap::from_spec(spec)
+            .readme_path_target(&self.root, line);
     }
 
-    /// How a run materializes files for this game: package deployment policy
-    /// when present, else the compiled adapter's selected strategy.
+    /// How a run materializes files for this game, from package deployment
+    /// policy.
     pub(crate) fn deployment_strategy(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
     ) -> Option<crate::game::DeploymentStrategy>
     {
         let package = if self.install.is_some()
@@ -397,18 +394,15 @@ impl GameContext
                 .iter()
                 .find(|package| package.deployment.is_some())
         };
-        if let Some(spec) = package.and_then(|package| package.deployment.as_ref())
-        {
-            return crate::game::DeploymentStrategy::from_id(&spec.strategy);
-        }
-        return adapter.map(|adapter| adapter.deployment_strategy());
+        let spec = package.and_then(|package| package.deployment.as_ref())?;
+        return crate::game::DeploymentStrategy::from_id(&spec.strategy);
     }
 
-    /// Conflict policy for this game: package conflicts policy when present,
-    /// else the compiled adapter's selected strategy (or path when unknown).
+    /// Conflict policy for this game, from package conflicts policy (path when
+    /// none is declared).
     pub(crate) fn conflict_strategy(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
     ) -> crate::game::ConflictStrategy
     {
         let package = if self.install.is_some()
@@ -428,9 +422,7 @@ impl GameContext
                 return strategy;
             }
         }
-        return adapter
-            .map(|adapter| adapter.conflict_strategy())
-            .unwrap_or(crate::game::ConflictStrategy::Path);
+        return crate::game::ConflictStrategy::Path;
     }
 
     /// Whether a target under a mod folder is a shared game resource this
@@ -792,19 +784,14 @@ impl GameContext
             .find_map(|package| package.saves.clone());
     }
 
-    /// The load-order policy for this game: a package's `load-order.toml`
-    /// when one is loaded, else the compiled adapter's strategy.
+    /// The load-order policy for this game: a package's `load-order.toml`, or
+    /// the manager's generic profile ordering when none is loaded.
     pub(crate) fn load_order_strategy(&self) -> crate::game::LoadOrderStrategy
     {
         if let Some(spec) = self.load_order_spec()
         {
             return crate::game::LoadOrderStrategy::from_package_strategy(&spec.strategy);
         }
-        if let Some(install) = &self.install
-        {
-            return install.adapter.load_order_strategy();
-        }
-        // An unresolved root keeps the manager's generic profile ordering.
         return crate::game::LoadOrderStrategy::ModLoaderPriority;
     }
 
