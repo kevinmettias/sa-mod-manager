@@ -260,7 +260,11 @@ impl GameContext
     /// resolved for this context.
     pub(crate) fn has_resolved_game(&self) -> bool
     {
-        return self.install.is_some() || !self.external_packages.is_empty();
+        if self.install.is_some()
+        {
+            return self.compiled_package().is_some();
+        }
+        return !self.external_packages.is_empty();
     }
 
     /// The game identity reported for this context: the loaded package's open

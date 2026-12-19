@@ -77,8 +77,9 @@ production and test path:
    compiled install whose adapter package is not loaded, `game_root_is_recognized`
    requires the compiled adapter's package (registered-instance and launch
    recognition), and tests assert both missing-package and bundled-package
-   states; `GameContext` and the remaining direct compiled discovery helpers are
-   the next Stage 0 gate.
+   states; `GameContext::has_resolved_game` also requires the loaded compiled
+   package. The remaining direct compiled discovery helpers are the next Stage
+   0 gate.
 2. **Stage 1 — data fallbacks:** remove compiled discovery, launch, runtime
    loader-name, save-rule and component-recognition fallbacks once stage 0
    passes. Readme loader names/veto/free phrases now come only from the loaded
