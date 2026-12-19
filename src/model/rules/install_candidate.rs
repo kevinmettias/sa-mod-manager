@@ -141,7 +141,7 @@ pub(crate) struct InstallCandidate
     /// The package-defined component id that matched this candidate, when
     /// `target` is `PackageComponent`; its destination may be keyed by this id
     /// in the package's placement map.
-    pub(crate) package_component: Option<String>,
+    pub(crate) package_component: Option<ComponentId>,
     pub(crate) file_count: usize,
     pub(crate) total_bytes: u64,
     pub(crate) component_paths: BTreeSet<Component>,

@@ -122,11 +122,11 @@ pub(super) fn adapter_overlay_target(placement: &PlanPlacement, source: &str) ->
 /// placement map keys one by the component id.
 pub(super) fn package_component_target_root(
     placement: &PlanPlacement,
-    component_id: &str,
+    component_id: &crate::prelude::ComponentId,
     package_id: &str,
 ) -> Option<PathBuf>
 {
-    return placement.component_target_root(component_id, package_id);
+    return placement.component_target_root(component_id.as_str(), package_id);
 }
 
 pub(super) fn target_root_for(
