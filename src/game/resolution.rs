@@ -318,6 +318,20 @@ impl GameContext
         return names;
     }
 
+    /// Strategy implementation ids the loaded package selects.
+    pub(crate) fn strategy_ids(
+        &self,
+    ) -> Option<&crate::capabilities::package_store::StrategyIds>
+    {
+        return self.metadata()?.strategies.as_ref();
+    }
+
+    /// Launch strategy named by the loaded package.
+    pub(crate) fn launch_strategy(&self) -> Option<crate::game::LaunchStrategy>
+    {
+        return crate::game::LaunchStrategy::from_id(&self.strategy_ids()?.launch);
+    }
+
     /// Loader file names the resolved packages declare in `discovery.toml`.
     pub(crate) fn package_loaders(&self) -> Vec<String>
     {
@@ -925,6 +939,15 @@ fn load_package_for_adapter(
         }
     }
     return None;
+}
+
+/// Strategy implementation ids the loaded package selects for a compiled
+/// adapter.
+pub(crate) fn strategy_ids_for_adapter(
+    adapter: GameAdapterId,
+) -> Option<crate::capabilities::package_store::StrategyIds>
+{
+    return load_package_for_adapter(adapter)?.metadata?.strategies;
 }
 
 /// The compatibility/content rules a loaded package declares for a compiled

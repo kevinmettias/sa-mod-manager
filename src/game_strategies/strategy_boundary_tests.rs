@@ -46,8 +46,6 @@ const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "capabilities/package_store.rs",
     "game.rs",
     "game/discovery.rs",
-    "game/install.rs",
-    "game_strategies/saves.rs",
     "workspace/doctor.rs",
     "workspace/doctor/saints_row.rs",
 ];

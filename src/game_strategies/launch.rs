@@ -1,6 +1,7 @@
 //! Launch strategy: how a game is started, selected by the variant's
 //! `StrategySelection.launch` id.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 
 /// The launch policy a variant's `StrategySelection.launch` names.
@@ -29,6 +30,7 @@ impl LaunchStrategy
     }
 }
 
+#[cfg(test)]
 impl GameAdapterId
 {
     /// The launch strategy this adapter's selected

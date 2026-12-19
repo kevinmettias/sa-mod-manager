@@ -16,3 +16,12 @@ placement_rules = [
     "Root ASI and proxy DLLs are bootstrap actions and are never auto-applied.",
     "gta3.img edits are written through Mod Loader mirrors.",
 ]
+
+[strategies]
+placement = "modloader"
+deployment = "copy"
+load_order = "modloader-priority"
+conflict = "modloader-virtual"
+launch = "exe"
+saves = "gta-sa"
+bootstrap = "gta-sa"

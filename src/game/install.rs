@@ -19,78 +19,36 @@ pub(crate) struct StrategySelection
 
 impl StrategySelection
 {
-    /// The strategies an adapter's variants select. This is the one table
-    /// discovery reports and execution resolves, so the two cannot drift.
+    /// The strategy ids the loaded package selects for this adapter's
+    /// variants. With no package loaded, every id is empty rather than a
+    /// compiled fallback.
     pub(crate) fn for_adapter(adapter: GameAdapterId) -> Self
     {
-        let mut selection = match adapter
+        let Some(ids) = crate::game::strategy_ids_for_adapter(adapter) else
         {
-            GameAdapterId::GtaSa => Self::sa(),
-            GameAdapterId::GtaIv => Self::gta_iv(),
-            GameAdapterId::GtaV => Self::gta_v(),
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered => Self::saints_row(),
+            return Self {
+                placement: String::new(),
+                deployment: String::new(),
+                load_order: String::new(),
+                conflict: String::new(),
+                launch: String::new(),
+                saves: String::new(),
+                bootstrap: String::new(),
+            };
         };
-        selection.saves = crate::game_strategies::SavesStrategy::for_adapter(adapter)
-            .id()
-            .to_string();
-        return selection;
-    }
-
-    fn sa() -> Self
-    {
         return Self {
-            placement: crate::game_strategies::PlacementStrategy::ModLoader.id().to_string(),
-            deployment: "copy".to_string(),
-            load_order: "modloader-priority".to_string(),
-            conflict: "modloader-virtual".to_string(),
-            launch: "exe".to_string(),
-            saves: "gta-sa".to_string(),
-            bootstrap: "gta-sa".to_string(),
-        };
-    }
-
-    fn gta_iv() -> Self
-    {
-        return Self {
-            placement: crate::game_strategies::PlacementStrategy::GtaIvLoose.id().to_string(),
-            deployment: "copy".to_string(),
-            load_order: "asi-alpha".to_string(),
-            conflict: "path".to_string(),
-            launch: "exe".to_string(),
-            saves: "gta-iv".to_string(),
-            bootstrap: "gta-iv".to_string(),
-        };
-    }
-
-    fn saints_row() -> Self
-    {
-        return Self {
-            placement: crate::game_strategies::PlacementStrategy::SaintsRowLoose.id().to_string(),
-            deployment: "copy".to_string(),
-            load_order: "none".to_string(),
-            conflict: "path".to_string(),
-            launch: "exe".to_string(),
-            saves: "saints-row".to_string(),
-            bootstrap: "saints-row".to_string(),
-        };
-    }
-
-    fn gta_v() -> Self
-    {
-        return Self {
-            placement: crate::game_strategies::PlacementStrategy::GtaVLoose.id().to_string(),
-            deployment: "copy".to_string(),
-            load_order: "asi-alpha".to_string(),
-            conflict: "path".to_string(),
-            launch: "exe".to_string(),
-            saves: "gta-v".to_string(),
-            bootstrap: "gta-v".to_string(),
+            placement: ids.placement,
+            deployment: ids.deployment,
+            load_order: ids.load_order,
+            conflict: ids.conflict,
+            launch: ids.launch,
+            saves: ids.saves,
+            bootstrap: ids.bootstrap,
         };
     }
 }
 
+#[cfg(test)]
 impl GameAdapterId
 {
     /// The strategy selection this adapter's variants report and execution

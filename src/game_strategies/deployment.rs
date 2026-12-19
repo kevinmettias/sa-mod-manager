@@ -1,6 +1,7 @@
 //! Deployment strategy: how a run puts files into the game folder, selected
 //! by the variant's `StrategySelection.deployment` id.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 
 /// The deployment policy a variant's `StrategySelection.deployment` names.
@@ -35,6 +36,7 @@ impl DeploymentStrategy
     }
 }
 
+#[cfg(test)]
 impl GameAdapterId
 {
     /// The deployment strategy this adapter's selected

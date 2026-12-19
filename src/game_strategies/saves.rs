@@ -1,5 +1,6 @@
 //! Save strategy: where an adapter keeps saves, how they are scanned and snapshotted, and the player data kept inside the game tree.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 
 /// Where a game keeps its saves, as data the save module turns into
@@ -116,6 +117,7 @@ impl SavesStrategy
         SavesStrategy::SaintsRow3Remastered,
     ];
 
+    #[cfg(test)]
     pub(crate) fn for_adapter(adapter: GameAdapterId) -> Self
     {
         return match adapter

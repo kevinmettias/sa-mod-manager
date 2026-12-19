@@ -76,7 +76,7 @@ fn game_executable_path_for_variant_impl(
 {
     let context = crate::game::GameContext::resolve(game_root);
     if let Some(install) = context.install.as_ref()
-        && install.adapter.launch_strategy() == crate::game::LaunchStrategy::Exe
+        && context.launch_strategy() == Some(crate::game::LaunchStrategy::Exe)
     {
         let install_root = PathBuf::from(&install.root);
         let selected: Vec<&GameVariant> = match variant

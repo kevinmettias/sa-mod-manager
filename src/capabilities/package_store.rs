@@ -435,6 +435,20 @@ pub(crate) struct GameMetadataSpec
     pub(crate) modloader_runtime: Option<bool>,
     pub(crate) placement_rules: Vec<String>,
     pub(crate) openiv_scaffold: Option<bool>,
+    pub(crate) strategies: Option<StrategyIds>,
+}
+
+/// Strategy implementation ids a package selects for its game's variants.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct StrategyIds
+{
+    pub(crate) placement: String,
+    pub(crate) deployment: String,
+    pub(crate) load_order: String,
+    pub(crate) conflict: String,
+    pub(crate) launch: String,
+    pub(crate) saves: String,
+    pub(crate) bootstrap: String,
 }
 
 /// An extension a package's game cannot install by copying, and the external
@@ -1275,6 +1289,10 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
         {
             target.openiv_scaffold = metadata.openiv_scaffold;
         }
+        if target.strategies.is_none()
+        {
+            target.strategies = metadata.strategies.clone();
+        }
         for argument in &metadata.offline_launch_args
         {
             if !target.offline_launch_args.contains(argument)
@@ -1300,6 +1318,7 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
                 && metadata.offline_launch_args.is_empty()
                 && metadata.placement_rules.is_empty()
                 && metadata.openiv_scaffold.is_none()
+                && metadata.strategies.is_none()
         })
     {
         resolved.metadata = None;
@@ -3079,6 +3098,22 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
             spec.placement_rules.push(trimmed.to_string());
         }
     }
+    if let Some(strategies) = root.get("strategies")
+    {
+        let Some(table) = strategies.as_table() else
+        {
+            return Err(format!("{} field `strategies` must be a table", path.display()));
+        };
+        spec.strategies = Some(StrategyIds {
+            placement: required_text(table, "placement")?.to_string(),
+            deployment: required_text(table, "deployment")?.to_string(),
+            load_order: required_text(table, "load_order")?.to_string(),
+            conflict: required_text(table, "conflict")?.to_string(),
+            launch: required_text(table, "launch")?.to_string(),
+            saves: required_text(table, "saves")?.to_string(),
+            bootstrap: required_text(table, "bootstrap")?.to_string(),
+        });
+    }
     if spec.name.is_none()
         && spec.nexus.is_none()
         && spec.vortex.is_none()
@@ -3087,6 +3122,7 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
         && spec.modloader_runtime.is_none()
         && spec.placement_rules.is_empty()
         && spec.openiv_scaffold.is_none()
+        && spec.strategies.is_none()
     {
         return Err(format!(
             "{} declares no game metadata, integrations, runtime or online policy",

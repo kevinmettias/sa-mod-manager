@@ -166,6 +166,11 @@ production and test path:
    metadata (`placement.rs` left the allowlist). The remaining compiled
    adapter tables (adoption, bootstrap checks, online services, runtime logs,
    saves, package content) live under `#[cfg(test)]` or test-only modules.
+   Variant strategy selections now come from package `game.toml` `[strategies]`
+   ids; a missing package yields empty ids rather than a compiled table.
+   Discovery still detects the compiled install markers, but `install.rs` and
+   `saves.rs` left the compiled-adapter allowlist and the launch strategy check
+   reads the loaded package.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

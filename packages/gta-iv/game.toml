@@ -16,3 +16,12 @@ placement_rules = [
     "Proxy DLLs (dinput8, d3d9/vulkan) stay at the game root.",
     "RPF/IMG packages are gated for review; edit them with OpenIV, then import loose results.",
 ]
+
+[strategies]
+placement = "gta-iv-loose"
+deployment = "copy"
+load_order = "asi-alpha"
+conflict = "path"
+launch = "exe"
+saves = "gta-iv"
+bootstrap = "gta-iv"
