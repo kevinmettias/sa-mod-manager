@@ -479,27 +479,21 @@ impl GameContext
             .find_map(|package| package.hazards.as_ref());
     }
 
-    /// The manual-payload rule for one extension: a loaded package's
-    /// `compatibility.toml` rule when present, else the compiled adapter rule.
+    /// The manual-payload rule for one extension from the loaded package's
+    /// `compatibility.toml`.
     pub(crate) fn manual_payload_rule(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
         extension: &str,
     ) -> Option<(&str, &str)>
     {
-        if let Some(spec) = self.compatibility()
-        {
-            let lower = extension.to_ascii_lowercase();
-            if let Some(rule) = spec
-                .manual_payloads
-                .iter()
-                .find(|rule| rule.extensions.iter().any(|known| known == &lower))
-            {
-                return Some((rule.tool.as_str(), rule.reason.as_str()));
-            }
-            return None;
-        }
-        return adapter.and_then(|adapter| adapter.manual_payload_rule(extension));
+        let spec = self.compatibility()?;
+        let lower = extension.to_ascii_lowercase();
+        return spec
+            .manual_payloads
+            .iter()
+            .find(|rule| rule.extensions.iter().any(|known| known == &lower))
+            .map(|rule| (rule.tool.as_str(), rule.reason.as_str()));
     }
 
     /// Readme loader vocabulary the loaded package declares, for the compiled
@@ -629,93 +623,84 @@ impl GameContext
                 .any(|prefix| lower.starts_with(prefix));
     }
 
-    /// The asset family an extension belongs to, when the loaded package or
-    /// compiled adapter declares one.
+    /// The asset family an extension belongs to from the loaded package's
+    /// compatibility content rules.
     pub(crate) fn asset_family(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
         extension: &str,
     ) -> Option<&str>
     {
-        if let Some(spec) = self.compatibility()
+        let spec = self.compatibility()?;
+        let lower = extension.to_ascii_lowercase();
+        for family in &spec.content.asset_families
         {
-            let lower = extension.to_ascii_lowercase();
-            for family in &spec.content.asset_families
+            if family.extensions.iter().any(|known| known == &lower)
             {
-                if family.extensions.iter().any(|known| known == &lower)
-                {
-                    return Some(family.family.as_str());
-                }
+                return Some(family.family.as_str());
             }
-            return None;
         }
-        return adapter.and_then(|adapter| adapter.asset_family(extension));
+        return None;
     }
 
-    /// Whether an extension names an installer package a tool applies (an
-    /// OpenIV `.oiv` or a package-declared installer extension).
+    /// Whether an extension names an installer package a tool applies, from
+    /// the loaded package's compatibility rules.
     pub(crate) fn is_installer_package_extension(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
         extension: &str,
     ) -> bool
     {
-        if let Some(spec) = self.compatibility()
+        let Some(spec) = self.compatibility() else
         {
-            let lower = extension.to_ascii_lowercase();
-            return spec
-                .installer_package_extensions
-                .iter()
-                .any(|known| known == &lower);
-        }
-        return match adapter
-        {
-            Some(adapter) => adapter.is_installer_package_extension(extension),
-            None => extension.eq_ignore_ascii_case("oiv"),
+            return false;
         };
+        let lower = extension.to_ascii_lowercase();
+        return spec
+            .installer_package_extensions
+            .iter()
+            .any(|known| known == &lower);
     }
 
     /// Guidance for an add-on pack that must be listed in the game's pack list
-    /// before the game loads it.
+    /// before the game loads it, from loaded package compatibility rules.
     pub(crate) fn add_on_pack_registration_reason(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
         path: &str,
     ) -> Option<String>
     {
-        if let Some(spec) = self.compatibility()
-        {
-            let addon = spec.addon_packs.as_ref()?;
-            let folder = super::content_guidance::addon_package_folder(path)?;
-            return Some(format!(
-                "add-on DLC folder `{folder}`: copy it under mods/{}/ (or insert `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to dlclist.xml with OpenIV",
-                addon.official_folder
-            ));
-        }
-        return adapter.and_then(|adapter| adapter.add_on_pack_registration_reason(path));
+        let spec = self.compatibility()?;
+        let addon = spec.addon_packs.as_ref()?;
+        let folder = super::content_guidance::addon_package_folder(path)?;
+        return Some(format!(
+            "add-on DLC folder `{folder}`: copy it under mods/{}/ (or insert `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to dlclist.xml with OpenIV",
+            addon.official_folder
+        ));
     }
 
-    /// Whether a copied add-on pack still needs a pack-list entry.
+    /// Whether a copied add-on pack still needs a pack-list entry, from loaded
+    /// package compatibility rules.
     pub(crate) fn needs_pack_listing(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
         game_root: &Path,
         path: &str,
     ) -> bool
     {
-        if let Some(spec) = self.compatibility()
+        let Some(spec) = self.compatibility() else
         {
-            let Some(addon) = spec.addon_packs.as_ref() else
-            {
-                return false;
-            };
-            let Some(folder) = super::content_guidance::addon_package_folder(path) else
-            {
-                return false;
-            };
-            return !game_root.join(&addon.official_folder).join(folder).is_dir();
-        }
-        return adapter.is_some_and(|adapter| adapter.needs_pack_listing(game_root, path));
+            return false;
+        };
+        let Some(addon) = spec.addon_packs.as_ref() else
+        {
+            return false;
+        };
+        let Some(folder) = super::content_guidance::addon_package_folder(path) else
+        {
+            return false;
+        };
+        return !game_root.join(&addon.official_folder).join(folder).is_dir();
     }
 
     pub(crate) fn adapter(&self) -> Option<GameAdapterId>

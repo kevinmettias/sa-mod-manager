@@ -90,7 +90,8 @@ production and test path:
    discovery data (`loader_proxy_file_names` / `game_executable_names` are
    test-only parity oracles). Save-file and user-data classification on a
    resolved context now come only from the loaded package's `saves.toml` and
-   `compatibility.toml` content rules.
+   `compatibility.toml` content rules, as do manual-payload rules, asset
+   families, installer-package extensions and add-on pack listing guidance.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
