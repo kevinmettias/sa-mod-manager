@@ -642,6 +642,13 @@ impl CodecSet
         {
             return Ok(None);
         };
+        // A package-declared external implementation overrides a compiled
+        // implementation with the same id, matching the generic plugin rule
+        // that official and third-party codecs use one resolution path.
+        if let Some(module) = self.external.borrow().get(&parsed)
+        {
+            return Ok(Some(CodecLookup::External(module.clone())));
+        }
         if let Some(codec) = exact.get(&parsed)
         {
             return Ok(Some(CodecLookup::Compiled(codec.as_ref())));
@@ -652,10 +659,6 @@ impl CodecSet
             {
                 return Ok(Some(CodecLookup::Compiled(codec.as_ref())));
             }
-        }
-        if let Some(module) = self.external.borrow().get(&parsed)
-        {
-            return Ok(Some(CodecLookup::External(module.clone())));
         }
         return Ok(None);
     }
@@ -917,6 +920,25 @@ mod tests
             .source_identity("seventh.denied", &root, None, None)
             .expect_err("a path outside the install root is refused");
         assert!(error.to_string().contains("execution failed"), "{error}");
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
+    fn an_external_codec_overrides_a_compiled_implementation()
+    {
+        let module_path = sandbox_fixture(
+            "override",
+            &decode_wat(r#"{"image":{"width":2,"height":1,"rgba_hex":"00000000ffffffff"}}"#),
+        );
+        let root = module_path.parent().expect("fixture root").to_path_buf();
+        let codecs = CodecSet::new();
+        codecs.declare_external(&external_codec("gta-sa.radar-tiles", module_path));
+        let image = codecs
+            .map_image("gta-sa.radar-tiles", Path::new("."), None, None)
+            .expect("external override executes")
+            .expect("external image present");
+        assert_eq!((image.width, image.height), (2, 1));
+        assert_eq!(image.rgba, vec![0, 0, 0, 0, 255, 255, 255, 255]);
         std::fs::remove_dir_all(&root).expect("remove fixture root");
     }
 
