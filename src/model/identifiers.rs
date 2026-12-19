@@ -4,8 +4,8 @@
 //! A closed enum is right for states the host itself owns (transaction state,
 //! package outcome). Extensible domain identities are data: a package can
 //! name a game the compiled host has never seen. Validation keeps them safe to
-//! store, log and display; `GameId::known_adapter` resolves the compiled
-//! adapters when one exists, and `None` means a missing adapter, never a
+//! store, log and display. The compiled adapter bridge lives in the package
+//! loader that tags packages, and `None` means a missing adapter, never a
 //! silent fallback.
 
 use crate::prelude::*;
@@ -229,12 +229,6 @@ impl AsRef<str> for DestinationId
 
 impl GameId
 {
-    /// The compiled adapter for this game, when the host implements one.
-    pub(crate) fn known_adapter(&self) -> Option<GameAdapterId>
-    {
-        return GameAdapterId::from_key(self.as_str());
-    }
-
     /// The identity of a compiled adapter.
     pub(crate) fn from_adapter(adapter: GameAdapterId) -> Self
     {

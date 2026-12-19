@@ -43,6 +43,7 @@ fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
 /// strategy or package data instead. Entries leave this list as compiled
 /// behavior moves behind package composition.
 const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
+    "capabilities/package_store.rs",
     "game.rs",
     "game/adoption.rs",
     "game/bootstrap_checks.rs",
