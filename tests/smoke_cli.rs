@@ -169,6 +169,20 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "[[format]]\nid = \"unsafe\"\nmatch = { name_glob = \"unsafe_*.sv7\" }\ndecode = \"seventh.unsafe\"\nendian = \"little\"\n\n[[format.field]]\npath = \"body.magic\"\nat = 0x0\ntype = \"ascii\"\nlength = 5\n",
     )
     .expect("write unsafe save-layout spec");
+    let future_package = packages.join("seventh-future");
+    fs::create_dir_all(future_package.join("codecs")).expect("create future codec package");
+    fs::write(
+        future_package.join("package.toml"),
+        "id = \"seventh-future\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"seventh-future\"\ncapabilities = [\"codecs\"]\ndepends = []\n",
+    )
+    .expect("write future package manifest");
+    fs::write(future_package.join("codecs").join("future.wasm"), b"\0asm\x01\0\0\0")
+        .expect("write future codec module");
+    fs::write(
+        future_package.join("codecs.toml"),
+        "[[codec]]\nid = \"seventh.future\"\nmodule = \"codecs/future.wasm\"\ncontract = \"2.0\"\n",
+    )
+    .expect("write future codecs spec");
     fs::write(package.join("load-order.toml"), "[load_order]\nstrategy = \"alphabetical\"\n")
         .expect("write load-order spec");
     fs::write(
@@ -266,6 +280,22 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         game_entry.pointer("/depends/0").and_then(serde_json::Value::as_str),
         Some("seventh-shared >= 0.1.0"),
         "package dependencies are visible with their version range: {game_entry}"
+    );
+    let future_entry = packages_array
+        .iter()
+        .find(|entry| entry.pointer("/id").and_then(serde_json::Value::as_str) == Some("seventh-future"))
+        .expect("the incompatible-contract package is listed");
+    assert_eq!(
+        future_entry.pointer("/status").and_then(serde_json::Value::as_str),
+        Some("rejected"),
+        "an incompatible codec contract is rejected by package loading: {future_entry}"
+    );
+    assert!(
+        future_entry
+            .pointer("/reason")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|reason| reason.contains("contract") && reason.contains("not supported")),
+        "the rejection names the unsupported codec contract: {future_entry}"
     );
     let bootstrap = run_with_env(
         &root,

@@ -57,3 +57,27 @@ and refused by commands that address the root, with a smoke test for both.
 Remaining for a full acceptance match: moving adapter packages into
 independent repositories (P5 — packages already follow MM-D18 boundaries, load
 from configured roots, and are self-contained directories ready to move).
+
+## Compiled fallback removal milestones
+
+Compiled fallbacks remain deliberately during migration so the host still runs
+when the staged `packages/` directory is absent. Removal proceeds in stages,
+with no stage deleting a fallback before its package data loads in every
+production and test path:
+
+1. **Stage 0 — package availability:** embed or stage the bundled packages for
+   every executable/test entry point, then add a strict test asserting a
+   compiled adapter whose package is absent resolves as `MissingAdapter`
+   instead of using compiled behavior.
+2. **Stage 1 — data fallbacks:** remove compiled discovery, launch, runtime
+   loader-name, save-rule and component-recognition fallbacks once stage 0
+   passes.
+3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
+   deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
+4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
+   compatibility methods and dispatch as the strategy allowlist empties, and
+   move official codec registration onto the plugin contract.
+
+The production-wide `GameAdapterId::` allowlist test is the regression gate:
+no new production file may add compiled-adapter dispatch while these stages
+are in progress.
