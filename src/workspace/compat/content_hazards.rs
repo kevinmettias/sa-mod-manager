@@ -3,10 +3,12 @@
 use super::{Path, AppError, indexed_mods, build_content_index, ContentEntry, discover_install_at, BTreeSet, is_deployed_by_run, IndexedMod, state_directory};
 
 mod saints_row;
+mod spec;
 mod gta_v;
 mod gta_iv;
 
 pub(crate) use self::saints_row::collect_saints_row_warnings;
+pub(crate) use self::spec::collect_spec_warnings;
 pub(crate) use self::gta_v::collect_gta_v_warnings;
 pub(crate) use self::gta_iv::collect_gta_iv_warnings;
 
@@ -33,13 +35,27 @@ pub(super) fn identity_mod_ids<'a>(mods: &'a [IndexedMod], game_root: &Path) -> 
 /// overlay makes the `update/` copy win at runtime. Returns the winning paths.
 pub(super) fn layered_overlay_conflicts(targets: &BTreeSet<String>) -> Vec<String>
 {
+    return layered_overlay_conflicts_with_prefix(targets, "update/");
+}
+
+/// Paths provided both in the base tree and under `prefix`, where the
+/// overlay copy wins at runtime. Returns the winning paths.
+pub(super) fn layered_overlay_conflicts_with_prefix(
+    targets: &BTreeSet<String>,
+    prefix: &str,
+) -> Vec<String>
+{
     let mut conflicts = Vec::new();
+    if prefix.is_empty()
+    {
+        return conflicts;
+    }
     for target in targets
     {
-        if let Some(rest) = target.strip_prefix("update/")
+        if let Some(rest) = target.strip_prefix(prefix)
             && targets.contains(rest)
         {
-            conflicts.push(format!("update/{rest}"));
+            conflicts.push(format!("{prefix}{rest}"));
         }
     }
     conflicts.sort();

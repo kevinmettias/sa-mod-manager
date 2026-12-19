@@ -268,6 +268,116 @@ fn gta_iv_content_hazards_are_reported()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+fn bundled_hazards(adapter: crate::prelude::GameAdapterId) -> crate::capabilities::package_store::HazardsSpec
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    return set
+        .records()
+        .iter()
+        .find_map(|record| match &record.outcome
+        {
+            PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+            {
+                package.hazards.clone()
+            }
+            _ => None,
+        })
+        .expect("bundled package declares hazards data");
+}
+
+fn assert_hazard_parity(
+    root: &Path,
+    adapter: crate::prelude::GameAdapterId,
+    compiled: fn(&Path, &str) -> Result<Vec<String>, AppError>,
+)
+{
+    let spec = bundled_hazards(adapter);
+    let expected = compiled(root, "p").fixture("compiled hazards");
+    let actual = collect_spec_warnings(root, "p", &spec).fixture("package hazards");
+    assert_eq!(actual, expected, "{} hazards parity", adapter.as_str());
+}
+
+#[test]
+fn bundled_gta_iv_hazards_match_compiled_collector()
+{
+    let root = loader_profile(
+        "iv-hazard-parity",
+        &[
+            ("plugin", "My.asi", "plugins"),
+            ("script", "My.net.dll", "scripts"),
+            ("files", "commandline.txt", "."),
+            ("files", "GTAIV.exe", "."),
+            ("upd", "update.rpf", "update"),
+            ("updc", "x.dat", "update/common"),
+            ("basec", "x.dat", "common"),
+        ],
+    );
+    assert_hazard_parity(&root, crate::prelude::GameAdapterId::GtaIv, collect_gta_iv_warnings);
+    fs::write(root.join("dinput8.dll"), b"dll").fixture("write loader");
+    fs::write(root.join("dsound.dll"), b"dll").fixture("write loader");
+    assert_hazard_parity(&root, crate::prelude::GameAdapterId::GtaIv, collect_gta_iv_warnings);
+    fs::write(root.join("ScriptHookDotNet.asi"), b"dll").fixture("write loader");
+    assert_hazard_parity(&root, crate::prelude::GameAdapterId::GtaIv, collect_gta_iv_warnings);
+    fs::write(root.join("ScriptHook.dll"), b"dll").fixture("write loader");
+    assert_hazard_parity(&root, crate::prelude::GameAdapterId::GtaIv, collect_gta_iv_warnings);
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn bundled_gta_v_hazards_match_compiled_collector()
+{
+    let root = loader_profile(
+        "v-hazard-parity",
+        &[
+            ("files", "My.asi", "."),
+            ("files", "commandline.txt", "."),
+            ("files", "GTA5.exe", "."),
+            ("files", "GTA5_Enhanced.exe", "."),
+            ("script", "My.net.dll", "scripts"),
+            ("updc", "x.dat", "update/common"),
+            ("basec", "x.dat", "common"),
+        ],
+    );
+    assert_hazard_parity(&root, crate::prelude::GameAdapterId::GtaV, collect_gta_v_warnings);
+    fs::write(root.join("ScriptHookV.dll"), b"dll").fixture("write loader");
+    fs::write(root.join("ScriptHookVDotNet.asi"), b"dll").fixture("write loader");
+    assert_hazard_parity(&root, crate::prelude::GameAdapterId::GtaV, collect_gta_v_warnings);
+    fs::write(root.join("version.dll"), b"dll").fixture("write loader");
+    assert_hazard_parity(&root, crate::prelude::GameAdapterId::GtaV, collect_gta_v_warnings);
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn bundled_saints_row_hazards_match_compiled_collectors()
+{
+    let files = [
+        ("mods", "a.xtbl", "Mods/MyMod"),
+        ("arch", "anims.vpp_pc", "."),
+        ("arch", "display.ini", "."),
+    ];
+    let sr2 = loader_profile("sr2-hazard-parity", &files);
+    fs::write(sr2.join("SR2_pc.exe"), b"exe").fixture("write exe");
+    assert_hazard_parity(&sr2, crate::prelude::GameAdapterId::SaintsRow2, collect_saints_row_warnings);
+    fs::create_dir_all(sr2.join("Juiced")).fixture("create patched folder");
+    assert_hazard_parity(&sr2, crate::prelude::GameAdapterId::SaintsRow2, collect_saints_row_warnings);
+    fs::remove_dir_all(&sr2).fixture("remove fixture");
+
+    let sr3 = loader_profile("sr3-hazard-parity", &files);
+    assert_hazard_parity(&sr3, crate::prelude::GameAdapterId::SaintsRow3, collect_saints_row_warnings);
+    assert_hazard_parity(
+        &sr3,
+        crate::prelude::GameAdapterId::SaintsRow3Remastered,
+        collect_saints_row_warnings,
+    );
+    fs::remove_dir_all(&sr3).fixture("remove fixture");
+}
+
 #[test]
 fn update_overlay_shadows_base_paths()
 {

@@ -363,6 +363,22 @@ impl GameContext
             .find_map(|package| package.compatibility.as_ref());
     }
 
+    /// Content hazard rules the loaded package declares, for the compiled
+    /// adapter's package or a matching external package.
+    pub(crate) fn hazards_spec(
+        &self,
+    ) -> Option<&crate::capabilities::package_store::HazardsSpec>
+    {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.hazards.as_ref();
+        }
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.hazards.as_ref());
+    }
+
     /// The manual-payload rule for one extension: a loaded package's
     /// `compatibility.toml` rule when present, else the compiled adapter rule.
     pub(crate) fn manual_payload_rule(

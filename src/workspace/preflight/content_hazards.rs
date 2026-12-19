@@ -1,23 +1,53 @@
 //! Catalog and content-hazard findings, dispatched by each game adapter's strategy.
 
-use crate::game::ContentHazardKind;
 use super::{PreflightOutcome, Path, AppError, check_profile_compat, push_missing_runtime_warnings, push_duplicate_plugin_warnings, command_word};
 
-/// Dispatch catalog and content-hazard checks for one adapter strategy.
+/// Dispatch package-declared content hazard rules when the resolved game
+/// declares them, else the compiled per-adapter hazard checks.
 pub(super) fn push_content_hazards(
     outcome: &mut PreflightOutcome,
     game_root: &Path,
     profile_name: &str,
-    kind: ContentHazardKind,
 ) -> Result<(), AppError>
 {
-    return match kind
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(spec) = context.hazards_spec()
     {
-        ContentHazardKind::SaCatalog => push_sa_catalog_hazards(outcome, game_root, profile_name),
-        ContentHazardKind::GtaIv => push_gta_iv_hazards(outcome, game_root, profile_name),
-        ContentHazardKind::GtaV => push_gta_v_hazards(outcome, game_root, profile_name),
-        ContentHazardKind::SaintsRow => push_saints_row_hazards(outcome, game_root, profile_name),
+        return push_spec_hazards(outcome, game_root, profile_name, spec);
+    }
+    let Some(install) = context.install.as_ref() else
+    {
+        return Ok(());
     };
+    return match install.adapter.content_hazard_kind()
+    {
+        crate::game::ContentHazardKind::SaCatalog =>
+            push_sa_catalog_hazards(outcome, game_root, profile_name),
+        crate::game::ContentHazardKind::GtaIv =>
+            push_gta_iv_hazards(outcome, game_root, profile_name),
+        crate::game::ContentHazardKind::GtaV =>
+            push_gta_v_hazards(outcome, game_root, profile_name),
+        crate::game::ContentHazardKind::SaintsRow =>
+            push_saints_row_hazards(outcome, game_root, profile_name),
+    };
+}
+
+/// Run a package's `hazards.toml` rules.
+pub(super) fn push_spec_hazards(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+    spec: &crate::capabilities::package_store::HazardsSpec,
+) -> Result<(), AppError>
+{
+    match super::super::compat::collect_spec_warnings(game_root, profile_name, spec)
+    {
+        Ok(warnings) => outcome.warnings.extend(warnings),
+        Err(err) => outcome.warnings.push(format!(
+            "content hazards could not be checked against profile content: {err}"
+        )),
+    }
+    return Ok(());
 }
 
 /// Semantic SA rules are advisory data; error-level findings block a run so a

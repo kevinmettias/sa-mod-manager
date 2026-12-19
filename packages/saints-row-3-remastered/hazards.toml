@@ -1,0 +1,12 @@
+# Content hazards for a Saints Row: The Third Remastered profile.
+[[rule]]
+id = "replaced-vpp"
+kind = "replaced-suffix"
+suffix = ".vpp_pc"
+message = "{count} vanilla .vpp_pc archive(s) are replaced wholesale ({sample}); each is backed up first and changes are all-or-nothing"
+
+[[rule]]
+id = "display-ini"
+kind = "providers-file"
+path = "display.ini"
+message = "{count} mod(s) provide display.ini ({providers}); only the last copied one is used and it overwrites the game's video settings"

@@ -39,7 +39,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     fs::create_dir_all(&package).expect("create package folder");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = []\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = []\n",
     )
     .expect("write package manifest");
     fs::write(
@@ -106,6 +106,11 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "[[manual_payload]]\nextensions = [\"sv7lib\"]\ntool = \"SeventhTool\"\nreason = \"library payload must be unpacked by SeventhTool\"\n",
     )
     .expect("write compatibility rules");
+    fs::write(
+        package.join("hazards.toml"),
+        "[[rule]]\nid = \"seventh-asi-loader\"\nkind = \"missing-loader\"\nsuffix = \".asi\"\nloaders = [\"SeventhProxy.dll\"]\nmessage = \"this profile deploys {count} .asi file(s) but SeventhProxy.dll is missing\"\n",
+    )
+    .expect("write hazard rules");
     fs::write(
         package.join("deployment.toml"),
         "[deployment]\nstrategy = \"copy\"\n",

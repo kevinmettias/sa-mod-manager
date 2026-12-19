@@ -500,6 +500,31 @@ pub(crate) struct ReadmeSpec
     pub(crate) loader_free_phrases: Vec<String>,
 }
 
+/// One content hazard detector a package declares for its game in
+/// `hazards.toml`. Rules examine the profile's deploying content and the game
+/// root; `message` is rendered with `{count}`, `{providers}` and `{sample}`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct HazardRuleSpec
+{
+    pub(crate) id: String,
+    pub(crate) kind: String,
+    pub(crate) message: String,
+    pub(crate) path: Option<String>,
+    pub(crate) prefix: Option<String>,
+    pub(crate) suffix: Option<String>,
+    pub(crate) loaders: Vec<String>,
+    pub(crate) when_loaders_present: Vec<String>,
+    pub(crate) folders: Vec<String>,
+    pub(crate) marker_files: Vec<String>,
+    pub(crate) marker_dirs: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Default)]
+pub(crate) struct HazardsSpec
+{
+    pub(crate) rules: Vec<HazardRuleSpec>,
+}
+
 /// How a run materializes files into the game folder, declared by
 /// `deployment.toml`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -531,6 +556,7 @@ pub(crate) struct LoadedPackage
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) readme: Option<ReadmeSpec>,
     pub(crate) compatibility: Option<CompatibilitySpec>,
+    pub(crate) hazards: Option<HazardsSpec>,
     pub(crate) deployment: Option<DeploymentSpec>,
     pub(crate) conflicts: Option<ConflictsSpec>,
     pub(crate) discovery: Option<DiscoverySpec>,
@@ -1183,6 +1209,16 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let hazards = if capabilities
+        .iter()
+        .any(|capability| capability.as_str() == "hazards")
+    {
+        Some(parse_hazards_spec(&location.directory.join("hazards.toml"))?)
+    }
+    else
+    {
+        None
+    };
     let deployment = if capabilities
         .iter()
         .any(|capability| capability.as_str() == "deployment")
@@ -1307,6 +1343,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         metadata,
         readme,
         compatibility,
+        hazards,
         deployment,
         conflicts,
         discovery,
@@ -1719,6 +1756,191 @@ fn parse_conflicts_spec(path: &Path) -> Result<ConflictsSpec, String>
         ));
     }
     return Ok(ConflictsSpec { strategy });
+}
+
+fn optional_hazard_text(
+    table: &toml::Table,
+    id: &str,
+    key: &str,
+) -> Result<Option<String>, String>
+{
+    let Some(value) = table.get(key) else
+    {
+        return Ok(None);
+    };
+    let Some(text) = value.as_str() else
+    {
+        return Err(format!("hazard rule `{id}` field `{key}` must be a string"));
+    };
+    return Ok(Some(text.replace('\\', "/")));
+}
+
+fn parse_hazards_spec(path: &Path) -> Result<HazardsSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let Some(entries) = root.get("rule").and_then(toml::Value::as_array) else
+    {
+        return Err(format!("{} must have [[rule]] entries", path.display()));
+    };
+    let mut rules = Vec::with_capacity(entries.len());
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for entry in entries
+    {
+        let Some(table) = entry.as_table() else
+        {
+            return Err(format!("{} has a rule that is not a table", path.display()));
+        };
+        let id = required_text(table, "id")?.to_string();
+        PackageId::parse(&id).map_err(|reason| format!("hazard rule id: {reason}"))?;
+        if !seen.insert(id.clone())
+        {
+            return Err(format!("hazard rule `{id}` is declared twice"));
+        }
+        let kind = required_text(table, "kind")?.to_string();
+        let message = required_text(table, "message")?.to_string();
+        if message.trim().is_empty()
+        {
+            return Err(format!("hazard rule `{id}` has an empty message"));
+        }
+        let path = optional_hazard_text(table, &id, "path")?;
+        if let Some(relative) = &path
+        {
+            validate_relative_destination("hazard rule path", relative)?;
+            if relative.trim_matches('/').is_empty() || relative.trim_matches('/') == "."
+            {
+                return Err(format!("hazard rule `{id}` path must name a file"));
+            }
+        }
+        let prefix = optional_hazard_text(table, &id, "prefix")?;
+        if let Some(prefix) = &prefix
+        {
+            validate_relative_destination("hazard rule prefix", prefix)?;
+            if prefix.is_empty()
+            {
+                return Err(format!("hazard rule `{id}` prefix must not be empty"));
+            }
+        }
+        let suffix = optional_hazard_text(table, &id, "suffix")?;
+        if let Some(suffix) = &suffix
+            && suffix.is_empty()
+        {
+            return Err(format!("hazard rule `{id}` suffix must not be empty"));
+        }
+        let list_field = |key: &str| -> Result<Vec<String>, String> {
+            let mut values = Vec::new();
+            for value in optional_string_list(table, key)?
+            {
+                let normalized = value.replace('\\', "/");
+                validate_relative_destination("hazard rule entry", &normalized)?;
+                if normalized.trim_matches('/').is_empty() || normalized.trim_matches('/') == "."
+                {
+                    return Err(format!(
+                        "hazard rule `{id}` field `{key}` must name a file or folder"
+                    ));
+                }
+                values.push(normalized);
+            }
+            return Ok(values);
+        };
+        let loaders = list_field("loaders")?;
+        let when_loaders_present = list_field("when_loaders_present")?;
+        let marker_files = list_field("marker_files")?;
+        let marker_dirs = list_field("marker_dirs")?;
+        let mut folders = Vec::new();
+        for folder in optional_string_list(table, "folders")?
+        {
+            let normalized = folder.replace('\\', "/");
+            let trimmed = normalized.trim_end_matches('/');
+            if !trimmed.is_empty()
+            {
+                validate_relative_destination("hazard rule folder", trimmed)?;
+            }
+            folders.push(trimmed.to_string());
+        }
+        match kind.as_str()
+        {
+            "providers-file" | "replaced-file" =>
+            {
+                if path.is_none()
+                {
+                    return Err(format!("hazard rule `{id}` kind `{kind}` requires `path`"));
+                }
+            }
+            "replaced-suffix" =>
+            {
+                if suffix.is_none()
+                {
+                    return Err(format!("hazard rule `{id}` kind `{kind}` requires `suffix`"));
+                }
+            }
+            "missing-loader" =>
+            {
+                if prefix.is_some() == suffix.is_some()
+                {
+                    return Err(format!(
+                        "hazard rule `{id}` kind `missing-loader` requires exactly one of `prefix` and `suffix`"
+                    ));
+                }
+                if loaders.is_empty()
+                {
+                    return Err(format!(
+                        "hazard rule `{id}` kind `missing-loader` requires `loaders`"
+                    ));
+                }
+            }
+            "duplicate-loaders" =>
+            {
+                if loaders.len() < 2
+                {
+                    return Err(format!(
+                        "hazard rule `{id}` kind `duplicate-loaders` requires two or more `loaders`"
+                    ));
+                }
+            }
+            "layered-overlay" =>
+            {
+                if prefix.is_none()
+                {
+                    return Err(format!("hazard rule `{id}` kind `{kind}` requires `prefix`"));
+                }
+            }
+            "folder-requires-patch" =>
+            {
+                if prefix.is_none()
+                {
+                    return Err(format!("hazard rule `{id}` kind `{kind}` requires `prefix`"));
+                }
+                if marker_files.is_empty() && marker_dirs.is_empty()
+                {
+                    return Err(format!(
+                        "hazard rule `{id}` kind `{kind}` requires `marker_files` or `marker_dirs`"
+                    ));
+                }
+            }
+            other =>
+            {
+                return Err(format!("hazard rule `{id}` has unknown kind `{other}`"));
+            }
+        }
+        rules.push(HazardRuleSpec {
+            id,
+            kind,
+            message,
+            path,
+            prefix,
+            suffix,
+            loaders,
+            when_loaders_present,
+            folders,
+            marker_files,
+            marker_dirs,
+        });
+    }
+    if rules.is_empty()
+    {
+        return Err(format!("{} declares no rules", path.display()));
+    }
+    return Ok(HazardsSpec { rules });
 }
 
 fn parse_relative_folders(

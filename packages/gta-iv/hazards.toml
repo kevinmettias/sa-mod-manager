@@ -1,0 +1,55 @@
+# Content hazards for a GTA IV profile.
+[[rule]]
+id = "commandline"
+kind = "providers-file"
+path = "commandline.txt"
+message = "{count} mod(s) provide commandline.txt ({providers}); only the last copied one is used and it overrides the launch flags this profile sets"
+
+[[rule]]
+id = "replaced-exe"
+kind = "replaced-file"
+path = "gtaiv.exe"
+message = "{providers} replaces GTAIV.exe; the run backs it up and cleanup restores it, but a version manager is safer for downgrades"
+
+[[rule]]
+id = "replaced-update-rpf"
+kind = "replaced-file"
+path = "update/update.rpf"
+message = "{providers} replaces update/update.rpf wholesale; loose update/ overlays (FusionFix etc.) and other mods' edits inside the archive will not merge"
+
+[[rule]]
+id = "asi-loader"
+kind = "missing-loader"
+prefix = "plugins/"
+loaders = ["dinput8.dll", "dsound.dll"]
+folders = ["", "plugins"]
+message = "this profile deploys {count} file(s) under plugins/ but no ASI loader (dinput8.dll or dsound.dll) is in the game root; none will load"
+
+[[rule]]
+id = "duplicate-loaders"
+kind = "duplicate-loaders"
+loaders = ["dinput8.dll", "dsound.dll"]
+message = "both dinput8.dll and dsound.dll ASI loaders are present; plugins can load twice — keep only one"
+
+[[rule]]
+id = "dotnet-loader"
+kind = "missing-loader"
+suffix = ".net.dll"
+loaders = ["ScriptHookDotNet.asi"]
+folders = ["", "plugins"]
+message = "this profile deploys {count} ScriptHookDotNet script(s) but ScriptHookDotNet.asi is not in plugins/ or the game root; they will not load"
+
+[[rule]]
+id = "scripthook-loader"
+kind = "missing-loader"
+suffix = ".net.dll"
+when_loaders_present = ["ScriptHookDotNet.asi"]
+loaders = ["ScriptHook.dll"]
+folders = ["", "plugins"]
+message = "ScriptHook.dll is missing; ScriptHookDotNet scripts will not load"
+
+[[rule]]
+id = "layered-overlay"
+kind = "layered-overlay"
+prefix = "update/"
+message = "{count} file(s) exist both in the base tree and under update/; the update/ overlay wins at runtime (examples: {sample})"

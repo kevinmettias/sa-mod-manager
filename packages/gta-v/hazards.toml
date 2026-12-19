@@ -1,0 +1,51 @@
+# Content hazards for a GTA V profile.
+[[rule]]
+id = "commandline"
+kind = "providers-file"
+path = "commandline.txt"
+message = "{count} mod(s) provide commandline.txt ({providers}); only the last copied one is used and it overrides the launch flags this profile sets"
+
+[[rule]]
+id = "replaced-exe"
+kind = "replaced-file"
+path = "gta5.exe"
+message = "{providers} replaces GTA5.exe; the run backs it up and cleanup restores it, but a version manager is safer for downgrades"
+
+[[rule]]
+id = "replaced-enhanced-exe"
+kind = "replaced-file"
+path = "gta5_enhanced.exe"
+message = "{providers} replaces GTA5_Enhanced.exe; the run backs it up and cleanup restores it"
+
+[[rule]]
+id = "replaced-update-rpf"
+kind = "replaced-file"
+path = "update/update.rpf"
+message = "{providers} replaces update/update.rpf wholesale; loose update/ overlays and other mods' edits inside the archive will not merge"
+
+[[rule]]
+id = "asi-loader"
+kind = "missing-loader"
+suffix = ".asi"
+loaders = ["dinput8.dll", "version.dll"]
+message = "this profile deploys {count} .asi file(s) but no ASI loader (dinput8.dll or version.dll) is in the game root; ScriptHookV and .asi mods will not load"
+
+[[rule]]
+id = "scripthookv"
+kind = "missing-loader"
+suffix = ".asi"
+loaders = ["ScriptHookV.dll"]
+message = "ScriptHookV.dll is missing; .asi mods and ScriptHookVDotNet scripts will not load"
+
+[[rule]]
+id = "scripthookvdotnet"
+kind = "missing-loader"
+suffix = ".net.dll"
+loaders = ["ScriptHookVDotNet.asi"]
+message = "this profile deploys {count} ScriptHookVDotNet script(s) but ScriptHookVDotNet.asi is not in the game root; they will not load"
+
+[[rule]]
+id = "layered-overlay"
+kind = "layered-overlay"
+prefix = "update/"
+message = "{count} file(s) exist both in the base tree and under update/; the update/ overlay wins at runtime (examples: {sample})"

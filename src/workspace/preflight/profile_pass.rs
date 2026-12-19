@@ -1,7 +1,7 @@
 //! The full preflight pass over one profile: each enabled mod's checks, then the profile-wide findings, optionally verifying each library's tree.
 
 use crate::workspace::declared_preflight::push_declared_findings;
-use super::{log_warn, Path, ForceMode, HashDepth, PreflightOutcome, AppError, state_directory, read_profile_json, BTreeSet, read_mod_config_json, push_version_finding, has_review_requirement, is_another_enabled_mod_match, manual_step_alternative_note, repair_lossy_path, check_install_roots, InstallRootCheck, is_payload_inside_unselected_option, push_no_content_warning, push_manual_only_warning, discover_install_at, push_content_hazards, push_applied_run_warning, push_disabled_in_place_warning, EVIDENCE_LIMIT, push_shared_step_warning, CrossKindCollision, BootstrapCollision, push_stale_step_choice_warning, push_online_policy_warning, push_readme_conflict_warnings, push_broken_order_rules};
+use super::{log_warn, Path, ForceMode, HashDepth, PreflightOutcome, AppError, state_directory, read_profile_json, BTreeSet, read_mod_config_json, push_version_finding, has_review_requirement, is_another_enabled_mod_match, manual_step_alternative_note, repair_lossy_path, check_install_roots, InstallRootCheck, is_payload_inside_unselected_option, push_no_content_warning, push_manual_only_warning, push_content_hazards, push_applied_run_warning, push_disabled_in_place_warning, EVIDENCE_LIMIT, push_shared_step_warning, CrossKindCollision, BootstrapCollision, push_stale_step_choice_warning, push_online_policy_warning, push_readme_conflict_warnings, push_broken_order_rules};
 
 /// Same preflight, optionally verifying each library's SHA-256 tree against its
 /// import manifest. Metadata drift (file count/bytes) is always checked.
@@ -298,16 +298,8 @@ pub(crate) fn preflight_profile_verified(
         }
     }
 
-    // Catalog and content hazards are adapter-selected strategies.
-    if let Some(install) = discover_install_at(game_root)
-    {
-        push_content_hazards(
-            &mut outcome,
-            game_root,
-            profile_name,
-            install.adapter.content_hazard_kind(),
-        )?;
-    }
+    // Package-declared hazard rules, else adapter-selected compiled checks.
+    push_content_hazards(&mut outcome, game_root, profile_name)?;
     // A run still applied and a disabled mod adopted in place leave mods in
     // the game folder the same way on every game.
     push_applied_run_warning(&mut outcome, game_root);
