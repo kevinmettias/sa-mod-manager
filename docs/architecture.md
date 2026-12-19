@@ -199,7 +199,8 @@ detectors: replaced files/suffixes, single-provider files, missing/duplicate
 loaders, layered overlays and patcher-required folders), `saves` (locations, suffixes, digit prefixes, snapshot extras and exclusions),
 `variants` (launchable variants; the shared `component-recognition` package supplies the built-in component recognition rules and `runtime-loaders` supplies shared proxy/loader names), `bootstrap` and `diagnostics` (file/folder
 checks and log rules), `load-order`, `codecs` (versioned external module
-declarations), `adopt` (loose folders, bootstrap items and runtime-patch folder prefixes) and `launch`
+declarations executed in a WebAssembly sandbox with a JSON `alloc`/`run`
+contract, fuel/memory limits and read-only install-root file access), `adopt` (loose folders, bootstrap items and runtime-patch folder prefixes) and `launch`
 (direct game programs, store-launcher handoff games and store launcher
 programs). `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
 (a known game id with no loaded package or compiled adapter) or `Unknown`;

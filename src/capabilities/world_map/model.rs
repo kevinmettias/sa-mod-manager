@@ -123,7 +123,7 @@ pub(crate) fn load_world_map_model(
         {
             for external in &spec.codecs
             {
-                codecs.declare_external(external.id.clone());
+                codecs.declare_external(external);
             }
         }
         let layout_path = record.directory.join("save-layout.toml");

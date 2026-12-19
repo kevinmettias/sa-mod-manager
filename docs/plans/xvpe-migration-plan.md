@@ -14,8 +14,9 @@ shared engine/developer/runtime packages with version-ranged dependencies
 `volition-loose-placement`, `sr3-save-names`), and dependency packages
 contribute additive capability data through `PackageSet::resolved`. A fictional
 seventh-game package is accepted end-to-end by the compiled binary without host
-changes (`docs/plans/architecture-review-2026-12-18.md`). The sandboxed
-executable-module runtime and the physical repository split remain open.
+changes (`docs/plans/architecture-review-2026-12-18.md`). External executable
+codec modules run in the host's WebAssembly sandbox; the physical repository
+split remains open.
 
 Where the authority lies:
 

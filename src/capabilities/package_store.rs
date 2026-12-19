@@ -344,15 +344,18 @@ pub(crate) struct DiagnosticsSpec
 pub(crate) const EXTERNAL_CODEC_CONTRACT: &str = "1.0";
 
 /// A codec a package ships as an external module outside the host's compiled
-/// implementations. The host validates the declaration; executing the module
-/// needs a sandboxed runtime it does not provide yet, so using the codec
-/// reports that explicitly instead of pretending it is unknown.
+/// implementations. The host validates the declaration and executes the module
+/// in its WebAssembly sandbox.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct ExternalCodecSpec
 {
     pub(crate) id: CodecId,
     pub(crate) module: String,
     pub(crate) contract: String,
+    /// Absolute path to the validated module file. Kept out of serialized
+    /// package data; execution reads the module from this resolved location.
+    #[serde(skip_serializing)]
+    pub(crate) module_path: PathBuf,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -3806,7 +3809,12 @@ fn parse_codecs_spec(directory: &Path, path: &Path) -> Result<CodecsSpec, String
                 "codec `{id}` contract `{contract}` is not supported (host contract is `{EXTERNAL_CODEC_CONTRACT}`)"
             ));
         }
-        codecs.push(ExternalCodecSpec { id, module, contract });
+        codecs.push(ExternalCodecSpec {
+            id,
+            module,
+            contract,
+            module_path,
+        });
     }
     if codecs.is_empty()
     {

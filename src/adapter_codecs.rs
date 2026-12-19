@@ -4,15 +4,16 @@
 //! is no global or static lookup.
 
 pub(crate) mod gta_sa;
+mod sandbox;
 pub(crate) mod volition_texture;
 pub(crate) mod gta_v;
 pub(crate) mod saints_row_2;
 pub(crate) mod saints_row_3;
 
 use crate::capabilities::world_map::MapImage;
-use crate::prelude::{AppError, CodecId, Path};
+use crate::prelude::{AppError, CodecId, Path, PathBuf};
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Reads item names from a game file.
 pub(crate) trait ItemNamesCodec
@@ -580,11 +581,27 @@ fn register_builtin_codecs(registry: &mut CodecRegistry) -> Result<(), String>
     return Ok(());
 }
 
+/// A codec a package ships as a sandboxed WebAssembly module.
+#[derive(Clone)]
+pub(crate) struct ExternalCodec
+{
+    pub(crate) codec_id: CodecId,
+    pub(crate) module_path: PathBuf,
+    pub(crate) contract: String,
+}
+
+/// What a codec id resolves to: a compiled implementation or an external module.
+enum CodecLookup<'a, T: ?Sized>
+{
+    Compiled(&'a T),
+    External(ExternalCodec),
+}
+
 /// The codec set value passed to the capability engines.
 pub(crate) struct CodecSet
 {
     registry: CodecRegistry,
-    external: RefCell<BTreeSet<CodecId>>,
+    external: RefCell<BTreeMap<CodecId, ExternalCodec>>,
 }
 
 impl CodecSet
@@ -596,16 +613,22 @@ impl CodecSet
             .expect("built-in codec registrations are valid and unique");
         return Self {
             registry,
-            external: RefCell::new(BTreeSet::new()),
+            external: RefCell::new(BTreeMap::new()),
         };
     }
 
-    /// Declare a codec id a loaded package ships as an external module, so
-    /// asking for it reports the missing sandbox runtime rather than an
-    /// unknown codec.
-    pub(crate) fn declare_external(&self, codec_id: CodecId)
+    /// Declare a codec a loaded package ships as a sandboxed module.
+    pub(crate) fn declare_external(
+        &self,
+        spec: &crate::capabilities::package_store::ExternalCodecSpec,
+    )
     {
-        self.external.borrow_mut().insert(codec_id);
+        let codec = ExternalCodec {
+            codec_id: spec.id.clone(),
+            module_path: spec.module_path.clone(),
+            contract: spec.contract.clone(),
+        };
+        self.external.borrow_mut().insert(spec.id.clone(), codec);
     }
 
     fn find<'a, T: ?Sized>(
@@ -613,7 +636,7 @@ impl CodecSet
         exact: &'a BTreeMap<CodecId, Box<T>>,
         patterns: &'a [(CodecPattern, Box<T>)],
         codec_id: &str,
-    ) -> Result<Option<&'a T>, AppError>
+    ) -> Result<Option<CodecLookup<'a, T>>, AppError>
     {
         let Ok(parsed) = CodecId::parse(codec_id) else
         {
@@ -621,20 +644,18 @@ impl CodecSet
         };
         if let Some(codec) = exact.get(&parsed)
         {
-            return Ok(Some(codec.as_ref()));
+            return Ok(Some(CodecLookup::Compiled(codec.as_ref())));
         }
         for (pattern, codec) in patterns
         {
             if pattern.matches(&parsed)
             {
-                return Ok(Some(codec.as_ref()));
+                return Ok(Some(CodecLookup::Compiled(codec.as_ref())));
             }
         }
-        if self.external.borrow().contains(&parsed)
+        if let Some(module) = self.external.borrow().get(&parsed)
         {
-            return Err(AppError::Usage(format!(
-                "codec `{codec_id}` is an external module declared by a package; this host has no sandbox runtime to execute codec modules"
-            )));
+            return Ok(Some(CodecLookup::External(module.clone())));
         }
         return Ok(None);
     }
@@ -656,7 +677,11 @@ impl CodecSet
         {
             return Ok(None);
         };
-        return codec.item_names(codec_id, install_root, file, prefix);
+        return match codec
+        {
+            CodecLookup::Compiled(codec) => codec.item_names(codec_id, install_root, file, prefix),
+            CodecLookup::External(module) => sandbox::item_names(&module, install_root, file, prefix),
+        };
     }
 
     /// Content identity of a codec's source files, when available.
@@ -676,7 +701,11 @@ impl CodecSet
         {
             return Ok(None);
         };
-        return codec.source_identity(codec_id, install_root, grid, name);
+        return match codec
+        {
+            CodecLookup::Compiled(codec) => codec.source_identity(codec_id, install_root, grid, name),
+            CodecLookup::External(module) => sandbox::source_identity(&module, install_root, grid, name),
+        };
     }
 
     /// Decode the map image a codec reads from the install's own files.
@@ -696,7 +725,11 @@ impl CodecSet
         {
             return Ok(None);
         };
-        return codec.map_image(codec_id, install_root, grid, name);
+        return match codec
+        {
+            CodecLookup::Compiled(codec) => codec.map_image(codec_id, install_root, grid, name),
+            CodecLookup::External(module) => sandbox::map_image(&module, install_root, grid, name),
+        };
     }
 
     /// Decode a save body for codecs that wrap an encrypted save format.
@@ -715,7 +748,11 @@ impl CodecSet
         {
             return Ok(None);
         };
-        return codec.decrypt_save(codec_id, install_root, bytes);
+        return match codec
+        {
+            CodecLookup::Compiled(codec) => codec.decrypt_save(codec_id, install_root, bytes),
+            CodecLookup::External(module) => sandbox::decrypt_save(&module, install_root, bytes),
+        };
     }
 
     /// Read marker world positions in progress-item order.
@@ -733,7 +770,11 @@ impl CodecSet
         {
             return Ok(None);
         };
-        return codec.marker_positions(codec_id, install_root);
+        return match codec
+        {
+            CodecLookup::Compiled(codec) => codec.marker_positions(codec_id, install_root),
+            CodecLookup::External(module) => sandbox::marker_positions(&module, install_root),
+        };
     }
 }
 
@@ -742,19 +783,141 @@ mod tests
 {
     use super::*;
 
-    #[test]
-    fn a_package_declared_external_codec_reports_the_missing_sandbox()
+    fn wat_text(text: &str) -> String
     {
+        return text.replace('\\', "\\\\").replace('"', "\\\"");
+    }
+
+    fn sandbox_fixture(name: &str, wat: &str) -> PathBuf
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-codec-sandbox-{name}-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create sandbox fixture root");
+        let path = root.join("codec.wasm");
+        std::fs::write(&path, wat).expect("write codec fixture");
+        return path;
+    }
+
+    fn external_codec(id: &str, module_path: PathBuf) -> crate::capabilities::package_store::ExternalCodecSpec
+    {
+        return crate::capabilities::package_store::ExternalCodecSpec {
+            id: CodecId::parse(id).expect("valid codec id"),
+            module: "codec.wasm".to_string(),
+            contract: "1.0".to_string(),
+            module_path,
+        };
+    }
+
+    fn decode_wat(response: &str) -> String
+    {
+        let escaped = wat_text(response);
+        let length = response.len();
+        return format!(
+            r#"(module
+                (memory (export "memory") 1)
+                (global $next (mut i32) (i32.const 4096))
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $next))
+                    (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                    (local.get $ptr))
+                (data (i32.const 0) "{escaped}")
+                (func (export "run") (param i32 i32) (result i64)
+                    (i64.const {length})))"#
+        );
+    }
+
+    #[test]
+    fn a_package_declared_external_codec_runs_in_the_sandbox()
+    {
+        let module_path = sandbox_fixture("decrypt", &decode_wat(r#"{"bytes_hex":"6869"}"#));
+        let root = module_path.parent().expect("fixture root").to_path_buf();
         let codecs = CodecSet::new();
-        codecs.declare_external(CodecId::parse("seventh.save").expect("valid codec id"));
-        let error = codecs
-            .decrypt_save("seventh.save", Path::new("."), &[])
-            .expect_err("an external codec module cannot execute in this host");
-        assert!(error.to_string().contains("sandbox runtime"), "{error}");
+        codecs.declare_external(&external_codec("seventh.save", module_path));
+        let decoded = codecs
+            .decrypt_save("seventh.save", Path::new("."), &[1, 2])
+            .expect("sandboxed codec executes")
+            .expect("codec returns bytes");
+        assert_eq!(decoded, b"hi");
         assert!(codecs
             .decrypt_save("unknown.save", Path::new("."), &[])
             .expect("an undeclared codec is still unknown")
             .is_none());
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
+    fn an_external_codec_without_the_contract_exports_fails_explicitly()
+    {
+        let module_path = sandbox_fixture("empty", "\0asm\x01\0\0\0");
+        let root = module_path.parent().expect("fixture root").to_path_buf();
+        let codecs = CodecSet::new();
+        codecs.declare_external(&external_codec("seventh.save", module_path));
+        let error = codecs
+            .decrypt_save("seventh.save", Path::new("."), &[])
+            .expect_err("an empty module cannot satisfy the codec contract");
+        assert!(error.to_string().contains("sandbox"), "{error}");
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
+    fn an_external_codec_reads_only_contained_install_files()
+    {
+        let escaped_response = wat_text(r#"{"identity":"file-ok"}"#);
+        let response_length = r#"{"identity":"file-ok"}"#.len();
+        let module_wat = |relative: &str| {
+            let escaped_path = wat_text(relative);
+            return format!(
+                r#"(module
+                    (import "host" "read_file" (func $read_file (param i32 i32 i32 i32) (result i32)))
+                    (memory (export "memory") 1)
+                    (global $next (mut i32) (i32.const 4096))
+                    (func (export "alloc") (param $len i32) (result i32)
+                        (local $ptr i32)
+                        (local.set $ptr (global.get $next))
+                        (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                        (local.get $ptr))
+                    (data (i32.const 0) "{escaped_response}")
+                    (data (i32.const 256) "{escaped_path}")
+                    (func (export "run") (param i32 i32) (result i64)
+                        (if (i32.lt_s
+                                (call $read_file (i32.const 256) (i32.const {}) (i32.const 512) (i32.const 16))
+                                (i32.const 0))
+                            (then (unreachable)))
+                        (i64.const {response_length})))"#,
+                relative.len()
+            );
+        };
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-codec-read-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("create install fixture");
+        std::fs::write(root.join("data.txt"), b"sample").expect("write install fixture");
+        let allowed_path = root.join("codec.wasm");
+        std::fs::write(&allowed_path, module_wat("data.txt")).expect("write allowed module");
+        let codecs = CodecSet::new();
+        codecs.declare_external(&external_codec("seventh.source", allowed_path));
+        assert_eq!(
+            codecs
+                .source_identity("seventh.source", &root, None, None)
+                .expect("sandboxed source identity succeeds"),
+            Some("file-ok".to_string())
+        );
+        let denied_path = root.join("denied.wasm");
+        std::fs::write(&denied_path, module_wat("../outside.txt")).expect("write denied module");
+        codecs.declare_external(&external_codec("seventh.denied", denied_path));
+        let error = codecs
+            .source_identity("seventh.denied", &root, None, None)
+            .expect_err("a path outside the install root is refused");
+        assert!(error.to_string().contains("execution failed"), "{error}");
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
     }
 
     #[test]

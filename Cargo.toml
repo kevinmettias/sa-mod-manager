@@ -51,6 +51,7 @@ serde_json = "1"
 sha2 = "0.10"
 toml = "0.8"
 ureq = "2"
+wasmi = { version = "2.0.6", default-features = false, features = ["std", "stable", "validate", "wat"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }

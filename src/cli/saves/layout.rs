@@ -131,7 +131,7 @@ pub(super) fn load_route(path: &Path, bytes: &[u8]) -> Result<Option<SaveRoute>,
             {
                 for external in &spec.codecs
                 {
-                    route.codecs.declare_external(external.id.clone());
+                    route.codecs.declare_external(external);
                 }
             }
             return Ok(Some(route));
