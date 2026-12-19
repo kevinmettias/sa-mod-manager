@@ -1,6 +1,8 @@
 //! Finding a game's save folder: the Documents, `LocalAppData` and Steam cloud candidates, ordered with the EFLC preference.
 
-use super::{log_warn, GameAdapterId, Path, PathBuf, AppError, SaveRules, SaveSpec, scan_saves_for_adapter, scan_saves_for_rules, DocumentHomes, env, BTreeSet, fs};
+use super::{log_warn, Path, PathBuf, AppError, SaveRules, SaveSpec, scan_saves_for_rules, DocumentHomes, env, BTreeSet, fs};
+#[cfg(test)]
+use super::{scan_saves_for_adapter, GameAdapterId};
 
 /// A game's save folders as owned data, so compiled adapters and package
 /// `saves` specifications share one candidate builder.
@@ -13,6 +15,7 @@ struct OwnedLocations
 
 impl OwnedLocations
 {
+    #[cfg(test)]
     fn from_adapter(adapter: GameAdapterId) -> Self
     {
         let locations = adapter.save_locations();
@@ -49,11 +52,14 @@ pub(crate) fn discover_save_root_for_policy(
     {
         return Ok(root.to_path_buf());
     }
-    if let Some(rules) = policy.save_rules()
+    let Some(rules) = policy.save_rules() else
     {
-        return discover_save_root_for_rules(&rules, None, None);
-    }
-    return discover_save_root_for_adapter(policy.adapter, None);
+        return Err(AppError::Usage(
+            "no save rules resolved for this game; load its package or pass --save-root"
+                .to_string(),
+        ));
+    };
+    return discover_save_root_for_rules(&rules, None, None);
 }
 
 /// Find the save root for resolved save rules (a compiled adapter or an
@@ -124,91 +130,8 @@ pub(crate) fn discover_save_root_for_rules(
     ));
 }
 
-/// Find the save root for a specific adapter, or `GTA San Andreas User Files`
-/// when no adapter is known. Explicit wins; otherwise check the
-/// OneDrive/Documents locations this machine actually uses, preferring one that
-/// already contains a save. Returns an error only when nothing exists.
-pub(crate) fn discover_save_root_for_adapter(
-    adapter: Option<GameAdapterId>,
-    explicit: Option<&Path>,
-) -> Result<PathBuf, AppError>
-{
-    return discover_save_root_for_variant(adapter, None, explicit);
-}
-
-/// Same discovery, but an `eflc` variant prefers `Rockstar Games\EFLC` over the
-/// GTA IV folder when both exist (standalone Episodes installs keep their own).
-pub(crate) fn discover_save_root_for_variant(
-    adapter: Option<GameAdapterId>,
-    variant: Option<&str>,
-    explicit: Option<&Path>,
-) -> Result<PathBuf, AppError>
-{
-    if let Some(root) = explicit
-    {
-        return Ok(root.to_path_buf());
-    }
-    let prefer_eflc = adapter
-        .map(|adapter| adapter.is_save_folder_preferring_eflc(variant))
-        .unwrap_or(false);
-    // A variant's own folder (GTA V Enhanced) is its save folder once the game
-    // has saved there; the shared ones are not a competing choice.
-    let own = variant_save_candidates_from(adapter, variant, &DocumentHomes::current());
-    if let Some(folder) = own.iter().find(|candidate| {
-        candidate.is_dir()
-            && scan_saves_for_adapter(candidate, adapter).is_ok_and(|saves| !saves.is_empty())
-    })
-    {
-        return Ok(folder.clone());
-    }
-    let mut candidates = own;
-    candidates.extend(ordered_save_candidates(
-        adapter,
-        if prefer_eflc
-        {
-            EflcPreference::Prefer
-        }
-        else
-        {
-            EflcPreference::Ignore
-        },
-    ));
-    let with_saves: Vec<&PathBuf> = candidates
-        .iter()
-        .filter(|candidate| candidate.is_dir())
-        .filter(|candidate| {
-            scan_saves_for_adapter(candidate, adapter)
-                .map(|saves| !saves.is_empty())
-                .unwrap_or(false)
-        })
-        .collect();
-    if let Some(first) = with_saves.first()
-    {
-        if with_saves.len() > 1
-        {
-            log_warn!(
-                "several save folders contain saves ({}); using {} — set save_root to choose",
-                with_saves
-                    .iter()
-                    .map(|path| path.display().to_string())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                first.display()
-            );
-        }
-        return Ok((*first).clone());
-    }
-    if let Some(existing) = candidates.iter().find(|candidate| candidate.is_dir())
-    {
-        return Ok(existing.clone());
-    }
-    return Err(AppError::Usage(
-        "could not find the game's save folder (the game may not have been launched yet); set save_root in the config or pass --save-root"
-            .to_string(),
-    ));
-}
-
 /// Whether the EFLC save folder is preferred when both exist.
+#[cfg(test)]
 #[derive(Clone, Copy)]
 pub(super) enum EflcPreference
 {
@@ -216,6 +139,7 @@ pub(super) enum EflcPreference
     Ignore,
 }
 
+#[cfg(test)]
 impl EflcPreference
 {
     pub(super) fn is_preferred(self) -> bool
@@ -224,6 +148,7 @@ impl EflcPreference
     }
 }
 
+#[cfg(test)]
 pub(super) fn ordered_save_candidates(adapter: Option<GameAdapterId>, eflc: EflcPreference) -> Vec<PathBuf>
 {
     let prefer_eflc = eflc.is_preferred();
@@ -240,11 +165,13 @@ pub(super) fn ordered_save_candidates(adapter: Option<GameAdapterId>, eflc: Eflc
     return candidates;
 }
 
+#[cfg(test)]
 pub(super) fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
 {
     return save_root_candidates_from(adapter, &DocumentHomes::current());
 }
 
+#[cfg(test)]
 pub(super) fn save_root_candidates_from(adapter: Option<GameAdapterId>, homes: &DocumentHomes) -> Vec<PathBuf>
 {
     return save_root_candidates_for_rules_from(
@@ -263,9 +190,10 @@ pub(super) fn save_root_candidates_for_rules_from(
 {
     let locations = match rules
     {
-        None => return Vec::new(),
+        #[cfg(test)]
         Some(SaveRules::Adapter(adapter)) => OwnedLocations::from_adapter(*adapter),
         Some(SaveRules::Package(spec)) => OwnedLocations::from_spec(spec),
+        _ => return Vec::new(),
     };
     return candidates_from_locations(&locations, homes);
 }
@@ -356,6 +284,7 @@ fn variant_save_candidates_for_rules(
 {
     match rules
     {
+        #[cfg(test)]
         Some(SaveRules::Adapter(adapter)) =>
         {
             return variant_save_candidates_from(Some(*adapter), variant, homes);
@@ -393,6 +322,7 @@ fn variant_save_candidates_for_rules(
 
 /// The Documents folders that belong to `variant` alone, in each Documents
 /// home; empty for a variant with none, and for no variant.
+#[cfg(test)]
 pub(super) fn variant_save_candidates_from(
     adapter: Option<GameAdapterId>,
     variant: Option<&str>,

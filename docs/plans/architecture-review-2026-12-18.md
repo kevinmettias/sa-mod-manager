@@ -149,6 +149,12 @@ production and test path:
    `plan_placement.rs` left the allowlist). Compiled conflict, load-order,
    placement, overlay, unknown-folder and merge-semantics methods are test-only
    parity oracles; `conflict.rs` and `load_order.rs` left the allowlist.
+   Save policy, save-root discovery, slot scanning and snapshot candidates
+   read only the loaded package's `saves.toml` specification: compiled adapter
+   save strategies are test-only parity oracles, a missing package yields no
+   recognised saves/root rather than the historical San Andreas fallback, and
+   environment rebuilds carry only package-declared `game_tree_user_data_folders`
+   (SA declares `CLEO/cleo_saves`).
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

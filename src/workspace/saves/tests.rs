@@ -21,3 +21,47 @@ const SAMPLE_SMALL_RETENTION_U64: u64 = 3;
 const SAMPLE_THREE: usize = 3;
 /// Filesystem timestamps can be coarse; snapshots are spaced a second apart.
 const SNAPSHOT_MTIME_GAP_MS: u64 = 1100;
+
+pub(super) fn gta_sa_save_spec() -> SaveSpec
+{
+    return SaveSpec {
+        digit_prefix_suffixes: vec![("gtasasf".to_string(), ".b".to_string())],
+        snapshot_extra_files: vec!["gta_sa.set".to_string()],
+        snapshot_extra_patterns: vec![
+            "gta_sa*.set".to_string(),
+            "repairgtasaveextender*.dat".to_string(),
+        ],
+        recursive: false,
+        ..SaveSpec::default()
+    };
+}
+
+pub(super) fn rockstar_profile_save_spec(prefix: &str) -> SaveSpec
+{
+    return SaveSpec {
+        digit_prefixes: vec![prefix.to_string()],
+        snapshot_directories: vec!["profiles".to_string()],
+        snapshot_extra_files: vec!["controlmap.dat".to_string()],
+        recursive: true,
+        ..SaveSpec::default()
+    };
+}
+
+pub(super) fn saints_row2_save_spec() -> SaveSpec
+{
+    return SaveSpec {
+        suffixes: vec![".bbsave".to_string()],
+        snapshot_extra_files: vec!["profile.dat".to_string(), "settings.dat".to_string()],
+        recursive: true,
+        ..SaveSpec::default()
+    };
+}
+
+pub(super) fn saints_row3_save_spec() -> SaveSpec
+{
+    return SaveSpec {
+        suffixes: vec![".sr3s_pc".to_string(), ".sr3s".to_string()],
+        recursive: true,
+        ..SaveSpec::default()
+    };
+}

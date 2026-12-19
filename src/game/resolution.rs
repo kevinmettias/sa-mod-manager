@@ -180,11 +180,6 @@ impl GameContext
         return self.compiled_package().and_then(|package| package.adopt.clone());
     }
 
-    pub(crate) fn compiled_saves_spec(&self) -> Option<crate::prelude::SaveSpec>
-    {
-        return self.compiled_package().and_then(|package| package.saves.clone());
-    }
-
     /// Game metadata and integration ids the loaded package declares, for the
     /// compiled adapter's package or a matching external package.
     pub(crate) fn metadata(
@@ -751,10 +746,24 @@ impl GameContext
 
     pub(crate) fn save_spec(&self) -> Option<crate::prelude::SaveSpec>
     {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.saves.clone();
+        }
         return self
             .external_packages
             .iter()
             .find_map(|package| package.saves.clone());
+    }
+
+    /// Game-tree-relative folders where the loaded package says the game or
+    /// its script runtime writes player data during play.
+    pub(crate) fn game_tree_user_data_folders(&self) -> Vec<String>
+    {
+        return self
+            .save_spec()
+            .map(|spec| spec.game_tree_user_data_folders)
+            .unwrap_or_default();
     }
 
     /// The load-order policy for this game: a package's `load-order.toml`, or

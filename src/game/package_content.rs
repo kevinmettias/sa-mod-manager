@@ -117,6 +117,7 @@ impl GameAdapterId
     /// Whether a file name is a game save. Saves belong in the user's save
     /// folder, never in the game root, so a package carrying them is not mod
     /// content to copy.
+    #[cfg(test)]
     pub(crate) fn is_save_file_name(self, name: &str) -> bool
     {
         return self.save_scan_kind().matches_file_name(name);
@@ -126,6 +127,7 @@ impl GameAdapterId
     /// (settings, caches written beside saves). Only treated as user data when
     /// the package also carries a save, so an ordinary mod shipping one config
     /// is not reclassified.
+    #[cfg(test)]
     pub(crate) fn is_user_data_file_name(self, name: &str) -> bool
     {
         if self.is_save_file_name(name)

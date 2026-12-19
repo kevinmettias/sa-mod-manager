@@ -3,4 +3,5 @@ documents_folders = [["GTA San Andreas User Files"]]
 digit_prefix_suffixes = [["gtasasf", ".b"]]
 snapshot_extra_files = ["gta_sa.set"]
 snapshot_extra_patterns = ["gta_sa*.set", "repairgtasaveextender*.dat"]
+game_tree_user_data_folders = ["CLEO/cleo_saves"]
 recursive = false

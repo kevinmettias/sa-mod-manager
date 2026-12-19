@@ -27,6 +27,8 @@ mod prelude
     pub(crate) use crate::platform::process::Tool;
     #[cfg(test)]
     pub(crate) use crate::constants::builtin_component_rules;
+    #[cfg(test)]
+    pub(crate) use crate::workspace::scan_saves_for_adapter;
     pub(crate) use crate::constants::{
         CLEO_SCRIPT_EXTENSIONS, builtin_context_rules, has_cleo_script_extension,
     };
@@ -306,10 +308,10 @@ mod prelude
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,
         ImportedMod, inspect_imported_mod, list_imported_mods,
         set_mod_config_review, repair_lossy_path, repair_mod_config_package,
-        discover_save_root_for_adapter, discover_save_root_for_policy, discover_save_root_for_rules, observe_saves_for_journal,
+        discover_save_root_for_policy, discover_save_root_for_rules, observe_saves_for_journal,
         prune_save_snapshots, resolve_save_policy, save_history, restore_history, scan_roots,
         SaveProfileRecord, SaveReconstruction, profile_for_save, reconstruct_save,
-        scan_saves_for_adapter, scan_saves_for_rules, set_active_profile, set_all_profile_mods, set_profile_launch_args,
+        scan_saves_for_rules, set_active_profile, set_all_profile_mods, set_profile_launch_args,
         OnlinePolicy, OnlineReadiness, online_launch_gate, profile_online_policy,
         profile_online_readiness, is_profile_online_risk_acknowledged, set_profile_online_policy,
         set_profile_online_risk_acknowledged,

@@ -2,11 +2,13 @@
 
 use crate::prelude::{
     AppError, ErrorContext, OsStr, Path, PathBuf, SaveRules,
-    GameAdapterId, collect_files_recursive, fs,
+    collect_files_recursive, fs,
 };
+#[cfg(test)]
+use crate::prelude::GameAdapterId;
 
-/// Snapshot candidates under resolved save rules: a compiled adapter's
-/// snapshot strategy or an external package's saves specification.
+/// Snapshot candidates under the loaded package's saves specification. With
+/// no rules, no files are recognised as snapshots.
 pub(crate) fn snapshot_candidates_for_rules(
     root: &Path,
     rules: Option<&SaveRules>,
@@ -14,13 +16,12 @@ pub(crate) fn snapshot_candidates_for_rules(
 {
     let Some(SaveRules::Package(spec)) = rules else
     {
-        let adapter = match rules
+        #[cfg(test)]
+        if let Some(SaveRules::Adapter(adapter)) = rules
         {
-            None => None,
-            Some(SaveRules::Adapter(adapter)) => Some(*adapter),
-            Some(SaveRules::Package(_)) => None,
-        };
-        return snapshot_candidates_for_adapter(root, adapter);
+            return snapshot_candidates_for_adapter(root, Some(*adapter));
+        }
+        return Ok(Vec::new());
     };
     let files = if spec.recursive
     {
@@ -78,6 +79,7 @@ pub(crate) fn snapshot_candidates_for_rules(
     return Ok(selected);
 }
 
+#[cfg(test)]
 pub(crate) fn snapshot_candidates_for_adapter(
     root: &Path,
     adapter: Option<GameAdapterId>,
@@ -148,6 +150,7 @@ pub(crate) fn snapshot_candidates_for_adapter(
     };
 }
 
+#[cfg(test)]
 fn snapshot_candidates(root: &Path) -> Result<Vec<PathBuf>, AppError>
 {
     let entries = fs::read_dir(root)
@@ -171,6 +174,7 @@ fn snapshot_candidates(root: &Path) -> Result<Vec<PathBuf>, AppError>
     return Ok(files);
 }
 
+#[cfg(test)]
 fn is_save_slot_name(name: &str) -> bool
 {
     return crate::game::SaveScanKind::Generic.matches_file_name(name);

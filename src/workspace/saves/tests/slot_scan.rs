@@ -98,6 +98,7 @@ fn package_save_rules_scan_matching_files()
         snapshot_directories: Vec::new(),
         snapshot_exclude_files: Vec::new(),
         snapshot_exclude_patterns: Vec::new(),
+        game_tree_user_data_folders: Vec::new(),
         recursive: true,
     };
     let rules = SaveRules::Package(spec);

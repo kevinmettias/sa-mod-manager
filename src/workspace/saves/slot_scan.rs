@@ -1,6 +1,9 @@
 //! Listing a save folder's slots: one scan per save strategy kind, matching names with the shared `SaveScanKind` predicate.
 
-use super::{Serialize, Path, AppError, ErrorContext, fs, GameAdapterId, collect_files_recursive, OsStr, UNIX_EPOCH};
+use super::{Serialize, Path, AppError, ErrorContext, fs, collect_files_recursive, OsStr, UNIX_EPOCH};
+#[cfg(test)]
+use super::GameAdapterId;
+#[cfg(test)]
 use crate::game::SaveScanKind;
 use crate::prelude::{SaveRules, SaveSpec};
 
@@ -15,11 +18,13 @@ pub(crate) struct SaveFile
 }
 
 /// Save slots under `root` (`GTASAsf*.b`), sorted by name.
+#[cfg(test)]
 pub(crate) fn scan_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
 {
     return scan_saves_by_kind(root, SaveScanKind::Generic);
 }
 
+#[cfg(test)]
 pub(crate) fn scan_saves_for_adapter(
     root: &Path,
     adapter: Option<GameAdapterId>,
@@ -28,9 +33,8 @@ pub(crate) fn scan_saves_for_adapter(
     return scan_saves_for_rules(root, adapter.map(SaveRules::Adapter).as_ref());
 }
 
-/// Scan `root` using resolved save rules: a compiled adapter's strategy or an
-/// external package's saves specification. With no rules, the historical SA
-/// layout applies.
+/// Scan `root` using resolved save rules: the loaded package's saves
+/// specification. With no rules, no saves are recognised.
 pub(crate) fn scan_saves_for_rules(
     root: &Path,
     rules: Option<&SaveRules>,
@@ -38,9 +42,10 @@ pub(crate) fn scan_saves_for_rules(
 {
     return match rules
     {
-        None => scan_saves_by_kind(root, SaveScanKind::Generic),
-        Some(SaveRules::Adapter(adapter)) => scan_saves_by_kind(root, adapter.save_scan_kind()),
         Some(SaveRules::Package(spec)) => scan_package_saves(root, spec),
+        #[cfg(test)]
+        Some(SaveRules::Adapter(adapter)) => scan_saves_by_kind(root, adapter.save_scan_kind()),
+        None => Ok(Vec::new()),
     };
 }
 
@@ -82,6 +87,7 @@ fn scan_package_saves(root: &Path, spec: &SaveSpec) -> Result<Vec<SaveFile>, App
 /// Rockstar profile saves (`SGTA4xx`, `SGTA5xxx`), Saints Row saves
 /// (`*.bbsave`, `*.sr3s_pc`/`*.sr3s`) live under subfolders, so those kinds
 /// scan recursively; the generic GTA SA layout is a flat folder.
+#[cfg(test)]
 fn scan_saves_by_kind(root: &Path, kind: SaveScanKind) -> Result<Vec<SaveFile>, AppError>
 {
     let paths = match kind
@@ -136,11 +142,6 @@ fn flat_files(root: &Path) -> Result<Vec<std::path::PathBuf>, AppError>
     return Ok(paths);
 }
 
-fn save_slot(name: &str) -> Option<u32>
-{
-    return SaveScanKind::Generic.slot_for(name);
-}
-
 pub(super) fn modified_unix(metadata: &fs::Metadata) -> u64
 {
     return metadata
@@ -154,6 +155,7 @@ pub(super) fn modified_unix(metadata: &fs::Metadata) -> u64
 /// Whether a file name is one of this game's save slots, by the shared
 /// `SaveScanKind` predicate the scans also use; with no adapter known, every
 /// file counts.
+#[cfg(test)]
 pub(crate) fn is_save_file_name(name: &str, adapter: Option<GameAdapterId>) -> bool
 {
     let Some(adapter) = adapter else {
@@ -164,6 +166,7 @@ pub(crate) fn is_save_file_name(name: &str, adapter: Option<GameAdapterId>) -> b
 
 /// Whether `name` is a save under resolved rules; with no rules, every file
 /// counts as before.
+#[cfg(test)]
 pub(crate) fn is_save_file_name_for_rules(name: &str, rules: Option<&SaveRules>) -> bool
 {
     let Some(rules) = rules else

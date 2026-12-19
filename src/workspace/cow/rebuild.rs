@@ -1,6 +1,6 @@
 //! Rebuilding an environment with the old one kept in the trash and the player's data carried across.
 
-use super::{log_warn, log_info, Path, CowBuildReport, AppError, CowBuildOptions, CowBuildProgress, acquire_run_lock, ensure_environment_preflight, build_environment_with_options_and_progress_locked, human_bytes, PathBuf, fs, environment_root, discover_install_at, state_directory, safe_name, unix_now, collect_files_recursive, ErrorContext};
+use super::{log_warn, log_info, Path, CowBuildReport, AppError, CowBuildOptions, CowBuildProgress, acquire_run_lock, ensure_environment_preflight, build_environment_with_options_and_progress_locked, human_bytes, PathBuf, fs, environment_root, state_directory, safe_name, unix_now, collect_files_recursive, ErrorContext};
 
 /// Rebuild an environment, keeping the previous one in the manager trash so it
 /// remains restorable. Used after a mod rollback or a profile change.
@@ -108,7 +108,7 @@ pub(super) fn stash_environment_user_data(game_root: &Path, profile_name: &str) 
 {
     let mut carried = CarriedUserData { stash: None };
     let root = environment_root(game_root, profile_name);
-    let folders = discover_install_at(game_root).map_or(&[][..], |install| install.adapter.game_tree_user_data_folders());
+    let folders = crate::game::GameContext::resolve(game_root).game_tree_user_data_folders();
     let stash = state_directory(game_root).join("tmp").join(format!(
         "environment-user-data-{}-{}-{}",
         safe_name(profile_name),

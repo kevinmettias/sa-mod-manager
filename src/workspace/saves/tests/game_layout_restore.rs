@@ -19,7 +19,7 @@ fn saints_row3_snapshots_restore_remote_saves()
     fs::write(save_root.join("savedir.sr3d_pc"), b"dir").fixture("write fixture");
     let policy = ResolvedSavePolicy {
         adapter: Some(GameAdapterId::SaintsRow3Remastered),
-        package_saves: None,
+        package_saves: Some(saints_row3_save_spec()),
         mode: SaveBackupMode::Snapshot,
         save_root: Some(save_root.clone()),
         backup_dir: state_directory(&root).join("save-backups"),
@@ -65,7 +65,7 @@ fn saints_row2_snapshots_restore_bbsave_files()
     fs::write(save_root.join("settings.dat"), b"settings").fixture("write fixture");
     let policy = ResolvedSavePolicy {
         adapter: Some(GameAdapterId::SaintsRow2),
-        package_saves: None,
+        package_saves: Some(saints_row2_save_spec()),
         mode: SaveBackupMode::Snapshot,
         save_root: Some(save_root.clone()),
         backup_dir: state_directory(&root).join("save-backups"),
@@ -104,7 +104,7 @@ fn gta_v_snapshots_restore_profile_subfolders()
     fs::write(&save, b"save-data").fixture("write fixture");
     let policy = ResolvedSavePolicy {
         adapter: Some(GameAdapterId::GtaV),
-        package_saves: None,
+        package_saves: Some(rockstar_profile_save_spec("sgta5")),
         mode: SaveBackupMode::Snapshot,
         save_root: Some(save_root.clone()),
         backup_dir: state_directory(&root).join("save-backups"),
@@ -139,7 +139,7 @@ fn gta_iv_snapshots_preserve_profile_subfolders()
     fs::write(&save, b"save-data").fixture("write fixture");
     let policy = ResolvedSavePolicy {
         adapter: Some(GameAdapterId::GtaIv),
-        package_saves: None,
+        package_saves: Some(rockstar_profile_save_spec("sgta4")),
         mode: SaveBackupMode::Snapshot,
         save_root: Some(save_root.clone()),
         backup_dir: state_directory(&root).join("save-backups"),

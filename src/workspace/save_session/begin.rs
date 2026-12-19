@@ -417,7 +417,6 @@ fn has_outside_save_changes(
     let context = crate::game::GameContext::resolve(game_root);
     let package_saves = context
         .save_spec()
-        .or_else(|| context.compiled_saves_spec())
         .or_else(|| recorded_save_spec(adapter));
     let has_known_save_rules = package_saves.is_some();
     let Some(recorded) = super::super::save_sets::read_save_set_index(game_root, save_set)

@@ -75,6 +75,9 @@ pub(crate) struct SaveSpec
     pub(crate) snapshot_exclude_files: Vec<String>,
     /// Single-segment file name patterns a snapshot never includes.
     pub(crate) snapshot_exclude_patterns: Vec<String>,
+    /// Game-tree-relative folders where the game or its script runtime writes
+    /// player data during play; an environment rebuild carries them forward.
+    pub(crate) game_tree_user_data_folders: Vec<String>,
     pub(crate) recursive: bool,
 }
 
@@ -199,6 +202,7 @@ impl SaveSpec
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SaveRules
 {
+    #[cfg(test)]
     Adapter(GameAdapterId),
     Package(SaveSpec),
 }
@@ -209,6 +213,7 @@ impl SaveRules
     {
         return match self
         {
+            #[cfg(test)]
             SaveRules::Adapter(adapter) => adapter.is_save_file_name(name),
             SaveRules::Package(spec) => spec.matches_file_name(name),
         };
@@ -218,6 +223,7 @@ impl SaveRules
     {
         return match self
         {
+            #[cfg(test)]
             SaveRules::Adapter(_) => None,
             SaveRules::Package(spec) => Some(spec),
         };
@@ -238,18 +244,11 @@ pub(crate) struct ResolvedSavePolicy
 
 impl ResolvedSavePolicy
 {
-    /// The save rules this policy names: the compiled adapter, else an
-    /// external package's saves spec. `None` keeps the historical SA default.
+    /// The save rules this policy names: the loaded package's saves
+    /// specification, when one is loaded.
     pub(crate) fn save_rules(&self) -> Option<SaveRules>
     {
-        if let Some(spec) = &self.package_saves
-        {
-            return Some(SaveRules::Package(spec.clone()));
-        }
-        if let Some(adapter) = self.adapter
-        {
-            return Some(SaveRules::Adapter(adapter));
-        }
-        return None;
+        let spec = self.package_saves.as_ref()?;
+        return Some(SaveRules::Package(spec.clone()));
     }
 }

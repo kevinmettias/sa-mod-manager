@@ -1,6 +1,6 @@
 //! The save backup policy: CLI, profile and config layers resolved field by field, and the profile-level policy a user stores.
 
-use super::{Deserialize, SaveBackupMode, SaveRules, PathBuf, Path, ResolvedSavePolicy, profile_variant, state_directory, discover_save_root_for_variant, read_profile_json, SavePolicy, AppError, load_profile_for_edit, write_profile_json};
+use super::{Deserialize, SaveBackupMode, SaveRules, PathBuf, Path, ResolvedSavePolicy, profile_variant, state_directory, read_profile_json, SavePolicy, AppError, load_profile_for_edit, write_profile_json};
 
 /// Snapshot retention defaults to ten and is bounded at one hundred.
 pub(super) const DEFAULT_SNAPSHOT_RETENTION: usize = 10;
@@ -58,7 +58,7 @@ pub(crate) fn resolve_save_policy(
     let context = crate::game::GameContext::resolve(game_root);
     let install = &context.install;
     let adapter = context.adapter();
-    let package_saves = context.save_spec().or_else(|| context.compiled_saves_spec());
+    let package_saves = context.save_spec();
     let package_rules = package_saves.clone().map(SaveRules::Package);
     // An EFLC-bound profile prefers the standalone EFLC save folder. With no
     // variant chosen, an install that has only one is that variant: a GTA V
@@ -95,16 +95,13 @@ pub(crate) fn resolve_save_policy(
             .clone()
             .map(crate::reporting::absolute_path)
             .or_else(|| {
-                if let Some(rules) = &package_rules
-                {
-                    return crate::workspace::discover_save_root_for_rules(
-                        rules,
-                        variant.as_deref(),
-                        None,
-                    )
-                    .ok();
-                }
-                return discover_save_root_for_variant(adapter, variant.as_deref(), None).ok();
+                let rules = package_rules.as_ref()?;
+                return crate::workspace::discover_save_root_for_rules(
+                    rules,
+                    variant.as_deref(),
+                    None,
+                )
+                .ok();
             }),
         backup_dir,
         retention,

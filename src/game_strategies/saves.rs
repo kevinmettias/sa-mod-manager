@@ -260,6 +260,7 @@ impl SavesStrategy
 /// per-save-slot script state.
 pub(super) const SA_GAME_TREE_USER_DATA: [&str; 1] = ["CLEO/cleo_saves"];
 
+#[cfg(test)]
 impl GameAdapterId
 {
     /// The save strategy this adapter's selected `StrategySelection.saves`

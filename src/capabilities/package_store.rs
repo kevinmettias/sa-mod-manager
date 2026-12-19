@@ -908,6 +908,13 @@ impl PackageSet
                         spec.snapshot_exclude_patterns.push(pattern);
                     }
                 }
+                for folder in dependency_saves.game_tree_user_data_folders
+                {
+                    if !spec.game_tree_user_data_folders.contains(&folder)
+                    {
+                        spec.game_tree_user_data_folders.push(folder);
+                    }
+                }
                 spec.recursive |= dependency_saves.recursive;
             }
             visiting.remove(&dependency);
@@ -924,6 +931,7 @@ impl PackageSet
             && spec.snapshot_directories.is_empty()
             && spec.snapshot_exclude_files.is_empty()
             && spec.snapshot_exclude_patterns.is_empty()
+            && spec.game_tree_user_data_folders.is_empty()
             && !spec.recursive;
         if !declared && empty
         {
@@ -3338,6 +3346,22 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
             ));
         }
     }
+    let game_tree_user_data_folders = optional_string_list(table, "game_tree_user_data_folders")?;
+    for folder in &game_tree_user_data_folders
+    {
+        let segments: Vec<&str> = folder.split('/').collect();
+        if folder.is_empty()
+            || folder.contains('\\')
+            || folder.contains(':')
+            || segments
+                .iter()
+                .any(|segment| segment.is_empty() || *segment == "." || *segment == "..")
+        {
+            return Err(format!(
+                "game-tree user data folder `{folder}` must be a relative folder inside the game tree"
+            ));
+        }
+    }
     if suffixes.is_empty()
         && digit_prefixes.is_empty()
         && digit_prefix_suffixes.is_empty()
@@ -3348,6 +3372,7 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
         && variant_documents_folders.is_empty()
         && local_app_data_folder.is_none()
         && steam_app_id.is_none()
+        && game_tree_user_data_folders.is_empty()
     {
         return Err(
             "saves capability must declare save locations, save name rules or snapshot inclusions"
@@ -3389,6 +3414,7 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
             .into_iter()
             .map(|pattern| pattern.to_ascii_lowercase())
             .collect(),
+        game_tree_user_data_folders,
         recursive,
     });
 }
