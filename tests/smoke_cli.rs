@@ -360,6 +360,31 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         Some("the-seventh-game"),
         "a profile bundle records the external package game id: {bundle}"
     );
+    let other_game = root.join("OtherGame");
+    fs::create_dir_all(&other_game).expect("create other game folder");
+    fs::write(other_game.join("gta_sa.exe"), b"exe").expect("write other game executable");
+    let refused = run_failing_with_env(
+        &root,
+        &[
+            "profile-import",
+            &bundle_path.display().to_string(),
+            "--name",
+            "other",
+            "--game",
+            &other_game.display().to_string(),
+        ],
+        &env,
+    );
+    let refused_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&refused.stdout),
+        String::from_utf8_lossy(&refused.stderr)
+    );
+    assert!(
+        refused_text.contains("The Seventh Game") && refused_text.contains("GTA San Andreas"),
+        "the external game's bundle is refused by another game: {refused_text}"
+    );
+    fs::remove_dir_all(&other_game).expect("remove other game folder");
     let doctor = run_with_env(&root, &["doctor", "--json", "--game", &game_arg], &env);
     let doctor: serde_json::Value = serde_json::from_slice(&doctor.stdout).expect("parse doctor json");
     let active_findings = doctor
