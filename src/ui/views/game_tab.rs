@@ -59,6 +59,37 @@ impl SanAndreasModUi
         }
 
         let Some(install) = discover_install_at(&self.game_root()) else {
+            let game_root = self.game_root();
+            if let Some(external) =
+                crate::game::GameContext::resolve(&game_root).external_install()
+            {
+                ui.strong(&external.display_name);
+                ui.monospace(format!("game: {}", external.game));
+                ui.monospace(format!("root: {}", external.root.display()));
+                ui.monospace(format!("executable: {}", external.executable));
+                if ui
+                    .button("Register this install")
+                    .on_hover_text(
+                        "Record this folder in the instance registry so it can be switched to \
+                         by id later and used as the last-used default",
+                    )
+                    .clicked()
+                {
+                    self.register_current_install();
+                }
+                ui.separator();
+                ui.strong("Variants");
+                for variant in &external.variants
+                {
+                    ui.label(format!("{} ({})", variant.display_name, variant.id));
+                    ui.weak(format!("executables: {}", variant.executables.join(", ")));
+                    if !variant.episodes.is_empty()
+                    {
+                        ui.weak(format!("episodes: {}", variant.episodes.join(", ")));
+                    }
+                }
+                return;
+            }
             ui.colored_label(
                 ui.visuals().warn_fg_color,
                 "No supported game install detected at the selected folder.",

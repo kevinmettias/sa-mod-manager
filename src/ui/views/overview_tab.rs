@@ -35,6 +35,24 @@ impl SanAndreasModUi
     pub(super) fn game_descriptor_panel(&mut self, ui: &mut egui::Ui)
     {
         let Some(install) = discover_install_at(&self.game_root()) else {
+            let game_root = self.game_root();
+            if let Some(external) =
+                crate::game::GameContext::resolve(&game_root).external_install()
+            {
+                ui.strong("Game");
+                ui.label(format!("{} [{}]", external.display_name, external.game));
+                ui.weak(external.root.display().to_string());
+                for variant in &external.variants
+                {
+                    ui.label(format!("{} ({})", variant.display_name, variant.id));
+                    ui.weak(format!("executables: {}", variant.executables.join(", ")));
+                    if !variant.episodes.is_empty()
+                    {
+                        ui.weak(format!("episodes: {}", variant.episodes.join(", ")));
+                    }
+                }
+                return;
+            }
             ui.weak("No supported game install detected at the selected folder.");
             return;
         };

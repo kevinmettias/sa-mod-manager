@@ -1,7 +1,7 @@
 //! Choosing, initializing and registering the game install folder.
 
 use super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::{load_instances, mark_instance_used, init_state, discover_install_at, register_installs, unregister_instance};
+use super::{load_instances, mark_instance_used, init_state, discover_install_at, register_external_installs, register_installs, unregister_instance};
 
 impl SanAndreasModUi
 {
@@ -49,21 +49,32 @@ impl SanAndreasModUi
     pub(in crate::ui) fn register_current_install(&mut self)
     {
         let game_root = self.game_root();
-        let Some(install) = discover_install_at(&game_root) else {
+        let registered = if let Some(install) = discover_install_at(&game_root)
+        {
+            register_installs(std::slice::from_ref(&install))
+                .map(|path| (install.display_name, path))
+        }
+        else if let Some(external) =
+            crate::game::GameContext::resolve(&game_root).external_install()
+        {
+            register_external_installs(std::slice::from_ref(&external))
+                .map(|path| (external.display_name, path))
+        }
+        else
+        {
             self.status = "no supported game install at the selected folder".to_string();
             return;
         };
-        match register_installs(std::slice::from_ref(&install))
+        match registered
         {
-            Ok(Some(path)) => {
+            Ok((display_name, Some(path))) => {
                 self.last_error = None;
                 self.status = format!(
-                    "registered {} in {}",
-                    install.display_name,
+                    "registered {display_name} in {}",
                     path.display()
                 );
             }
-            Ok(None) => {
+            Ok((_, None)) => {
                 self.status =
                     "install registry unavailable (no manager config directory)".to_string();
             }
