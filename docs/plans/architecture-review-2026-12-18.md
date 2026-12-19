@@ -108,7 +108,9 @@ production and test path:
    compiled adoption-strategy table module is test-only parity data, and the
    Saints Row doctor reads runtime-patch names only from package adopt data.
    Cross-game profile bundle/wrap refusal names games from loaded package
-   metadata, not compiled adapter keys, and left the allowlist. Runtime log tails/names
+   metadata, not compiled adapter keys, and left the allowlist. Edition
+   variant-folder tokens used by classification come only from package
+   compatibility content rules (`classification.rs` left the allowlist). Runtime log tails/names
    for last-run and doctor checks come only from package `diagnostics.toml`
    (the compiled runtime-log table module is test-only parity data); GTA IV/V
    doctor script-log checks no longer pass compiled adapter identities, and

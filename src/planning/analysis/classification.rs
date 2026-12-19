@@ -94,25 +94,19 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
         &mut state,
     );
     split_translation_container_candidates(&report.entries, &mut roots, &mut state);
-    let variant_refs: Vec<&str>;
-    let variant_tokens: &[&str] = if let Some(compatibility) = context.compatibility()
-    {
-        variant_refs = compatibility
-            .content
-            .variant_folders
-            .iter()
-            .map(String::as_str)
-            .collect();
-        &variant_refs
-    }
-    else
-    {
-        adapter
-            .map(GameAdapterId::variant_folder_tokens)
-            .unwrap_or(&[])
-    };
-    mark_edition_option_families(&report.entries, variant_tokens, &mut state);
-    mark_shared_payload_options(&roots, variant_tokens, &mut state);
+    let variant_refs: Vec<&str> = context
+        .compatibility()
+        .map(|compatibility| {
+            compatibility
+                .content
+                .variant_folders
+                .iter()
+                .map(String::as_str)
+                .collect()
+        })
+        .unwrap_or_default();
+    mark_edition_option_families(&report.entries, &variant_refs, &mut state);
+    mark_shared_payload_options(&roots, &variant_refs, &mut state);
     mark_identical_payload_siblings(&report.entries, uses_modloader_runtime, &mut state);
     release_own_architecture_build(adapter, context.compatibility(), &mut state);
     let preset_choices = crate::planning::graphics_overlay::mark_graphics_overlay_root_files(&report.entries, &mut roots);
