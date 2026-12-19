@@ -147,7 +147,7 @@ pub(crate) fn explain_target_with_diff(
             providers,
             winner: winner_id,
             winner_override: claims.first().cloned(),
-            protected: protected_target_kind_for_context(Some(&context), adapter, &entry.target),
+            protected: protected_target_kind_for_context(Some(&context), &entry.target),
             documentation: is_documentation_target(&entry.target),
             mergeable: context.has_game_resource_file_merge(&entry.target),
             differences,

@@ -38,7 +38,7 @@ impl SanAndreasModUi
         let mut documentation = 0usize;
         for entry in &conflicts
         {
-            if protected_target_kind_for_context(Some(&context), adapter, &entry.target).is_some()
+            if protected_target_kind_for_context(Some(&context), &entry.target).is_some()
             {
                 protected = protected.saturating_add(1);
                 continue;
@@ -105,7 +105,7 @@ impl SanAndreasModUi
                             let winner = pick_effective_winner(&entry.providers, &claims);
                             ui.monospace(&entry.target);
                             let wins = winner.as_deref() == Some(id);
-                            let protected = protected_target_kind_for_context(Some(&context), adapter, &entry.target).is_some();
+                            let protected = protected_target_kind_for_context(Some(&context), &entry.target).is_some();
                             let documentation = is_documentation_target(&entry.target);
                             if wins
                             {

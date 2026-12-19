@@ -1,6 +1,6 @@
 //! Enabled mods whose every copyable file loses to another mod.
 
-use super::{Serialize, ContentEntry, BTreeMap, GameAdapterId, winner_claims, pick_effective_winner, protected_target_kind_for_context, is_documentation_target};
+use super::{Serialize, ContentEntry, BTreeMap, winner_claims, pick_effective_winner, protected_target_kind_for_context, is_documentation_target};
 
 /// One enabled mod whose copyable files all lose to another mod: it currently
 /// installs no game file through a run. A duplicate or older import left
@@ -21,7 +21,6 @@ pub(in crate::workspace::compat) fn shadowed_mods(
     entries: &[ContentEntry],
     winners: &BTreeMap<String, String>,
     context: Option<&crate::game::GameContext>,
-    adapter: Option<GameAdapterId>,
 ) -> Vec<ShadowedMod>
 {
     let mut provided: BTreeMap<String, usize> = BTreeMap::new();
@@ -30,7 +29,7 @@ pub(in crate::workspace::compat) fn shadowed_mods(
     let mut winner_counts: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     for entry in entries
     {
-        if !is_copyable_target(context, adapter, &entry.target)
+        if !is_copyable_target(context, &entry.target)
         {
             continue;
         }
@@ -110,10 +109,9 @@ fn count_one(tally: &mut usize)
 /// unshared content is not reported.
 pub(in crate::workspace::compat) fn is_copyable_target(
     context: Option<&crate::game::GameContext>,
-    adapter: Option<GameAdapterId>,
     target: &str,
 ) -> bool
 {
-    let protected = protected_target_kind_for_context(context, adapter, target).is_some();
+    let protected = protected_target_kind_for_context(context, target).is_some();
     return !protected && !is_documentation_target(target);
 }

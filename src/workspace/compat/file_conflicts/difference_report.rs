@@ -84,7 +84,7 @@ pub(crate) fn collect_conflict_differences(
             continue;
         }
         conflicts = conflicts.saturating_add(1);
-        if protected_target_kind_for_context(Some(&context), adapter, &entry.target).is_some()
+        if protected_target_kind_for_context(Some(&context), &entry.target).is_some()
         {
             protected = protected.saturating_add(1);
             continue;

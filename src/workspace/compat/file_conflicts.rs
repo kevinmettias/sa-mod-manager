@@ -74,11 +74,10 @@ pub(super) fn is_false_flag(value: &bool) -> bool
 /// texture/model assets are contested" without game-specific branches here.
 pub(crate) fn group_conflicts_by_asset_family(
     context: &crate::game::GameContext,
-    adapter: Option<GameAdapterId>,
     conflicts: &[ProfileConflict],
 ) -> BTreeMap<String, Vec<String>>
 {
-    if adapter.is_none() && context.compatibility().is_none()
+    if context.compatibility().is_none()
     {
         return BTreeMap::new();
     }
@@ -133,7 +132,6 @@ pub(crate) fn collect_profile_conflict_report(
     let index = build_content_index(&mods);
     let winners = profile_winner_map(game_root, profile_name)?;
     let context = crate::game::GameContext::resolve(game_root);
-    let adapter = context.adapter();
     let mut conflicts = Vec::new();
     for entry in &index.entries
     {
@@ -148,13 +146,13 @@ pub(crate) fn collect_profile_conflict_report(
             providers: entry.providers.clone(),
             winner: winner.unwrap_or_default(),
             winner_override: claims.first().cloned(),
-            protected: protected_target_kind_for_context(Some(&context), adapter, &entry.target),
+            protected: protected_target_kind_for_context(Some(&context), &entry.target),
             documentation: is_documentation_target(&entry.target),
             mergeable: context.has_game_resource_file_merge(&entry.target),
         });
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));
-    let shadowed = shadowed_mods(&index.entries, &winners, Some(&context), adapter);
+    let shadowed = shadowed_mods(&index.entries, &winners, Some(&context));
     return Ok(ProfileConflictReport {
         conflicts,
         shadowed,

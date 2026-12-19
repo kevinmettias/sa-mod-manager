@@ -1,22 +1,17 @@
 //! Classifies shared targets a run never copies (runtime-layer, save) and documentation-only targets.
 
-use super::{GameAdapterId, is_runtime_layer_file, Path, is_readme_name, is_legal_document_name, is_system_metadata_name};
+use super::{is_runtime_layer_file, Path, is_readme_name, is_legal_document_name, is_system_metadata_name};
 
 /// Classify a shared target an ordinary run never copies: the game executable
-/// and loader proxies are runtime-layer files, and adapter save names are user
-/// data. Everything else is ordinary copied content. Callers that already know
-/// the adapter (the UI) pass it once rather than rediscovering per target.
-pub(crate) fn protected_target_kind(
-    adapter: Option<GameAdapterId>,
-    target: &str,
-) -> Option<String>
+/// and loader proxies are runtime-layer files, and resolved save names are user
+/// data. Everything else is ordinary copied content.
+pub(crate) fn protected_target_kind(target: &str) -> Option<String>
 {
-    return protected_target_kind_for_context(None, adapter, target);
+    return protected_target_kind_for_context(None, target);
 }
 
 pub(crate) fn protected_target_kind_for_context(
     context: Option<&crate::game::GameContext>,
-    adapter: Option<GameAdapterId>,
     target: &str,
 ) -> Option<String>
 {

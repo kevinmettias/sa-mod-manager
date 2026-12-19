@@ -188,7 +188,9 @@ production and test path:
    deployment/conflict strategies, manual-payload and readme/save/user-data
    rules, asset families, installer/add-on guidance) no longer accept an
    `Option<GameAdapterId>` parameter; they read the resolved context directly,
-   removing compiled adapter arguments from policy call sites.
+   removing compiled adapter arguments from policy call sites. Conflict
+   protection/grouping/shadowed-mod helpers likewise resolve save protection
+   and asset families from the context without an adapter argument.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
