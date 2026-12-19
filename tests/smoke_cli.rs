@@ -339,6 +339,27 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "a registered external game resolves by display name"
     );
     run_with_env(&root, &["init", "--game", &game_arg], &env);
+    let bundle_path = root.join("seventh-profile.json");
+    run_with_env(
+        &root,
+        &[
+            "profile-export",
+            "default",
+            "--output",
+            &bundle_path.display().to_string(),
+            "--game",
+            &game_arg,
+        ],
+        &env,
+    );
+    let bundle: serde_json::Value =
+        serde_json::from_slice(&fs::read(&bundle_path).expect("read profile bundle"))
+            .expect("parse profile bundle");
+    assert_eq!(
+        bundle.pointer("/game").and_then(serde_json::Value::as_str),
+        Some("the-seventh-game"),
+        "a profile bundle records the external package game id: {bundle}"
+    );
     let doctor = run_with_env(&root, &["doctor", "--json", "--game", &game_arg], &env);
     let doctor: serde_json::Value = serde_json::from_slice(&doctor.stdout).expect("parse doctor json");
     let active_findings = doctor

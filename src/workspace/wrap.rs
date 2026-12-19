@@ -43,7 +43,8 @@ pub(crate) fn export_wrap(
     }
     // The game the install roots were made for: an import into another
     // game is refused.
-    let made_for = discover_install_at(game_root).map(|install| install.adapter.as_str());
+    let made_for = crate::game::GameContext::resolve(game_root).game_identity();
+    let made_for = made_for.as_deref();
     let result = write_wrap(source_root, &config, &temp, made_for);
     if let Err(err) = result
     {

@@ -1,6 +1,6 @@
 //! Writing a profile, its mod configs, separators and `ModLoader` priorities out as a portable bundle.
 
-use super::{Serialize, Path, AppError, safe_name, state_directory, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES, read_profile_json, OsStr, unix_now, discover_install_at, read_separators, read_modloader_overrides, fs, write_text_atomic, PathBuf};
+use super::{Serialize, Path, AppError, safe_name, state_directory, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES, read_profile_json, OsStr, unix_now, read_separators, read_modloader_overrides, fs, write_text_atomic, PathBuf};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct ProfileBundleExport
@@ -68,10 +68,10 @@ pub(crate) fn export_profile_bundle(
     });
     // The game the profile was made for: its mods' targets are that game's
     // folders, so an import into another game is refused.
-    let made_for = discover_install_at(game_root).map(|install| install.adapter.as_str());
+    let made_for = crate::game::GameContext::resolve(game_root).game_identity();
     if let (Some(made_for), Some(fields)) = (made_for, bundle.as_object_mut())
     {
-        fields.insert("game".to_string(), serde_json::Value::String(made_for.to_string()));
+        fields.insert("game".to_string(), serde_json::Value::String(made_for));
     }
     // Separators and ModLoader priority overrides live in their own
     // per-profile files; a portable bundle must carry them too, or the
