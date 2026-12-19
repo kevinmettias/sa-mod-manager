@@ -588,6 +588,14 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         }),
         "a dependency package contributes compatibility rules to the external game: {info}"
     );
+    assert!(
+        manual.iter().any(|payload| {
+            payload.get("path").and_then(serde_json::Value::as_str) == Some("Seventh.exe")
+                && payload.get("tool").and_then(serde_json::Value::as_str)
+                    == Some("game executable")
+        }),
+        "the package-declared game executable is flagged as a manual game executable replacement: {info}"
+    );
     let second_payload = root.join("alpha-mod.zip");
     write_zip(
         &second_payload,
