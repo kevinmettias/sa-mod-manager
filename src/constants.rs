@@ -171,10 +171,9 @@ pub(crate) fn game_executable_names() -> &'static [&'static str]
     ];
 }
 
-/// The game programs that play the game themselves, with no launcher in front
-/// of them: a launch of one of these hands off only when Steam restarts it.
-/// GTA IV and GTA V programs stay out: their launchers and the Rockstar
-/// launcher sign in first and can take a minute before the game appears.
+/// The legacy compiled direct-game program names, kept only for the handoff
+/// test oracle. Production launch classification reads package `launch.toml`.
+#[cfg(test)]
 pub(crate) fn direct_game_program_names() -> &'static [&'static str]
 {
     return &[
@@ -188,11 +187,9 @@ pub(crate) fn direct_game_program_names() -> &'static [&'static str]
     ];
 }
 
-/// Store launchers a game hands itself to, by program name and the folder that
-/// tells the program apart from any other of that name: the Rockstar Games
-/// Launcher signs in, syncs cloud saves and can stop on a dialog (a cloud-save
-/// conflict, an update) for as long as the player takes, before it starts
-/// GTA IV or GTA V.
+/// The legacy compiled store-launcher table, kept only for the package-data
+/// parity test.
+#[cfg(test)]
 pub(crate) fn platform_launcher_programs() -> &'static [(&'static str, &'static str)]
 {
     return &[
@@ -201,9 +198,9 @@ pub(crate) fn platform_launcher_programs() -> &'static [(&'static str, &'static 
     ];
 }
 
-/// The game programs that hand themselves to the store launcher above: only a
-/// launch of one of them waits on that launcher. A San Andreas launch held
-/// for a Rockstar launcher the player had just opened for GTA IV.
+/// The legacy compiled store-launcher handoff game names, kept only for the
+/// package-data parity test.
+#[cfg(test)]
 pub(crate) fn platform_launcher_game_programs() -> &'static [&'static str]
 {
     return &["gtaiv.exe", "eflc.exe", "playgtaiv.exe", "gta5.exe", "gta5_enhanced.exe", "playgtav.exe"];

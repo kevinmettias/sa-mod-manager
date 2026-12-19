@@ -54,12 +54,14 @@ const LAUNCHER_SETTLE_LIMIT: Duration = Duration::from_secs(1);
 /// How long a launched program must run to count as the play session itself:
 /// short for a program that is the game, long for a launcher or a program that
 /// hands off to one, and long when the program is not known.
+#[cfg(test)]
 pub(crate) fn quick_exit_for(program: Option<&str>) -> Duration
 {
     let direct = program.is_some_and(is_direct_game_program);
     return if direct { DIRECT_GAME_QUICK_EXIT } else { QUICK_EXIT };
 }
 
+#[cfg(test)]
 fn is_direct_game_program(name: &str) -> bool
 {
     return crate::constants::direct_game_program_names()
@@ -78,7 +80,7 @@ fn quick_exit_for_install(game_root: &Path, program: Option<&str>) -> Duration
                     .any(|direct| direct.eq_ignore_ascii_case(name))
             })
     });
-    if package_direct || program.is_some_and(is_direct_game_program)
+    if package_direct
     {
         return DIRECT_GAME_QUICK_EXIT;
     }
@@ -103,30 +105,22 @@ pub(crate) fn wait_for_handed_off_game(game_root: &Path, launched_for: Duration,
     let mut played = false;
     let mut idle_since = Instant::now();
     // The launch package declares which games hand off to a store launcher and
-    // which launcher programs those are; compiled tables are the fallback when
-    // no package launch policy is loaded.
+    // which launcher programs those are.
     let launch_context = crate::game::GameContext::resolve(game_root);
     let launch_spec = launch_context.launch_spec();
-    let platform_launcher_games: Vec<String> = match &launch_spec
-    {
-        Some(spec) => spec.platform_launcher_games.clone(),
-        None => crate::constants::platform_launcher_game_programs()
-            .iter()
-            .map(|game| (*game).to_string())
-            .collect(),
-    };
-    let platform_launchers: Vec<(String, String)> = match &launch_spec
-    {
-        Some(spec) => spec
-            .platform_launchers
-            .iter()
-            .map(|launcher| (launcher.program.clone(), launcher.folder.clone()))
-            .collect(),
-        None => crate::constants::platform_launcher_programs()
-            .iter()
-            .map(|(program, folder)| ((*program).to_string(), (*folder).to_string()))
-            .collect(),
-    };
+    let platform_launcher_games: Vec<String> = launch_spec
+        .as_ref()
+        .map(|spec| spec.platform_launcher_games.clone())
+        .unwrap_or_default();
+    let platform_launchers: Vec<(String, String)> = launch_spec
+        .as_ref()
+        .map(|spec| {
+            spec.platform_launchers
+                .iter()
+                .map(|launcher| (launcher.program.clone(), launcher.folder.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
     // Only a game that hands itself to a store launcher waits on one.
     let uses_platform_launcher = program.is_some_and(|name| {
         platform_launcher_games
@@ -294,10 +288,10 @@ pub(crate) fn quick_exit_window() -> Duration
     return QUICK_EXIT;
 }
 
-/// Whether a store launcher (declared by the package's launch policy, or
-/// `constants::platform_launcher_programs` when none is loaded) started at or
-/// after `since_unix` is running. One already open before the launch (left in
-/// the tray by another game) does not hold it. Always `false` off Windows.
+/// Whether a store launcher (declared by the package's launch policy) started
+/// at or after `since_unix` is running. One already open before the launch
+/// (left in the tray by another game) does not hold it. Always `false` off
+/// Windows.
 pub(crate) fn is_platform_launcher_running_since(
     since_unix: u64,
     launchers: &[(String, String)],

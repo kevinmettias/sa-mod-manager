@@ -92,6 +92,10 @@ production and test path:
    resolved context now come only from the loaded package's `saves.toml` and
    `compatibility.toml` content rules, as do manual-payload rules, asset
    families, installer-package extensions and add-on pack listing guidance.
+   Launch classification and store-launcher handoff guidance now come only
+   from package `launch.toml` (`direct_game_program_names`,
+   `platform_launcher_programs` and `platform_launcher_game_programs` are
+   test-only parity oracles).
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
