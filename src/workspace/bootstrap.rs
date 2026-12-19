@@ -2,8 +2,11 @@ use crate::prelude::*;
 
 mod pe_header;
 mod component_checks;
+#[cfg(test)]
 mod gta_iv;
+#[cfg(test)]
 mod gta_v;
+#[cfg(test)]
 mod saints_row;
 
 pub(crate) use self::pe_header::pe_large_address_aware;
@@ -12,8 +15,11 @@ use self::component_checks::check_executable;
 use self::component_checks::check_essentials;
 use self::component_checks::check_file;
 use self::component_checks::check_dir;
+#[cfg(test)]
 use self::gta_iv::collect_gta_iv_bootstrap;
+#[cfg(test)]
 use self::gta_v::collect_gta_v_bootstrap;
+#[cfg(test)]
 use self::saints_row::collect_saints_row_bootstrap;
 
 #[derive(Clone, Debug, Serialize)]
@@ -40,36 +46,27 @@ pub(crate) struct BootstrapReport
 
 pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
 {
-pub(crate)     use crate::game::BootstrapKind;
     let context = crate::game::GameContext::resolve(game_root);
-    if let Some(install) = context.install.as_ref()
+    let spec = if context.install.is_some()
     {
-        if let Some(spec) = context
+        context
             .compiled_package()
-            .and_then(|package| package.bootstrap.as_ref())
-        {
-            return collect_spec_bootstrap(game_root, spec);
-        }
-        match install.adapter.bootstrap_kind()
-        {
-            BootstrapKind::GtaIv => return collect_gta_iv_bootstrap(game_root),
-            BootstrapKind::GtaV => return collect_gta_v_bootstrap(game_root),
-            BootstrapKind::SaintsRow =>
-            {
-                return collect_saints_row_bootstrap(game_root, install.adapter);
-            }
-            BootstrapKind::GtaSa => return collect_gta_sa_bootstrap(game_root),
-        }
+            .and_then(|package| package.bootstrap.clone())
     }
-    else if let Some(spec) = context.bootstrap_spec()
+    else
     {
-        return collect_spec_bootstrap(game_root, &spec);
-    }
-    return collect_gta_sa_bootstrap(game_root);
+        context.bootstrap_spec()
+    };
+    let Some(spec) = spec else
+    {
+        return finish_bootstrap_report(game_root, Vec::new());
+    };
+    return collect_spec_bootstrap(game_root, &spec);
 }
 
-/// The compiled GTA SA bootstrap checks, retained as the fallback when the
-/// bundled package does not declare `bootstrap.toml`.
+/// The compiled GTA SA bootstrap checks, retained only as the parity oracle
+/// for the bundled `bootstrap.toml` data.
+#[cfg(test)]
 fn collect_gta_sa_bootstrap(game_root: &Path) -> BootstrapReport
 {
     let mut checks = Vec::new();

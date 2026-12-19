@@ -98,7 +98,9 @@ production and test path:
    test-only parity oracles). Resolved-context readme path vocabulary,
    deployment strategy, conflict strategy and load-order strategy now come
    from loaded package specs, with neutral defaults when no package declares
-   them rather than compiled adapter fallbacks.
+   them rather than compiled adapter fallbacks. Bootstrap reports come only
+   from the loaded package's `bootstrap.toml` (the compiled collector modules
+   and GTA SA collector are test-only parity oracles).
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

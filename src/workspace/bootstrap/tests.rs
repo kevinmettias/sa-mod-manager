@@ -345,6 +345,7 @@ fn missing_required_bootstrap_is_an_error()
         unix_now()
     ));
     fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write game executable fixture");
     let report = collect_bootstrap_report(&root);
     assert!(report.errors > 0);
     assert!(report.checks.iter().any(|check| check.id == "exe" && !check.ok));
