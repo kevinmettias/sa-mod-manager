@@ -75,7 +75,7 @@ pub(crate) fn inspect_engine(game_root: &Path) -> Result<EngineReport, AppError>
         .with_context(|| format!("read game executable {}", executable.display()))?;
     let file_bytes = bytes.len() as u64;
     let image = inspect_pe(&bytes, &executable, file_bytes)?;
-    let install = discover_install_at(game_root);
+    let context = crate::game::GameContext::resolve(game_root);
     let mut renderer_files = Vec::new();
     let mut loader_files = Vec::new();
     for name in RENDERER_FILES
@@ -90,6 +90,15 @@ pub(crate) fn inspect_engine(game_root: &Path) -> Result<EngineReport, AppError>
         if game_root.join(name).is_file()
         {
             loader_files.push((*name).to_string());
+        }
+    }
+    for name in context.package_loaders()
+    {
+        let lower = name.to_ascii_lowercase();
+        if game_root.join(&name).is_file()
+            && !loader_files.iter().any(|known| known.eq_ignore_ascii_case(&lower))
+        {
+            loader_files.push(name);
         }
     }
     let mut notes = Vec::new();
@@ -122,7 +131,7 @@ pub(crate) fn inspect_engine(game_root: &Path) -> Result<EngineReport, AppError>
     }
     return Ok(EngineReport {
         game_root: game_root.display().to_string(),
-        adapter: install.map(|install| install.adapter.as_str().to_string()),
+        adapter: context.game_identity(),
         image,
         renderer_files,
         loader_files,

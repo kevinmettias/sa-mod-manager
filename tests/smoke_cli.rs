@@ -743,6 +743,7 @@ fn an_external_package_game_can_be_launched_through_its_package()
     let game = root.join("SeventhGame");
     fs::create_dir_all(&game).expect("create game folder");
     fs::copy(&ping, game.join("Seventh.exe")).expect("copy launch fixture");
+    fs::write(game.join("SeventhProxy.dll"), b"dll").expect("write loader fixture");
     let package = root.join("packages").join("seventh-game");
     fs::create_dir_all(&package).expect("create package folder");
     fs::write(
@@ -752,7 +753,7 @@ fn an_external_package_game_can_be_launched_through_its_package()
     .expect("write package manifest");
     fs::write(
         package.join("discovery.toml"),
-        "[discovery]\nexecutables = [\"Seventh.exe\"]\n",
+        "[discovery]\nexecutables = [\"Seventh.exe\"]\nloaders = [\"SeventhProxy.dll\"]\n",
     )
     .expect("write discovery spec");
     fs::write(
@@ -768,6 +769,24 @@ fn an_external_package_game_can_be_launched_through_its_package()
         ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
     ];
     let game_arg = game.display().to_string();
+    let engine = run_with_env(
+        &root,
+        &["engine", "inspect", "--json", "--game", &game_arg],
+        &env,
+    );
+    let engine: serde_json::Value = serde_json::from_slice(&engine.stdout).expect("parse engine json");
+    assert_eq!(
+        engine.pointer("/adapter").and_then(serde_json::Value::as_str),
+        Some("the-seventh-game"),
+        "engine inspection names the external package game: {engine}"
+    );
+    assert!(
+        engine
+            .pointer("/loader_files")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|files| files.iter().any(|name| name.as_str() == Some("SeventhProxy.dll"))),
+        "engine inspection recognizes the package-declared loader: {engine}"
+    );
     run_with_env(&root, &["init", "--game", &game_arg], &env);
     run_with_env(
         &root,

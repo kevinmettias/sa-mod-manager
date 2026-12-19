@@ -193,8 +193,7 @@ pub(crate) fn collect_experiment_record(
         generated_unix: unix_now(),
         manager_version: env!("CARGO_PKG_VERSION").to_string(),
         game_root: game_root.display().to_string(),
-        adapter: discover_install_at(game_root)
-            .map(|install| install.adapter.as_str().to_string()),
+        adapter: crate::game::GameContext::resolve(game_root).game_identity(),
         profile: profile_name.to_string(),
         profile_manifest_hash: profile_manifest_hash(game_root, profile_name).ok(),
         environment: ExperimentEnvironment {

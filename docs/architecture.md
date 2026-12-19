@@ -209,8 +209,9 @@ resolved for save scanning/snapshots/restore, launch executables, bootstrap
 and doctor checks, version records (`game version`), completion-gate and
 state/provenance reports, active-profile doctor launch/save checks, and
 import standalone-tool detection (its package executables are known game
-executables), and profile-bundle/wrap exports record the external game id and
-refuse import into another detected game. `depends` entries resolve package ids with optional version
+executables), engine inspection (package-declared loaders are recognized),
+experiment records, and profile-bundle/wrap exports record the external game
+id and refuse import into another detected game. `depends` entries resolve package ids with optional version
 requirements, rejecting missing, mismatched or cyclic dependencies; loaded
 dependency packages (which carry capabilities without claiming a discovery
 root, such as `rockstar-update-overlay`, `rockstar-launcher`, `volition-vpp`,

@@ -44,7 +44,8 @@ dependency capability composition works for external packages. The same
 payload carries copies of the external executable and declared loader, and
 `prepare-run` leaves both originals untouched, proving package discovery feeds
 copy protection. `tests/smoke_cli.rs::an_external_package_game_can_be_launched_through_its_package`
-starts and waits on a real external-package game executable through its
+inspects the real external-package executable and its package-declared loader
+with `engine inspect`, then starts and waits on the executable through its
 package's discovery and launch policy. Ambiguous roots are reported by `games`
 and refused by commands that address the root, with a smoke test for both.
 
