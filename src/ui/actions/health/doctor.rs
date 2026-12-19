@@ -3,7 +3,7 @@
 use super::super::super::san_andreas_mod_ui::{
     ConfirmAction, PendingConfirm, SanAndreasModUi,
 };
-use super::{collect_doctor_report, collect_bootstrap_report, interrupted_install, recover_interrupted_install, discover_install_at, read_active_profile, acquire_run_lock, apply_safe_doctor_fixes};
+use super::{collect_doctor_report, collect_bootstrap_report, interrupted_install, recover_interrupted_install, read_active_profile, acquire_run_lock, apply_safe_doctor_fixes};
 
 impl SanAndreasModUi
 {
@@ -121,9 +121,8 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         // These fixes are SA-specific (ModLoader profiles, IgnoreFiles,
         // per-folder priorities); other adapters use different mechanics.
-        let sa_install = discover_install_at(&game_root)
-            .map(|install| install.adapter.has_sa_runtime_mechanics())
-            .unwrap_or(false);
+        let context = crate::game::GameContext::resolve(&game_root);
+        let sa_install = context.has_modloader_runtime(context.adapter());
         if !sa_install
         {
             self.status = "no SA-specific safe fixes apply to this install".to_string();

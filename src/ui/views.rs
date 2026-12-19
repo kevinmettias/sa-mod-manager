@@ -84,12 +84,10 @@ impl SanAndreasModUi
             self.refresh_environment();
         }
         ui.add_space(UI_TINY_GAP);
-        let adapter = discover_install_at(&self.game_root()).map(|install| install.adapter);
+        let context = crate::game::GameContext::resolve(&self.game_root());
         // ModLoader is San Andreas-only; a persisted tab on another install
         // would render SA diagnostics against a GTA IV/Saints Row folder.
-        let sa_runtime = adapter
-            .map(|adapter| adapter.has_sa_runtime_mechanics())
-            .unwrap_or(false);
+        let sa_runtime = context.has_modloader_runtime(context.adapter());
         if self.tab == UiTab::ModLoader && !sa_runtime
         {
             self.tab = UiTab::Game;

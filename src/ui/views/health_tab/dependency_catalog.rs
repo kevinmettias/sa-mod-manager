@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use super::super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::{discover_install_at, collect_dependency_status, DependencyStatus, fetch_dependency, DependencyFetch};
+use super::{collect_dependency_status, DependencyStatus, fetch_dependency, DependencyFetch};
 
 impl SanAndreasModUi
 {
@@ -10,9 +10,8 @@ impl SanAndreasModUi
     /// The SA dependency catalog's present/missing rows.
     pub(in crate::ui::views) fn dependency_catalog_panel(&mut self, ui: &mut egui::Ui)
     {
-        let is_sa = discover_install_at(&self.game_root())
-            .map(|install| install.adapter.has_sa_runtime_mechanics())
-            .unwrap_or(false);
+        let context = crate::game::GameContext::resolve(&self.game_root());
+        let is_sa = context.has_modloader_runtime(context.adapter());
         if !is_sa
         {
             ui.weak("The dependency catalog covers GTA SA only.");
