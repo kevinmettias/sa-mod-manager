@@ -457,6 +457,13 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         }),
         "a dependency package contributes compatibility rules to the external game: {info}"
     );
+    let second_payload = root.join("alpha-mod.zip");
+    write_zip(&second_payload, &[("Alpha.sev", b"sev")]);
+    run_with_env(
+        &root,
+        &["import", &second_payload.display().to_string(), "--game", &game_arg],
+        &env,
+    );
 
     // Materializing a run deploys the placed files and cleanup removes them.
     let mod_config = game
@@ -474,6 +481,48 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             &game_arg,
         ],
         &env,
+    );
+    let second_config = game
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("alpha-mod")
+        .join("mod.json");
+    run_with_env(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &second_config.display().to_string(),
+            "--game",
+            &game_arg,
+        ],
+        &env,
+    );
+    run_with_env(
+        &root,
+        &["profile-order", "default", "seventh-mod", "1", "--game", &game_arg],
+        &env,
+    );
+    run_with_env(
+        &root,
+        &["profile-order", "default", "alpha-mod", "2", "--game", &game_arg],
+        &env,
+    );
+    let order = run_with_env(
+        &root,
+        &["load-order", "default", "--json", "--game", &game_arg],
+        &env,
+    );
+    let order: serde_json::Value = serde_json::from_slice(&order.stdout).expect("parse load order");
+    assert_eq!(
+        order.pointer("/order/0/id").and_then(serde_json::Value::as_str),
+        Some("alpha-mod"),
+        "the package load-order policy sorts alphabetically over profile order: {order}"
+    );
+    assert_eq!(
+        order.pointer("/order/1/id").and_then(serde_json::Value::as_str),
+        Some("seventh-mod"),
+        "{order}"
     );
     let preflight = run_with_env(
         &root,

@@ -34,6 +34,7 @@ codecs, load-order, adopt, compatibility, hazards, deployment, conflicts and lau
 policies, and runs the real binary through discovery, `game` inspection,
 `init`, save discovery/snapshot/restore, bootstrap verify, doctor diagnostics
 and log findings, preview, import/classification/placement, variant refusal,
+load-order solving (the package policy overrides reversed profile orders),
 adopt, `prepare-run`, `rollback`, `cleanup-run`, registration by `games --register`, selection
 by display name through `--install`, and package removal with profile/save
 preservation plus a missing-adapter error for the registered instance. It
