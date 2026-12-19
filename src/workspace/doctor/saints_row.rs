@@ -131,7 +131,7 @@ pub(super) fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall)
                     .iter()
                     .any(|prefix| lower.starts_with(prefix))
         }
-        None => install.adapter.is_runtime_patch_folder(name),
+        None => false,
     };
     let mods = game_root.join("mods");
     if mods.is_dir()
