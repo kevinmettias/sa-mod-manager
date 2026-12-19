@@ -25,7 +25,6 @@ pub(crate) use self::resolution::{
     resolve_game_at, resolve_game_id, saves_spec_for_adapter,
 };
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
-pub(crate) use self::content_guidance::ContentHazardKind;
 pub(crate) use self::bootstrap_checks::BootstrapKind;
 pub(crate) use self::adoption::AdoptStyle;
 pub(crate) use self::unknown_folder_placement::SourceShape;

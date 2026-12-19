@@ -15,36 +15,16 @@ pub(super) fn addon_package_reason(path: &str) -> Option<String>
     ));
 }
 
-/// Which catalog/hazard checks apply to a detected install: the SA runtime
-/// catalog, GTA IV's content hazards, GTA V's, or the Saints Row ones.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ContentHazardKind
-{
-    SaCatalog,
-    GtaIv,
-    GtaV,
-    SaintsRow,
-}
-
 /// Adapter-owned content guidance that is not a catalog rule: GTA V add-on DLC
 /// packages need registration in `dlclist.xml`, which other adapters have no
 /// concept of.
 impl GameAdapterId
 {
-    pub(crate) fn content_hazard_kind(self) -> ContentHazardKind
+    /// Whether this adapter still uses the compiled SA compatibility catalog
+    /// for profile hazards that its package does not yet declare as rules.
+    pub(crate) fn uses_sa_catalog_hazards(self) -> bool
     {
-        return match self
-        {
-            GameAdapterId::GtaSa => ContentHazardKind::SaCatalog,
-            GameAdapterId::GtaIv => ContentHazardKind::GtaIv,
-            GameAdapterId::GtaV => ContentHazardKind::GtaV,
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered =>
-            {
-                ContentHazardKind::SaintsRow
-            }
-        };
+        return matches!(self, GameAdapterId::GtaSa);
     }
 
     pub(crate) fn add_on_pack_registration_reason(self, path: &str) -> Option<String>

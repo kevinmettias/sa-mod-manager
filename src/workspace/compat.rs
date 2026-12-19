@@ -13,7 +13,9 @@ pub(crate) use self::catalog_rules::{CompatFinding, check_profile_compat, apply_
 pub(crate) use self::file_conflicts::{ProviderDifference, ProfileConflict, group_conflicts_by_asset_family, profile_winner_map, pick_effective_winner, ShadowedMod, collect_profile_conflicts, collect_profile_conflict_report, protected_target_kind, protected_target_kind_for_context, is_documentation_target, file_conflict_warnings, collect_mod_conflict_summary, ModConflictReport, ConflictDifferenceReport, collect_conflict_differences, idle_winner_rules, winner_override_problems, losing_differences_for_mod, patch_template_for_target, single_value_patch_document, is_config_conflict_target, ConflictPreference, prefer_conflict_copy};
 use self::file_conflicts::{is_false_flag, provider_differences};
 pub(crate) use self::manual_steps::{BootstrapCollision, collect_bootstrap_collisions, collect_manual_step_collisions, ManualStepTarget, ManualStepTargetReport, CrossKindCollision, collect_cross_kind_collisions, collect_manual_step_targets, collect_manual_step_inventory, set_step_choice, clear_step_choice, StepSuggestion, StepSuggestionReport, suggest_step_choices, apply_step_suggestions, stale_step_choices};
-pub(crate) use self::content_hazards::{collect_saints_row_warnings, collect_spec_warnings, collect_gta_v_warnings, collect_gta_iv_warnings};
+pub(crate) use self::content_hazards::collect_spec_warnings;
+#[cfg(test)]
+pub(crate) use self::content_hazards::{collect_saints_row_warnings, collect_gta_v_warnings, collect_gta_iv_warnings};
 pub(crate) use self::explain::{Explanation, DifferenceDetail, explain_target_with_diff};
 pub(crate) use self::profile_content::{is_deployed_by_run, profile_run_targets};
 use self::profile_content::{profile_ids, indexed_mods};

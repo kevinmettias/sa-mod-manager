@@ -2,14 +2,20 @@
 
 use super::{Path, AppError, indexed_mods, build_content_index, ContentEntry, discover_install_at, BTreeSet, is_deployed_by_run, IndexedMod, state_directory};
 
+#[cfg(test)]
 mod saints_row;
 mod spec;
+#[cfg(test)]
 mod gta_v;
+#[cfg(test)]
 mod gta_iv;
 
+#[cfg(test)]
 pub(crate) use self::saints_row::collect_saints_row_warnings;
 pub(crate) use self::spec::collect_spec_warnings;
+#[cfg(test)]
 pub(crate) use self::gta_v::collect_gta_v_warnings;
+#[cfg(test)]
 pub(crate) use self::gta_iv::collect_gta_iv_warnings;
 
 /// How many archives a layer-order finding samples.

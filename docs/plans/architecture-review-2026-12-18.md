@@ -103,6 +103,10 @@ production and test path:
    and GTA SA collector are test-only parity oracles). Runtime log tails/names
    for last-run and doctor checks come only from package `diagnostics.toml`
    (the compiled runtime-log table module is test-only parity data).
+   Profile content hazards come from package `hazards.toml` (GTA IV/V/Saints
+   Row compiled hazard collectors are test-only parity oracles); the SA
+   compatibility-catalog fallback remains explicitly gated to the SA install
+   adapter until its package declares equivalent hazard rules.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
