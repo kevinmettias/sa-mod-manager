@@ -150,7 +150,7 @@ fn collect_adapter_doctor_report(
             .unwrap_or_else(|| crate::capabilities::package_store::DiagnosticsSpec::default());
         return Ok(collect_external_package_doctor(game_root, &spec));
     }
-    if context.install.is_none() || !context.has_modloader_runtime(None)
+    if context.install.is_none() || !context.has_modloader_runtime()
     {
         let mut findings = Vec::new();
         collect_library_findings(game_root, &mut findings);

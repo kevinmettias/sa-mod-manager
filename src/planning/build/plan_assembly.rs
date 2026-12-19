@@ -96,11 +96,11 @@ pub(super) fn drop_user_data_operations(
             .collect();
         let has_save = names
             .iter()
-            .any(|name| context.is_save_file_name(adapter, name));
+            .any(|name| context.is_save_file_name(name));
         let user_data_only = has_save
             && names
                 .iter()
-                .all(|name| context.is_user_data_file_name(adapter, name));
+                .all(|name| context.is_user_data_file_name(name));
         if user_data_only
         {
             warnings.push(format!(

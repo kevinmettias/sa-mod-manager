@@ -19,7 +19,7 @@ pub(super) fn target_family<'a>(
 ) -> Option<&'a str>
 {
     let extension = target.rsplit('.').next().unwrap_or("");
-    return context.asset_family(adapter, extension);
+    return context.asset_family(extension);
 }
 
 /// One content target available to compose from, with its providers.

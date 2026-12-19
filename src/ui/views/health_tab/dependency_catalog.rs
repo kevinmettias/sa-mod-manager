@@ -11,7 +11,7 @@ impl SanAndreasModUi
     pub(in crate::ui::views) fn dependency_catalog_panel(&mut self, ui: &mut egui::Ui)
     {
         let context = crate::game::GameContext::resolve(&self.game_root());
-        let is_sa = context.has_modloader_runtime(context.adapter());
+        let is_sa = context.has_modloader_runtime();
         if !is_sa
         {
             ui.weak("The dependency catalog covers GTA SA only.");

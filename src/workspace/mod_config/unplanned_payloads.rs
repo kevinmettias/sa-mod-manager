@@ -39,13 +39,13 @@ pub(super) fn is_payload_planned(
     // run copies.
     let installer_package = path
         .rsplit_once('.')
-        .is_some_and(|(_, extension)| context.is_installer_package_extension(adapter, extension));
+        .is_some_and(|(_, extension)| context.is_installer_package_extension(extension));
     if installer_package || payload.tool == "game executable"
     {
         return false;
     }
     // A copied GTA V add-on pack still has to be listed in dlclist.xml.
-    if context.needs_pack_listing(adapter, &plan.game_root, &path)
+    if context.needs_pack_listing(&plan.game_root, &path)
     {
         return false;
     }

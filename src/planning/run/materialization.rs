@@ -180,7 +180,7 @@ pub(super) fn materialize_profile_for_run_inner(
     // their own load-order/overlay strategies.
     let context = crate::game::GameContext::resolve(game_root);
     let adapter = context.adapter();
-    if let Some(strategy) = context.deployment_strategy(adapter)
+    if let Some(strategy) = context.deployment_strategy()
         && !strategy.supports_copy_materialization()
     {
         let name = adapter
@@ -192,7 +192,7 @@ pub(super) fn materialize_profile_for_run_inner(
             name
         )));
     }
-    let sa_runtime = context.has_modloader_runtime(adapter);
+    let sa_runtime = context.has_modloader_runtime();
     if sa_runtime
     {
         let activate = activate.is_active();

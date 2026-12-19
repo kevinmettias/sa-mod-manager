@@ -87,7 +87,7 @@ impl SanAndreasModUi
         let context = crate::game::GameContext::resolve(&self.game_root());
         // ModLoader is San Andreas-only; a persisted tab on another install
         // would render SA diagnostics against a GTA IV/Saints Row folder.
-        let sa_runtime = context.has_modloader_runtime(context.adapter());
+        let sa_runtime = context.has_modloader_runtime();
         if self.tab == UiTab::ModLoader && !sa_runtime
         {
             self.tab = UiTab::Game;

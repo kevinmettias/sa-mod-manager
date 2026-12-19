@@ -211,7 +211,7 @@ pub(in crate::planning::analysis) fn multi_folder_target(
     {
         return MultiFolderTarget::KeepFolderName;
     }
-    if game_context.readme_loader_named(adapter, line)
+    if game_context.readme_loader_named(line)
     {
         return MultiFolderTarget::Named("modloader".to_string());
     }

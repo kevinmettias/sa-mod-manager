@@ -84,14 +84,14 @@ pub(crate) fn collect_manual_payloads_for_context(
         .iter()
         .filter(|entry| !entry.is_dir)
         .filter_map(|entry| normalize_path(&entry.path).rsplit('/').next().map(str::to_string))
-        .any(|name| context.is_save_file_name(adapter, &name));
+        .any(|name| context.is_save_file_name(&name));
     let mut payloads: Vec<ManualPayload> = Vec::new();
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let path = normalize_path(&entry.path);
         let name = path.rsplit('/').next().unwrap_or(&path);
-        let user_data = context.is_save_file_name(adapter, name)
-            || (has_save && context.is_user_data_file_name(adapter, name));
+        let user_data = context.is_save_file_name(name)
+            || (has_save && context.is_user_data_file_name(name));
         if user_data
         {
             payloads.push(ManualPayload {
@@ -143,12 +143,12 @@ pub(crate) fn collect_manual_payloads_for_context(
             continue;
         };
         let extension = extension.to_ascii_lowercase();
-        let (tool, reason) = match context.manual_payload_rule(adapter, &extension)
+        let (tool, reason) = match context.manual_payload_rule(&extension)
         {
             Some((tool, reason)) =>
             {
                 let reason = context
-                    .add_on_pack_registration_reason(adapter, &path)
+                    .add_on_pack_registration_reason(&path)
                     .unwrap_or_else(|| reason.to_string());
                 (tool.to_string(), reason)
             }

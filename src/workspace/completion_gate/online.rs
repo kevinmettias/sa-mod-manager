@@ -34,9 +34,9 @@ pub(super) fn collect_online_item(
     let policy = crate::prelude::profile_online_policy(game_root, profile_name)?;
     let readiness = crate::prelude::profile_online_readiness(game_root, profile_name, policy);
     let online = online_policy_item_for_game(
-        &context.game_display_name(adapter),
-        context.has_online_services(adapter),
-        &context.verified_offline_launch_arguments(adapter),
+        &context.game_display_name(),
+        context.has_online_services(),
+        &context.verified_offline_launch_arguments(),
         policy,
         readiness,
         profile_name,

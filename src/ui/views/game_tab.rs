@@ -290,7 +290,7 @@ impl SanAndreasModUi
             });
         }
 
-        if crate::game::GameContext::resolve(&self.game_root()).has_modloader_runtime(None)
+        if crate::game::GameContext::resolve(&self.game_root()).has_modloader_runtime()
         {
             ui.separator();
             ui.collapsing("Dependencies (SA catalog)", |ui| {

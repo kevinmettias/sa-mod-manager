@@ -48,7 +48,7 @@ pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
     print_game_infrastructure(game_root, &context);
     // CLEO's script/module inventory describes the ModLoader runtime; another
     // game's content lives in its package-declared content folders.
-    if context.has_modloader_runtime(context.adapter())
+    if context.has_modloader_runtime()
     {
         return print_game_script_inventory(game_root);
     }

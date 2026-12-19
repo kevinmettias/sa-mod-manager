@@ -16,7 +16,7 @@ pub(super) fn dependency_status_from(game_root: &Path, catalog: Vec<Dependency>)
     let context = crate::game::GameContext::resolve(game_root);
     let is_sa = if context.has_resolved_game()
     {
-        context.has_modloader_runtime(context.adapter())
+        context.has_modloader_runtime()
     }
     else
     {

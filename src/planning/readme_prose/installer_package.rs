@@ -19,5 +19,5 @@ pub(crate) fn is_installer_name(
         return false;
     };
     let extension = extension.trim_matches(|character: char| !character.is_ascii_alphanumeric());
-    return context.is_installer_package_extension(adapter, extension);
+    return context.is_installer_package_extension(extension);
 }

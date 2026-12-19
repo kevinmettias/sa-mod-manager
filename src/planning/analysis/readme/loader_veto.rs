@@ -19,7 +19,7 @@ pub(in crate::planning::analysis) fn apply_readme_placement_vetoes(report: &mut 
         .readme_documents
         .iter()
         .any(|document| {
-            context.readme_loader_ruled_out(adapter, &document.text.to_lowercase())
+            context.readme_loader_ruled_out(&document.text.to_lowercase())
         });
     if !vetoed
     {

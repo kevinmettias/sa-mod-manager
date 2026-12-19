@@ -183,9 +183,9 @@ pub(crate) fn profile_online_readiness(
             return OnlineReadiness::Unknown;
         }
         let adapter = context.adapter();
-        return if context.has_online_services(adapter)
+        return if context.has_online_services()
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-            && !context.verified_offline_launch_arguments(adapter).is_empty()
+            && !context.verified_offline_launch_arguments().is_empty()
         {
             OnlineReadiness::AuthorizedOffline
         }
@@ -296,7 +296,7 @@ pub(crate) fn online_launch_gate(
         )));
     }
     let adapter = context.adapter();
-    let services = if context.has_online_services(adapter)
+    let services = if context.has_online_services()
     {
         OnlineServices::Present
     }
@@ -304,10 +304,10 @@ pub(crate) fn online_launch_gate(
     {
         OnlineServices::Absent
     };
-    let arguments = context.verified_offline_launch_arguments(adapter);
+    let arguments = context.verified_offline_launch_arguments();
     return resolve_offline_arguments_named(
         profile_name,
-        &context.game_display_name(adapter),
+        &context.game_display_name(),
         services,
         &arguments,
     );

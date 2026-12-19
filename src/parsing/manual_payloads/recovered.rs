@@ -81,7 +81,7 @@ pub(super) fn manual_rule_for(
 {
     if let Some((_, extension)) = path_lower.rsplit_once('.')
     {
-        if let Some((tool, reason)) = context.manual_payload_rule(adapter, extension)
+        if let Some((tool, reason)) = context.manual_payload_rule(extension)
         {
             return ManualRule { tool: tool.to_string(), reason: reason.to_string() };
         }

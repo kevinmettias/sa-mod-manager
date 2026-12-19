@@ -41,7 +41,7 @@ pub(super) fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppErr
         let context = crate::game::GameContext::resolve(&game_root);
         let sa_install = if context.has_resolved_game()
         {
-            context.has_modloader_runtime(context.adapter())
+            context.has_modloader_runtime()
         }
         else
         {

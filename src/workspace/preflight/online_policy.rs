@@ -33,17 +33,17 @@ pub(super) fn push_online_policy_warning(
         return;
     }
     let adapter = context.adapter();
-    if !context.has_online_services(adapter)
+    if !context.has_online_services()
     {
         return;
     }
-    let arguments = context.verified_offline_launch_arguments(adapter);
+    let arguments = context.verified_offline_launch_arguments();
     if arguments.is_empty()
     {
         outcome.warnings.push(format!(
             "profile `{}` is marked single-player, but {} has online services and no verified offline launch; managed launches are refused. Do not launch this profile manually while online.",
             profile.name,
-            context.game_display_name(adapter)
+            context.game_display_name()
         ));
         return;
     }

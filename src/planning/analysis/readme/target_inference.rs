@@ -23,7 +23,7 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
     {
         return Some("CLEO".to_string());
     }
-    if game_context.readme_loader_named(adapter, line)
+    if game_context.readme_loader_named(line)
     {
         return Some("modloader".to_string());
     }

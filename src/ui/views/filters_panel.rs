@@ -19,7 +19,7 @@ impl SanAndreasModUi
         let install = discover_install_at(&self.game_root());
         let has_sa_runtime = if install.is_some()
         {
-            crate::game::GameContext::resolve(&self.game_root()).has_modloader_runtime(None)
+            crate::game::GameContext::resolve(&self.game_root()).has_modloader_runtime()
         }
         else
         {

@@ -183,7 +183,12 @@ production and test path:
    Saints Row sub-profile checks read package `game.toml` `[ui] doctor_profile`
    metadata, and doctor no longer runs San Andreas checks for an unknown root
    or a compiled install whose package is absent: those reports now contain
-   only adapter-independent manager checks.
+   only adapter-independent manager checks. `GameContext` policy methods
+   (online services, offline launch arguments, ModLoader runtime, display name,
+   deployment/conflict strategies, manual-payload and readme/save/user-data
+   rules, asset families, installer/add-on guidance) no longer accept an
+   `Option<GameAdapterId>` parameter; they read the resolved context directly,
+   removing compiled adapter arguments from policy call sites.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

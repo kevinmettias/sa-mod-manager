@@ -28,7 +28,7 @@ impl PlanPlacement
             game_root: game_root.to_path_buf(),
             external,
             compatibility,
-            modloader_runtime: context.has_modloader_runtime(None),
+            modloader_runtime: context.has_modloader_runtime(),
         };
     }
 

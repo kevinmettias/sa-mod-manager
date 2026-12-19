@@ -233,7 +233,7 @@ impl GameContext
     }
 
     /// Whether the game has official online services, from package metadata.
-    pub(crate) fn has_online_services(&self, _adapter: Option<GameAdapterId>) -> bool
+    pub(crate) fn has_online_services(&self) -> bool
     {
         return self
             .metadata()
@@ -243,10 +243,7 @@ impl GameContext
 
     /// Verified offline launch arguments for a single-player managed launch,
     /// from package metadata.
-    pub(crate) fn verified_offline_launch_arguments(
-        &self,
-        _adapter: Option<GameAdapterId>,
-    ) -> Vec<String>
+    pub(crate) fn verified_offline_launch_arguments(&self) -> Vec<String>
     {
         return self
             .metadata()
@@ -256,7 +253,7 @@ impl GameContext
 
     /// Whether the game uses the San Andreas-style ModLoader runtime mechanics
     /// (ModLoader profiles/priorities, CLEO layout, compatibility catalog).
-    pub(crate) fn has_modloader_runtime(&self, _adapter: Option<GameAdapterId>) -> bool
+    pub(crate) fn has_modloader_runtime(&self) -> bool
     {
         return self
             .metadata()
@@ -264,7 +261,7 @@ impl GameContext
             .unwrap_or(false);
     }
 
-    pub(crate) fn game_display_name(&self, _adapter: Option<GameAdapterId>) -> String
+    pub(crate) fn game_display_name(&self) -> String
     {
         if let Some(name) = self.metadata().and_then(|metadata| metadata.name.clone())
         {
@@ -382,11 +379,7 @@ impl GameContext
     /// The game-relative destination a readme line spells out as a path, using
     /// the loaded package's readme vocabulary when present, else the compiled
     /// adapter vocabulary.
-    pub(crate) fn readme_path_target(
-        &self,
-        _adapter: Option<GameAdapterId>,
-        line: &str,
-    ) -> Option<PathBuf>
+    pub(crate) fn readme_path_target(&self, line: &str) -> Option<PathBuf>
     {
         let spec = self.placement_spec()?;
         return crate::game_strategies::DestinationMap::from_spec(spec)
@@ -395,10 +388,7 @@ impl GameContext
 
     /// How a run materializes files for this game, from package deployment
     /// policy.
-    pub(crate) fn deployment_strategy(
-        &self,
-        _adapter: Option<GameAdapterId>,
-    ) -> Option<crate::game::DeploymentStrategy>
+    pub(crate) fn deployment_strategy(&self) -> Option<crate::game::DeploymentStrategy>
     {
         let package = if self.install.is_some()
         {
@@ -416,10 +406,7 @@ impl GameContext
 
     /// Conflict policy for this game, from package conflicts policy (path when
     /// none is declared).
-    pub(crate) fn conflict_strategy(
-        &self,
-        _adapter: Option<GameAdapterId>,
-    ) -> crate::game::ConflictStrategy
+    pub(crate) fn conflict_strategy(&self) -> crate::game::ConflictStrategy
     {
         let package = if self.install.is_some()
         {
@@ -443,14 +430,10 @@ impl GameContext
 
     /// Whether a target under a mod folder is a shared game resource this
     /// game's conflict strategy merges by record.
-    pub(crate) fn has_game_resource_file_merge(
-        &self,
-        adapter: Option<GameAdapterId>,
-        target: &str,
-    ) -> bool
+    pub(crate) fn has_game_resource_file_merge(&self, target: &str) -> bool
     {
         return crate::game_strategies::has_game_resource_file_merge_with(
-            self.conflict_strategy(adapter),
+            self.conflict_strategy(),
             target,
         );
     }
@@ -489,11 +472,7 @@ impl GameContext
 
     /// The manual-payload rule for one extension from the loaded package's
     /// `compatibility.toml`.
-    pub(crate) fn manual_payload_rule(
-        &self,
-        _adapter: Option<GameAdapterId>,
-        extension: &str,
-    ) -> Option<(&str, &str)>
+    pub(crate) fn manual_payload_rule(&self, extension: &str) -> Option<(&str, &str)>
     {
         let spec = self.compatibility()?;
         let lower = extension.to_ascii_lowercase();
@@ -521,11 +500,7 @@ impl GameContext
     }
 
     /// Whether a lowercased readme rules out this game's loader layout.
-    pub(crate) fn readme_loader_ruled_out(
-        &self,
-        adapter: Option<GameAdapterId>,
-        lower: &str,
-    ) -> bool
+    pub(crate) fn readme_loader_ruled_out(&self, lower: &str) -> bool
     {
         if let Some(spec) = self.readme_spec()
         {
@@ -550,18 +525,12 @@ impl GameContext
             }
             return !spec.loader_names.iter().any(|name| rest.contains(name));
         }
-        let _ = adapter;
         return false;
     }
 
     /// Whether a readme line names this game's loader folder.
-    pub(crate) fn readme_loader_named(
-        &self,
-        adapter: Option<GameAdapterId>,
-        line: &str,
-    ) -> bool
+    pub(crate) fn readme_loader_named(&self, line: &str) -> bool
     {
-        let _ = adapter;
         let lower = line.to_ascii_lowercase();
         let Some(spec) = self.readme_spec() else
         {
@@ -572,11 +541,7 @@ impl GameContext
 
     /// Whether a file name is one of this game's save files, using the loaded
     /// package's save specification.
-    pub(crate) fn is_save_file_name(
-        &self,
-        _adapter: Option<GameAdapterId>,
-        name: &str,
-    ) -> bool
+    pub(crate) fn is_save_file_name(&self, name: &str) -> bool
     {
         let package = if self.install.is_some()
         {
@@ -595,13 +560,9 @@ impl GameContext
 
     /// Whether a file name belongs to the player's profile/user-data files
     /// written beside saves, using package content rules.
-    pub(crate) fn is_user_data_file_name(
-        &self,
-        adapter: Option<GameAdapterId>,
-        name: &str,
-    ) -> bool
+    pub(crate) fn is_user_data_file_name(&self, name: &str) -> bool
     {
-        if self.is_save_file_name(adapter, name)
+        if self.is_save_file_name(name)
         {
             return true;
         }
@@ -625,11 +586,7 @@ impl GameContext
 
     /// The asset family an extension belongs to from the loaded package's
     /// compatibility content rules.
-    pub(crate) fn asset_family(
-        &self,
-        _adapter: Option<GameAdapterId>,
-        extension: &str,
-    ) -> Option<&str>
+    pub(crate) fn asset_family(&self, extension: &str) -> Option<&str>
     {
         let spec = self.compatibility()?;
         let lower = extension.to_ascii_lowercase();
@@ -645,11 +602,7 @@ impl GameContext
 
     /// Whether an extension names an installer package a tool applies, from
     /// the loaded package's compatibility rules.
-    pub(crate) fn is_installer_package_extension(
-        &self,
-        _adapter: Option<GameAdapterId>,
-        extension: &str,
-    ) -> bool
+    pub(crate) fn is_installer_package_extension(&self, extension: &str) -> bool
     {
         let Some(spec) = self.compatibility() else
         {
@@ -664,11 +617,7 @@ impl GameContext
 
     /// Guidance for an add-on pack that must be listed in the game's pack list
     /// before the game loads it, from loaded package compatibility rules.
-    pub(crate) fn add_on_pack_registration_reason(
-        &self,
-        _adapter: Option<GameAdapterId>,
-        path: &str,
-    ) -> Option<String>
+    pub(crate) fn add_on_pack_registration_reason(&self, path: &str) -> Option<String>
     {
         let spec = self.compatibility()?;
         let addon = spec.addon_packs.as_ref()?;
@@ -681,12 +630,7 @@ impl GameContext
 
     /// Whether a copied add-on pack still needs a pack-list entry, from loaded
     /// package compatibility rules.
-    pub(crate) fn needs_pack_listing(
-        &self,
-        _adapter: Option<GameAdapterId>,
-        game_root: &Path,
-        path: &str,
-    ) -> bool
+    pub(crate) fn needs_pack_listing(&self, game_root: &Path, path: &str) -> bool
     {
         let Some(spec) = self.compatibility() else
         {

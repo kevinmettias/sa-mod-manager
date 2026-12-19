@@ -122,7 +122,7 @@ impl SanAndreasModUi
         // These fixes are SA-specific (ModLoader profiles, IgnoreFiles,
         // per-folder priorities); other adapters use different mechanics.
         let context = crate::game::GameContext::resolve(&game_root);
-        let sa_install = context.has_modloader_runtime(context.adapter());
+        let sa_install = context.has_modloader_runtime();
         if !sa_install
         {
             self.status = "no SA-specific safe fixes apply to this install".to_string();

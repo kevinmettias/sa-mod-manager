@@ -25,7 +25,7 @@ pub(crate) fn protected_target_kind_for_context(
         return Some("runtime-layer".to_string());
     }
     let name = target.rsplit('/').next().unwrap_or(target);
-    let is_save = context.is_some_and(|context| context.is_save_file_name(adapter, name));
+    let is_save = context.is_some_and(|context| context.is_save_file_name(name));
     if is_save
     {
         return Some("save".to_string());

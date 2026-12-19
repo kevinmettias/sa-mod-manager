@@ -90,7 +90,7 @@ pub(crate) fn group_conflicts_by_asset_family(
             .rsplit_once('.')
             .map(|(_, extension)| extension)
             .unwrap_or_default();
-        if let Some(family) = context.asset_family(adapter, extension)
+        if let Some(family) = context.asset_family(extension)
         {
             groups
                 .entry(family.to_string())
@@ -150,7 +150,7 @@ pub(crate) fn collect_profile_conflict_report(
             winner_override: claims.first().cloned(),
             protected: protected_target_kind_for_context(Some(&context), adapter, &entry.target),
             documentation: is_documentation_target(&entry.target),
-            mergeable: context.has_game_resource_file_merge(adapter, &entry.target),
+            mergeable: context.has_game_resource_file_merge(&entry.target),
         });
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));

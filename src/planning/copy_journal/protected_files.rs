@@ -100,5 +100,5 @@ pub(crate) fn is_save_file(file: &Path, game_root: &Path) -> bool
         return false;
     };
     let context = crate::game::GameContext::resolve(game_root);
-    return context.is_save_file_name(context.adapter(), name);
+    return context.is_save_file_name(name);
 }

@@ -100,7 +100,7 @@ pub(in crate::planning::analysis) fn is_loader_free_alternative(
             .iter()
             .any(|phrase| scope.contains(phrase))
     });
-    return names_loader_free && !game_context.readme_loader_ruled_out(adapter, document_lower);
+    return names_loader_free && !game_context.readme_loader_ruled_out(document_lower);
 }
 
 /// Keep a copy step as an offer below the automatic threshold, with the

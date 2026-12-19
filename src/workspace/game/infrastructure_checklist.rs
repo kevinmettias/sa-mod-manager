@@ -19,7 +19,7 @@ pub(super) fn print_game_infrastructure(
             if check.present { "present" } else { "missing" }
         );
     }
-    if context.has_modloader_runtime(context.adapter())
+    if context.has_modloader_runtime()
     {
         println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));
         print_game_version(game_root);

@@ -129,7 +129,7 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
     });
     // ModLoader priorities and the dependency catalog describe the SA runtime
     // layout; reporting them for another adapter would be misleading.
-    let sa_layout = context.has_modloader_runtime(context.adapter())
+    let sa_layout = context.has_modloader_runtime()
         || (context.install.is_none() && context.external_packages.is_empty());
     let priorities = if sa_layout
     {
