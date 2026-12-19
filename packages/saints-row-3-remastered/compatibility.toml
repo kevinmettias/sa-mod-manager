@@ -1,12 +1,4 @@
-# Extensions Saints Row packages cannot install by copying.
-[[manual_payload]]
-extensions = ["vcdiff", "xdelta"]
-tool = "xdelta3-compatible patcher"
-reason = "binary patch must be applied by the game's patcher, not copied"
-
-[tool_steps]
-tool_step_extensions = ["vcdiff", "xdelta"]
-
+# Content rules for a Saints Row: The Third Remastered profile (binary patch payload rules come from a dependency package).
 [content]
 mods_folder_mod_root = true
 is_64_bit = true

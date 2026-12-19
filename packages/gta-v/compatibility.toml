@@ -1,26 +1,12 @@
-# Extensions GTA V packages cannot install by copying, and the add-on pack
-# folder whose packs also need a dlclist.xml entry.
+# RAGE archive extensions not covered by the shared archive payload rules, and
+# the add-on pack folder whose packs also need a dlclist.xml entry.
 [[manual_payload]]
-extensions = ["img", "rpf", "wtd", "wad", "dff", "txd", "dat", "wdr", "wft", "wbn", "ydr", "yft", "ydd", "ymap"]
+extensions = ["wtd", "wad", "dff", "txd", "dat", "wdr", "wft", "wbn", "ydr", "yft", "ydd", "ymap"]
 tool = "OpenIV"
 reason = "game archive content must be inserted with OpenIV; the manager does not edit archives"
 
-[[manual_payload]]
-extensions = ["oiv"]
-tool = "OpenIV"
-reason = "OpenIV package (.oiv); apply it in OpenIV, not as loose files"
-
-[[manual_payload]]
-extensions = ["vcdiff", "xdelta"]
-tool = "xdelta3-compatible patcher"
-reason = "binary patch must be applied by the game's patcher, not copied"
-
 [addon_packs]
 official_folder = "update/x64/dlcpacks"
-
-[tool_steps]
-installer_extensions = ["oiv"]
-tool_step_extensions = ["oiv", "vcdiff", "xdelta"]
 
 [content]
 loose_overlay_folder = "lml"

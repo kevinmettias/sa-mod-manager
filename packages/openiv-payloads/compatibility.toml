@@ -1,0 +1,14 @@
+# Archive payloads shared by games that install archives and packages through OpenIV.
+[[manual_payload]]
+extensions = ["img", "rpf"]
+tool = "OpenIV"
+reason = "game archive content must be inserted with OpenIV; the manager does not edit archives"
+
+[[manual_payload]]
+extensions = ["oiv"]
+tool = "OpenIV"
+reason = "OpenIV package (.oiv); apply it in OpenIV, not as loose files"
+
+[tool_steps]
+installer_extensions = ["oiv"]
+tool_step_extensions = ["oiv"]

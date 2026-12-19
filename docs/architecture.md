@@ -209,11 +209,13 @@ resolved for save scanning/snapshots/restore, launch executables, bootstrap
 and doctor checks. `depends` entries resolve package ids with optional version
 requirements, rejecting missing, mismatched or cyclic dependencies; loaded
 dependency packages (which carry capabilities without claiming a discovery
-root, such as `rockstar-update-overlay`, `rockstar-launcher` and
-`volition-vpp`) contribute additive capability data to their dependents:
-`hazards.toml` rules merge with the dependent package's own rules winning on
-id collisions, and `launch.toml` programs and store launchers are unioned
-(own entries first).
+root, such as `rockstar-update-overlay`, `rockstar-launcher`, `volition-vpp`,
+`patch-payloads` and `openiv-payloads`) contribute additive capability data
+to their dependents: `hazards.toml` rules merge with the dependent package's
+own rules winning on id collisions, `launch.toml` programs and store launchers
+are unioned (own entries first), and `compatibility.toml` manual-payload rules
+for unclaimed extensions plus tool-step extension lists are merged while the
+dependent package keeps its own content flags and add-on layout.
 
 Archive packaging outside that flow is explicit: `oiv export` writes an OpenIV
 package scaffold from a mod's source and never edits the game; dependency

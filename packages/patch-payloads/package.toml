@@ -1,0 +1,6 @@
+id = "patch-payloads"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "patch-payloads"
+capabilities = ["compatibility"]
+depends = []

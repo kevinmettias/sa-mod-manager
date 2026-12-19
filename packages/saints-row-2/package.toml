@@ -3,4 +3,4 @@ version = "0.1.0"
 contract = "1.0-draft"
 adapter = "saints-row-2"
 capabilities = ["hazards", "deployment", "conflicts", "load-order", "compatibility", "discovery", "game", "save-layout", "progress", "world-map", "adopt", "placement", "saves", "launch", "bootstrap"]
-depends = ["volition-vpp"]
+depends = ["volition-vpp", "patch-payloads"]

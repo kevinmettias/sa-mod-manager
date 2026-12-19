@@ -691,17 +691,22 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
         GameAdapterId::SaintsRow3Remastered,
     ]
     {
-        let spec = set
+        let record = set
             .records()
             .iter()
-            .find_map(|record| match &record.outcome
-            {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
-                {
-                    package.compatibility.as_ref()
-                }
-                _ => None,
+            .find(|record| {
+                matches!(
+                    &record.outcome,
+                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                )
             })
+            .expect("bundled adapter package is loaded");
+        let resolved = set
+            .resolved(&record.id)
+            .expect("bundled adapter package resolves");
+        let spec = resolved
+            .compatibility
+            .as_ref()
             .expect("bundled adapter package declares compatibility data");
         for extension in extensions
         {

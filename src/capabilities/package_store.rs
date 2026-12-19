@@ -692,7 +692,82 @@ impl PackageSet
         let mut resolved = package.clone();
         resolved.hazards = self.effective_hazards(id, &mut BTreeSet::new());
         resolved.launch = self.effective_launch(id, &mut BTreeSet::new());
+        resolved.compatibility = self.effective_compatibility(id, &mut BTreeSet::new());
         return Some(resolved);
+    }
+
+    /// Dependency packages contribute additive compatibility rules: manual
+    /// payload rules for extensions the dependent package has not claimed, and
+    /// tool-step extension lists. Content flags and add-on layout remain the
+    /// dependent package's own.
+    fn effective_compatibility(
+        &self,
+        id: &str,
+        visiting: &mut BTreeSet<String>,
+    ) -> Option<CompatibilitySpec>
+    {
+        let record = self.records.iter().find(|record| record.id == id)?;
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            return None;
+        };
+        let declared = package.compatibility.is_some();
+        let mut spec = package.compatibility.clone().unwrap_or_default();
+        let mut seen_extensions: BTreeSet<String> = spec
+            .manual_payloads
+            .iter()
+            .flat_map(|rule| rule.extensions.iter().cloned())
+            .collect();
+        for dependency in dependency_ids(&package.depends)
+        {
+            if !visiting.insert(dependency.clone())
+            {
+                continue;
+            }
+            if let Some(dependency_spec) = self.effective_compatibility(&dependency, visiting)
+            {
+                for rule in dependency_spec.manual_payloads
+                {
+                    let extensions: Vec<String> = rule
+                        .extensions
+                        .into_iter()
+                        .filter(|extension| seen_extensions.insert(extension.clone()))
+                        .collect();
+                    if extensions.is_empty()
+                    {
+                        continue;
+                    }
+                    spec.manual_payloads.push(ManualPayloadRuleSpec {
+                        extensions,
+                        tool: rule.tool,
+                        reason: rule.reason,
+                    });
+                }
+                for extension in dependency_spec.installer_package_extensions
+                {
+                    if !spec.installer_package_extensions.contains(&extension)
+                    {
+                        spec.installer_package_extensions.push(extension);
+                    }
+                }
+                for extension in dependency_spec.tool_step_extensions
+                {
+                    if !spec.tool_step_extensions.contains(&extension)
+                    {
+                        spec.tool_step_extensions.push(extension);
+                    }
+                }
+            }
+            visiting.remove(&dependency);
+        }
+        if !declared
+            && spec.manual_payloads.is_empty()
+            && spec.installer_package_extensions.is_empty()
+            && spec.tool_step_extensions.is_empty()
+        {
+            return None;
+        }
+        return Some(spec);
     }
 
     fn effective_launch(&self, id: &str, visiting: &mut BTreeSet<String>) -> Option<LaunchSpec>

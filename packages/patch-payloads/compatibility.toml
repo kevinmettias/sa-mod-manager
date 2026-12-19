@@ -1,0 +1,8 @@
+# Binary patch payloads shared by games whose patcher must apply delta files.
+[[manual_payload]]
+extensions = ["vcdiff", "xdelta"]
+tool = "xdelta3-compatible patcher"
+reason = "binary patch must be applied by the game's patcher, not copied"
+
+[tool_steps]
+tool_step_extensions = ["vcdiff", "xdelta"]
