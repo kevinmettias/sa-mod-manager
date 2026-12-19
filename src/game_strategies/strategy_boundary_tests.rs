@@ -54,7 +54,6 @@ const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "game/install.rs",
     "game/online_services.rs",
     "game/package_content.rs",
-    "game/resolution.rs",
     "game/runtime_logs.rs",
     "game_strategies/conflict.rs",
     "game_strategies/load_order.rs",
@@ -63,7 +62,6 @@ const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "game_strategies/placement.rs",
     "game_strategies/readme_path.rs",
     "game_strategies/saves.rs",
-    "model/identifiers.rs",
     "model/install/plan/plan_placement.rs",
     "planning/analysis/classification.rs",
     "workspace/doctor.rs",
@@ -71,7 +69,6 @@ const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "workspace/game.rs",
     "workspace/game/infrastructure_checklist.rs",
     "workspace/game_compat/version_detection.rs",
-    "workspace/rules.rs",
     "workspace/save_session/begin.rs",
     "workspace/saves_reconstruction/snapshot_candidates.rs",
 ];
