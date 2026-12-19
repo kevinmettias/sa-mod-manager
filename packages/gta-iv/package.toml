@@ -3,4 +3,4 @@ version = "0.1.0"
 contract = "1.0-draft"
 adapter = "gta-iv"
 capabilities = ["hazards", "deployment", "conflicts", "load-order", "compatibility", "discovery", "game", "save-layout", "progress", "adopt", "placement", "saves", "diagnostics", "launch", "bootstrap"]
-depends = ["rockstar-update-overlay"]
+depends = ["rockstar-update-overlay", "rockstar-launcher"]

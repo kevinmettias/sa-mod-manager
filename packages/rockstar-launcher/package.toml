@@ -1,0 +1,6 @@
+id = "rockstar-launcher"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "rockstar-launcher"
+capabilities = ["launch"]
+depends = []

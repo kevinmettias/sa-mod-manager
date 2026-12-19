@@ -974,17 +974,22 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
     let mut declared_games: Vec<String> = Vec::new();
     for adapter in [GameAdapterId::GtaIv, GameAdapterId::GtaV]
     {
-        let spec = set
+        let record = set
             .records()
             .iter()
-            .find_map(|record| match &record.outcome
-            {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
-                {
-                    package.launch.as_ref()
-                }
-                _ => None,
+            .find(|record| {
+                matches!(
+                    &record.outcome,
+                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                )
             })
+            .expect("bundled adapter package is loaded");
+        let resolved = set
+            .resolved(&record.id)
+            .expect("bundled adapter package resolves");
+        let spec = resolved
+            .launch
+            .as_ref()
             .expect("bundled adapter package declares launch data");
         assert!(
             spec.direct_programs.is_empty(),

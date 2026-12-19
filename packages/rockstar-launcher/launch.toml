@@ -1,0 +1,10 @@
+# Store launcher handoff shared by games started through the Rockstar Games Launcher.
+[launch]
+
+[[launch.platform_launcher]]
+program = "launcher.exe"
+folder = '\rockstar games\launcher\'
+
+[[launch.platform_launcher]]
+program = "launcherpatcher.exe"
+folder = '\rockstar games\launcher\'

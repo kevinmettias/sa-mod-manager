@@ -690,9 +690,62 @@ impl PackageSet
             return None;
         };
         let mut resolved = package.clone();
-        let hazards = self.effective_hazards(id, &mut BTreeSet::new());
-        resolved.hazards = hazards;
+        resolved.hazards = self.effective_hazards(id, &mut BTreeSet::new());
+        resolved.launch = self.effective_launch(id, &mut BTreeSet::new());
         return Some(resolved);
+    }
+
+    fn effective_launch(&self, id: &str, visiting: &mut BTreeSet<String>) -> Option<LaunchSpec>
+    {
+        let record = self.records.iter().find(|record| record.id == id)?;
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            return None;
+        };
+        let mut launch = package.launch.clone().unwrap_or_default();
+        for dependency in dependency_ids(&package.depends)
+        {
+            if !visiting.insert(dependency.clone())
+            {
+                continue;
+            }
+            if let Some(dependency_launch) = self.effective_launch(&dependency, visiting)
+            {
+                for program in dependency_launch.direct_programs
+                {
+                    if !launch.direct_programs.contains(&program)
+                    {
+                        launch.direct_programs.push(program);
+                    }
+                }
+                for game in dependency_launch.platform_launcher_games
+                {
+                    if !launch.platform_launcher_games.contains(&game)
+                    {
+                        launch.platform_launcher_games.push(game);
+                    }
+                }
+                for launcher in dependency_launch.platform_launchers
+                {
+                    let exists = launch.platform_launchers.iter().any(|known| {
+                        known.program == launcher.program && known.folder == launcher.folder
+                    });
+                    if !exists
+                    {
+                        launch.platform_launchers.push(launcher);
+                    }
+                }
+            }
+            visiting.remove(&dependency);
+        }
+        if package.launch.is_none()
+            && launch.direct_programs.is_empty()
+            && launch.platform_launcher_games.is_empty()
+            && launch.platform_launchers.is_empty()
+        {
+            return None;
+        }
+        return Some(launch);
     }
 
     fn effective_hazards(&self, id: &str, visiting: &mut BTreeSet<String>) -> Option<HazardsSpec>
