@@ -351,6 +351,17 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         }),
         "doctor resolves the external package's launch target: {doctor}"
     );
+    let gate = run_with_env(
+        &root,
+        &["report", "gate", "default", "--json", "--game", &game_arg],
+        &env,
+    );
+    let gate: serde_json::Value = serde_json::from_slice(&gate.stdout).expect("parse gate json");
+    assert_eq!(
+        gate.pointer("/adapter").and_then(serde_json::Value::as_str),
+        Some("the-seventh-game"),
+        "the completion gate names the external package game: {gate}"
+    );
     let save_root = root.join("saves");
     fs::create_dir_all(&save_root).expect("create save folder");
     fs::write(save_root.join("seventh_01.sv7"), b"save").expect("write save fixture");

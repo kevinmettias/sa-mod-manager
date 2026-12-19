@@ -29,7 +29,7 @@ pub(super) fn collect_save_item(game_root: &Path, profile_name: &str, items: &mu
     };
     // A policy alone does not protect anything: the adapter must resolve the
     // save folder the snapshots are taken from.
-    let adapter_present = crate::prelude::discover_install_at(game_root).is_some();
+    let adapter_present = crate::game::GameContext::resolve(game_root).has_resolved_game();
     let save_root = policy.save_root.as_ref();
     let save_status = save_policy_status(
         policy.mode,

@@ -120,11 +120,21 @@ pub(crate) fn collect_completion_gate(
     collect_online_item(game_root, profile_name, &mut items)?;
     push_manual_items(&mut items);
     let summary = summarize_report(&items);
+    let context = crate::game::GameContext::resolve(game_root);
+    let adapter = if let Some(install) = context.install.as_ref()
+    {
+        Some(install.adapter.as_str().to_string())
+    }
+    else
+    {
+        context
+            .external_install()
+            .map(|external| external.game.as_str().to_string())
+    };
     return Ok(CompletionGateReport {
         version: 1,
         game_root: game_root.display().to_string(),
-        adapter: crate::prelude::discover_install_at(game_root)
-            .map(|install| install.adapter.as_str().to_string()),
+        adapter,
         profile: profile_name.to_string(),
         generated_unix: unix_now(),
         items,
