@@ -836,7 +836,7 @@ fn an_external_package_game_can_be_launched_through_its_package()
     fs::create_dir_all(&package).expect("create package folder");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"launch\"]\ndepends = []\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"launch\", \"variants\"]\ndepends = []\n",
     )
     .expect("write package manifest");
     fs::write(
@@ -844,6 +844,11 @@ fn an_external_package_game_can_be_launched_through_its_package()
         "[discovery]\nexecutables = [\"Seventh.exe\"]\nloaders = [\"SeventhProxy.dll\"]\n",
     )
     .expect("write discovery spec");
+    fs::write(
+        package.join("variants.toml"),
+        "[[variant]]\nid = \"seventh-classic\"\ndisplay_name = \"Seventh Classic\"\nexecutables = [\"Seventh.exe\"]\n",
+    )
+    .expect("write variants spec");
     fs::write(
         package.join("launch.toml"),
         "[launch]\ndirect_programs = [\"Seventh.exe\"]\n",
@@ -890,6 +895,17 @@ fn an_external_package_game_can_be_launched_through_its_package()
                 .is_some_and(|title| title.contains("CLEO") || title.contains("ModLoader"))
         }),
         "a minimal external package gets no San Andreas doctor findings: {doctor}"
+    );
+    run_with_env(
+        &root,
+        &[
+            "profile-variant",
+            "default",
+            "seventh-classic",
+            "--game",
+            &game_arg,
+        ],
+        &env,
     );
     run_with_env(
         &root,
