@@ -496,7 +496,27 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         .expect("a run journal");
     run_with_env(
         &root,
-        &["cleanup-run", &journal.display().to_string(), "--game", &game_arg],
+        &["rollback", &journal.display().to_string(), "--game", &game_arg],
+        &env,
+    );
+    assert!(!game.join("plugins").join("Thing.asi").exists());
+    assert!(!game.join("custom").join("seventh-mod").join("Pack.sev").exists());
+    let prepared = run_with_env(
+        &root,
+        &["prepare-run", "default", "--json", "--game", &game_arg],
+        &env,
+    );
+    let prepared: serde_json::Value =
+        serde_json::from_slice(&prepared.stdout).expect("parse prepare-run json");
+    let journal = prepared
+        .pointer("/journal")
+        .and_then(serde_json::Value::as_str)
+        .expect("prepare-run report names its journal")
+        .to_string();
+    assert!(game.join("plugins").join("Thing.asi").is_file());
+    run_with_env(
+        &root,
+        &["cleanup-run", &journal, "--game", &game_arg],
         &env,
     );
     assert!(!game.join("plugins").join("Thing.asi").exists());
