@@ -285,7 +285,7 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
     let policy = resolve_save_policy(game_root, &profile, &SavePolicyOverrides::default());
     let Some(root) = &policy.save_root else
     {
-        if crate::prelude::discover_install_at(game_root).is_some()
+        if crate::game::GameContext::resolve(game_root).has_resolved_game()
         {
             FindingDraft::new(
                 "saves",

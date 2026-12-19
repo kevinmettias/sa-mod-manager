@@ -339,6 +339,18 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "a registered external game resolves by display name"
     );
     run_with_env(&root, &["init", "--game", &game_arg], &env);
+    let doctor = run_with_env(&root, &["doctor", "--json", "--game", &game_arg], &env);
+    let doctor: serde_json::Value = serde_json::from_slice(&doctor.stdout).expect("parse doctor json");
+    let active_findings = doctor
+        .pointer("/findings")
+        .and_then(serde_json::Value::as_array)
+        .expect("doctor findings");
+    assert!(
+        !active_findings.iter().any(|finding| {
+            finding.pointer("/id").and_then(serde_json::Value::as_str) == Some("launch.target")
+        }),
+        "doctor resolves the external package's launch target: {doctor}"
+    );
     let save_root = root.join("saves");
     fs::create_dir_all(&save_root).expect("create save folder");
     fs::write(save_root.join("seventh_01.sv7"), b"save").expect("write save fixture");

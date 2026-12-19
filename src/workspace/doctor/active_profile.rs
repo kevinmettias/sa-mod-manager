@@ -1,6 +1,6 @@
 //! Findings about the active profile's choices: root sources, winner overrides, step choices and the launch target.
 
-use super::{Path, Finding, read_active_profile, state_directory, read_profile_json, read_mod_config_json, effective_install_roots, path_from_package_root, FindingDraft, Severity, discover_install_at, profile_variant, profile_launch_executable, game_executable_path_for_launch};
+use super::{Path, Finding, read_active_profile, state_directory, read_profile_json, read_mod_config_json, effective_install_roots, path_from_package_root, FindingDraft, Severity, profile_variant, profile_launch_executable, game_executable_path_for_launch};
 
 /// Warn when an enabled profile mod's install-root source is missing from disk
 /// (deleted library, moved folder). The run would silently skip it; preflight
@@ -140,7 +140,7 @@ pub(super) fn collect_launch_target_findings(
     findings: &mut Vec<Finding>,
 )
 {
-    if discover_install_at(runtime_root).is_none()
+    if !crate::game::GameContext::resolve(runtime_root).has_resolved_game()
     {
         return;
     }
