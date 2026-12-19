@@ -6,6 +6,7 @@ mod install;
 mod discovery;
 mod catalog_policy;
 mod content_guidance;
+#[cfg(test)]
 mod runtime_logs;
 mod bootstrap_checks;
 mod adoption;

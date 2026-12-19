@@ -78,25 +78,12 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
         .map(PathBuf::from)
         .unwrap_or_else(|| game_root.to_path_buf());
     let context = crate::game::GameContext::resolve(&runtime_root);
-    let log_files: Vec<(String, usize)> = match context.runtime_logs()
-    {
-        Some(specs) => specs
-            .into_iter()
-            .map(|log| (log.path, log.lines))
-            .collect(),
-        None => context
-            .install
-            .as_ref()
-            .map(|install| {
-                install
-                    .adapter
-                    .runtime_log_files()
-                    .iter()
-                    .map(|log| (log.path.to_string(), log.lines))
-                    .collect()
-            })
-            .unwrap_or_default(),
-    };
+    let log_files: Vec<(String, usize)> = context
+        .runtime_logs()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|log| (log.path, log.lines))
+        .collect();
     for (log_path, lines) in log_files
     {
         let path = runtime_root.join(&log_path);
