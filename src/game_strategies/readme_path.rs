@@ -80,6 +80,7 @@ pub(super) fn absolute_path_target(
     return None;
 }
 
+#[cfg(test)]
 impl GameAdapterId
 {
     /// The vocabulary readmes use for this install's root folder (`GTA 5`,

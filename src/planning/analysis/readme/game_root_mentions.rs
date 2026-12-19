@@ -35,23 +35,10 @@ pub(in crate::planning::analysis) fn has_game_name_root_mention(line: &str, alia
 /// and "Grand Theft Auto V folder" name the install root.
 pub(in crate::planning::analysis) fn install_root_aliases(context: &GameContext) -> Vec<String>
 {
-    let mut aliases: Vec<String> = if let Some(spec) = context.placement_spec()
-    {
-        spec.root_aliases.clone()
-    }
-    else if let Some(install) = context.install.as_ref()
-    {
-        install
-            .adapter
-            .root_aliases()
-            .iter()
-            .map(|alias| alias.to_string())
-            .collect()
-    }
-    else
-    {
-        Vec::new()
-    };
+    let mut aliases: Vec<String> = context
+        .placement_spec()
+        .map(|spec| spec.root_aliases.clone())
+        .unwrap_or_default();
     let display_name: Option<String> = context
         .install
         .as_ref()

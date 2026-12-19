@@ -57,7 +57,6 @@ const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "game_strategies/loader_readme_phrases.rs",
     "game_strategies/package_content.rs",
     "game_strategies/placement.rs",
-    "game_strategies/readme_path.rs",
     "game_strategies/saves.rs",
     "model/install/plan/plan_placement.rs",
     "workspace/doctor.rs",
