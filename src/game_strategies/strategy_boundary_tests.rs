@@ -43,7 +43,6 @@ fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
 /// strategy or package data instead. Entries leave this list as compiled
 /// behavior moves behind package composition.
 const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
-    "capabilities/package_store.rs",
     "game.rs",
     "game/discovery.rs",
     "workspace/doctor.rs",
@@ -115,7 +114,6 @@ fn production_code_does_not_match_games_by_string_or_bridge_everywhere()
     // compiled adapter registry; the package loader tags packages the same way.
     let allowed_bridge = [
         "model/identifiers.rs",
-        "capabilities/package_store.rs",
         "game/resolution.rs",
     ];
     let mut pending = vec![root];

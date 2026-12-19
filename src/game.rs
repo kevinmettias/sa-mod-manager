@@ -96,6 +96,14 @@ impl GameAdapterId
     }
 }
 
+/// The compiled adapter a package's declared game id names, when the host has
+/// one. Package loading calls this rather than dispatching on compiled
+/// adapter ids itself.
+pub(crate) fn adapter_for_game_id(game: &GameId) -> Option<GameAdapterId>
+{
+    return GameAdapterId::from_key(game.as_str());
+}
+
 pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy, PlacementStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
 pub(crate) use crate::game_strategies::platform_destination_map_for_root;
 
