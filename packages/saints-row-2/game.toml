@@ -7,3 +7,10 @@ vortex = "saintsrow2"
 
 [online]
 services = true
+
+[ui]
+placement_rules = [
+    "Loose files are copied to the game root with a journal and backup.",
+    "Packages carrying Mods/, packfiles/ or cache/ keep that tree (SR2 Juiced mods, SR3 archives, Remastered cache archives).",
+    "VPP/xdelta/Juiced archive edits are not automated; a .vpp_pc replacement is gated for review and copied wholesale only after approval.",
+]

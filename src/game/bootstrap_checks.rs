@@ -1,5 +1,6 @@
 //! Bootstrap verification strategy: the runtime collector, the runtime-layer entries checked and the large-address-aware executables.
 
+#[cfg(test)]
 use super::GameAdapterId;
 
 /// Which runtime-layer collector a game's bootstrap verification uses.

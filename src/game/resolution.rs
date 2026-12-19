@@ -206,6 +206,24 @@ impl GameContext
         return self.metadata()?.vortex.as_deref();
     }
 
+    /// Placement guidance lines the loaded package declares for the game panel.
+    pub(crate) fn placement_rules(&self) -> Vec<String>
+    {
+        return self
+            .metadata()
+            .map(|metadata| metadata.placement_rules.clone())
+            .unwrap_or_default();
+    }
+
+    /// Whether the loaded package says OpenIV `.oiv` scaffolding applies.
+    pub(crate) fn has_openiv_scaffold_use(&self) -> bool
+    {
+        return self
+            .metadata()
+            .and_then(|metadata| metadata.openiv_scaffold)
+            .unwrap_or(false);
+    }
+
     /// Whether the game has official online services, from package metadata.
     pub(crate) fn has_online_services(&self, _adapter: Option<GameAdapterId>) -> bool
     {

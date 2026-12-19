@@ -221,12 +221,13 @@ impl SanAndreasModUi
 
         ui.separator();
         ui.strong("Placement");
-        for line in install.adapter.placement_rules()
+        let context = crate::game::GameContext::resolve(&self.game_root());
+        for line in context.placement_rules()
         {
             ui.label(format!("• {line}"));
         }
 
-        if install.adapter.has_openiv_scaffold_use()
+        if context.has_openiv_scaffold_use()
         {
             ui.separator();
             ui.strong("OpenIV package (.oiv)");

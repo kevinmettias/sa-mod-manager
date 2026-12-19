@@ -1,5 +1,6 @@
 //! Whether a game has official online services and which launch arguments verifiably start it offline.
 
+#[cfg(test)]
 use super::GameAdapterId;
 
 impl GameAdapterId

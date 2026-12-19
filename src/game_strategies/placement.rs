@@ -1,5 +1,6 @@
 //! Placement strategy: where each target kind materializes for an adapter, and the placement guidance the game panel shows.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 use crate::prelude::TargetKind;
 use std::path::{Path, PathBuf};
@@ -80,6 +81,7 @@ impl PlacementStrategy
 /// Presentation and scaffold strategies: the placement guidance the game panel
 /// shows, and whether OpenIV `.oiv` scaffolding applies (RPF/IMG edits are
 /// manual there).
+#[cfg(test)]
 impl GameAdapterId
 {
     /// What the manager does with content for this adapter. The strings mirror

@@ -433,6 +433,8 @@ pub(crate) struct GameMetadataSpec
     pub(crate) online_services: Option<bool>,
     pub(crate) offline_launch_args: Vec<String>,
     pub(crate) modloader_runtime: Option<bool>,
+    pub(crate) placement_rules: Vec<String>,
+    pub(crate) openiv_scaffold: Option<bool>,
 }
 
 /// An extension a package's game cannot install by copying, and the external
@@ -1269,11 +1271,22 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
         {
             target.modloader_runtime = metadata.modloader_runtime;
         }
+        if target.openiv_scaffold.is_none()
+        {
+            target.openiv_scaffold = metadata.openiv_scaffold;
+        }
         for argument in &metadata.offline_launch_args
         {
             if !target.offline_launch_args.contains(argument)
             {
                 target.offline_launch_args.push(argument.clone());
+            }
+        }
+        for rule in &metadata.placement_rules
+        {
+            if !target.placement_rules.contains(rule)
+            {
+                target.placement_rules.push(rule.clone());
             }
         }
     }
@@ -1285,6 +1298,8 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
                 && metadata.online_services.is_none()
                 && metadata.modloader_runtime.is_none()
                 && metadata.offline_launch_args.is_empty()
+                && metadata.placement_rules.is_empty()
+                && metadata.openiv_scaffold.is_none()
         })
     {
         resolved.metadata = None;
@@ -3034,12 +3049,44 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
             spec.offline_launch_args.push(trimmed.to_string());
         }
     }
+    if let Some(ui) = root.get("ui")
+    {
+        let Some(table) = ui.as_table() else
+        {
+            return Err(format!("{} field `ui` must be a table", path.display()));
+        };
+        if let Some(scaffold) = table.get("openiv_scaffold")
+        {
+            let Some(value) = scaffold.as_bool() else
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_scaffold` must be a boolean",
+                    path.display()
+                ));
+            };
+            spec.openiv_scaffold = Some(value);
+        }
+        for rule in optional_string_list(table, "placement_rules")?
+        {
+            let trimmed = rule.trim();
+            if trimmed.is_empty()
+            {
+                return Err(format!(
+                    "{} field `ui.placement_rules` has an empty rule",
+                    path.display()
+                ));
+            }
+            spec.placement_rules.push(trimmed.to_string());
+        }
+    }
     if spec.name.is_none()
         && spec.nexus.is_none()
         && spec.vortex.is_none()
         && spec.online_services.is_none()
         && spec.offline_launch_args.is_empty()
         && spec.modloader_runtime.is_none()
+        && spec.placement_rules.is_empty()
+        && spec.openiv_scaffold.is_none()
     {
         return Err(format!(
             "{} declares no game metadata, integrations, runtime or online policy",

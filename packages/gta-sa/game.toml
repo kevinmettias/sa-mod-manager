@@ -8,3 +8,11 @@ vortex = "gtasa"
 
 [online]
 services = false
+
+[ui]
+placement_rules = [
+    "Mod Loader content goes to modloader/<priority>_<mod>.",
+    "CLEO scripts and their text/modules live under CLEO/.",
+    "Root ASI and proxy DLLs are bootstrap actions and are never auto-applied.",
+    "gta3.img edits are written through Mod Loader mirrors.",
+]

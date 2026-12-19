@@ -1,5 +1,6 @@
 //! Adoption strategies for a live install: its collector style, the runtime files an adopted profile keeps and runtime-patch folders.
 
+#[cfg(test)]
 use super::GameAdapterId;
 
 /// How a live install is adopted in place.

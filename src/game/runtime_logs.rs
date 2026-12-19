@@ -1,5 +1,6 @@
 //! The loader and script-hook logs each game writes, whose tails explain a failed run.
 
+#[cfg(test)]
 use super::GameAdapterId;
 
 /// A runtime log whose tail helps explain a failed run.

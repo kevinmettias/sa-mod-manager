@@ -45,13 +45,8 @@ fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
 const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "capabilities/package_store.rs",
     "game.rs",
-    "game/adoption.rs",
-    "game/bootstrap_checks.rs",
     "game/discovery.rs",
     "game/install.rs",
-    "game/online_services.rs",
-    "game/runtime_logs.rs",
-    "game_strategies/placement.rs",
     "game_strategies/saves.rs",
     "workspace/doctor.rs",
     "workspace/doctor/saints_row.rs",

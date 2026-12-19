@@ -161,7 +161,11 @@ production and test path:
    are test-only parity oracles, and UI runtime checks read package metadata
    (`has_modloader_runtime`). Loader readme phrases come only from package
    `readme.toml` (the compiled phrase table is a test-only parity oracle and
-   `loader_readme_phrases.rs` left the allowlist).
+   `loader_readme_phrases.rs` left the allowlist). Game-panel placement
+   guidance and the OpenIV-scaffold flag come from package `game.toml` `[ui]`
+   metadata (`placement.rs` left the allowlist). The remaining compiled
+   adapter tables (adoption, bootstrap checks, online services, runtime logs,
+   saves, package content) live under `#[cfg(test)]` or test-only modules.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
