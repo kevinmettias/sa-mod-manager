@@ -1,6 +1,6 @@
 //! Analyze a package into the plan an import would persist, refusing installer payloads, `OpenIV` packages, standalone tools and documentation-only packages.
 
-use super::{PackageReport, InstallPlan, Path, CommandOptions, OptionSelection, AppError, ensure_gta_install, analyze_package, detected_option_sources, safe_name, package_id, build_install_plan_with_id, PackageEntry, BTreeSet, discover_install_at, normalize_path, OsStr};
+use super::{PackageReport, InstallPlan, Path, CommandOptions, OptionSelection, AppError, ensure_gta_install, analyze_package, detected_option_sources, safe_name, package_id, build_install_plan_with_id, PackageEntry, BTreeSet, normalize_path, OsStr};
 
 /// The analysis and plan an import would use, produced without writing to the
 /// library, a profile or the game. A package that carries archives is unpacked
@@ -130,16 +130,30 @@ pub(super) fn is_openiv_package(entries: &[PackageEntry]) -> bool
 /// than one of the target game's own executables.
 pub(super) fn standalone_tool(report: &PackageReport, game_root: &Path) -> Option<String>
 {
-    let game_executables: BTreeSet<String> = discover_install_at(game_root)
-        .map(|install| {
-            install
-                .variants
-                .iter()
-                .flat_map(|variant| variant.executables.iter())
-                .map(|name| name.to_ascii_lowercase())
-                .collect()
-        })
-        .unwrap_or_default();
+    let context = crate::game::GameContext::resolve(game_root);
+    let mut executables: BTreeSet<String> = BTreeSet::new();
+    if let Some(install) = context.install.as_ref()
+    {
+        for variant in &install.variants
+        {
+            for name in &variant.executables
+            {
+                executables.insert(name.to_ascii_lowercase());
+            }
+        }
+    }
+    if let Some(external) = context.external_install()
+    {
+        executables.insert(external.executable.to_ascii_lowercase());
+        for variant in &external.variants
+        {
+            for name in &variant.executables
+            {
+                executables.insert(name.to_ascii_lowercase());
+            }
+        }
+    }
+    let game_executables = executables;
     return report.entries.iter().find_map(|entry| {
         if entry.is_dir
         {

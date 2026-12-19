@@ -99,8 +99,7 @@ pub(crate) fn collect_provenance_report(
     return Ok(ProvenanceReport {
         version: 1,
         game_root: game_root.display().to_string(),
-        adapter: discover_install_at(game_root)
-            .map(|install| install.adapter.as_str().to_string()),
+        adapter: crate::game::GameContext::resolve(game_root).game_identity(),
         generated_unix: unix_now(),
         mods,
     });

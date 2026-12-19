@@ -362,6 +362,21 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         Some("the-seventh-game"),
         "the completion gate names the external package game: {gate}"
     );
+    for subcommand in ["state", "provenance"]
+    {
+        let report_output = run_with_env(
+            &root,
+            &["report", subcommand, "--json", "--game", &game_arg],
+            &env,
+        );
+        let report: serde_json::Value =
+            serde_json::from_slice(&report_output.stdout).expect("parse report json");
+        assert_eq!(
+            report.pointer("/adapter").and_then(serde_json::Value::as_str),
+            Some("the-seventh-game"),
+            "report {subcommand} names the external package game: {report}"
+        );
+    }
     let save_root = root.join("saves");
     fs::create_dir_all(&save_root).expect("create save folder");
     fs::write(save_root.join("seventh_01.sv7"), b"save").expect("write save fixture");

@@ -121,16 +121,7 @@ pub(crate) fn collect_completion_gate(
     push_manual_items(&mut items);
     let summary = summarize_report(&items);
     let context = crate::game::GameContext::resolve(game_root);
-    let adapter = if let Some(install) = context.install.as_ref()
-    {
-        Some(install.adapter.as_str().to_string())
-    }
-    else
-    {
-        context
-            .external_install()
-            .map(|external| external.game.as_str().to_string())
-    };
+    let adapter = context.game_identity();
     return Ok(CompletionGateReport {
         version: 1,
         game_root: game_root.display().to_string(),

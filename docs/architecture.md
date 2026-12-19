@@ -206,7 +206,10 @@ programs). `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAda
 external package games are listed by `games` (with their `game.toml` display
 name), accepted by `init`,
 resolved for save scanning/snapshots/restore, launch executables, bootstrap
-and doctor checks. `depends` entries resolve package ids with optional version
+and doctor checks, version records (`game version`), completion-gate and
+state/provenance reports, active-profile doctor launch/save checks, and
+import standalone-tool detection (its package executables are known game
+executables). `depends` entries resolve package ids with optional version
 requirements, rejecting missing, mismatched or cyclic dependencies; loaded
 dependency packages (which carry capabilities without claiming a discovery
 root, such as `rockstar-update-overlay`, `rockstar-launcher`, `volition-vpp`,

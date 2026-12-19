@@ -62,10 +62,8 @@ pub(crate) struct StateReport
 
 pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppError>
 {
-    let detected = discover_install_at(game_root);
-    let adapter = detected
-        .as_ref()
-        .map(|install| install.adapter.as_str().to_string());
+    let context = crate::game::GameContext::resolve(game_root);
+    let adapter = context.game_identity();
     let profile = read_active_profile(game_root);
     let profile_path = state_directory(game_root)
         .join("profiles")
@@ -131,10 +129,11 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
     });
     // ModLoader priorities and the dependency catalog describe the SA runtime
     // layout; reporting them for another adapter would be misleading.
-    let sa_layout = detected
-        .as_ref()
-        .map(|install| install.adapter == GameAdapterId::GtaSa)
-        .unwrap_or(true);
+    let sa_layout = match context.install.as_ref()
+    {
+        Some(install) => install.adapter == GameAdapterId::GtaSa,
+        None => context.external_packages.is_empty(),
+    };
     let priorities = if sa_layout
     {
         read_modloader_priorities(game_root)

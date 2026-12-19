@@ -272,6 +272,19 @@ impl GameContext
         return self.install.is_some() || !self.external_packages.is_empty();
     }
 
+    /// The game identity reported for this context: the compiled adapter key
+    /// when one matched, else the external package's open game id.
+    pub(crate) fn game_identity(&self) -> Option<String>
+    {
+        if let Some(install) = self.install.as_ref()
+        {
+            return Some(install.adapter.as_str().to_string());
+        }
+        return self
+            .external_install()
+            .map(|external| external.game.as_str().to_string());
+    }
+
     /// Placement data the loaded package declares, for the compiled adapter's
     /// package or a matching external package.
     pub(crate) fn placement_spec(
