@@ -165,17 +165,14 @@ fn hex_value(byte: u8) -> Option<u8>
 fn decode_hex(text: &str) -> Result<Vec<u8>, String>
 {
     let bytes = text.as_bytes();
-    if !bytes.chunks_exact(2).remainder().is_empty()
+    let (pairs, remainder) = bytes.as_chunks::<2>();
+    if !remainder.is_empty()
     {
         return Err("hex string has odd length".to_string());
     }
-    let mut output = Vec::with_capacity(bytes.len() / 2);
-    for pair in bytes.chunks_exact(2)
+    let mut output = Vec::with_capacity(pairs.len());
+    for [high_byte, low_byte] in pairs
     {
-        let [high_byte, low_byte] = pair else
-        {
-            return Err("hex string has odd length".to_string());
-        };
         let high = hex_value(*high_byte).ok_or_else(|| "hex string has a non-hex digit".to_string())?;
         let low = hex_value(*low_byte).ok_or_else(|| "hex string has a non-hex digit".to_string())?;
         let value = high
@@ -359,7 +356,9 @@ fn execute(codec: &ExternalCodec, install_root: &Path, request: &SandboxRequest<
         .set_fuel(SANDBOX_FUEL)
         .map_err(|err| sandbox_error(codec, format!("cannot configure sandbox fuel: {err}")))?;
     let mut linker = Linker::new(&engine);
-    linker.func_wrap("host", "read_file", host_read_file);
+    linker
+        .func_wrap("host", "read_file", host_read_file)
+        .map_err(|err| sandbox_error(codec, format!("cannot define host.read_file: {err}")))?;
     let instance = linker
         .instantiate_and_start(&mut store, &module)
         .map_err(|err| sandbox_error(codec, format!("instantiation failed: {err}")))?;
