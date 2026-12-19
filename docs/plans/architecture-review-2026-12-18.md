@@ -106,7 +106,9 @@ production and test path:
    Profile content hazards come from package `hazards.toml` (GTA IV/V/Saints
    Row compiled hazard collectors are test-only parity oracles); the SA
    compatibility-catalog fallback remains explicitly gated to the SA install
-   adapter until its package declares equivalent hazard rules.
+   adapter until its package declares equivalent hazard rules. Nexus domain
+   and Vortex game-bucket mappings come only from package `game.toml`
+   integration ids (two more files removed from the compiled-adapter allowlist).
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

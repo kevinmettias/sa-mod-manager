@@ -76,8 +76,6 @@ const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "workspace/rules.rs",
     "workspace/save_session/begin.rs",
     "workspace/saves_reconstruction/snapshot_candidates.rs",
-    "workspace/update_check/nexus_domain.rs",
-    "workspace/vortex/game_bucket.rs",
 ];
 
 #[test]
