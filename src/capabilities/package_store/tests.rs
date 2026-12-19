@@ -835,8 +835,11 @@ fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges(
         if package.adapter.is_none()
         {
             assert!(
-                package.discovery.is_none(),
-                "shared package `{}` must not claim a game root with discovery data",
+                package
+                    .discovery
+                    .as_ref()
+                    .is_none_or(|discovery| discovery.executables.is_empty()),
+                "shared package `{}` must not claim a game root with discovery executables",
                 record.id
             );
         }
@@ -871,6 +874,35 @@ fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges(
             );
         }
     }
+    fs::remove_dir_all(&scratch).expect("remove test root");
+}
+
+#[test]
+fn bundled_runtime_loader_package_matches_compiled_loader_names()
+{
+    let scratch = temp_root("runtime-loaders");
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: scratch.join("installed"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load repository packages");
+    let package = loaded_record(&set, "runtime-loaders");
+    let discovery = package.discovery.as_ref().expect("runtime-loaders declares discovery");
+    let mut declared: Vec<String> = discovery
+        .loaders
+        .iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+    declared.sort();
+    declared.dedup();
+    let mut compiled: Vec<String> = crate::constants::loader_proxy_file_names()
+        .iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+    compiled.sort();
+    compiled.dedup();
+    assert_eq!(declared, compiled);
     fs::remove_dir_all(&scratch).expect("remove test root");
 }
 

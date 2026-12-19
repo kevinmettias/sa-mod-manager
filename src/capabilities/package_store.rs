@@ -2883,10 +2883,6 @@ fn parse_discovery_spec(path: &Path) -> Result<DiscoverySpec, String>
         return Err(format!("{} must have a [discovery] table", path.display()));
     };
     let executables = string_list(table, "executables")?;
-    if executables.is_empty()
-    {
-        return Err("field `executables` must name at least one executable".to_string());
-    }
     for executable in &executables
     {
         validate_discovery_name("executable", executable)?;
@@ -2900,6 +2896,12 @@ fn parse_discovery_spec(path: &Path) -> Result<DiscoverySpec, String>
     for loader in &loaders
     {
         validate_discovery_name("loader", loader)?;
+    }
+    if executables.is_empty() && loaders.is_empty()
+    {
+        return Err(
+            "discovery must name at least one executable or loader".to_string(),
+        );
     }
     let directories = optional_string_list(table, "directories")?;
     for directory in &directories

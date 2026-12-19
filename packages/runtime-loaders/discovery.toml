@@ -1,0 +1,24 @@
+# Loader and proxy DLL names shared by the games' runtime layers.
+[discovery]
+executables = []
+loaders = [
+    "modloader.asi",
+    "vorbisFile.dll",
+    "vorbisHooked.dll",
+    "dinput8.dll",
+    "dsound.dll",
+    "version.dll",
+    "winmm.dll",
+    "d3d8.dll",
+    "d3d9.dll",
+    "vulkan.dll",
+    "d3d11.dll",
+    "dxgi.dll",
+    "ddraw.dll",
+    "binkw32.dll",
+    "bink2w64.dll",
+    "msacm32.dll",
+    "mss32.dll",
+    "xliveless.dll",
+    "xlive.dll",
+]
