@@ -1,6 +1,6 @@
 //! Launching a profile through the VFS provider: its options, its report and the launch itself.
 
-use super::{Serialize, ForceMode, Path, PathBuf, AppError, launch_variant, profile_launch_executable, game_executable_path_for_launch, CAP_MOUNT, CAP_LAUNCH, CAP_WRITE_ISOLATION, unix_now, state_directory, vfs_overwrite_root, fs, copy_file_atomic, profile_launch_settings, profile_online_policy, online_launch_gate, provider_arguments, save_roots_for_profile, read_profile_json, safe_name, profile_save_set, pick_save_set, SaveManagement, is_save_set_present, SaveRootSource, discover_install_at, run_managed_save_session, BeginSaveSession, record_session_game_pid, wait_for_process, record_session_game_exit, sha256_file, verify_vfs_drift};
+use super::{Serialize, ForceMode, Path, PathBuf, AppError, launch_variant, profile_launch_executable, game_executable_path_for_launch, CAP_MOUNT, CAP_LAUNCH, CAP_WRITE_ISOLATION, unix_now, state_directory, vfs_overwrite_root, fs, copy_file_atomic, profile_launch_settings, profile_online_policy, online_launch_gate, provider_arguments, save_roots_for_profile, read_profile_json, safe_name, profile_save_set, pick_save_set, SaveManagement, is_save_set_present, SaveRootSource, run_managed_save_session, BeginSaveSession, record_session_game_pid, wait_for_process, record_session_game_exit, sha256_file, verify_vfs_drift};
 
 #[cfg(windows)]
 pub(super) fn is_safe_relative(target: &str) -> bool
@@ -311,8 +311,7 @@ pub(crate) fn launch_profile_via_vfs(
                     path: path.as_path(),
                 })
                 .collect();
-            let adapter = discover_install_at(game_root)
-                .map(|install| install.adapter.as_str().to_string());
+            let adapter = crate::game::GameContext::resolve(game_root).game_identity();
             let outcome = run_managed_save_session(
                 BeginSaveSession {
                     game_root,

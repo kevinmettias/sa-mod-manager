@@ -1,7 +1,7 @@
 //! The hook's heartbeat manifest and the manager's validation of it into a bridge status.
 
 use super::super::transaction::is_process_alive_with_identity;
-use super::{Serialize, Deserialize, Path, bridge_path, read_capped, MAX_CONTROL_FILE_BYTES, BRIDGE_VERSION, unix_now, BRIDGE_STALE_SECS, REQUIRED_CAPTURE_CAPABILITY, discover_install_at};
+use super::{Serialize, Deserialize, Path, bridge_path, read_capped, MAX_CONTROL_FILE_BYTES, BRIDGE_VERSION, unix_now, BRIDGE_STALE_SECS, REQUIRED_CAPTURE_CAPABILITY};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct RuntimeBridgeManifest
@@ -133,8 +133,9 @@ pub(crate) fn runtime_bridge_status(
             "bridge does not declare the `{REQUIRED_CAPTURE_CAPABILITY}` capability"
         ));
     }
-    let adapter_matches = discover_install_at(game_root)
-        .map(|install| install.adapter.as_str() == manifest.adapter)
+    let adapter_matches = crate::game::GameContext::resolve(game_root)
+        .game_identity()
+        .map(|identity| identity.eq_ignore_ascii_case(&manifest.adapter))
         .unwrap_or(true);
     if !adapter_matches
     {

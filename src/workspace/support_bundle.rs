@@ -4,7 +4,7 @@ const LOG_TAIL_LINES: usize = 200;
 #[cfg(test)]
 const SAMPLE_FILE_COUNT: usize = 8;
 use crate::prelude::{
-    AppError, Path, Serialize, discover_install_at, fs, read_active_profile, read_deploy_history,
+    AppError, Path, Serialize, fs, read_active_profile, read_deploy_history,
     state_directory, unix_now, write_text_atomic,
 };
 use crate::workspace::{
@@ -91,7 +91,7 @@ fn write_json<Payload: Serialize>(
 fn collect_environment(game_root: &Path) -> serde_json::Value
 {
     let active_profile = read_active_profile(game_root);
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    let adapter = crate::game::GameContext::resolve(game_root).game_identity();
     let online_policy = profile_online_policy(game_root, &active_profile)
         .ok()
         .map(|policy| policy.policy_name().to_string());
@@ -107,7 +107,7 @@ fn collect_environment(game_root: &Path) -> serde_json::Value
         "generated_unix": unix_now(),
         "game_root": game_root.display().to_string(),
         "active_profile": active_profile,
-        "adapter": adapter.map(|adapter| adapter.as_str()),
+        "adapter": adapter,
         "online_policy": online_policy,
         "steam": steam,
         "special_k": special_k,
