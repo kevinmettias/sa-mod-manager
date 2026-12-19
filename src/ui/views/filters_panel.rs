@@ -22,7 +22,20 @@ impl SanAndreasModUi
             Some(install) if !install.adapter.has_sa_runtime_mechanics() => {
                 game_descriptor_summary(ui, install);
             }
-            _ => game_setup_summary(ui, &self.state.infrastructure),
+            Some(_) => game_setup_summary(ui, &self.state.infrastructure),
+            None =>
+            {
+                let game_root = self.game_root();
+                if let Some(external) =
+                    crate::game::GameContext::resolve(&game_root).external_install()
+                {
+                    game_external_summary(ui, &external);
+                }
+                else
+                {
+                    game_setup_summary(ui, &self.state.infrastructure);
+                }
+            }
         }
         ui.separator();
         ui.strong("Filters");
@@ -294,6 +307,16 @@ pub(super) fn game_descriptor_summary(ui: &mut egui::Ui, install: &GameInstall)
             "plugins: {} · saves: {}",
             variant.strategies.placement, variant.strategies.saves
         ));
+    }
+}
+
+pub(super) fn game_external_summary(ui: &mut egui::Ui, install: &crate::game::ExternalInstall)
+{
+    ui.label(&install.display_name);
+    ui.weak(format!("game: {}", install.game));
+    for variant in &install.variants
+    {
+        ui.weak(format!("{} ({})", variant.display_name, variant.id));
     }
 }
 
