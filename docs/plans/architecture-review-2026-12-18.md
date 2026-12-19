@@ -154,7 +154,14 @@ production and test path:
    save strategies are test-only parity oracles, a missing package yields no
    recognised saves/root rather than the historical San Andreas fallback, and
    environment rebuilds carry only package-declared `game_tree_user_data_folders`
-   (SA declares `CLEO/cleo_saves`).
+   (SA declares `CLEO/cleo_saves`). Detection and classification read
+   compatibility/content rules only from the loaded package (loose overrides,
+   tool steps, game directories, scripts/Mods roots, 64-bit builds, add-on
+   delivery); the compiled package-content strategy and `game/package_content.rs`
+   are test-only parity oracles, and UI runtime checks read package metadata
+   (`has_modloader_runtime`). Loader readme phrases come only from package
+   `readme.toml` (the compiled phrase table is a test-only parity oracle and
+   `loader_readme_phrases.rs` left the allowlist).
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

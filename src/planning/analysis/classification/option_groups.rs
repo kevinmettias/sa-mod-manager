@@ -117,13 +117,8 @@ pub(in crate::planning::analysis) fn mark_replace_only_delivery_hint(
     state: &mut EntryClassificationState,
 )
 {
-    let addon_dlc = match compatibility
-    {
-        Some(compatibility) => compatibility.content.add_on_delivery_support,
-        None => adapter
-            .map(|adapter| adapter.has_add_on_delivery_support())
-            .unwrap_or(false),
-    };
+    let addon_dlc = compatibility
+        .is_some_and(|compatibility| compatibility.content.add_on_delivery_support);
     if !addon_dlc
     {
         return;

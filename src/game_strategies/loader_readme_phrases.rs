@@ -1,7 +1,9 @@
 //! Loader readme phrases: how a package's readme names an adapter's loader, rules it out, or names an install without it.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 
+#[cfg(test)]
 impl GameAdapterId
 {
     /// Phrases with which a package's own readme rules out this adapter's
@@ -58,6 +60,7 @@ impl GameAdapterId
 /// How San Andreas readmes rule `ModLoader` out: English, then the readme
 /// language packs (Portuguese, Spanish, Russian, Polish). Matched against the
 /// readme lowercased in full, so a Cyrillic phrase matches its capitals too.
+#[cfg(test)]
 pub(super) const SA_MODLOADER_VETO_PHRASES: [&str; 22] = [
     "not compatible with modloader",
     "not compatible with mod loader",
@@ -85,6 +88,7 @@ pub(super) const SA_MODLOADER_VETO_PHRASES: [&str; 22] = [
 
 /// How San Andreas readmes name the method without `ModLoader`, in English and
 /// the readme language packs.
+#[cfg(test)]
 pub(super) const SA_MODLOADER_FREE_PHRASES: [&str; 11] = [
     "without modloader",
     "without mod loader",
@@ -100,4 +104,5 @@ pub(super) const SA_MODLOADER_FREE_PHRASES: [&str; 11] = [
 ];
 
 /// How San Andreas readmes name `ModLoader`, lowercased.
+#[cfg(test)]
 pub(super) const SA_MODLOADER_NAMES: [&str; 4] = ["modloader", "mod loader", "mod-loader", "модлоадер"];

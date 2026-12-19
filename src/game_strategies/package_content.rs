@@ -1,10 +1,12 @@
 //! Package-content strategy: loader layouts and delivery shapes an adapter understands.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 
 /// Package-content strategies: which path prefixes a game treats as a
 /// loadable tree, which delivery shapes its runtime understands, and whether
 /// the GTA SA runtime mechanics (ModLoader, CLEO, catalog) apply at all.
+#[cfg(test)]
 impl GameAdapterId
 {
     /// GTA IV/V load .NET scripts from `scripts/`; SA keeps them beside the

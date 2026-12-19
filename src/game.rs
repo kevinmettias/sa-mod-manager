@@ -2,6 +2,7 @@ use crate::prelude::*;
 
 #[cfg(test)]
 mod online_services;
+#[cfg(test)]
 mod package_content;
 mod install;
 mod discovery;
@@ -25,7 +26,7 @@ pub(crate) use self::resolution::{
     external_bootstrap_spec_for_root, external_component_rules_for_root,
     external_diagnostics_spec_for_root, external_install_for_root,
     external_save_spec_for_root, game_root_is_recognized, game_root_is_recognized_with_packages, ensure_unambiguous_root,
-    adapter_uses_sa_compatibility_catalog, resolve_game_at, resolve_game_id, saves_spec_for_adapter,
+    adapter_uses_sa_compatibility_catalog, compatibility_spec_for_adapter, resolve_game_at, resolve_game_id, saves_spec_for_adapter,
 };
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
 #[cfg(test)]

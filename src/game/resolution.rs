@@ -909,6 +909,15 @@ fn load_package_for_adapter(
     return None;
 }
 
+/// The compatibility/content rules a loaded package declares for a compiled
+/// adapter.
+pub(crate) fn compatibility_spec_for_adapter(
+    adapter: GameAdapterId,
+) -> Option<crate::capabilities::package_store::CompatibilitySpec>
+{
+    return load_package_for_adapter(adapter)?.compatibility;
+}
+
 /// The adopt policy a loaded package declares for a compiled adapter.
 pub(crate) fn adopt_spec_for_adapter(
     adapter: GameAdapterId,

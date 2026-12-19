@@ -13,19 +13,13 @@ pub(super) const MIN_PATH_PARTS: usize = 2;
 pub(super) fn detect_loose_content_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     let extension = detection.lower.rsplit_once('.')?.1;
-    let matches = if let Some(compatibility) = detection.compatibility
-    {
+    let matches = detection.compatibility.is_some_and(|compatibility| {
         compatibility
             .content
             .loose_extensions
             .iter()
             .any(|known| known == extension)
-    }
-    else
-    {
-        let adapter = detection.adapter?;
-        adapter.loose_content_extensions().contains(&extension)
-    };
+    });
     if !matches
     {
         return None;
@@ -71,14 +65,8 @@ pub(super) fn loose_content_source_root(parts: &[&str]) -> String
 /// still a tool step.
 pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    let folder = if let Some(compatibility) = detection.compatibility
-    {
-        compatibility.content.loose_overlay_folder.as_deref()?
-    }
-    else
-    {
-        detection.adapter?.loose_overlay_folder()?
-    };
+    let compatibility = detection.compatibility?;
+    let folder = compatibility.content.loose_overlay_folder.as_deref()?;
     let file_index = detection.parts.len().checked_sub(1)?;
     let overlay_index = detection.parts.iter().position(|part| *part == folder)?;
     let depth_below_overlay = file_index.checked_sub(overlay_index).filter(|depth| *depth > 0)?;
@@ -87,19 +75,10 @@ pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> 
         .rsplit_once('.')
         .map(|(_, extension)| extension)
         .unwrap_or("");
-    let tool_step = if let Some(compatibility) = detection.compatibility
-    {
-        compatibility
-            .tool_step_extensions
-            .iter()
-            .any(|known| known == extension)
-    }
-    else
-    {
-        detection
-            .adapter
-            .is_some_and(|adapter| adapter.is_tool_step_extension(extension))
-    };
+    let tool_step = compatibility
+        .tool_step_extensions
+        .iter()
+        .any(|known| known == extension);
     if tool_step
     {
         return None;

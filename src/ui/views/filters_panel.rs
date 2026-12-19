@@ -17,9 +17,17 @@ impl SanAndreasModUi
         ui.add_space(UI_SMALL_GAP);
         ui.strong("Game Setup");
         let install = discover_install_at(&self.game_root());
+        let has_sa_runtime = if install.is_some()
+        {
+            crate::game::GameContext::resolve(&self.game_root()).has_modloader_runtime(None)
+        }
+        else
+        {
+            false
+        };
         match &install
         {
-            Some(install) if !install.adapter.has_sa_runtime_mechanics() => {
+            Some(install) if !has_sa_runtime => {
                 game_descriptor_summary(ui, install);
             }
             Some(_) => game_setup_summary(ui, &self.state.infrastructure),

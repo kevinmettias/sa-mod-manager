@@ -44,19 +44,30 @@ pub(crate) fn detect_install_candidate_with_rules(
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
 ) -> Option<InstallCandidate>
 {
+    let package_compatibility = if compatibility.is_none()
+    {
+        adapter.and_then(crate::game::compatibility_spec_for_adapter)
+    }
+    else
+    {
+        None
+    };
+    let compatibility = compatibility.or(package_compatibility.as_ref());
+    let uses_modloader_runtime = adapter
+        .is_some_and(crate::game::adapter_uses_sa_compatibility_catalog);
     return detect_install_candidate_with_context(
         path,
         size,
         adapter,
         compatibility,
-        adapter.is_some_and(|adapter| adapter.has_sa_runtime_mechanics()),
+        uses_modloader_runtime,
     );
 }
 
 pub(crate) fn detect_install_candidate_with_context(
     path: &str,
     size: u64,
-    adapter: Option<GameAdapterId>,
+    _adapter: Option<GameAdapterId>,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     uses_modloader_runtime: bool,
 ) -> Option<InstallCandidate>
@@ -75,7 +86,6 @@ pub(crate) fn detect_install_candidate_with_context(
         parts: &parts,
         original_parts: &original_parts,
         size,
-        adapter,
         compatibility,
         uses_modloader_runtime,
     };

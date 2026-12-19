@@ -7,22 +7,16 @@ use super::{GameAdapterId, EntryClassificationState};
 /// and the other stays offered. Whatever rule made them choices (variant names,
 /// shared file names), installing neither left the mod installing nothing.
 pub(in crate::planning::analysis) fn release_own_architecture_build(
-    adapter: Option<GameAdapterId>,
+    _adapter: Option<GameAdapterId>,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     state: &mut EntryClassificationState,
 )
 {
-    let wanted_64_bit = if let Some(compatibility) = compatibility
+    let Some(compatibility) = compatibility else
     {
-        compatibility.content.is_64_bit
-    }
-    else
-    {
-        let Some(adapter) = adapter else {
-            return;
-        };
-        adapter.is_64_bit_game()
+        return;
     };
+    let wanted_64_bit = compatibility.content.is_64_bit;
     let mut released = Vec::new();
     for option in &state.option_roots
     {

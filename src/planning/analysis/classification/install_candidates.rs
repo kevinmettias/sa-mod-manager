@@ -87,13 +87,8 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         return;
     }
 
-    let gta_scripts = match compatibility
-    {
-        Some(compatibility) => compatibility.content.scripts_folder_root,
-        None => adapter
-            .map(|adapter| adapter.has_scripts_folder())
-            .unwrap_or(false),
-    };
+    let gta_scripts = compatibility
+        .is_some_and(|compatibility| compatibility.content.scripts_folder_root);
     // One scripts root, regardless of file type, so the whole folder lands in
     // scripts/ instead of being classified as ModLoader content; under a
     // release wrapper folder too.
@@ -119,13 +114,8 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         );
         return;
     }
-    let saints_row = match compatibility
-    {
-        Some(compatibility) => compatibility.content.mods_folder_mod_root,
-        None => adapter
-            .map(|adapter| adapter.is_mods_folder_mod_root())
-            .unwrap_or(false),
-    };
+    let saints_row = compatibility
+        .is_some_and(|compatibility| compatibility.content.mods_folder_mod_root);
     // SR2's Juiced patch loads each Mods/<mod> as one mod; keep that root so
     // a package's Mods tree is preserved, under a release wrapper folder too.
     if saints_row && let Some(source_root) = mods_source_root(path)

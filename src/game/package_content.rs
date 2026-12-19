@@ -1,5 +1,6 @@
 //! Per-game rules for classifying package files: overlay targets, tool-step and manual-payload extensions, saves and user data, loose folders, asset families and layout vocabulary.
 
+#[cfg(test)]
 use super::{GameAdapterId, normalize_path};
 
 impl GameAdapterId
