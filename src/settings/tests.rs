@@ -350,6 +350,33 @@ fn behavioral_tunables_default_and_clamp()
     assert!((s.readme_review_confidence - SAMPLE_INVERTED_AUTO).abs() < f32::EPSILON);
 }
 
+#[test]
+fn bundled_component_recognition_package_matches_compiled_component_rules()
+{
+    let roots = crate::capabilities::PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let packages = crate::capabilities::load_packages(&roots).expect("load bundled packages");
+    let mut from_package = super::resolution::component_rules_from_packages(&packages);
+    let mut compiled = builtin_component_rules();
+    let summarize = |rules: &mut Vec<ComponentRule>| -> Vec<(Component, Vec<String>, Vec<String>, Vec<String>)> {
+        rules.sort_by(|left, right| {
+            left.component
+                .cmp(&right.component)
+                .then_with(|| left.contains.cmp(&right.contains))
+                .then_with(|| left.prefixes.cmp(&right.prefixes))
+                .then_with(|| left.suffixes.cmp(&right.suffixes))
+        });
+        return rules
+            .drain(..)
+            .map(|rule| (rule.component, rule.contains, rule.prefixes, rule.suffixes))
+            .collect();
+    };
+    assert_eq!(summarize(&mut from_package), summarize(&mut compiled));
+}
+
 fn empty_environment() -> EnvironmentOverrides
 {
     return EnvironmentOverrides {

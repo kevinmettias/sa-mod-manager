@@ -1,0 +1,6 @@
+id = "component-recognition"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "component-recognition"
+capabilities = ["components"]
+depends = []

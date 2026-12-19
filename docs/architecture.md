@@ -197,7 +197,7 @@ merge/path conflict strategy), `compatibility` (manual-payload extension rules, 
 extensions, loose-override/game-directory content rules, asset families, user-data file patterns and add-on pack layout), `hazards` (profile content-hazard
 detectors: replaced files/suffixes, single-provider files, missing/duplicate
 loaders, layered overlays and patcher-required folders), `saves` (locations, suffixes, digit prefixes, snapshot extras and exclusions),
-`variants` (launchable variants), `bootstrap` and `diagnostics` (file/folder
+`variants` (launchable variants; the shared `component-recognition` package supplies the built-in component recognition rules), `bootstrap` and `diagnostics` (file/folder
 checks and log rules), `load-order`, `codecs` (versioned external module
 declarations), `adopt` (loose folders, bootstrap items and runtime-patch folder prefixes) and `launch`
 (direct game programs, store-launcher handoff games and store launcher

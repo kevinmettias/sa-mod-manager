@@ -1,0 +1,66 @@
+# Shared content recognition rules for the host's built-in component families.
+[[component]]
+id = "modloader"
+contains = ["modloader"]
+
+[[component]]
+id = "cleo-plugin"
+contains = ["cleo_plugins"]
+suffixes = [".cleo"]
+
+[[component]]
+id = "cleo-text"
+contains = ["cleo_text"]
+suffixes = [".fxt"]
+
+[[component]]
+id = "cleo-module"
+contains = ["cleo_modules"]
+
+[[component]]
+id = "cleo-save"
+contains = ["cleo_saves"]
+
+[[component]]
+id = "cleo"
+contains = ["cleo"]
+suffixes = [".cs", ".cs4", ".cs3"]
+
+[[component]]
+id = "asi"
+suffixes = [".asi"]
+
+[[component]]
+id = "scripts"
+suffixes = [".net.dll"]
+
+[[component]]
+id = "img-replacement"
+contains = ["gta3.img"]
+suffixes = [".dff", ".txd"]
+
+[[component]]
+id = "data"
+contains = ["/data/"]
+prefixes = ["data/"]
+
+[[component]]
+id = "models"
+contains = ["/models/"]
+prefixes = ["models/"]
+
+[[component]]
+id = "text"
+contains = ["/text/"]
+prefixes = ["text/"]
+suffixes = [".gxt"]
+
+[[component]]
+id = "anim"
+contains = ["/anim/"]
+prefixes = ["anim/"]
+
+[[component]]
+id = "audio"
+contains = ["/audio/"]
+prefixes = ["audio/"]
