@@ -91,7 +91,7 @@ pub(super) use self::source_inference::{
 };
 pub(super) use self::target_inference::{asset_folders_named_in_line, infer_target_from_line};
 pub(super) use self::loader_folder_mentions::{
-    cleo_subfolder_mention, has_cleo_mention, has_modloader_mention, has_plugins_folder_mention, has_sa_modloader_name,
+    cleo_subfolder_mention, has_cleo_mention, has_modloader_mention, has_plugins_folder_mention,
     has_scripts_folder_mention,
 };
 pub(super) use self::game_root_mentions::{has_game_root_mention, has_install_folder_name, install_root_aliases};

@@ -1,6 +1,6 @@
 //! Mentions of loader folders in a readme line: CLEO and its subfolders, scripts, plugins and `ModLoader`.
 
-use super::{has_line_token, LineNeedle, GameAdapterId};
+use super::{has_line_token, LineNeedle};
 
 /// The CLEO subfolder a line names as a folder ("your `cleo_plugins` folder",
 /// read as "cleo plugins folder" once normalized): CLEO 5 loads plugins,
@@ -47,16 +47,6 @@ pub(in crate::planning::analysis) fn has_plugins_folder_mention(line: &str) -> b
     return ["plugins folder", "plugins directory", "folder plugins", "directory plugins", "/plugins"]
         .iter()
         .any(|phrase| line.contains(phrase));
-}
-
-/// Whether a line's "mod loader" can be San Andreas's ModLoader, the folder a
-/// `modloader` target means. Other games have no ModLoader: in a GTA V readme
-/// the words name Lenny's Mod Loader, and that game maps the target to its
-/// root. An install the manager cannot identify is treated as San Andreas.
-pub(in crate::planning::analysis) fn has_sa_modloader_name(line: &str, adapter: Option<GameAdapterId>) -> bool
-{
-    return has_modloader_mention(line)
-        && adapter.is_none_or(GameAdapterId::has_sa_runtime_mechanics);
 }
 
 pub(in crate::planning::analysis) fn has_modloader_mention(line: &str) -> bool

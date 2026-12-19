@@ -1,6 +1,6 @@
 //! Infers the game folder a readme line installs into, including the game asset folders it names.
 
-use super::{GameAdapterId, cleo_subfolder_mention, has_cleo_mention, has_sa_modloader_name, has_scripts_folder_mention, has_plugins_folder_mention, has_install_folder_name, file_name, has_line_token, LineNeedle};
+use super::{GameAdapterId, cleo_subfolder_mention, has_cleo_mention, has_scripts_folder_mention, has_plugins_folder_mention, has_install_folder_name, file_name, has_line_token, LineNeedle};
 
 pub(in crate::planning::analysis) fn infer_target_from_line(
     line: &str,
