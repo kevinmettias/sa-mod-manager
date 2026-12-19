@@ -684,6 +684,136 @@ fn bundled_repository_packages_load_with_their_adopt_policy()
 }
 
 #[test]
+fn resolved_packages_compose_capability_data_from_dependencies()
+{
+    let root = temp_root("compose");
+    let roots = roots_under(&root);
+    let write = |package: &str, file: &str, text: &str| {
+        let directory = roots.bundled.join(package);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(directory.join(file), text).expect("write package file");
+    };
+    write(
+        "shared-rules",
+        PACKAGE_MANIFEST_NAME,
+        "id = \"shared-rules\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"shared-rules\"\ncapabilities = [\"game\", \"readme\", \"bootstrap\", \"diagnostics\", \"adopt\", \"components\", \"variants\", \"codecs\", \"deployment\", \"conflicts\", \"load-order\"]\ndepends = []\n",
+    );
+    write(
+        "shared-rules",
+        "game.toml",
+        "[game]\nname = \"Shared Runtime\"\n\n[integrations]\nnexus = \"shared-nexus\"\n",
+    );
+    write(
+        "shared-rules",
+        "readme.toml",
+        "[loader]\nnames = [\"shared loader\"]\nveto_phrases = [\"veto shared\"]\nfree_phrases = [\"free shared\"]\n",
+    );
+    write(
+        "shared-rules",
+        "bootstrap.toml",
+        "[[check]]\nid = \"shared-check\"\nlabel = \"Shared check\"\npath = \"shared.dll\"\nrequired = false\n",
+    );
+    write(
+        "shared-rules",
+        "diagnostics.toml",
+        "[[check]]\nid = \"shared-diag\"\nlabel = \"Shared diag\"\npath = \"shared.dll\"\nrequired = false\n\n[[log]]\nid = \"shared-log\"\nlabel = \"Shared log\"\npath = \"shared.log\"\ncontains = \"failed\"\nseverity = \"warning\"\n\n[[runtime_log]]\npath = \"shared.log\"\nlines = 10\n",
+    );
+    write(
+        "shared-rules",
+        "adopt.toml",
+        "[adopt]\nstyle = \"loose\"\nfolders = [\"sharedfolder\"]\n\n[[adopt.bootstrap]]\nlabel = \"Shared file\"\npath = \"shared.dll\"\n",
+    );
+    write(
+        "shared-rules",
+        "components.toml",
+        "[[component]]\nid = \"shared-comp\"\nsuffixes = [\".shc\"]\n",
+    );
+    write(
+        "shared-rules",
+        "variants.toml",
+        "[[variant]]\nid = \"shared-variant\"\ndisplay_name = \"Shared Variant\"\nexecutables = [\"shared.exe\"]\n",
+    );
+    write(
+        "shared-rules",
+        "codecs.toml",
+        "[[codec]]\nid = \"shared.codec\"\nmodule = \"shared.wasm\"\ncontract = \"1.0\"\n",
+    );
+    write("shared-rules", "shared.wasm", "\0asm\x01\0\0\0");
+    write("shared-rules", "deployment.toml", "[deployment]\nstrategy = \"copy\"\n");
+    write("shared-rules", "conflicts.toml", "[conflicts]\nstrategy = \"modloader-virtual\"\n");
+    write("shared-rules", "load-order.toml", "[load_order]\nstrategy = \"none\"\n");
+
+    write(
+        "composed-game",
+        PACKAGE_MANIFEST_NAME,
+        "id = \"composed-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"composed-game\"\ncapabilities = [\"discovery\", \"game\", \"readme\", \"bootstrap\", \"diagnostics\", \"adopt\", \"components\", \"variants\", \"codecs\", \"deployment\", \"conflicts\", \"load-order\"]\ndepends = [\"shared-rules\"]\n",
+    );
+    write("composed-game", "discovery.toml", "[discovery]\nexecutables = [\"Composed.exe\"]\n");
+    write("composed-game", "game.toml", "[game]\nname = \"Composed Game\"\n");
+    write("composed-game", "readme.toml", "[loader]\nnames = [\"own loader\"]\n");
+    write(
+        "composed-game",
+        "bootstrap.toml",
+        "[[check]]\nid = \"own-check\"\nlabel = \"Own check\"\npath = \"Composed.exe\"\nrequired = true\n",
+    );
+    write(
+        "composed-game",
+        "diagnostics.toml",
+        "[[check]]\nid = \"own-diag\"\nlabel = \"Own diag\"\npath = \"Composed.exe\"\nrequired = false\n\n[[log]]\nid = \"own-log\"\nlabel = \"Own log\"\npath = \"own.log\"\ncontains = \"failed\"\nseverity = \"warning\"\n\n[[runtime_log]]\npath = \"own.log\"\nlines = 5\n",
+    );
+    write(
+        "composed-game",
+        "adopt.toml",
+        "[adopt]\nstyle = \"mods-tree\"\nfolders = [\"mods\"]\n",
+    );
+    write(
+        "composed-game",
+        "components.toml",
+        "[[component]]\nid = \"own-comp\"\nsuffixes = [\".own\"]\n",
+    );
+    write(
+        "composed-game",
+        "variants.toml",
+        "[[variant]]\nid = \"own-variant\"\ndisplay_name = \"Own Variant\"\nexecutables = [\"Composed.exe\"]\n",
+    );
+    write(
+        "composed-game",
+        "codecs.toml",
+        "[[codec]]\nid = \"own.codec\"\nmodule = \"own.wasm\"\ncontract = \"1.0\"\n",
+    );
+    write("composed-game", "own.wasm", "\0asm\x01\0\0\0");
+    write("composed-game", "deployment.toml", "[deployment]\nstrategy = \"copy\"\n");
+    write("composed-game", "conflicts.toml", "[conflicts]\nstrategy = \"path\"\n");
+    write("composed-game", "load-order.toml", "[load_order]\nstrategy = \"alphabetical\"\n");
+
+    let set = load_packages(&roots).expect("load packages");
+    let resolved = set.resolved("composed-game").expect("resolved package");
+    let metadata = resolved.metadata.as_ref().expect("metadata");
+    assert_eq!(metadata.name.as_deref(), Some("Composed Game"));
+    assert_eq!(metadata.nexus.as_deref(), Some("shared-nexus"));
+    let readme = resolved.readme.as_ref().expect("readme");
+    assert_eq!(readme.loader_names, vec!["own loader", "shared loader"]);
+    let bootstrap = resolved.bootstrap.as_ref().expect("bootstrap");
+    let bootstrap_ids: Vec<&str> = bootstrap.checks.iter().map(|item| item.id.as_str()).collect();
+    assert_eq!(bootstrap_ids, vec!["own-check", "shared-check"]);
+    let diagnostics = resolved.diagnostics.as_ref().expect("diagnostics");
+    assert_eq!(diagnostics.checks.len(), 2);
+    assert_eq!(diagnostics.logs.len(), 2);
+    assert_eq!(diagnostics.runtime_logs.len(), 2);
+    let adopt = resolved.adopt.as_ref().expect("adopt");
+    assert_eq!(adopt.style, "mods-tree");
+    assert_eq!(adopt.folders, vec!["mods", "sharedfolder"]);
+    assert_eq!(adopt.bootstrap.len(), 1);
+    assert_eq!(resolved.components.as_ref().expect("components").rules.len(), 2);
+    assert_eq!(resolved.variants.as_ref().expect("variants").variants.len(), 2);
+    assert_eq!(resolved.codecs.as_ref().expect("codecs").codecs.len(), 2);
+    assert_eq!(resolved.deployment.as_ref().expect("deployment").strategy, "copy");
+    assert_eq!(resolved.conflicts.as_ref().expect("conflicts").strategy, "path");
+    assert_eq!(resolved.load_order.as_ref().expect("load order").strategy, "alphabetical");
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
 fn package_store_returns_an_empty_set_when_roots_are_missing()
 {
     let root = temp_root("empty");

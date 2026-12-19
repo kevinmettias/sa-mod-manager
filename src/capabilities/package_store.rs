@@ -695,7 +695,62 @@ impl PackageSet
         resolved.compatibility = self.effective_compatibility(id, &mut BTreeSet::new());
         resolved.placement = self.effective_placement(id, &mut BTreeSet::new());
         resolved.saves = self.effective_saves(id, &mut BTreeSet::new());
+        let dependencies = self.dependency_precedence(id);
+        merge_metadata_dependencies(&mut resolved, &dependencies);
+        merge_readme_dependencies(&mut resolved, &dependencies);
+        merge_bootstrap_dependencies(&mut resolved, &dependencies);
+        merge_diagnostics_dependencies(&mut resolved, &dependencies);
+        merge_adopt_dependencies(&mut resolved, &dependencies);
+        merge_components_dependencies(&mut resolved, &dependencies);
+        merge_variants_dependencies(&mut resolved, &dependencies);
+        merge_codecs_dependencies(&mut resolved, &dependencies);
+        merge_scalar_policy_dependencies(&mut resolved, &dependencies);
         return Some(resolved);
+    }
+
+    /// Dependency packages of `id` in precedence order: direct dependencies
+    /// then their own dependencies, depth first, each loaded package once.
+    fn dependency_precedence(&self, id: &str) -> Vec<LoadedPackage>
+    {
+        let mut ordered = Vec::new();
+        let mut visited: BTreeSet<String> = BTreeSet::new();
+        self.collect_dependency_packages(id, &mut visited, &mut ordered);
+        return ordered;
+    }
+
+    fn collect_dependency_packages(
+        &self,
+        id: &str,
+        visited: &mut BTreeSet<String>,
+        ordered: &mut Vec<LoadedPackage>,
+    )
+    {
+        let Some(record) = self.records.iter().find(|record| record.id == id) else
+        {
+            return;
+        };
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            return;
+        };
+        for dependency in dependency_ids(&package.depends)
+        {
+            if !visited.insert(dependency.clone())
+            {
+                continue;
+            }
+            let Some(dependency_record) = self.records.iter().find(|record| record.id == dependency)
+            else
+            {
+                continue;
+            };
+            let PackageOutcome::Loaded(dependency_package) = &dependency_record.outcome else
+            {
+                continue;
+            };
+            ordered.push(dependency_package.clone());
+            self.collect_dependency_packages(&dependency, visited, ordered);
+        }
     }
 
     /// Dependency packages contribute additive save rules: fewer is more
@@ -1066,6 +1121,328 @@ impl PackageSet
             }
         }
         return None;
+    }
+}
+
+fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.metadata.is_some();
+    for dependency in dependencies
+    {
+        let Some(metadata) = &dependency.metadata else
+        {
+            continue;
+        };
+        let target = resolved.metadata.get_or_insert_with(GameMetadataSpec::default);
+        if target.name.is_none()
+        {
+            target.name = metadata.name.clone();
+        }
+        if target.nexus.is_none()
+        {
+            target.nexus = metadata.nexus.clone();
+        }
+        if target.vortex.is_none()
+        {
+            target.vortex = metadata.vortex.clone();
+        }
+        if target.online_services.is_none()
+        {
+            target.online_services = metadata.online_services;
+        }
+        if target.modloader_runtime.is_none()
+        {
+            target.modloader_runtime = metadata.modloader_runtime;
+        }
+        for argument in &metadata.offline_launch_args
+        {
+            if !target.offline_launch_args.contains(argument)
+            {
+                target.offline_launch_args.push(argument.clone());
+            }
+        }
+    }
+    if !declared
+        && resolved.metadata.as_ref().is_some_and(|metadata| {
+            metadata.name.is_none()
+                && metadata.nexus.is_none()
+                && metadata.vortex.is_none()
+                && metadata.online_services.is_none()
+                && metadata.modloader_runtime.is_none()
+                && metadata.offline_launch_args.is_empty()
+        })
+    {
+        resolved.metadata = None;
+    }
+}
+
+fn merge_readme_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.readme.is_some();
+    let mut spec = resolved.readme.take().unwrap_or_default();
+    for dependency in dependencies
+    {
+        let Some(readme) = &dependency.readme else
+        {
+            continue;
+        };
+        for name in &readme.loader_names
+        {
+            if !spec.loader_names.contains(name)
+            {
+                spec.loader_names.push(name.clone());
+            }
+        }
+        for phrase in &readme.loader_veto_phrases
+        {
+            if !spec.loader_veto_phrases.contains(phrase)
+            {
+                spec.loader_veto_phrases.push(phrase.clone());
+            }
+        }
+        for phrase in &readme.loader_free_phrases
+        {
+            if !spec.loader_free_phrases.contains(phrase)
+            {
+                spec.loader_free_phrases.push(phrase.clone());
+            }
+        }
+    }
+    resolved.readme = (declared
+        || !spec.loader_names.is_empty()
+        || !spec.loader_veto_phrases.is_empty()
+        || !spec.loader_free_phrases.is_empty())
+    .then_some(spec);
+}
+
+fn merge_bootstrap_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.bootstrap.is_some();
+    let mut spec = resolved.bootstrap.take().unwrap_or_default();
+    let mut executable_ids: BTreeSet<String> =
+        spec.executables.iter().map(|item| item.id.clone()).collect();
+    let mut check_ids: BTreeSet<String> = spec.checks.iter().map(|item| item.id.clone()).collect();
+    let mut laa_ids: BTreeSet<String> = spec
+        .large_address_aware
+        .iter()
+        .map(|item| item.id.clone())
+        .collect();
+    for dependency in dependencies
+    {
+        let Some(bootstrap) = &dependency.bootstrap else
+        {
+            continue;
+        };
+        for executable in &bootstrap.executables
+        {
+            if executable_ids.insert(executable.id.clone())
+            {
+                spec.executables.push(executable.clone());
+            }
+        }
+        for check in &bootstrap.checks
+        {
+            if check_ids.insert(check.id.clone())
+            {
+                spec.checks.push(check.clone());
+            }
+        }
+        for laa in &bootstrap.large_address_aware
+        {
+            if laa_ids.insert(laa.id.clone())
+            {
+                spec.large_address_aware.push(laa.clone());
+            }
+        }
+    }
+    resolved.bootstrap = (declared
+        || !spec.executables.is_empty()
+        || !spec.checks.is_empty()
+        || !spec.large_address_aware.is_empty())
+    .then_some(spec);
+}
+
+fn merge_diagnostics_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.diagnostics.is_some();
+    let mut spec = resolved.diagnostics.take().unwrap_or_default();
+    let mut check_ids: BTreeSet<String> = spec.checks.iter().map(|item| item.id.clone()).collect();
+    let mut log_ids: BTreeSet<String> = spec.logs.iter().map(|item| item.id.clone()).collect();
+    let mut runtime_paths: BTreeSet<String> =
+        spec.runtime_logs.iter().map(|item| item.path.clone()).collect();
+    for dependency in dependencies
+    {
+        let Some(diagnostics) = &dependency.diagnostics else
+        {
+            continue;
+        };
+        for check in &diagnostics.checks
+        {
+            if check_ids.insert(check.id.clone())
+            {
+                spec.checks.push(check.clone());
+            }
+        }
+        for log in &diagnostics.logs
+        {
+            if log_ids.insert(log.id.clone())
+            {
+                spec.logs.push(log.clone());
+            }
+        }
+        for runtime_log in &diagnostics.runtime_logs
+        {
+            if runtime_paths.insert(runtime_log.path.clone())
+            {
+                spec.runtime_logs.push(runtime_log.clone());
+            }
+        }
+    }
+    resolved.diagnostics = (declared
+        || !spec.checks.is_empty()
+        || !spec.logs.is_empty()
+        || !spec.runtime_logs.is_empty())
+    .then_some(spec);
+}
+
+fn merge_adopt_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.adopt.is_some();
+    let mut spec = resolved.adopt.take().unwrap_or_default();
+    for dependency in dependencies
+    {
+        let Some(adopt) = &dependency.adopt else
+        {
+            continue;
+        };
+        if spec.style.is_empty()
+        {
+            spec.style = adopt.style.clone();
+        }
+        for folder in &adopt.folders
+        {
+            if !spec.folders.contains(folder)
+            {
+                spec.folders.push(folder.clone());
+            }
+        }
+        for item in &adopt.bootstrap
+        {
+            if !spec.bootstrap.iter().any(|known| known.path == item.path)
+            {
+                spec.bootstrap.push(item.clone());
+            }
+        }
+        for name in &adopt.runtime_patch_names
+        {
+            if !spec.runtime_patch_names.contains(name)
+            {
+                spec.runtime_patch_names.push(name.clone());
+            }
+        }
+        for prefix in &adopt.runtime_patch_prefixes
+        {
+            if !spec.runtime_patch_prefixes.contains(prefix)
+            {
+                spec.runtime_patch_prefixes.push(prefix.clone());
+            }
+        }
+    }
+    resolved.adopt = (declared
+        || !spec.style.is_empty()
+        || !spec.folders.is_empty()
+        || !spec.bootstrap.is_empty()
+        || !spec.runtime_patch_names.is_empty()
+        || !spec.runtime_patch_prefixes.is_empty())
+    .then_some(spec);
+}
+
+fn merge_components_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.components.is_some();
+    let mut spec = resolved.components.take().unwrap_or_default();
+    let mut ids: BTreeSet<ComponentId> =
+        spec.rules.iter().map(|rule| rule.id.clone()).collect();
+    for dependency in dependencies
+    {
+        let Some(components) = &dependency.components else
+        {
+            continue;
+        };
+        for rule in &components.rules
+        {
+            if ids.insert(rule.id.clone())
+            {
+                spec.rules.push(rule.clone());
+            }
+        }
+    }
+    resolved.components = (declared || !spec.rules.is_empty()).then_some(spec);
+}
+
+fn merge_variants_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.variants.is_some();
+    let mut spec = resolved.variants.take().unwrap_or_default();
+    let mut ids: BTreeSet<String> = spec.variants.iter().map(|item| item.id.clone()).collect();
+    for dependency in dependencies
+    {
+        let Some(variants) = &dependency.variants else
+        {
+            continue;
+        };
+        for variant in &variants.variants
+        {
+            if ids.insert(variant.id.clone())
+            {
+                spec.variants.push(variant.clone());
+            }
+        }
+    }
+    resolved.variants = (declared || !spec.variants.is_empty()).then_some(spec);
+}
+
+fn merge_codecs_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.codecs.is_some();
+    let mut spec = resolved.codecs.take().unwrap_or_default();
+    let mut ids: BTreeSet<CodecId> = spec.codecs.iter().map(|item| item.id.clone()).collect();
+    for dependency in dependencies
+    {
+        let Some(codecs) = &dependency.codecs else
+        {
+            continue;
+        };
+        for codec in &codecs.codecs
+        {
+            if ids.insert(codec.id.clone())
+            {
+                spec.codecs.push(codec.clone());
+            }
+        }
+    }
+    resolved.codecs = (declared || !spec.codecs.is_empty()).then_some(spec);
+}
+
+fn merge_scalar_policy_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    if resolved.deployment.is_none()
+    {
+        resolved.deployment = dependencies
+            .iter()
+            .find_map(|dependency| dependency.deployment.clone());
+    }
+    if resolved.conflicts.is_none()
+    {
+        resolved.conflicts = dependencies
+            .iter()
+            .find_map(|dependency| dependency.conflicts.clone());
+    }
+    if resolved.load_order.is_none()
+    {
+        resolved.load_order = dependencies
+            .iter()
+            .find_map(|dependency| dependency.load_order.clone());
     }
 }
 

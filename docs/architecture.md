@@ -221,7 +221,11 @@ from dependencies, with overlay folders and root aliases unioned
 (`volition-loose-placement` supplies the loose game-root map shared by the
 Saints Row packages); and `saves.toml` suffix/prefix/snapshot lists are
 unioned while dependency locations fill only fields the dependent package
-leaves empty (`rockstar-profile-saves` and `sr3-save-names`).
+leaves empty (`rockstar-profile-saves` and `sr3-save-names`). The same
+dependency composition covers `game` metadata, `readme` vocabulary,
+`bootstrap`/`diagnostics` checks and logs, `adopt` folders/items,
+`components`, `variants`, `codecs`, and fills `deployment`/`conflicts`/
+`load-order` policies only when the dependent package declares none.
 
 Archive packaging outside that flow is explicit: `oiv export` writes an OpenIV
 package scaffold from a mod's source and never edits the game; dependency
