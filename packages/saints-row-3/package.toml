@@ -3,4 +3,4 @@ version = "0.1.0"
 contract = "1.0-draft"
 adapter = "saints-row-3"
 capabilities = ["hazards", "deployment", "conflicts", "load-order", "compatibility", "discovery", "game", "save-layout", "progress", "world-map", "adopt", "placement", "saves", "launch", "bootstrap"]
-depends = ["volition-vpp", "patch-payloads", "volition-loose-placement", "sr3-save-names"]
+depends = ["volition-vpp >= 0.1.0", "patch-payloads >= 0.1.0", "volition-loose-placement >= 0.1.0", "sr3-save-names >= 0.1.0"]

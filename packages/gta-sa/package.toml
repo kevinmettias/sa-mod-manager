@@ -3,4 +3,4 @@ version = "0.1.0"
 contract = "1.0-draft"
 adapter = "gta-sa"
 capabilities = ["readme", "deployment", "conflicts", "load-order", "compatibility", "discovery", "game", "save-layout", "progress", "world-map", "adopt", "placement", "saves", "launch", "diagnostics", "bootstrap"]
-depends = ["patch-payloads", "openiv-payloads"]
+depends = ["patch-payloads >= 0.1.0", "openiv-payloads >= 0.1.0"]

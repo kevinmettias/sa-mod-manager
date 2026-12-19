@@ -814,6 +814,56 @@ fn resolved_packages_compose_capability_data_from_dependencies()
 }
 
 #[test]
+fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges()
+{
+    let scratch = temp_root("boundaries");
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: scratch.join("installed"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load repository packages");
+    for record in set.records()
+    {
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
+        };
+        for text in &package.depends
+        {
+            let tokens: Vec<&str> = text.split_whitespace().collect();
+            assert_eq!(
+                tokens.len(),
+                3,
+                "package `{}` dependency `{text}` must carry an explicit version range",
+                record.id
+            );
+            assert!(
+                matches!(tokens[1], ">=" | ">" | "<=" | "<" | "="),
+                "package `{}` dependency `{text}` has an unknown version operator",
+                record.id
+            );
+            let target = set
+                .records()
+                .iter()
+                .find(|candidate| candidate.id == tokens[0])
+                .unwrap_or_else(|| panic!("package `{}` dependency `{}` is missing", record.id, tokens[0]));
+            let PackageOutcome::Loaded(target_package) = &target.outcome else
+            {
+                panic!("dependency `{}` did not load", tokens[0]);
+            };
+            assert!(
+                target_package.adapter.is_none(),
+                "package `{}` depends on game package `{}`; game packages may depend only on shared engine/developer packages",
+                record.id,
+                tokens[0]
+            );
+        }
+    }
+    fs::remove_dir_all(&scratch).expect("remove test root");
+}
+
+#[test]
 fn package_store_returns_an_empty_set_when_roots_are_missing()
 {
     let root = temp_root("empty");

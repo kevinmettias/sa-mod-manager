@@ -212,7 +212,9 @@ dependency packages (which carry capabilities without claiming a discovery
 root, such as `rockstar-update-overlay`, `rockstar-launcher`, `volition-vpp`,
 `patch-payloads` and `openiv-payloads`) contribute additive capability data
 to their dependents: `hazards.toml` rules merge with the dependent package's
-own rules winning on id collisions, `launch.toml` programs and store launchers
+own rules winning on id collisions, bundled game packages depend only on
+version-ranged shared packages (guarded by a repository-boundary test),
+`launch.toml` programs and store launchers
 are unioned (own entries first), and `compatibility.toml` manual-payload rules
 for unclaimed extensions, tool-step extension lists and asset families are
 merged while the dependent package keeps its own content flags and add-on
