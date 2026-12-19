@@ -904,6 +904,16 @@ pub(crate) fn adopt_spec_for_adapter(
     return load_package_for_adapter(adapter)?.adopt;
 }
 
+/// Whether the package for a compiled adapter declares the SA compatibility
+/// catalog's runtime mechanics.
+pub(crate) fn adapter_uses_sa_compatibility_catalog(adapter: GameAdapterId) -> bool
+{
+    return load_package_for_adapter(adapter)
+        .and_then(|package| package.metadata)
+        .and_then(|metadata| metadata.modloader_runtime)
+        .unwrap_or(false);
+}
+
 /// The saves policy a loaded package declares for a compiled adapter.
 pub(crate) fn saves_spec_for_adapter(adapter: GameAdapterId) -> Option<crate::prelude::SaveSpec>
 {

@@ -3,10 +3,11 @@
 
 use crate::prelude::*;
 
-const CAPABILITY_FILES: [(&str, &str); 20] = [
+const CAPABILITY_FILES: [(&str, &str); 21] = [
     ("game", "game.toml"),
     ("readme", "readme.toml"),
     ("compatibility", "compatibility.toml"),
+    ("compatibility-rules", "compatibility-rules.json"),
     ("hazards", "hazards.toml"),
     ("deployment", "deployment.toml"),
     ("conflicts", "conflicts.toml"),

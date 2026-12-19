@@ -495,6 +495,50 @@ pub(crate) struct CompatibilitySpec
     pub(crate) tool_step_extensions: Vec<String>,
     pub(crate) content: ContentRulesSpec,
     pub(crate) addon_packs: Option<AddonPacksSpec>,
+    pub(crate) compatibility_rules: Vec<CompatRuleSpec>,
+}
+
+/// A semantic compatibility rule a package declares in
+/// `compatibility-rules.json`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct CompatRuleSpec
+{
+    pub(crate) id: String,
+    pub(crate) kind: String,
+    #[serde(default)]
+    pub(crate) when: Vec<String>,
+    #[serde(default)]
+    pub(crate) unless: Vec<String>,
+    #[serde(default)]
+    pub(crate) target: Vec<String>,
+    #[serde(default)]
+    pub(crate) file: Option<String>,
+    #[serde(default)]
+    pub(crate) requires: Option<String>,
+    #[serde(default)]
+    pub(crate) above: Option<String>,
+    #[serde(default)]
+    pub(crate) below: Option<String>,
+    #[serde(default)]
+    pub(crate) adapter: Option<String>,
+    pub(crate) severity: String,
+    pub(crate) message: String,
+    #[serde(default)]
+    pub(crate) evidence: Vec<String>,
+    #[serde(default)]
+    pub(crate) fix: Option<CompatRuleFixSpec>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct CompatRuleFixSpec
+{
+    pub(crate) kind: String,
+    #[serde(default)]
+    pub(crate) file: Option<String>,
+    #[serde(default)]
+    pub(crate) above: Option<String>,
+    #[serde(default)]
+    pub(crate) below: Option<String>,
 }
 
 /// Loader vocabulary a package declares in `readme.toml`: how its readmes name
@@ -1052,6 +1096,16 @@ impl PackageSet
                         spec.content.asset_families.push(family);
                     }
                 }
+                for rule in dependency_spec.compatibility_rules
+                {
+                    if !spec
+                        .compatibility_rules
+                        .iter()
+                        .any(|known| known.id == rule.id)
+                    {
+                        spec.compatibility_rules.push(rule);
+                    }
+                }
             }
             visiting.remove(&dependency);
         }
@@ -1060,6 +1114,7 @@ impl PackageSet
             && spec.installer_package_extensions.is_empty()
             && spec.tool_step_extensions.is_empty()
             && spec.content.asset_families.is_empty()
+            && spec.compatibility_rules.is_empty()
         {
             return None;
         }
@@ -2055,7 +2110,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
-    let compatibility = if capabilities
+    let mut compatibility = if capabilities
         .iter()
         .any(|capability| capability.as_str() == "compatibility")
     {
@@ -2067,6 +2122,17 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    if capabilities
+        .iter()
+        .any(|capability| capability.as_str() == "compatibility-rules")
+    {
+        let rules = parse_compatibility_rules_file(
+            &location.directory.join("compatibility-rules.json"),
+        )?;
+        compatibility
+            .get_or_insert_with(CompatibilitySpec::default)
+            .compatibility_rules = rules;
+    }
     let hazards = if capabilities
         .iter()
         .any(|capability| capability.as_str() == "hazards")
@@ -2540,7 +2606,43 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
         tool_step_extensions,
         content,
         addon_packs,
+        compatibility_rules: Vec::new(),
     });
+}
+
+fn parse_compatibility_rules_file(path: &Path) -> Result<Vec<CompatRuleSpec>, String>
+{
+    let text = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let parsed: CompatibilityRulesFile = serde_json::from_str(&text)
+        .map_err(|err| format!("invalid {}: {err}", path.display()))?;
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for rule in &parsed.rules
+    {
+        if rule.id.trim().is_empty()
+        {
+            return Err(format!("{} has a compatibility rule with an empty id", path.display()));
+        }
+        if !seen.insert(rule.id.clone())
+        {
+            return Err(format!("{} declares compatibility rule `{}` twice", path.display(), rule.id));
+        }
+        if rule.message.trim().is_empty() || rule.severity.trim().is_empty()
+        {
+            return Err(format!(
+                "{} compatibility rule `{}` needs severity and message",
+                path.display(),
+                rule.id
+            ));
+        }
+    }
+    return Ok(parsed.rules);
+}
+
+#[derive(Deserialize)]
+struct CompatibilityRulesFile
+{
+    #[serde(default)]
+    rules: Vec<CompatRuleSpec>,
 }
 
 fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>

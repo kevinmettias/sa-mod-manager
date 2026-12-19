@@ -17,12 +17,13 @@ pub(crate) fn is_compat_rule_applicable(install: Option<&GameInstall>, scope: Op
     return match scope
     {
         Some(scope) => scope.trim().eq_ignore_ascii_case(adapter.as_str()),
-        None => adapter.has_sa_compatibility_catalog_use(),
+        None => crate::game::adapter_uses_sa_compatibility_catalog(adapter),
     };
 }
 
-/// Catalog and loader-policy strategies: which adapter's semantic rules apply
-/// to a profile, and whether a game's mod folder needs an external patcher.
+/// Catalog and loader-policy strategies kept as parity oracles for package
+/// metadata and compatibility data tests.
+#[cfg(test)]
 impl GameAdapterId
 {
     /// The compatibility catalog encodes GTA SA runtime semantics (ModLoader,

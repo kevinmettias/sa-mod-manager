@@ -126,7 +126,12 @@ production and test path:
    Row compiled hazard collectors are test-only parity oracles); the SA
    compatibility-catalog fallback is gated on package ModLoader-runtime
    metadata until its package declares equivalent hazard rules. Compiled
-   add-on-pack guidance tables are test-only parity data. Nexus domain
+   add-on-pack guidance tables are test-only parity data. The SA semantic
+   compatibility catalog now ships as `packages/gta-sa/compatibility-rules.json`
+   (`compatibility-rules` capability; user overrides still merge by id) and rule
+   applicability reads package ModLoader-runtime metadata (`catalog_policy.rs`
+   left the allowlist); the legacy root `rules/sa-compat.json` file is no longer
+   read. Nexus domain
    and Vortex game-bucket mappings come only from package `game.toml`
    integration ids (two more files removed from the compiled-adapter allowlist).
    Online-service policy, verified offline launch arguments, ModLoader runtime

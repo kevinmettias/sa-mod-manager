@@ -1,9 +1,9 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-/// A user-overridable compatibility rule. The bundled catalog lives in
-/// `rules/sa-compat.json`; a config `compatibility_rules` file replaces rules by
-/// id and can add new ones.
+/// A user-overridable compatibility rule. Bundled rules live in game packages'
+/// `compatibility-rules.json`; a config `compatibility_rules` file replaces
+/// rules by id and can add new ones.
 #[derive(Clone, Debug, Deserialize)]
 pub(crate) struct CompatRule
 {
@@ -57,18 +57,78 @@ struct RuleFile
     rules: Vec<CompatRule>,
 }
 
-const BUNDLED_RULES: &str = include_str!("../../rules/sa-compat.json");
-
 pub(crate) fn compat_rules() -> Vec<CompatRule>
 {
     return compat_rules_with(crate::settings::configured_compat_rules().as_deref());
 }
 
+fn compat_rule_from_spec(
+    spec: &crate::capabilities::package_store::CompatRuleSpec,
+) -> CompatRule
+{
+    return CompatRule {
+        id: spec.id.clone(),
+        kind: spec.kind.clone(),
+        when: spec.when.clone(),
+        unless: spec.unless.clone(),
+        target: spec.target.clone(),
+        file: spec.file.clone(),
+        requires: spec.requires.clone(),
+        above: spec.above.clone(),
+        below: spec.below.clone(),
+        adapter: spec.adapter.clone(),
+        severity: spec.severity.clone(),
+        message: spec.message.clone(),
+        evidence: spec.evidence.clone(),
+        fix: spec.fix.as_ref().map(|fix| CompatRuleFix {
+            kind: fix.kind.clone(),
+            file: fix.file.clone(),
+            above: fix.above.clone(),
+            below: fix.below.clone(),
+        }),
+    };
+}
+
+fn package_compat_rules() -> Vec<CompatRule>
+{
+    let Ok(roots) = crate::capabilities::platform_package_roots() else
+    {
+        return Vec::new();
+    };
+    let Ok(packages) = crate::capabilities::load_packages(&roots) else
+    {
+        return Vec::new();
+    };
+    let mut rules: Vec<CompatRule> = Vec::new();
+    for record in packages.records()
+    {
+        let crate::capabilities::PackageOutcome::Loaded(_) = &record.outcome else
+        {
+            continue;
+        };
+        let Some(resolved) = packages.resolved(&record.id) else
+        {
+            continue;
+        };
+        let Some(spec) = resolved.compatibility.as_ref() else
+        {
+            continue;
+        };
+        for rule in &spec.compatibility_rules
+        {
+            if rules.iter().any(|existing| existing.id == rule.id)
+            {
+                continue;
+            }
+            rules.push(compat_rule_from_spec(rule));
+        }
+    }
+    return rules;
+}
+
 fn compat_rules_with(path: Option<&Path>) -> Vec<CompatRule>
 {
-    let mut rules = serde_json::from_str::<RuleFile>(BUNDLED_RULES)
-        .map(|file| file.rules)
-        .unwrap_or_default();
+    let mut rules = package_compat_rules();
     let Some(path) = path else {
         return rules;
     };

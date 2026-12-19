@@ -279,8 +279,9 @@ only appears for GTA SA installs.
 
 ## Compatibility and integrity
 
-- `rules/sa-compat.json` is the bundled rule catalog (`conflict`, `warning`,
-  `requires`, `ignore_file`, `priority_above`); a user file replaces rules by id.
+- `packages/gta-sa/compatibility-rules.json` is the bundled rule catalog
+  (`conflict`, `warning`, `requires`, `ignore_file`, `priority_above`); a user
+  file replaces rules by id.
   A `when`/`unless` token is a case-insensitive substring of a mod id; prefix it
   with `=` to match one exact id (needed when one id contains another, such as
   `proper_fixes` inside `proper_fixes_for_rosa_evolved`).
