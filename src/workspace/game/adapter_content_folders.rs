@@ -1,21 +1,26 @@
 //! File counts for the content folders of a game other than GTA SA.
 
-use super::{Path, GameAdapterId, collect_files_recursive};
+use super::{Path, collect_files_recursive};
 
-/// The adapter's own content folders and how many files each holds.
-pub(super) fn print_adapter_content_folders(game_root: &Path, adapter: GameAdapterId)
+/// The package-declared loose content folders and how many files each holds.
+pub(super) fn print_adapter_content_folders(
+    game_root: &Path,
+    context: &crate::game::GameContext,
+)
 {
-    let folders: &[&str] = match adapter.adopt_style()
+    let spec = context
+        .adopt_spec()
+        .or_else(|| context.compiled_adopt_spec());
+    let Some(spec) = spec else
     {
-        crate::game::AdoptStyle::Loose(folders) => folders,
-        _ => &[],
+        return;
     };
-    if folders.is_empty()
+    if spec.style != "loose"
     {
         return;
     }
     println!();
-    for folder in folders
+    for folder in &spec.folders
     {
         let path = game_root.join(folder);
         let count = collect_files_recursive(&path)

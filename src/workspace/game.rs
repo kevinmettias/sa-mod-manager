@@ -45,21 +45,14 @@ pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
         }
         return Ok(());
     }
-    let adapter = context.adapter();
-    print_game_infrastructure(game_root, adapter);
-    match adapter
+    print_game_infrastructure(game_root, &context);
+    // CLEO's script/module inventory describes the ModLoader runtime; another
+    // game's content lives in its package-declared content folders.
+    if context.has_modloader_runtime(context.adapter())
     {
-        // CLEO's script/module inventory describes the SA runtime only; another
-        // game's content lives in that adapter's own folders.
-        Some(adapter) if adapter != GameAdapterId::GtaSa =>
-        {
-            print_adapter_content_folders(game_root, adapter);
-        }
-        _ =>
-        {
-            return print_game_script_inventory(game_root);
-        }
+        return print_game_script_inventory(game_root);
     }
+    print_adapter_content_folders(game_root, &context);
     return Ok(());
 }
 

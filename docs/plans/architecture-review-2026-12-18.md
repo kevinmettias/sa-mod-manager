@@ -98,8 +98,11 @@ production and test path:
    deployment strategy, conflict strategy and load-order strategy now come
    from loaded package specs, with neutral defaults when no package declares
    them rather than compiled adapter fallbacks. Bootstrap reports come only
-   from the loaded package's `bootstrap.toml` (the compiled collector modules
-   and GTA SA collector are test-only parity oracles). Runtime log tails/names
+   from the loaded package's `bootstrap.toml` (the compiled collector modules,
+   GTA SA collector and compiled bootstrap-check tables are test-only parity
+   oracles), and `inspect-game` runtime checklists and content-folder counts
+   read package bootstrap/adopt data (`workspace/game.rs` and the checklist
+   module left the compiled-adapter allowlist). Runtime log tails/names
    for last-run and doctor checks come only from package `diagnostics.toml`
    (the compiled runtime-log table module is test-only parity data); GTA IV/V
    doctor script-log checks no longer pass compiled adapter identities, and

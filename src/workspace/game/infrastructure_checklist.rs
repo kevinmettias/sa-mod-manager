@@ -1,52 +1,29 @@
 //! The runtime checklist `inspect-game` prints: the executable and loader artefacts each game needs, and the GTA SA executable version.
 
-use super::{Path, GameAdapterId, game_executable_path, detect_cleo_runtime};
+use super::{Path, game_executable_path, detect_cleo_runtime};
 
-pub(super) fn print_game_infrastructure(game_root: &Path, adapter: Option<GameAdapterId>)
-{
-    match adapter
-    {
-        Some(adapter) if adapter != GameAdapterId::GtaSa =>
-        {
-            print_adapter_infrastructure(game_root, adapter);
-        }
-        _ => print_sa_infrastructure(game_root),
-    }
-}
-
-/// Another adapter's runtime: the executable it actually launches plus the
-/// entries its own bootstrap strategy names. The SA Mod Loader/CLEO checklist
-/// would otherwise report a healthy GTA IV install as entirely missing.
-pub(super) fn print_adapter_infrastructure(game_root: &Path, adapter: GameAdapterId)
+pub(super) fn print_game_infrastructure(
+    game_root: &Path,
+    context: &crate::game::GameContext,
+)
 {
     let executable = game_executable_path(game_root)
         .map(|path| path.display().to_string())
         .unwrap_or_else(|| "missing".to_string());
     println!("{:28} {}", "Game executable", executable);
-    for check in adapter.runtime_checks()
+    for check in crate::workspace::bootstrap::collect_bootstrap_report(game_root).checks
     {
-        let present = game_root.join(check.relative).exists();
         println!(
             "{:28} {}",
             check.label,
-            if present { "present" } else { "missing" }
+            if check.present { "present" } else { "missing" }
         );
     }
-}
-
-/// The SA checklist: Mod Loader/CLEO artefacts and the executable version.
-pub(super) fn print_sa_infrastructure(game_root: &Path)
-{
-    for item in crate::workspace::inspect_infrastructure(game_root)
+    if context.has_modloader_runtime(context.adapter())
     {
-        println!(
-            "{:28} {}",
-            item.label,
-            if item.present { "present" } else { "missing" }
-        );
+        println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));
+        print_game_version(game_root);
     }
-    println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));
-    print_game_version(game_root);
 }
 
 /// Report the executable version CLEO would detect, and warn if it is one CLEO
@@ -58,7 +35,8 @@ pub(super) fn print_game_version(game_root: &Path)
         .into_iter()
         .map(|name| game_root.join(name))
         .find(|path| path.exists());
-    let Some(exe) = exe else {
+    let Some(exe) = exe else
+    {
         return;
     };
     let version = detect_game_version(&exe);
