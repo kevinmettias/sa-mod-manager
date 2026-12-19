@@ -23,12 +23,12 @@ pub(crate) enum GameResolution
 /// count; more than one match is reported as ambiguous.
 pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolution
 {
-    let compiled = super::discovery::matching_installs(root);
+    let compiled = super::compiled_marker_adapters(root);
     let mut matched_compiled: Vec<GameId> = Vec::new();
     let mut missing_compiled: Vec<GameId> = Vec::new();
-    for install in &compiled
+    for adapter in &compiled
     {
-        let game = GameId::from_adapter(install.adapter);
+        let game = GameId::from_adapter(*adapter);
         if !matched_compiled.contains(&game)
         {
             matched_compiled.push(game);
@@ -54,11 +54,11 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
             external_games.push(package.game.clone());
         }
     }
-    for install in &compiled
+    for adapter in &compiled
     {
-        let game = GameId::from_adapter(install.adapter);
+        let game = GameId::from_adapter(*adapter);
         let package_loaded = packages.records().iter().any(|record| {
-            matches!(&record.outcome, PackageOutcome::Loaded(package) if package.adapter == Some(install.adapter))
+            matches!(&record.outcome, PackageOutcome::Loaded(package) if package.adapter == Some(*adapter))
         });
         if !package_loaded && !missing_compiled.contains(&game)
         {

@@ -104,6 +104,45 @@ pub(crate) fn adapter_for_game_id(game: &GameId) -> Option<GameAdapterId>
     return GameAdapterId::from_key(game.as_str());
 }
 
+/// Compiled adapter markers present at `root`, used to report a game whose
+/// package is missing and to detect ambiguity with external packages.
+pub(crate) fn compiled_marker_adapters(root: &Path) -> Vec<GameAdapterId>
+{
+    if !root.is_dir()
+    {
+        return Vec::new();
+    }
+    let mut adapters = Vec::new();
+    if ["gta_sa.exe", "gta-sa.exe"]
+        .into_iter()
+        .any(|name| root.join(name).is_file())
+    {
+        adapters.push(GameAdapterId::GtaSa);
+    }
+    if root.join("GTAIV.exe").is_file()
+        || root.join("GTAIV").join("GTAIV.exe").is_file()
+    {
+        adapters.push(GameAdapterId::GtaIv);
+    }
+    if root.join("GTA5.exe").is_file() || root.join("GTA5_Enhanced.exe").is_file()
+    {
+        adapters.push(GameAdapterId::GtaV);
+    }
+    if root.join("SR2_pc.exe").is_file()
+    {
+        adapters.push(GameAdapterId::SaintsRow2);
+    }
+    else if root.join("SRTTR.exe").is_file()
+    {
+        adapters.push(GameAdapterId::SaintsRow3Remastered);
+    }
+    else if root.join("SaintsRowTheThird.exe").is_file()
+    {
+        adapters.push(GameAdapterId::SaintsRow3);
+    }
+    return adapters;
+}
+
 pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy, PlacementStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
 pub(crate) use crate::game_strategies::platform_destination_map_for_root;
 

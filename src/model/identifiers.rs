@@ -94,11 +94,64 @@ open_identifier!(
     "package id"
 );
 
-open_identifier!(
-    /// A game variant identity (`sa-1.0`, `iv-ce`, `gtav-enhanced`, ...).
-    VariantId,
-    "variant id"
-);
+/// A variant identity: hyphenated segments separated by single dots, so
+/// legacy ids such as `sa-1.0` remain valid alongside `iv-ce`.
+pub(crate) fn validate_variant_identifier(kind: &str, text: &str) -> Result<(), String>
+{
+    if text.is_empty()
+    {
+        return Err(format!("{kind} is empty"));
+    }
+    if text.len() > 64
+    {
+        return Err(format!("{kind} `{text}` is longer than 64 characters"));
+    }
+    if text.starts_with('.') || text.ends_with('.') || text.contains("..")
+    {
+        return Err(format!("{kind} `{text}` must not have an empty segment"));
+    }
+    for segment in text.split('.')
+    {
+        validate_identifier(kind, segment)?;
+    }
+    return Ok(());
+}
+
+/// A game variant identity (`sa-1.0`, `iv-ce`, `gtav-enhanced`, ...).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub(crate) struct VariantId(Box<str>);
+
+impl VariantId
+{
+    /// Parse and validate a persistent identifier.
+    pub(crate) fn parse(text: &str) -> Result<Self, String>
+    {
+        validate_variant_identifier("variant id", text)?;
+        return Ok(Self(text.into()));
+    }
+
+    /// The identifier as stored. A value of this type is always valid.
+    pub(crate) fn as_str(&self) -> &str
+    {
+        return &self.0;
+    }
+}
+
+impl fmt::Display for VariantId
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(&self.0);
+    }
+}
+
+impl AsRef<str> for VariantId
+{
+    fn as_ref(&self) -> &str
+    {
+        return &self.0;
+    }
+}
 
 open_identifier!(
     /// A capability identity named in `package.toml` (`save-layout`, ...).

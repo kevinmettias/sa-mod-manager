@@ -248,7 +248,21 @@ pub(crate) struct VariantSpec
     pub(crate) id: String,
     pub(crate) display_name: String,
     pub(crate) executables: Vec<String>,
+    pub(crate) optional_executables: Vec<String>,
     pub(crate) episodes: Vec<String>,
+    pub(crate) episode_markers: Vec<VariantEpisodeMarker>,
+    pub(crate) requires_file: Option<String>,
+    pub(crate) marker_file: Option<String>,
+    pub(crate) marker_contains: Option<String>,
+    pub(crate) marker_lacks: Option<String>,
+}
+
+/// An episode variant selected by a folder present at the game root.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct VariantEpisodeMarker
+{
+    pub(crate) label: String,
+    pub(crate) folder: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -3661,12 +3675,52 @@ fn parse_variants_spec(path: &Path) -> Result<VariantsSpec, String>
         {
             validate_discovery_name("variant executable", executable)?;
         }
+        let optional_executables = optional_string_list(table, "optional_executables")?;
+        for executable in &optional_executables
+        {
+            validate_discovery_name("variant executable", executable)?;
+        }
         let episodes = optional_string_list(table, "episodes")?;
+        let mut episode_markers = Vec::new();
+        if let Some(entries) = table.get("episode")
+        {
+            let Some(entries) = entries.as_array() else
+            {
+                return Err(format!("variant `{id}` field `episode` must be an array"));
+            };
+            for entry in entries
+            {
+                let Some(episode) = entry.as_table() else
+                {
+                    return Err(format!("variant `{id}` has an episode that is not a table"));
+                };
+                let label = required_text(episode, "label")?.to_string();
+                let folder = required_text(episode, "folder")?.to_string();
+                validate_variant_path("variant episode folder", &folder)?;
+                episode_markers.push(VariantEpisodeMarker { label, folder });
+            }
+        }
+        let requires_file = optional_variant_path(table, "requires_file")?;
+        let marker_file = optional_variant_path(table, "marker_file")?;
+        let marker_contains = optional_variant_text(table, "marker_contains")?;
+        let marker_lacks = optional_variant_text(table, "marker_lacks")?;
+        if (marker_contains.is_some() || marker_lacks.is_some()) && marker_file.is_none()
+        {
+            return Err(format!(
+                "variant `{id}` declares marker content without `marker_file`"
+            ));
+        }
         variants.push(VariantSpec {
             id,
             display_name,
             executables,
+            optional_executables,
             episodes,
+            episode_markers,
+            requires_file,
+            marker_file,
+            marker_contains,
+            marker_lacks,
         });
     }
     if variants.is_empty()
@@ -3674,6 +3728,50 @@ fn parse_variants_spec(path: &Path) -> Result<VariantsSpec, String>
         return Err(format!("{} declares no variants", path.display()));
     }
     return Ok(VariantsSpec { variants });
+}
+
+fn optional_variant_text(table: &toml::Table, key: &str) -> Result<Option<String>, String>
+{
+    let Some(value) = table.get(key) else
+    {
+        return Ok(None);
+    };
+    let Some(text) = value.as_str() else
+    {
+        return Err(format!("field `{key}` must be a string"));
+    };
+    let trimmed = text.trim();
+    if trimmed.is_empty()
+    {
+        return Err(format!("field `{key}` must not be empty"));
+    }
+    return Ok(Some(trimmed.to_string()));
+}
+
+fn optional_variant_path(table: &toml::Table, key: &str) -> Result<Option<String>, String>
+{
+    let Some(value) = optional_variant_text(table, key)? else
+    {
+        return Ok(None);
+    };
+    validate_variant_path(key, &value)?;
+    return Ok(Some(value));
+}
+
+fn validate_variant_path(what: &str, path: &str) -> Result<(), String>
+{
+    if path.is_empty()
+        || path.contains('\\')
+        || path.contains(':')
+        || path
+            .split('/')
+            .any(|segment| segment.is_empty() || segment == "." || segment == "..")
+    {
+        return Err(format!(
+            "{what} `{path}` must be a relative path inside the game root"
+        ));
+    }
+    return Ok(());
 }
 
 fn parse_bootstrap_spec(path: &Path) -> Result<BootstrapSpec, String>

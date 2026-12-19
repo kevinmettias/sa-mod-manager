@@ -168,14 +168,19 @@ production and test path:
    saves, package content) live under `#[cfg(test)]` or test-only modules.
    Variant strategy selections now come from package `game.toml` `[strategies]`
    ids; a missing package yields empty ids rather than a compiled table.
-   Discovery still detects the compiled install markers, but `install.rs` and
-   `saves.rs` left the compiled-adapter allowlist and the launch strategy check
-   reads the loaded package. The package loader asks the adapter registry
-   helper (`adapter_for_game_id`) instead of dispatching on compiled adapter
-   ids itself, so `capabilities/package_store.rs` left the allowlist. The
-   remaining allowlist is `game.rs` (the compiled enum/registry),
-   `game/discovery.rs` (compiled install markers), and the two per-game doctor
-   dispatch files.
+   Install discovery is now package-driven: bundled packages declare their
+   `variants.toml` (including markers and optional launchers), and
+   `game/discovery.rs` builds installs from loaded package discovery/variant
+   data (cached per process while package roots are unchanged). Compiled
+   executable markers remain only for missing-package/ambiguity reporting via
+   the `game.rs` registry helper. Variant ids accept dotted segments so legacy
+   `sa-1.0` survives. `install.rs`, `saves.rs` and `game/discovery.rs` left the
+   compiled-adapter allowlist; the launch strategy check reads the loaded
+   package. The package loader asks the adapter registry helper
+   (`adapter_for_game_id`) instead of dispatching on compiled adapter ids
+   itself, so `capabilities/package_store.rs` left the allowlist. The remaining
+   allowlist is `game.rs` (the compiled enum/registry) and the two per-game
+   doctor dispatch files.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

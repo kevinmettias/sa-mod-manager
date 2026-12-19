@@ -221,7 +221,10 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     )
     .expect("write launch policy");
     fs::write(game.join("Seventh.log"), "loader: failed to load plugin\n").expect("write log fixture");
-    let packages_arg = packages.display().to_string();
+    let bundled_packages = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let package_roots = std::env::join_paths([packages.clone(), bundled_packages])
+        .expect("join package roots");
+    let packages_arg = package_roots.to_string_lossy().into_owned();
     let config_arg = root.join("manager-config.json");
     let config_arg = config_arg.display().to_string();
     let env = [

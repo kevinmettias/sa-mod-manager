@@ -1,271 +1,210 @@
-//! Finding game installs on disk: per-game executable detection, nested Steam roots and the game root a user-supplied path resolves to.
+//! Finding game installs on disk from loaded package discovery and variant
+//! definitions, plus the game root a user-supplied path resolves to.
 
 use super::{log_warn, Path, GameInstall, GameAdapterId, GameVariant, StrategySelection, fs, PathBuf, safe_name};
+use crate::capabilities::package_store::{LoadedPackage, PackageSet};
 
 /// Inspect one directory as a game root (or a Steam wrapper containing a nested
-/// game root). Returns `None` when no supported executable is present.
+/// game root). Returns `None` when no loaded package declares a matching
+/// executable and variant.
 pub(crate) fn discover_install_at(root: &Path) -> Option<GameInstall>
 {
     return matching_installs(root).into_iter().next();
 }
 
-/// Every compiled adapter whose install markers are present at `root`, in the
-/// historical precedence order. One root normally matches at most one; more
-/// than one is an ambiguous resolution, not a silent first-wins choice.
+/// Every loaded package whose discovery markers are present at `root`, in
+/// package-id order. One root normally matches at most one; more than one is
+/// an ambiguous resolution, not a silent first-wins choice.
 pub(crate) fn matching_installs(root: &Path) -> Vec<GameInstall>
+{
+    let Some(packages) = platform_packages() else
+    {
+        return Vec::new();
+    };
+    return matching_installs_with_packages(root, packages.as_ref());
+}
+
+type PackageSignature = Vec<(PathBuf, Option<std::time::SystemTime>)>;
+
+/// Load the platform package registry, reusing the parsed set while the
+/// package directories and manifests are unchanged. Discovery runs often in
+/// one command or UI frame; re-parsing and hashing every package each time is
+/// needlessly expensive.
+fn platform_packages() -> Option<std::sync::Arc<PackageSet>>
+{
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<Option<(PackageSignature, std::sync::Arc<PackageSet>)>>,
+    > = std::sync::OnceLock::new();
+    let roots = crate::capabilities::platform_package_roots().ok()?;
+    let signature = package_roots_signature(&roots);
+    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((known, packages)) = guard.as_ref()
+        && *known == signature
+    {
+        return Some(packages.clone());
+    }
+    let packages = std::sync::Arc::new(crate::capabilities::load_packages(&roots).ok()?);
+    *guard = Some((signature, packages.clone()));
+    return Some(packages);
+}
+
+fn package_roots_signature(
+    roots: &crate::capabilities::package_store::PackageRoots,
+) -> PackageSignature
+{
+    let mut signature = Vec::new();
+    for root in roots
+        .configured
+        .iter()
+        .chain([&roots.installed, &roots.bundled])
+    {
+        let modified = fs::metadata(root).and_then(|metadata| metadata.modified()).ok();
+        signature.push((root.clone(), modified));
+    }
+    return signature;
+}
+
+/// Package-driven install matches for a caller-supplied package registry.
+pub(crate) fn matching_installs_with_packages(
+    root: &Path,
+    packages: &PackageSet,
+) -> Vec<GameInstall>
 {
     let mut installs = Vec::new();
     if !root.is_dir()
     {
         return installs;
     }
-    for install in [
-        discover_gta_sa(root),
-        discover_gta_iv(root),
-        discover_gta_v(root),
-        discover_saints_row(root),
-    ]
-    .into_iter()
-    .flatten()
+    for record in packages.records()
     {
-        installs.push(install);
+        let crate::capabilities::package_store::PackageOutcome::Loaded(package) = &record.outcome
+        else
+        {
+            continue;
+        };
+        let Some(adapter) = package.adapter else
+        {
+            continue;
+        };
+        let Some(discovery) = package.discovery.as_ref() else
+        {
+            continue;
+        };
+        let Some((game_root, executable)) = discovery.matched_install(root) else
+        {
+            continue;
+        };
+        let Some(resolved) = packages.resolved(&record.id) else
+        {
+            continue;
+        };
+        if let Some(install) =
+            install_from_package(&resolved, adapter, &game_root, &executable, root)
+        {
+            installs.push(install);
+        }
     }
     return installs;
 }
 
-pub(super) fn discover_gta_sa(root: &Path) -> Option<GameInstall>
+fn install_from_package(
+    package: &LoadedPackage,
+    adapter: GameAdapterId,
+    game_root: &Path,
+    matched_executable: &str,
+    wrapper_root: &Path,
+) -> Option<GameInstall>
 {
-    let exe = ["gta_sa.exe", "gta-sa.exe"]
-        .into_iter()
-        .find(|name| root.join(name).is_file())?;
-    return Some(GameInstall {
-        id: install_id(GameAdapterId::GtaSa, root),
-        adapter: GameAdapterId::GtaSa,
-        display_name: GameAdapterId::GtaSa.display_name().to_string(),
-        root: root.display().to_string(),
-        variants: vec![GameVariant {
-            id: "sa-1.0".to_string(),
-            display_name: "GTA SA 1.0".to_string(),
-            executables: vec![exe.to_string()],
-            episodes: Vec::new(),
-            strategies: StrategySelection::for_adapter(GameAdapterId::GtaSa),
-            evidence: vec![format!("executable: {exe}")],
-        }],
-        evidence: vec![format!("executable: {exe}")],
-    });
-}
-
-pub(super) fn discover_gta_iv(root: &Path) -> Option<GameInstall>
-{
-    // Complete Edition may be installed one level below the Steam wrapper.
-    let (game_root, nested) = if root.join("GTAIV.exe").is_file()
-    {
-        (root.to_path_buf(), false)
-    }
-    else if root.join("GTAIV").join("GTAIV.exe").is_file()
-    {
-        (root.join("GTAIV"), true)
-    }
-    else
-    {
-        return None;
-    };
+    let spec = package.variants.as_ref()?;
+    let strategies = StrategySelection::for_package(package);
     let mut variants = Vec::new();
-    let mut episodes = Vec::new();
-    for (folder, label) in [("TLAD", "The Lost and Damned"), ("TBoGT", "The Ballad of Gay Tony")]
+    for variant in &spec.variants
     {
-        if game_root.join(folder).is_dir()
+        if let Some(required) = &variant.requires_file
+            && !game_root.join(required).is_file()
         {
-            episodes.push(label.to_string());
+            continue;
         }
-    }
-    let update_marker = fs::read_to_string(game_root.join("update").join("update.txt"))
-        .unwrap_or_default();
-    let complete_edition = update_marker
-        .to_ascii_lowercase()
-        .contains("complete edition");
-    let variant_id = if complete_edition { "iv-ce" } else { "iv-legacy" };
-    let variant_name = if complete_edition
-    {
-        "GTA IV: Complete Edition"
-    }
-    else
-    {
-        "GTA IV (legacy)"
-    };
-    let mut executables = vec!["GTAIV.exe".to_string()];
-    if game_root.join("PlayGTAIV.exe").is_file()
-    {
-        executables.push("PlayGTAIV.exe".to_string());
-    }
-    let mut evidence = vec![format!("executable: {}", game_root.join("GTAIV.exe").display())];
-    if complete_edition
-    {
-        evidence.push("update/update.txt: Complete Edition".to_string());
-    }
-    variants.push(GameVariant {
-        id: variant_id.to_string(),
-        display_name: variant_name.to_string(),
-        executables,
-        episodes: episodes.clone(),
-        strategies: StrategySelection::for_adapter(GameAdapterId::GtaIv),
-        evidence,
-    });
-    if game_root.join("EFLC.exe").is_file()
-    {
-        variants.push(GameVariant {
-            id: "eflc".to_string(),
-            display_name: "Episodes from Liberty City".to_string(),
-            executables: vec!["EFLC.exe".to_string()],
-            episodes: episodes.clone(),
-            strategies: StrategySelection::for_adapter(GameAdapterId::GtaIv),
-            evidence: vec!["executable: EFLC.exe".to_string()],
-        });
-    }
-    let mut evidence = vec![format!(
-        "executable: {}",
-        game_root.join("GTAIV.exe").display()
-    )];
-    if nested
-    {
-        evidence.push(format!("nested game root under {}", root.display()));
-    }
-    if complete_edition
-    {
-        evidence.push("update/update.txt: Complete Edition".to_string());
-    }
-    return Some(GameInstall {
-        id: install_id(GameAdapterId::GtaIv, &game_root),
-        adapter: GameAdapterId::GtaIv,
-        display_name: GameAdapterId::GtaIv.display_name().to_string(),
-        root: game_root.display().to_string(),
-        variants,
-        evidence,
-    });
-}
-
-pub(super) fn discover_gta_v(root: &Path) -> Option<GameInstall>
-{
-    let mut variants = Vec::new();
-    let mut evidence = Vec::new();
-    let legacy = root.join("GTA5.exe").is_file();
-    let enhanced = root.join("GTA5_Enhanced.exe").is_file();
-    let launcher = root.join("PlayGTAV.exe").is_file();
-    if legacy
-    {
-        let mut executables = vec!["GTA5.exe".to_string()];
-        if launcher
+        if let Some(marker) = &variant.marker_file
         {
-            executables.push("PlayGTAV.exe".to_string());
+            let content = fs::read_to_string(game_root.join(marker))
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if let Some(contains) = &variant.marker_contains
+                && !content.contains(&contains.to_ascii_lowercase())
+            {
+                continue;
+            }
+            if let Some(lacks) = &variant.marker_lacks
+                && content.contains(&lacks.to_ascii_lowercase())
+            {
+                continue;
+            }
+        }
+        let mut executables: Vec<String> = variant
+            .executables
+            .iter()
+            .filter(|executable| game_root.join(executable).is_file())
+            .cloned()
+            .collect();
+        if executables.is_empty()
+        {
+            continue;
+        }
+        for executable in &variant.optional_executables
+        {
+            if game_root.join(executable).is_file() && !executables.contains(executable)
+            {
+                executables.push(executable.clone());
+            }
+        }
+        let mut episodes = variant.episodes.clone();
+        for marker in &variant.episode_markers
+        {
+            if game_root.join(&marker.folder).is_dir() && !episodes.contains(&marker.label)
+            {
+                episodes.push(marker.label.clone());
+            }
         }
         variants.push(GameVariant {
-            id: "gtav-legacy".to_string(),
-            display_name: "GTA V (Legacy)".to_string(),
-            executables,
-            episodes: Vec::new(),
-            strategies: StrategySelection::for_adapter(GameAdapterId::GtaV),
+            id: variant.id.clone(),
+            display_name: variant.display_name.clone(),
             evidence: vec![format!(
                 "executable: {}",
-                root.join("GTA5.exe").display()
+                game_root.join(&executables[0]).display()
             )],
-        });
-        evidence.push(format!("executable: {}", root.join("GTA5.exe").display()));
-    }
-    if enhanced
-    {
-        let mut executables = vec!["GTA5_Enhanced.exe".to_string()];
-        if launcher
-        {
-            executables.push("PlayGTAV.exe".to_string());
-        }
-        variants.push(GameVariant {
-            id: "gtav-enhanced".to_string(),
-            display_name: "GTA V Enhanced".to_string(),
             executables,
-            episodes: Vec::new(),
-            strategies: StrategySelection::for_adapter(GameAdapterId::GtaV),
-            evidence: vec![format!(
-                "executable: {}",
-                root.join("GTA5_Enhanced.exe").display()
-            )],
+            episodes,
+            strategies: strategies.clone(),
         });
-        evidence.push(format!(
-            "executable: {}",
-            root.join("GTA5_Enhanced.exe").display()
-        ));
     }
     if variants.is_empty()
     {
         return None;
     }
-    if root.join("update").is_dir()
+    let display_name = package
+        .metadata
+        .as_ref()
+        .and_then(|metadata| metadata.name.clone())
+        .unwrap_or_else(|| adapter.display_name().to_string());
+    let mut evidence = vec![format!(
+        "executable: {}",
+        game_root.join(matched_executable).display()
+    )];
+    if game_root != wrapper_root
     {
-        evidence.push("update/ overlay present".to_string());
-    }
-    if launcher
-    {
-        evidence.push("PlayGTAV.exe launcher present".to_string());
+        evidence.push(format!("nested game root under {}", wrapper_root.display()));
     }
     return Some(GameInstall {
-        id: install_id(GameAdapterId::GtaV, root),
-        adapter: GameAdapterId::GtaV,
-        display_name: GameAdapterId::GtaV.display_name().to_string(),
-        root: root.display().to_string(),
+        id: install_id(adapter, game_root),
+        adapter,
+        display_name,
+        root: game_root.display().to_string(),
         variants,
         evidence,
-    });
-}
-
-pub(super) fn discover_saints_row(root: &Path) -> Option<GameInstall>
-{
-    let (adapter, exe, variant_id) = if root.join("SR2_pc.exe").is_file()
-    {
-        (GameAdapterId::SaintsRow2, "SR2_pc.exe", "sr2")
-    }
-    else if root.join("SRTTR.exe").is_file()
-    {
-        (
-            GameAdapterId::SaintsRow3Remastered,
-            "SRTTR.exe",
-            "sr3-remastered",
-        )
-    }
-    else if root.join("SaintsRowTheThird.exe").is_file()
-    {
-        (GameAdapterId::SaintsRow3, "SaintsRowTheThird.exe", "sr3")
-    }
-    else
-    {
-        return None;
-    };
-    // Alternate launch targets that ship beside the main executable.
-    let mut executables = vec![exe.to_string()];
-    let alternates: &[&str] = match adapter
-    {
-        GameAdapterId::SaintsRow3 => &["SaintsRowTheThird_DX11.exe", "game_launcher.exe"],
-        _ => &[],
-    };
-    for alternate in alternates
-    {
-        if root.join(alternate).is_file()
-        {
-            executables.push(alternate.to_string());
-        }
-    }
-    return Some(GameInstall {
-        id: install_id(adapter, root),
-        adapter,
-        display_name: adapter.display_name().to_string(),
-        root: root.display().to_string(),
-        variants: vec![GameVariant {
-            id: variant_id.to_string(),
-            display_name: adapter.display_name().to_string(),
-            executables,
-            episodes: Vec::new(),
-            strategies: StrategySelection::for_adapter(adapter),
-            evidence: vec![format!("executable: {exe}")],
-        }],
-        evidence: vec![format!("executable: {exe}")],
     });
 }
 
@@ -300,10 +239,12 @@ pub(crate) fn install_root_for(path: &Path) -> PathBuf
 /// swallowed after it is lost, and said so.
 pub(super) fn without_stray_quote(path: &Path) -> PathBuf
 {
-    let Some(text) = path.to_str() else {
+    let Some(text) = path.to_str() else
+    {
         return path.to_path_buf();
     };
-    let Some((folder, rest)) = text.split_once('"') else {
+    let Some((folder, rest)) = text.split_once('"') else
+    {
         return path.to_path_buf();
     };
     let rest = rest.trim_matches(|character: char| character.is_whitespace() || character == '"');
@@ -322,14 +263,18 @@ pub(super) fn without_stray_quote(path: &Path) -> PathBuf
 /// never walk an entire drive.
 pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
 {
+    let packages = platform_packages()
+        .unwrap_or_else(|| std::sync::Arc::new(PackageSet::default()));
     let mut installs = Vec::new();
     for root in roots
     {
-        if let Some(install) = discover_install_at(root)
+        if let Some(install) =
+            matching_installs_with_packages(root, packages.as_ref()).into_iter().next()
         {
             installs.push(install);
         }
-        let Ok(entries) = fs::read_dir(root) else {
+        let Ok(entries) = fs::read_dir(root) else
+        {
             continue;
         };
         for entry in entries.filter_map(|entry| entry.ok())
@@ -338,7 +283,9 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
             {
                 continue;
             }
-            if let Some(install) = discover_install_at(&entry.path())
+            if let Some(install) = matching_installs_with_packages(&entry.path(), packages.as_ref())
+                .into_iter()
+                .next()
             {
                 installs.push(install);
             }

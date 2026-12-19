@@ -1,0 +1,11 @@
+[[variant]]
+id = "gtav-legacy"
+display_name = "GTA V (Legacy)"
+executables = ["GTA5.exe"]
+optional_executables = ["PlayGTAV.exe"]
+
+[[variant]]
+id = "gtav-enhanced"
+display_name = "GTA V Enhanced"
+executables = ["GTA5_Enhanced.exe"]
+optional_executables = ["PlayGTAV.exe"]

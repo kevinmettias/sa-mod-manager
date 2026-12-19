@@ -1,0 +1,4 @@
+[[variant]]
+id = "sr2"
+display_name = "Saints Row 2"
+executables = ["SR2_pc.exe"]

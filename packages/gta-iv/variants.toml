@@ -1,0 +1,45 @@
+[[variant]]
+id = "iv-ce"
+display_name = "GTA IV: Complete Edition"
+executables = ["GTAIV.exe"]
+optional_executables = ["PlayGTAIV.exe"]
+marker_file = "update/update.txt"
+marker_contains = "complete edition"
+
+[[variant.episode]]
+label = "The Lost and Damned"
+folder = "TLAD"
+
+[[variant.episode]]
+label = "The Ballad of Gay Tony"
+folder = "TBoGT"
+
+[[variant]]
+id = "iv-legacy"
+display_name = "GTA IV (legacy)"
+executables = ["GTAIV.exe"]
+optional_executables = ["PlayGTAIV.exe"]
+marker_file = "update/update.txt"
+marker_lacks = "complete edition"
+
+[[variant.episode]]
+label = "The Lost and Damned"
+folder = "TLAD"
+
+[[variant.episode]]
+label = "The Ballad of Gay Tony"
+folder = "TBoGT"
+
+[[variant]]
+id = "eflc"
+display_name = "Episodes from Liberty City"
+executables = ["EFLC.exe"]
+requires_file = "EFLC.exe"
+
+[[variant.episode]]
+label = "The Lost and Damned"
+folder = "TLAD"
+
+[[variant.episode]]
+label = "The Ballad of Gay Tony"
+folder = "TBoGT"

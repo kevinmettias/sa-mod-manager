@@ -1,0 +1,4 @@
+[[variant]]
+id = "sa-1.0"
+display_name = "GTA SA 1.0"
+executables = ["gta_sa.exe", "gta-sa.exe"]

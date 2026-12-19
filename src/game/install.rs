@@ -19,6 +19,43 @@ pub(crate) struct StrategySelection
 
 impl StrategySelection
 {
+    fn empty() -> Self
+    {
+        return Self {
+            placement: String::new(),
+            deployment: String::new(),
+            load_order: String::new(),
+            conflict: String::new(),
+            launch: String::new(),
+            saves: String::new(),
+            bootstrap: String::new(),
+        };
+    }
+
+    /// The strategy ids a loaded package selects for its game's variants.
+    pub(crate) fn for_package(
+        package: &crate::capabilities::package_store::LoadedPackage,
+    ) -> Self
+    {
+        let Some(ids) = package
+            .metadata
+            .as_ref()
+            .and_then(|metadata| metadata.strategies.as_ref())
+        else
+        {
+            return Self::empty();
+        };
+        return Self {
+            placement: ids.placement.clone(),
+            deployment: ids.deployment.clone(),
+            load_order: ids.load_order.clone(),
+            conflict: ids.conflict.clone(),
+            launch: ids.launch.clone(),
+            saves: ids.saves.clone(),
+            bootstrap: ids.bootstrap.clone(),
+        };
+    }
+
     /// The strategy ids the loaded package selects for this adapter's
     /// variants. With no package loaded, every id is empty rather than a
     /// compiled fallback.
@@ -26,15 +63,7 @@ impl StrategySelection
     {
         let Some(ids) = crate::game::strategy_ids_for_adapter(adapter) else
         {
-            return Self {
-                placement: String::new(),
-                deployment: String::new(),
-                load_order: String::new(),
-                conflict: String::new(),
-                launch: String::new(),
-                saves: String::new(),
-                bootstrap: String::new(),
-            };
+            return Self::empty();
         };
         return Self {
             placement: ids.placement,

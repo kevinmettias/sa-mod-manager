@@ -1,0 +1,5 @@
+[[variant]]
+id = "sr3"
+display_name = "Saints Row: The Third"
+executables = ["SaintsRowTheThird.exe"]
+optional_executables = ["SaintsRowTheThird_DX11.exe", "game_launcher.exe"]
