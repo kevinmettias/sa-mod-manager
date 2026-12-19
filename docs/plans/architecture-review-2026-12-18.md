@@ -39,8 +39,10 @@ adopt, `prepare-run`, `rollback`, `cleanup-run`, registration by `games --regist
 by display name through `--install`, and package removal with profile/save
 preservation plus a missing-adapter error for the registered instance. It
 also declares a shared dependency package whose compatibility rule makes a
-payload a manual step and whose hazard rule surfaces in `preflight`, proving
-dependency capability composition works for external packages. The same
+payload a manual step and whose hazard rule surfaces in `preflight` (alongside
+a file-conflict warning between two external-package mods claiming one target),
+proving dependency capability composition and conflict reporting work for
+external packages. The same
 payload carries copies of the external executable and declared loader, and
 `prepare-run` leaves both originals untouched, proving package discovery feeds
 copy protection. `tests/smoke_cli.rs::an_external_package_game_can_be_launched_through_its_package`

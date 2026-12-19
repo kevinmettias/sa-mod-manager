@@ -589,7 +589,10 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "a dependency package contributes compatibility rules to the external game: {info}"
     );
     let second_payload = root.join("alpha-mod.zip");
-    write_zip(&second_payload, &[("Alpha.sev", b"sev")]);
+    write_zip(
+        &second_payload,
+        &[("Alpha.sev", b"sev"), ("Thing.asi", b"asi")],
+    );
     run_with_env(
         &root,
         &["import", &second_payload.display().to_string(), "--game", &game_arg],
@@ -672,6 +675,13 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             .filter_map(serde_json::Value::as_str)
             .any(|warning| warning.contains("SeventhLoader.dat")),
         "a dependency package's hazard rule runs in preflight: {preflight}"
+    );
+    assert!(
+        warnings
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .any(|warning| warning.contains("Thing.asi")),
+        "two external-package mods claiming one target are reported as a conflict: {preflight}"
     );
     run_with_env(&root, &["prepare-run", "default", "--game", &game_arg], &env);
     assert!(game.join("plugins").join("Thing.asi").is_file());
