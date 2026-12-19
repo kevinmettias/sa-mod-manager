@@ -405,17 +405,22 @@ fn bundled_placement_readme_vocabulary_matches_compiled_paths()
     ];
     for (adapter, line) in cases
     {
-        let placement = set
+        let record = set
             .records()
             .iter()
-            .find_map(|record| match &record.outcome
-            {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
-                {
-                    package.placement.as_ref()
-                }
-                _ => None,
+            .find(|record| {
+                matches!(
+                    &record.outcome,
+                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                )
             })
+            .expect("bundled adapter package is loaded");
+        let resolved = set
+            .resolved(&record.id)
+            .expect("bundled adapter package resolves");
+        let placement = resolved
+            .placement
+            .as_ref()
             .expect("bundled adapter package declares placement data");
         let map = DestinationMap::from_spec(placement);
         assert_eq!(
@@ -1273,17 +1278,22 @@ fn bundled_placement_data_matches_the_compiled_strategy()
     ];
     for (adapter, overlay_source) in cases
     {
-        let placement = set
+        let record = set
             .records()
             .iter()
-            .find_map(|record| match &record.outcome
-            {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
-                {
-                    package.placement.as_ref()
-                }
-                _ => None,
+            .find(|record| {
+                matches!(
+                    &record.outcome,
+                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                )
             })
+            .expect("bundled adapter package is loaded");
+        let resolved = set
+            .resolved(&record.id)
+            .expect("bundled adapter package resolves");
+        let placement = resolved
+            .placement
+            .as_ref()
             .expect("bundled adapter package declares placement data");
         let map = DestinationMap::from_spec(placement);
         for kind in [

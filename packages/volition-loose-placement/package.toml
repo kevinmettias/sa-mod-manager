@@ -1,0 +1,6 @@
+id = "volition-loose-placement"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "volition-loose-placement"
+capabilities = ["placement"]
+depends = []

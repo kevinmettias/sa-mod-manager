@@ -1,14 +1,2 @@
+# Destinations and overlay folders come from the shared placement dependency.
 [destinations]
-"modloader" = "."
-"cleo" = "."
-"cleo_text" = "."
-"cleo_plugins" = "."
-"cleo_modules" = "."
-"cleo_saves" = "."
-"asi" = "."
-"scripts" = "."
-"bootstrap" = "."
-"direct-managed" = "."
-
-[overlay]
-folders = ["mods", "packfiles", "cache"]

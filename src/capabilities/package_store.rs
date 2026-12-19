@@ -693,7 +693,84 @@ impl PackageSet
         resolved.hazards = self.effective_hazards(id, &mut BTreeSet::new());
         resolved.launch = self.effective_launch(id, &mut BTreeSet::new());
         resolved.compatibility = self.effective_compatibility(id, &mut BTreeSet::new());
+        resolved.placement = self.effective_placement(id, &mut BTreeSet::new());
         return Some(resolved);
+    }
+
+    /// Dependency packages contribute placement destinations the dependent
+    /// package does not map itself, plus extra overlay folders and wrapper
+    /// aliases; the dependent package's own mapping wins on key collisions.
+    fn effective_placement(
+        &self,
+        id: &str,
+        visiting: &mut BTreeSet<String>,
+    ) -> Option<PlacementSpec>
+    {
+        let record = self.records.iter().find(|record| record.id == id)?;
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            return None;
+        };
+        let declared = package.placement.is_some();
+        let mut destinations = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.destinations.clone())
+            .unwrap_or_default();
+        let mut overlay_folders = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.overlay_folders.clone())
+            .unwrap_or_default();
+        let mut root_aliases = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.root_aliases.clone())
+            .unwrap_or_default();
+        let mut keep_unknown_folders = package
+            .placement
+            .as_ref()
+            .is_some_and(|spec| spec.keep_unknown_folders);
+        for dependency in dependency_ids(&package.depends)
+        {
+            if !visiting.insert(dependency.clone())
+            {
+                continue;
+            }
+            if let Some(dependency_placement) = self.effective_placement(&dependency, visiting)
+            {
+                for (destination, target) in dependency_placement.destinations
+                {
+                    destinations.entry(destination).or_insert(target);
+                }
+                for folder in dependency_placement.overlay_folders
+                {
+                    if !overlay_folders.contains(&folder)
+                    {
+                        overlay_folders.push(folder);
+                    }
+                }
+                for alias in dependency_placement.root_aliases
+                {
+                    if !root_aliases.contains(&alias)
+                    {
+                        root_aliases.push(alias);
+                    }
+                }
+                keep_unknown_folders |= dependency_placement.keep_unknown_folders;
+            }
+            visiting.remove(&dependency);
+        }
+        if !declared && destinations.is_empty() && overlay_folders.is_empty() && root_aliases.is_empty() && !keep_unknown_folders
+        {
+            return None;
+        }
+        return Some(PlacementSpec {
+            destinations,
+            overlay_folders,
+            root_aliases,
+            keep_unknown_folders,
+        });
     }
 
     /// Dependency packages contribute additive compatibility rules: manual

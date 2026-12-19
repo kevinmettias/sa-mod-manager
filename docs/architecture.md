@@ -215,7 +215,11 @@ to their dependents: `hazards.toml` rules merge with the dependent package's
 own rules winning on id collisions, `launch.toml` programs and store launchers
 are unioned (own entries first), and `compatibility.toml` manual-payload rules
 for unclaimed extensions plus tool-step extension lists are merged while the
-dependent package keeps its own content flags and add-on layout.
+dependent package keeps its own content flags and add-on layout; and
+`placement.toml` destinations not mapped by the dependent package are filled
+from dependencies, with overlay folders and root aliases unioned
+(`volition-loose-placement` supplies the loose game-root map shared by the
+Saints Row packages).
 
 Archive packaging outside that flow is explicit: `oiv export` writes an OpenIV
 package scaffold from a mod's source and never edits the game; dependency
