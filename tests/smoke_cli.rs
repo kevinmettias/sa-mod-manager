@@ -56,7 +56,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write shared hazard rules");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = [\"seventh-shared >= 0.1.0\"]\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"save-layout\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = [\"seventh-shared >= 0.1.0\"]\n",
     )
     .expect("write package manifest");
     fs::write(
@@ -100,12 +100,37 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     )
     .expect("write diagnostics spec");
     fs::create_dir_all(package.join("codecs")).expect("create codec folder");
-    fs::write(package.join("codecs").join("seventh-save.wasm"), b"\0asm\x01\0\0\0").expect("write codec module");
+    let codec_response = r#"{"bytes_hex":"68656c6c6f"}"#;
+    let codec_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        codec_response.replace('"', "\\\""),
+        codec_response.len()
+    );
+    fs::write(
+        package.join("codecs").join("seventh-save.wasm"),
+        wat::parse_str(&codec_wat).expect("compile codec module"),
+    )
+    .expect("write codec module");
     fs::write(
         package.join("codecs.toml"),
         "[[codec]]\nid = \"seventh.save\"\nmodule = \"codecs/seventh-save.wasm\"\ncontract = \"1.0\"\n",
     )
     .expect("write codecs spec");
+    fs::write(
+        package.join("save-layout.toml"),
+        "[[format]]\nid = \"seventh-save\"\nmatch = { name_glob = \"seventh_*.sv7\" }\ndecode = \"seventh.save\"\nendian = \"little\"\n\n[[format.field]]\npath = \"body.magic\"\nat = 0x0\ntype = \"ascii\"\nlength = 5\n",
+    )
+    .expect("write save-layout spec");
     fs::write(package.join("load-order.toml"), "[load_order]\nstrategy = \"alphabetical\"\n")
         .expect("write load-order spec");
     fs::write(
@@ -518,6 +543,22 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         &env,
     );
     assert_eq!(fs::read(save_root.join("seventh_01.sv7")).expect("read restored save"), b"save");
+    let layout_output = run_with_env(
+        &root,
+        &[
+            "saves",
+            "layout",
+            &save_root.join("seventh_01.sv7").display().to_string(),
+            "--json",
+        ],
+        &env,
+    );
+    let layout_json: serde_json::Value =
+        serde_json::from_slice(&layout_output.stdout).expect("parse save layout");
+    assert!(
+        layout_json.to_string().contains("hello"),
+        "the package-declared codec module decrypted the save body in the sandbox: {layout_json}"
+    );
     let payload = root.join("seventh-mod.zip");
     write_zip(
         &payload,

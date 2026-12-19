@@ -56,3 +56,6 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }
 sa-mod-manager-record-log = { path = "crates/sa-mod-manager-record-log" }
+
+[dev-dependencies]
+wat = "1"

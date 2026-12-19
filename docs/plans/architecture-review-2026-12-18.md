@@ -36,8 +36,10 @@ version detection, `init`, save discovery/snapshot/restore (package snapshot exc
 and log findings (including active-profile launch-target and save-root checks), completion gate and state/provenance reports naming the external game id, profile bundle export/import round-trip and wrap export recording the game id with refusal when imported into another game, preview, import/classification/placement, variant refusal,
 load-order solving (the package policy overrides reversed profile orders),
 adopt, `prepare-run`, `rollback`, `cleanup-run`, registration by `games --register`, selection
-by display name through `--install`, and package removal with profile/save
-preservation plus a missing-adapter error for the registered instance. It
+by display name through `--install`, package removal with profile/save
+preservation plus a missing-adapter error for the registered instance, and a
+package-declared `save-layout.toml` decoding a save body through its sandboxed
+WebAssembly codec module (built from WAT in the test binary). It
 also declares a shared dependency package whose compatibility rule makes a
 payload a manual step and whose hazard rule surfaces in `preflight` (alongside
 a file-conflict warning between two external-package mods claiming one target),
