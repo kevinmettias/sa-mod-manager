@@ -369,6 +369,8 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             ("Pack.sev", b"sev"),
             ("Lib.sv7lib", b"lib"),
             ("Shared.sv7shared", b"shared"),
+            ("SeventhProxy.dll", b"replaced"),
+            ("Seventh.exe", b"replaced"),
         ],
     );
     let preview = run_with_env(
@@ -468,6 +470,16 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     run_with_env(&root, &["prepare-run", "default", "--game", &game_arg], &env);
     assert!(game.join("plugins").join("Thing.asi").is_file());
     assert!(game.join("custom").join("seventh-mod").join("Pack.sev").is_file());
+    assert_eq!(
+        fs::read(game.join("Seventh.exe")).expect("read protected game executable"),
+        b"exe",
+        "package discovery protects the game executable from an ordinary mod copy"
+    );
+    assert_eq!(
+        fs::read(game.join("SeventhProxy.dll")).expect("read protected loader"),
+        b"dll",
+        "package discovery protects the declared loader from an ordinary mod copy"
+    );
     let adopted = run_with_env(
         &root,
         &["adopt", "--json", "--game", &game_arg],
