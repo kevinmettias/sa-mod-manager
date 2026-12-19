@@ -28,9 +28,10 @@ priority list and what remains.
 ## Acceptance test
 
 `tests/smoke_cli.rs::an_external_package_game_is_discovered_and_placed_by_its_package`
-creates a fictional `the-seventh-game` package declaring discovery, placement,
-components, variants, bootstrap, saves, diagnostics, codecs, load-order and
-adopt policies, and runs the real binary through discovery, `game` inspection,
+creates a fictional `the-seventh-game` package declaring game/readme metadata,
+discovery, placement, components, variants, bootstrap, saves, diagnostics,
+codecs, load-order, adopt, compatibility, deployment, conflicts and launch
+policies, and runs the real binary through discovery, `game` inspection,
 `init`, save discovery/snapshot/restore, bootstrap verify, doctor diagnostics
 and log findings, preview, import/classification/placement, variant refusal,
 adopt, `prepare-run`, `cleanup-run`, registration by `games --register`, selection

@@ -39,7 +39,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     fs::create_dir_all(&package).expect("create package folder");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = []\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = []\n",
     )
     .expect("write package manifest");
     fs::write(
@@ -96,6 +96,31 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "[adopt]\nfolders = [\"plugins\"]\n\n[[adopt.bootstrap]]\nlabel = \"Seventh proxy loader\"\npath = \"SeventhProxy.dll\"\n",
     )
     .expect("write adopt spec");
+    fs::write(
+        package.join("readme.toml"),
+        "[loader]\nnames = [\"seventh loader\"]\nveto_phrases = [\"not compatible with seventh loader\"]\nfree_phrases = [\"without seventh loader\"]\n",
+    )
+    .expect("write readme vocabulary");
+    fs::write(
+        package.join("compatibility.toml"),
+        "[[manual_payload]]\nextensions = [\"sv7lib\"]\ntool = \"SeventhTool\"\nreason = \"library payload must be unpacked by SeventhTool\"\n",
+    )
+    .expect("write compatibility rules");
+    fs::write(
+        package.join("deployment.toml"),
+        "[deployment]\nstrategy = \"copy\"\n",
+    )
+    .expect("write deployment policy");
+    fs::write(
+        package.join("conflicts.toml"),
+        "[conflicts]\nstrategy = \"path\"\n",
+    )
+    .expect("write conflicts policy");
+    fs::write(
+        package.join("launch.toml"),
+        "[launch]\ndirect_programs = [\"Seventh.exe\"]\n",
+    )
+    .expect("write launch policy");
     fs::write(game.join("Seventh.log"), "loader: failed to load plugin\n").expect("write log fixture");
     let packages_arg = packages.display().to_string();
     let config_arg = root.join("manager-config.json");
@@ -315,7 +340,14 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     );
     assert_eq!(fs::read(save_root.join("seventh_01.sv7")).expect("read restored save"), b"save");
     let payload = root.join("seventh-mod.zip");
-    write_zip(&payload, &[("Thing.asi", b"asi"), ("Pack.sev", b"sev")]);
+    write_zip(
+        &payload,
+        &[
+            ("Thing.asi", b"asi"),
+            ("Pack.sev", b"sev"),
+            ("Lib.sv7lib", b"lib"),
+        ],
+    );
     let preview = run_with_env(
         &root,
         &[
@@ -354,6 +386,17 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
                 .is_some_and(|target| target.starts_with("custom/"))
         }),
         "the package component id routes to its own destination: {info}"
+    );
+    let manual: &Vec<serde_json::Value> = info
+        .get("manual_payloads")
+        .and_then(serde_json::Value::as_array)
+        .expect("manual payloads");
+    assert!(
+        manual.iter().any(|payload| {
+            payload.get("path").and_then(serde_json::Value::as_str) == Some("Lib.sv7lib")
+                && payload.get("tool").and_then(serde_json::Value::as_str) == Some("SeventhTool")
+        }),
+        "the package compatibility rule makes the .sv7lib payload a manual step: {info}"
     );
 
     // Materializing a run deploys the placed files and cleanup removes them.
