@@ -233,9 +233,9 @@ from dependencies, with overlay folders and root aliases unioned
 Saints Row packages); and `saves.toml` suffix/prefix/snapshot lists are
 unioned while dependency locations fill only fields the dependent package
 leaves empty (`rockstar-profile-saves` and `sr3-save-names`). The same
-dependency composition covers `game` metadata, `readme` vocabulary,
-`bootstrap`/`diagnostics` checks and logs, `adopt` folders/items,
-`components`, `variants`, `codecs`, and fills `deployment`/`conflicts`/
+dependency composition covers `game` metadata, `readme` vocabulary, `discovery`
+executables/loaders/directories, `bootstrap`/`diagnostics` checks and logs,
+`adopt` folders/items, `components`, `variants`, `codecs`, and fills `deployment`/`conflicts`/
 `load-order` policies only when the dependent package declares none. Game
 context resolution, external install discovery, destination maps, external
 codec declarations and save-layout routing all read these resolved packages.

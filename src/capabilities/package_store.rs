@@ -705,6 +705,7 @@ impl PackageSet
         merge_variants_dependencies(&mut resolved, &dependencies);
         merge_codecs_dependencies(&mut resolved, &dependencies);
         merge_scalar_policy_dependencies(&mut resolved, &dependencies);
+        merge_discovery_dependencies(&mut resolved, &dependencies);
         return Some(resolved);
     }
 
@@ -1460,6 +1461,62 @@ fn merge_codecs_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loade
         }
     }
     resolved.codecs = (declared || !spec.codecs.is_empty()).then_some(spec);
+}
+
+fn merge_discovery_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.discovery.is_some();
+    for dependency in dependencies
+    {
+        let Some(discovery) = &dependency.discovery else
+        {
+            continue;
+        };
+        let target = resolved.discovery.get_or_insert_with(|| DiscoverySpec {
+            executables: Vec::new(),
+            nested_roots: Vec::new(),
+            loaders: Vec::new(),
+            directories: Vec::new(),
+        });
+        for executable in &discovery.executables
+        {
+            if !target.executables.contains(executable)
+            {
+                target.executables.push(executable.clone());
+            }
+        }
+        for nested in &discovery.nested_roots
+        {
+            if !target.nested_roots.contains(nested)
+            {
+                target.nested_roots.push(nested.clone());
+            }
+        }
+        for loader in &discovery.loaders
+        {
+            if !target.loaders.contains(loader)
+            {
+                target.loaders.push(loader.clone());
+            }
+        }
+        for directory in &discovery.directories
+        {
+            if !target.directories.contains(directory)
+            {
+                target.directories.push(directory.clone());
+            }
+        }
+    }
+    if !declared
+        && resolved.discovery.as_ref().is_some_and(|discovery| {
+            discovery.executables.is_empty()
+                && discovery.nested_roots.is_empty()
+                && discovery.loaders.is_empty()
+                && discovery.directories.is_empty()
+        })
+    {
+        resolved.discovery = None;
+    }
 }
 
 fn merge_scalar_policy_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])

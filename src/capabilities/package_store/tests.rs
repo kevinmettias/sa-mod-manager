@@ -843,6 +843,22 @@ fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges(
                 record.id
             );
         }
+        else
+        {
+            let resolved = set.resolved(&record.id).expect("game package resolves");
+            let discovery = resolved
+                .discovery
+                .as_ref()
+                .expect("game package keeps its discovery data");
+            assert!(
+                discovery
+                    .loaders
+                    .iter()
+                    .any(|name| name.eq_ignore_ascii_case("dinput8.dll")),
+                "game package `{}` inherits the shared runtime loaders",
+                record.id
+            );
+        }
         for text in &package.depends
         {
             let tokens: Vec<&str> = text.split_whitespace().collect();

@@ -3,4 +3,4 @@ version = "0.1.0"
 contract = "1.0-draft"
 adapter = "gta-v"
 capabilities = ["hazards", "deployment", "conflicts", "load-order", "compatibility", "discovery", "game", "save-layout", "progress", "adopt", "placement", "saves", "diagnostics", "launch", "bootstrap"]
-depends = ["rockstar-update-overlay >= 0.1.0", "rockstar-launcher >= 0.1.0", "patch-payloads >= 0.1.0", "openiv-payloads >= 0.1.0", "rockstar-profile-saves >= 0.1.0", "rage-asset-families >= 0.1.0"]
+depends = ["rockstar-update-overlay >= 0.1.0", "rockstar-launcher >= 0.1.0", "patch-payloads >= 0.1.0", "openiv-payloads >= 0.1.0", "rockstar-profile-saves >= 0.1.0", "rage-asset-families >= 0.1.0", "runtime-loaders >= 0.1.0"]
