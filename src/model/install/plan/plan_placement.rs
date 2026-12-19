@@ -10,6 +10,7 @@ pub(crate) struct PlanPlacement
     adapter: Option<GameAdapterId>,
     external: Option<DestinationMap>,
     compatibility: Option<crate::capabilities::package_store::CompatibilitySpec>,
+    modloader_runtime: bool,
 }
 
 impl PlanPlacement
@@ -28,11 +29,13 @@ impl PlanPlacement
         let compatibility = context.compatibility().cloned();
         if adapter.is_some() || external.is_some()
         {
+            let modloader_runtime = context.has_modloader_runtime(adapter);
             return Self {
                 game_root: game_root.to_path_buf(),
                 adapter,
                 external,
                 compatibility,
+                modloader_runtime,
             };
         }
         return Self {
@@ -40,6 +43,7 @@ impl PlanPlacement
             adapter: Some(GameAdapterId::GtaSa),
             external: None,
             compatibility,
+            modloader_runtime: context.has_modloader_runtime(Some(GameAdapterId::GtaSa)),
         };
     }
 
@@ -60,6 +64,13 @@ impl PlanPlacement
         return self
             .adapter
             .is_some_and(|adapter| adapter.is_modloader_overlay_target(target));
+    }
+
+    /// Whether the resolved game uses ModLoader runtime mechanics, from its
+    /// loaded package metadata or the compiled adapter fallback.
+    pub(crate) fn has_modloader_runtime(&self) -> bool
+    {
+        return self.modloader_runtime;
     }
 
     pub(crate) fn game_root(&self) -> &Path

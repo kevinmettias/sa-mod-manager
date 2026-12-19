@@ -1,6 +1,6 @@
 //! Package folders that are literal `modloader` containers: a source collapsed onto the one mod folder it holds, and a container's mod folders.
 
-use super::{PackageReport, PlanPlacement, GameAdapterId, normalize_path, BTreeSet, file_name, BTreeMap};
+use super::{PackageReport, PlanPlacement, normalize_path, BTreeSet, file_name, BTreeMap};
 
 /// A ModLoader target carries two extra path parts beyond its source.
 pub(super) const LOADER_EXTRA_PARTS: usize = 2;
@@ -12,7 +12,7 @@ pub(super) const LOADER_EXTRA_PARTS: usize = 2;
 /// one named folder.
 pub(super) fn collapse_modloader_source(report: &PackageReport, placement: &PlanPlacement, source: &str) -> String
 {
-    if placement.adapter() != Some(GameAdapterId::GtaSa)
+    if !placement.has_modloader_runtime()
     {
         return source.to_string();
     }

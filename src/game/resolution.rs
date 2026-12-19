@@ -546,8 +546,11 @@ impl GameContext
             return spec.loader_names.iter().any(|name| lower.contains(name));
         }
         let names = ["modloader", "mod loader", "mod-loader"];
-        return names.iter().any(|name| line.contains(name))
-            && adapter.is_none_or(GameAdapterId::has_sa_runtime_mechanics);
+        let uses_modloader = self
+            .metadata()
+            .and_then(|metadata| metadata.modloader_runtime)
+            .unwrap_or_else(|| adapter.is_none_or(GameAdapterId::has_sa_runtime_mechanics));
+        return names.iter().any(|name| line.contains(name)) && uses_modloader;
     }
 
     /// Whether a file name is one of this game's save files, using the loaded

@@ -1,6 +1,6 @@
 //! Makes sibling folders that hold the same payload, file for file, an option group each.
 
-use super::{PackageEntry, GameAdapterId, EntryClassificationState, BTreeMap, BTreeSet, normalize_path, is_conditional_folder_name, MIN_EFFECTIVE, is_documentation_path, is_uninstall_path};
+use super::{PackageEntry, EntryClassificationState, BTreeMap, BTreeSet, normalize_path, is_conditional_folder_name, MIN_EFFECTIVE, is_documentation_path, is_uninstall_path};
 
 /// Sibling folders holding the same payload, file for file (`Chrome/wheels.dff`
 /// beside `Black/wheels.dff`), are versions of one thing whatever their names.
@@ -12,11 +12,11 @@ use super::{PackageEntry, GameAdapterId, EntryClassificationState, BTreeMap, BTr
 /// `dlcpacks/<name>/dlc.rpf` are two add-ons), so the rule is San Andreas's.
 pub(in crate::planning::analysis) fn mark_identical_payload_siblings(
     entries: &[PackageEntry],
-    adapter: Option<GameAdapterId>,
+    uses_modloader_runtime: bool,
     state: &mut EntryClassificationState,
 )
 {
-    if adapter != Some(GameAdapterId::GtaSa)
+    if !uses_modloader_runtime
     {
         return;
     }

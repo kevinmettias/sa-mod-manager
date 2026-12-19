@@ -1,7 +1,7 @@
 //! Recognizes a package that ships the Mod Loader runtime itself: a runtime distribution, not a mod.
 use crate::prelude::TargetStrategy;
 
-use super::{BTreeMap, InstallCandidate, PackageEntry, GameAdapterId, normalize_path, merge_install_candidate, BTreeSet, Component};
+use super::{BTreeMap, InstallCandidate, PackageEntry, normalize_path, merge_install_candidate, BTreeSet, Component};
 
 /// A package that ships the Mod Loader runtime itself (`modloader.asi` beside
 /// `modloader/.data`) is a runtime distribution, not a mod: the tree holds the
@@ -10,7 +10,7 @@ use super::{BTreeMap, InstallCandidate, PackageEntry, GameAdapterId, normalize_p
 pub(in crate::planning::analysis) fn mark_loader_distribution(
     roots: &mut BTreeMap<String, InstallCandidate>,
     entries: &[PackageEntry],
-    adapter: Option<GameAdapterId>,
+    uses_modloader_runtime: bool,
 )
 {
     let is_loader_file = |entry: &PackageEntry| {
@@ -35,7 +35,7 @@ pub(in crate::planning::analysis) fn mark_loader_distribution(
             None => !entry.is_dir || matches!(rest, ".data" | ".profiles"),
         };
     });
-    let is_distribution = adapter == Some(GameAdapterId::GtaSa) && has_asi && runtime_only;
+    let is_distribution = uses_modloader_runtime && has_asi && runtime_only;
     if !is_distribution
     {
         return;
