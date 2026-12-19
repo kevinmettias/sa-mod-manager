@@ -1,12 +1,11 @@
 //! Refusing a profile bundle or wrap that a manager export made for another game.
 
-use super::{Path, AppError, GameAdapterId, GameContext};
+use super::{Path, AppError, GameContext};
 
 /// Refuse content a manager export made for another game: a profile bundle's
 /// or a `.wrap`'s install targets are the folders of the game it names, which
-/// `game_root`'s game does not read. Content naming no game, a compiled game
-/// id this build does not know, or a folder no game is detected in is not
-/// refused.
+/// `game_root`'s game does not read. Content naming no game, a game id no
+/// loaded package declares, or a folder no game is detected in is not refused.
 pub(crate) fn refuse_content_for_another_game(made_for: Option<&str>, game_root: &Path, what: &str) -> Result<(), AppError>
 {
     let Some(made_for) = made_for.map(str::trim).filter(|text| !text.is_empty()) else
@@ -38,23 +37,12 @@ pub(crate) fn refuse_content_for_another_game(made_for: Option<&str>, game_root:
     {
         return Ok(());
     }
-    let made_for_adapter = GameAdapterId::from_key(made_for)
-        .or_else(|| GameAdapterId::from_key(&made_for.to_ascii_lowercase()));
-    let made_for_package = if made_for_adapter.is_none()
-    {
-        package_game_display_name(made_for)
-    }
-    else
-    {
-        None
-    };
-    if made_for_adapter.is_none() && made_for_package.is_none() && !target_is_external
+    let made_for_package = package_game_display_name(made_for);
+    if made_for_package.is_none() && !target_is_external
     {
         return Ok(());
     }
-    let made_for_display = made_for_adapter
-        .map(|adapter| adapter.display_name())
-        .unwrap_or_else(|| made_for_package.as_deref().unwrap_or(made_for));
+    let made_for_display = made_for_package.as_deref().unwrap_or(made_for);
     return Err(AppError::Usage(format!(
         "this {what} is for {}, and {} is a {} folder; import it into a {} folder",
         made_for_display,

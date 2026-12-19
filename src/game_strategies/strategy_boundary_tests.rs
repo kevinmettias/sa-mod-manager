@@ -50,7 +50,6 @@ const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "game/catalog_policy.rs",
     "game/content_guidance.rs",
     "game/discovery.rs",
-    "game/foreign_content.rs",
     "game/install.rs",
     "game/online_services.rs",
     "game/package_content.rs",
