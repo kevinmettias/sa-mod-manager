@@ -481,7 +481,7 @@ fn package_store_parses_saves_specs_and_matches_names()
     write_package(&roots.bundled, "seventh-game", &manifest("seventh-game"));
     fs::write(
         roots.bundled.join("seventh-game").join("saves.toml"),
-        "[saves]\ndocuments_folders = [[\"Studio\", \"Seventh\"]]\nlocal_app_data_folder = [\"Studio\", \"SeventhGame\"]\nsteam_app_id = \"123456\"\nsuffixes = [\".SV7\"]\ndigit_prefixes = [\"slot\"]\nsnapshot_extra_files = [\"profile.dat\"]\n",
+        "[saves]\ndocuments_folders = [[\"Studio\", \"Seventh\"]]\nlocal_app_data_folder = [\"Studio\", \"SeventhGame\"]\nsteam_app_id = \"123456\"\nsuffixes = [\".SV7\"]\ndigit_prefixes = [\"slot\"]\nsnapshot_extra_files = [\"profile.dat\"]\nsnapshot_exclude_files = [\"sync.dat\"]\nsnapshot_exclude_patterns = [\"cache*\"]\n",
     )
     .expect("write saves spec");
     write_package(&roots.bundled, "bad-saves", &manifest("bad-saves"));
@@ -504,6 +504,9 @@ fn package_store_parses_saves_specs_and_matches_names()
     assert!(saves.matches_file_name("Slot07"));
     assert!(!saves.matches_file_name("slot.bak"));
     assert!(!saves.matches_file_name("notes.txt"));
+    assert!(saves.is_snapshot_excluded("sync.dat"));
+    assert!(saves.is_snapshot_excluded("cache_thumb.png"));
+    assert!(!saves.is_snapshot_excluded("profile.dat"));
     match &set
         .records()
         .iter()

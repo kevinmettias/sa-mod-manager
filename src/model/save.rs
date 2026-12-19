@@ -71,6 +71,10 @@ pub(crate) struct SaveSpec
     /// Directory segment names whose whole subtree a snapshot keeps
     /// (`profiles` keeps `Profiles/<id>/...`).
     pub(crate) snapshot_directories: Vec<String>,
+    /// File names a snapshot never includes, even when a broader rule matches.
+    pub(crate) snapshot_exclude_files: Vec<String>,
+    /// Single-segment file name patterns a snapshot never includes.
+    pub(crate) snapshot_exclude_patterns: Vec<String>,
     pub(crate) recursive: bool,
 }
 
@@ -141,6 +145,36 @@ impl SaveSpec
     {
         let lower = name.to_ascii_lowercase();
         for pattern in &self.snapshot_extra_patterns
+        {
+            if let Some((prefix, suffix)) = pattern.split_once('*')
+            {
+                if lower.len() >= prefix.len().saturating_add(suffix.len())
+                    && lower.starts_with(prefix)
+                    && lower.ends_with(suffix)
+                {
+                    return true;
+                }
+            }
+            else if lower == *pattern
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Whether the snapshot rules explicitly exclude `name`.
+    pub(crate) fn is_snapshot_excluded(&self, name: &str) -> bool
+    {
+        let lower = name.to_ascii_lowercase();
+        if self
+            .snapshot_exclude_files
+            .iter()
+            .any(|known| known.eq_ignore_ascii_case(&lower))
+        {
+            return true;
+        }
+        for pattern in &self.snapshot_exclude_patterns
         {
             if let Some((prefix, suffix)) = pattern.split_once('*')
             {

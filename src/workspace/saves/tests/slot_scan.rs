@@ -96,6 +96,8 @@ fn package_save_rules_scan_matching_files()
         snapshot_extra_files: vec!["profile.dat".to_string()],
         snapshot_extra_patterns: Vec::new(),
         snapshot_directories: Vec::new(),
+        snapshot_exclude_files: Vec::new(),
+        snapshot_exclude_patterns: Vec::new(),
         recursive: true,
     };
     let rules = SaveRules::Package(spec);

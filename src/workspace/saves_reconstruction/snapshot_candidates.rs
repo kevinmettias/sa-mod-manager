@@ -48,7 +48,8 @@ pub(crate) fn snapshot_candidates_for_rules(
                 .and_then(OsStr::to_str)
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            if super::super::save_sets::is_cloud_sync_path(&name)
+            if spec.is_snapshot_excluded(&name)
+                || super::super::save_sets::is_cloud_sync_path(&name)
             {
                 return false;
             }
@@ -200,6 +201,36 @@ mod tests
             .collect();
         assert!(names.contains(&"SGTA400".to_string()) && names.contains(&"ProfileSettings".to_string()), "{names:?}");
         assert!(!names.contains(&"cloudsavedata.dat".to_string()), "{names:?}");
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_package_snapshot_exclusion_overrides_its_inclusions()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-package-snapshot-exclude-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        fs::create_dir_all(&root).fixture("save folder");
+        for name in ["seventh_01.sv7", "seventh_skip.sv7", "cache_01.sv7"]
+        {
+            fs::write(root.join(name), b"x").fixture("save file");
+        }
+        let spec = crate::prelude::SaveSpec {
+            suffixes: vec![".sv7".to_string()],
+            snapshot_exclude_files: vec!["seventh_skip.sv7".to_string()],
+            snapshot_exclude_patterns: vec!["cache*".to_string()],
+            recursive: true,
+            ..Default::default()
+        };
+        let rules = crate::prelude::SaveRules::Package(spec);
+        let names: Vec<String> = snapshot_candidates_for_rules(&root, Some(&rules))
+            .fixture("candidates")
+            .iter()
+            .filter_map(|path| path.file_name().map(|name| name.to_string_lossy().to_string()))
+            .collect();
+        assert_eq!(names, vec!["seventh_01.sv7"]);
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

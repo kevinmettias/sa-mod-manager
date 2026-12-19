@@ -196,7 +196,7 @@ destinations), `deployment` (materialization strategy), `conflicts` (resource
 merge/path conflict strategy), `compatibility` (manual-payload extension rules, installer and tool-step
 extensions, loose-override/game-directory content rules, asset families, user-data file patterns and add-on pack layout), `hazards` (profile content-hazard
 detectors: replaced files/suffixes, single-provider files, missing/duplicate
-loaders, layered overlays and patcher-required folders), `saves` (locations, suffixes, digit prefixes, snapshot extras),
+loaders, layered overlays and patcher-required folders), `saves` (locations, suffixes, digit prefixes, snapshot extras and exclusions),
 `variants` (launchable variants), `bootstrap` and `diagnostics` (file/folder
 checks and log rules), `load-order`, `codecs` (versioned external module
 declarations), `adopt` (loose folders, bootstrap items and runtime-patch folder prefixes) and `launch`

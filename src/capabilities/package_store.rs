@@ -842,6 +842,20 @@ impl PackageSet
                         spec.snapshot_directories.push(directory);
                     }
                 }
+                for file in dependency_saves.snapshot_exclude_files
+                {
+                    if !spec.snapshot_exclude_files.contains(&file)
+                    {
+                        spec.snapshot_exclude_files.push(file);
+                    }
+                }
+                for pattern in dependency_saves.snapshot_exclude_patterns
+                {
+                    if !spec.snapshot_exclude_patterns.contains(&pattern)
+                    {
+                        spec.snapshot_exclude_patterns.push(pattern);
+                    }
+                }
                 spec.recursive |= dependency_saves.recursive;
             }
             visiting.remove(&dependency);
@@ -856,6 +870,8 @@ impl PackageSet
             && spec.snapshot_extra_files.is_empty()
             && spec.snapshot_extra_patterns.is_empty()
             && spec.snapshot_directories.is_empty()
+            && spec.snapshot_exclude_files.is_empty()
+            && spec.snapshot_exclude_patterns.is_empty()
             && !spec.recursive;
         if !declared && empty
         {
@@ -3118,6 +3134,26 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
     {
         validate_discovery_name("snapshot directory", directory)?;
     }
+    let snapshot_exclude_files = optional_string_list(table, "snapshot_exclude_files")?;
+    for file in &snapshot_exclude_files
+    {
+        validate_discovery_name("snapshot exclude file", file)?;
+    }
+    let snapshot_exclude_patterns = optional_string_list(table, "snapshot_exclude_patterns")?;
+    for pattern in &snapshot_exclude_patterns
+    {
+        if pattern.is_empty()
+            || pattern.contains('/')
+            || pattern.contains('\\')
+            || pattern.contains(':')
+            || pattern.contains("..")
+            || pattern.matches('*').count() > 1
+        {
+            return Err(format!(
+                "snapshot exclude pattern `{pattern}` must be one file name with at most one `*`"
+            ));
+        }
+    }
     if suffixes.is_empty()
         && digit_prefixes.is_empty()
         && digit_prefix_suffixes.is_empty()
@@ -3160,6 +3196,14 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
         snapshot_directories: snapshot_directories
             .into_iter()
             .map(|directory| directory.to_ascii_lowercase())
+            .collect(),
+        snapshot_exclude_files: snapshot_exclude_files
+            .into_iter()
+            .map(|file| file.to_ascii_lowercase())
+            .collect(),
+        snapshot_exclude_patterns: snapshot_exclude_patterns
+            .into_iter()
+            .map(|pattern| pattern.to_ascii_lowercase())
             .collect(),
         recursive,
     });
