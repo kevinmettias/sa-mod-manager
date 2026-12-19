@@ -130,6 +130,24 @@ fn an_external_package_discovery_match_resolves_as_its_game()
 }
 
 #[test]
+fn a_compiled_root_is_recognized_only_with_its_package_loaded()
+{
+    let root = resolution_root("recognized");
+    let game = root.join("gta");
+    fs::create_dir_all(&game).expect("create game root");
+    fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
+    assert!(
+        !game_root_is_recognized_with_packages(&game, &empty_packages(&root)),
+        "a compiled adapter without its package is not a usable install"
+    );
+    assert!(
+        game_root_is_recognized_with_packages(&game, &packages_with_bundled(&root)),
+        "the bundled package makes the compiled install recognizable"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn external_package_installs_are_discovered_under_search_roots()
 {
     let root = resolution_root("external-discover");

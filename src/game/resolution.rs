@@ -989,11 +989,32 @@ pub(crate) fn saves_spec_for_adapter(adapter: GameAdapterId) -> Option<crate::pr
 }
 
 /// Whether `root` is a game install this manager can recognize: a compiled
-/// adapter match or a game a loaded external package declares.
+/// adapter match whose adapter package is loaded, or a game a loaded external
+/// package declares.
 pub(crate) fn game_root_is_recognized(root: &Path) -> bool
 {
-    return super::discover_install_at(root).is_some()
-        || !external_packages_for_root(root).is_empty();
+    let Ok(package_roots) = crate::capabilities::platform_package_roots() else
+    {
+        return false;
+    };
+    let Ok(packages) = crate::capabilities::load_packages(&package_roots) else
+    {
+        return false;
+    };
+    return game_root_is_recognized_with_packages(root, &packages);
+}
+
+/// As `game_root_is_recognized`, with the package registry supplied by the
+/// caller.
+pub(crate) fn game_root_is_recognized_with_packages(root: &Path, packages: &PackageSet) -> bool
+{
+    if let Some(install) = super::discover_install_at(root)
+    {
+        return packages.records().iter().any(|record| {
+            matches!(&record.outcome, PackageOutcome::Loaded(package) if package.adapter == Some(install.adapter))
+        });
+    }
+    return !external_packages_for_root(root).is_empty();
 }
 
 /// The external-package install at `root`, when no compiled adapter claims it.
