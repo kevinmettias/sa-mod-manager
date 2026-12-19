@@ -126,7 +126,8 @@ pub(super) fn load_route(path: &Path, bytes: &[u8]) -> Result<Option<SaveRoute>,
         if let Some(mut route) = route_from_layout(layout, &file_name, size, used)
         {
             route.codec_root = codec_root_for_saves();
-            if let Some(spec) = &package.codecs
+            if let Some(resolved) = packages.resolved(&record.id)
+                && let Some(spec) = &resolved.codecs
             {
                 for external in &spec.codecs
                 {

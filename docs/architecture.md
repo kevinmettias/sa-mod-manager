@@ -226,7 +226,9 @@ leaves empty (`rockstar-profile-saves` and `sr3-save-names`). The same
 dependency composition covers `game` metadata, `readme` vocabulary,
 `bootstrap`/`diagnostics` checks and logs, `adopt` folders/items,
 `components`, `variants`, `codecs`, and fills `deployment`/`conflicts`/
-`load-order` policies only when the dependent package declares none.
+`load-order` policies only when the dependent package declares none. Game
+context resolution, external install discovery, destination maps, external
+codec declarations and save-layout routing all read these resolved packages.
 
 Archive packaging outside that flow is explicit: `oiv export` writes an OpenIV
 package scaffold from a mod's source and never edits the game; dependency

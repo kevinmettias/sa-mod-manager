@@ -340,7 +340,11 @@ pub(crate) fn destination_map_for_adapter(adapter: GameAdapterId) -> Option<Dest
         {
             continue;
         }
-        if let Some(placement) = &package.placement
+        let Some(resolved) = packages.resolved(&record.id) else
+        {
+            continue;
+        };
+        if let Some(placement) = &resolved.placement
         {
             return Some(DestinationMap::from_spec(placement));
         }
@@ -388,7 +392,11 @@ pub(crate) fn destination_map_for_root(
         {
             continue;
         }
-        if let Some(placement) = &package.placement
+        let Some(resolved) = packages.resolved(&record.id) else
+        {
+            continue;
+        };
+        if let Some(placement) = &resolved.placement
         {
             return Some(DestinationMap::from_spec(placement));
         }

@@ -1054,10 +1054,14 @@ pub(crate) fn discover_external_installs(
                 {
                     continue;
                 }
-                let variants = external_variants(package, &executable);
+                let Some(resolved) = packages.resolved(&record.id) else
+                {
+                    continue;
+                };
+                let variants = external_variants(&resolved, &executable);
                 let install = ExternalInstall {
-                    game: package.game.clone(),
-                    display_name: external_display_name(package),
+                    game: resolved.game.clone(),
+                    display_name: external_display_name(&resolved),
                     root: game_root,
                     executable,
                     variants,

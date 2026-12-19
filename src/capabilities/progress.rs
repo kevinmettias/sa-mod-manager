@@ -41,7 +41,8 @@ pub(crate) fn load_progress_for_save(
         {
             continue;
         };
-        if let Some(spec) = &package.codecs
+        if let Some(resolved) = packages.resolved(&record.id)
+            && let Some(spec) = &resolved.codecs
         {
             for external in &spec.codecs
             {

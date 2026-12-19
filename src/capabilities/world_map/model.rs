@@ -118,7 +118,8 @@ pub(crate) fn load_world_map_model(
         {
             continue;
         };
-        if let Some(spec) = &package.codecs
+        if let Some(resolved) = packages.resolved(&record.id)
+            && let Some(spec) = &resolved.codecs
         {
             for external in &spec.codecs
             {
