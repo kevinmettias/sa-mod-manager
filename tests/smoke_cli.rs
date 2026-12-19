@@ -538,6 +538,20 @@ fn a_root_matched_by_a_compiled_adapter_and_external_package_is_reported_ambiguo
             && games.iter().any(|game| game.as_str() == Some("the-seventh-game")),
         "{games:?}"
     );
+    // A command addressing that folder refuses the ambiguity instead of
+    // silently picking one game's adapter behavior.
+    let refused = run_failing_with_env(&root, &["game", &game.display().to_string()], &env);
+    let refused_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&refused.stdout),
+        String::from_utf8_lossy(&refused.stderr)
+    );
+    assert!(
+        refused_text.contains("matches more than one game")
+            && refused_text.contains("gta-iv")
+            && refused_text.contains("the-seventh-game"),
+        "an ambiguous root is refused for commands: {refused_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

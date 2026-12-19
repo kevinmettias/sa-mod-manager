@@ -76,6 +76,31 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
     return GameResolution::Ambiguous(ambiguous);
 }
 
+/// Refuse a root that matches more than one game. Commands address one game's
+/// records, saves and install; silently choosing the first match would write
+/// the wrong adapter's behavior. `games` still lists ambiguous roots.
+pub(crate) fn ensure_unambiguous_root(root: &Path) -> Result<(), crate::prelude::AppError>
+{
+    let Ok(package_roots) = crate::capabilities::platform_package_roots() else
+    {
+        return Ok(());
+    };
+    let Ok(packages) = crate::capabilities::load_packages(&package_roots) else
+    {
+        return Ok(());
+    };
+    if let GameResolution::Ambiguous(games) = resolve_game_at(root, &packages)
+    {
+        let names: Vec<&str> = games.iter().map(GameId::as_str).collect();
+        return Err(crate::prelude::AppError::Usage(format!(
+            "game folder {} matches more than one game ({}); it is ambiguous, so select a folder belonging to one game",
+            root.display(),
+            names.join(", ")
+        )));
+    }
+    return Ok(());
+}
+
 /// Resolve a known game id against the compiled adapters and loaded packages:
 /// a compiled adapter or a package declaring the game resolves it; otherwise
 /// the game has no adapter loaded.

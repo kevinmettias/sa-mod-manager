@@ -31,6 +31,7 @@ pub(super) fn existing_game_root(typed: &str) -> Result<PathBuf, AppError>
     {
         return Err(AppError::Usage(format!("game folder not found: {}", root.display())));
     }
+    crate::game::ensure_unambiguous_root(&root)?;
     return Ok(root);
 }
 
