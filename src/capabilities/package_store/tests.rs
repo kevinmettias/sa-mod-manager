@@ -662,15 +662,24 @@ fn bundled_repository_packages_load_with_their_adopt_policy()
 
     let set = load_packages(&roots).expect("load repository packages");
 
-    assert_eq!(set.records().len(), 6);
+    let mut game_packages = 0;
     for record in set.records()
     {
         let PackageOutcome::Loaded(package) = &record.outcome else
         {
             panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
         };
-        assert!(package.adopt.is_some(), "{} declares an adopt policy", record.id);
+        if package.adapter.is_some()
+        {
+            game_packages += 1;
+            assert!(package.adopt.is_some(), "{} declares an adopt policy", record.id);
+        }
     }
+    assert_eq!(game_packages, 6);
+    assert!(
+        set.records().len() > game_packages,
+        "shared dependency packages are loaded beside the game packages"
+    );
     fs::remove_dir_all(&scratch).expect("remove test root");
 }
 

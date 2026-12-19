@@ -207,7 +207,11 @@ external package games are listed by `games` (with their `game.toml` display
 name), accepted by `init`,
 resolved for save scanning/snapshots/restore, launch executables, bootstrap
 and doctor checks. `depends` entries resolve package ids with optional version
-requirements, rejecting missing, mismatched or cyclic dependencies.
+requirements, rejecting missing, mismatched or cyclic dependencies; loaded
+dependency packages (which carry capabilities without claiming a discovery
+root, such as `rockstar-update-overlay` and `volition-vpp`) contribute additive
+`hazards.toml` rules to their dependents, with the dependent package's own
+rules winning on id collisions.
 
 Archive packaging outside that flow is explicit: `oiv export` writes an OpenIV
 package scaffold from a mod's source and never edits the game; dependency

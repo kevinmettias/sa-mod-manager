@@ -849,8 +849,9 @@ fn load_matching_external_packages(root: &Path) -> Vec<crate::capabilities::pack
             continue;
         };
         if discovery.matches_root(root)
+            && let Some(resolved) = packages.resolved(&record.id)
         {
-            matching.push(package.clone());
+            matching.push(resolved);
         }
     }
     return matching;
@@ -881,7 +882,7 @@ fn load_package_for_adapter(
         };
         if package.adapter == Some(adapter)
         {
-            return Some(package.clone());
+            return packages.resolved(&record.id);
         }
     }
     return None;

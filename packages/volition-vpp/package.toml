@@ -1,0 +1,6 @@
+id = "volition-vpp"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "volition-vpp"
+capabilities = ["hazards"]
+depends = []

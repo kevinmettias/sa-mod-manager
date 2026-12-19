@@ -268,6 +268,51 @@ fn gta_iv_content_hazards_are_reported()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+#[test]
+fn bundled_shared_packages_contribute_hazard_rules_to_their_dependents()
+{
+    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let resolved_rule_ids = |id: &str| -> Vec<String> {
+        let mut ids: Vec<String> = set
+            .resolved(id)
+            .and_then(|package| package.hazards)
+            .expect("resolved hazards")
+            .rules
+            .into_iter()
+            .map(|rule| rule.id)
+            .collect();
+        ids.sort();
+        return ids;
+    };
+    assert!(
+        resolved_rule_ids("gta-iv").contains(&"commandline".to_string())
+            && resolved_rule_ids("gta-iv").contains(&"layered-overlay".to_string())
+            && resolved_rule_ids("gta-iv").contains(&"replaced-exe".to_string()),
+        "GTA IV merges rockstar-update-overlay rules under its own"
+    );
+    assert_eq!(
+        resolved_rule_ids("saints-row-3"),
+        vec!["display-ini".to_string(), "replaced-vpp".to_string()],
+        "Saints Row 3 takes its hazard rules from volition-vpp"
+    );
+    assert!(
+        set.records()
+            .iter()
+            .filter(|record| record.id == "volition-vpp" || record.id == "rockstar-update-overlay")
+            .all(|record| matches!(
+                &record.outcome,
+                PackageOutcome::Loaded(package) if package.adapter.is_none()
+            )),
+        "shared packages load without claiming a compiled adapter"
+    );
+}
+
 fn bundled_hazards(adapter: crate::prelude::GameAdapterId) -> crate::capabilities::package_store::HazardsSpec
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
@@ -277,18 +322,20 @@ fn bundled_hazards(adapter: crate::prelude::GameAdapterId) -> crate::capabilitie
         bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
     };
     let set = load_packages(&roots).expect("load bundled packages");
-    return set
+    let record = set
         .records()
         .iter()
-        .find_map(|record| match &record.outcome
-        {
-            PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
-            {
-                package.hazards.clone()
-            }
-            _ => None,
+        .find(|record| {
+            matches!(
+                &record.outcome,
+                PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+            )
         })
-        .expect("bundled package declares hazards data");
+        .expect("bundled package is loaded");
+    return set
+        .resolved(&record.id)
+        .and_then(|package| package.hazards)
+        .expect("bundled package resolves hazards data");
 }
 
 fn assert_hazard_parity(

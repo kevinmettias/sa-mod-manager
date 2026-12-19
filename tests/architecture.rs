@@ -441,6 +441,20 @@ fn a_package_never_names_another_games_package()
         {
             let contents = fs::read(&file).expect("read package file");
             let text = String::from_utf8_lossy(&contents);
+            // `package.toml` is where a package declares its dependencies; the
+            // dependency graph may name another package. Data files under a
+            // game package still may not reference another game's package.
+            let text = if file.file_name().and_then(|name| name.to_str()) == Some("package.toml")
+            {
+                text.lines()
+                    .filter(|line| !line.trim_start().starts_with("depends"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }
+            else
+            {
+                text.into_owned()
+            };
             let mut normalized = normalized_words(&text);
             for own in &own_identifiers
             {

@@ -928,10 +928,14 @@ fn bundled_discovery_data_covers_the_compiled_executables()
         {
             panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
         };
+        if package.adapter.is_none()
+        {
+            continue;
+        }
         let discovery = package
             .discovery
             .as_ref()
-            .expect("bundled package declares discovery data");
+            .expect("bundled game package declares discovery data");
         declared.extend(
             discovery
                 .executables

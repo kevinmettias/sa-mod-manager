@@ -1,10 +1,4 @@
-# Content hazards for a GTA IV profile.
-[[rule]]
-id = "commandline"
-kind = "providers-file"
-path = "commandline.txt"
-message = "{count} mod(s) provide commandline.txt ({providers}); only the last copied one is used and it overrides the launch flags this profile sets"
-
+# Content hazards for a GTA IV profile (shared update-overlay rules come from a dependency package).
 [[rule]]
 id = "replaced-exe"
 kind = "replaced-file"
@@ -47,9 +41,3 @@ when_loaders_present = ["ScriptHookDotNet.asi"]
 loaders = ["ScriptHook.dll"]
 folders = ["", "plugins"]
 message = "ScriptHook.dll is missing; ScriptHookDotNet scripts will not load"
-
-[[rule]]
-id = "layered-overlay"
-kind = "layered-overlay"
-prefix = "update/"
-message = "{count} file(s) exist both in the base tree and under update/; the update/ overlay wins at runtime (examples: {sample})"

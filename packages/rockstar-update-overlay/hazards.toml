@@ -1,0 +1,12 @@
+# Content hazards shared by games that use an update/ overlay.
+[[rule]]
+id = "commandline"
+kind = "providers-file"
+path = "commandline.txt"
+message = "{count} mod(s) provide commandline.txt ({providers}); only the last copied one is used and it overrides the launch flags this profile sets"
+
+[[rule]]
+id = "layered-overlay"
+kind = "layered-overlay"
+prefix = "update/"
+message = "{count} file(s) exist both in the base tree and under update/; the update/ overlay wins at runtime (examples: {sample})"

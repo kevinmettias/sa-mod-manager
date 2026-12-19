@@ -1,4 +1,4 @@
-# Content hazards for a Saints Row 2 profile.
+# Content hazards for a Saints Row 2 profile (shared VPP rules come from a dependency package).
 [[rule]]
 id = "juiced-required"
 kind = "folder-requires-patch"
@@ -6,15 +6,3 @@ prefix = "mods/"
 marker_dirs = ["Juiced"]
 marker_files = ["JuicedPatch.exe", "JuicedSteamXDel.bat"]
 message = "this profile deploys {count} file(s) under Mods/ but the Juiced patch was not found; SR2 will not load them"
-
-[[rule]]
-id = "replaced-vpp"
-kind = "replaced-suffix"
-suffix = ".vpp_pc"
-message = "{count} vanilla .vpp_pc archive(s) are replaced wholesale ({sample}); each is backed up first and changes are all-or-nothing"
-
-[[rule]]
-id = "display-ini"
-kind = "providers-file"
-path = "display.ini"
-message = "{count} mod(s) provide display.ini ({providers}); only the last copied one is used and it overwrites the game's video settings"

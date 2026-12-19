@@ -677,6 +677,62 @@ impl PackageSet
         return ordered;
     }
 
+    /// The loaded package by id with its dependency packages' additive
+    /// capability data resolved: dependency `hazards` rules are merged under
+    /// the package's own rules, which win on id collisions. Dependency
+    /// packages are not games (no discovery spec), so they never resolve a
+    /// root on their own.
+    pub(crate) fn resolved(&self, id: &str) -> Option<LoadedPackage>
+    {
+        let record = self.records.iter().find(|record| record.id == id)?;
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            return None;
+        };
+        let mut resolved = package.clone();
+        let hazards = self.effective_hazards(id, &mut BTreeSet::new());
+        resolved.hazards = hazards;
+        return Some(resolved);
+    }
+
+    fn effective_hazards(&self, id: &str, visiting: &mut BTreeSet<String>) -> Option<HazardsSpec>
+    {
+        let record = self.records.iter().find(|record| record.id == id)?;
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            return None;
+        };
+        let mut rules: Vec<HazardRuleSpec> = package
+            .hazards
+            .as_ref()
+            .map(|spec| spec.rules.clone())
+            .unwrap_or_default();
+        let mut seen: BTreeSet<String> = rules.iter().map(|rule| rule.id.clone()).collect();
+        for dependency in dependency_ids(&package.depends)
+        {
+            if !visiting.insert(dependency.clone())
+            {
+                continue;
+            }
+            if let Some(dependency_hazards) = self.effective_hazards(&dependency, visiting)
+            {
+                for rule in dependency_hazards.rules
+                {
+                    if seen.insert(rule.id.clone())
+                    {
+                        rules.push(rule);
+                    }
+                }
+            }
+            visiting.remove(&dependency);
+        }
+        if package.hazards.is_none() && rules.is_empty()
+        {
+            return None;
+        }
+        return Some(HazardsSpec { rules });
+    }
+
     /// Find a loaded package by its open game id.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn find_by_game(&self, game: &GameId) -> Option<&PackageRecord>
@@ -1778,9 +1834,17 @@ fn optional_hazard_text(
 fn parse_hazards_spec(path: &Path) -> Result<HazardsSpec, String>
 {
     let root = parse_toml_table(path)?;
-    let Some(entries) = root.get("rule").and_then(toml::Value::as_array) else
+    let entries = match root.get("rule")
     {
-        return Err(format!("{} must have [[rule]] entries", path.display()));
+        None => return Ok(HazardsSpec { rules: Vec::new() }),
+        Some(value) =>
+        {
+            let Some(entries) = value.as_array() else
+            {
+                return Err(format!("{} field `rule` must be an array of tables", path.display()));
+            };
+            entries
+        }
     };
     let mut rules = Vec::with_capacity(entries.len());
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
@@ -1935,10 +1999,6 @@ fn parse_hazards_spec(path: &Path) -> Result<HazardsSpec, String>
             marker_files,
             marker_dirs,
         });
-    }
-    if rules.is_empty()
-    {
-        return Err(format!("{} declares no rules", path.display()));
     }
     return Ok(HazardsSpec { rules });
 }
