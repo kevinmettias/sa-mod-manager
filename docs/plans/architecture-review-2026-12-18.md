@@ -102,7 +102,9 @@ production and test path:
    GTA SA collector and compiled bootstrap-check tables are test-only parity
    oracles), and `inspect-game` runtime checklists and content-folder counts
    read package bootstrap/adopt data (`workspace/game.rs` and the checklist
-   module left the compiled-adapter allowlist). Runtime log tails/names
+   module left the compiled-adapter allowlist). Adoption reports and live-root
+   identity selection now come only from package `adopt.toml` for resolved
+   games (the unresolved-root ModLoader fallback remains explicit). Runtime log tails/names
    for last-run and doctor checks come only from package `diagnostics.toml`
    (the compiled runtime-log table module is test-only parity data); GTA IV/V
    doctor script-log checks no longer pass compiled adapter identities, and

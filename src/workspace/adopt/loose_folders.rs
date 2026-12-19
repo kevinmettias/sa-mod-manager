@@ -1,28 +1,6 @@
 //! Adoption report for adapters whose mods sit in fixed loose game folders (`plugins/`, `scripts/`).
 
-use super::{Path, GameInstall, AdoptReport, collect_files_recursive, fs, AdoptCandidate, read_active_profile};
-
-pub(super) fn collect_loose_adopt(
-    game_root: &Path,
-    install: &GameInstall,
-    folders: &[&str],
-) -> AdoptReport
-{
-    let folders: Vec<String> = folders.iter().map(|folder| (*folder).to_string()).collect();
-    let bootstrap_items: Vec<(String, String)> = install
-        .adapter
-        .adopt_bootstrap_items()
-        .iter()
-        .map(|(label, path)| ((*label).to_string(), (*path).to_string()))
-        .collect();
-    return collect_adopt_folders(
-        game_root,
-        &folders,
-        &bootstrap_items,
-        install.adapter.as_str(),
-        install.variants.len(),
-    );
-}
+use super::{Path, AdoptReport, collect_files_recursive, fs, AdoptCandidate, read_active_profile};
 
 pub(super) fn collect_package_adopt(
     game_root: &Path,

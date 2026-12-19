@@ -49,7 +49,5 @@ pub(super) fn has_adapter_identity_roots(game_root: &Path) -> bool
     {
         return spec.style != "modloader";
     }
-    return context
-        .adapter()
-        .is_some_and(|adapter| adapter.has_adopt_identity_roots());
+    return false;
 }

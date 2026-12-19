@@ -1,15 +1,14 @@
 //! Adoption report for Saints Row's `Mods/<name>` folders, matched to imported mods by safe id.
 
-use super::{Path, GameAdapterId, AdoptReport, manager_mod_ids, fs, collect_files_recursive, AdoptCandidate, CONFIDENCE_EXACT_ID, read_active_profile, BTreeMap, safe_name};
+use super::{Path, AdoptReport, manager_mod_ids, fs, collect_files_recursive, AdoptCandidate, CONFIDENCE_EXACT_ID, read_active_profile, BTreeMap, safe_name};
 
 /// Adopt a `Mods/<name>` tree: each subfolder becomes one identity root and
-/// runtime-patch core folders go to the bootstrap item list. Used for compiled
-/// Saints Row adapters and external packages declaring the `mods-tree` style.
+/// runtime-patch core folders go to the bootstrap item list. Used for packages
+/// declaring the `mods-tree` style.
 pub(super) fn collect_mods_tree_adopt(
     game_root: &Path,
     label: &str,
     spec: Option<&crate::capabilities::package_store::AdoptSpec>,
-    adapter: Option<GameAdapterId>,
 ) -> AdoptReport
 {
     let mut candidates = Vec::new();
@@ -42,21 +41,16 @@ pub(super) fn collect_mods_tree_adopt(
             }
             // "JUICED - ..." folders are the patch's own core content, not user
             // mods.
-            let runtime_patch = match spec
-            {
-                Some(spec) =>
-                {
-                    let lower = name.to_ascii_lowercase();
-                    spec.runtime_patch_names
+            let runtime_patch = spec.is_some_and(|spec| {
+                let lower = name.to_ascii_lowercase();
+                spec.runtime_patch_names
+                    .iter()
+                    .any(|known| known == &lower)
+                    || spec
+                        .runtime_patch_prefixes
                         .iter()
-                        .any(|known| known == &lower)
-                        || spec
-                            .runtime_patch_prefixes
-                            .iter()
-                            .any(|prefix| lower.starts_with(prefix))
-                }
-                None => adapter.is_some_and(|adapter| adapter.is_runtime_patch_folder(&name)),
-            };
+                        .any(|prefix| lower.starts_with(prefix))
+            });
             if runtime_patch
             {
                 juiced_core.push(format!("{prefix}/{name}"));
@@ -88,15 +82,7 @@ pub(super) fn collect_mods_tree_adopt(
             .iter()
             .map(|item| (item.label.clone(), item.path.clone()))
             .collect(),
-        None => adapter
-            .map(|adapter| {
-                adapter
-                    .adopt_bootstrap_items()
-                    .iter()
-                    .map(|(label, path)| ((*label).to_string(), (*path).to_string()))
-                    .collect()
-            })
-            .unwrap_or_default(),
+        None => Vec::new(),
     };
     for (label, relative) in &bootstrap_items
     {

@@ -10,7 +10,7 @@ mod identity_overrides;
 mod local_packages;
 mod live_folders;
 
-use self::loose_folders::{collect_loose_adopt, collect_package_adopt, collect_spec_adopt};
+use self::loose_folders::{collect_package_adopt, collect_spec_adopt};
 use self::saints_row::collect_mods_tree_adopt;
 #[cfg(test)]
 use self::saints_row::matched_manager_mod;
@@ -66,7 +66,6 @@ pub(crate) struct AdoptReport
 
 pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppError>
 {
-pub(crate)     use crate::game::AdoptStyle;
     if !game_root.is_dir()
     {
         return Err(AppError::Usage(format!(
@@ -77,55 +76,33 @@ pub(crate)     use crate::game::AdoptStyle;
     let context = crate::game::GameContext::resolve(game_root);
     if let Some(install) = context.install.as_ref()
     {
-        if let Some(spec) = context.compiled_adopt_spec()
+        let Some(spec) = context.compiled_adopt_spec() else
         {
-            match spec.style.as_str()
-            {
-                "loose" =>
-                {
-                    return Ok(collect_spec_adopt(
-                        game_root,
-                        install.adapter.as_str(),
-                        install.variants.len(),
-                        Some(&spec),
-                    ));
-                }
-                "mods-tree" =>
-                {
-                    return Ok(collect_mods_tree_adopt(
-                        game_root,
-                        install.adapter.as_str(),
-                        Some(&spec),
-                        Some(install.adapter),
-                    ));
-                }
-                "modloader" =>
-                {
-                    return collect_modloader_adopt(game_root, Some(&spec));
-                }
-                _ => {}
-            }
-        }
-        match install.adapter.adopt_style()
+            return Ok(collect_spec_adopt(
+                game_root,
+                install.adapter.as_str(),
+                install.variants.len(),
+                None,
+            ));
+        };
+        return match spec.style.as_str()
         {
-            AdoptStyle::Loose(folders) =>
+            "mods-tree" =>
             {
-                return Ok(collect_loose_adopt(game_root, install, folders));
-            }
-            AdoptStyle::SaintsRow =>
-            {
-                return Ok(collect_mods_tree_adopt(
+                Ok(collect_mods_tree_adopt(
                     game_root,
                     install.adapter.as_str(),
-                    None,
-                    Some(install.adapter),
-                ));
+                    Some(&spec),
+                ))
             }
-            AdoptStyle::ModLoader =>
-            {
-                return collect_modloader_adopt(game_root, None);
-            }
-        }
+            "modloader" => collect_modloader_adopt(game_root, Some(&spec)),
+            _ => Ok(collect_spec_adopt(
+                game_root,
+                install.adapter.as_str(),
+                install.variants.len(),
+                Some(&spec),
+            )),
+        };
     }
     else if let Some(external) = context.external_install()
     {
@@ -140,7 +117,6 @@ pub(crate)     use crate::game::AdoptStyle;
                         game_root,
                         external.game.as_str(),
                         Some(spec),
-                        None,
                     ));
                 }
                 "modloader" =>
