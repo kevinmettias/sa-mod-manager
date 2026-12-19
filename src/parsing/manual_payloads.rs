@@ -47,9 +47,33 @@ pub(crate) fn collect_manual_payloads_for_context(
                 .map(|name| name.to_ascii_lowercase())
                 .collect()
         }
-        None => crate::constants::all_game_executable_names()
-            .into_iter()
-            .collect(),
+        None =>
+        {
+            let mut names: BTreeSet<String> = context
+                .package_executables()
+                .into_iter()
+                .map(|name| name.to_ascii_lowercase())
+                .collect();
+            if let Some(external) = context.external_install()
+            {
+                for variant in &external.variants
+                {
+                    names.extend(
+                        variant
+                            .executables
+                            .iter()
+                            .map(|name| name.to_ascii_lowercase()),
+                    );
+                }
+            }
+            if names.is_empty()
+            {
+                names = crate::constants::all_game_executable_names()
+                    .into_iter()
+                    .collect();
+            }
+            names
+        }
     };
     let covered: BTreeSet<String> = candidates
         .iter()

@@ -285,6 +285,29 @@ impl GameContext
             .map(|external| external.game.as_str().to_string());
     }
 
+    /// Game executable names the resolved packages declare in `discovery.toml`.
+    pub(crate) fn package_executables(&self) -> Vec<String>
+    {
+        let mut names: Vec<String> = Vec::new();
+        if self.install.is_some()
+            && let Some(discovery) = self
+                .compiled_package()
+                .and_then(|package| package.discovery.as_ref())
+        {
+            names.extend(discovery.executables.iter().cloned());
+        }
+        for package in &self.external_packages
+        {
+            if let Some(discovery) = package.discovery.as_ref()
+            {
+                names.extend(discovery.executables.iter().cloned());
+            }
+        }
+        names.sort();
+        names.dedup();
+        return names;
+    }
+
     /// Loader file names the resolved packages declare in `discovery.toml`.
     pub(crate) fn package_loaders(&self) -> Vec<String>
     {
