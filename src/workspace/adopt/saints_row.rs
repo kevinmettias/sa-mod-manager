@@ -1,11 +1,15 @@
 //! Adoption report for Saints Row's `Mods/<name>` folders, matched to imported mods by safe id.
 
-use super::{Path, GameInstall, AdoptReport, manager_mod_ids, fs, collect_files_recursive, AdoptCandidate, CONFIDENCE_EXACT_ID, read_active_profile, BTreeMap, safe_name};
+use super::{Path, GameAdapterId, AdoptReport, manager_mod_ids, fs, collect_files_recursive, AdoptCandidate, CONFIDENCE_EXACT_ID, read_active_profile, BTreeMap, safe_name};
 
-pub(super) fn collect_saints_row_adopt(
+/// Adopt a `Mods/<name>` tree: each subfolder becomes one identity root and
+/// runtime-patch core folders go to the bootstrap item list. Used for compiled
+/// Saints Row adapters and external packages declaring the `mods-tree` style.
+pub(super) fn collect_mods_tree_adopt(
     game_root: &Path,
-    install: &GameInstall,
+    label: &str,
     spec: Option<&crate::capabilities::package_store::AdoptSpec>,
+    adapter: Option<GameAdapterId>,
 ) -> AdoptReport
 {
     let mut candidates = Vec::new();
@@ -51,7 +55,7 @@ pub(super) fn collect_saints_row_adopt(
                             .iter()
                             .any(|prefix| lower.starts_with(prefix))
                 }
-                None => install.adapter.is_runtime_patch_folder(&name),
+                None => adapter.is_some_and(|adapter| adapter.is_runtime_patch_folder(&name)),
             };
             if runtime_patch
             {
@@ -84,12 +88,15 @@ pub(super) fn collect_saints_row_adopt(
             .iter()
             .map(|item| (item.label.clone(), item.path.clone()))
             .collect(),
-        None => install
-            .adapter
-            .adopt_bootstrap_items()
-            .iter()
-            .map(|(label, path)| ((*label).to_string(), (*path).to_string()))
-            .collect(),
+        None => adapter
+            .map(|adapter| {
+                adapter
+                    .adopt_bootstrap_items()
+                    .iter()
+                    .map(|(label, path)| ((*label).to_string(), (*path).to_string()))
+                    .collect()
+            })
+            .unwrap_or_default(),
     };
     for (label, relative) in &bootstrap_items
     {
@@ -103,7 +110,7 @@ pub(super) fn collect_saints_row_adopt(
         bootstrap.push(format!("Juiced core mod: {folder}"));
     }
     let mut warnings = vec![
-        format!("adapter: {}", install.adapter.as_str()),
+        format!("adapter: {label}"),
         "Adopted mod folders are referenced in place; nothing is copied.".to_string(),
         "Loose root files and .vpp_pc archive edits are not adopted; use the game's own tools."
             .to_string(),

@@ -11,7 +11,7 @@ mod local_packages;
 mod live_folders;
 
 use self::loose_folders::{collect_loose_adopt, collect_package_adopt, collect_spec_adopt};
-use self::saints_row::collect_saints_row_adopt;
+use self::saints_row::collect_mods_tree_adopt;
 #[cfg(test)]
 use self::saints_row::matched_manager_mod;
 use self::manager_mods::{manager_mod_folders, manager_mod_ids};
@@ -92,10 +92,11 @@ pub(crate)     use crate::game::AdoptStyle;
                 }
                 "mods-tree" =>
                 {
-                    return Ok(collect_saints_row_adopt(
+                    return Ok(collect_mods_tree_adopt(
                         game_root,
-                        install,
+                        install.adapter.as_str(),
                         Some(&spec),
+                        Some(install.adapter),
                     ));
                 }
                 _ => {}
@@ -109,17 +110,34 @@ pub(crate)     use crate::game::AdoptStyle;
             }
             AdoptStyle::SaintsRow =>
             {
-                return Ok(collect_saints_row_adopt(game_root, install, None));
+                return Ok(collect_mods_tree_adopt(
+                    game_root,
+                    install.adapter.as_str(),
+                    None,
+                    Some(install.adapter),
+                ));
             }
             AdoptStyle::ModLoader => {}
         }
     }
     else if let Some(external) = context.external_install()
     {
+        let spec = context.adopt_spec();
+        if spec
+            .as_ref()
+            .is_some_and(|spec| spec.style == "mods-tree")
+        {
+            return Ok(collect_mods_tree_adopt(
+                game_root,
+                external.game.as_str(),
+                spec.as_ref(),
+                None,
+            ));
+        }
         return Ok(collect_package_adopt(
             game_root,
             &external,
-            context.adopt_spec().as_ref(),
+            spec.as_ref(),
         ));
     }
     let profile = read_active_profile(game_root);
