@@ -829,6 +829,14 @@ fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges(
         {
             panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
         };
+        if package.adapter.is_none()
+        {
+            assert!(
+                package.discovery.is_none(),
+                "shared package `{}` must not claim a game root with discovery data",
+                record.id
+            );
+        }
         for text in &package.depends
         {
             let tokens: Vec<&str> = text.split_whitespace().collect();

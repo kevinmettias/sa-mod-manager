@@ -58,6 +58,8 @@ fn package_entry(record: &PackageRecord) -> serde_json::Value
             "contract": package.contract,
             "game": package.game,
             "adapter": package.adapter.map(|adapter| adapter.as_str()),
+            "shared": package.adapter.is_none(),
+            "depends": package.depends,
             "capabilities": package.capabilities,
             "content_identity": package.content_identity,
             "shadows": record.shadows,
