@@ -73,6 +73,10 @@ production and test path:
    already stages packages beside the executables, and a unit test proves the
    cargo environment exposes the bundled packages (exposing and fixing the
    GTA SA package overlay-tree parity bug via `overlay.preserve_source_trees`).
+   `resolve_game_at` / `resolve_game_id` now report `MissingAdapter` for a
+   compiled install whose adapter package is not loaded, with tests asserting
+   the missing-package and bundled-package states; gating the remaining direct
+   compiled discovery entry points is the next Stage 0 step.
 2. **Stage 1 — data fallbacks:** remove compiled discovery, launch, runtime
    loader-name, save-rule and component-recognition fallbacks once stage 0
    passes.

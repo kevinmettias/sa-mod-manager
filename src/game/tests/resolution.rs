@@ -26,6 +26,16 @@ fn empty_packages(root: &Path) -> PackageSet
     .expect("load empty packages");
 }
 
+fn packages_with_bundled(root: &Path) -> PackageSet
+{
+    return load_packages(&PackageRoots {
+        configured: vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages")],
+        installed: root.join("installed"),
+        bundled: root.join("bundled"),
+    })
+    .expect("load bundled packages from a configured root");
+}
+
 fn packages_with_external(root: &Path) -> PackageSet
 {
     let bundled = root.join("bundled").join("seventh-game");
@@ -59,9 +69,16 @@ fn a_compiled_install_resolves_to_its_adapter()
     let packages = empty_packages(&root);
     assert_eq!(
         resolve_game_at(&game, &packages),
-        GameResolution::Resolved(GameId::from_adapter(GameAdapterId::GtaIv))
+        GameResolution::MissingAdapter(GameId::from_adapter(GameAdapterId::GtaIv)),
+        "a compiled install whose package is absent is the missing-adapter state"
     );
     assert_eq!(resolve_game_at(&root.join("nowhere"), &packages), GameResolution::Unknown);
+    let bundled = packages_with_bundled(&root);
+    assert_eq!(
+        resolve_game_at(&game, &bundled),
+        GameResolution::Resolved(GameId::from_adapter(GameAdapterId::GtaIv)),
+        "the bundled adapter package resolves its compiled install"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
@@ -97,6 +114,14 @@ fn an_external_package_discovery_match_resolves_as_its_game()
         resolve_game_id(
             &GameId::from_adapter(GameAdapterId::GtaSa),
             &empty_packages(&empty_root)
+        ),
+        GameResolution::MissingAdapter(GameId::from_adapter(GameAdapterId::GtaSa)),
+        "a compiled game id without its package is missing its adapter"
+    );
+    assert_eq!(
+        resolve_game_id(
+            &GameId::from_adapter(GameAdapterId::GtaSa),
+            &packages_with_bundled(&empty_root)
         ),
         GameResolution::Resolved(GameId::from_adapter(GameAdapterId::GtaSa))
     );

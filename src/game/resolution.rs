@@ -25,6 +25,7 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
 {
     let compiled = super::discovery::matching_installs(root);
     let mut matched_compiled: Vec<GameId> = Vec::new();
+    let mut missing_compiled: Vec<GameId> = Vec::new();
     for install in &compiled
     {
         let game = GameId::from_adapter(install.adapter);
@@ -53,8 +54,23 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
             external_games.push(package.game.clone());
         }
     }
+    for install in &compiled
+    {
+        let game = GameId::from_adapter(install.adapter);
+        let package_loaded = packages.records().iter().any(|record| {
+            matches!(&record.outcome, PackageOutcome::Loaded(package) if package.adapter == Some(install.adapter))
+        });
+        if !package_loaded && !missing_compiled.contains(&game)
+        {
+            missing_compiled.push(game);
+        }
+    }
     if matched_compiled.len() == 1 && external_games.is_empty()
     {
+        if let Some(missing) = missing_compiled.first()
+        {
+            return GameResolution::MissingAdapter(missing.clone());
+        }
         return GameResolution::Resolved(matched_compiled[0].clone());
     }
     if matched_compiled.is_empty() && external_games.len() == 1
@@ -109,7 +125,7 @@ pub(crate) fn resolve_game_id(game: &GameId, packages: &PackageSet) -> GameResol
     let loaded = packages.records().iter().any(|record| {
         matches!(&record.outcome, PackageOutcome::Loaded(package) if package.game == *game)
     });
-    if loaded || game.known_adapter().is_some()
+    if loaded
     {
         return GameResolution::Resolved(game.clone());
     }
