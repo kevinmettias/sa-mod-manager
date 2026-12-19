@@ -113,8 +113,8 @@ production and test path:
    compatibility content rules (`classification.rs` left the allowlist). GTA SA
    executable-version refinement keys off package ModLoader-runtime metadata
    rather than compiled adapter identity (`version_detection.rs` left the allowlist).
-   Context display names come only from package metadata/game ids, with no
-   compiled discovery or adapter display-name fallback. Runtime log tails/names
+   Context display names and game identities come only from package
+   metadata/game ids, with no compiled discovery or adapter identity fallback. Runtime log tails/names
    for last-run and doctor checks come only from package `diagnostics.toml`
    (the compiled runtime-log table module is test-only parity data); GTA IV/V
    doctor script-log checks no longer pass compiled adapter identities, and
