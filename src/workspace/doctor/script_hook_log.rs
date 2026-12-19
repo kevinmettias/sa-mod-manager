@@ -4,10 +4,7 @@ use super::{Path, Finding, collect_scripthook_log_summary, FindingDraft, Severit
 
 /// Runtime log names for a doctor check from the loaded package's diagnostics
 /// data.
-pub(super) fn runtime_log_names(
-    game_root: &Path,
-    _adapter: crate::prelude::GameAdapterId,
-) -> Vec<String>
+pub(super) fn runtime_log_names(game_root: &Path) -> Vec<String>
 {
     let context = crate::game::GameContext::resolve(game_root);
     return context

@@ -67,8 +67,6 @@ const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "model/install/plan/plan_placement.rs",
     "planning/analysis/classification.rs",
     "workspace/doctor.rs",
-    "workspace/doctor/gta_iv.rs",
-    "workspace/doctor/gta_v.rs",
     "workspace/doctor/saints_row.rs",
     "workspace/game.rs",
     "workspace/game/infrastructure_checklist.rs",

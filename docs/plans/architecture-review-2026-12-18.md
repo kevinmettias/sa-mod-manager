@@ -101,7 +101,9 @@ production and test path:
    from the loaded package's `bootstrap.toml` (the compiled collector modules
    and GTA SA collector are test-only parity oracles). Runtime log tails/names
    for last-run and doctor checks come only from package `diagnostics.toml`
-   (the compiled runtime-log table module is test-only parity data).
+   (the compiled runtime-log table module is test-only parity data); GTA IV/V
+   doctor script-log checks no longer pass compiled adapter identities, and
+   those two doctor modules left the compiled-adapter allowlist.
    Profile content hazards come from package `hazards.toml` (GTA IV/V/Saints
    Row compiled hazard collectors are test-only parity oracles); the SA
    compatibility-catalog fallback remains explicitly gated to the SA install

@@ -1,6 +1,6 @@
 //! The GTA V doctor report.
 
-use super::{Path, GameInstall, DoctorReport, FindingDraft, Severity, library_bootstrap_providers, provider_hint, collect_files_recursive, collect_library_findings, collect_winner_findings, collect_step_choice_findings, collect_launch_target_findings, collect_run_findings, GameAdapterId, collect_scripthook_log_findings, collect_profile_source_findings, collect_save_findings, DoctorReportSeed, read_active_profile};
+use super::{Path, GameInstall, DoctorReport, FindingDraft, Severity, library_bootstrap_providers, provider_hint, collect_files_recursive, collect_library_findings, collect_winner_findings, collect_step_choice_findings, collect_launch_target_findings, collect_run_findings, collect_scripthook_log_findings, collect_profile_source_findings, collect_save_findings, DoctorReportSeed, read_active_profile};
 
 pub(super) fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorReport
 {
@@ -229,7 +229,7 @@ pub(super) fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> 
     let run = collect_run_findings(game_root, &mut findings);
     let latest_journal = run.latest_journal;
     let last_run = run.last_run;
-    let script_hook_logs = super::script_hook_log::runtime_log_names(game_root, GameAdapterId::GtaV);
+    let script_hook_logs = super::script_hook_log::runtime_log_names(game_root);
     collect_scripthook_log_findings(game_root, &script_hook_logs, "gta-v", &mut findings);
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);

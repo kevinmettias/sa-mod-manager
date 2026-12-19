@@ -1,6 +1,6 @@
 //! The GTA IV doctor report, its script inventory and its script-loader logs.
 
-use super::{Path, GameInstall, DoctorReport, fs, FindingDraft, Severity, library_bootstrap_providers, provider_hint, count_files, collect_library_findings, collect_winner_findings, collect_step_choice_findings, collect_launch_target_findings, collect_run_findings, collect_profile_source_findings, collect_save_findings, DoctorReportSeed, read_active_profile, Finding, collect_files_recursive, GameAdapterId, collect_scripthook_log_findings};
+use super::{Path, GameInstall, DoctorReport, fs, FindingDraft, Severity, library_bootstrap_providers, provider_hint, count_files, collect_library_findings, collect_winner_findings, collect_step_choice_findings, collect_launch_target_findings, collect_run_findings, collect_profile_source_findings, collect_save_findings, DoctorReportSeed, read_active_profile, Finding, collect_files_recursive, collect_scripthook_log_findings};
 
 pub(super) fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
 {
@@ -291,6 +291,6 @@ pub(super) fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Ve
 
 pub(super) fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
-    let names = super::script_hook_log::runtime_log_names(game_root, GameAdapterId::GtaIv);
+    let names = super::script_hook_log::runtime_log_names(game_root);
     collect_scripthook_log_findings(game_root, &names, "gta-iv", findings);
 }
