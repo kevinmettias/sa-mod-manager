@@ -1,7 +1,7 @@
 //! Readmes that rule out the adapter's loader layout, and the target strategy a vetoed package gets.
 use crate::prelude::TargetStrategy;
 
-use super::{PackageReport, BTreeSet, Component, GameAdapterId};
+use super::{PackageReport, BTreeSet, Component};
 
 /// A package whose readme rules out the adapter's loader layout must not get a
 /// loader root from the mirror heuristic. GTA SA readmes say "not compatible
@@ -69,25 +69,3 @@ pub(in crate::planning::analysis) fn apply_readme_placement_vetoes(report: &mut 
 /// `game root`, which maps to the bootstrap kind and never runs.
 pub(in crate::planning::analysis) const README_VETO_TARGET_STRATEGY: &str = "game directory (loader layout vetoed)";
 
-/// Whether a lowercased readme rules out the adapter's loader layout: it says
-/// so outright, or names an install without the loader and the loader nowhere
-/// else. Beside another mention of the loader, "without `ModLoader`" names the
-/// second of two methods the readme offers.
-pub(in crate::planning::analysis) fn is_loader_ruled_out(lower: &str, adapter: GameAdapterId) -> bool
-{
-    if adapter.placement_veto_phrases().iter().any(|phrase| lower.contains(phrase))
-    {
-        return true;
-    }
-    let loader_free = adapter.loader_free_phrases();
-    if !loader_free.iter().any(|phrase| lower.contains(phrase))
-    {
-        return false;
-    }
-    let mut rest = lower.to_string();
-    for phrase in loader_free
-    {
-        rest = rest.replace(phrase, " ");
-    }
-    return !adapter.loader_readme_names().iter().any(|name| rest.contains(name));
-}

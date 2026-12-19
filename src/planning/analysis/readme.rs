@@ -125,7 +125,7 @@ pub(super) use self::archive_destinations::{
 pub(super) use self::manual_payloads::{
     MATCH_MIN_MEMBERS, attach_readme_payload_evidence, mark_manual_payload_choice_groups,
 };
-pub(super) use self::loader_veto::{apply_readme_placement_vetoes, is_loader_ruled_out};
+pub(super) use self::loader_veto::apply_readme_placement_vetoes;
 pub(super) use self::author_placement::{apply_readme_author_sources, apply_readme_placement_instructions};
 #[cfg(test)]
 pub(super) use self::author_placement::README_PLACEMENT_TARGET_STRATEGY;

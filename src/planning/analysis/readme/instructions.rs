@@ -1,6 +1,6 @@
 //! Collects install instructions from every line of every readme document.
 
-use super::{PackageReport, package_source_candidates, discover_install_at, install_root_aliases, ReadmeLineInputs, is_change_log_document, ReadmeAction, BTreeSet, ReadmeDocument, ReadmeInstruction, readme_line_contexts, readme_multi_folder_instructions, readme_instruction_from_line, with_other_named_files, ReadmeLineContext, GameAdapterId, is_loader_ruled_out, MATCH_CONFIDENCE_STEP};
+use super::{PackageReport, package_source_candidates, discover_install_at, install_root_aliases, ReadmeLineInputs, is_change_log_document, ReadmeAction, BTreeSet, ReadmeDocument, ReadmeInstruction, readme_line_contexts, readme_multi_folder_instructions, readme_instruction_from_line, with_other_named_files, ReadmeLineContext, GameAdapterId, MATCH_CONFIDENCE_STEP};
 
 pub(in crate::planning::analysis) const CONFIDENCE_PERCENT_SCALE: f32 = 100.0;
 
@@ -95,21 +95,11 @@ pub(in crate::planning::analysis) fn is_loader_free_alternative(
         context.paragraph
     )
     .to_lowercase();
-    let names_loader_free = if let Some(spec) = game_context.readme_spec()
-    {
+    let names_loader_free = game_context.readme_spec().is_some_and(|spec| {
         spec.loader_free_phrases
             .iter()
             .any(|phrase| scope.contains(phrase))
-    }
-    else
-    {
-        adapter.is_some_and(|adapter| {
-            adapter
-                .loader_free_phrases()
-                .iter()
-                .any(|phrase| scope.contains(phrase))
-        })
-    };
+    });
     return names_loader_free && !game_context.readme_loader_ruled_out(adapter, document_lower);
 }
 

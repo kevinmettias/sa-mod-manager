@@ -548,28 +548,8 @@ impl GameContext
             }
             return !spec.loader_names.iter().any(|name| rest.contains(name));
         }
-        let Some(adapter) = adapter else
-        {
-            return false;
-        };
-        if adapter
-            .placement_veto_phrases()
-            .iter()
-            .any(|phrase| lower.contains(phrase))
-        {
-            return true;
-        }
-        let free = adapter.loader_free_phrases();
-        if !free.iter().any(|phrase| lower.contains(phrase))
-        {
-            return false;
-        }
-        let mut rest = lower.to_string();
-        for phrase in free
-        {
-            rest = rest.replace(phrase, " ");
-        }
-        return !adapter.loader_readme_names().iter().any(|name| rest.contains(name));
+        let _ = adapter;
+        return false;
     }
 
     /// Whether a readme line names this game's loader folder.
@@ -579,17 +559,21 @@ impl GameContext
         line: &str,
     ) -> bool
     {
+        let _ = adapter;
         let lower = line.to_ascii_lowercase();
         if let Some(spec) = self.readme_spec()
         {
             return spec.loader_names.iter().any(|name| lower.contains(name));
         }
-        let names = ["modloader", "mod loader", "mod-loader"];
-        let uses_modloader = self
-            .metadata()
-            .and_then(|metadata| metadata.modloader_runtime)
-            .unwrap_or_else(|| adapter.is_none_or(GameAdapterId::has_sa_runtime_mechanics));
-        return names.iter().any(|name| line.contains(name)) && uses_modloader;
+        // Unknown root historical fallback: an unrecognized folder keeps the
+        // legacy ModLoader vocabulary until a game package resolves it.
+        if self.install.is_some() || !self.external_packages.is_empty()
+        {
+            return false;
+        }
+        return ["modloader", "mod loader", "mod-loader"]
+            .iter()
+            .any(|name| line.contains(name));
     }
 
     /// Whether a file name is one of this game's save files, using the loaded
