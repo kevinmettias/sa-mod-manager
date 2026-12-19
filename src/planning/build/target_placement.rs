@@ -2,32 +2,16 @@
 
 use super::{TargetKind, Path, InstallCandidate, Component, PathBuf, normalize_path, SourceShape, GameAdapterId, discover_install_at, PlanPlacement};
 
-/// An operation whose target is not inside a `modloader/` tree is a direct
-/// game-tree copy. GTA IV/V (and any adapter without ModLoader) route
-/// game-tree payloads with the ModLoaderContent component; calling them
-/// `modloader` would claim a runtime that does not exist.
-pub(super) fn honest_target_kind(kind: TargetKind, target_root: &Path, game_root: &Path) -> TargetKind
+/// A game whose resolved runtime is not ModLoader places a ModLoaderContent
+/// payload as a direct game-tree copy; calling it `modloader` would claim a
+/// runtime the game does not declare.
+pub(super) fn honest_target_kind(kind: TargetKind, placement: &PlanPlacement) -> TargetKind
 {
-    if kind != TargetKind::ModLoader
+    if kind == TargetKind::ModLoader && !placement.has_modloader_runtime()
     {
-        return kind;
+        return TargetKind::DirectManaged;
     }
-    let Ok(relative) = target_root.strip_prefix(game_root) else {
-        return kind;
-    };
-    let first = relative
-        .components()
-        .next()
-        .map(|component| component.as_os_str().to_string_lossy().to_ascii_lowercase());
-    let under_modloader = first.map(|first| first == "modloader").unwrap_or(false);
-    return if under_modloader
-    {
-        kind
-    }
-    else
-    {
-        TargetKind::DirectManaged
-    };
+    return kind;
 }
 
 pub(super) fn target_kind(candidate: &InstallCandidate) -> TargetKind

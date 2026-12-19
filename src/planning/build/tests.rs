@@ -15,23 +15,44 @@ use self::source_stats_fixture::{
 const SAMPLE_COUNT: usize = 2;
 const SAMPLE_SIZE: u64 = 2;
 
-#[test] // literal: allow test fixture value is the specimen under judgment
-fn modloader_kind_requires_a_modloader_target()
+#[test]
+fn modloader_kind_follows_the_resolved_runtime()
 {
-    // literal: allow test fixture value is the specimen under judgment
-    let game = Path::new("/game"); // literal: allow test fixture value is the specimen under judgment
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let sa_root = env::temp_dir().join(format!(
+        "sa-mod-manager-build-kind-sa-{}-{nanos}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&sa_root).expect("create SA kind fixture");
+    fs::write(sa_root.join("gta_sa.exe"), b"exe").expect("write SA executable");
+    let sa_placement = PlanPlacement::resolve(&sa_root);
     assert_eq!(
-        honest_target_kind(TargetKind::ModLoader, &game.join("modloader/Pack"), game),
+        honest_target_kind(TargetKind::ModLoader, &sa_placement),
         TargetKind::ModLoader
     );
     assert_eq!(
-        honest_target_kind(TargetKind::ModLoader, &game.join("update/common"), game),
+        honest_target_kind(TargetKind::Asi, &sa_placement),
+        TargetKind::Asi
+    );
+    fs::remove_dir_all(&sa_root).expect("remove SA kind fixture");
+    let iv_root = env::temp_dir().join(format!(
+        "sa-mod-manager-build-kind-iv-{}-{nanos}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&iv_root).expect("create GTA IV kind fixture");
+    fs::write(iv_root.join("GTAIV.exe"), b"exe").expect("write GTA IV executable");
+    let iv_placement = PlanPlacement::resolve(&iv_root);
+    assert_eq!(
+        honest_target_kind(TargetKind::ModLoader, &iv_placement),
         TargetKind::DirectManaged
     );
     assert_eq!(
-        honest_target_kind(TargetKind::Asi, &game.join("plugins"), game),
+        honest_target_kind(TargetKind::Asi, &iv_placement),
         TargetKind::Asi
     );
+    fs::remove_dir_all(&iv_root).expect("remove GTA IV kind fixture");
 }
 
 /// CLEO components and the folder under `/game` each one routes to.

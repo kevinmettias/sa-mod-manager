@@ -79,7 +79,7 @@ pub(super) fn decomposed_destination(
     } else {
         loader.join(rest)
     };
-    let kind = honest_target_kind(TargetKind::ModLoader, &target, &context.options.game_root);
+    let kind = honest_target_kind(TargetKind::ModLoader, context.placement);
     return DecomposedDestination { kind, target };
 }
 

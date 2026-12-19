@@ -111,7 +111,7 @@ pub(super) fn push_split_operations(
     let target_kind = target_kind(candidate);
     let target_root = adapter_overlay_target(context.placement, source)
         .unwrap_or_else(|| target_root_for(context.placement, &target_kind, context.package_id));
-    let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
+    let target_kind = honest_target_kind(target_kind, context.placement);
     for file in &candidate.file_paths
     {
         let file = normalize_path(file);
@@ -218,7 +218,7 @@ pub(super) fn push_plan_operation(
                 )
             })
     };
-    let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
+    let target_kind = honest_target_kind(target_kind, context.placement);
     let option_groups = &context.report.option_groups;
     let inside_option = is_source_inside_option(option_groups, &source);
     if inside_option && !is_option_selected(&context.options.includes, &source, option_groups)
