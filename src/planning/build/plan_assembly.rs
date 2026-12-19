@@ -1,6 +1,6 @@
 //! The finished plan assembled from its collected operations: user data dropped, duplicates collapsed, overlays routed and options listed.
 
-use super::{PackageReport, InstallOperation, BTreeSet, normalize_path, CommandOptions, CompletedPlanParts, InstallPlan, retarget_option_overlays, order_overlay_operations, includes_with_recorded_choices, skipped_options, discover_install_at, is_readme_name};
+use super::{PackageReport, InstallOperation, BTreeSet, normalize_path, CommandOptions, CompletedPlanParts, InstallPlan, retarget_option_overlays, order_overlay_operations, includes_with_recorded_choices, skipped_options, is_readme_name};
 
 pub(super) fn build_plan_warnings(report: &PackageReport) -> Vec<String>
 {

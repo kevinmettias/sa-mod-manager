@@ -4,7 +4,7 @@ use super::super::copy_journal::{
     sync_journal, write_journal_preamble,
 };
 use super::super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
-use super::{log_warn, log_info, Path, Activation, ForceMode, PathBuf, AppError, preflight_profile, ensure_gta_install, ensure_state, Write, escape_value, profile_manifest_hash, record_deploy_event, profile_skip_files, extract_profile_winners, winner_provided_destinations, WinnerRules, apply_profile_mods_for_run, RunPaths, RunRules, apply_profile_patches_for_run, discover_install_at, ModLoaderPriorityRunContext, write_modloader_priorities_for_run, ProfileJson, state_directory, read_profile_json, BTreeSet, normalize_path, RunApplyState, safe_name, fs, unix_now, rollback_journal};
+use super::{log_warn, log_info, Path, Activation, ForceMode, PathBuf, AppError, preflight_profile, ensure_gta_install, ensure_state, Write, escape_value, profile_manifest_hash, record_deploy_event, profile_skip_files, extract_profile_winners, winner_provided_destinations, WinnerRules, apply_profile_mods_for_run, RunPaths, RunRules, apply_profile_patches_for_run, ModLoaderPriorityRunContext, write_modloader_priorities_for_run, ProfileJson, state_directory, read_profile_json, BTreeSet, normalize_path, RunApplyState, safe_name, fs, unix_now, rollback_journal};
 
 #[cfg(test)]
 pub(crate) fn materialize_profile_for_run(

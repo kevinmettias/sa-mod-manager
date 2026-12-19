@@ -1,6 +1,6 @@
 //! Files a mod copy never materializes: the runtime layer, game saves and the manager's own state.
 
-use super::{Path, OsStr, discover_install_at};
+use super::{Path, OsStr};
 
 #[derive(Clone, Copy)]
 pub(super) enum ProtectedFileKind

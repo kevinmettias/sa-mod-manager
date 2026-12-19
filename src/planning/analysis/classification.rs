@@ -3,7 +3,7 @@
 use crate::prelude::{
     BTreeMap, BTreeSet, Component, EntryClassificationState, GameAdapterId, InstallCandidate, PackageEntry,
     PackageReport, Path, classify_component, classify_context, classify_risk, detect_install_candidate_with_rules,
-    detect_option_group, discover_install_at, file_name, has_cleo_script_extension, is_conditional_folder_name,
+    detect_option_group, file_name, has_cleo_script_extension, is_conditional_folder_name,
     is_documentation_path, is_legal_document_name, is_package_reads_in_process, is_parenthesized_name, is_readme_name,
     is_text_document_name, is_translation_folder_name, is_uninstall_path, normalize_path, option_family_root,
     read_package_text_file, variant_family_key,
