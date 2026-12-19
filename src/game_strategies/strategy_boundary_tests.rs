@@ -38,6 +38,101 @@ fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
     }
 }
 
+/// Production files that still carry compiled adapter dispatch. New files
+/// must not reference `GameAdapterId::` variants; they must ask the adapter
+/// strategy or package data instead. Entries leave this list as compiled
+/// behavior moves behind package composition.
+const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
+    "game.rs",
+    "game/adoption.rs",
+    "game/bootstrap_checks.rs",
+    "game/catalog_policy.rs",
+    "game/content_guidance.rs",
+    "game/discovery.rs",
+    "game/foreign_content.rs",
+    "game/install.rs",
+    "game/online_services.rs",
+    "game/package_content.rs",
+    "game/resolution.rs",
+    "game/runtime_logs.rs",
+    "game_strategies/conflict.rs",
+    "game_strategies/load_order.rs",
+    "game_strategies/loader_readme_phrases.rs",
+    "game_strategies/package_content.rs",
+    "game_strategies/placement.rs",
+    "game_strategies/readme_path.rs",
+    "game_strategies/saves.rs",
+    "model/identifiers.rs",
+    "model/install/plan/plan_placement.rs",
+    "planning/analysis/classification.rs",
+    "workspace/doctor.rs",
+    "workspace/doctor/gta_iv.rs",
+    "workspace/doctor/gta_v.rs",
+    "workspace/doctor/saints_row.rs",
+    "workspace/game.rs",
+    "workspace/game/infrastructure_checklist.rs",
+    "workspace/game_compat/version_detection.rs",
+    "workspace/rules.rs",
+    "workspace/save_session/begin.rs",
+    "workspace/saves_reconstruction/snapshot_candidates.rs",
+    "workspace/update_check/nexus_domain.rs",
+    "workspace/vortex/game_bucket.rs",
+];
+
+#[test]
+fn new_production_modules_do_not_dispatch_on_compiled_game_adapters()
+{
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut pending = vec![root.clone()];
+    let mut offenders: Vec<String> = Vec::new();
+    while let Some(directory) = pending.pop()
+    {
+        let Ok(entries) = std::fs::read_dir(&directory) else
+        {
+            continue;
+        };
+        for entry in entries.flatten()
+        {
+            let path = entry.path();
+            if is_test_only(&path)
+            {
+                continue;
+            }
+            if path.is_dir()
+            {
+                pending.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "rs")
+            {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else
+            {
+                continue;
+            };
+            let relative = path
+                .strip_prefix(&root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if production_source(&text)
+                .lines()
+                .any(|line| line.contains("GameAdapterId::"))
+                && !COMPILED_ADAPTER_DISPATCH_FILES.contains(&relative.as_str())
+            {
+                offenders.push(relative);
+            }
+        }
+    }
+    offenders.sort();
+    assert!(
+        offenders.is_empty(),
+        "production files reference compiled GameAdapterId variants outside the adapter allowlist; \
+         use strategy/package data or add an explicit migration entry with justification: {offenders:?}"
+    );
+}
+
 /// Production code outside the adapter packages must not compare a game
 /// identity to a literal string or bridge a `GameId` back to a compiled
 /// adapter except in the package loader that tags packages.
