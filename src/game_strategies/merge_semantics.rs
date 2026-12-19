@@ -15,15 +15,6 @@ impl GameAdapterId
     {
         return has_game_resource_file_merge_with(self.conflict_strategy(), target);
     }
-
-    /// Whether the game's loader reads this file by its name from anywhere in a
-    /// mod folder, so a loose copy is mod content even outside `data/`: San
-    /// Andreas' ModLoader std.data finds `handling.cfg`, `carcols.dat` and every
-    /// `.ide` that way, as std.stream finds a loose `.dff`.
-    pub(crate) fn is_loose_loader_data_file(self, path: &str) -> bool
-    {
-        return is_loose_loader_data_file_with(self.has_sa_runtime_mechanics(), path);
-    }
 }
 
 /// Whether a game with ModLoader-style runtime mechanics reads this data file
