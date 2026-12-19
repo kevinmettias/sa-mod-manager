@@ -1,8 +1,6 @@
 [saves]
 documents_folders = [["Rockstar Games", "GTA IV"], ["Rockstar Games", "EFLC"]]
 digit_prefixes = ["sgta4"]
-snapshot_directories = ["profiles"]
-snapshot_extra_files = ["controlmap.dat"]
 
 [[saves.variant]]
 variant = "eflc"

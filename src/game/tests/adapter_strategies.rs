@@ -853,17 +853,20 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
                 adapter.as_str()
             );
         }
-        let package_saves = set
+        let saves_record = set
             .records()
             .iter()
-            .find_map(|record| match &record.outcome
-            {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
-                {
-                    package.saves.as_ref()
-                }
-                _ => None,
-            });
+            .find(|record| {
+                matches!(
+                    &record.outcome,
+                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                )
+            })
+            .expect("bundled adapter package is loaded");
+        let resolved_saves = set
+            .resolved(&saves_record.id)
+            .expect("bundled adapter package resolves");
+        let package_saves = resolved_saves.saves.as_ref();
         for name in [
             "gta_sa.set",
             "cinfo.bin",
@@ -1353,17 +1356,22 @@ fn bundled_saves_data_matches_the_compiled_strategy()
         GameAdapterId::SaintsRow3Remastered,
     ]
     {
-        let spec = set
+        let record = set
             .records()
             .iter()
-            .find_map(|record| match &record.outcome
-            {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
-                {
-                    package.saves.as_ref()
-                }
-                _ => None,
+            .find(|record| {
+                matches!(
+                    &record.outcome,
+                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                )
             })
+            .expect("bundled adapter package is loaded");
+        let resolved = set
+            .resolved(&record.id)
+            .expect("bundled adapter package resolves");
+        let spec = resolved
+            .saves
+            .as_ref()
             .expect("bundled adapter package declares saves data");
         for name in names
         {

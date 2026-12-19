@@ -1,0 +1,6 @@
+id = "sr3-save-names"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "sr3-save-names"
+capabilities = ["saves"]
+depends = []

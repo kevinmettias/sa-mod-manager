@@ -1,0 +1,6 @@
+id = "rockstar-profile-saves"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "rockstar-profile-saves"
+capabilities = ["saves"]
+depends = []

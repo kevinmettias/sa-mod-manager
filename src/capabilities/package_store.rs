@@ -694,7 +694,119 @@ impl PackageSet
         resolved.launch = self.effective_launch(id, &mut BTreeSet::new());
         resolved.compatibility = self.effective_compatibility(id, &mut BTreeSet::new());
         resolved.placement = self.effective_placement(id, &mut BTreeSet::new());
+        resolved.saves = self.effective_saves(id, &mut BTreeSet::new());
         return Some(resolved);
+    }
+
+    /// Dependency packages contribute additive save rules: fewer is more
+    /// specific, so a dependency's folders or app id fill only fields the
+    /// dependent package leaves empty, while suffixes, prefixes and snapshot
+    /// inclusions are unioned.
+    fn effective_saves(&self, id: &str, visiting: &mut BTreeSet<String>) -> Option<SaveSpec>
+    {
+        let record = self.records.iter().find(|record| record.id == id)?;
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            return None;
+        };
+        let declared = package.saves.is_some();
+        let mut spec = package.saves.clone().unwrap_or_default();
+        for dependency in dependency_ids(&package.depends)
+        {
+            if !visiting.insert(dependency.clone())
+            {
+                continue;
+            }
+            if let Some(dependency_saves) = self.effective_saves(&dependency, visiting)
+            {
+                for folder in dependency_saves.documents_folders
+                {
+                    if !spec.documents_folders.contains(&folder)
+                    {
+                        spec.documents_folders.push(folder);
+                    }
+                }
+                for (variant, folders) in dependency_saves.variant_documents_folders
+                {
+                    if spec
+                        .variant_documents_folders
+                        .iter()
+                        .any(|(known, _)| *known == variant)
+                    {
+                        continue;
+                    }
+                    spec.variant_documents_folders.push((variant, folders));
+                }
+                if spec.local_app_data_folder.is_none()
+                {
+                    spec.local_app_data_folder = dependency_saves.local_app_data_folder;
+                }
+                if spec.steam_app_id.is_none()
+                {
+                    spec.steam_app_id = dependency_saves.steam_app_id;
+                }
+                for suffix in dependency_saves.suffixes
+                {
+                    if !spec.suffixes.contains(&suffix)
+                    {
+                        spec.suffixes.push(suffix);
+                    }
+                }
+                for prefix in dependency_saves.digit_prefixes
+                {
+                    if !spec.digit_prefixes.contains(&prefix)
+                    {
+                        spec.digit_prefixes.push(prefix);
+                    }
+                }
+                for pair in dependency_saves.digit_prefix_suffixes
+                {
+                    if !spec.digit_prefix_suffixes.contains(&pair)
+                    {
+                        spec.digit_prefix_suffixes.push(pair);
+                    }
+                }
+                for file in dependency_saves.snapshot_extra_files
+                {
+                    if !spec.snapshot_extra_files.contains(&file)
+                    {
+                        spec.snapshot_extra_files.push(file);
+                    }
+                }
+                for pattern in dependency_saves.snapshot_extra_patterns
+                {
+                    if !spec.snapshot_extra_patterns.contains(&pattern)
+                    {
+                        spec.snapshot_extra_patterns.push(pattern);
+                    }
+                }
+                for directory in dependency_saves.snapshot_directories
+                {
+                    if !spec.snapshot_directories.contains(&directory)
+                    {
+                        spec.snapshot_directories.push(directory);
+                    }
+                }
+                spec.recursive |= dependency_saves.recursive;
+            }
+            visiting.remove(&dependency);
+        }
+        let empty = spec.documents_folders.is_empty()
+            && spec.variant_documents_folders.is_empty()
+            && spec.local_app_data_folder.is_none()
+            && spec.steam_app_id.is_none()
+            && spec.suffixes.is_empty()
+            && spec.digit_prefixes.is_empty()
+            && spec.digit_prefix_suffixes.is_empty()
+            && spec.snapshot_extra_files.is_empty()
+            && spec.snapshot_extra_patterns.is_empty()
+            && spec.snapshot_directories.is_empty()
+            && !spec.recursive;
+        if !declared && empty
+        {
+            return None;
+        }
+        return Some(spec);
     }
 
     /// Dependency packages contribute placement destinations the dependent
@@ -2582,13 +2694,6 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
             return Err(format!("save digit suffix `{suffix}` must be a file extension like `.b`"));
         }
     }
-    if suffixes.is_empty() && digit_prefixes.is_empty() && digit_prefix_suffixes.is_empty()
-    {
-        return Err(
-            "saves capability must declare `suffixes`, `digit_prefixes` or `digit_prefix_suffixes`"
-                .to_string(),
-        );
-    }
     let snapshot_extra_files = optional_string_list(table, "snapshot_extra_files")?;
     for file in &snapshot_extra_files
     {
@@ -2613,6 +2718,22 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
     for directory in &snapshot_directories
     {
         validate_discovery_name("snapshot directory", directory)?;
+    }
+    if suffixes.is_empty()
+        && digit_prefixes.is_empty()
+        && digit_prefix_suffixes.is_empty()
+        && snapshot_extra_files.is_empty()
+        && snapshot_extra_patterns.is_empty()
+        && snapshot_directories.is_empty()
+        && documents_folders.is_empty()
+        && variant_documents_folders.is_empty()
+        && local_app_data_folder.is_none()
+        && steam_app_id.is_none()
+    {
+        return Err(
+            "saves capability must declare save locations, save name rules or snapshot inclusions"
+                .to_string(),
+        );
     }
     let recursive = table
         .get("recursive")

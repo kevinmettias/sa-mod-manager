@@ -1,0 +1,5 @@
+# Profile-folder save inclusions shared by Rockstar games that keep control profiles beside saves.
+[saves]
+recursive = false
+snapshot_directories = ["profiles"]
+snapshot_extra_files = ["controlmap.dat"]

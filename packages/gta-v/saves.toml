@@ -1,8 +1,6 @@
 [saves]
 documents_folders = [["Rockstar Games", "GTA V"]]
 digit_prefixes = ["sgta5"]
-snapshot_directories = ["profiles"]
-snapshot_extra_files = ["controlmap.dat"]
 
 [[saves.variant]]
 variant = "gtav-enhanced"

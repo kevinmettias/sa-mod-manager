@@ -51,7 +51,7 @@ pub(crate) struct SavePolicy
 /// Where a package's game keeps its saves and which files are saves, declared
 /// by the `saves` capability. Matching rules the host understands: a suffix
 /// list (`.sv7`) and prefix-plus-digits names (`slot7`, like `sgta5` saves).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct SaveSpec
 {
     pub(crate) documents_folders: Vec<Vec<String>>,
