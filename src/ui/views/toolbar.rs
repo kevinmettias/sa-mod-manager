@@ -208,7 +208,28 @@ impl SanAndreasModUi
                 });
 
             let install = discover_install_at(Path::new(&current_root));
-            if let Some(install) = install
+            let variant_options: Vec<(String, String)> = if let Some(install) = install
+            {
+                install
+                    .variants
+                    .iter()
+                    .map(|variant| (variant.display_name.clone(), variant.id.clone()))
+                    .collect()
+            }
+            else if let Some(external) =
+                crate::game::GameContext::resolve(Path::new(&current_root)).external_install()
+            {
+                external
+                    .variants
+                    .iter()
+                    .map(|variant| (variant.display_name.clone(), variant.id.clone()))
+                    .collect()
+            }
+            else
+            {
+                Vec::new()
+            };
+            if !variant_options.is_empty()
             {
                 ui.label("Variant");
                 let selected_variant = if self.inputs.variant.is_empty()
@@ -228,13 +249,13 @@ impl SanAndreasModUi
                         {
                             self.inputs.variant.clear();
                         }
-                        for variant in &install.variants
+                        for (display_name, id) in &variant_options
                         {
-                            let selected = self.inputs.variant == variant.id;
-                            let label = format!("{} ({})", variant.display_name, variant.id);
+                            let selected = self.inputs.variant == *id;
+                            let label = format!("{display_name} ({id})");
                             if ui.selectable_label(selected, label).clicked()
                             {
-                                self.inputs.variant = variant.id.clone();
+                                self.inputs.variant = id.clone();
                             }
                         }
                     });
