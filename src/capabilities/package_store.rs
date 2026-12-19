@@ -1001,6 +1001,27 @@ impl PackageSet
                         spec.tool_step_extensions.push(extension);
                     }
                 }
+                for family in dependency_spec.content.asset_families
+                {
+                    if let Some(existing) = spec
+                        .content
+                        .asset_families
+                        .iter_mut()
+                        .find(|known| known.family == family.family)
+                    {
+                        for extension in family.extensions
+                        {
+                            if !existing.extensions.contains(&extension)
+                            {
+                                existing.extensions.push(extension);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        spec.content.asset_families.push(family);
+                    }
+                }
             }
             visiting.remove(&dependency);
         }
@@ -1008,6 +1029,7 @@ impl PackageSet
             && spec.manual_payloads.is_empty()
             && spec.installer_package_extensions.is_empty()
             && spec.tool_step_extensions.is_empty()
+            && spec.content.asset_families.is_empty()
         {
             return None;
         }

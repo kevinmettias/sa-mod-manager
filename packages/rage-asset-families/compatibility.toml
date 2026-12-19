@@ -1,0 +1,10 @@
+# Asset families shared by RAGE engine titles.
+[content]
+
+[[content.asset_family]]
+family = "texture"
+extensions = ["wtd", "ytd"]
+
+[[content.asset_family]]
+family = "model"
+extensions = ["wdd", "wdr", "ydr", "yft"]

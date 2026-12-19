@@ -15,11 +15,3 @@ scripts_folder_root = true
 add_on_delivery_support = true
 is_64_bit = true
 variant_folders = ["legacy", "enhanced"]
-
-[[content.asset_family]]
-family = "texture"
-extensions = ["wtd", "ytd"]
-
-[[content.asset_family]]
-family = "model"
-extensions = ["wdd", "wdr", "ydr", "yft"]
