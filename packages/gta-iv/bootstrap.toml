@@ -1,0 +1,80 @@
+# Runtime checks for a GTA IV / EFLC install.
+[[check]]
+id = "gtaiv-exe"
+label = "GTAIV executable"
+path = "GTAIV.exe"
+required = true
+
+[[check]]
+id = "play-gtaiv"
+label = "PlayGTAIV launcher"
+path = "PlayGTAIV.exe"
+required = false
+
+[[check]]
+id = "fusionfix"
+label = "GTAIV.EFLC.FusionFix"
+path = "plugins/GTAIV.EFLC.FusionFix.asi"
+required = true
+required_when_path = "update/update.txt"
+required_when_contains = "complete edition"
+
+[[check]]
+id = "asi-loader"
+label = "ASI loader"
+path = "dinput8.dll"
+any_of = ["dsound.dll"]
+required = false
+
+[[check]]
+id = "common"
+label = "GTA IV common data"
+path = "common"
+required = true
+kind = "directory"
+
+[[check]]
+id = "pc"
+label = "GTA IV pc data"
+path = "pc"
+required = true
+kind = "directory"
+
+[[check]]
+id = "update"
+label = "Update overlay"
+path = "update"
+required = false
+kind = "directory"
+
+[[check]]
+id = "tlads"
+label = "The Lost and Damned"
+path = "TLAD"
+required = false
+kind = "directory"
+
+[[check]]
+id = "tbogt"
+label = "The Ballad of Gay Tony"
+path = "TBoGT"
+required = false
+kind = "directory"
+
+[[check]]
+id = "dxvk-d3d9"
+label = "DXVK d3d9"
+path = "d3d9.dll"
+required = false
+
+[[check]]
+id = "dxvk-vulkan"
+label = "DXVK vulkan"
+path = "vulkan.dll"
+required = false
+
+[[check]]
+id = "commandline"
+label = "commandline.txt"
+path = "commandline.txt"
+required = false

@@ -1,0 +1,53 @@
+# Runtime checks for a GTA V install.
+[[check]]
+id = "exe"
+label = "GTA V executable"
+path = "GTA5.exe"
+any_of = ["GTA5_Enhanced.exe"]
+required = true
+
+[[check]]
+id = "asi-loader"
+label = "dinput8.dll ASI loader"
+path = "dinput8.dll"
+required = false
+
+[[check]]
+id = "asi-loader-version"
+label = "version.dll ASI loader"
+path = "version.dll"
+required = false
+
+[[check]]
+id = "scripthookv"
+label = "ScriptHookV"
+path = "ScriptHookV.dll"
+required = false
+
+[[check]]
+id = "update"
+label = "Update overlay"
+path = "update"
+required = true
+kind = "directory"
+
+[[check]]
+id = "x64"
+label = "GTA V x64 data"
+path = "x64"
+required = true
+kind = "directory"
+
+[[check]]
+id = "scripts"
+label = "Scripts folder"
+path = "scripts"
+required = false
+kind = "directory"
+
+[[check]]
+id = "mods"
+label = "OpenIV mods folder"
+path = "mods"
+required = false
+kind = "directory"

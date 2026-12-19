@@ -129,19 +129,62 @@ fn collect_spec_bootstrap(
     let mut checks = Vec::new();
     for check in &spec.checks
     {
-        let check_spec = CheckSpec {
-            id: &check.id,
-            label: &check.label,
-            relative: &check.path,
-            required: check.required,
-        };
-        if check.directory
+        let required = check.required && check_condition_holds(game_root, check);
+        let mut paths: Vec<&str> = vec![check.path.as_str()];
+        paths.extend(check.alternatives.iter().map(String::as_str));
+        if paths.len() == 1
         {
-            check_dir(game_root, check_spec, &mut checks);
+            let check_spec = CheckSpec {
+                id: &check.id,
+                label: &check.label,
+                relative: check.path.as_str(),
+                required,
+            };
+            if check.directory
+            {
+                check_dir(game_root, check_spec, &mut checks);
+            }
+            else
+            {
+                check_file(game_root, check_spec, &mut checks);
+            }
         }
         else
         {
-            check_file(game_root, check_spec, &mut checks);
+            let mut present_names = Vec::new();
+            for relative in &paths
+            {
+                let path = game_root.join(relative);
+                let present = if check.directory
+                {
+                    path.is_dir()
+                }
+                else
+                {
+                    path.is_file()
+                };
+                if present
+                {
+                    present_names.push(*relative);
+                }
+            }
+            let ok = !present_names.is_empty();
+            checks.push(BootstrapCheck {
+                id: check.id.clone(),
+                label: check.label.clone(),
+                path: paths.join(" | "),
+                required,
+                present: ok,
+                ok,
+                detail: if ok
+                {
+                    format!("{} present", present_names.join(", "))
+                }
+                else
+                {
+                    "missing".to_string()
+                },
+            });
         }
     }
     for laa in &spec.large_address_aware
@@ -174,6 +217,27 @@ fn collect_spec_bootstrap(
         });
     }
     return finish_bootstrap_report(game_root, checks);
+}
+
+fn check_condition_holds(
+    game_root: &Path,
+    check: &crate::capabilities::package_store::BootstrapCheckSpec,
+) -> bool
+{
+    let Some(path) = check.required_when_path.as_deref() else
+    {
+        return true;
+    };
+    let Some(contains) = check.required_when_contains.as_deref() else
+    {
+        return true;
+    };
+    return fs::read_to_string(game_root.join(path))
+        .map(|text| {
+            text.to_ascii_lowercase()
+                .contains(&contains.to_ascii_lowercase())
+        })
+        .unwrap_or(false);
 }
 
 fn finish_bootstrap_report(game_root: &Path, checks: Vec<BootstrapCheck>) -> BootstrapReport

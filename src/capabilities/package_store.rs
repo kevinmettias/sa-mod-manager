@@ -261,7 +261,14 @@ pub(crate) struct BootstrapCheckSpec
     pub(crate) id: String,
     pub(crate) label: String,
     pub(crate) path: String,
+    /// Alternative paths where any one satisfies the check (`path` itself is
+    /// also accepted).
+    pub(crate) alternatives: Vec<String>,
     pub(crate) required: bool,
+    /// When set, the check only counts as required if this file contains the
+    /// given text (case-insensitive).
+    pub(crate) required_when_path: Option<String>,
+    pub(crate) required_when_contains: Option<String>,
     pub(crate) directory: bool,
 }
 
@@ -2770,11 +2777,61 @@ fn parse_checks_table(root: &toml::Table, path: &Path) -> Result<Vec<BootstrapCh
                 }
             }
         };
+        let mut alternatives = Vec::new();
+        for alternative in optional_string_list(table, "any_of")?
+        {
+            validate_relative_destination("check alternative", &alternative)?;
+            if alternative.trim_matches('/').is_empty() || alternative.trim_matches('/') == "."
+            {
+                return Err(format!(
+                    "check `{id}` alternative path must name a file or folder"
+                ));
+            }
+            alternatives.push(alternative.replace('\\', "/"));
+        }
+        let required_when_path = match table.get("required_when_path")
+        {
+            None => None,
+            Some(value) =>
+            {
+                let Some(text) = value.as_str() else
+                {
+                    return Err(format!(
+                        "check `{id}` field `required_when_path` must be a string"
+                    ));
+                };
+                validate_relative_destination("check condition", text)?;
+                Some(text.replace('\\', "/"))
+            }
+        };
+        let required_when_contains = match table.get("required_when_contains")
+        {
+            None => None,
+            Some(value) =>
+            {
+                let Some(text) = value.as_str() else
+                {
+                    return Err(format!(
+                        "check `{id}` field `required_when_contains` must be a string"
+                    ));
+                };
+                Some(text.to_string())
+            }
+        };
+        if required_when_path.is_some() != required_when_contains.is_some()
+        {
+            return Err(format!(
+                "check `{id}` must declare both `required_when_path` and `required_when_contains`"
+            ));
+        }
         checks.push(BootstrapCheckSpec {
             id,
             label,
             path: relative.replace('\\', "/"),
+            alternatives,
             required,
+            required_when_path,
+            required_when_contains,
             directory,
         });
     }
