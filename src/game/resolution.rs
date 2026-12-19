@@ -696,6 +696,14 @@ impl GameContext
 
     pub(crate) fn component_rules(&self) -> Vec<crate::capabilities::package_store::PackageComponentRule>
     {
+        if self.install.is_some()
+        {
+            return self
+                .compiled_package()
+                .and_then(|package| package.components.as_ref())
+                .map(|components| components.rules.clone())
+                .unwrap_or_default();
+        }
         return self
             .external_packages
             .iter()
