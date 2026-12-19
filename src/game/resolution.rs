@@ -211,39 +211,25 @@ impl GameContext
         return self.metadata()?.vortex.as_deref();
     }
 
-    /// Whether the game has official online services, from package metadata
-    /// when declared and the compiled adapter otherwise.
-    pub(crate) fn has_online_services(&self, adapter: Option<GameAdapterId>) -> bool
+    /// Whether the game has official online services, from package metadata.
+    pub(crate) fn has_online_services(&self, _adapter: Option<GameAdapterId>) -> bool
     {
-        if let Some(services) = self
+        return self
             .metadata()
             .and_then(|metadata| metadata.online_services)
-        {
-            return services;
-        }
-        return adapter.is_some_and(|adapter| adapter.has_online_services());
+            .unwrap_or(false);
     }
 
     /// Verified offline launch arguments for a single-player managed launch,
-    /// from package metadata when declared and the compiled adapter otherwise.
+    /// from package metadata.
     pub(crate) fn verified_offline_launch_arguments(
         &self,
-        adapter: Option<GameAdapterId>,
+        _adapter: Option<GameAdapterId>,
     ) -> Vec<String>
     {
-        if let Some(metadata) = self.metadata()
-            && (metadata.online_services.is_some() || !metadata.offline_launch_args.is_empty())
-        {
-            return metadata.offline_launch_args.clone();
-        }
-        return adapter
-            .map(|adapter| {
-                adapter
-                    .verified_offline_launch_arguments()
-                    .iter()
-                    .map(|argument| (*argument).to_string())
-                    .collect()
-            })
+        return self
+            .metadata()
+            .map(|metadata| metadata.offline_launch_args.clone())
             .unwrap_or_default();
     }
 
@@ -257,18 +243,24 @@ impl GameContext
         {
             return runtime;
         }
-        return adapter.is_some_and(|adapter| adapter.has_sa_runtime_mechanics());
+        // An unresolved root keeps the historical SA default; resolved games
+        // without package runtime metadata are not ModLoader games.
+        if self.install.is_none() && self.external_packages.is_empty()
+        {
+            return adapter.is_some_and(|adapter| adapter.has_sa_runtime_mechanics());
+        }
+        return false;
     }
 
     pub(crate) fn game_display_name(&self, adapter: Option<GameAdapterId>) -> String
     {
-        if let Some(install) = self.install.as_ref()
-        {
-            return install.display_name.clone();
-        }
         if let Some(name) = self.metadata().and_then(|metadata| metadata.name.clone())
         {
             return name;
+        }
+        if let Some(install) = self.install.as_ref()
+        {
+            return install.display_name.clone();
         }
         if let Some(adapter) = adapter
         {
