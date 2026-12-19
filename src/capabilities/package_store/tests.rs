@@ -999,3 +999,54 @@ fn package_store_requires_capabilities_to_match_files_exactly()
     assert!(reasons.get("unknown").expect("reason").contains("unknown capability"));
     fs::remove_dir_all(&root).expect("remove test root");
 }
+
+#[test]
+fn bundled_packages_load_from_a_configured_root_without_the_bundled_root()
+{
+    let root = temp_root("configured-only");
+    let packages = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let set = load_packages(&PackageRoots {
+        configured: vec![packages],
+        installed: root.join("installed"),
+        bundled: root.join("bundled"),
+    })
+    .expect("load bundled packages from a configured root");
+    let mut loaded = 0usize;
+    for record in set.records()
+    {
+        assert_eq!(
+            record.source,
+            PackageSourceKind::Configured,
+            "{} came from the configured root",
+            record.id
+        );
+        let PackageOutcome::Loaded(_) = &record.outcome else
+        {
+            panic!("{} failed to load from a configured root: {:?}", record.id, record.outcome);
+        };
+        assert!(
+            set.resolved(&record.id).is_some(),
+            "{} resolves its dependency composition",
+            record.id
+        );
+        loaded = loaded.saturating_add(1);
+    }
+    assert!(loaded >= 6, "bundled adapter packages load from a configured root");
+    assert_eq!(set.dependency_order().len(), loaded);
+    let game_ids = [
+        "gta-sa",
+        "gta-iv",
+        "gta-v",
+        "saints-row-2",
+        "saints-row-3",
+        "saints-row-3-remastered",
+    ];
+    for game_id in game_ids
+    {
+        assert!(
+            set.records().iter().any(|record| record.id == game_id),
+            "`{game_id}` is loadable from an independent configured package root"
+        );
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
