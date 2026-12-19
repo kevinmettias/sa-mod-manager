@@ -739,6 +739,44 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     );
     assert!(!game.join("plugins").join("Thing.asi").exists());
     assert!(!game.join("custom").join("seventh-mod").join("Pack.sev").exists());
+    let wrap_path = root.join("seventh-mod.wrap");
+    run_with_env(
+        &root,
+        &[
+            "wrap",
+            "export",
+            "seventh-mod",
+            "--output",
+            &wrap_path.display().to_string(),
+            "--game",
+            &game_arg,
+        ],
+        &env,
+    );
+    let wrap_other_game = root.join("WrapOtherGame");
+    fs::create_dir_all(&wrap_other_game).expect("create wrap other game folder");
+    fs::write(wrap_other_game.join("gta_sa.exe"), b"exe").expect("write wrap other exe");
+    let refused_wrap = run_failing_with_env(
+        &root,
+        &[
+            "dry-install",
+            &wrap_path.display().to_string(),
+            "--game",
+            &wrap_other_game.display().to_string(),
+        ],
+        &env,
+    );
+    let refused_wrap_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&refused_wrap.stdout),
+        String::from_utf8_lossy(&refused_wrap.stderr)
+    );
+    assert!(
+        refused_wrap_text.contains("The Seventh Game")
+            && refused_wrap_text.contains("GTA San Andreas"),
+        "the external game's wrap is refused by another game: {refused_wrap_text}"
+    );
+    fs::remove_dir_all(&wrap_other_game).expect("remove wrap other game folder");
 
     // Removing the package removes the game from discovery while preserving
     // the profile and the player's saves.
