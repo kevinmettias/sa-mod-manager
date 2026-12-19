@@ -91,7 +91,7 @@ pub(crate) fn snapshot_candidates_for_adapter(
         crate::game::SaveSnapshotKind::SaintsRow2 =>
         {
             let files = collect_files_recursive(root)?;
-            let saves = GameAdapterId::SaintsRow2.save_scan_kind();
+            let saves = crate::game::SaveScanKind::SaintsRow2;
             Ok(files
                 .into_iter()
                 .filter(|path| {
@@ -107,7 +107,7 @@ pub(crate) fn snapshot_candidates_for_adapter(
         crate::game::SaveSnapshotKind::SaintsRow3 =>
         {
             let files = collect_files_recursive(root)?;
-            let saves = GameAdapterId::SaintsRow3.save_scan_kind();
+            let saves = crate::game::SaveScanKind::SaintsRow3;
             Ok(files
                 .into_iter()
                 .filter(|path| {
