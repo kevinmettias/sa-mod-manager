@@ -91,7 +91,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write bootstrap spec");
     fs::write(
         package.join("saves.toml"),
-        "[saves]\nsuffixes = [\".sv7\"]\nsnapshot_extra_files = [\"profile.dat\"]\n",
+        "[saves]\nsuffixes = [\".sv7\"]\nsnapshot_extra_files = [\"profile.dat\"]\nsnapshot_exclude_files = [\"seventh_old.sv7\"]\nsnapshot_exclude_patterns = [\"seventh_bak*\"]\n",
     )
     .expect("write saves spec");
     fs::write(
@@ -445,6 +445,8 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     let save_root = root.join("saves");
     fs::create_dir_all(&save_root).expect("create save folder");
     fs::write(save_root.join("seventh_01.sv7"), b"save").expect("write save fixture");
+    fs::write(save_root.join("seventh_old.sv7"), b"old").expect("write excluded save fixture");
+    fs::write(save_root.join("seventh_bak_01.sv7"), b"bak").expect("write excluded pattern fixture");
     fs::write(save_root.join("profile.dat"), b"profile").expect("write profile fixture");
     fs::write(save_root.join("notes.txt"), b"notes").expect("write non-save fixture");
     let saved = run_with_env(
@@ -491,6 +493,10 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         .map(|entry| entry.file_name().to_string_lossy().to_string())
         .collect();
     assert!(snapshot_files.iter().any(|name| name == "seventh_01.sv7"), "{snapshot_files:?}");
+    assert!(
+        !snapshot_files.iter().any(|name| name == "seventh_old.sv7" || name == "seventh_bak_01.sv7"),
+        "package snapshot exclusions omit matching saves: {snapshot_files:?}"
+    );
     assert!(snapshot_files.iter().any(|name| name == "profile.dat"), "the extra snapshot file is kept: {snapshot_files:?}");
     assert!(!snapshot_files.iter().any(|name| name == "notes.txt"), "{snapshot_files:?}");
     fs::write(save_root.join("seventh_01.sv7"), b"changed").expect("modify save fixture");
