@@ -38,12 +38,10 @@ pub(crate) fn cleo_script_suffixes() -> Vec<String>
         .collect();
 }
 
-/// File names that ARE the runtime layer (a DLL proxy shim the executable
-/// loads, or the ModLoader ASI itself, which an ASI loader must load from the
-/// game root before `modloader/` exists) rather than mod content. They belong
-/// at the game root and are installed only as an explicit bootstrap step,
-/// never as ordinary mod files. Compared case-insensitively against the file
-/// name.
+/// The legacy compiled loader/proxy names, kept only as the parity oracle for
+/// the bundled `runtime-loaders` package. Production recognizers read package
+/// discovery data.
+#[cfg(test)]
 pub(crate) fn loader_proxy_file_names() -> &'static [&'static str]
 {
     return &[
@@ -119,26 +117,20 @@ fn package_runtime_names() -> &'static (Vec<String>, Vec<String>)
     });
 }
 
-/// Whether `name` is a loader/proxy file name: a built-in one or one a loaded
-/// package declares. Compared case-insensitively.
+/// Whether `name` is a loader/proxy file name a loaded package declares.
+/// Compared case-insensitively.
 pub(crate) fn is_loader_proxy_file_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
-    return loader_proxy_file_names()
-        .iter()
-        .any(|known| *known == lower)
-        || package_runtime_names().1.iter().any(|known| known == &lower);
+    return package_runtime_names().1.iter().any(|known| known == &lower);
 }
 
-/// Whether `name` is a game executable: a built-in one or one a loaded
-/// package declares. Compared case-insensitively.
+/// Whether `name` is a game executable a loaded package declares. Compared
+/// case-insensitively.
 pub(crate) fn is_game_executable_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
-    return game_executable_names()
-        .iter()
-        .any(|known| *known == lower)
-        || package_runtime_names().0.iter().any(|known| known == &lower);
+    return package_runtime_names().0.iter().any(|known| known == &lower);
 }
 
 /// Whether `name` is any runtime-layer file (a game executable or loader
@@ -148,24 +140,16 @@ pub(crate) fn is_runtime_layer_name(name: &str) -> bool
     return is_loader_proxy_file_name(name) || is_game_executable_name(name);
 }
 
-/// Every game executable name, built-in and package-declared, lowercased, for
+/// Every game executable name loaded packages declare, lowercased, for
 /// process detection.
 pub(crate) fn all_game_executable_names() -> Vec<String>
 {
-    let mut names: Vec<String> = game_executable_names()
-        .iter()
-        .map(|name| name.to_ascii_lowercase())
-        .collect();
-    names.extend(package_runtime_names().0.iter().cloned());
-    names.sort();
-    names.dedup();
-    return names;
+    return package_runtime_names().0.clone();
 }
 
-/// Game executables and the launchers the manager starts them through, which
-/// a package must never overwrite through an ordinary copy: replacing one is
-/// a bootstrap action, not mod content. Every executable a game adapter
-/// recognises belongs here.
+/// The legacy compiled game-executable and launcher names, kept only as the
+/// parity oracle for bundled package discovery data.
+#[cfg(test)]
 pub(crate) fn game_executable_names() -> &'static [&'static str]
 {
     return &[
