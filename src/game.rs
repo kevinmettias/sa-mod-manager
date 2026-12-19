@@ -1,5 +1,6 @@
 use crate::prelude::*;
 
+#[cfg(test)]
 mod online_services;
 mod package_content;
 mod install;

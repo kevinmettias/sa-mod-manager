@@ -110,7 +110,9 @@ production and test path:
    integration ids (two more files removed from the compiled-adapter allowlist).
    Online-service policy, verified offline launch arguments, ModLoader runtime
    defaults for resolved games, and display names now come from package
-   metadata (the unresolved-root historical SA fallback remains explicit).
+   metadata (the unresolved-root historical SA fallback remains explicit); the
+   compiled online-services/offline-argument table module is test-only parity
+   data.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
