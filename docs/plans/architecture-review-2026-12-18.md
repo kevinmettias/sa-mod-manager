@@ -124,8 +124,9 @@ production and test path:
    those two doctor modules left the compiled-adapter allowlist.
    Profile content hazards come from package `hazards.toml` (GTA IV/V/Saints
    Row compiled hazard collectors are test-only parity oracles); the SA
-   compatibility-catalog fallback remains explicitly gated to the SA install
-   adapter until its package declares equivalent hazard rules. Nexus domain
+   compatibility-catalog fallback is gated on package ModLoader-runtime
+   metadata until its package declares equivalent hazard rules. Compiled
+   add-on-pack guidance tables are test-only parity data. Nexus domain
    and Vortex game-bucket mappings come only from package `game.toml`
    integration ids (two more files removed from the compiled-adapter allowlist).
    Online-service policy, verified offline launch arguments, ModLoader runtime

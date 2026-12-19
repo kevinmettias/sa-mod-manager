@@ -18,15 +18,9 @@ pub(super) fn addon_package_reason(path: &str) -> Option<String>
 /// Adapter-owned content guidance that is not a catalog rule: GTA V add-on DLC
 /// packages need registration in `dlclist.xml`, which other adapters have no
 /// concept of.
+#[cfg(test)]
 impl GameAdapterId
 {
-    /// Whether this adapter still uses the compiled SA compatibility catalog
-    /// for profile hazards that its package does not yet declare as rules.
-    pub(crate) fn uses_sa_catalog_hazards(self) -> bool
-    {
-        return matches!(self, GameAdapterId::GtaSa);
-    }
-
     pub(crate) fn add_on_pack_registration_reason(self, path: &str) -> Option<String>
     {
         if !matches!(self, GameAdapterId::GtaV)

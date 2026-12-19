@@ -20,7 +20,10 @@ pub(super) fn push_content_hazards(
     {
         return Ok(());
     };
-    if install.adapter.uses_sa_catalog_hazards()
+    if context
+        .metadata()
+        .and_then(|metadata| metadata.modloader_runtime)
+        .unwrap_or(false)
     {
         return push_sa_catalog_hazards(outcome, game_root, profile_name);
     }
