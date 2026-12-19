@@ -148,8 +148,25 @@ fn collect_adapter_doctor_report(
     {
         let spec = context
             .diagnostics_spec()
-            .unwrap_or_else(crate::capabilities::package_store::DiagnosticsSpec::default);
+            .unwrap_or_else(|| crate::capabilities::package_store::DiagnosticsSpec::default());
         return Ok(collect_external_package_doctor(game_root, &spec));
+    }
+    if context.install.is_none() || !context.has_modloader_runtime(None)
+    {
+        let mut findings = Vec::new();
+        collect_library_findings(game_root, &mut findings);
+        collect_winner_findings(game_root, &mut findings);
+        collect_step_choice_findings(game_root, &mut findings);
+        collect_profile_source_findings(game_root, &mut findings);
+        let profile = read_active_profile(game_root);
+        return Ok(DoctorReport::new(DoctorReportSeed {
+            game_root,
+            profile,
+            activated_profile: None,
+            findings,
+            latest_journal: None,
+            last_run: None,
+        }));
     }
     let mut findings = Vec::new();
     collect_infrastructure_findings(game_root, runtime_root, &mut findings);

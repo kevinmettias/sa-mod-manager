@@ -180,7 +180,9 @@ production and test path:
    (`adapter_for_game_id`) instead of dispatching on compiled adapter ids
    itself, so `capabilities/package_store.rs` left the allowlist. The remaining
    allowlist is `game.rs` (the compiled enum/registry) and the two per-game
-   doctor dispatch files.
+   doctor dispatch files. Doctor no longer runs San Andreas checks for an
+   unknown root or a compiled install whose package is absent: those reports
+   now contain only adapter-independent manager checks.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
