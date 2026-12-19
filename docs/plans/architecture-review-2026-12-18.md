@@ -114,7 +114,10 @@ production and test path:
    executable-version refinement keys off package ModLoader-runtime metadata
    rather than compiled adapter identity (`version_detection.rs` left the allowlist).
    Context display names and game identities come only from package
-   metadata/game ids, with no compiled discovery or adapter identity fallback. Runtime log tails/names
+   metadata/game ids, with no compiled discovery or adapter identity fallback.
+   Save-session outside-change detection resolves a recorded session game id to
+   loaded package save rules (no compiled adapter bridge; `begin.rs` left the
+   allowlist). Runtime log tails/names
    for last-run and doctor checks come only from package `diagnostics.toml`
    (the compiled runtime-log table module is test-only parity data); GTA IV/V
    doctor script-log checks no longer pass compiled adapter identities, and

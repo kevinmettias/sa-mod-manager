@@ -379,6 +379,33 @@ pub(super) fn record_materialize_failure(
 
 /// Whether a save file of this game differs between the saves the set last
 /// left in the folder and what the folder holds now.
+fn recorded_save_spec(adapter: Option<&str>) -> Option<crate::prelude::SaveSpec>
+{
+    let key = adapter?.trim();
+    if key.is_empty()
+    {
+        return None;
+    }
+    let roots = crate::capabilities::platform_package_roots().ok()?;
+    let packages = crate::capabilities::load_packages(&roots).ok()?;
+    for record in packages.records()
+    {
+        let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            continue;
+        };
+        let matches = package.game.as_str().eq_ignore_ascii_case(key)
+            || package
+                .adapter
+                .is_some_and(|adapter| adapter.as_str().eq_ignore_ascii_case(key));
+        if matches
+        {
+            return packages.resolved(&record.id)?.saves;
+        }
+    }
+    return None;
+}
+
 fn has_outside_save_changes(
     game_root: &Path,
     save_set: &str,
@@ -388,12 +415,11 @@ fn has_outside_save_changes(
 {
     use std::collections::BTreeMap;
     let context = crate::game::GameContext::resolve(game_root);
-    let adapter_id = context
-        .adapter()
-        .or_else(|| adapter.and_then(crate::game::GameAdapterId::from_key));
-    let has_known_save_rules = adapter_id.is_some()
-        || context.save_spec().is_some()
-        || context.compiled_saves_spec().is_some();
+    let package_saves = context
+        .save_spec()
+        .or_else(|| context.compiled_saves_spec())
+        .or_else(|| recorded_save_spec(adapter));
+    let has_known_save_rules = package_saves.is_some();
     let Some(recorded) = super::super::save_sets::read_save_set_index(game_root, save_set)
         .ok()
         .and_then(|index| index.last_live)
@@ -410,7 +436,10 @@ fn has_outside_save_changes(
             .filter(|(path, _)| {
                 let name = path.rsplit('/').next().unwrap_or(path);
                 return !super::super::save_sets::is_unowned_save_path(path)
-                    && (!has_known_save_rules || context.is_save_file_name(adapter_id, name));
+                    && (!has_known_save_rules
+                        || package_saves
+                            .as_ref()
+                            .is_some_and(|spec| spec.matches_file_name(name)));
             })
             .collect();
     };
