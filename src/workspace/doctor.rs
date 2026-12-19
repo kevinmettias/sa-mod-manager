@@ -132,16 +132,15 @@ fn collect_adapter_doctor_report(
     let context = crate::game::GameContext::resolve(game_root);
     if let Some(install) = context.install.as_ref()
     {
-        match install.adapter
+        match context.doctor_profile()
         {
-            GameAdapterId::GtaIv => return Ok(collect_gta_iv_doctor(game_root, install)),
-            GameAdapterId::GtaV => return Ok(collect_gta_v_doctor(game_root, install)),
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered => {
-                return Ok(collect_saints_row_doctor(game_root, install));
+            Some("rage-iv") => return Ok(collect_gta_iv_doctor(game_root, install)),
+            Some("rage-v") => return Ok(collect_gta_v_doctor(game_root, install)),
+            Some(profile @ ("volition-juiced" | "volition-legacy" | "volition-remastered")) =>
+            {
+                return Ok(collect_saints_row_doctor(game_root, install, profile));
             }
-            GameAdapterId::GtaSa => {}
+            _ => {}
         }
     }
     else if context.external_install().is_some()

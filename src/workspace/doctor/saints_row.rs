@@ -1,6 +1,6 @@
 //! The Saints Row doctor report: install, crash dumps, Juiced logs and mods.
 
-use super::{Path, Finding, collect_files_recursive, PathBuf, read_capped, MAX_LOG_TAIL_BYTES, FindingDraft, Severity, OsStr, PROVIDER_SAMPLE_LIMIT, GameInstall, DoctorReport, fs, read_text_any_encoding, count_files, GameAdapterId, MAX_CONTROL_FILE_BYTES, collect_run_findings, collect_library_findings, collect_winner_findings, collect_step_choice_findings, collect_launch_target_findings, collect_profile_source_findings, collect_save_findings, DoctorReportSeed, read_active_profile};
+use super::{Path, Finding, collect_files_recursive, PathBuf, read_capped, MAX_LOG_TAIL_BYTES, FindingDraft, Severity, OsStr, PROVIDER_SAMPLE_LIMIT, GameInstall, DoctorReport, fs, read_text_any_encoding, count_files, MAX_CONTROL_FILE_BYTES, collect_run_findings, collect_library_findings, collect_winner_findings, collect_step_choice_findings, collect_launch_target_findings, collect_profile_source_findings, collect_save_findings, DoctorReportSeed, read_active_profile};
 
 mod dump_timestamp;
 mod juiced_log;
@@ -8,7 +8,11 @@ mod juiced_log;
 pub(super) use self::dump_timestamp::format_dump_timestamp;
 pub(super) use self::juiced_log::collect_saints_row_juiced_log_findings;
 
-pub(super) fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
+pub(super) fn collect_saints_row_doctor(
+    game_root: &Path,
+    install: &GameInstall,
+    doctor_profile: &str,
+) -> DoctorReport
 {
     let mut findings = Vec::new();
     for variant in &install.variants
@@ -165,7 +169,7 @@ pub(super) fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall)
         .push(&mut findings);
     }
     // Juiced is the SR2 patch that loads Mods/<folder> content.
-    if install.adapter == GameAdapterId::SaintsRow2
+    if doctor_profile == "volition-juiced"
     {
         let juiced = game_root.join("Juiced").is_dir()
             || game_root.join("JuicedPatch.exe").is_file()
@@ -285,7 +289,7 @@ pub(super) fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall)
         collect_saints_row_juiced_log_findings(game_root, &mut findings);
     }
     // Legacy SR3 is 32-bit too; both launch targets benefit from the 4GB flag.
-    if install.adapter == GameAdapterId::SaintsRow3
+    if doctor_profile == "volition-legacy"
     {
         let changelist = read_capped(
             &game_root.join("changelist.txt"),

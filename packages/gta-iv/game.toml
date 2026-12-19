@@ -9,6 +9,7 @@ vortex = "gta4"
 services = true
 
 [ui]
+doctor_profile = "rage-iv"
 openiv_scaffold = true
 placement_rules = [
     "ASI/plugins go to plugins/; scripts go to scripts/.",

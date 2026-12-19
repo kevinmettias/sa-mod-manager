@@ -44,8 +44,6 @@ fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
 /// behavior moves behind package composition.
 const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "game.rs",
-    "workspace/doctor.rs",
-    "workspace/doctor/saints_row.rs",
 ];
 
 #[test]

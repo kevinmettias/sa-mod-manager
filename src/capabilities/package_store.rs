@@ -449,6 +449,7 @@ pub(crate) struct GameMetadataSpec
     pub(crate) modloader_runtime: Option<bool>,
     pub(crate) placement_rules: Vec<String>,
     pub(crate) openiv_scaffold: Option<bool>,
+    pub(crate) doctor_profile: Option<String>,
     pub(crate) strategies: Option<StrategyIds>,
 }
 
@@ -1303,6 +1304,10 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
         {
             target.openiv_scaffold = metadata.openiv_scaffold;
         }
+        if target.doctor_profile.is_none()
+        {
+            target.doctor_profile = metadata.doctor_profile.clone();
+        }
         if target.strategies.is_none()
         {
             target.strategies = metadata.strategies.clone();
@@ -1332,6 +1337,7 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
                 && metadata.offline_launch_args.is_empty()
                 && metadata.placement_rules.is_empty()
                 && metadata.openiv_scaffold.is_none()
+                && metadata.doctor_profile.is_none()
                 && metadata.strategies.is_none()
         })
     {
@@ -3111,6 +3117,25 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
             }
             spec.placement_rules.push(trimmed.to_string());
         }
+        if let Some(profile) = table.get("doctor_profile")
+        {
+            let Some(text) = profile.as_str() else
+            {
+                return Err(format!(
+                    "{} field `ui.doctor_profile` must be a string",
+                    path.display()
+                ));
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty()
+            {
+                return Err(format!(
+                    "{} field `ui.doctor_profile` must not be empty",
+                    path.display()
+                ));
+            }
+            spec.doctor_profile = Some(trimmed.to_string());
+        }
     }
     if let Some(strategies) = root.get("strategies")
     {
@@ -3136,6 +3161,7 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
         && spec.modloader_runtime.is_none()
         && spec.placement_rules.is_empty()
         && spec.openiv_scaffold.is_none()
+        && spec.doctor_profile.is_none()
         && spec.strategies.is_none()
     {
         return Err(format!(

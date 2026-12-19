@@ -10,6 +10,7 @@ vortex = "gtasa"
 services = false
 
 [ui]
+doctor_profile = "modloader"
 placement_rules = [
     "Mod Loader content goes to modloader/<priority>_<mod>.",
     "CLEO scripts and their text/modules live under CLEO/.",

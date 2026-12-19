@@ -224,6 +224,14 @@ impl GameContext
             .unwrap_or(false);
     }
 
+    /// The package-declared doctor family for this game, when loaded.
+    pub(crate) fn doctor_profile(&self) -> Option<&str>
+    {
+        return self
+            .metadata()
+            .and_then(|metadata| metadata.doctor_profile.as_deref());
+    }
+
     /// Whether the game has official online services, from package metadata.
     pub(crate) fn has_online_services(&self, _adapter: Option<GameAdapterId>) -> bool
     {

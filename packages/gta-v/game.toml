@@ -10,6 +10,7 @@ services = true
 offline_launch_args = ["-scofflineonly"]
 
 [ui]
+doctor_profile = "rage-v"
 openiv_scaffold = true
 placement_rules = [
     "ASI plugins and ScriptHookV loaders stay at the game root (ScriptHookV loads .asi there).",
