@@ -1,6 +1,7 @@
 //! Conflict strategy: how a game's loader resolves two mods that provide the
 //! same asset, selected by the variant's `StrategySelection.conflict` id.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 
 /// The conflict policy a variant's `StrategySelection.conflict` names.
@@ -41,6 +42,7 @@ impl ConflictStrategy
     }
 }
 
+#[cfg(test)]
 impl GameAdapterId
 {
     /// The conflict strategy this adapter's selected

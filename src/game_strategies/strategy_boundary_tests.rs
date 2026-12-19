@@ -52,13 +52,10 @@ const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
     "game/online_services.rs",
     "game/package_content.rs",
     "game/runtime_logs.rs",
-    "game_strategies/conflict.rs",
-    "game_strategies/load_order.rs",
     "game_strategies/loader_readme_phrases.rs",
     "game_strategies/package_content.rs",
     "game_strategies/placement.rs",
     "game_strategies/saves.rs",
-    "model/install/plan/plan_placement.rs",
     "workspace/doctor.rs",
     "workspace/doctor/saints_row.rs",
 ];

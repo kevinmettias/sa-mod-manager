@@ -96,7 +96,6 @@ impl GameAdapterId
 
 pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy, PlacementStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
 pub(crate) use crate::game_strategies::platform_destination_map_for_root;
-pub(crate) use crate::game_strategies::destination_map_for_adapter;
 
 #[cfg(test)]
 mod tests;

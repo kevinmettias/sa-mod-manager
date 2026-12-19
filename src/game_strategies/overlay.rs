@@ -1,5 +1,6 @@
 //! Overlay strategy: recognizing a package tree an adapter's install already uses, and where that tree lands.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 use crate::prelude::normalize_path;
 use std::path::{Path, PathBuf};
@@ -7,6 +8,7 @@ use std::path::{Path, PathBuf};
 /// Overlay strategy: whether a package source already carries a tree this
 /// game's install uses (`common/...`, `update/...`, `Mods/<mod>`, ...) and
 /// where that tree lands. `None` means the source is ordinary payload.
+#[cfg(test)]
 impl GameAdapterId
 {
     pub(crate) fn overlay_target(self, game_root: &Path, source: &str) -> Option<PathBuf>

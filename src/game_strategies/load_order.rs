@@ -1,6 +1,7 @@
 //! Load-order strategy: how a game's enabled profile entries are ordered,
 //! selected by the variant's `StrategySelection.load_order` id.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 
 /// The load-order policy a variant's `StrategySelection.load_order` names.
@@ -55,6 +56,7 @@ impl LoadOrderStrategy
     }
 }
 
+#[cfg(test)]
 impl GameAdapterId
 {
     /// The load-order strategy this adapter's selected

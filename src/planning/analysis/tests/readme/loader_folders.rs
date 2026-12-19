@@ -202,6 +202,8 @@ fn a_cleo_plugin_goes_where_the_installed_cleo_loads_it()
 fn readme_maps_loose_model_files_to_modloader_gta3_img()
 {
     let root = test_root("readme_loose_models");
+    fs::write(root.join("gta_sa.exe"), b"exe")
+        .expect("the test fixture is created before this assertion reads it");
     let package = root.join("vehicle.zip");
     write_zip_package(
         &package,
@@ -254,6 +256,8 @@ fn a_readme_gta3_img_copy_lands_in_the_mods_own_loader_folder()
     // archive) names it `source`, so every such mod shared one
     // modloader/source/gta3.img, apart from its own ModLoader folder.
     let root = test_root("readme_gta3_library_copy");
+    fs::write(root.join("gta_sa.exe"), b"exe")
+        .expect("the test fixture is created before this assertion reads it");
     let package = root.join("source");
     fs::create_dir_all(package.join("models")).fixture("create fixture");
     fs::write(package.join("README.txt"), "Copy the files into gta3.img.").fixture("write fixture");

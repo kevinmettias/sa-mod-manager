@@ -1,8 +1,10 @@
 //! Merge semantics: which game-resource files an adapter's loader merges by record or reads by name from a mod folder.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 use crate::prelude::normalize_path;
 
+#[cfg(test)]
 impl GameAdapterId
 {
     /// Whether this adapter's runtime merges a shared game-resource file by

@@ -1,5 +1,6 @@
 //! Where a payload folder the manager does not recognize is placed, per game.
 
+#[cfg(test)]
 use super::{GameAdapterId, Path, PathBuf, normalize_path};
 
 /// Whether a payload source names one file or a folder.
@@ -22,6 +23,7 @@ impl SourceShape
 /// folder the manager does not recognise keeps its own name under the game root
 /// (`menyooStuff/` for Menyoo) instead of being flattened. SA and Saints Row
 /// route their payloads, so an unknown folder has no automatic target.
+#[cfg(test)]
 impl GameAdapterId
 {
     pub(crate) fn unknown_folder_target(

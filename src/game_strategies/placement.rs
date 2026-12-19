@@ -128,6 +128,7 @@ impl GameAdapterId
 /// GTA IV and GTA V route into their own loader layouts, Saints Row installs
 /// loose content at the game root, and anything unrecognised keeps the
 /// historical GTA SA placement so existing behaviour is unchanged.
+#[cfg(test)]
 impl GameAdapterId
 {
     /// The placement strategy this adapter's selected `StrategySelection`
@@ -327,35 +328,6 @@ impl DestinationMap
         }
         return Some(game_root.join(trimmed));
     }
-}
-
-/// The destination map the loaded package for a compiled adapter declares,
-/// when packaged placement data accompanies that adapter.
-pub(crate) fn destination_map_for_adapter(adapter: GameAdapterId) -> Option<DestinationMap>
-{
-    let roots = crate::capabilities::platform_package_roots().ok()?;
-    let packages = crate::capabilities::load_packages(&roots).ok()?;
-    for record in packages.records()
-    {
-        let crate::capabilities::package_store::PackageOutcome::Loaded(package) = &record.outcome
-        else
-        {
-            continue;
-        };
-        if package.adapter != Some(adapter)
-        {
-            continue;
-        }
-        let Some(resolved) = packages.resolved(&record.id) else
-        {
-            continue;
-        };
-        if let Some(placement) = &resolved.placement
-        {
-            return Some(DestinationMap::from_spec(placement));
-        }
-    }
-    return None;
 }
 
 /// The destination map an external package declares for `root`, loaded from

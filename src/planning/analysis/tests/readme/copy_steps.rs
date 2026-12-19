@@ -34,6 +34,8 @@ fn license_text_is_never_read_as_installation_guidance()
 fn messy_readme_copy_instruction_drives_plan_when_confident()
 {
     let root = test_root("readme_instruction");
+    fs::write(root.join("gta_sa.exe"), b"exe")
+        .expect("the test fixture is created before this assertion reads it");
     let package = root.join("messy.zip");
     write_zip_package(
         &package,
@@ -411,6 +413,8 @@ fn a_readme_step_offered_as_a_choice_is_not_installed_by_default()
 fn readme_fuses_multiline_install_paragraph_context()
 {
     let root = test_root("readme_multiline_context");
+    fs::write(root.join("gta_sa.exe"), b"exe")
+        .expect("the test fixture is created before this assertion reads it");
     let package = root.join("multiline.zip");
     write_zip_package(
         &package,

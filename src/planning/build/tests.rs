@@ -64,17 +64,24 @@ const SAMPLE_CLEO_TARGETS: [(Component, &str); 5] = [
     (Component::CleoSaves, "CLEO/cleo_saves"),
 ];
 
-#[test] // literal: allow test fixture value is the specimen under judgment
+#[test]
 fn cleo_components_route_to_their_own_folders()
 {
-    // literal: allow test fixture value is the specimen under judgment
-    let game = Path::new("/game"); // literal: allow test fixture value is the specimen under judgment
-    let placement = PlanPlacement::resolve(game);
+    let game = env::temp_dir().join(format!(
+        "sa-mod-manager-cleo-targets-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&game).expect("the test fixture is created before this assertion reads it");
+    fs::write(game.join("gta_sa.exe"), b"exe")
+        .expect("the test fixture is created before this assertion reads it");
+    let placement = PlanPlacement::resolve(&game);
     for (component, relative) in SAMPLE_CLEO_TARGETS
     {
         let kind = target_kind(&candidate_with(component));
         assert_eq!(target_root_for(&placement, &kind, "pkg"), game.join(relative));
     }
+    fs::remove_dir_all(&game).expect("the test fixture is created before this assertion reads it");
 }
 
 #[test]

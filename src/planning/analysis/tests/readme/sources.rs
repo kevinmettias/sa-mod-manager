@@ -104,6 +104,8 @@ fn a_named_download_file_does_not_borrow_a_package_folder()
 fn readme_infers_missing_cleo_source_from_package_contents()
 {
     let root = test_root("readme_infer_cleo_source");
+    fs::write(root.join("gta_sa.exe"), b"exe")
+        .expect("the test fixture is created before this assertion reads it");
     let package = root.join("cleo-source.zip");
     write_zip_package(
         &package,

@@ -139,7 +139,16 @@ production and test path:
    defaults and display names now come from package metadata (no unresolved-root
    ModLoader fallback remains); the
    compiled online-services/offline-argument table module is test-only parity
-   data.
+   data. README install-root aliases and spelled readme-path placement come
+   only from package placement data (the compiled readme-path methods are
+   test-only parity oracles; `readme_path.rs` left the allowlist).
+   `PlanPlacement` resolves target roots, overlay trees, unknown-folder
+   destinations and readme overlay targets only from the loaded package's
+   placement/compatibility data, with the game root as the destination when no
+   package declares placement (the historical GTA SA fallback is gone;
+   `plan_placement.rs` left the allowlist). Compiled conflict, load-order,
+   placement, overlay, unknown-folder and merge-semantics methods are test-only
+   parity oracles; `conflict.rs` and `load_order.rs` left the allowlist.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
