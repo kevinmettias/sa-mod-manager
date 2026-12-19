@@ -235,21 +235,12 @@ impl GameContext
 
     /// Whether the game uses the San Andreas-style ModLoader runtime mechanics
     /// (ModLoader profiles/priorities, CLEO layout, compatibility catalog).
-    pub(crate) fn has_modloader_runtime(&self, adapter: Option<GameAdapterId>) -> bool
+    pub(crate) fn has_modloader_runtime(&self, _adapter: Option<GameAdapterId>) -> bool
     {
-        if let Some(runtime) = self
+        return self
             .metadata()
             .and_then(|metadata| metadata.modloader_runtime)
-        {
-            return runtime;
-        }
-        // An unresolved root keeps the historical SA default; resolved games
-        // without package runtime metadata are not ModLoader games.
-        if self.install.is_none() && self.external_packages.is_empty()
-        {
-            return adapter.is_some_and(|adapter| adapter.has_sa_runtime_mechanics());
-        }
-        return false;
+            .unwrap_or(false);
     }
 
     pub(crate) fn game_display_name(&self, adapter: Option<GameAdapterId>) -> String
