@@ -38,8 +38,8 @@ adopt, `prepare-run`, `cleanup-run`, registration by `games --register`, selecti
 by display name through `--install`, and package removal with profile/save
 preservation plus a missing-adapter error for the registered instance. It
 also declares a shared dependency package whose compatibility rule makes a
-payload a manual step, proving dependency capability composition works for
-external packages. `tests/smoke_cli.rs::an_external_package_game_can_be_launched_through_its_package`
+payload a manual step and whose hazard rule surfaces in `preflight`, proving
+dependency capability composition works for external packages. `tests/smoke_cli.rs::an_external_package_game_can_be_launched_through_its_package`
 starts and waits on a real external-package game executable through its
 package's discovery and launch policy. Ambiguous roots are reported by `games`
 and refused by commands that address the root, with a smoke test for both.

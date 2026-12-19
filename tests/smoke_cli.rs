@@ -41,7 +41,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     fs::create_dir_all(&shared_package).expect("create shared package folder");
     fs::write(
         shared_package.join("package.toml"),
-        "id = \"seventh-shared\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"seventh-shared\"\ncapabilities = [\"compatibility\"]\ndepends = []\n",
+        "id = \"seventh-shared\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"seventh-shared\"\ncapabilities = [\"compatibility\", \"hazards\"]\ndepends = []\n",
     )
     .expect("write shared package manifest");
     fs::write(
@@ -49,6 +49,11 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "[[manual_payload]]\nextensions = [\"sv7shared\"]\ntool = \"SharedTool\"\nreason = \"shared payload must be unpacked by SharedTool\"\n",
     )
     .expect("write shared compatibility rules");
+    fs::write(
+        shared_package.join("hazards.toml"),
+        "[[rule]]\nid = \"shared-loader-marker\"\nkind = \"folder-requires-patch\"\nprefix = \"plugins/\"\nmarker_files = [\"SeventhLoader.dat\"]\nmessage = \"this profile deploys {count} file(s) under plugins/ but SeventhLoader.dat is missing\"\n",
+    )
+    .expect("write shared hazard rules");
     fs::write(
         package.join("package.toml"),
         "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = [\"seventh-shared\"]\n",
@@ -441,6 +446,24 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             &game_arg,
         ],
         &env,
+    );
+    let preflight = run_with_env(
+        &root,
+        &["preflight", "default", "--json", "--game", &game_arg],
+        &env,
+    );
+    let preflight: serde_json::Value =
+        serde_json::from_slice(&preflight.stdout).expect("parse preflight json");
+    let warnings = preflight
+        .pointer("/warnings")
+        .and_then(serde_json::Value::as_array)
+        .expect("preflight warnings");
+    assert!(
+        warnings
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .any(|warning| warning.contains("SeventhLoader.dat")),
+        "a dependency package's hazard rule runs in preflight: {preflight}"
     );
     run_with_env(&root, &["prepare-run", "default", "--game", &game_arg], &env);
     assert!(game.join("plugins").join("Thing.asi").is_file());
