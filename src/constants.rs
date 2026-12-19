@@ -225,8 +225,10 @@ pub(crate) fn platform_launcher_game_programs() -> &'static [&'static str]
     return &["gtaiv.exe", "eflc.exe", "playgtaiv.exe", "gta5.exe", "gta5_enhanced.exe", "playgtav.exe"];
 }
 
-/// The built-in component-classification rules. Users can add more via the
-/// config file; those are appended to these (see [`crate::settings`]).
+/// The legacy compiled component-classification rules, kept only as the
+/// parity oracle for the bundled `component-recognition` package. Production
+/// recognition rules come from loaded packages.
+#[cfg(test)]
 pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>
 {
     return vec![

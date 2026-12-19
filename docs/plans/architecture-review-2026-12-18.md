@@ -84,7 +84,8 @@ production and test path:
    passes. Readme loader names/veto/free phrases now come only from the loaded
    package's `readme.toml` (the compiled phrase module is test-only parity
    data); an unrecognized folder retains the explicit historical ModLoader
-   fallback.
+   fallback. Component recognition rules now come only from loaded packages'
+   `components.toml` (`builtin_component_rules` is test-only parity data).
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

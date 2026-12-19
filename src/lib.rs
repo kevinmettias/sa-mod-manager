@@ -25,9 +25,10 @@ mod prelude
     pub(crate) use crate::test_support::FixtureValue;
     pub(crate) use crate::cli::usage_error;
     pub(crate) use crate::platform::process::Tool;
+    #[cfg(test)]
+    pub(crate) use crate::constants::builtin_component_rules;
     pub(crate) use crate::constants::{
-        CLEO_SCRIPT_EXTENSIONS, builtin_component_rules, builtin_context_rules,
-        has_cleo_script_extension,
+        CLEO_SCRIPT_EXTENSIONS, builtin_context_rules, has_cleo_script_extension,
     };
     pub(crate) use crate::archive_password::{
         archive_password, clear_archive_password, set_archive_password,
