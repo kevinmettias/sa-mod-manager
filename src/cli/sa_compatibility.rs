@@ -1,6 +1,6 @@
 //! `compat`: check the semantic SA compatibility rules.
 
-use crate::prelude::{AppError, apply_compat_fixes, check_profile_compat, discover_install_at, PathBuf, read_active_profile, safe_name};
+use crate::prelude::{AppError, apply_compat_fixes, check_profile_compat, PathBuf, read_active_profile, safe_name};
 use super::{GAME_FLAG, usage_error, GAME_FLAG_REQUIRES_PATH, PROFILE_FLAG, PROFILE_FLAG_REQUIRES_NAME, default_game_root_path};
 
 pub(super) fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -38,9 +38,15 @@ pub(super) fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppErr
     if fix
     {
         // The catalog describes SA semantics; other adapters have no rules yet.
-        let sa_install = discover_install_at(&game_root)
-            .map(|install| install.adapter.has_sa_runtime_mechanics())
-            .unwrap_or(true);
+        let context = crate::game::GameContext::resolve(&game_root);
+        let sa_install = if context.has_resolved_game()
+        {
+            context.has_modloader_runtime(context.adapter())
+        }
+        else
+        {
+            true
+        };
         if !sa_install
         {
             println!("no SA-specific compatibility fixes apply to this install");

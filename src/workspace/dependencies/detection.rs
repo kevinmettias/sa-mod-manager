@@ -1,6 +1,6 @@
 //! Detects which catalog dependencies are present in a game folder.
 
-use super::{Path, DependencyStatus, dependency_catalog, Dependency, discover_install_at, BTreeSet, builtin_dependencies};
+use super::{Path, DependencyStatus, dependency_catalog, Dependency, BTreeSet, builtin_dependencies};
 
 pub(crate) fn collect_dependency_status(game_root: &Path) -> Vec<DependencyStatus>
 {
@@ -13,7 +13,15 @@ pub(crate) fn collect_dependency_status(game_root: &Path) -> Vec<DependencyStatu
 /// plan does.
 pub(super) fn dependency_status_from(game_root: &Path, catalog: Vec<Dependency>) -> Vec<DependencyStatus>
 {
-    let is_sa = discover_install_at(game_root).is_none_or(|install| install.adapter.has_sa_runtime_mechanics());
+    let context = crate::game::GameContext::resolve(game_root);
+    let is_sa = if context.has_resolved_game()
+    {
+        context.has_modloader_runtime(context.adapter())
+    }
+    else
+    {
+        true
+    };
     let builtin: BTreeSet<String> = builtin_dependencies().into_iter().map(|dependency| dependency.id).collect();
     let mut statuses = Vec::new();
     for dependency in catalog

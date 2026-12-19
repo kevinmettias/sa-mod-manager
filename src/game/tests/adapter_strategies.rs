@@ -1065,6 +1065,14 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
         assert_eq!(metadata.nexus.as_deref(), Some(nexus), "{} nexus domain", adapter.as_str());
         assert_eq!(metadata.vortex.as_deref(), Some(vortex), "{} vortex bucket", adapter.as_str());
         assert_eq!(
+            metadata
+                .modloader_runtime
+                .unwrap_or_else(|| adapter.has_sa_runtime_mechanics()),
+            adapter.has_sa_runtime_mechanics(),
+            "{} modloader runtime mechanics",
+            adapter.as_str()
+        );
+        assert_eq!(
             metadata.online_services,
             Some(adapter.has_online_services()),
             "{} online services",

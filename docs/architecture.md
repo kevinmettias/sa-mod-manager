@@ -186,7 +186,7 @@ plan as a `PlanPlacement` (compiled adapter, external package map, or the
 historical SA fallback) and passed through the plan build and readme contexts.
 
 External packages extend the same engine without host changes. `package.toml`
-declares capabilities whose files are validated on load: `game` (display name,
+declares capabilities whose files are validated on load: `game` (display name, ModLoader-runtime flag,
 Nexus/Vortex integration ids and online-service/offline-launch policy), `readme` (loader vocabulary, veto and
 loader-free phrases), `save-layout`,
 `progress`, `world-map`, plus `discovery` (executables, nested roots, loaders),

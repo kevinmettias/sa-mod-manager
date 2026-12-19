@@ -192,9 +192,7 @@ pub(super) fn materialize_profile_for_run_inner(
             name
         )));
     }
-    let sa_runtime = adapter
-        .map(|adapter| adapter.has_sa_runtime_mechanics())
-        .unwrap_or(false);
+    let sa_runtime = context.has_modloader_runtime(adapter);
     if sa_runtime
     {
         let activate = activate.is_active();

@@ -402,6 +402,7 @@ pub(crate) struct GameMetadataSpec
     pub(crate) vortex: Option<String>,
     pub(crate) online_services: Option<bool>,
     pub(crate) offline_launch_args: Vec<String>,
+    pub(crate) modloader_runtime: Option<bool>,
 }
 
 /// An extension a package's game cannot install by copying, and the external
@@ -1743,6 +1744,17 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
             }
             spec.name = Some(trimmed.to_string());
         }
+        if let Some(runtime) = table.get("modloader_runtime")
+        {
+            let Some(value) = runtime.as_bool() else
+            {
+                return Err(format!(
+                    "{} field `game.modloader_runtime` must be a boolean",
+                    path.display()
+                ));
+            };
+            spec.modloader_runtime = Some(value);
+        }
     }
     if let Some(integrations) = root.get("integrations")
     {
@@ -1810,9 +1822,10 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
         && spec.vortex.is_none()
         && spec.online_services.is_none()
         && spec.offline_launch_args.is_empty()
+        && spec.modloader_runtime.is_none()
     {
         return Err(format!(
-            "{} declares no game metadata, integrations or online policy",
+            "{} declares no game metadata, integrations, runtime or online policy",
             path.display()
         ));
     }

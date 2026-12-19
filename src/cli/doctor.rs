@@ -1,6 +1,6 @@
 //! `doctor`: health checks and the SA safe fixes.
 
-use crate::prelude::{acquire_run_lock, AppError, apply_safe_doctor_fixes, collect_doctor_report, discover_install_at, Path, PathBuf, read_active_profile, RunLock};
+use crate::prelude::{acquire_run_lock, AppError, apply_safe_doctor_fixes, collect_doctor_report, Path, PathBuf, read_active_profile, RunLock};
 use super::{GAME_FLAG, usage_error, GAME_FLAG_REQUIRES_PATH, default_game_root_path};
 
 pub(super) fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -35,9 +35,8 @@ pub(super) fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppErr
     {
         // The safe fixes are SA-specific (ModLoader profiles, IgnoreFiles,
         // per-folder priorities); other adapters use different mechanics.
-        let sa_install = discover_install_at(&game_root)
-            .map(|install| install.adapter.has_sa_runtime_mechanics())
-            .unwrap_or(false);
+        let context = crate::game::GameContext::resolve(&game_root);
+        let sa_install = context.has_modloader_runtime(context.adapter());
         if !sa_install
         {
             println!("no SA-specific safe fixes apply to this install");

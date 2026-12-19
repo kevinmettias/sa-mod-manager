@@ -206,6 +206,19 @@ impl GameContext
             .unwrap_or_default();
     }
 
+    /// Whether the game uses the San Andreas-style ModLoader runtime mechanics
+    /// (ModLoader profiles/priorities, CLEO layout, compatibility catalog).
+    pub(crate) fn has_modloader_runtime(&self, adapter: Option<GameAdapterId>) -> bool
+    {
+        if let Some(runtime) = self
+            .metadata()
+            .and_then(|metadata| metadata.modloader_runtime)
+        {
+            return runtime;
+        }
+        return adapter.is_some_and(|adapter| adapter.has_sa_runtime_mechanics());
+    }
+
     pub(crate) fn game_display_name(&self, adapter: Option<GameAdapterId>) -> String
     {
         if let Some(install) = self.install.as_ref()

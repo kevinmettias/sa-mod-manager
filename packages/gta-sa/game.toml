@@ -1,5 +1,6 @@
 [game]
 name = "GTA San Andreas"
+modloader_runtime = true
 
 [integrations]
 nexus = "gtasanandreas"
