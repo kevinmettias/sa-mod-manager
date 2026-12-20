@@ -2648,6 +2648,7 @@ dependencies = [
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "sa-mod-manager-game-strategies",
+ "sa-mod-manager-modloader-ini",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
  "serde",
@@ -2719,6 +2720,10 @@ version = "0.1.0"
 dependencies = [
  "sha2",
 ]
+
+[[package]]
+name = "sa-mod-manager-modloader-ini"
+version = "0.1.0"
 
 [[package]]
 name = "sa-mod-manager-plugin-host"
