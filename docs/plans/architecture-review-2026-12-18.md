@@ -356,7 +356,10 @@ is likewise enabled only by `compiled_save_recency = true` (declared by the
 bundled `gta-iv` manifest), so without it save times keep their recorded order
 and no GTA IV save headers are decoded. All three compiled fallbacks are
 enabled by package data rather than implicitly, and removing the package
-leaves only the missing-capability or neutral behavior.
+leaves only the missing-capability or neutral behavior. A selective-removal
+smoke test keeps the other bundled packages loaded while removing `gta-sa`
+and proves save and IMG archive inspection still refuse the compiled codecs,
+so another package's presence cannot reactivate fallbacks.
 
 1. **Stage 0 — package availability:** embed or stage the bundled packages for
    every executable/test entry point, then add a strict test asserting a

@@ -2282,6 +2282,59 @@ fn removing_each_bundled_adapter_package_removes_its_game_recognition()
 }
 
 #[test]
+fn removing_gta_sa_package_leaves_no_compiled_save_or_archive_support()
+{
+    let root = temp_root("gta-sa-package-removal");
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let packages = root.join("packages");
+    copy_directory_tree(&source, &packages);
+    fs::rename(packages.join("gta-sa"), root.join("held-gta-sa"))
+        .expect("remove the gta-sa package while other packages stay loaded");
+    let packages_arg = packages.display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    let save_fixture = root.join("progress_fixture.b");
+    fs::copy(source.join("gta-sa").join("fixtures").join("progress_fixture.b"), &save_fixture)
+        .expect("copy save fixture");
+    let inspected_save = run_failing_with_env(
+        &root,
+        &["saves", "inspect", &save_fixture.display().to_string()],
+        &env,
+    );
+    let inspected_save_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&inspected_save.stdout),
+        String::from_utf8_lossy(&inspected_save.stderr)
+    );
+    assert!(
+        inspected_save_text.contains("no loaded package enables the compiled GTA SA save codec"),
+        "removing the gta-sa package removes compiled save support even while other packages load: {inspected_save_text}"
+    );
+    let archive_fixture = root.join("gta3.img");
+    fs::write(&archive_fixture, b"VER2").expect("write archive fixture");
+    let inspected_archive = run_failing_with_env(
+        &root,
+        &["asset", "inspect", &archive_fixture.display().to_string()],
+        &env,
+    );
+    let inspected_archive_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&inspected_archive.stdout),
+        String::from_utf8_lossy(&inspected_archive.stderr)
+    );
+    assert!(
+        inspected_archive_text
+            .contains("no loaded package enables the compiled GTA SA IMG archive codec"),
+        "removing the gta-sa package removes compiled archive support even while other packages load: {inspected_archive_text}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn removing_component_recognition_package_drops_compiled_component_detection()
 {
     let root = temp_root("no-component-rules");
