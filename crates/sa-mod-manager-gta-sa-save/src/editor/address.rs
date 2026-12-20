@@ -13,13 +13,13 @@ use super::layout::{read_f32, read_u16, read_u32};
 mod resolution;
 mod field_listing;
 
-pub(crate) use self::resolution::resolve;
-pub(crate) use self::field_listing::FieldEntry;
-pub(crate) use self::field_listing::enumerate;
+pub use self::resolution::resolve;
+pub use self::field_listing::FieldEntry;
+pub use self::field_listing::enumerate;
 
 /// The value representation of one addressable field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-pub(crate) enum FieldKind
+pub enum FieldKind
 {
     U8,
     U16,
@@ -61,18 +61,18 @@ impl FieldKind
 
 /// A resolved field in a concrete save.
 #[derive(Clone, Debug)]
-pub(crate) struct ResolvedField
+pub struct ResolvedField
 {
-    pub(crate) address: String,
-    pub(crate) block: usize,
-    pub(crate) offset: usize,
-    pub(crate) kind: FieldKind,
-    pub(crate) text_len: usize,
+    pub address: String,
+    pub block: usize,
+    pub offset: usize,
+    pub kind: FieldKind,
+    pub text_len: usize,
 }
 
 impl ResolvedField
 {
-    pub(crate) fn read(&self, bytes: &[u8]) -> Option<String>
+    pub fn read(&self, bytes: &[u8]) -> Option<String>
     {
         return match self.kind
         {
@@ -95,7 +95,7 @@ impl ResolvedField
     }
 
     /// Parse and write a value; returns the previous display text.
-    pub(crate) fn write(&self, bytes: &mut [u8], text: &str) -> Result<String, AppError>
+    pub fn write(&self, bytes: &mut [u8], text: &str) -> Result<String, AppError>
     {
         let old = self.read(bytes).unwrap_or_default();
         let range = self.offset..self.offset.saturating_add(self.kind.width(self.text_len));

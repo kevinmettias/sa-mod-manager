@@ -12,18 +12,18 @@
 use crate::prelude::*;
 
 /// Canonical size of a PC GTA San Andreas save.
-pub(crate) const SAVE_BYTES: usize = 0x31800;
+pub const SAVE_BYTES: usize = 0x31800;
 /// The checksum covers every byte before its own four-byte field.
-pub(crate) const CHECKSUM_OFFSET: usize = 0x317FC;
+pub const CHECKSUM_OFFSET: usize = 0x317FC;
 /// Every block is introduced by this five-byte marker.
-pub(crate) const MARKER: &[u8; 5] = b"BLOCK";
+pub const MARKER: &[u8; 5] = b"BLOCK";
 /// The block table has 28 entries, numbered 0 through 27.
-pub(crate) const BLOCK_COUNT: usize = 28;
+pub const BLOCK_COUNT: usize = 28;
 /// A computed end may differ from the real marker by this many padded bytes.
 const MARKER_SEARCH: usize = 64;
 
 /// One block's name in the documented PC save layout.
-pub(crate) const BLOCK_NAMES: [&str; BLOCK_COUNT] = [
+pub const BLOCK_NAMES: [&str; BLOCK_COUNT] = [
     "simple vars",
     "script",
     "players and objects",
@@ -56,35 +56,35 @@ pub(crate) const BLOCK_NAMES: [&str; BLOCK_COUNT] = [
 
 /// One located block inside a save file.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct SaveBlock
+pub struct SaveBlock
 {
     /// Documented block number (0..=27).
-    pub(crate) number: usize,
+    pub number: usize,
     /// Documented name.
-    pub(crate) name: &'static str,
+    pub name: &'static str,
     /// Offset of the payload (the byte after `BLOCK`).
-    pub(crate) payload_offset: usize,
+    pub payload_offset: usize,
     /// Payload length in bytes.
-    pub(crate) length: usize,
+    pub length: usize,
     /// Bytes between the computed payload end and the next marker, if any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) gap_after: Vec<u8>,
+    pub gap_after: Vec<u8>,
 }
 
 /// A parsed save file: original bytes plus the located block table.
 #[derive(Debug)]
-pub(crate) struct SaSaveFile
+pub struct SaSaveFile
 {
-    pub(crate) bytes: Vec<u8>,
-    pub(crate) blocks: Vec<SaveBlock>,
-    pub(crate) padding_start: usize,
-    pub(crate) notes: Vec<String>,
+    pub bytes: Vec<u8>,
+    pub blocks: Vec<SaveBlock>,
+    pub padding_start: usize,
+    pub notes: Vec<String>,
 }
 
 impl SaSaveFile
 {
     /// Parse a save from its bytes, verifying size, markers and checksum.
-    pub(crate) fn parse(bytes: Vec<u8>) -> Result<Self, AppError>
+    pub fn parse(bytes: Vec<u8>) -> Result<Self, AppError>
     {
         if bytes.len() != SAVE_BYTES
         {
@@ -186,7 +186,7 @@ impl SaSaveFile
     }
 
     /// The payload bytes of one block, or an empty slice when absent.
-    pub(crate) fn payload(&self, number: usize) -> &[u8]
+    pub fn payload(&self, number: usize) -> &[u8]
     {
         let Some(block) = self.blocks.get(number) else {
             return &[];
@@ -198,13 +198,13 @@ impl SaSaveFile
     }
 
     /// The stored checksum field.
-    pub(crate) fn stored_checksum(&self) -> u32
+    pub fn stored_checksum(&self) -> u32
     {
         return read_u32(&self.bytes, CHECKSUM_OFFSET).unwrap_or_default();
     }
 
     /// Whether the additive checksum matches.
-    pub(crate) fn checksum_ok(&self) -> bool
+    pub fn checksum_ok(&self) -> bool
     {
         return additive_checksum(&self.bytes) == self.stored_checksum();
     }
@@ -245,7 +245,7 @@ fn find_marker_near(bytes: &[u8], expected: usize) -> Option<usize>
 }
 
 /// Additive checksum over every byte before the checksum field.
-pub(crate) fn additive_checksum(bytes: &[u8]) -> u32
+pub fn additive_checksum(bytes: &[u8]) -> u32
 {
     let covered = bytes.get(..CHECKSUM_OFFSET).unwrap_or(bytes);
     return covered
@@ -254,7 +254,7 @@ pub(crate) fn additive_checksum(bytes: &[u8]) -> u32
 }
 
 /// Read a little-endian `u32` without panicking on a short buffer.
-pub(crate) fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
+pub fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
 {
     let window = bytes.get(offset..offset.saturating_add(4))?;
     let array: [u8; 4] = window.try_into().ok()?;
@@ -262,7 +262,7 @@ pub(crate) fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
 }
 
 /// Read a little-endian `u16` without panicking on a short buffer.
-pub(crate) fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
+pub fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
 {
     let window = bytes.get(offset..offset.saturating_add(2))?;
     let array: [u8; 2] = window.try_into().ok()?;
@@ -270,7 +270,7 @@ pub(crate) fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
 }
 
 /// Read a little-endian `f32` without panicking on a short buffer.
-pub(crate) fn read_f32(bytes: &[u8], offset: usize) -> Option<f32>
+pub fn read_f32(bytes: &[u8], offset: usize) -> Option<f32>
 {
     return read_u32(bytes, offset).map(f32::from_bits);
 }

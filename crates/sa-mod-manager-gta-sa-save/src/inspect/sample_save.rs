@@ -9,8 +9,7 @@ use super::{
 
 /// The blocks follow one another from the start of the file, so each is
 /// appended in turn; the rest of the file up to the checksum stays zero.
-#[cfg(test)]
-pub(crate) fn sample_save_bytes(money: i32, missions: u32) -> Vec<u8>
+pub fn sample_save_bytes(money: i32, missions: u32) -> Vec<u8>
 {
     let mut bytes = Vec::with_capacity(SA_SAVE_BYTES);
     let write_block = |bytes: &mut Vec<u8>, payload: &[u8]| {

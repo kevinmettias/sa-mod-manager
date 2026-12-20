@@ -8,10 +8,10 @@ use super::{Serialize, resolve};
 
 /// A named field for dump/diff listing: address and value display.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct FieldEntry
+pub struct FieldEntry
 {
-    pub(crate) address: String,
-    pub(crate) value: String,
+    pub address: String,
+    pub value: String,
 }
 
 pub(super) fn push_field(save: &SaSaveFile, out: &mut Vec<FieldEntry>, address: &str)
@@ -24,7 +24,7 @@ pub(super) fn push_field(save: &SaSaveFile, out: &mut Vec<FieldEntry>, address: 
 }
 
 /// Every named editable field with its current value.
-pub(crate) fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
+pub fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
 {
     let mut out = Vec::new();
     for name in [

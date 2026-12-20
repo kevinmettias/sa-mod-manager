@@ -4,8 +4,7 @@ use crate::capabilities::parse_save_layout;
 use crate::capabilities::save_layout::AnnotatedLayout;
 use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::*;
-use super::address::{FieldKind, enumerate, resolve};
-use super::layout::SaSaveFile;
+use super::{FieldKind, SaSaveFile, enumerate, resolve};
 
 fn interpret_with_package(bytes: &[u8]) -> AnnotatedLayout
 {
@@ -127,7 +126,7 @@ fn verify_checksum_report(annotated: &AnnotatedLayout)
 #[test]
 fn sa_layout_parity_matches_the_rust_reader_on_the_synthetic_sample()
 {
-    let bytes = super::tests::sample_save_for_editing();
+    let bytes = super::sample_save_for_editing();
     let annotated = interpret_with_package(&bytes);
     let save = SaSaveFile::parse(bytes).expect("parse the synthetic sample save");
     let address_count = enumerate(&save).len();

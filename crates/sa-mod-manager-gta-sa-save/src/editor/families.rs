@@ -59,7 +59,7 @@ use self::marker::MARKER_FIELDS;
 use self::marker::resolve_marker;
 
 /// Resolve one of the small-block address families.
-pub(crate) fn resolve(
+pub fn resolve(
     save: &SaSaveFile,
     address: &str,
     parts: &[&str],
@@ -83,7 +83,7 @@ pub(crate) fn resolve(
 }
 
 /// Every named address these families contribute to the dump/diff/UI listing.
-pub(crate) fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
+pub fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
 {
     out.push("game_logic.count".to_string());
     for (name, _, _) in LOGIC_FIELDS

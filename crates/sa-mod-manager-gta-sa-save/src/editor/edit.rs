@@ -11,35 +11,35 @@ use super::rebuild::structural_edit;
 
 /// One field that changed during an edit.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct EditChange
+pub struct EditChange
 {
-    pub(crate) address: String,
-    pub(crate) old: String,
-    pub(crate) new: String,
+    pub address: String,
+    pub old: String,
+    pub new: String,
 }
 
 /// The report of an edit: where it wrote, the backup (for in-place edits) and
 /// every changed address.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct EditReport
+pub struct EditReport
 {
-    pub(crate) source: String,
-    pub(crate) source_sha256: String,
-    pub(crate) output: String,
-    pub(crate) output_sha256: String,
+    pub source: String,
+    pub source_sha256: String,
+    pub output: String,
+    pub output_sha256: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) backup: Option<String>,
+    pub backup: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) backup_sha256: Option<String>,
-    pub(crate) checksum_ok: bool,
-    pub(crate) changes: Vec<EditChange>,
-    pub(crate) notes: Vec<String>,
+    pub backup_sha256: Option<String>,
+    pub checksum_ok: bool,
+    pub changes: Vec<EditChange>,
+    pub notes: Vec<String>,
 }
 
 impl ResolvedField
 {
     /// Write one new string value; returns the previous display text.
-    pub(crate) fn apply(&self, bytes: &mut [u8], text: &str) -> Result<String, AppError>
+    pub fn apply(&self, bytes: &mut [u8], text: &str) -> Result<String, AppError>
     {
         return self.write(bytes, text);
     }
@@ -59,7 +59,7 @@ fn resolve_all(
 }
 
 /// Refresh the additive checksum field after an edit.
-pub(crate) fn refresh_checksum(bytes: &mut [u8]) -> Result<(), AppError>
+pub fn refresh_checksum(bytes: &mut [u8]) -> Result<(), AppError>
 {
     let sum = additive_checksum(bytes);
     let Some(slot) = bytes.get_mut(CHECKSUM_OFFSET..CHECKSUM_OFFSET.saturating_add(4)) else {
@@ -75,7 +75,7 @@ pub(crate) fn refresh_checksum(bytes: &mut [u8]) -> Result<(), AppError>
 /// Structural count edits (`tags.count`, `stunt_jump.count`) resize their block
 /// and rebuild the file first; every other edit resolves against the resized
 /// save, so a single batch may grow an array and fill the new entries.
-pub(crate) fn apply_edits(
+pub fn apply_edits(
     save: &mut SaSaveFile,
     edits: &[(String, String)],
 ) -> Result<Vec<EditChange>, AppError>
@@ -127,14 +127,6 @@ pub(crate) fn apply_edits(
     return Ok(changes);
 }
 
-/// Where an in-place backup is kept when the caller does not name a directory.
-pub(crate) fn default_backup_directory() -> PathBuf
-{
-    let base = crate::settings::manager_config_directory()
-        .unwrap_or_else(std::env::temp_dir);
-    return base.join("save-editor-backups");
-}
-
 fn backup_path(source: &Path, directory: &Path) -> PathBuf
 {
     let stem = source
@@ -181,12 +173,13 @@ fn write_in_place(
 }
 
 /// Edit a save file. Without `output` the edit is written in place after a
-/// backup under `backup_dir` (or the manager's save-editor backups folder);
-/// with `output` a derived file is written and the source is left untouched.
-pub(crate) fn edit_save(
+/// backup under `backup_dir` (or `default_backup_dir`); with `output` a
+/// derived file is written and the source is left untouched.
+pub fn edit_save(
     source: &Path,
     output: Option<&Path>,
     backup_dir: Option<&Path>,
+    default_backup_dir: &Path,
     edits: &[(String, String)],
 ) -> Result<EditReport, AppError>
 {
@@ -225,7 +218,7 @@ pub(crate) fn edit_save(
         {
             let directory = backup_dir
                 .map(Path::to_path_buf)
-                .unwrap_or_else(default_backup_directory);
+                .unwrap_or_else(|| default_backup_dir.to_path_buf());
             let (backup, backup_sha) =
                 write_in_place(source, &directory, &original, &edited, &source_sha256)?;
             (source.to_path_buf(), Some(backup), Some(backup_sha))

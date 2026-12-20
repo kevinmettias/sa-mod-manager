@@ -88,7 +88,7 @@ const CAR_ROTATION: [(&str, usize, FieldKind); 3] = [
 ];
 
 /// Resolve one of the block 3 address families.
-pub(crate) fn resolve(
+pub fn resolve(
     save: &SaSaveFile,
     address: &str,
     parts: &[&str],
@@ -205,7 +205,7 @@ fn resolve_car(
 }
 
 /// Every named address this family contributes to the dump/diff/UI listing.
-pub(crate) fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
+pub fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
 {
     let _ = save;
     for (name, _, _) in TOP_FIELDS

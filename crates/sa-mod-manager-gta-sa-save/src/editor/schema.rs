@@ -11,13 +11,13 @@ use super::address::{FieldKind, ResolvedField};
 use super::layout::{SaSaveFile, read_u16, read_u32};
 
 /// The error for an address no family recognizes.
-pub(crate) fn unknown_address(address: &str) -> AppError
+pub fn unknown_address(address: &str) -> AppError
 {
     return AppError::Usage(format!("unknown save address `{address}`"));
 }
 
 /// Parse the numeric index at `position` in a split address.
-pub(crate) fn address_index(parts: &[&str], position: usize) -> Result<usize, AppError>
+pub fn address_index(parts: &[&str], position: usize) -> Result<usize, AppError>
 {
     let value = parts.get(position).ok_or_else(|| unknown_address(""))?;
     return value
@@ -26,7 +26,7 @@ pub(crate) fn address_index(parts: &[&str], position: usize) -> Result<usize, Ap
 }
 
 /// Build a resolved field inside `block` at a payload-relative offset.
-pub(crate) fn field(
+pub fn field(
     save: &SaSaveFile,
     address: &str,
     block: usize,
@@ -53,7 +53,7 @@ pub(crate) fn field(
 }
 
 /// Find a `(name, payload offset, kind)` leaf in a field table.
-pub(crate) fn lookup(table: &[(&str, usize, FieldKind)], name: &str) -> Option<(usize, FieldKind)>
+pub fn lookup(table: &[(&str, usize, FieldKind)], name: &str) -> Option<(usize, FieldKind)>
 {
     return table
         .iter()
@@ -62,7 +62,7 @@ pub(crate) fn lookup(table: &[(&str, usize, FieldKind)], name: &str) -> Option<(
 }
 
 /// Resolve a leaf from a field table inside a count-indexed array.
-pub(crate) fn resolve_table_field(
+pub fn resolve_table_field(
     save: &SaSaveFile,
     address: &str,
     block: usize,
@@ -79,7 +79,7 @@ pub(crate) fn resolve_table_field(
 }
 
 /// Bounds-check `index` and compute its payload-relative base offset.
-pub(crate) fn array_base(
+pub fn array_base(
     save: &SaSaveFile,
     block: usize,
     index: usize,
@@ -102,14 +102,14 @@ pub(crate) fn array_base(
 }
 
 /// A `u32` stored at `offset` in the block payload, widened to `usize`.
-pub(crate) fn payload_u32(save: &SaSaveFile, block: usize, offset: usize) -> usize
+pub fn payload_u32(save: &SaSaveFile, block: usize, offset: usize) -> usize
 {
     return usize::try_from(read_u32(save.payload(block), offset).unwrap_or_default())
         .unwrap_or_default();
 }
 
 /// A `u16` stored at `offset` in the block payload, widened to `usize`.
-pub(crate) fn payload_u16(save: &SaSaveFile, block: usize, offset: usize) -> usize
+pub fn payload_u16(save: &SaSaveFile, block: usize, offset: usize) -> usize
 {
     return usize::from(read_u16(save.payload(block), offset).unwrap_or_default());
 }

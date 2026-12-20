@@ -4,42 +4,42 @@ use super::{Serialize, Deserialize, Path, AppError, ErrorContext, fs, SA_SAVE_MA
 
 /// The semantic fields worth carrying on a save revision.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub(crate) struct SaveMetadata
+pub struct SaveMetadata
 {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) slot: Option<u8>,
+    pub slot: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) name: Option<String>,
+    pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) money: Option<i64>,
+    pub money: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) missions: Option<u32>,
-    pub(crate) checksum_ok: bool,
+    pub missions: Option<u32>,
+    pub checksum_ok: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct SaSaveInfo
+pub struct SaSaveInfo
 {
-    pub(crate) file: String,
+    pub file: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) slot: Option<u8>,
-    pub(crate) bytes: usize,
-    pub(crate) checksum_ok: bool,
-    pub(crate) block_markers: usize,
-    pub(crate) version: u32,
+    pub slot: Option<u8>,
+    pub bytes: usize,
+    pub checksum_ok: bool,
+    pub block_markers: usize,
+    pub version: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) save_name: Option<String>,
+    pub save_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) money: Option<i64>,
+    pub money: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) mission_count: Option<u32>,
+    pub mission_count: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) on_mission_address: Option<u32>,
+    pub on_mission_address: Option<u32>,
     /// Why the parsed values can be trusted (or not).
-    pub(crate) confidence: Vec<String>,
+    pub confidence: Vec<String>,
 }
 
-pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
+pub fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
 {
     let bytes = fs::read(path)
         .with_context(|| format!("read save file {}", path.display()))?;
@@ -166,7 +166,7 @@ pub(super) fn slot_from_name(path: &Path) -> Option<u8>
 
 /// Metadata for a save file that verifies; `None` for anything that is not a
 /// checksum-valid SA save, so history never records guessed values.
-pub(crate) fn inspect_save_metadata(path: &Path) -> Option<SaveMetadata>
+pub fn inspect_save_metadata(path: &Path) -> Option<SaveMetadata>
 {
     let info = inspect_save_file(path).ok()?;
     if !info.checksum_ok

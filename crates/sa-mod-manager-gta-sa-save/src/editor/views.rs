@@ -10,26 +10,26 @@ use super::layout::{SaSaveFile, read_f32, read_u16, read_u32};
 
 /// Version and world-clock fields from block 0.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct HeaderView
+pub struct HeaderView
 {
-    pub(crate) version: u32,
-    pub(crate) version_bytes: String,
-    pub(crate) save_name: String,
-    pub(crate) weather: u16,
-    pub(crate) hour: u8,
-    pub(crate) minute: u8,
-    pub(crate) month: u8,
-    pub(crate) day: u8,
-    pub(crate) game_speed: f32,
-    pub(crate) has_ever_cheated: bool,
-    pub(crate) riot_mode: bool,
-    pub(crate) max_wanted_level: u32,
-    pub(crate) money_drop_enabled: bool,
+    pub version: u32,
+    pub version_bytes: String,
+    pub save_name: String,
+    pub weather: u16,
+    pub hour: u8,
+    pub minute: u8,
+    pub month: u8,
+    pub day: u8,
+    pub game_speed: f32,
+    pub has_ever_cheated: bool,
+    pub riot_mode: bool,
+    pub max_wanted_level: u32,
+    pub money_drop_enabled: bool,
 }
 
 impl HeaderView
 {
-    pub(crate) fn read(save: &SaSaveFile) -> Option<Self>
+    pub fn read(save: &SaSaveFile) -> Option<Self>
     {
         let payload = save.payload(0);
         let version = read_u32(payload, 0)?;
@@ -62,18 +62,18 @@ impl HeaderView
 
 /// Script metadata from block 1's section.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct ScriptView
+pub struct ScriptView
 {
-    pub(crate) global_bytes: usize,
-    pub(crate) global_count: usize,
-    pub(crate) scm_size: u32,
-    pub(crate) mission_count: u32,
-    pub(crate) thread_count: u32,
+    pub global_bytes: usize,
+    pub global_count: usize,
+    pub scm_size: u32,
+    pub mission_count: u32,
+    pub thread_count: u32,
 }
 
 impl ScriptView
 {
-    pub(crate) fn read(save: &SaSaveFile) -> Option<Self>
+    pub fn read(save: &SaSaveFile) -> Option<Self>
     {
         let payload = save.payload(1);
         let globals = usize::try_from(read_u32(payload, 0)?).ok()?;
@@ -93,36 +93,36 @@ impl ScriptView
 
 /// One player's editable state from block 2.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct PlayerView
+pub struct PlayerView
 {
-    pub(crate) handle: u32,
-    pub(crate) model: u32,
-    pub(crate) health: f32,
-    pub(crate) armor: f32,
-    pub(crate) wanted_level: u8,
-    pub(crate) chaos: u32,
+    pub handle: u32,
+    pub model: u32,
+    pub health: f32,
+    pub armor: f32,
+    pub wanted_level: u8,
+    pub chaos: u32,
 }
 
 /// Player info block 15.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct PlayerInfoView
+pub struct PlayerInfoView
 {
-    pub(crate) money: i64,
-    pub(crate) money_on_screen: u32,
-    pub(crate) wasted_or_busted: bool,
-    pub(crate) infinite_run: bool,
-    pub(crate) fast_reload: bool,
-    pub(crate) fireproof: bool,
-    pub(crate) max_health: u8,
-    pub(crate) max_armor: u8,
-    pub(crate) free_busted: bool,
-    pub(crate) free_wasted: bool,
-    pub(crate) driveby: bool,
+    pub money: i64,
+    pub money_on_screen: u32,
+    pub wasted_or_busted: bool,
+    pub infinite_run: bool,
+    pub fast_reload: bool,
+    pub fireproof: bool,
+    pub max_health: u8,
+    pub max_armor: u8,
+    pub free_busted: bool,
+    pub free_wasted: bool,
+    pub driveby: bool,
 }
 
 impl PlayerInfoView
 {
-    pub(crate) fn read(save: &SaSaveFile) -> Option<Self>
+    pub fn read(save: &SaSaveFile) -> Option<Self>
     {
         let payload = save.payload(15);
         let money = i64::from(read_u32(payload, 4)? as i32);
@@ -145,20 +145,20 @@ impl PlayerInfoView
 
 /// Block 16: statistics and counters.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct StatsView
+pub struct StatsView
 {
-    pub(crate) float_stats: Vec<f32>,
-    pub(crate) int_stats: Vec<u32>,
-    pub(crate) peds_killed: Vec<u32>,
-    pub(crate) last_mission: String,
-    pub(crate) radio_play_counts: Vec<u32>,
-    pub(crate) mission_attempts: Vec<u32>,
-    pub(crate) stat_messages: Vec<u8>,
+    pub float_stats: Vec<f32>,
+    pub int_stats: Vec<u32>,
+    pub peds_killed: Vec<u32>,
+    pub last_mission: String,
+    pub radio_play_counts: Vec<u32>,
+    pub mission_attempts: Vec<u32>,
+    pub stat_messages: Vec<u8>,
 }
 
 impl StatsView
 {
-    pub(crate) fn read(save: &SaSaveFile) -> Option<Self>
+    pub fn read(save: &SaSaveFile) -> Option<Self>
     {
         let payload = save.payload(16);
         let floats = (0usize..82)
@@ -194,17 +194,17 @@ impl StatsView
 
 /// Block 20: gang-tag paint alphas.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct TagsView
+pub struct TagsView
 {
-    pub(crate) count: usize,
-    pub(crate) alphas: Vec<u8>,
-    pub(crate) fully_painted: usize,
-    pub(crate) unpainted: usize,
+    pub count: usize,
+    pub alphas: Vec<u8>,
+    pub fully_painted: usize,
+    pub unpainted: usize,
 }
 
 impl TagsView
 {
-    pub(crate) fn read(save: &SaSaveFile) -> Option<Self>
+    pub fn read(save: &SaSaveFile) -> Option<Self>
     {
         let payload = save.payload(20);
         let count = usize::try_from(read_u32(payload, 0)?).ok()?;
@@ -220,20 +220,20 @@ impl TagsView
 
 /// Block 23: gang-war state.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct GangWarsView
+pub struct GangWarsView
 {
-    pub(crate) enabled: bool,
-    pub(crate) stage: u32,
-    pub(crate) attack_gang: u32,
-    pub(crate) second_gang: u32,
-    pub(crate) strength: u32,
-    pub(crate) previous_territories: f32,
-    pub(crate) current_territories: f32,
+    pub enabled: bool,
+    pub stage: u32,
+    pub attack_gang: u32,
+    pub second_gang: u32,
+    pub strength: u32,
+    pub previous_territories: f32,
+    pub current_territories: f32,
 }
 
 impl GangWarsView
 {
-    pub(crate) fn read(save: &SaSaveFile) -> Option<Self>
+    pub fn read(save: &SaSaveFile) -> Option<Self>
     {
         let payload = save.payload(23);
         return Some(Self {
@@ -250,16 +250,16 @@ impl GangWarsView
 
 /// Block 24: unique stunt jumps.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct StuntJumpsView
+pub struct StuntJumpsView
 {
-    pub(crate) count: usize,
-    pub(crate) completed: Vec<usize>,
-    pub(crate) found: Vec<usize>,
+    pub count: usize,
+    pub completed: Vec<usize>,
+    pub found: Vec<usize>,
 }
 
 impl StuntJumpsView
 {
-    pub(crate) fn read(save: &SaSaveFile) -> Option<Self>
+    pub fn read(save: &SaSaveFile) -> Option<Self>
     {
         let payload = save.payload(24);
         let count = usize::try_from(read_u32(payload, 0)?).ok()?;
@@ -287,35 +287,35 @@ impl StuntJumpsView
 
 /// The typed projection a dump command prints.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct SaSaveDump
+pub struct SaSaveDump
 {
-    pub(crate) size: usize,
-    pub(crate) checksum_ok: bool,
-    pub(crate) stored_checksum: u32,
-    pub(crate) additive_checksum: u32,
-    pub(crate) padding_start: usize,
-    pub(crate) blocks: Vec<super::layout::SaveBlock>,
+    pub size: usize,
+    pub checksum_ok: bool,
+    pub stored_checksum: u32,
+    pub additive_checksum: u32,
+    pub padding_start: usize,
+    pub blocks: Vec<super::layout::SaveBlock>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) header: Option<HeaderView>,
+    pub header: Option<HeaderView>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) script: Option<ScriptView>,
-    pub(crate) players: Vec<PlayerView>,
+    pub script: Option<ScriptView>,
+    pub players: Vec<PlayerView>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) player_info: Option<PlayerInfoView>,
+    pub player_info: Option<PlayerInfoView>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) stats: Option<StatsView>,
+    pub stats: Option<StatsView>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) tags: Option<TagsView>,
+    pub tags: Option<TagsView>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) gang_wars: Option<GangWarsView>,
+    pub gang_wars: Option<GangWarsView>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) stunt_jumps: Option<StuntJumpsView>,
-    pub(crate) notes: Vec<String>,
+    pub stunt_jumps: Option<StuntJumpsView>,
+    pub notes: Vec<String>,
 }
 
 impl SaSaveDump
 {
-    pub(crate) fn read(save: &SaSaveFile) -> Self
+    pub fn read(save: &SaSaveFile) -> Self
     {
         let players = read_players(save);
         return Self {

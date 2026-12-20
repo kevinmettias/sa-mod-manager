@@ -18,22 +18,22 @@ use super::rebuild::finish_rebuilt;
 
 /// The report of a state copy: inputs, output, hashes and what was copied.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct CopyReport
+pub struct CopyReport
 {
-    pub(crate) source: String,
-    pub(crate) source_sha256: String,
-    pub(crate) target: String,
-    pub(crate) target_sha256: String,
-    pub(crate) output: String,
-    pub(crate) output_sha256: String,
-    pub(crate) checksum_ok: bool,
-    pub(crate) copied: Vec<String>,
-    pub(crate) notes: Vec<String>,
+    pub source: String,
+    pub source_sha256: String,
+    pub target: String,
+    pub target_sha256: String,
+    pub output: String,
+    pub output_sha256: String,
+    pub checksum_ok: bool,
+    pub copied: Vec<String>,
+    pub notes: Vec<String>,
 }
 
 /// Copy the selected blocks and named-field prefixes from `source_path` onto
 /// `target_path`, writing the result to `output_path`.
-pub(crate) fn copy_state(
+pub fn copy_state(
     source_path: &Path,
     target_path: &Path,
     output_path: &Path,

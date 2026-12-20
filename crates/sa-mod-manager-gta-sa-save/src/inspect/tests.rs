@@ -2,6 +2,36 @@
 
 use super::*;
 
+/// Unwrap a fixture value or fail the test with the fixture context.
+trait FixtureValue<Unwrapped>
+{
+    fn fixture(self, what: &str) -> Unwrapped;
+}
+
+impl<Unwrapped, Failure: std::fmt::Debug> FixtureValue<Unwrapped> for Result<Unwrapped, Failure>
+{
+    fn fixture(self, what: &str) -> Unwrapped
+    {
+        return match self
+        {
+            Ok(value) => value,
+            Err(err) => panic!("{what}: {err:?}"),
+        };
+    }
+}
+
+impl<Unwrapped> FixtureValue<Unwrapped> for Option<Unwrapped>
+{
+    fn fixture(self, what: &str) -> Unwrapped
+    {
+        return match self
+        {
+            Some(value) => value,
+            None => panic!("{what}"),
+        };
+    }
+}
+
 /// Fixture values: the save under judgment is what these name.
 const SAMPLE_MONEY: i32 = 123_456;
 const SAMPLE_MISSIONS: u32 = 41;

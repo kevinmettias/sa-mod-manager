@@ -1,10 +1,10 @@
 use super::*;
 use crate::prelude::FixtureValue;
 use crate::prelude::unix_now;
-use crate::workspace::sa_save::copy::copy_state;
-use crate::workspace::sa_save::edit::{apply_edits, refresh_checksum};
-use crate::workspace::sa_save::layout::{CHECKSUM_OFFSET, MARKER, SaSaveFile};
-use crate::workspace::sa_save::presets::preset_edits;
+use crate::editor::copy::copy_state;
+use crate::editor::edit::{apply_edits, refresh_checksum};
+use crate::editor::layout::{CHECKSUM_OFFSET, MARKER, SaSaveFile};
+use crate::editor::presets::preset_edits;
 
 fn sample_file(name: &str) -> std::path::PathBuf
 {
@@ -21,7 +21,7 @@ fn sample_file(name: &str) -> std::path::PathBuf
 /// Build a fixture variant holding `count` gang tags.
 fn fixture_with_tags(count: usize) -> Vec<u8>
 {
-    let base = super::tests::sample_save_for_editing();
+    let base = super::fixture::sample_save_for_editing();
     let save = SaSaveFile::parse(base).fixture("parse base fixture");
     let mut bytes = Vec::new();
     for (number, entry) in save.blocks.iter().enumerate()
@@ -51,7 +51,7 @@ fn fixture_with_tags(count: usize) -> Vec<u8>
 #[test]
 fn presets_expand_to_explicit_writes_and_apply()
 {
-    let fixture = super::tests::sample_save_for_editing();
+    let fixture = super::fixture::sample_save_for_editing();
     let save = SaSaveFile::parse(fixture).fixture("parse");
     let tags = preset_edits(&save, "tags-complete").fixture("tags preset");
     assert_eq!(tags.len(), 5, "one write per tag");
@@ -76,7 +76,7 @@ fn presets_expand_to_explicit_writes_and_apply()
 
 fn sample_for_presets() -> Vec<u8>
 {
-    return super::tests::sample_save_for_editing();
+    return super::fixture::sample_save_for_editing();
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn copy_state_copies_a_block_and_named_prefix_into_a_new_file()
     let source = root.join("source.b");
     let target = root.join("target.b");
     let output = root.join("output.b");
-    let fixture = super::tests::sample_save_for_editing();
+    let fixture = super::fixture::sample_save_for_editing();
     std::fs::write(&source, &fixture).fixture("write source");
     let mut target_save = SaSaveFile::parse(fixture.clone()).fixture("parse target");
     apply_edits(
@@ -123,7 +123,7 @@ fn copy_state_rebuilds_the_layout_when_a_variable_block_changes_length()
     let source = root.join("source.b");
     let target = root.join("target.b");
     let output = root.join("output.b");
-    std::fs::write(&source, super::tests::sample_save_for_editing()).fixture("write source");
+    std::fs::write(&source, super::fixture::sample_save_for_editing()).fixture("write source");
     std::fs::write(&target, fixture_with_tags(3)).fixture("write target");
     let report = copy_state(&source, &target, &output, &[20], &[]).fixture("copy resized block");
     assert!(report.checksum_ok);
@@ -137,7 +137,7 @@ fn copy_state_rebuilds_the_layout_when_a_variable_block_changes_length()
 #[test]
 fn count_edits_resize_tags_and_stunt_jumps_then_fill_new_entries()
 {
-    let fixture = super::tests::sample_save_for_editing();
+    let fixture = super::fixture::sample_save_for_editing();
     let mut save = SaSaveFile::parse(fixture).fixture("parse");
     apply_edits(
         &mut save,
@@ -174,7 +174,7 @@ fn count_edits_resize_tags_and_stunt_jumps_then_fill_new_entries()
 #[test]
 fn count_edits_resize_car_generators_paths_and_after_death_starts()
 {
-    let fixture = super::tests::sample_save_for_editing();
+    let fixture = super::fixture::sample_save_for_editing();
     let mut save = SaSaveFile::parse(fixture).fixture("parse");
     let edits = [
         ("car_generator.count", "2"),
@@ -207,7 +207,7 @@ fn count_edits_resize_car_generators_paths_and_after_death_starts()
 #[test]
 fn every_enumerated_address_resolves_and_family_fields_edit()
 {
-    let fixture = super::tests::sample_save_for_editing();
+    let fixture = super::fixture::sample_save_for_editing();
     let mut save = SaSaveFile::parse(fixture).fixture("parse");
     let fields = enumerate(&save);
     assert!(fields.len() > 1000, "the fixture enumerates all family fields");

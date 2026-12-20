@@ -11,14 +11,14 @@ use super::layout::{SaSaveFile, read_u32};
 
 /// One preset name and what it writes.
 #[derive(Clone, Copy, Debug, Serialize)]
-pub(crate) struct PresetInfo
+pub struct PresetInfo
 {
-    pub(crate) name: &'static str,
-    pub(crate) description: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
 }
 
 /// Every preset offered to the CLI and UI.
-pub(crate) const PRESETS: [PresetInfo; 7] = [
+pub const PRESETS: [PresetInfo; 7] = [
     PresetInfo {
         name: "tags-complete",
         description: "paint every gang tag to full alpha (255)",
@@ -67,13 +67,13 @@ const WEAPON_LOADOUT: [(u32, u32); 13] = [
 ];
 
 /// List the presets with their descriptions.
-pub(crate) fn preset_list() -> &'static [PresetInfo]
+pub fn preset_list() -> &'static [PresetInfo]
 {
     return &PRESETS;
 }
 
 /// Expand one preset into explicit `(address, value)` edits for this save.
-pub(crate) fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String)>, AppError>
+pub fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String)>, AppError>
 {
     let edits = match name
     {

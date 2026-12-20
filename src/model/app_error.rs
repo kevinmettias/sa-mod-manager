@@ -86,6 +86,26 @@ impl From<io::Error> for AppError
     }
 }
 
+impl From<sa_mod_manager_gta_sa_save::SaveError> for AppError
+{
+    fn from(value: sa_mod_manager_gta_sa_save::SaveError) -> Self
+    {
+        return match value
+        {
+            sa_mod_manager_gta_sa_save::SaveError::Io(err) => AppError::Io(err),
+            sa_mod_manager_gta_sa_save::SaveError::Tool(message) => AppError::Tool(message),
+            sa_mod_manager_gta_sa_save::SaveError::Usage(message) => AppError::Usage(message),
+            sa_mod_manager_gta_sa_save::SaveError::Context { message, source } =>
+            {
+                AppError::Context {
+                    message,
+                    source: Box::new((*source).into()),
+                }
+            }
+        };
+    }
+}
+
 impl From<sa_mod_manager_gta_sa_img::ImgError> for AppError
 {
     fn from(value: sa_mod_manager_gta_sa_img::ImgError) -> Self

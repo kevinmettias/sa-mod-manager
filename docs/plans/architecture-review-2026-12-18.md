@@ -416,7 +416,13 @@ CLEO, ModLoader or OpenIV behavior.
    independent `sa-mod-manager-gta-sa-img` crate (its own `ImgError` with a
    host conversion onto `AppError`; `src/workspace/asset_inspect.rs` is a thin
    facade). The crate is a workspace member with no dependency on the
-   application and is covered by the architecture boundary guard.
+   application and is covered by the architecture boundary guard. GTA SA save
+   inspection and bounded editing (`read_save`, `dump_save`, field
+   enumeration/presets, state copy and in-place/derived `edit_save`) likewise
+   moved into the independent `sa-mod-manager-gta-sa-save` crate with its own
+   `SaveError` conversion; the core keeps only facade exports and supplies the
+   manager's default backup directory to the crate. The save-layout parity
+   test stays in core and consumes the crate's public reader and fixture.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

@@ -25,7 +25,7 @@ pub(super) fn index(parts: &[&str], position: usize) -> Result<usize, AppError>
 }
 
 /// Resolve a named or raw address against the save's block table.
-pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppError>
+pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppError>
 {
     let parts: Vec<&str> = address.split('.').collect();
     let head = *parts.first().ok_or_else(|| unknown(address))?;

@@ -5,7 +5,7 @@ use super::{Serialize, Path, AppError, ErrorContext, fs, SA_SAVE_BYTES, u32_at, 
 /// Open a save only if the untouched document re-serializes byte for byte and
 /// its checksum verifies. A save the editor cannot reproduce exactly is refused
 /// rather than edited with unknown consequences.
-pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError>
+pub fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError>
 {
     let bytes = fs::read(path)
         .with_context(|| format!("read save file {}", path.display()))?;
@@ -149,7 +149,7 @@ pub(super) fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppErr
 /// A checksum-valid GTA SA save opened for bounded semantic edits. The bytes
 /// are held in memory; the source file is never written.
 #[derive(Clone, Debug)]
-pub(crate) struct SaSaveDocument
+pub struct SaSaveDocument
 {
     pub(super) source: PathBuf,
     pub(super) original_sha256: String,
@@ -162,18 +162,18 @@ pub(crate) struct SaSaveDocument
 
 /// What a derived save changed, and the hashes that identify both sides.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct SaSaveEditReport
+pub struct SaSaveEditReport
 {
-    pub(crate) source: String,
-    pub(crate) output: String,
-    pub(crate) source_sha256: String,
-    pub(crate) output_sha256: String,
-    pub(crate) changes: Vec<String>,
+    pub source: String,
+    pub output: String,
+    pub source_sha256: String,
+    pub output_sha256: String,
+    pub changes: Vec<String>,
 }
 
 impl SaSaveDocument
 {
-    pub(crate) fn name(&self) -> &str
+    pub fn name(&self) -> &str
     {
         let start = self.name_offset;
         let end = start.saturating_add(SA_NAME_BYTES);
@@ -182,7 +182,7 @@ impl SaSaveDocument
         return std::str::from_utf8(raw.get(..end).unwrap_or_default()).unwrap_or_default();
     }
 
-    pub(crate) fn money(&self) -> i64
+    pub fn money(&self) -> i64
     {
         return i64::from(
             u32_at(&self.bytes, self.money_offset).unwrap_or_default() as i32,
@@ -192,7 +192,7 @@ impl SaSaveDocument
     /// Set the save name. The field has 100 bytes including the terminator, so
     /// at most 99 UTF-8 bytes are accepted; control characters are refused
     /// because the game's own name display does not define them.
-    pub(crate) fn set_name(&mut self, name: &str) -> Result<(), AppError>
+    pub fn set_name(&mut self, name: &str) -> Result<(), AppError>
     {
         let name = name.trim();
         if name.is_empty()
@@ -235,7 +235,7 @@ impl SaSaveDocument
 
     /// Set the player's money. The stored field is a signed 32-bit value; the
     /// editor accepts the game's displayable non-negative range only.
-    pub(crate) fn set_money(&mut self, money: i64) -> Result<(), AppError>
+    pub fn set_money(&mut self, money: i64) -> Result<(), AppError>
     {
         if !(0..=SA_MONEY_MAX).contains(&money)
         {
@@ -259,7 +259,7 @@ impl SaSaveDocument
     }
 
     /// Serialize the edited document with a freshly calculated checksum.
-    pub(crate) fn to_bytes(&self) -> Vec<u8>
+    pub fn to_bytes(&self) -> Vec<u8>
     {
         let mut bytes = self.bytes.clone();
         rewrite_checksum(&mut bytes);
@@ -270,14 +270,14 @@ impl SaSaveDocument
     /// and confirm its checksum and semantic fields. The source is hashed again
     /// after the write; a change means the original was modified concurrently,
     /// which the editor reports rather than hides.
-    pub(crate) fn write_derived(
+    pub fn write_derived(
         &self,
         output: &Path,
     ) -> Result<SaSaveEditReport, AppError>
     {
         // A bare file name names the working folder; its own parent is the
         // empty path, which is no directory.
-        let output = &crate::reporting::absolute_path(output.to_path_buf());
+        let output = &super::absolute_path(output.to_path_buf());
         let source_canonical = fs::canonicalize(&self.source)
             .unwrap_or_else(|_| self.source.clone());
         let output_canonical = if output.exists()

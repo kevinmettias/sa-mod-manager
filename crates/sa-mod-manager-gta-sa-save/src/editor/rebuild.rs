@@ -32,7 +32,7 @@ const PATH_STRIDE: usize = 0x1C;
 /// Apply a count-changing edit (`tags.count`, `stunt_jump.count`) by resizing
 /// the block, rebuilding the file and reparsing it into `save`. Returns `None`
 /// when the address is not a structural count.
-pub(crate) fn structural_edit(
+pub fn structural_edit(
     save: &mut SaSaveFile,
     address: &str,
     value: &str,
@@ -175,7 +175,7 @@ fn resize_car_generators(save: &mut SaSaveFile, value: &str) -> Result<EditChang
 
 /// Reassemble the save with one block's payload replaced, keeping every other
 /// payload and gap byte-identical, then finish the rebuilt layout.
-pub(crate) fn replace_block_payload(
+pub fn replace_block_payload(
     save: &SaSaveFile,
     block: usize,
     payload: &[u8],
@@ -204,7 +204,7 @@ pub(crate) fn replace_block_payload(
 
 /// Pad a block stream to the checksum offset with the echo padding rule and
 /// refresh the checksum.
-pub(crate) fn finish_rebuilt(mut bytes: Vec<u8>) -> Result<Vec<u8>, AppError>
+pub fn finish_rebuilt(mut bytes: Vec<u8>) -> Result<Vec<u8>, AppError>
 {
     if bytes.len() > CHECKSUM_OFFSET
     {

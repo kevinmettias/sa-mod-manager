@@ -110,7 +110,7 @@ const CARGEN_FIELDS: [(&str, usize, FieldKind); 18] = [
 ];
 
 /// Resolve one of the world-array address families.
-pub(crate) fn resolve(
+pub fn resolve(
     save: &SaSaveFile,
     address: &str,
     parts: &[&str],
@@ -354,7 +354,7 @@ fn resolve_numberplate(
 }
 
 /// Every named address these families contribute to the dump/diff/UI listing.
-pub(crate) fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
+pub fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
 {
     out.push("pickup.active_count".to_string());
     out.push("pickup.message_counter".to_string());

@@ -1,8 +1,8 @@
 use super::*;
 use crate::prelude::FixtureValue;
 use crate::prelude::unix_now;
-use crate::workspace::sa_save::address::resolve;
-use crate::workspace::sa_save::edit::edit_save;
+use crate::editor::address::resolve;
+use crate::editor::edit::edit_save;
 
 fn sample_file(name: &str) -> std::path::PathBuf
 {
@@ -19,7 +19,7 @@ fn sample_file(name: &str) -> std::path::PathBuf
 #[test]
 fn resolves_named_and_raw_addresses()
 {
-    let fixture = super::tests::sample_save_for_editing();
+    let fixture = super::fixture::sample_save_for_editing();
     let save = SaSaveFile::parse(fixture).fixture("parse");
     let money = resolve(&save, "player_info.money").fixture("money address");
     assert_eq!(money.read(&save.bytes), Some("123456".to_string()));
@@ -37,7 +37,7 @@ fn resolves_named_and_raw_addresses()
 #[test]
 fn applies_edits_refreshes_checksum_and_round_trips()
 {
-    let fixture = super::tests::sample_save_for_editing();
+    let fixture = super::fixture::sample_save_for_editing();
     let mut save = SaSaveFile::parse(fixture).fixture("parse");
     let changes = super::edit::apply_edits(
         &mut save,
@@ -70,13 +70,14 @@ fn in_place_edit_saves_a_verified_backup_and_output_edit_leaves_source()
 {
     let root = sample_file("edit");
     let path = root.join("GTASAsf1.b");
-    let original = super::tests::sample_save_for_editing();
+    let original = super::fixture::sample_save_for_editing();
     std::fs::write(&path, &original).fixture("write fixture save");
     let backup_dir = root.join("backups");
     let report = edit_save(
         &path,
         None,
         Some(&backup_dir),
+        &root.join("default-backups"),
         &[("player_info.money".to_string(), "5000".to_string())],
     )
     .fixture("in-place edit");
@@ -90,6 +91,7 @@ fn in_place_edit_saves_a_verified_backup_and_output_edit_leaves_source()
         &path,
         Some(&output),
         None,
+        &root.join("default-backups"),
         &[("tags.0".to_string(), "0".to_string())],
     )
     .fixture("derived edit");

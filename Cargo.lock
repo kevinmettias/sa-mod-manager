@@ -2649,6 +2649,7 @@ dependencies = [
  "sa-mod-manager-file-system",
  "sa-mod-manager-game-strategies",
  "sa-mod-manager-gta-sa-img",
+ "sa-mod-manager-gta-sa-save",
  "sa-mod-manager-gta-sa-version",
  "sa-mod-manager-modloader-ini",
  "sa-mod-manager-plugin-host",
@@ -2723,6 +2724,15 @@ dependencies = [
  "sa-mod-manager-content-identity",
  "serde",
  "sha2",
+]
+
+[[package]]
+name = "sa-mod-manager-gta-sa-save"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
+ "serde",
 ]
 
 [[package]]
