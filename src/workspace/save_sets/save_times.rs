@@ -11,11 +11,27 @@
 //! spacing tied GTA IV saves by their in-game timestamps keeps the save the
 //! player actually made newest.
 
-use sa_mod_manager_gta_iv_save::{SaveRecencyKey, is_save_name, recency_key};
 use super::{Path, PathBuf, SaveFileManifest, BTreeMap, AppError, ErrorContext, Duration, UNIX_EPOCH, fs};
 
-#[cfg(test)]
+#[cfg(feature = "game-support")]
+use sa_mod_manager_gta_iv_save::{SaveRecencyKey, is_save_name, recency_key};
+#[cfg(all(test, feature = "game-support"))]
 pub(crate) use sa_mod_manager_gta_iv_save::sample_save_bytes as sample_gta_iv_save_bytes;
+
+#[cfg(not(feature = "game-support"))]
+type SaveRecencyKey = (u64, u64);
+
+#[cfg(not(feature = "game-support"))]
+fn is_save_name(_name: &str) -> bool
+{
+    return false;
+}
+
+#[cfg(not(feature = "game-support"))]
+fn recency_key(_path: &Path, _name: &str) -> Option<SaveRecencyKey>
+{
+    return None;
+}
 
 /// How far the newest save is placed above another save holding the same
 /// recorded modification time. One second keeps the order strict even on

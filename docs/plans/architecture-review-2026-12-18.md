@@ -272,8 +272,9 @@ from configured roots, and are self-contained directories ready to move).
    new builtin codec crate in the independent-crate guard. The `builtin-codecs`
    Cargo feature makes the official codec crate optional at the manifest level,
    and the default `game-support` feature makes the GTA SA version-detector and
-   readme-parser crates optional (a capability-free generic core falls back to
-   an unreadable version type and no readme heuristic), while the default
+   readme-parser crates and GTA IV save-recency crate optional (a
+   capability-free generic core falls back to an unreadable version type, no
+   readme heuristic, and no GTA IV save-recency tie-break), while the default
    `game-doctors` feature gates the optional game-doctor crate
    (GTA IV/V/Saints Row findings, GTA SA install checks and ModLoader doctor
    findings) and the package/workspace wiring that feeds it; `cargo check --lib
