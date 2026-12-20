@@ -1,6 +1,7 @@
 //! Bootstrap loaders, root ASI plugins, CLEO files and directly changed game files that adoption lists but never adopts.
 
 use super::{Path, inspect_infrastructure, fs, collect_files_recursive, DirectChange, UNIX_EPOCH};
+use crate::capabilities::package_store::AdoptSpec;
 
 pub(super) struct BootstrapInventory
 {
@@ -8,14 +9,10 @@ pub(super) struct BootstrapInventory
     pub(super) root_asis: Vec<String>,
 }
 
-pub(super) const BOOTSTRAP_ASIS: [&str; 4] = [
-    "cleo.asi",
-    "modloader.asi",
-    "_nodep.asi",
-    "crashinfo.sa.asi",
-];
-
-pub(super) fn bootstrap_and_root_asis(game_root: &Path) -> BootstrapInventory
+pub(super) fn bootstrap_and_root_asis(
+    game_root: &Path,
+    spec: Option<&AdoptSpec>,
+) -> BootstrapInventory
 {
     let mut bootstrap = Vec::new();
     for item in inspect_infrastructure(game_root)
@@ -24,10 +21,19 @@ pub(super) fn bootstrap_and_root_asis(game_root: &Path) -> BootstrapInventory
     {
         bootstrap.push(format!("{} ({})", item.label, item.relative));
     }
-    if game_root.join("modloader").join("_ESSENTIALS").is_dir()
+    if let Some(spec) = spec
     {
-        bootstrap.push("modloader/_ESSENTIALS".to_string());
+        for folder in &spec.bootstrap_folders
+        {
+            if game_root.join(folder).is_dir()
+            {
+                bootstrap.push(folder.clone());
+            }
+        }
     }
+    let runtime_files: &[String] = spec
+        .map(|spec| spec.runtime_files.as_slice())
+        .unwrap_or(&[]);
     let mut root_asis = Vec::new();
     if let Ok(entries) = fs::read_dir(game_root)
     {
@@ -35,7 +41,7 @@ pub(super) fn bootstrap_and_root_asis(game_root: &Path) -> BootstrapInventory
         {
             let name = entry.file_name().to_string_lossy().to_string();
             let lower = name.to_ascii_lowercase();
-            if lower.ends_with(".asi") && !BOOTSTRAP_ASIS.contains(&lower.as_str())
+            if lower.ends_with(".asi") && !runtime_files.contains(&lower)
             {
                 root_asis.push(name);
             }
@@ -52,23 +58,18 @@ pub(super) fn count_files(root: &Path) -> usize
         .unwrap_or(0);
 }
 
-pub(super) const DIRECT_PATHS: [&str; 7] = [
-    "models/player.img",
-    "models/gta3.img",
-    "models/gta_int.img",
-    "anim/ped.ifp",
-    "text/american.gxt",
-    "data/clothes.dat",
-    "data/shopping.dat",
-];
-
-pub(super) fn direct_changes(game_root: &Path) -> Vec<DirectChange>
+pub(super) fn direct_changes(game_root: &Path, spec: Option<&AdoptSpec>) -> Vec<DirectChange>
 {
+    let Some(spec) = spec else
+    {
+        return Vec::new();
+    };
     let mut changes = Vec::new();
-    for relative in DIRECT_PATHS
+    for relative in &spec.direct_paths
     {
         let path = game_root.join(relative);
-        let Ok(metadata) = fs::metadata(&path) else {
+        let Ok(metadata) = fs::metadata(&path) else
+        {
             continue;
         };
         if !metadata.is_file()
@@ -76,7 +77,7 @@ pub(super) fn direct_changes(game_root: &Path) -> Vec<DirectChange>
             continue;
         }
         changes.push(DirectChange {
-            path: relative.to_string(),
+            path: relative.clone(),
             bytes: metadata.len(),
             mtime_unix: metadata
                 .modified()

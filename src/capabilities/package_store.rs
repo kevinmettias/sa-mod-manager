@@ -529,6 +529,16 @@ pub(crate) struct AdoptSpec
     /// user mods.
     pub(crate) runtime_patch_names: Vec<String>,
     pub(crate) runtime_patch_prefixes: Vec<String>,
+    /// ModLoader child folders adoption ignores as runtime content.
+    pub(crate) ignored_folders: Vec<String>,
+    /// Game-relative folders reported as bootstrap inventory when present.
+    pub(crate) bootstrap_folders: Vec<String>,
+    /// Root ASI file names reported as runtime bootstrap rather than user mods.
+    pub(crate) runtime_files: Vec<String>,
+    /// Game-relative direct edits listed by adoption without attribution.
+    pub(crate) direct_paths: Vec<String>,
+    /// Folder whose game-tree file list adoption counts (for example `CLEO`).
+    pub(crate) counted_folder: Option<String>,
 }
 
 /// A store launcher program a launch hands off to, identified by its program
@@ -1665,13 +1675,50 @@ fn merge_adopt_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loaded
                 spec.runtime_patch_prefixes.push(prefix.clone());
             }
         }
+        for folder in &adopt.ignored_folders
+        {
+            if !spec.ignored_folders.contains(folder)
+            {
+                spec.ignored_folders.push(folder.clone());
+            }
+        }
+        for folder in &adopt.bootstrap_folders
+        {
+            if !spec.bootstrap_folders.contains(folder)
+            {
+                spec.bootstrap_folders.push(folder.clone());
+            }
+        }
+        for name in &adopt.runtime_files
+        {
+            if !spec.runtime_files.contains(name)
+            {
+                spec.runtime_files.push(name.clone());
+            }
+        }
+        for path in &adopt.direct_paths
+        {
+            if !spec.direct_paths.contains(path)
+            {
+                spec.direct_paths.push(path.clone());
+            }
+        }
+        if spec.counted_folder.is_none()
+        {
+            spec.counted_folder = adopt.counted_folder.clone();
+        }
     }
     resolved.adopt = (declared
         || !spec.style.is_empty()
         || !spec.folders.is_empty()
         || !spec.bootstrap.is_empty()
         || !spec.runtime_patch_names.is_empty()
-        || !spec.runtime_patch_prefixes.is_empty())
+        || !spec.runtime_patch_prefixes.is_empty()
+        || !spec.ignored_folders.is_empty()
+        || !spec.bootstrap_folders.is_empty()
+        || !spec.runtime_files.is_empty()
+        || !spec.direct_paths.is_empty()
+        || spec.counted_folder.is_some())
     .then_some(spec);
 }
 
@@ -4680,6 +4727,45 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
             .map(|prefix| prefix.trim().to_lowercase())
             .filter(|prefix| !prefix.is_empty())
             .collect();
+    let ignored_folders: Vec<String> = optional_string_list(table, "ignored_folders")?
+        .into_iter()
+        .map(|folder| folder.trim().to_lowercase())
+        .filter(|folder| !folder.is_empty())
+        .collect();
+    let bootstrap_folders = optional_string_list(table, "bootstrap_folders")?;
+    for folder in &bootstrap_folders
+    {
+        validate_relative_destination("adopt bootstrap folder", folder)?;
+    }
+    let runtime_files: Vec<String> = optional_string_list(table, "runtime_files")?
+        .into_iter()
+        .map(|name| name.trim().to_lowercase())
+        .filter(|name| !name.is_empty())
+        .collect();
+    let direct_paths = optional_string_list(table, "direct_paths")?;
+    for path in &direct_paths
+    {
+        validate_relative_destination("adopt direct path", path)?;
+    }
+    let counted_folder = match table.get("counted_folder")
+    {
+        None => None,
+        Some(value) =>
+        {
+            let Some(folder) = value.as_str() else
+            {
+                return Err("field `adopt.counted_folder` must be a string".to_string());
+            };
+            let folder = folder.trim().trim_matches('/').to_string();
+            if folder.is_empty()
+                || folder == "."
+                || folder.split('/').any(|part| part.is_empty() || part == "..")
+            {
+                return Err(format!("adopt counted_folder `{folder}` must be a relative game folder"));
+            }
+            Some(folder)
+        }
+    };
     if style == "loose" && folders.is_empty() && bootstrap.is_empty()
     {
         return Err("loose adopt capability must declare `folders` or `bootstrap`".to_string());
@@ -4690,6 +4776,11 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
         bootstrap,
         runtime_patch_names,
         runtime_patch_prefixes,
+        ignored_folders,
+        bootstrap_folders,
+        runtime_files,
+        direct_paths,
+        counted_folder,
     });
 }
 

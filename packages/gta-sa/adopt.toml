@@ -1,2 +1,15 @@
 [adopt]
 style = "modloader"
+ignored_folders = ["_ESSENTIALS"]
+bootstrap_folders = ["modloader/_ESSENTIALS"]
+runtime_files = ["cleo.asi", "modloader.asi", "_nodep.asi", "crashinfo.sa.asi"]
+direct_paths = [
+    "models/player.img",
+    "models/gta3.img",
+    "models/gta_int.img",
+    "anim/ped.ifp",
+    "text/american.gxt",
+    "data/clothes.dat",
+    "data/shopping.dat",
+]
+counted_folder = "CLEO"

@@ -144,9 +144,12 @@ fn collect_modloader_adopt(
     let profile = read_active_profile(game_root);
     let known_folders = manager_mod_folders(game_root);
     let known_ids = manager_mod_ids(game_root);
-    let mut candidates = modloader_candidates(game_root, &known_folders, &known_ids)?;
+    let ignored_folders: &[String] = spec
+        .map(|spec| spec.ignored_folders.as_slice())
+        .unwrap_or(&[]);
+    let mut candidates = modloader_candidates(game_root, &known_folders, &known_ids, ignored_folders)?;
     candidates.sort_by(|left, right| left.folder.cmp(&right.folder));
-    let inventory = bootstrap_and_root_asis(game_root);
+    let inventory = bootstrap_and_root_asis(game_root, spec);
     let mut bootstrap = inventory.bootstrap;
     if let Some(spec) = spec
     {
@@ -163,8 +166,10 @@ fn collect_modloader_adopt(
         }
     }
     let root_asis = inventory.root_asis;
-    let cleo_files = count_files(&game_root.join("CLEO"));
-    let direct_changes = direct_changes(game_root);
+    let cleo_files = spec
+        .and_then(|spec| spec.counted_folder.as_ref())
+        .map_or(0, |folder| count_files(&game_root.join(folder)));
+    let direct_changes = direct_changes(game_root, spec);
     let mut warnings = Vec::new();
     if !game_root.join("modloader").is_dir()
     {

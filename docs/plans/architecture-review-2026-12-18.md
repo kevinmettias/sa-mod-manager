@@ -64,8 +64,8 @@ from configured roots, and are self-contained directories ready to move).
    strategies, placement, compatibility, saves, bootstrap, diagnostics, adopt,
    launch, hazards, loader/readme vocabulary, component rules, path context
    hints, detection-only dependency catalog, infrastructure checklist, loader
-   markers/search folders, runtime library preflight rules, readme runtime-step
-   vocabulary (shared `readme-runtimes` package), package script hooks and
+   markers/search folders, runtime library preflight rules, adoption inventory
+   paths/folders/runtime files, readme runtime-step vocabulary (shared `readme-runtimes` package), package script hooks and
    loader search folders for online-safety checks, runtime loader names and
    doctor profiles. Root resolution matches every loaded package,
    compiled or external, through its declared discovery spec; there is no

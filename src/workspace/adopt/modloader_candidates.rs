@@ -6,6 +6,7 @@ pub(super) fn modloader_candidates(
     game_root: &Path,
     known_folders: &BTreeMap<String, (String, String)>,
     known_ids: &BTreeMap<String, String>,
+    ignored_folders: &[String],
 ) -> Result<Vec<AdoptCandidate>, AppError>
 {
     let root = game_root.join("modloader");
@@ -16,8 +17,11 @@ pub(super) fn modloader_candidates(
     {
         let entry = entry?;
         let folder = entry.file_name().to_string_lossy().to_string();
+        let ignored = ignored_folders
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(&folder));
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if !entry.file_type()?.is_dir() || folder.starts_with('.') || folder == "_ESSENTIALS"
+        if !entry.file_type()?.is_dir() || folder.starts_with('.') || ignored
         {
             continue;
         }
