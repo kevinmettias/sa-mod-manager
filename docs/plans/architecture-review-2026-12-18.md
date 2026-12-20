@@ -350,10 +350,11 @@ from configured roots, and are self-contained directories ready to move).
    `gta-sa-save` feature makes the GTA SA save codec crate optional (without it
    save inspection/editing report the capability unavailable and metadata
    lookup returns none).
-   The architecture suite also asserts that compiled fallback flags live only
-   in the package manifests that own them (`gta-sa` for save/IMG/Special K
-   local/readme heuristic/version detector, `gta-iv` for save recency) and are
-   not silently enabled by other bundled games. The architecture suite
+   The architecture suite scans every bundled package manifest and asserts
+   that compiled fallback flags live only in the package manifests that own
+   them (`gta-sa` for save/IMG/Special K local/readme heuristic/version
+   detector, `gta-iv` for save recency) and are not silently enabled by any
+   other bundled or shared package. The architecture suite
    (`tests/architecture.rs`) now gates the manifest
    boundary itself: every game/tool-specific workspace dependency must be
    optional and bound to a `dep:` feature, and only the generic

@@ -230,40 +230,34 @@ fn compiled_fallback_flags_live_in_package_manifests()
         "compiled_version_detector",
     ];
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let read = |package: &str| -> toml::Table {
-        let path = root.join("packages").join(package).join("package.toml");
+    let packages_root = root.join("packages");
+    let mut packages: Vec<String> = fs::read_dir(&packages_root)
+        .expect("read packages directory")
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.path().join("package.toml").is_file())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    packages.sort();
+    assert!(packages.iter().any(|package| package == "gta-sa"));
+    assert!(packages.iter().any(|package| package == "gta-iv"));
+    for package in &packages
+    {
+        let path = packages_root.join(package).join("package.toml");
         let text = fs::read_to_string(path).expect("read package manifest");
-        return toml::from_str(&text).expect("parse package manifest");
-    };
-    let gta_sa = read("gta-sa");
-    for flag in [
-        "compiled_save_codec",
-        "compiled_img_archive",
-        "compiled_special_k_local",
-        "compiled_readme_heuristic",
-        "compiled_version_detector",
-    ]
-    {
-        assert_eq!(
-            gta_sa.get(flag).and_then(toml::Value::as_bool),
-            Some(true),
-            "gta-sa package opts into `{flag}`"
-        );
-    }
-    assert_eq!(
-        read("gta-iv").get("compiled_save_recency").and_then(toml::Value::as_bool),
-        Some(true),
-        "gta-iv package opts into compiled save recency"
-    );
-    for package in ["gta-v", "saints-row-2", "saints-row-3", "saints-row-3-remastered"]
-    {
-        let manifest = read(package);
+        let manifest: toml::Table = toml::from_str(&text).expect("parse package manifest");
         for flag in FLAGS
         {
-            assert_ne!(
-                manifest.get(flag).and_then(toml::Value::as_bool),
-                Some(true),
-                "{package} does not silently enable compiled fallback `{flag}`"
+            let expected = match (package.as_str(), flag)
+            {
+                ("gta-sa", "compiled_save_codec" | "compiled_img_archive" | "compiled_special_k_local"
+                    | "compiled_readme_heuristic" | "compiled_version_detector") => true,
+                ("gta-iv", "compiled_save_recency") => true,
+                _ => false,
+            };
+            assert_eq!(
+                manifest.get(flag).and_then(toml::Value::as_bool) == Some(true),
+                expected,
+                "{package} compiled fallback `{flag}` declaration matches its owner"
             );
         }
     }
