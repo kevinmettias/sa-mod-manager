@@ -2643,6 +2643,7 @@ dependencies = [
  "rfd",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
+ "sa-mod-manager-gta-sa-codec",
  "sa-mod-manager-gta-v-codec",
  "sa-mod-manager-record-log",
  "serde",
@@ -2666,6 +2667,14 @@ dependencies = [
 [[package]]
 name = "sa-mod-manager-file-system"
 version = "0.1.0"
+
+[[package]]
+name = "sa-mod-manager-gta-sa-codec"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "sa-mod-manager-content-identity",
+]
 
 [[package]]
 name = "sa-mod-manager-gta-v-codec"

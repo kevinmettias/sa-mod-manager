@@ -80,10 +80,11 @@ from configured roots, and are self-contained directories ready to move).
    the open `GameId`, and package loading asks `is_compiled_adapter_game`.
 3. **Built-in codecs:** which built-ins are active is package-declared through
    `codecs.toml` (`[[builtin]]`), with a parity test against the compiled
-   implementations. The GTA V save codec implementation now lives in the
-   workspace crate `sa-mod-manager-gta-v-codec` behind a thin host wrapper, a
-   first plugin-owned codec crate; the remaining built-ins stay compiled in the
-   application and module-based official codecs remain open.
+   implementations. The GTA V save codec and GTA SA radar/position codecs now
+   live in workspace crates (`sa-mod-manager-gta-v-codec`,
+   `sa-mod-manager-gta-sa-codec`) behind thin host wrappers; the Saints Row
+   built-ins stay compiled in the application and module-based official codecs
+   remain open.
 4. **`TargetKind` / `Component` enums:** package component rules are matched
    before compiled detection, so a package can claim any path (including ones
    built-in detectors recognise) with an open `ComponentId` and route it
@@ -108,10 +109,10 @@ from configured roots, and are self-contained directories ready to move).
    host-validated operations remain open.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, and the first game-owned codec crate
-   (`sa-mod-manager-gta-v-codec`) has been extracted from the application with
-   the architecture test forbidding it from depending on the app; no game is
-   in an independent repository and most game-specific host code remains in
-   this crate.
+   (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`) and the
+   architecture test forbids them from depending on the app; no game is in an
+   independent repository and most game-specific host code remains in this
+   crate.
 7. **Structural boundary enforcement:** the source scanner is test-based but
    now enforces production code after `#[cfg(test)]` items and forbids even
    naming `GameAdapterId` in production. Crate-level dependency isolation

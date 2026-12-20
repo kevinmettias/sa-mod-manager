@@ -1,0 +1,12 @@
+[package]
+name = "sa-mod-manager-gta-sa-codec"
+version = "0.1.0"
+edition = "2024"
+description = "GTA San Andreas codecs: radar tiles from gta3.img and collectible position sources"
+
+[lints]
+workspace = true
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
