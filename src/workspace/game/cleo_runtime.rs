@@ -4,9 +4,9 @@
 use super::{Path, PathBuf};
 
 pub(crate) use sa_mod_manager_cleo_runtime::CleoRuntime;
-pub(super) use sa_mod_manager_cleo_runtime::CleoLayout;
+pub(crate) use sa_mod_manager_cleo_runtime::CleoLayout;
 
-pub(super) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
+pub(crate) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
 {
     let context = crate::game::GameContext::resolve(game_root);
     let spec = context.infrastructure_spec()?;

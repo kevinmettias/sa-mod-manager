@@ -11,6 +11,10 @@ pub(super) struct InstallRootCheck<'a>
     pub(super) profile_name: &'a str,
     /// The game runs a CLEO that loads plugins from `CLEO/` only.
     pub(super) legacy_cleo: bool,
+    /// Package-declared CLEO root relative to the game root.
+    pub(super) cleo_folder_target: Option<String>,
+    /// Package-declared CLEO plugin folder relative to the game root.
+    pub(super) cleo_plugins_target: Option<String>,
 }
 
 /// How many of a mod's install roots are enabled, and how many of those are
@@ -82,10 +86,15 @@ pub(super) fn check_install_roots(check: &InstallRootCheck<'_>, outcome: &mut Pr
                 source.display()
             )));
         }
-        if check.legacy_cleo && is_cleo5_plugin_target(&root.target)
+        if check.legacy_cleo
+            && let (Some(plugin_target), Some(cleo_target)) =
+                (&check.cleo_plugins_target, &check.cleo_folder_target)
+            && normalize_path(&root.target)
+                .trim_end_matches('/')
+                .eq_ignore_ascii_case(plugin_target)
         {
             outcome.warnings.push(format!(
-                "{}: install root `{}` installs into CLEO/cleo_plugins, but this game runs CLEO 4, which loads plugins from CLEO/ only; `profile-root-target {} {} {} CLEO` moves it there",
+                "{}: install root `{}` installs into {plugin_target}, but this game runs CLEO 4, which loads plugins from {cleo_target}/ only; `profile-root-target {} {} {} {cleo_target}` moves it there",
                 config.id,
                 root.source,
                 check.profile_name,
@@ -104,10 +113,4 @@ pub(super) fn check_install_roots(check: &InstallRootCheck<'_>, outcome: &mut Pr
         }
     }
     return Ok(counts);
-}
-
-/// Whether an install root targets CLEO 5's plugin folder.
-pub(super) fn is_cleo5_plugin_target(target: &str) -> bool
-{
-    return normalize_path(target).trim_end_matches('/').eq_ignore_ascii_case("cleo/cleo_plugins");
 }

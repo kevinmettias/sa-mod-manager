@@ -198,8 +198,8 @@ pub(crate) use experiment::{
 };
 pub(crate) use executables::{Executable, read_executables, write_executables};
 pub(crate) use game::{
-    CleoDiagnostics, CleoRuntime, collect_cleo_diagnostics, detect_cleo_runtime, inspect_game,
-    is_legacy_cleo_runtime,
+    CleoDiagnostics, CleoLayout, CleoRuntime, cleo_layout, collect_cleo_diagnostics,
+    detect_cleo_runtime, inspect_game, is_legacy_cleo_runtime,
 };
 pub(crate) use game_compat::{
     GameCompatEvaluation, GameCompatStatus, apply_readme_compat_heuristic,

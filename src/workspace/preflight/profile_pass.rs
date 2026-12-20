@@ -109,6 +109,15 @@ pub(crate) fn preflight_profile_verified(
 
     // Asked once: whether the game's CLEO reads plugins from `CLEO/` only.
     let legacy_cleo = super::super::is_legacy_cleo_runtime(game_root);
+    let cleo_layout = crate::workspace::cleo_layout(game_root);
+    let relative_target = |path: &Path| {
+        return path
+            .strip_prefix(game_root)
+            .ok()
+            .map(|relative| relative.to_string_lossy().replace('\\', "/"));
+    };
+    let cleo_folder_target = cleo_layout.as_ref().and_then(|layout| relative_target(&layout.folder));
+    let cleo_plugins_target = cleo_layout.as_ref().and_then(|layout| relative_target(&layout.plugins));
     for entry in profile.mods.iter().filter(|entry| entry.enabled)
     {
         let Ok(config) = read_mod_config_json(&entry.config) else {
@@ -270,6 +279,8 @@ pub(crate) fn preflight_profile_verified(
                 game_root,
                 profile_name,
                 legacy_cleo,
+                cleo_folder_target: cleo_folder_target.clone(),
+                cleo_plugins_target: cleo_plugins_target.clone(),
             },
             &mut outcome,
         )?;

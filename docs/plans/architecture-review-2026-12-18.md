@@ -78,7 +78,9 @@ from configured roots, and are self-contained directories ready to move).
    (plugins, modules, text, saves, config file, opcode database and log file), CLEO5
    marker files, bundled-plugin prefix/extension, bundled plugin checklist,
    legacy plugin blacklist, highlighted config-key notes and script-extension
-   version labels from infrastructure and placement data
+   version labels from infrastructure and placement data; CLEO plugin
+   placement and the preflight CLEO4-target warning also read the resolved
+   layout paths rather than compiled `CLEO/` literals
    for baseline, doctor version and startup checks, readme runtime-step vocabulary (shared `readme-runtimes` package), package script hooks and
    loader search folders for online-safety checks, readme target words,
    asset-folder names, game-directory names, package-layout insight rules and
