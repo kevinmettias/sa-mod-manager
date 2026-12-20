@@ -89,7 +89,8 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
         }
     }
     state.readmes = readmes;
-    mark_loader_distribution(&mut roots, &report.entries, uses_modloader_runtime);
+    let modloader_layout = crate::workspace::modloader_layout(&context.root);
+    mark_loader_distribution(&mut roots, &report.entries, modloader_layout.as_ref());
     mark_plugin_config_siblings(&mut roots, &report.entries);
     mark_named_option_folders(&report.entries, &mut state);
     mark_variant_option_groups(&report.entries, &mut state);

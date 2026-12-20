@@ -2,62 +2,88 @@
 use crate::prelude::TargetStrategy;
 
 use super::{BTreeMap, InstallCandidate, PackageEntry, normalize_path, merge_install_candidate, BTreeSet, Component};
+use crate::workspace::ModloaderLayout;
 
 /// A package that ships the Mod Loader runtime itself (`modloader.asi` beside
-/// `modloader/.data`) is a runtime distribution, not a mod: the tree holds the
-/// loader's own plugins and config templates, read from the game's `modloader/`
-/// folder. A package sandbox would put them where the loader never looks.
+/// the loader's reserved folders) is a runtime distribution, not a mod: the
+/// tree holds the loader's own plugins and config templates, read from the
+/// game's package-declared runtime folder. A package sandbox would put them
+/// where the loader never looks.
 pub(in crate::planning::analysis) fn mark_loader_distribution(
     roots: &mut BTreeMap<String, InstallCandidate>,
     entries: &[PackageEntry],
-    uses_modloader_runtime: bool,
+    layout: Option<&ModloaderLayout>,
 )
 {
+    let Some(layout) = layout else
+    {
+        return;
+    };
+    let folder = normalize_path(&layout.folder_relative).trim_matches('/').to_ascii_lowercase();
+    if folder.is_empty()
+    {
+        return;
+    }
+    let prefix = format!("{folder}/");
     let is_loader_file = |entry: &PackageEntry| {
         let path = normalize_path(&entry.path).to_ascii_lowercase();
-        return !entry.is_dir && path.starts_with("modloader/");
+        return !entry.is_dir && path.starts_with(prefix.as_str());
     };
     let has_asi = entries.iter().any(|entry| {
-        return !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case("modloader.asi");
+        if entry.is_dir
+        {
+            return false;
+        }
+        let path = normalize_path(&entry.path).to_ascii_lowercase();
+        let name = path.rsplit('/').next().unwrap_or_default();
+        return layout
+            .asi_names
+            .iter()
+            .any(|asi| asi.eq_ignore_ascii_case(name));
     });
-    // A pack that bundles the loader beside its own `modloader/<mod>` content
-    // still sandboxes that content; only a pure runtime tree is global. A file
-    // loose in `modloader/` (its `modloader.ini`, a log) is the loader's own:
-    // ModLoader loads mods only from folders there.
+    // A pack that bundles the loader beside its own mod content still sandboxes
+    // that content; only a pure runtime tree is global. Reserved entries
+    // (dot-folders and runtime infrastructure files) belong to the loader.
     let runtime_only = entries.iter().all(|entry| {
         let path = normalize_path(&entry.path).to_ascii_lowercase();
-        let Some(rest) = path.strip_prefix("modloader/") else {
+        let Some(rest) = path.strip_prefix(prefix.as_str()) else
+        {
             return true;
         };
-        return match rest.split_once('/')
+        if rest.starts_with('.')
         {
-            Some((child, _)) => matches!(child, ".data" | ".profiles"),
-            None => !entry.is_dir || matches!(rest, ".data" | ".profiles"),
-        };
+            return true;
+        }
+        if !rest.contains('/')
+        {
+            return !entry.is_dir && layout.infrastructure_files.contains(&rest.to_string());
+        }
+        return false;
     });
-    let is_distribution = uses_modloader_runtime && has_asi && runtime_only;
-    if !is_distribution
+    if !has_asi || !runtime_only
     {
         return;
     }
     roots.retain(|_, candidate| {
         let source = normalize_path(&candidate.source_root).to_ascii_lowercase();
-        return source != "modloader" && !source.starts_with("modloader/");
+        return source != folder && !source.starts_with(prefix.as_str());
     });
     let files: Vec<&PackageEntry> = entries.iter().filter(|entry| is_loader_file(entry)).collect();
+    let note = format!(
+        "Mod Loader's own global tree; the loader reads it from `{}`",
+        layout.folder_relative
+    );
     merge_install_candidate(
         roots,
         InstallCandidate {
-            source_root: "modloader".to_string(),
+            source_root: normalize_path(&layout.folder_relative),
             target_strategy: TargetStrategy::LoaderRoot.label().to_string(),
             target: TargetStrategy::LoaderRoot,
             package_component: None,
             file_count: files.len(),
             total_bytes: files.iter().map(|entry| entry.size).sum(),
             component_paths: BTreeSet::from([Component::ModLoader]),
-            notes: BTreeSet::from([
-                "Mod Loader's own global tree; the loader reads it from `modloader/`".to_string(),
-            ]),
+            notes: BTreeSet::from([note]),
             file_paths: files.iter().map(|entry| normalize_path(&entry.path)).collect(),
         },
     );

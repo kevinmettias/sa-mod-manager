@@ -5,7 +5,9 @@ use super::{Path, PathBuf};
 pub(crate) struct ModloaderLayout
 {
     pub(crate) folder: PathBuf,
+    pub(crate) folder_relative: String,
     pub(crate) asi_names: Vec<String>,
+    pub(crate) infrastructure_files: Vec<String>,
     pub(crate) config_file: Option<PathBuf>,
     pub(crate) log: Option<PathBuf>,
 }
@@ -26,7 +28,9 @@ pub(crate) fn modloader_layout(game_root: &Path) -> Option<ModloaderLayout>
     }
     return Some(ModloaderLayout {
         folder,
+        folder_relative: runtime.folder.clone(),
         asi_names,
+        infrastructure_files: runtime.infrastructure_files.clone(),
         config_file,
         log,
     });

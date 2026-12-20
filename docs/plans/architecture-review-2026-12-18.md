@@ -407,7 +407,11 @@ CLEO, ModLoader or OpenIV behavior.
    detection emits `GameId` marker values, and the compiled-adapter boundary
    allowlist is empty—no production file may reference `GameAdapterId::` or
    even name the `GameAdapterId` type in production code (comments and string
-   literals excluded).
+   literals excluded). ModLoader loader-distribution detection now reads the
+   package-resolved `ModloaderLayout` (`folder`, `asi_names`,
+   `infrastructure_files`) rather than compiled ModLoader folder/ASI names;
+   without a package-declared ModLoader runtime, entries are not classified as
+   a loader-distribution tree.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
