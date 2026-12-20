@@ -1,34 +1,10 @@
 //! Launch strategy: how a game is started, selected by the variant's
 //! `StrategySelection.launch` id.
 
+pub(crate) use sa_mod_manager_game_strategies::LaunchStrategy;
+
 #[cfg(test)]
 use crate::game::GameAdapterId;
-
-/// The launch policy a variant's `StrategySelection.launch` names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LaunchStrategy
-{
-    /// Start the variant's resolved executable directly.
-    Exe,
-}
-
-impl LaunchStrategy
-{
-    pub(crate) const ALL: [LaunchStrategy; 1] = [LaunchStrategy::Exe];
-
-    pub(crate) fn id(self) -> &'static str
-    {
-        return match self
-        {
-            LaunchStrategy::Exe => "exe",
-        };
-    }
-
-    pub(crate) fn from_id(id: &str) -> Option<Self>
-    {
-        return Self::ALL.into_iter().find(|strategy| strategy.id() == id);
-    }
-}
 
 #[cfg(test)]
 impl GameAdapterId

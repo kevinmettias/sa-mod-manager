@@ -1,40 +1,10 @@
 //! Deployment strategy: how a run puts files into the game folder, selected
 //! by the variant's `StrategySelection.deployment` id.
 
+pub(crate) use sa_mod_manager_game_strategies::DeploymentStrategy;
+
 #[cfg(test)]
 use crate::game::GameAdapterId;
-
-/// The deployment policy a variant's `StrategySelection.deployment` names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum DeploymentStrategy
-{
-    /// Journaled copy with backup and rollback.
-    Copy,
-}
-
-impl DeploymentStrategy
-{
-    pub(crate) const ALL: [DeploymentStrategy; 1] = [DeploymentStrategy::Copy];
-
-    pub(crate) fn id(self) -> &'static str
-    {
-        return match self
-        {
-            DeploymentStrategy::Copy => "copy",
-        };
-    }
-
-    pub(crate) fn from_id(id: &str) -> Option<Self>
-    {
-        return Self::ALL.into_iter().find(|strategy| strategy.id() == id);
-    }
-
-    /// Whether this strategy is the journaled copy materialization implements.
-    pub(crate) fn supports_copy_materialization(self) -> bool
-    {
-        return matches!(self, DeploymentStrategy::Copy);
-    }
-}
 
 #[cfg(test)]
 impl GameAdapterId

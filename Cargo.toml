@@ -7,6 +7,7 @@ members = [
     "crates/sa-mod-manager-gta-sa-codec",
     "crates/sa-mod-manager-volition-codecs",
     "crates/sa-mod-manager-plugin-host",
+    "crates/sa-mod-manager-game-strategies",
 ]
 resolver = "3"
 
@@ -63,6 +64,7 @@ sa-mod-manager-gta-v-codec = { path = "crates/sa-mod-manager-gta-v-codec" }
 sa-mod-manager-gta-sa-codec = { path = "crates/sa-mod-manager-gta-sa-codec" }
 sa-mod-manager-volition-codecs = { path = "crates/sa-mod-manager-volition-codecs" }
 sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
+sa-mod-manager-game-strategies = { path = "crates/sa-mod-manager-game-strategies" }
 
 [dev-dependencies]
 wat = "1"
