@@ -191,6 +191,22 @@ impl GameContext
             .unwrap_or(false);
     }
 
+    /// Package-declared OpenIV `assembly.xml` target name.
+    pub(crate) fn openiv_target(&self) -> Option<&str>
+    {
+        return self
+            .metadata()
+            .and_then(|metadata| metadata.openiv_target.as_deref());
+    }
+
+    /// Package-declared game display name for OpenIV scaffold instructions.
+    pub(crate) fn openiv_game_name(&self) -> Option<&str>
+    {
+        return self
+            .metadata()
+            .and_then(|metadata| metadata.openiv_game_name.as_deref());
+    }
+
     /// The package-declared doctor family for this game, when loaded.
     pub(crate) fn doctor_profile(&self) -> Option<&str>
     {

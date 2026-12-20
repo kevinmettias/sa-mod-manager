@@ -12,6 +12,8 @@ offline_launch_args = ["-scofflineonly"]
 [ui]
 doctor_profile = "rage-v"
 openiv_scaffold = true
+openiv_target = "GTAIV"
+openiv_game_name = "GTA V"
 placement_rules = [
     "ASI plugins and ScriptHookV loaders stay at the game root (ScriptHookV loads .asi there).",
     "ScriptHookVDotNet scripts (.net.dll) go to scripts/.",

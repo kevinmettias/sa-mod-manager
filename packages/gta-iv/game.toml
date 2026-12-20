@@ -11,6 +11,8 @@ services = true
 [ui]
 doctor_profile = "rage-iv"
 openiv_scaffold = true
+openiv_target = "GTAIV"
+openiv_game_name = "GTA IV"
 placement_rules = [
     "ASI/plugins go to plugins/; scripts go to scripts/.",
     "Packages carrying update/, common/, pc/, platform/, TLAD/, TBoGT/, EFLC/ keep that tree.",

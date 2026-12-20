@@ -104,7 +104,10 @@ from configured roots, and are self-contained directories ready to move).
    the CLEO component. The compiled `neutral_manual_rule` fallback was removed:
    manual-payload tool rules come only from the resolved package (or its
    dependencies), so an unresolved root now reports no compiled OpenIV/xdelta/
-   packfile tool rules. Compiled host implementations that
+   packfile tool rules. OpenIV scaffold labels (`ui.openiv_target` and
+   `ui.openiv_game_name`) are package metadata too: GTA IV/V declare them and
+   `oiv export` refuses an unresolved root instead of writing a compiled
+   `GTAIV` target/README label. Compiled host implementations that
    consume this data remain for built-in detectors, readme language heuristics
    and doctor collectors; built-in codec implementations now live in their own
    workspace crates.

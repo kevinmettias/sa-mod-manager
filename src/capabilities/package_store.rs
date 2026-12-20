@@ -591,6 +591,10 @@ pub(crate) struct GameMetadataSpec
     pub(crate) modloader_runtime: Option<bool>,
     pub(crate) placement_rules: Vec<String>,
     pub(crate) openiv_scaffold: Option<bool>,
+    /// OpenIV `assembly.xml` package target name (`ui.openiv_target`).
+    pub(crate) openiv_target: Option<String>,
+    /// Human game name in the OpenIV scaffold README (`ui.openiv_game_name`).
+    pub(crate) openiv_game_name: Option<String>,
     pub(crate) doctor_profile: Option<String>,
     pub(crate) strategies: Option<StrategyIds>,
 }
@@ -1623,6 +1627,14 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
         {
             target.openiv_scaffold = metadata.openiv_scaffold;
         }
+        if target.openiv_target.is_none()
+        {
+            target.openiv_target = metadata.openiv_target.clone();
+        }
+        if target.openiv_game_name.is_none()
+        {
+            target.openiv_game_name = metadata.openiv_game_name.clone();
+        }
         if target.doctor_profile.is_none()
         {
             target.doctor_profile = metadata.doctor_profile.clone();
@@ -1656,6 +1668,8 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
                 && metadata.offline_launch_args.is_empty()
                 && metadata.placement_rules.is_empty()
                 && metadata.openiv_scaffold.is_none()
+                && metadata.openiv_target.is_none()
+                && metadata.openiv_game_name.is_none()
                 && metadata.doctor_profile.is_none()
                 && metadata.strategies.is_none()
         })
@@ -4003,6 +4017,44 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
             };
             spec.openiv_scaffold = Some(value);
         }
+        if let Some(target) = table.get("openiv_target")
+        {
+            let Some(text) = target.as_str() else
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_target` must be a string",
+                    path.display()
+                ));
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty() || trimmed.chars().any(char::is_control)
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_target` must be a non-empty single line",
+                    path.display()
+                ));
+            }
+            spec.openiv_target = Some(trimmed.to_string());
+        }
+        if let Some(game_name) = table.get("openiv_game_name")
+        {
+            let Some(text) = game_name.as_str() else
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_game_name` must be a string",
+                    path.display()
+                ));
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty() || trimmed.chars().any(char::is_control)
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_game_name` must be a non-empty single line",
+                    path.display()
+                ));
+            }
+            spec.openiv_game_name = Some(trimmed.to_string());
+        }
         for rule in optional_string_list(table, "placement_rules")?
         {
             let trimmed = rule.trim();
@@ -4059,6 +4111,8 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
         && spec.modloader_runtime.is_none()
         && spec.placement_rules.is_empty()
         && spec.openiv_scaffold.is_none()
+        && spec.openiv_target.is_none()
+        && spec.openiv_game_name.is_none()
         && spec.doctor_profile.is_none()
         && spec.strategies.is_none()
     {

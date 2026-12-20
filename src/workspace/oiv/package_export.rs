@@ -24,6 +24,15 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
             .join("oiv")
             .join(format!("{}-{}", safe_name(request.mod_id), unix_now())),
                  };
+    let context = crate::game::GameContext::resolve(request.game_root);
+    let (Some(target), Some(game_name)) = (context.openiv_target(), context.openiv_game_name())
+    else
+    {
+        return Err(AppError::Usage(
+            "OpenIV export requires a loaded game package declaring `ui.openiv_target` and `ui.openiv_game_name`"
+                .to_string(),
+        ));
+    };
     return build_oiv_package(OivBuildRequest {
         source_dir: &source_dir,
         archive: request.archive,
@@ -31,6 +40,8 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
         output: &output,
         includes: request.includes,
         all_files: request.all_files,
+        target,
+        game_name,
     });
 }
 
@@ -61,6 +72,8 @@ pub(crate) struct OivBuildRequest<'a>
     pub(crate) output: &'a Path,
     pub(crate) includes: &'a [String],
     pub(crate) all_files: bool,
+    pub(crate) target: &'a str,
+    pub(crate) game_name: &'a str,
 }
 
 pub(crate) fn build_oiv_package(
@@ -74,6 +87,8 @@ pub(crate) fn build_oiv_package(
         output,
         includes,
         all_files,
+        target,
+        game_name,
     } = request;
     let archive_rel = validate_relative_path(archive, "archive")?;
     if !archive_rel.to_ascii_lowercase().ends_with(".rpf")
@@ -126,8 +141,8 @@ pub(crate) fn build_oiv_package(
     }
     additions.sort_by(|left, right| left.1.cmp(&right.1));
 
-    write_assembly(output, &archive_rel, &additions)?;
-    write_oiv_readme(output, &archive_rel, &destination_rel, &additions)?;
+    write_assembly(output, &archive_rel, &additions, target)?;
+    write_oiv_readme(output, &archive_rel, &destination_rel, &additions, game_name)?;
     write_oiv_plan(output, &archive_rel, &destination_rel, &additions)?;
     return Ok(output.to_path_buf());
 }
