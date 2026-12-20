@@ -1290,6 +1290,18 @@ fn a_root_matched_by_a_compiled_adapter_and_external_package_is_reported_ambiguo
         "[discovery]\nexecutables = [\"Seventh.exe\"]\n",
     )
     .expect("write discovery spec");
+    let compiled_package = root.join("packages").join("gta-iv");
+    fs::create_dir_all(&compiled_package).expect("create compiled package folder");
+    fs::write(
+        compiled_package.join("package.toml"),
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+    )
+    .expect("write compiled package manifest");
+    fs::write(
+        compiled_package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"GTAIV.exe\"]\n",
+    )
+    .expect("write compiled discovery spec");
     let packages_arg = root.join("packages").display().to_string();
     let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str())];
     let output = run_with_env(

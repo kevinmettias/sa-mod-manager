@@ -22,9 +22,10 @@ pub(crate) enum GameResolution
 
 /// Resolve the game at `root` using the loaded package registry: every loaded
 /// package, compiled adapter or external, matches through its declared
-/// discovery spec. When no package matches, compiled executable markers still
-/// identify a game whose package is missing; more than one match is reported
-/// as ambiguous.
+/// discovery spec. A root no loaded package claims is `Unknown`; removing a
+/// package removes its compiled game's recognition rather than leaving
+/// compiled marker behavior behind. More than one match is reported as
+/// ambiguous.
 pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolution
 {
     let mut matched: Vec<GameId> = Vec::new();
@@ -43,45 +44,15 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
             matched.push(package.game.clone());
         }
     }
-    let mut missing: Vec<GameId> = Vec::new();
-    for game in super::compiled_marker_games(root)
-    {
-        if matched.contains(&game)
-        {
-            continue;
-        }
-        let package_loaded = packages.records().iter().any(|record| {
-            matches!(
-                &record.outcome,
-                PackageOutcome::Loaded(package) if package.game == game
-            )
-        });
-        if !package_loaded && !missing.contains(&game)
-        {
-            missing.push(game);
-        }
-    }
-    if matched.len() == 1 && missing.is_empty()
-    {
-        return GameResolution::Resolved(matched[0].clone());
-    }
-    if matched.is_empty() && missing.len() == 1
-    {
-        return GameResolution::MissingAdapter(missing[0].clone());
-    }
-    let mut ambiguous = matched;
-    for game in missing
-    {
-        if !ambiguous.contains(&game)
-        {
-            ambiguous.push(game);
-        }
-    }
-    if ambiguous.is_empty()
+    if matched.is_empty()
     {
         return GameResolution::Unknown;
     }
-    return GameResolution::Ambiguous(ambiguous);
+    if matched.len() == 1
+    {
+        return GameResolution::Resolved(matched[0].clone());
+    }
+    return GameResolution::Ambiguous(matched);
 }
 
 /// Refuse a root that matches more than one game. Commands address one game's

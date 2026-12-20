@@ -69,8 +69,8 @@ fn a_compiled_install_resolves_to_its_adapter()
     let packages = empty_packages(&root);
     assert_eq!(
         resolve_game_at(&game, &packages),
-        GameResolution::MissingAdapter(GameId::from_adapter(GameAdapterId::GtaIv)),
-        "a compiled install whose package is absent is the missing-adapter state"
+        GameResolution::Unknown,
+        "without its package a compiled install is not recognized by compiled markers"
     );
     assert_eq!(resolve_game_at(&root.join("nowhere"), &packages), GameResolution::Unknown);
     let bundled = packages_with_bundled(&root);
@@ -178,7 +178,25 @@ fn a_compiled_and_external_match_is_ambiguous()
     fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
     fs::write(game.join("Seventh.exe"), b"exe").expect("write fixture");
 
-    let packages = packages_with_external(&root);
+    let _ = packages_with_external(&root);
+    let compiled_package = root.join("bundled").join("gta-iv");
+    fs::create_dir_all(&compiled_package).expect("create compiled package directory");
+    fs::write(
+        compiled_package.join("package.toml"),
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+    )
+    .expect("write compiled package manifest");
+    fs::write(
+        compiled_package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"GTAIV.exe\"]\n",
+    )
+    .expect("write compiled discovery spec");
+    let packages = load_packages(&PackageRoots {
+        configured: Vec::new(),
+        installed: root.join("installed"),
+        bundled: root.join("bundled"),
+    })
+    .expect("load packages");
     match resolve_game_at(&game, &packages)
     {
         GameResolution::Ambiguous(games) =>

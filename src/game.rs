@@ -125,50 +125,6 @@ pub(crate) fn adapter_for_game_id(game: &GameId) -> Option<GameAdapterId>
     return GameAdapterId::from_key(game.as_str());
 }
 
-fn marker_game(key: &str) -> GameId
-{
-    return GameId::parse(key).expect("compiled marker game id is valid");
-}
-
-/// Compiled executable markers present at `root`, used to report a game whose
-/// package is missing and to detect ambiguity with external packages.
-pub(crate) fn compiled_marker_games(root: &Path) -> Vec<GameId>
-{
-    if !root.is_dir()
-    {
-        return Vec::new();
-    }
-    let mut games = Vec::new();
-    if ["gta_sa.exe", "gta-sa.exe"]
-        .into_iter()
-        .any(|name| root.join(name).is_file())
-    {
-        games.push(marker_game("gta-sa"));
-    }
-    if root.join("GTAIV.exe").is_file()
-        || root.join("GTAIV").join("GTAIV.exe").is_file()
-    {
-        games.push(marker_game("gta-iv"));
-    }
-    if root.join("GTA5.exe").is_file() || root.join("GTA5_Enhanced.exe").is_file()
-    {
-        games.push(marker_game("gta-v"));
-    }
-    if root.join("SR2_pc.exe").is_file()
-    {
-        games.push(marker_game("saints-row-2"));
-    }
-    else if root.join("SRTTR.exe").is_file()
-    {
-        games.push(marker_game("saints-row-3-remastered"));
-    }
-    else if root.join("SaintsRowTheThird.exe").is_file()
-    {
-        games.push(marker_game("saints-row-3"));
-    }
-    return games;
-}
-
 pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy, PlacementStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
 pub(crate) use crate::game_strategies::platform_destination_map_for_root;
 

@@ -64,10 +64,10 @@ from configured roots, and are self-contained directories ready to move).
    strategies, placement, compatibility, saves, bootstrap, diagnostics, adopt,
    launch, hazards, loader/readme vocabulary, component rules, runtime loader
    names and doctor profiles. Root resolution matches every loaded package,
-   compiled or external, through its declared discovery spec, so a loaded
-   compiled package controls recognition; compiled executable markers remain
-   only for missing-package reporting. Removing a compiled package reports
-   `MissingAdapter` (smoke-tested through the binary). The remaining compiled
+   compiled or external, through its declared discovery spec; there is no
+   compiled executable-marker fallback. Removing a compiled package removes
+   its root recognition entirely, and a registered game id without its package
+   reports `MissingAdapter` (both smoke-tested through the binary). The remaining compiled
    pieces are host implementations that consume this data (codecs, doctor
    collectors, target-kind processing), not policy fallbacks used when a
    package omits data.
@@ -231,8 +231,9 @@ production and test path:
    `variants.toml` (including markers and optional launchers), and
    `game/discovery.rs` builds installs from loaded package discovery/variant
    data (cached per process while package roots are unchanged). Compiled
-   executable markers remain only for missing-package/ambiguity reporting via
-   the `game.rs` registry helper. Variant ids accept dotted segments so legacy
+   executable markers were then removed entirely: root resolution and
+   ambiguity use only loaded package discovery, and `MissingAdapter` comes
+   from resolving a known/registered game id. Variant ids accept dotted segments so legacy
    `sa-1.0` survives. `install.rs`, `saves.rs` and `game/discovery.rs` left the
    compiled-adapter allowlist; the launch strategy check reads the loaded
    package. The package loader asks the adapter registry helper
