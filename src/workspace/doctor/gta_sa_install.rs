@@ -123,21 +123,20 @@ pub(super) fn collect_infrastructure_findings(
             .evidence(vec![runtime_root.join(relative).display().to_string()])
             .push(findings);
     };
-    for (key, severity, title) in [
-        ("modloader.asi", Severity::Error, "ModLoader ASI is missing"),
-        ("modloader", Severity::Error, "ModLoader folder is missing"),
-        ("CLEO.asi", Severity::Warning, "CLEO ASI is missing"),
-        ("CLEO", Severity::Warning, "CLEO folder is missing"),
-    ]
+    for item in items.iter().filter(|item| item.missing_severity.is_some())
     {
-        let Some(item) = items.iter().find(|item| item.relative == key) else {
-            continue;
+        let severity = match item.missing_severity.as_deref()
+        {
+            Some("error") => Severity::Error,
+            Some("warning") => Severity::Warning,
+            Some("info") => Severity::Info,
+            _ => continue,
         };
-        push_missing(item, severity, title, findings);
-    }
-    if let Some(item) = items.iter().find(|item| item.is_loader)
-    {
-        push_missing(item, Severity::Warning, "No ASI loader is installed", findings);
+        let title = item
+            .missing_title
+            .clone()
+            .unwrap_or_else(|| format!("{} is missing", item.label));
+        push_missing(item, severity, &title, findings);
     }
     for item in items.iter().filter(|item| item.from_settings && !item.present)
     {

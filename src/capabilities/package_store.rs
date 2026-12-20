@@ -291,6 +291,9 @@ pub(crate) struct InfrastructureCheckSpec
 {
     pub(crate) label: String,
     pub(crate) path: String,
+    /// Optional doctor finding severity (`error`, `warning` or `info`) when
+    /// the check is missing.
+    pub(crate) missing_severity: Option<String>,
 }
 
 /// The optional ASI-loader check: any installed marker proves the loader is
@@ -304,6 +307,7 @@ pub(crate) struct InfrastructureLoaderSpec
     pub(crate) provider_files: Vec<String>,
     pub(crate) requirement: String,
     pub(crate) search_folders: Vec<String>,
+    pub(crate) missing_title: Option<String>,
 }
 
 /// One runtime library whose ASI a deployed mod kind needs.
@@ -4514,7 +4518,30 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                 return Err(format!("{} check label and path must not be empty", path.display()));
             }
             validate_relative_destination("infrastructure check", &item_path)?;
-            checks.push(InfrastructureCheckSpec { label, path: item_path });
+            let missing_severity = match table.get("missing_severity")
+            {
+                None => None,
+                Some(value) =>
+                {
+                    let Some(severity) = value.as_str() else
+                    {
+                        return Err(format!("{} check `{label}` missing_severity must be a string", path.display()));
+                    };
+                    if !matches!(severity, "error" | "warning" | "info")
+                    {
+                        return Err(format!(
+                            "{} check `{label}` missing_severity `{severity}` must be error, warning or info",
+                            path.display()
+                        ));
+                    }
+                    Some(severity.to_string())
+                }
+            };
+            checks.push(InfrastructureCheckSpec {
+                label,
+                path: item_path,
+                missing_severity,
+            });
         }
     }
     let loader = if let Some(value) = root.get("loader")
@@ -4529,6 +4556,11 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
         let provider_files = optional_string_list(table, "provider_files")?;
         let requirement = required_text(table, "requirement")?.trim().to_string();
         let search_folders = optional_string_list(table, "search_folders")?;
+        let missing_title = table
+            .get("missing_title")
+            .and_then(toml::Value::as_str)
+            .map(|title| title.trim().to_string())
+            .filter(|title| !title.is_empty());
         if label.is_empty()
             || default_path.is_empty()
             || markers.is_empty()
@@ -4547,6 +4579,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             provider_files,
             requirement,
             search_folders,
+            missing_title,
         })
     }
     else

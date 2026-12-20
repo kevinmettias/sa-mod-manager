@@ -68,7 +68,8 @@ from configured roots, and are self-contained directories ready to move).
    and override-only data files), path context
    hints, detection-only dependency catalog (filtered by the resolved game's
    package rather than ModLoader-runtime metadata), infrastructure checklist, loader
-   markers/search folders (including GTA SA CrashInfo log tails in diagnostics),
+   markers/search folders, doctor missing-check severities/titles and GTA SA
+   CrashInfo log tails in diagnostics,
    runtime library preflight rules (including target
    folder matching from the package runtime entry, package loader markers in the
    missing-loader warning), adoption inventory

@@ -14,6 +14,8 @@ pub(crate) struct InfrastructureItem
     pub(crate) provider_files: Vec<String>,
     pub(crate) requirement: Option<String>,
     pub(crate) from_settings: bool,
+    pub(crate) missing_severity: Option<String>,
+    pub(crate) missing_title: Option<String>,
 }
 
 fn infrastructure_item(
@@ -30,6 +32,8 @@ fn infrastructure_item(
         provider_files: Vec::new(),
         requirement: None,
         from_settings: false,
+        missing_severity: None,
+        missing_title: None,
     };
 }
 
@@ -43,7 +47,9 @@ pub(crate) fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem
     {
         for check in &spec.checks
         {
-            items.push(infrastructure_item(game_root, &check.label, &check.path));
+            let mut item = infrastructure_item(game_root, &check.label, &check.path);
+            item.missing_severity = check.missing_severity.clone();
+            items.push(item);
         }
         if let Some(loader) = &spec.loader
         {
@@ -60,6 +66,8 @@ pub(crate) fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem
                 provider_files: loader.provider_files.clone(),
                 requirement: Some(loader.requirement.clone()),
                 from_settings: false,
+                missing_severity: Some("warning".to_string()),
+                missing_title: loader.missing_title.clone(),
             });
         }
     }

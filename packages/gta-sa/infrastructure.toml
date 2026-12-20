@@ -11,18 +11,22 @@ path = "gta_sa.exe"
 [[check]]
 label = "Mod Loader ASI"
 path = "modloader.asi"
+missing_severity = "error"
 
 [[check]]
 label = "Mod Loader folder"
 path = "modloader"
+missing_severity = "error"
 
 [[check]]
 label = "CLEO ASI"
 path = "CLEO.asi"
+missing_severity = "warning"
 
 [[check]]
 label = "CLEO folder"
 path = "CLEO"
+missing_severity = "warning"
 
 [loader]
 label = "ASI loader DLL"
@@ -39,6 +43,7 @@ markers = [
     "msacm32.dll",
 ]
 provider_files = ["vorbisHooked.dll", "dinput8.dll"]
+missing_title = "No ASI loader is installed"
 search_folders = ["", "scripts", "plugins"]
 requirement = "An ASI loader is required by the runtime layer (vorbisFile.dll keeping the game's own as vorbisHooked.dll, or dinput8.dll); without one no .asi loads."
 
