@@ -89,13 +89,19 @@ pub(super) fn push_manifest_operation(
 pub(super) fn own_modloader_folder(target: &Path, package_id: &str) -> PathBuf
 {
     let mut parts = target.components();
-    let first = parts.next().map(|part| part.as_os_str().to_string_lossy().to_ascii_lowercase());
+    let first = parts
+        .next()
+        .map(|part| part.as_os_str().to_string_lossy().to_string());
     let has_folder = parts.next().is_some();
-    if first.as_deref() != Some("modloader") || !has_folder
+    let Some(first) = first else
+    {
+        return target.to_path_buf();
+    };
+    if !has_folder || !crate::constants::is_modloader_folder_word(&first)
     {
         return target.to_path_buf();
     }
-    let mut own = PathBuf::from("modloader").join(crate::settings::modloader_folder_name(package_id));
+    let mut own = PathBuf::from(first).join(crate::settings::modloader_folder_name(package_id));
     own.extend(parts);
     return own;
 }

@@ -102,8 +102,10 @@ from configured roots, and are self-contained directories ready to move).
    Built-in game-directory detection now reads `game_directories` from the
    loaded package's `placement.toml` (declared for GTA SA, IV and V); without
    a loaded package there is no compiled game-directory vocabulary. ModLoader
-   tree and runtime-ASI recognition derive their segment words from the loaded
-   package's ModLoader component rule, and plain CLEO script detection derives
+   tree and runtime-ASI recognition, build-time ModLoader container collapsing,
+   option-payload routing and wrap-manifest folder re-homing derive their
+   segment words from the loaded package's ModLoader component rule, and plain
+   CLEO script detection derives
    its root-folder words from the CLEO component rule instead of hardcoded
    words. Engine inspection's loader-file inventory is likewise built from the
    loaded packages' discovery loaders, infrastructure loader/runtime/script

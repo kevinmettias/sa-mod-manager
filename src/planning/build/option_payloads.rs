@@ -28,7 +28,10 @@ pub(super) fn decomposed_destination(
         };
     }
     let parts: Vec<&str> = child.split('/').collect();
-    let Some(index) = parts.iter().position(|part| part.eq_ignore_ascii_case("modloader")) else
+    let Some(index) = parts
+        .iter()
+        .position(|part| crate::constants::is_modloader_folder_word(part))
+    else
     {
         let relative = path_below_source(child, split.source);
         let is_file = context
@@ -214,7 +217,7 @@ pub(super) fn decomposed_option_sources(
         // A literal `modloader/` folder holds named mod folders, each planned
         // as `modloader/<name>` is without an option: into the package's
         // loader folder.
-        if is_dir && file_name(&lower) == "modloader"
+        if is_dir && crate::constants::is_modloader_folder_word(file_name(&lower))
         {
             let children = loader_folder_children(report, &child);
         roots.extend(children);

@@ -62,6 +62,39 @@ fn has_component_extension(component: Component, lower: &str) -> bool
     });
 }
 
+/// Folder-name words loaded packages' component rules declare for ModLoader
+/// content, lowercased and stripped of path separators.
+pub(crate) fn modloader_component_words() -> Vec<String>
+{
+    let mut words = Vec::new();
+    for rule in crate::settings::component_rules()
+    {
+        if rule.component != Component::MODLOADER
+            && rule.component != Component::MODLOADER_CONTENT
+        {
+            continue;
+        }
+        for contained in &rule.contains
+        {
+            let word = contained.trim_matches('/').to_ascii_lowercase();
+            if !word.is_empty() && !word.contains('/') && !words.contains(&word)
+            {
+                words.push(word);
+            }
+        }
+    }
+    return words;
+}
+
+/// Whether a path segment is one of the package-declared ModLoader folder words.
+pub(crate) fn is_modloader_folder_word(part: &str) -> bool
+{
+    let lower = part.to_ascii_lowercase();
+    return modloader_component_words()
+        .iter()
+        .any(|word| lower == *word);
+}
+
 /// Executable and loader names contributed by loaded packages' `discovery`
 /// capabilities. Loaded once per process; adding a package takes effect on
 /// the next run of the manager.

@@ -35,35 +35,13 @@ pub(super) fn detect_modloader_candidate(detection: &CandidateDetection) -> Opti
 /// as `ModLoaderAlternative` from being mistaken for the tree.
 pub(super) fn is_modloader_segment(part: &str) -> bool
 {
-    let words = modloader_segment_words();
+    let words = crate::constants::modloader_component_words();
     return words.iter().any(|word| {
         part == word
             || part
                 .split(|character: char| !character.is_ascii_alphanumeric())
                 .any(|token| token == word.as_str())
     });
-}
-
-fn modloader_segment_words() -> Vec<String>
-{
-    let mut words = Vec::new();
-    for rule in crate::settings::component_rules()
-    {
-        if rule.component != Component::MODLOADER
-            && rule.component != Component::MODLOADER_CONTENT
-        {
-            continue;
-        }
-        for contained in &rule.contains
-        {
-            let word = contained.trim_matches('/').to_ascii_lowercase();
-            if !word.is_empty() && !word.contains('/') && !words.contains(&word)
-            {
-                words.push(word);
-            }
-        }
-    }
-    return words;
 }
 
 pub(super) fn modloader_content_candidate(detection: &CandidateDetection) -> InstallCandidate
