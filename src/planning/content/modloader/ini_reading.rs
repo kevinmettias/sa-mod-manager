@@ -1,7 +1,40 @@
 //! Reading modloader.ini plus compatibility re-exports for the extracted ini parser.
 
 use super::{Path, read_text_any_encoding_capped, MAX_CONTROL_FILE_BYTES};
+#[cfg(feature = "modloader-ini")]
 pub(crate) use sa_mod_manager_modloader_ini::{
+    IniLookup, IniSection, ini_sections, ini_value_in_section,
+};
+
+#[cfg(not(feature = "modloader-ini"))]
+mod unavailable
+{
+    pub(crate) struct IniSection
+    {
+        pub(crate) name: String,
+        pub(crate) entries: Vec<(String, String)>,
+    }
+
+    pub(crate) struct IniLookup<'a>
+    {
+        pub(crate) ini: &'a str,
+        pub(crate) section: &'a str,
+        pub(crate) key: &'a str,
+    }
+
+    pub(crate) fn ini_sections(_text: &str) -> Vec<IniSection>
+    {
+        return Vec::new();
+    }
+
+    pub(crate) fn ini_value_in_section(_lookup: IniLookup<'_>) -> Option<String>
+    {
+        return None;
+    }
+}
+
+#[cfg(not(feature = "modloader-ini"))]
+pub(crate) use self::unavailable::{
     IniLookup, IniSection, ini_sections, ini_value_in_section,
 };
 

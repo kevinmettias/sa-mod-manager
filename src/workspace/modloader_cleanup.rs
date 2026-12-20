@@ -89,14 +89,22 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
                 .collect()
         })
         .unwrap_or_default();
-    let pruned = sa_mod_manager_modloader_ini::prune_stale_managed_profiles_text(&text, &live);
-    result.removed_profiles = pruned.removed_profiles;
-    result.reset_active_profile = pruned.reset_active_profile;
-    if let Some(rendered) = pruned.rendered
+    #[cfg(feature = "modloader-ini")]
     {
-        result.rendered = Some(super::modloader_priority::encode_ini_as_read(&rendered, &text, encoding)?);
+        let pruned = sa_mod_manager_modloader_ini::prune_stale_managed_profiles_text(&text, &live);
+        result.removed_profiles = pruned.removed_profiles;
+        result.reset_active_profile = pruned.reset_active_profile;
+        if let Some(rendered) = pruned.rendered
+        {
+            result.rendered = Some(super::modloader_priority::encode_ini_as_read(&rendered, &text, encoding)?);
+        }
+        return Ok(result);
     }
-    return Ok(result);
+    #[cfg(not(feature = "modloader-ini"))]
+    {
+        let _ = (text, live, encoding);
+        return Ok(result);
+    }
 }
 
 #[cfg(test)]

@@ -301,10 +301,13 @@ from configured roots, and are self-contained directories ready to move).
    `cleo-runtime` feature makes the CLEO runtime crate (with its transitive
    CLEO dependency and diagnostics crates) optional — without it the generic
    core has no CLEO layout, reports no CLEO runtime, no CLEO diagnostics and
-   refuses the script inventory; `cargo check --lib --no-default-features` and
-   `cargo check --bin sa-mod-manager --no-default-features` build core without
-   the official codec crates, script-logs crate, compiled game doctor
-   collectors, Special K crate or CLEO runtime crate.
+   refuses the script inventory; the default `modloader-ini` feature makes the
+   ModLoader INI parser/renderer crate optional — without it the generic core
+   keeps empty parser/stub renderers and no stale-profile pruning; `cargo check
+   --lib --no-default-features` and `cargo check --bin sa-mod-manager
+   --no-default-features` build core without the official codec crates,
+   script-logs crate, compiled game doctor collectors, Special K crate, CLEO
+   runtime crate or ModLoader INI crate.
    Full dependency isolation of core from remaining game adapter host code and
    the unconditional strategy crate remains open.
 8. **Minor codec/contract points:** external modules override compiled ids
