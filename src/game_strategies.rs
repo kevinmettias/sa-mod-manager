@@ -16,6 +16,7 @@ mod package_content;
 mod loader_readme_phrases;
 mod overlay;
 mod readme_path;
+#[cfg(test)]
 mod saves;
 mod merge_semantics;
 
@@ -29,6 +30,7 @@ pub(crate) use self::load_order::LoadOrderStrategy;
 pub(crate) use self::placement::DestinationMap;
 #[cfg(test)]
 pub(crate) use self::placement::{PlacementStrategy, destination_map_for_root, platform_destination_map_for_root};
+#[cfg(test)]
 pub(crate) use self::saves::{SaveScanKind, SaveSnapshotKind};
 #[cfg(test)]
 pub(crate) use self::saves::SavesStrategy;

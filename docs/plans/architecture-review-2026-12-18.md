@@ -108,10 +108,12 @@ from configured roots, and are self-contained directories ready to move).
    packfile tool rules. OpenIV scaffold labels (`ui.openiv_target` and
    `ui.openiv_game_name`) are package metadata too: GTA IV/V declare them and
    `oiv export` refuses an unresolved root instead of writing a compiled
-   `GTAIV` target/README label. Compiled host implementations that
-   consume this data remain for built-in detectors, readme language heuristics
-   and doctor collectors; built-in codec implementations now live in their own
-   workspace crates.
+   `GTAIV` target/README label. The compiled save strategy kinds and their
+   scan/snapshot/location tables are test-only parity data excluded from
+   production builds (`game_strategies::saves` is `#[cfg(test)]`). Compiled
+   host implementations that consume this data remain for built-in detectors,
+   readme language heuristics and doctor collectors; built-in codec
+   implementations now live in their own workspace crates.
 2. **`GameAdapterId` in the core:** it is now `#[cfg(test)]` parity data only.
    Production code has zero references to the type; installs and packages carry
    the open `GameId`, and whether a package drives a compiled host adapter is
