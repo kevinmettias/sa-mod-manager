@@ -114,7 +114,7 @@ impl SanAndreasModUi
                 self.browse_package_folder();
             }
         });
-        ui.label("Tip: you can also drag a package or your GTA folder onto this window.");
+        ui.label("Tip: you can also drag a package or your game folder onto this window.");
         ui.checkbox(
             &mut self.inputs.deep_inspect,
             "Deep inspect nested archives",

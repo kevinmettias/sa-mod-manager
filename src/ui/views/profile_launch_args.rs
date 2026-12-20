@@ -69,7 +69,7 @@ impl SanAndreasModUi
                 egui::TextEdit::singleline(&mut self.inputs.launch_executable).hint_text(
                     if saved_launcher.is_empty()
                     {
-                        "PlayGTAIV.exe (blank = variant default)".to_string()
+                        "game launcher path (blank = variant default)".to_string()
                     }
                     else
                     {

@@ -530,6 +530,9 @@ so another package's presence cannot reactivate fallbacks.
    descriptions, plus game-specific local variable names in detection code.
    Environment refresh and preflight skip warnings derive the ModLoader config
    path from package-declared layout instead of a hardcoded `modloader/modloader.ini`.
+   Surface UI wording for file inspection, save lists, ModLoader config actions
+   and drop targets is now game/package-neutral instead of naming GTA/ModLoader
+   files literally.
    Conflict merge semantics read the sandbox folder from the loaded package's
    `infrastructure.toml` ModLoader runtime entry instead of a compiled
    `"modloader"` path segment. Readme archive-folder targets (the

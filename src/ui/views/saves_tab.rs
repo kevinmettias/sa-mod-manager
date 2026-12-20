@@ -35,7 +35,7 @@ impl SanAndreasModUi
             }
             if ui
                 .button("Save editor")
-                .on_hover_text("Inspect and edit every field of a GTA SA save")
+                .on_hover_text("Inspect and edit every field of a compatible save")
                 .clicked()
             {
                 self.save_editor.open = true;
@@ -106,7 +106,7 @@ impl SanAndreasModUi
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 egui::TextEdit::singleline(&mut self.inputs.save.query)
-                    .hint_text("save path or GTASAsf2.b (blank = newest)"),
+                    .hint_text("save path or file name (blank = newest)"),
             );
             reconstruct = ui.button("Reconstruct").clicked();
         });
@@ -153,7 +153,7 @@ impl SanAndreasModUi
         ui.heading("Save slots");
         if self.save_panel.files.is_empty()
         {
-            ui.label("No GTASAsf*.b saves found.");
+            ui.label("No matching saves found.");
         }
         else
         {

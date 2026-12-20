@@ -29,7 +29,7 @@ impl SanAndreasModUi
     {
         ui.heading("Content");
         ui.label(
-            "Everything the selected profile materializes, by San Andreas category, with the \
+            "Everything the selected profile materializes, by content category, with the \
              load-order winner for each file. Later mods (lower in the load order) overwrite earlier ones. \
              A per-file winner override can change what a run copies; the mod's Conflicts tab, \
              `conflicts` and `explain` show the effective winner.",

@@ -16,7 +16,7 @@ impl SanAndreasModUi
                 .interactable(false)
                 .show(ctx, |ui| {
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
-                        ui.heading("Drop a mod package or GTA folder");
+                        ui.heading("Drop a mod package or game folder");
                     });
                 });
         }

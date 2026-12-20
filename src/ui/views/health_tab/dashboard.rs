@@ -118,7 +118,7 @@ impl SanAndreasModUi
             if ui
                 .button("Inspect save file…")
                 .on_hover_text(
-                    "Read-only GTA SA save metadata: checksum, name, money, missions",
+                    "Read-only save metadata: checksum, name, money, missions",
                 )
                 .clicked()
             {
@@ -127,7 +127,7 @@ impl SanAndreasModUi
             if ui
                 .button("Inspect IMG archive…")
                 .on_hover_text(
-                    "Read-only GTA SA VER2 IMG directory: entry count, sizes, bounds",
+                    "Read-only IMG archive directory: entry count, sizes, bounds",
                 )
                 .clicked()
             {

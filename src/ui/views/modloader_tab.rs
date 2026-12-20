@@ -100,8 +100,8 @@ impl SanAndreasModUi
         let mut apply = false;
         ui.horizontal(|ui| {
             if ui
-                .button("Apply to modloader.ini")
-                .on_hover_text("Write these priorities into modloader.ini's active profile")
+                .button("Apply ModLoader priorities")
+                .on_hover_text("Write these priorities into the active ModLoader profile")
                 .clicked()
             {
                 apply = true;

@@ -113,7 +113,7 @@ impl SanAndreasModUi
             "Activate managed ModLoader profile for this launch",
         )
         .on_hover_text(
-            "Writes Profile = SAMM_<profile> into the journaled modloader.ini so a launch that \
+            "Writes Profile = SAMM_<profile> into the journaled ModLoader config so a launch that \
              does not pass -modprof still uses this profile's priorities and IgnoreMods.",
         );
         ui.checkbox(

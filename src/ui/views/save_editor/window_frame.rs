@@ -62,7 +62,7 @@ pub(in crate::ui::views) fn save_editor_top_bar(
         ui.label("Save file");
         ui.add_sized(
             [SAVE_EDITOR_PATH_WIDTH, ROW_HEIGHT],
-            egui::TextEdit::singleline(&mut editor.path_input).hint_text("GTASAsf1.b"),
+            egui::TextEdit::singleline(&mut editor.path_input).hint_text("save file path"),
         );
         if ui.button("Open").clicked()
         {

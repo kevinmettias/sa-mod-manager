@@ -130,7 +130,7 @@ impl SanAndreasModUi
             );
             if ui
                 .button("Browse…")
-                .on_hover_text("Pick the GTA San Andreas folder")
+                .on_hover_text("Pick the game folder")
                 .clicked()
             {
                 self.browse_game_folder();

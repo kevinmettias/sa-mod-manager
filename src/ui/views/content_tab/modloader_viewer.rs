@@ -44,7 +44,7 @@ pub(in crate::ui::views) fn content_modloader_log_summary(
         .default_open(!log.errors.is_empty())
         .show(ui, |ui| {
             ui.weak(
-                "Scraped from modloader/modloader.log — what ModLoader reported on the last \
+                "Scraped from the package-declared ModLoader log — what ModLoader reported on the last \
                  launch. Free-text, so treat as a hint, not a guarantee.",
             );
             for line in &log.errors
@@ -60,7 +60,7 @@ pub(in crate::ui::views) fn content_modloader_log_summary(
 }
 
 /// The ModLoader viewer: one section per sandboxed folder, ordered and labeled by
-/// ModLoader's own priority (from modloader.ini) — the order ModLoader itself
+/// ModLoader's own priority (from its config) — the order ModLoader itself
 /// applies them in, which is independent of this manager's profile load order.
 pub(in crate::ui::views) fn content_modloader_view(
     ui: &mut egui::Ui,
@@ -77,12 +77,12 @@ pub(in crate::ui::views) fn content_modloader_view(
         Some(_) => {
             ui.weak(
                 "ModLoader applies these folders by its own priority (higher = later = wins), \
-                 from modloader/modloader.ini — separate from the profile load order.",
+                 from its config — separate from the profile load order.",
             );
     }
         None => {
             ui.weak(
-                "modloader.ini not found, so ModLoader's per-folder priority is unknown — it will \
+                "ModLoader config not found, so its per-folder priority is unknown — it will \
                  use its default. Run ModLoader once to generate it.",
             );
 }

@@ -1,4 +1,4 @@
-//! Read-only inspection of an IMG archive or a GTA SA save file.
+//! Read-only inspection of an IMG archive or a save file.
 
 use super::super::super::san_andreas_mod_ui::SanAndreasModUi;
 use super::{inspect_img_archive, human_bytes, inspect_save_file};
@@ -12,7 +12,7 @@ impl SanAndreasModUi
     pub(in crate::ui) fn inspect_img_from_ui(&mut self)
     {
         let Some(path) = rfd::FileDialog::new()
-            .set_title("Inspect GTA SA IMG archive")
+            .set_title("Inspect IMG archive")
             .add_filter("IMG archive", &["img"])
             .pick_file()
         else {
@@ -44,8 +44,8 @@ impl SanAndreasModUi
     pub(in crate::ui) fn inspect_save_file_from_ui(&mut self)
     {
         let Some(path) = rfd::FileDialog::new()
-            .set_title("Inspect GTA SA save")
-            .add_filter("GTA SA save", &["b"])
+            .set_title("Inspect save file")
+            .add_filter("Save file", &["b"])
             .pick_file()
         else {
             return;

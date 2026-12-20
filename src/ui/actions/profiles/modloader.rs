@@ -59,7 +59,7 @@ impl SanAndreasModUi
         {
             Ok(()) => {
                 self.last_error = None;
-                self.status = "applied ModLoader priorities to modloader.ini".to_string();
+                self.status = "applied ModLoader priorities to the ModLoader config".to_string();
                 if let Err(err) = self.reload_state()
                 {
                     self.record_error(err);
