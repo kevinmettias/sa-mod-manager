@@ -14,8 +14,6 @@ pub(crate) use self::file_conflicts::{ProviderDifference, ProfileConflict, group
 use self::file_conflicts::{is_false_flag, provider_differences};
 pub(crate) use self::manual_steps::{BootstrapCollision, collect_bootstrap_collisions, collect_manual_step_collisions, ManualStepTarget, ManualStepTargetReport, CrossKindCollision, collect_cross_kind_collisions, collect_manual_step_targets, collect_manual_step_inventory, set_step_choice, clear_step_choice, StepSuggestion, StepSuggestionReport, suggest_step_choices, apply_step_suggestions, stale_step_choices};
 pub(crate) use self::content_hazards::collect_spec_warnings;
-#[cfg(test)]
-pub(crate) use self::content_hazards::{collect_saints_row_warnings, collect_gta_v_warnings, collect_gta_iv_warnings};
 pub(crate) use self::explain::{Explanation, DifferenceDetail, explain_target_with_diff};
 pub(crate) use self::profile_content::{is_deployed_by_run, profile_run_targets};
 use self::profile_content::{profile_ids, indexed_mods};

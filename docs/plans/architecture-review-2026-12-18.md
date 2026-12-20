@@ -451,7 +451,11 @@ CLEO, ModLoader or OpenIV behavior.
    per-adapter target roots/overlay recognition, placement guidance, OpenIV
    scaffold flags and unknown-folder routing) and the compiled merge-semantics
    adapter method are retired too: `DestinationMap` reads package placement
-   data directly and tests exercise it against bundled package maps.
+   data directly and tests exercise it against bundled package maps. Compiled
+   conflict/deployment/launch/load-order adapter selectors, the SA catalog and
+   Saints Row patcher parity methods, and the compiled GTA IV/GTA V/Saints Row
+   content-hazard collectors are retired; those hazards run through the
+   package-declared `hazards.toml` evaluator in tests as well.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or

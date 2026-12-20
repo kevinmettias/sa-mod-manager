@@ -301,71 +301,25 @@ fn every_adapter_answers_the_policy_surface()
 fn load_order_strategy_ids_resolve_and_follow_selection()
 {
     use crate::game::LoadOrderStrategy;
-    assert_eq!(
-        GameAdapterId::GtaSa.load_order_strategy(),
-        LoadOrderStrategy::ModLoaderPriority
-    );
-    assert_eq!(GameAdapterId::GtaIv.load_order_strategy(), LoadOrderStrategy::AsiAlpha);
-    assert_eq!(GameAdapterId::GtaV.load_order_strategy(), LoadOrderStrategy::AsiAlpha);
-    assert_eq!(
-        GameAdapterId::SaintsRow2.load_order_strategy(),
-        LoadOrderStrategy::None
-    );
-    for adapter in [
-        GameAdapterId::GtaSa,
-        GameAdapterId::GtaIv,
-        GameAdapterId::GtaV,
-        GameAdapterId::SaintsRow2,
-        GameAdapterId::SaintsRow3,
-        GameAdapterId::SaintsRow3Remastered,
-    ]
+    let set = bundled_packages();
+    let cases = [
+        (GameAdapterId::GtaSa, LoadOrderStrategy::ModLoaderPriority, "modloader-priority"),
+        (GameAdapterId::GtaIv, LoadOrderStrategy::AsiAlpha, "asi-alpha"),
+        (GameAdapterId::GtaV, LoadOrderStrategy::AsiAlpha, "asi-alpha"),
+        (GameAdapterId::SaintsRow2, LoadOrderStrategy::None, "none"),
+        (GameAdapterId::SaintsRow3, LoadOrderStrategy::None, "none"),
+        (GameAdapterId::SaintsRow3Remastered, LoadOrderStrategy::None, "none"),
+    ];
+    for (adapter, expected, expected_id) in cases
     {
-        assert_eq!(
-            adapter.load_order_strategy().id(),
-            adapter.strategy_selection().load_order,
-            "{} reported load order is the strategy that runs",
-            adapter.as_str()
-        );
-    }
-}
-
-#[test]
-fn bundled_load_order_policy_matches_the_compiled_strategy()
-{
-    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
-    let roots = PackageRoots {
-        configured: Vec::new(),
-        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
-        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
-    };
-    let set = load_packages(&roots).expect("load bundled packages");
-    for adapter in [
-        GameAdapterId::GtaSa,
-        GameAdapterId::GtaIv,
-        GameAdapterId::GtaV,
-        GameAdapterId::SaintsRow2,
-        GameAdapterId::SaintsRow3,
-        GameAdapterId::SaintsRow3Remastered,
-    ]
-    {
-        let spec = set
-            .records()
-            .iter()
-            .find_map(|record| match &record.outcome
-            {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter)) =>
-                {
-                    package.load_order.as_ref()
-                }
-                _ => None,
-            })
-            .expect("bundled adapter package declares load-order data");
-        assert_eq!(
-            LoadOrderStrategy::from_package_strategy(&spec.strategy),
-            adapter.load_order_strategy(),
-            "{} load order strategy",
-            adapter.as_str()
-        );
+        let package = bundled_package(&set, adapter);
+        let metadata = package.metadata.as_ref().expect("bundled package metadata");
+        let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
+        assert_eq!(strategies.load_order, expected_id, "{}", adapter.as_str());
+        let spec = package.load_order.as_ref().expect("load-order data");
+        let strategy = LoadOrderStrategy::from_package_strategy(&spec.strategy);
+        assert_eq!(strategy, expected, "{}", adapter.as_str());
+        assert_eq!(strategy.id(), strategies.load_order, "{}", adapter.as_str());
     }
 }
 
@@ -564,22 +518,20 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
             .deployment
             .as_ref()
             .expect("bundled package declares deployment data");
-        assert_eq!(
-            deployment.strategy,
-            adapter.deployment_strategy().id(),
-            "{} deployment strategy",
-            adapter.as_str()
-        );
+        assert_eq!(deployment.strategy, "copy", "{} deployment strategy", adapter.as_str());
         let conflicts = package
             .conflicts
             .as_ref()
             .expect("bundled package declares conflicts data");
-        assert_eq!(
-            conflicts.strategy,
-            adapter.conflict_strategy().id(),
-            "{} conflict strategy",
-            adapter.as_str()
-        );
+        let expected_conflict = if adapter == GameAdapterId::GtaSa
+        {
+            "modloader-virtual"
+        }
+        else
+        {
+            "path"
+        };
+        assert_eq!(conflicts.strategy, expected_conflict, "{} conflict strategy", adapter.as_str());
         assert_eq!(
             crate::game_strategies::has_game_resource_file_merge_with(
                 ConflictStrategy::from_id(&conflicts.strategy).expect("valid conflict strategy"),
@@ -996,32 +948,23 @@ fn bundled_bootstrap_data_declares_each_saints_row_layout()
 #[test]
 fn deployment_selection_is_authoritative()
 {
+    let set = bundled_packages();
     for adapter in SAMPLE_ADAPTERS
     {
-        let strategy = adapter.deployment_strategy();
-        assert_eq!(
-            strategy.id(),
-            adapter.strategy_selection().deployment,
-            "{}",
-            adapter.as_str()
-        );
-        assert!(strategy.supports_copy_materialization());
+        let package = bundled_package(&set, adapter);
+        let metadata = package.metadata.as_ref().expect("bundled package metadata");
+        let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
+        assert_eq!(strategies.deployment, "copy", "{}", adapter.as_str());
+        let deployment = package.deployment.as_ref().expect("deployment data");
+        assert_eq!(deployment.strategy, "copy", "{}", adapter.as_str());
     }
     for strategy in DeploymentStrategy::ALL
     {
         assert_eq!(DeploymentStrategy::from_id(strategy.id()), Some(strategy));
     }
-}
-
-#[test]
-fn catalog_and_patcher_rules_are_adapter_strategies()
-{
-    assert!(GameAdapterId::GtaSa.has_sa_compatibility_catalog_use());
-    assert!(!GameAdapterId::GtaIv.has_sa_compatibility_catalog_use());
-    assert!(!GameAdapterId::SaintsRow2.has_sa_compatibility_catalog_use());
-    assert!(GameAdapterId::SaintsRow2.has_patcher_requirement());
-    assert!(!GameAdapterId::SaintsRow3.has_patcher_requirement());
-    assert!(!GameAdapterId::GtaSa.has_patcher_requirement());
+    assert!(DeploymentStrategy::from_id("copy")
+        .expect("copy deployment strategy")
+        .supports_copy_materialization());
 }
 
 #[test]
