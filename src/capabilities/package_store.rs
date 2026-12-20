@@ -2868,6 +2868,19 @@ fn check_contract(table: &toml::Table, host_version: ContractVersion) -> Result<
     return Ok(());
 }
 
+fn optional_bool_flag(table: &toml::Table, key: &str) -> Result<bool, String>
+{
+    let Some(value) = table.get(key) else
+    {
+        return Ok(false);
+    };
+    let Some(flag) = value.as_bool() else
+    {
+        return Err(format!("field `{key}` must be a boolean"));
+    };
+    return Ok(flag);
+}
+
 fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Result<LoadedPackage, String>
 {
     let id = required_text(table, "id")?;
@@ -2883,91 +2896,14 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     let contract = required_text(table, "contract")?.to_string();
     let game_text = required_text(table, "adapter")?;
     let game = GameId::parse(game_text)?;
-    let compiled_adapter = match table.get("compiled_adapter")
-    {
-        None => false,
-        Some(value) =>
-        {
-            let Some(flag) = value.as_bool() else
-            {
-                return Err("field `compiled_adapter` must be a boolean".to_string());
-            };
-            flag
-        }
-    };
-    let compiled_save_codec = match table.get("compiled_save_codec")
-    {
-        None => false,
-        Some(value) =>
-        {
-            let Some(flag) = value.as_bool() else
-            {
-                return Err("field `compiled_save_codec` must be a boolean".to_string());
-            };
-            flag
-        }
-    };
-    let compiled_img_archive = match table.get("compiled_img_archive")
-    {
-        None => false,
-        Some(value) =>
-        {
-            let Some(flag) = value.as_bool() else
-            {
-                return Err("field `compiled_img_archive` must be a boolean".to_string());
-            };
-            flag
-        }
-    };
-    let compiled_save_recency = match table.get("compiled_save_recency")
-    {
-        None => false,
-        Some(value) =>
-        {
-            let Some(flag) = value.as_bool() else
-            {
-                return Err("field `compiled_save_recency` must be a boolean".to_string());
-            };
-            flag
-        }
-    };
-    let compiled_special_k_local = match table.get("compiled_special_k_local")
-    {
-        None => false,
-        Some(value) =>
-        {
-            let Some(flag) = value.as_bool() else
-            {
-                return Err("field `compiled_special_k_local` must be a boolean".to_string());
-            };
-            flag
-        }
-    };
-    let compiled_readme_heuristic = match table.get("compiled_readme_heuristic")
-    {
-        None => false,
-        Some(value) =>
-        {
-            let Some(flag) = value.as_bool() else
-            {
-                return Err("field `compiled_readme_heuristic` must be a boolean".to_string());
-            };
-            flag
-        }
-    };
-    let compiled_version_detector = match table.get("compiled_version_detector")
-    {
-        None => false,
-        Some(value) =>
-        {
-            let Some(flag) = value.as_bool() else
-            {
-                return Err("field `compiled_version_detector` must be a boolean".to_string());
-            };
-            flag
-        }
-    };
-        let capability_texts = string_list(table, "capabilities")?;
+    let compiled_adapter = optional_bool_flag(table, "compiled_adapter")?;
+    let compiled_save_codec = optional_bool_flag(table, "compiled_save_codec")?;
+    let compiled_img_archive = optional_bool_flag(table, "compiled_img_archive")?;
+    let compiled_save_recency = optional_bool_flag(table, "compiled_save_recency")?;
+    let compiled_special_k_local = optional_bool_flag(table, "compiled_special_k_local")?;
+    let compiled_readme_heuristic = optional_bool_flag(table, "compiled_readme_heuristic")?;
+    let compiled_version_detector = optional_bool_flag(table, "compiled_version_detector")?;
+    let capability_texts = string_list(table, "capabilities")?;
     let mut capabilities = Vec::with_capacity(capability_texts.len());
     for capability in &capability_texts
     {
