@@ -649,10 +649,10 @@ pub(crate) struct LoadedPackage
     pub(crate) contract: String,
     /// The open game identity the package declares.
     pub(crate) game: GameId,
-    /// The compiled adapter for `game`, when the host has one. `None` is a
-    /// loaded package for a game with no compiled adapter yet: the package is
-    /// valid data, its game is merely not runnable here.
-    pub(crate) adapter: Option<GameAdapterId>,
+    /// Whether the host has a compiled adapter for `game`. False is a loaded
+    /// package for a game with no compiled adapter yet: the package is valid
+    /// data, its game is merely not runnable here.
+    pub(crate) compiled_adapter: bool,
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) readme: Option<ReadmeSpec>,
@@ -711,10 +711,11 @@ impl PackageSet
         return &self.records;
     }
 
-    /// Find a loaded package by its typed adapter id. There is no default
-    /// package: an adapter with no loaded package returns `None`.
+    /// Find a loaded compiled-adapter package by its open game identity.
+    /// There is no default package: a game with no loaded package returns
+    /// `None`.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn find(&self, adapter: GameAdapterId) -> Option<&PackageRecord>
+    pub(crate) fn find(&self, game: &GameId) -> Option<&PackageRecord>
     {
         for record in &self.records
         {
@@ -722,7 +723,7 @@ impl PackageSet
             {
                 continue;
             };
-            if package.adapter == Some(adapter)
+            if package.compiled_adapter && package.game == *game
             {
                 return Some(record);
             }
@@ -2173,7 +2174,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     let contract = required_text(table, "contract")?.to_string();
     let game_text = required_text(table, "adapter")?;
     let game = GameId::parse(game_text)?;
-    let adapter = crate::game::adapter_for_game_id(&game);
+    let compiled_adapter = crate::game::adapter_for_game_id(&game).is_some();
     let capability_texts = string_list(table, "capabilities")?;
     let mut capabilities = Vec::with_capacity(capability_texts.len());
     for capability in &capability_texts
@@ -2351,7 +2352,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         version,
         contract,
         game,
-        adapter,
+        compiled_adapter,
         capabilities,
         metadata,
         readme,

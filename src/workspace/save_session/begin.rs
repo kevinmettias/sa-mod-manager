@@ -394,11 +394,7 @@ fn recorded_save_spec(adapter: Option<&str>) -> Option<crate::prelude::SaveSpec>
         {
             continue;
         };
-        let matches = package.game.as_str().eq_ignore_ascii_case(key)
-            || package
-                .adapter
-                .is_some_and(|adapter| adapter.as_str().eq_ignore_ascii_case(key));
-        if matches
+        if package.game.as_str().eq_ignore_ascii_case(key)
         {
             return packages.resolved(&record.id)?.saves;
         }

@@ -363,7 +363,7 @@ fn bundled_load_order_policy_matches_the_compiled_strategy()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter)) =>
                 {
                     package.load_order.as_ref()
                 }
@@ -412,7 +412,7 @@ fn bundled_placement_readme_vocabulary_matches_compiled_paths()
             .find(|record| {
                 matches!(
                     &record.outcome,
-                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                    PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter))
                 )
             })
             .expect("bundled adapter package is loaded");
@@ -475,7 +475,7 @@ fn bundled_adopt_data_matches_compiled_strategy()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter)) =>
                 {
                     package.adopt.as_ref()
                 }
@@ -553,7 +553,7 @@ fn bundled_readme_vocabulary_matches_the_compiled_loader_phrases()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter)) =>
                 {
                     Some(package.readme.as_ref())
                 }
@@ -629,7 +629,7 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter)) =>
                 {
                     Some(package)
                 }
@@ -703,7 +703,7 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
             .find(|record| {
                 matches!(
                     &record.outcome,
-                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                    PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter))
                 )
             })
             .expect("bundled adapter package is loaded");
@@ -860,7 +860,7 @@ fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
             .find(|record| {
                 matches!(
                     &record.outcome,
-                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                    PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter))
                 )
             })
             .expect("bundled adapter package is loaded");
@@ -942,7 +942,7 @@ fn bundled_discovery_data_covers_the_compiled_executables()
         {
             panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
         };
-        if package.adapter.is_none()
+        if !package.compiled_adapter
         {
             continue;
         }
@@ -994,7 +994,7 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
             .find(|record| {
                 matches!(
                     &record.outcome,
-                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                    PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter))
                 )
             })
             .expect("bundled adapter package is loaded");
@@ -1077,7 +1077,7 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter)) =>
                 {
                     package.metadata.as_ref()
                 }
@@ -1152,7 +1152,7 @@ fn bundled_bootstrap_data_matches_the_compiled_strategy()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter)) =>
                 {
                     package.bootstrap.as_ref()
                 }
@@ -1240,7 +1240,7 @@ fn bundled_runtime_logs_match_the_compiled_strategy()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter) =>
+                PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter)) =>
                 {
                     package.diagnostics.as_ref()
                 }
@@ -1288,7 +1288,7 @@ fn bundled_placement_data_matches_the_compiled_strategy()
             .find(|record| {
                 matches!(
                     &record.outcome,
-                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                    PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter))
                 )
             })
             .expect("bundled adapter package is loaded");
@@ -1363,7 +1363,7 @@ fn bundled_saves_data_matches_the_compiled_strategy()
             .find(|record| {
                 matches!(
                     &record.outcome,
-                    PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                    PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter))
                 )
             })
             .expect("bundled adapter package is loaded");

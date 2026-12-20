@@ -307,7 +307,7 @@ fn bundled_shared_packages_contribute_hazard_rules_to_their_dependents()
             .filter(|record| record.id == "volition-vpp" || record.id == "rockstar-update-overlay")
             .all(|record| matches!(
                 &record.outcome,
-                PackageOutcome::Loaded(package) if package.adapter.is_none()
+                PackageOutcome::Loaded(package) if !package.compiled_adapter
             )),
         "shared packages load without claiming a compiled adapter"
     );
@@ -328,7 +328,7 @@ fn bundled_hazards(adapter: crate::prelude::GameAdapterId) -> crate::capabilitie
         .find(|record| {
             matches!(
                 &record.outcome,
-                PackageOutcome::Loaded(package) if package.adapter == Some(adapter)
+                PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter))
             )
         })
         .expect("bundled package is loaded");

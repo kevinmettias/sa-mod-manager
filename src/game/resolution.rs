@@ -43,7 +43,7 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
         {
             continue;
         };
-        if package.adapter.is_some()
+        if package.compiled_adapter
         {
             continue;
         }
@@ -60,7 +60,7 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
     {
         let game = GameId::from_adapter(*adapter);
         let package_loaded = packages.records().iter().any(|record| {
-            matches!(&record.outcome, PackageOutcome::Loaded(package) if package.adapter == Some(*adapter))
+            matches!(&record.outcome, PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(*adapter)))
         });
         if !package_loaded && !missing_compiled.contains(&game)
         {
@@ -851,7 +851,7 @@ fn load_matching_external_packages(root: &Path) -> Vec<crate::capabilities::pack
         {
             continue;
         };
-        if package.adapter.is_some()
+        if package.compiled_adapter
         {
             continue;
         }
@@ -891,7 +891,7 @@ fn load_package_for_game(
         {
             continue;
         };
-        if package.adapter.is_some() && package.game == *game
+        if package.compiled_adapter && package.game == *game
         {
             return packages.resolved(&record.id);
         }
@@ -912,7 +912,7 @@ fn load_package_for_adapter(
         {
             continue;
         };
-        if package.adapter == Some(adapter)
+        if (package.compiled_adapter && package.game == GameId::from_adapter(adapter))
         {
             return packages.resolved(&record.id);
         }
@@ -993,7 +993,7 @@ pub(crate) fn game_root_is_recognized_with_packages(root: &Path, packages: &Pack
             matches!(
                 &record.outcome,
                 PackageOutcome::Loaded(package)
-                    if package.adapter.is_some() && package.game == install.adapter
+                    if package.compiled_adapter && package.game == install.adapter
             )
         });
     }
@@ -1128,7 +1128,7 @@ pub(crate) fn discover_external_installs(
                 {
                     continue;
                 };
-                if package.adapter.is_some()
+                if package.compiled_adapter
                 {
                     continue;
                 }
