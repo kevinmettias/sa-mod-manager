@@ -1,0 +1,33 @@
+# Shared path-vocabulary context hints for the host's built-in component families.
+
+[[rule]]
+aliases = ["rosa"]
+hint = "RoSA compatibility path likely matters"
+
+[[rule]]
+aliases = ["proper fixes"]
+hint = "Proper Fixes can have RoSA-specific variants"
+
+[[rule]]
+aliases = ["open limit adjuster"]
+hint = "Limit adjuster should be installed before large model/IMG packs"
+
+[[rule]]
+aliases = ["improvedstreaming", "improved streaming"]
+hint = "Streaming settings should match texture/model pack size"
+
+[[rule]]
+aliases = ["sky gfx", "skygfx", "enb"]
+hint = "Graphics pipeline mod; ENB/SkyGfx/DirectX presets may conflict"
+
+[[rule]]
+aliases = ["cleo+"]
+hint = "Requires CLEO and CLEO+ runtime"
+
+[[rule]]
+aliases = ["save"]
+hint = "Savegame package; should target user documents, not game root"
+
+[[rule]]
+aliases = ["gta_sa.exe"]
+hint = "Executable replacement requires explicit bootstrap approval"

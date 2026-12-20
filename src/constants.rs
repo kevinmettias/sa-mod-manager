@@ -307,7 +307,12 @@ pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>
     ];
 }
 
-/// The built-in context/compatibility hint rules. Extended by the config file.
+/// The legacy compiled context/compatibility hint rules, kept only as the
+/// parity oracle for the bundled `context-rules` package.
+/// The legacy compiled context-rule table, kept only as the parity oracle for
+/// the bundled `context-rules` package. Production context rules come from
+/// loaded packages.
+#[cfg(test)]
 pub(crate) fn builtin_context_rules() -> Vec<ContextRule>
 {
     return vec![

@@ -26,7 +26,7 @@ mod prelude
     pub(crate) use crate::cli::usage_error;
     pub(crate) use crate::platform::process::Tool;
     #[cfg(test)]
-    pub(crate) use crate::constants::builtin_component_rules;
+    pub(crate) use crate::constants::{builtin_component_rules, builtin_context_rules};
     #[cfg(test)]
     pub(crate) use crate::game::GameAdapterId;
     #[cfg(test)]
@@ -34,7 +34,7 @@ mod prelude
     #[cfg(test)]
     pub(crate) use crate::parsing::{detect_install_candidate, detect_install_candidate_with_rules};
     pub(crate) use crate::constants::{
-        CLEO_SCRIPT_EXTENSIONS, builtin_context_rules, has_cleo_script_extension,
+        CLEO_SCRIPT_EXTENSIONS, has_cleo_script_extension,
     };
     pub(crate) use crate::archive_password::{
         archive_password, clear_archive_password, set_archive_password,

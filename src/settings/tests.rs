@@ -377,6 +377,29 @@ fn bundled_component_recognition_package_matches_compiled_component_rules()
     assert_eq!(summarize(&mut from_package), summarize(&mut compiled));
 }
 
+#[test]
+fn bundled_context_rules_package_matches_compiled_context_rules()
+{
+    let roots = crate::capabilities::PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let packages = crate::capabilities::load_packages(&roots).expect("load bundled packages");
+    let mut from_package: Vec<(Vec<String>, String)> =
+        super::resolution::context_rules_from_packages(&packages)
+            .into_iter()
+            .map(|rule| (rule.aliases, rule.hint))
+            .collect();
+    let mut compiled: Vec<(Vec<String>, String)> = builtin_context_rules()
+        .into_iter()
+        .map(|rule| (rule.aliases, rule.hint))
+        .collect();
+    from_package.sort();
+    compiled.sort();
+    assert_eq!(from_package, compiled);
+}
+
 fn empty_environment() -> EnvironmentOverrides
 {
     return EnvironmentOverrides {

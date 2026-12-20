@@ -1,7 +1,7 @@
 //! Resolving the effective settings from environment, config file and compiled-in defaults.
 
-use super::{SettingsFile, EnvironmentOverrides, Settings, PathBuf, resolved_default_game_root, component_rule_from_file, component_from_key, builtin_context_rules, context_rule_from_file, DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS, DEFAULT_MODLOADER_ORDER_PREFIX, SaveBackupMode, DEFAULT_SAVE_RETENTION, UPDATE_CHECK_MAX_INTERVAL_MINUTES, DEFAULT_STATE_BACKUP_KEEP, MAX_STATE_BACKUP_KEEP, MAX_ENVIRONMENT_TRASH_KEEP, safe_name, SavePolicyDefaults, UpdateCheckDefaults};
-use crate::prelude::ComponentRule;
+use super::{SettingsFile, EnvironmentOverrides, Settings, PathBuf, resolved_default_game_root, component_rule_from_file, component_from_key, context_rule_from_file, DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS, DEFAULT_MODLOADER_ORDER_PREFIX, SaveBackupMode, DEFAULT_SAVE_RETENTION, UPDATE_CHECK_MAX_INTERVAL_MINUTES, DEFAULT_STATE_BACKUP_KEEP, MAX_STATE_BACKUP_KEEP, MAX_ENVIRONMENT_TRASH_KEEP, safe_name, SavePolicyDefaults, UpdateCheckDefaults};
+use crate::prelude::{ComponentRule, ContextRule};
 
 /// Component recognition rules declared by loaded packages' `components.toml`,
 /// converted to the host's built-in component families. Empty when no package
@@ -42,17 +42,48 @@ pub(super) fn component_rules_from_packages(
     return rules;
 }
 
-fn package_component_rules() -> Vec<ComponentRule>
+/// Context hints declared by loaded packages' `context-rules.toml`. Empty
+/// when no package supplies them; the compiled table is test-only parity data.
+pub(super) fn context_rules_from_packages(
+    packages: &crate::capabilities::package_store::PackageSet,
+) -> Vec<ContextRule>
+{
+    let mut rules = Vec::new();
+    for record in packages.records()
+    {
+        let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            continue;
+        };
+        let Some(context_rules) = &package.context_rules else
+        {
+            continue;
+        };
+        for rule in &context_rules.rules
+        {
+            rules.push(ContextRule {
+                aliases: rule.aliases.clone(),
+                hint: rule.hint.clone(),
+            });
+        }
+    }
+    return rules;
+}
+
+fn package_rules() -> (Vec<ComponentRule>, Vec<ContextRule>)
 {
     let Ok(roots) = crate::capabilities::platform_package_roots() else
     {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     let Ok(packages) = crate::capabilities::load_packages(&roots) else
     {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
-    return component_rules_from_packages(&packages);
+    return (
+        component_rules_from_packages(&packages),
+        context_rules_from_packages(&packages),
+    );
 }
 
 pub(super) fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
@@ -92,13 +123,12 @@ pub(super) fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) ->
         .seven_zip
         .or_else(|| file.seven_zip.as_deref().map(PathBuf::from));
 
-    let mut component_rules = package_component_rules();
+    let (mut component_rules, mut context_rules) = package_rules();
     component_rules.extend(
         file.component_rules
             .into_iter()
             .filter_map(component_rule_from_file),
     );
-    let mut context_rules = builtin_context_rules();
     context_rules.extend(file.context_rules.into_iter().map(context_rule_from_file));
 
     // Behavioral tunables: clamp confidences into [0,1] and require a positive

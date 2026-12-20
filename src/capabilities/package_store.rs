@@ -240,6 +240,21 @@ pub(crate) struct ComponentsSpec
     pub(crate) rules: Vec<PackageComponentRule>,
 }
 
+/// One path-vocabulary context hint a package declares in
+/// `context-rules.toml`: any alias appearing in a package path adds the hint.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct ContextRuleSpec
+{
+    pub(crate) aliases: Vec<String>,
+    pub(crate) hint: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct ContextRulesSpec
+{
+    pub(crate) rules: Vec<ContextRuleSpec>,
+}
+
 /// One launchable variant a package declares: an edition or episode set with
 /// its own executable names.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -682,6 +697,7 @@ pub(crate) struct LoadedPackage
     pub(crate) placement: Option<PlacementSpec>,
     pub(crate) saves: Option<SaveSpec>,
     pub(crate) components: Option<ComponentsSpec>,
+    pub(crate) context_rules: Option<ContextRulesSpec>,
     pub(crate) variants: Option<VariantsSpec>,
     pub(crate) bootstrap: Option<BootstrapSpec>,
     pub(crate) diagnostics: Option<DiagnosticsSpec>,
@@ -834,6 +850,7 @@ impl PackageSet
         merge_diagnostics_dependencies(&mut resolved, &dependencies);
         merge_adopt_dependencies(&mut resolved, &dependencies);
         merge_components_dependencies(&mut resolved, &dependencies);
+        merge_context_rules_dependencies(&mut resolved, &dependencies);
         merge_variants_dependencies(&mut resolved, &dependencies);
         merge_codecs_dependencies(&mut resolved, &dependencies);
         merge_plugins_dependencies(&mut resolved, &dependencies);
@@ -1600,6 +1617,27 @@ fn merge_components_dependencies(resolved: &mut LoadedPackage, dependencies: &[L
     resolved.components = (declared || !spec.rules.is_empty()).then_some(spec);
 }
 
+fn merge_context_rules_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.context_rules.is_some();
+    let mut spec = resolved.context_rules.take().unwrap_or_default();
+    for dependency in dependencies
+    {
+        let Some(context_rules) = &dependency.context_rules else
+        {
+            continue;
+        };
+        for rule in &context_rules.rules
+        {
+            if !spec.rules.contains(rule)
+            {
+                spec.rules.push(rule.clone());
+            }
+        }
+    }
+    resolved.context_rules = (declared || !spec.rules.is_empty()).then_some(spec);
+}
+
 fn merge_variants_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
 {
     let declared = resolved.variants.is_some();
@@ -2341,6 +2379,18 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let context_rules = if capabilities
+        .iter()
+        .any(|capability| capability.as_str() == "context-rules")
+    {
+        Some(parse_context_rules_spec(
+            &location.directory.join("context-rules.toml"),
+        )?)
+    }
+    else
+    {
+        None
+    };
     let variants = if capabilities.iter().any(|capability| capability.as_str() == "variants")
     {
         Some(parse_variants_spec(&location.directory.join("variants.toml"))?)
@@ -2423,6 +2473,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         placement,
         saves,
         components,
+        context_rules,
         variants,
         bootstrap,
         diagnostics,
@@ -3750,6 +3801,49 @@ fn parse_components_spec(path: &Path) -> Result<ComponentsSpec, String>
         return Err(format!("{} declares no components", path.display()));
     }
     return Ok(ComponentsSpec { rules });
+}
+
+fn parse_context_rules_spec(path: &Path) -> Result<ContextRulesSpec, String>
+{
+    let text = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let parsed: toml::Value = toml::from_str(&text)
+        .map_err(|err| format!("invalid {}: {err}", path.display()))?;
+    let toml::Value::Table(root) = parsed else
+    {
+        return Err(format!("{} is not a TOML table", path.display()));
+    };
+    let Some(entries) = root.get("rule").and_then(toml::Value::as_array) else
+    {
+        return Err(format!("{} must have [[rule]] entries", path.display()));
+    };
+    let mut rules = Vec::with_capacity(entries.len());
+    for entry in entries
+    {
+        let Some(table) = entry.as_table() else
+        {
+            return Err(format!("{} has a rule that is not a table", path.display()));
+        };
+        let aliases: Vec<String> = optional_string_list(table, "aliases")?
+            .into_iter()
+            .map(|alias| alias.trim().to_ascii_lowercase())
+            .filter(|alias| !alias.is_empty())
+            .collect();
+        if aliases.is_empty()
+        {
+            return Err(format!("{} context rule must declare aliases", path.display()));
+        }
+        let hint = required_text(table, "hint")?.trim().to_string();
+        if hint.is_empty()
+        {
+            return Err(format!("{} context rule hint must not be empty", path.display()));
+        }
+        rules.push(ContextRuleSpec { aliases, hint });
+    }
+    if rules.is_empty()
+    {
+        return Err(format!("{} declares no context rules", path.display()));
+    }
+    return Ok(ContextRulesSpec { rules });
 }
 
 fn parse_variants_spec(path: &Path) -> Result<VariantsSpec, String>
