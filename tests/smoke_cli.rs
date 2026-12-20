@@ -1851,3 +1851,82 @@ fn a_third_party_plugin_package_enforces_all_rejection_paths()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn removing_all_packages_leaves_no_compiled_gta_behavior()
+{
+    let root = temp_root("no-packages");
+    let game = root.join("RemovedGta");
+    fs::create_dir_all(game.join("CLEO").join("cleo_plugins")).expect("create game folder");
+    fs::write(game.join("gta_sa.exe"), b"exe").expect("write game executable");
+    fs::write(game.join("modloader.asi"), b"asi").expect("write loader fixture");
+    let packages = root.join("packages");
+    fs::create_dir_all(&packages).expect("create empty package roots");
+    let payload = root.join("mod.zip");
+    write_zip(
+        &payload,
+        &[
+            ("Thing.asi", b"asi"),
+            ("speedo.cs", b"cs"),
+            ("handling.cfg", b"cfg"),
+            ("main.scm", b"scm"),
+        ],
+    );
+    let packages_arg = packages.display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+
+    let listing = run_with_env(&root, &["games", "--roots", &root.display().to_string(), "--json"], &env);
+    let games: serde_json::Value = serde_json::from_slice(&listing.stdout).expect("parse games json");
+    assert_eq!(games.as_array().map(Vec::len), Some(0), "no package means no discovered game: {games}");
+
+    let inspected = run_with_env(&root, &["game", &game.display().to_string()], &env);
+    let inspected_text = String::from_utf8_lossy(&inspected.stdout);
+    assert!(
+        inspected_text.contains("Game executable") && inspected_text.contains("missing"),
+        "the package-less game reports missing executable data: {inspected_text}"
+    );
+    assert!(
+        !inspected_text.contains("cleo runtime") && !inspected_text.contains("game version"),
+        "no compiled CLEO or game-version behavior remains: {inspected_text}"
+    );
+
+    let planned = run_with_env(
+        &root,
+        &["dry-install", &payload.display().to_string(), "--game", &game.display().to_string()],
+        &env,
+    );
+    let planned_text = String::from_utf8_lossy(&planned.stdout);
+    assert!(
+        planned_text.contains("operations:\n  none"),
+        "no compiled placement rules remain: {planned_text}"
+    );
+    assert!(
+        !planned_text.contains("modloader/") && !planned_text.contains("CLEO/"),
+        "no compiled GTA targets are planned: {planned_text}"
+    );
+
+    let analyzed = run_with_env(
+        &root,
+        &["analyze", &payload.display().to_string(), "--game", &game.display().to_string()],
+        &env,
+    );
+    let analyzed_text = String::from_utf8_lossy(&analyzed.stdout);
+    assert!(
+        analyzed_text.contains("component_paths:\n  none")
+            && analyzed_text.contains("install candidates:\n  none detected")
+            && analyzed_text.contains("risks:\n  none"),
+        "no compiled component/risk classification remains: {analyzed_text}"
+    );
+    assert!(
+        analyzed_text.contains("manual placement")
+            && !analyzed_text.contains("OpenIV")
+            && !analyzed_text.contains("patcher"),
+        "no compiled manual tool rules remain: {analyzed_text}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

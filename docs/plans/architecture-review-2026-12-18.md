@@ -222,7 +222,11 @@ from configured roots, and are self-contained directories ready to move).
 Compiled fallbacks remain deliberately during migration so the host still runs
 when the staged `packages/` directory is absent. Removal proceeds in stages,
 with no stage deleting a fallback before its package data loads in every
-production and test path:
+production and test path. A package-removal smoke gate
+(`removing_all_packages_leaves_no_compiled_gta_behavior`) runs the binary
+against empty package roots and proves discovery, component/risk analysis,
+placement planning and manual-payload classification expose no compiled GTA,
+CLEO, ModLoader or OpenIV behavior.
 
 1. **Stage 0 — package availability:** embed or stage the bundled packages for
    every executable/test entry point, then add a strict test asserting a
