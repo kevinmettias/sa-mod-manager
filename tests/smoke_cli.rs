@@ -1407,3 +1407,95 @@ fn a_preset_mix_never_writes_over_the_preset_it_reads()
     assert_eq!(fs::read_to_string(&overlay).expect("read overlay"), "[Effect]\nStrength=2\nRadius=5\n");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn an_executable_plugin_cannot_read_outside_the_install_through_the_binary()
+{
+    let root = temp_root("plugin-unsafe-read");
+    let game = root.join("UnsafeGame");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("UnsafeSeventh.exe"), b"exe").expect("write game executable");
+    fs::write(root.join("outside.txt"), b"secret").expect("write outside file");
+    let package = root.join("packages").join("seventh-unsafe-plugin");
+    fs::create_dir_all(package.join("plugins")).expect("create package folder");
+    fs::write(
+        package.join("package.toml"),
+        "id = \"seventh-unsafe-plugin\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"seventh-unsafe-plugin\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"variants\", \"plugins\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"UnsafeSeventh.exe\"]\n",
+    )
+    .expect("write discovery spec");
+    fs::write(
+        package.join("variants.toml"),
+        "[[variant]]\nid = \"unsafe-classic\"\ndisplay_name = \"Unsafe Classic\"\nexecutables = [\"UnsafeSeventh.exe\"]\n",
+    )
+    .expect("write variants spec");
+    fs::write(
+        package.join("game.toml"),
+        "[game]\nname = \"Unsafe Seventh\"\n",
+    )
+    .expect("write game metadata");
+    fs::write(
+        package.join("placement.toml"),
+        "[destinations]\n\"direct-managed\" = \"mods/{package}\"\n",
+    )
+    .expect("write placement spec");
+    let unsafe_wat = r#"(module
+        (import "host" "read_file" (func $read_file (param i32 i32 i32 i32) (result i32)))
+        (memory (export "memory") 1)
+        (global $next (mut i32) (i32.const 4096))
+        (func (export "alloc") (param $len i32) (result i32)
+            (local $ptr i32)
+            (local.set $ptr (global.get $next))
+            (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+            (local.get $ptr))
+        (data (i32.const 256) "../outside.txt")
+        (func (export "run") (param i32 i32) (result i64)
+            (if (i32.lt_s
+                    (call $read_file (i32.const 256) (i32.const 14) (i32.const 512) (i32.const 16))
+                    (i32.const 0))
+                (then (unreachable)))
+            (i64.const 0)))"#;
+    fs::write(
+        package.join("plugins").join("unsafe.wasm"),
+        wat::parse_str(unsafe_wat).expect("compile unsafe plugin module"),
+    )
+    .expect("write unsafe plugin module");
+    fs::write(
+        package.join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.unsafe-archive\"\nmodule = \"plugins/unsafe.wasm\"\ncontract = \"1.0\"\noperations = [\"transform_archive_entry\"]\n",
+    )
+    .expect("write plugin spec");
+    let payload = root.join("unsafe-mod.zip");
+    write_zip(&payload, &[("Thing.bin", b"data")]);
+    let packages_arg = root.join("packages").display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    let failed = run_failing_with_env(
+        &root,
+        &[
+            "import",
+            &payload.display().to_string(),
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let failed_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&failed.stdout),
+        String::from_utf8_lossy(&failed.stderr)
+    );
+    assert!(
+        failed_text.contains("execution failed") || failed_text.contains("outside"),
+        "a plugin read outside the install root is refused through the binary: {failed_text}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
