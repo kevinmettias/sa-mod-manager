@@ -361,7 +361,8 @@ from configured roots, and are self-contained directories ready to move).
    Full dependency isolation of core from remaining game-specific modules in
    the core source tree remains open.
 8. **Minor codec/contract points:** external modules override compiled ids
-   (unit-tested and smoke-tested through the binary using a bundled builtin id);
+   and compiled pattern families (unit-tested for both exact ids and family
+   matches, and smoke-tested through the binary using a bundled builtin id);
    runtime contract-mismatch, invalid-response and rejected-operation validation
    are covered in unit and smoke tests; plugin declarations reject unsupported
    contracts and plugin execution rejects incompatible contracts before running,

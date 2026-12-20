@@ -1126,6 +1126,24 @@ mod tests
     }
 
     #[test]
+    fn an_external_codec_overrides_a_compiled_pattern_family()
+    {
+        let module_path = sandbox_fixture(
+            "override-family",
+            &decode_wat(r#"{"positions":[[1.5,2.5]]}"#),
+        );
+        let root = module_path.parent().expect("fixture root").to_path_buf();
+        let codecs = CodecSet::new();
+        codecs.declare_external(&external_codec("gta-sa.seventh-positions", module_path));
+        let positions = codecs
+            .marker_positions("gta-sa.seventh-positions", Path::new("."))
+            .expect("external family override executes")
+            .expect("external positions present");
+        assert_eq!(positions, vec![[1.5, 2.5]]);
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
     fn an_external_codec_response_is_validated()
     {
         let module_path = sandbox_fixture(
