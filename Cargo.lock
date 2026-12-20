@@ -2642,8 +2642,6 @@ dependencies = [
  "image",
  "rfd",
  "sa-mod-manager-builtin-codecs",
- "sa-mod-manager-cleo-deps",
- "sa-mod-manager-cleo-diagnostics",
  "sa-mod-manager-cleo-runtime",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",

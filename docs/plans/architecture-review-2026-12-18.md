@@ -107,9 +107,12 @@ from configured roots, and are self-contained directories ready to move).
    segment words from the loaded package's ModLoader component rule, and plain
    CLEO script detection derives
    its root-folder words from the CLEO component rule instead of hardcoded
-   words. COW base-folder pruning, content-viewer grouping and ASI/CLEO
-   content categorization likewise match ModLoader/ASI/CLEO component rules
-   from package data. Engine inspection's loader-file inventory is likewise built from the
+   words. COW base-folder pruning, content-viewer grouping, ASI/CLEO content
+   categorization and package-shape top-level detection likewise match
+   ModLoader/ASI/CLEO component rules from package data. The root crate no
+   longer directly depends on the CLEO dependency-parser or CLEO diagnostics
+   crates, which are consumed only through `sa-mod-manager-cleo-runtime`.
+   Engine inspection's loader-file inventory is likewise built from the
    loaded packages' discovery loaders, infrastructure loader/runtime/script
    hooks and hazard-declared loaders instead of a compiled loader-name list. Content
    analysis risks are package-driven too: executable replacement uses the

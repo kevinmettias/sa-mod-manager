@@ -95,6 +95,38 @@ pub(crate) fn is_modloader_folder_word(part: &str) -> bool
         .any(|word| lower == *word);
 }
 
+/// Folder-name words loaded packages' component rules declare for plain CLEO
+/// content, lowercased and stripped of path separators.
+pub(crate) fn cleo_component_words() -> Vec<String>
+{
+    let mut words = Vec::new();
+    for rule in crate::settings::component_rules()
+    {
+        if rule.component != Component::CLEO
+        {
+            continue;
+        }
+        for contained in &rule.contains
+        {
+            let word = contained.trim_matches('/').to_ascii_lowercase();
+            if !word.is_empty() && !word.contains('/') && !words.contains(&word)
+            {
+                words.push(word);
+            }
+        }
+    }
+    return words;
+}
+
+/// Whether a path segment is one of the package-declared CLEO root words.
+pub(crate) fn is_cleo_folder_word(part: &str) -> bool
+{
+    let lower = part.to_ascii_lowercase();
+    return cleo_component_words()
+        .iter()
+        .any(|word| lower == *word);
+}
+
 /// Executable and loader names contributed by loaded packages' `discovery`
 /// capabilities. Loaded once per process; adding a package takes effect on
 /// the next run of the manager.

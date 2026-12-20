@@ -101,11 +101,15 @@ pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
     {
         return PackageShape::InstallerPayload;
     }
-    if top_level.contains("modloader")
+    if top_level
+        .iter()
+        .any(|folder| crate::constants::is_modloader_folder_word(folder))
     {
         return PackageShape::ModLoaderArchiveRoot;
     }
-    if top_level.contains("cleo")
+    if top_level
+        .iter()
+        .any(|folder| crate::constants::is_cleo_folder_word(folder))
     {
         return PackageShape::CleoPackage;
     }
