@@ -198,11 +198,6 @@ pub(super) fn push_inherited_modloader_skip_warning(
     ));
 }
 
-/// Where an ASI loader loads plugins from, relative to the game root. Used by
-/// duplicate-plugin detection; runtime presence warnings read the package's
-/// declared loader search folders.
-pub(super) const ASI_LOADER_FOLDERS: [&str; 3] = ["", "scripts", "plugins"];
-
 pub(super) fn is_modloader_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootOverride>) -> bool
 {
     return !crate::planning::modloader_folders_of(config, overrides).is_empty();

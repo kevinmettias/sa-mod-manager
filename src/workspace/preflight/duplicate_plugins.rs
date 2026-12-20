@@ -1,39 +1,55 @@
 //! Plugins a run deploys where two loaders, or two folders of one loader, would load them twice.
 
-use super::{PreflightOutcome, Path, BTreeMap, BTreeSet, ASI_LOADER_FOLDERS};
+use super::{PreflightOutcome, Path, BTreeMap, BTreeSet};
 
 /// A plugin in two places a loader reads is loaded twice.
 pub(super) const MIN_DUPLICATE_LOCATIONS: usize = 2;
 
-/// Warn for each plugin a run deploys that would load twice. The ASI loader
-/// reads ASIs from the game folder, `scripts/` and `plugins/`; CLEO runs the
-/// scripts in `CLEO/`; ModLoader loads both from any of its mod folders. One
-/// plugin in two of those places (put there by the run, or a copy the game
-/// already has) runs twice: the classic crash at start-up, or a script's
-/// effect doubled. A copy the run replaces in place is one copy.
+/// Warn for each plugin a run deploys that would load twice. The package's
+/// declared loader search folders and runtime folders decide where a plugin
+/// of each extension loads from; one plugin in two of those places (put there
+/// by the run, or a copy the game already has) runs twice: the classic crash
+/// at start-up, or a script's effect doubled. A copy the run replaces in place
+/// is one copy.
 pub(super) fn push_duplicate_plugin_warnings(outcome: &mut PreflightOutcome, game_root: &Path, profile_name: &str)
 {
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.infrastructure_spec() else
+    {
+        return;
+    };
+    let asi_folders: Vec<String> = spec
+        .loader
+        .as_ref()
+        .map(|loader| loader.search_folders.clone())
+        .unwrap_or_default();
+    let cs_folders: Vec<String> = spec
+        .runtimes
+        .iter()
+        .filter(|runtime| runtime.kind == "cleo")
+        .map(|runtime| runtime.folder.to_ascii_lowercase())
+        .collect();
     let targets = super::super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();
     let mut locations: BTreeMap<String, PluginCopies> = BTreeMap::new();
     for target in &targets
     {
-        let Some(location) = plugin_load_location(target) else {
+        let Some(location) = plugin_load_location(target, &asi_folders, &cs_folders) else {
             continue;
         };
         locations
-            .entry(location.name.to_string())
+            .entry(location.name.clone())
             .or_insert_with(|| PluginCopies { loader_folders: location.loader_folders, folders: BTreeSet::new() })
             .folders
-            .insert(location.folder.to_string());
+            .insert(location.folder);
     }
     for (name, copies) in &mut locations
     {
-        for folder in copies.loader_folders
+        for folder in &copies.loader_folders
         {
             let present = game_root.join(folder).join(name.as_str()).is_file();
             if present
             {
-                copies.folders.insert((*folder).to_string());
+                copies.folders.insert(folder.clone());
             }
         }
         if copies.folders.len() < MIN_DUPLICATE_LOCATIONS
@@ -56,42 +72,46 @@ pub(super) fn push_duplicate_plugin_warnings(outcome: &mut PreflightOutcome, gam
 /// folders the run and the game put copies in.
 pub(super) struct PluginCopies
 {
-    pub(super) loader_folders: &'static [&'static str],
+    pub(super) loader_folders: Vec<String>,
     pub(super) folders: BTreeSet<String>,
 }
 
-/// The folders on disk a loader reads one kind of plugin from, besides any
-/// folder of the ModLoader tree. Targets are case-folded.
-pub(super) struct PluginLoadFolders
-{
-    pub(super) extension: &'static str,
-    pub(super) folders: &'static [&'static str],
-}
-
-pub(super) const PLUGIN_LOAD_FOLDERS: [PluginLoadFolders; 2] = [
-    PluginLoadFolders { extension: ".asi", folders: &ASI_LOADER_FOLDERS },
-    PluginLoadFolders { extension: ".cs", folders: &["cleo"] },
-];
-
 /// A deployed plugin's place: the folder a loader reads it from and its name.
-pub(super) struct PluginLocation<'a>
+pub(super) struct PluginLocation
 {
-    pub(super) loader_folders: &'static [&'static str],
-    pub(super) folder: &'a str,
-    pub(super) name: &'a str,
+    pub(super) loader_folders: Vec<String>,
+    pub(super) folder: String,
+    pub(super) name: String,
 }
 
 /// Where a loader reads a deployed plugin from, when it reads it at all: one
-/// of its own folders, or a folder inside the ModLoader tree.
-pub(super) fn plugin_load_location(target: &str) -> Option<PluginLocation<'_>>
+/// of the package-declared folders for its extension, or a folder inside the
+/// ModLoader tree.
+pub(super) fn plugin_load_location(
+    target: &str,
+    asi_folders: &[String],
+    cs_folders: &[String],
+) -> Option<PluginLocation>
 {
-    let kind = PLUGIN_LOAD_FOLDERS.iter().find(|kind| target.ends_with(kind.extension))?;
+    let folders = if target.ends_with(".asi")
+    {
+        asi_folders
+    }
+    else if target.ends_with(".cs")
+    {
+        cs_folders
+    }
+    else
+    {
+        return None;
+    };
     let (folder, name) = target.rsplit_once('/').unwrap_or(("", target));
-    let loader_folder = kind.folders.contains(&folder);
+    let folder_lower = folder.to_ascii_lowercase();
+    let loader_folder = folders.iter().any(|candidate| candidate == folder || candidate == &folder_lower);
     let in_modloader = folder.split('/').next() == Some("modloader") && folder.contains('/');
-    return (loader_folder || in_modloader).then_some(PluginLocation {
-        loader_folders: kind.folders,
-        folder,
-        name,
+    return (loader_folder || in_modloader).then(|| PluginLocation {
+        loader_folders: folders.to_vec(),
+        folder: folder.to_string(),
+        name: name.to_string(),
     });
 }

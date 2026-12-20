@@ -24,7 +24,7 @@ use self::readme_conflicts::push_readme_conflict_warnings;
 use self::deployable_content::{
     is_payload_inside_unselected_option, manual_step_alternative_note, push_manual_only_warning, push_no_content_warning,
 };
-use self::sa_runtimes::{ASI_LOADER_FOLDERS, push_missing_runtime_warnings};
+use self::sa_runtimes::push_missing_runtime_warnings;
 use self::duplicate_plugins::push_duplicate_plugin_warnings;
 use self::game_folder_mods::{push_applied_run_warning, push_disabled_in_place_warning};
 
