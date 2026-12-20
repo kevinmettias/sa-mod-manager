@@ -203,7 +203,10 @@ production and test path:
    compiled adapter arguments, and the stale adapter locals in their callers
    are gone. Readme line-input and manual-payload recovery paths no longer carry
    adapter values; presence checks use the context's boolean
-   `has_compiled_adapter` instead of exposing the adapter enum.
+   `has_compiled_adapter` instead of exposing the adapter enum. A smoke test
+   registers a compiled-adapter install from a package, removes that package,
+   and proves the real binary reports a missing adapter for the registered
+   instance instead of falling back to compiled behavior.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

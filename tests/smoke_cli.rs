@@ -1142,6 +1142,59 @@ fn a_root_matched_by_a_compiled_adapter_and_external_package_is_reported_ambiguo
 }
 
 #[test]
+fn a_compiled_game_without_its_package_reports_missing_adapter()
+{
+    let root = temp_root("compiled-missing-package");
+    let game = root.join("GtaIv");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("GTAIV.exe"), b"exe").expect("write game executable");
+    let packages = root.join("packages");
+    let package = packages.join("gta-iv");
+    fs::create_dir_all(&package).expect("create package folder");
+    fs::write(
+        package.join("package.toml"),
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\", \"variants\", \"game\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"GTAIV.exe\"]\n",
+    )
+    .expect("write discovery spec");
+    fs::write(
+        package.join("variants.toml"),
+        "[[variant]]\nid = \"iv-test\"\ndisplay_name = \"GTA IV\"\nexecutables = [\"GTAIV.exe\"]\n",
+    )
+    .expect("write variants spec");
+    fs::write(package.join("game.toml"), "[game]\nname = \"GTA IV / EFLC\"\n")
+        .expect("write game metadata");
+    let packages_arg = packages.display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    run_with_env(
+        &root,
+        &["games", "--roots", &root.display().to_string(), "--register"],
+        &env,
+    );
+    fs::remove_dir_all(&package).expect("remove package");
+    let missing = run_failing_with_env(&root, &["game", "--install", "GTA IV / EFLC"], &env);
+    let missing_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&missing.stdout),
+        String::from_utf8_lossy(&missing.stderr)
+    );
+    assert!(
+        missing_text.contains("missing adapter") && missing_text.contains("gta-iv"),
+        "a compiled game without its package reports a missing adapter: {missing_text}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn a_preset_mix_never_writes_over_the_preset_it_reads()
 {
     // `preset mix base overlay --output base` replaced the base preset in
