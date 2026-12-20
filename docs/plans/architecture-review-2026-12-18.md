@@ -221,7 +221,11 @@ production and test path:
    `GameId` (compiled or external package) as their label instead of a compiled
    adapter. `LoadedPackage` now carries a `compiled_adapter` boolean rather than
    a compiled adapter enum value, and the package store has no production
-   reference to `GameAdapterId` at all.
+   reference to `GameAdapterId` at all. The boundary test's production scanner
+   now skips `#[cfg(test)]`-annotated items (imports, functions, impls, enum
+   variants and match arms) and parent-declared test-only modules instead of
+   truncating a file at its first `#[cfg(test)]`, so later production code
+   stays under enforcement.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
