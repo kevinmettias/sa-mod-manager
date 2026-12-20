@@ -60,7 +60,7 @@ pub(crate) fn launch_game_executable_with_launcher(
 
 /// Let package-declared executable plugins validate a launch before the game
 /// process starts.
-fn validate_launch(
+pub(crate) fn validate_launch(
     game_root: &Path,
     executable: &Path,
     variant: Option<&str>,

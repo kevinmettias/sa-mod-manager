@@ -1875,6 +1875,11 @@ fn a_third_party_plugin_package_enforces_all_rejection_paths()
     )
     .expect("write unsafe plugin");
     fs::write(
+        package.join("plugins").join("empty.wasm"),
+        wat::parse_str("(module)").expect("compile empty plugin"),
+    )
+    .expect("write contract-incompatible plugin");
+    fs::write(
         package.join("plugins.toml"),
         "[[plugin]]\nid = \"rejection.future\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"2.0\"\noperations = [\"validate_proposal\"]\n",
     )
@@ -1985,6 +1990,34 @@ fn a_third_party_plugin_package_enforces_all_rejection_paths()
                 .next()
                 .is_none(),
         "a rejected deployment plan writes no run journal"
+    );
+    fs::write(
+        package.join("plugins.toml"),
+        "[[plugin]]\nid = \"rejection.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n\n[[plugin]]\nid = \"rejection.incompatible\"\nmodule = \"plugins/empty.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_launch\"]\n",
+    )
+    .expect("rewrite plugin declaration for runtime contract check");
+    let incompatible = run_failing_with_env(
+        &root,
+        &[
+            "prepare-run",
+            "default",
+            "--launch",
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let incompatible_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&incompatible.stdout),
+        String::from_utf8_lossy(&incompatible.stderr)
+    );
+    assert!(
+        incompatible_text.contains("rejection.incompatible")
+            && (incompatible_text.contains("sandbox")
+                || incompatible_text.contains("contract")
+                || incompatible_text.contains("export")),
+        "a third-party plugin missing the runtime contract exports is refused through the binary: {incompatible_text}"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }

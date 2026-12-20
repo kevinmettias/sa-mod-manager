@@ -24,6 +24,7 @@ pub(super) fn launch_game_and_wait_from_arguments(
         env,
     } = request;
     let exe = game_executable(game_root, variant, launcher)?;
+    crate::game_launch::validate_launch(game_root, &exe, variant, launcher, args)?;
     let status = Command::new(&exe)
         .current_dir(game_root)
         .args(args)

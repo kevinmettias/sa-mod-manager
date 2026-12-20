@@ -331,10 +331,14 @@ from configured roots, and are self-contained directories ready to move).
    declaring an incompatible plugin contract. A combined third-party plugin
    smoke fixture (`a_third_party_plugin_package_enforces_all_rejection_paths`)
    exercises incompatible contract rejection at package load, invalid proposed
-   operations, unauthorized file access through the binary, and rejection of a
-   proposed deployment plan (with no run journal written) in one package
-   lifecycle. Further rejection coverage for plugin operations remains open as
-   those operations are added.
+   operations, unauthorized file access through the binary, rejection of a
+   proposed deployment plan (with no run journal written), and refusal of a
+   launch plugin module that lacks the runtime contract exports in one package
+   lifecycle. The managed `prepare-run --launch` path now runs the same
+   package-declared `validate_launch` plugin validation as the other launch
+   paths, so third-party launch validation cannot be bypassed by choosing a
+   managed run. Further rejection coverage for plugin operations remains open
+   as those operations are added.
 
 ## Compiled fallback removal milestones
 
