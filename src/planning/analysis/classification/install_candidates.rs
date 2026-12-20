@@ -202,7 +202,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         let mut component_paths = BTreeSet::new();
         component_paths.insert(Component::SCRIPTS);
         let mut notes = BTreeSet::new();
-        notes.insert("GTA scripts load from the scripts/ folder".to_string());
+        notes.insert("package scripts load from the scripts/ folder".to_string());
         merge_install_candidate(
             roots,
             InstallCandidate {
@@ -226,7 +226,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
     if saints_row && let Some(source_root) = mods_source_root(path)
     {
         let mut notes = BTreeSet::new();
-        notes.insert("Saints Row mods load from Mods/<mod>".to_string());
+        notes.insert("package mods load from Mods/<mod>".to_string());
         merge_install_candidate(
             roots,
             InstallCandidate {

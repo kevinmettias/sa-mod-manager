@@ -128,8 +128,7 @@ pub(in crate::planning::analysis) const MAX_QUALIFIER_WORDS: usize = 3;
 pub(in crate::planning::analysis) fn has_main_qualifier_folder_mention(line: &str) -> bool
 {
     let subfolder_words = [
-        "data", "models", "text", "anim", "audio", "cleo", "modloader", "mods", "scripts",
-        "plugins", "update",
+        "data", "models", "text", "anim", "audio", "mods", "scripts", "plugins", "update",
     ];
     let words: Vec<&str> = line.split_whitespace().collect();
     for (index, word) in words.iter().enumerate()
@@ -147,7 +146,10 @@ pub(in crate::planning::analysis) fn has_main_qualifier_folder_mention(line: &st
                 names_folder = true;
                 break;
             }
-            names_subfolder = names_subfolder || subfolder_words.contains(qualifier);
+            names_subfolder = names_subfolder
+                || subfolder_words.contains(qualifier)
+                || crate::constants::is_cleo_folder_word(qualifier)
+                || crate::constants::is_modloader_folder_word(qualifier);
         }
         if names_folder && !names_subfolder
         {
