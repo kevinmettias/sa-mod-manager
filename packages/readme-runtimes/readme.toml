@@ -29,3 +29,63 @@ files = ["SilentPatchSA.asi"]
 label = "ScriptHook"
 names = ["scripthook", "script hook"]
 files = ["ScriptHookV.dll", "ScriptHook.dll"]
+
+# How a readme target word finds its package source when the sentence names no
+# source folder or file. Game packages inherit these through their dependency.
+[[source_hint]]
+target = "cleo_plugins"
+extensions = ["cleo"]
+names = ["cleo_plugins", "cleo_plugin"]
+
+[[source_hint]]
+target = "cleo_text"
+extensions = ["fxt"]
+names = ["cleo_text"]
+
+[[source_hint]]
+target = "cleo_modules"
+names = ["cleo_modules"]
+
+[[source_hint]]
+target = "cleo_saves"
+names = ["cleo_saves"]
+
+[[source_hint]]
+target = "cleo"
+extensions = ["cs", "cs4", "cs3", "fxt"]
+names = ["cleo"]
+
+[[source_hint]]
+target = "modloader"
+mirror_folders = ["data", "models", "text", "anim", "audio"]
+extensions = ["dff", "txd"]
+names = ["modloader"]
+
+[[source_hint]]
+target = "gta3.img"
+extensions = ["dff", "txd"]
+names = ["gta3.img", "models"]
+
+[[source_hint]]
+target = "data"
+names = ["data"]
+
+[[source_hint]]
+target = "models"
+names = ["models"]
+
+[[source_hint]]
+target = "text"
+names = ["text"]
+
+[[source_hint]]
+target = "anim"
+names = ["anim"]
+
+[[source_hint]]
+target = "audio"
+names = ["audio"]
+
+[[source_hint]]
+target = "."
+extensions = ["asi", "dll", "ini"]

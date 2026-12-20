@@ -422,7 +422,12 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
         let named_files = quoted_file_names_in_text(trimmed);
         source = if named_files.is_empty()
         {
-            infer_source_from_target_and_contents(target.as_deref(), report)
+            let source_hints = match inputs.game_context.readme_spec()
+            {
+                Some(spec) => spec.source_hints.as_slice(),
+                None => crate::game::shared_readme_source_hints(),
+            };
+            infer_source_from_target_and_contents(target.as_deref(), report, source_hints)
         }
         else
         {

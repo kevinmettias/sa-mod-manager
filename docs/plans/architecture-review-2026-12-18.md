@@ -109,7 +109,11 @@ from configured roots, and are self-contained directories ready to move).
    its root-folder words from the CLEO component rule instead of hardcoded
    words. COW base-folder pruning, content-viewer grouping, ASI/CLEO content
    categorization and package-shape top-level detection likewise match
-   ModLoader/ASI/CLEO component rules from package data. The root crate no
+   ModLoader/ASI/CLEO component rules from package data. Readme
+   target-to-source inference no longer carries compiled target/extension
+   tables: packages declare `[[source_hint]]` rules in `readme.toml` (shared
+   rules live in the `readme-runtimes` package and merge through dependencies,
+   with shared rules used when no game package resolves). The root crate no
    longer directly depends on the CLEO dependency-parser or CLEO diagnostics
    crates, which are consumed only through `sa-mod-manager-cleo-runtime`.
    Engine inspection's loader-file inventory is likewise built from the

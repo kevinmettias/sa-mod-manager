@@ -135,59 +135,41 @@ pub(in crate::planning::analysis) struct SourceCandidateLine<'a>
 pub(in crate::planning::analysis) fn infer_source_from_target_and_contents(
     target: Option<&str>,
     report: &PackageReport,
+    hints: &[crate::capabilities::package_store::SourceHintSpec],
 ) -> Option<String>
 {
     let target = target?.to_ascii_lowercase();
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if target == "cleo_plugins" || target == "cleo_plugin" || target.ends_with("/cleo_plugins")
+    for hint in hints
     {
-        return source_with_extensions(report, &["cleo"])
-            .or_else(|| source_named_like(report, &["cleo_plugins", "cleo_plugin"]));
+        if !source_hint_matches_target(&hint.target, &target)
+        {
+            continue;
+        }
+        if !hint.mirror_folders.is_empty()
+            && let Some(source) = source_with_game_mirror(report, &hint.mirror_folders)
+        {
+            return Some(source);
+        }
+        if !hint.extensions.is_empty()
+            && let Some(source) = source_with_extensions(report, &hint.extensions)
+        {
+            return Some(source);
+        }
+        if !hint.names.is_empty()
+            && let Some(source) = source_named_like(report, &hint.names)
+        {
+            return Some(source);
+        }
     }
-    if target == "cleo_text" || target.ends_with("/cleo_text")
-    {
-        return source_with_extensions(report, &["fxt"])
-            .or_else(|| source_named_like(report, &["cleo_text"]));
-    }
-    if target == "cleo_modules" || target.ends_with("/cleo_modules")
-    {
-        return source_named_like(report, &["cleo_modules"]);
-    }
-    if target == "cleo_saves" || target.ends_with("/cleo_saves")
-    {
-        return source_named_like(report, &["cleo_saves"]);
-    }
-    if target == "cleo"
-    {
-        return source_with_extensions(report, &["cs", "cs4", "cs3", "fxt"])
-            .or_else(|| source_named_like(report, &["cleo"]));
-    }
-    if target == "modloader"
-    {
-        return source_with_game_mirror(report)
-            .or_else(|| source_with_extensions(report, &["dff", "txd"]))
-            .or_else(|| source_named_like(report, &["modloader"]));
-    }
-    if target.ends_with("/gta3.img")
-    {
-        return source_with_extensions(report, &["dff", "txd"])
-            .or_else(|| source_named_like(report, &["gta3.img", "models"]));
-    }
-    if matches!(
-        target.as_str(),
-        "data" | "models" | "text" | "anim" | "audio"
-    )
-    {
-        return source_named_like(report, &[&target]);
-    }
-    if target == "."
-    {
-        return source_with_extensions(report, &["asi", "dll", "ini"]);
-    }
-    return None
+    return None;
 }
 
-pub(in crate::planning::analysis) fn source_with_extensions(report: &PackageReport, extensions: &[&str]) -> Option<String>
+fn source_hint_matches_target(hint: &str, target: &str) -> bool
+{
+    return target == hint || target.ends_with(&format!("/{hint}"));
+}
+
+pub(in crate::planning::analysis) fn source_with_extensions(report: &PackageReport, extensions: &[String]) -> Option<String>
 {
     let mut common: Option<Vec<String>> = None;
     let mut tops: BTreeSet<String> = BTreeSet::new();
@@ -217,7 +199,7 @@ pub(in crate::planning::analysis) fn source_with_extensions(report: &PackageRepo
     return Some(common.join("/"));
 }
 
-pub(in crate::planning::analysis) fn source_named_like(report: &PackageReport, names: &[&str]) -> Option<String>
+pub(in crate::planning::analysis) fn source_named_like(report: &PackageReport, names: &[String]) -> Option<String>
 {
     return package_source_candidates(report)
         .into_iter()
@@ -248,7 +230,10 @@ pub(in crate::planning::analysis) fn package_source_candidates(report: &PackageR
     return candidates.into_iter().collect()
 }
 
-pub(in crate::planning::analysis) fn source_with_game_mirror(report: &PackageReport) -> Option<String>
+pub(in crate::planning::analysis) fn source_with_game_mirror(
+    report: &PackageReport,
+    mirror_folders: &[String],
+) -> Option<String>
 {
     let mut roots = BTreeSet::new();
     for entry in &report.entries
@@ -256,10 +241,9 @@ pub(in crate::planning::analysis) fn source_with_game_mirror(report: &PackageRep
         let path = normalize_path(&entry.path);
         let parts = path.split('/').collect::<Vec<_>>();
         if parts.iter().any(|part| {
-            matches!(
-                part.to_ascii_lowercase().as_str(),
-                "data" | "models" | "text" | "anim" | "audio"
-            )
+            mirror_folders
+                .iter()
+                .any(|folder| folder.eq_ignore_ascii_case(part))
         })
         {
             roots.insert(top_level_or_parent_source(&path));

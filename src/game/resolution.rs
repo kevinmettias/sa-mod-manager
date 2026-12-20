@@ -1041,6 +1041,49 @@ pub(crate) fn shared_readme_runtime_steps(
     });
 }
 
+/// Shared readme target-to-source hints declared by loaded non-game packages.
+/// Used when no game package resolves for a folder.
+pub(crate) fn shared_readme_source_hints(
+) -> &'static [crate::capabilities::package_store::SourceHintSpec]
+{
+    static HINTS: std::sync::OnceLock<Vec<crate::capabilities::package_store::SourceHintSpec>> =
+        std::sync::OnceLock::new();
+    return HINTS.get_or_init(|| {
+        let mut hints = Vec::new();
+        let Ok(roots) = crate::capabilities::platform_package_roots() else
+        {
+            return hints;
+        };
+        let Ok(packages) = crate::capabilities::load_packages(&roots) else
+        {
+            return hints;
+        };
+        for record in packages.records()
+        {
+            let PackageOutcome::Loaded(package) = &record.outcome else
+            {
+                continue;
+            };
+            if package.discovery.is_some() || package.is_compiled_adapter()
+            {
+                continue;
+            }
+            let Some(readme) = &package.readme else
+            {
+                continue;
+            };
+            for hint in &readme.source_hints
+            {
+                if !hints.contains(hint)
+                {
+                    hints.push(hint.clone());
+                }
+            }
+        }
+        return hints;
+    });
+}
+
 /// The external-package install at `root`, when no compiled adapter claims it.
 pub(crate) fn external_install_for_root(root: &Path) -> Option<ExternalInstall>
 {

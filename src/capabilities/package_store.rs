@@ -825,6 +825,17 @@ pub(crate) struct LayoutRuleSpec
     pub(crate) text: String,
 }
 
+/// How a readme target word finds its package source: by mirrored game
+/// folders, by source extensions, or by matching folder/file names.
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
+pub(crate) struct SourceHintSpec
+{
+    pub(crate) target: String,
+    pub(crate) extensions: Vec<String>,
+    pub(crate) names: Vec<String>,
+    pub(crate) mirror_folders: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
 pub(crate) struct ReadmeSpec
 {
@@ -833,6 +844,7 @@ pub(crate) struct ReadmeSpec
     pub(crate) loader_free_phrases: Vec<String>,
     pub(crate) runtime_steps: Vec<RuntimeStepSpec>,
     pub(crate) layouts: Vec<LayoutRuleSpec>,
+    pub(crate) source_hints: Vec<SourceHintSpec>,
 }
 
 /// One content hazard detector a package declares for its game in
@@ -1772,13 +1784,21 @@ fn merge_readme_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loade
                 spec.layouts.push(layout.clone());
             }
         }
+        for hint in &readme.source_hints
+        {
+            if !spec.source_hints.contains(hint)
+            {
+                spec.source_hints.push(hint.clone());
+            }
+        }
     }
     resolved.readme = (declared
         || !spec.loader_names.is_empty()
         || !spec.loader_veto_phrases.is_empty()
         || !spec.loader_free_phrases.is_empty()
         || !spec.runtime_steps.is_empty()
-        || !spec.layouts.is_empty())
+        || !spec.layouts.is_empty()
+        || !spec.source_hints.is_empty())
     .then_some(spec);
 }
 
@@ -3695,14 +3715,76 @@ fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
             });
         }
     }
+    let mut source_hints = Vec::new();
+    if let Some(entries) = root.get("source_hint")
+    {
+        let Some(entries) = entries.as_array() else
+        {
+            return Err(format!(
+                "{} field `source_hint` must be an array of tables",
+                path.display()
+            ));
+        };
+        for entry in entries
+        {
+            let Some(hint) = entry.as_table() else
+            {
+                return Err(format!(
+                    "{} source_hint entries must be tables",
+                    path.display()
+                ));
+            };
+            let target = required_text(hint, "target")?
+                .trim()
+                .replace('\\', "/")
+                .to_ascii_lowercase();
+            if target.is_empty()
+            {
+                return Err(format!(
+                    "{} source_hint target must not be empty",
+                    path.display()
+                ));
+            }
+            let extensions: Vec<String> = optional_string_list(hint, "extensions")?
+                .into_iter()
+                .map(|extension| extension.trim().trim_start_matches('.').to_ascii_lowercase())
+                .filter(|extension| !extension.is_empty())
+                .collect();
+            let names: Vec<String> = optional_string_list(hint, "names")?
+                .into_iter()
+                .map(|name| name.trim().to_ascii_lowercase())
+                .filter(|name| !name.is_empty())
+                .collect();
+            let mut mirror_folders = Vec::new();
+            for folder in optional_string_list(hint, "mirror_folders")?
+            {
+                validate_folder_name("source hint mirror folder", &folder)?;
+                mirror_folders.push(folder.to_ascii_lowercase());
+            }
+            if extensions.is_empty() && names.is_empty() && mirror_folders.is_empty()
+            {
+                return Err(format!(
+                    "{} source_hint `{target}` declares no extensions, names or mirror folders",
+                    path.display()
+                ));
+            }
+            source_hints.push(SourceHintSpec {
+                target,
+                extensions,
+                names,
+                mirror_folders,
+            });
+        }
+    }
     if loader_names.is_empty()
         && loader_veto_phrases.is_empty()
         && loader_free_phrases.is_empty()
         && runtime_steps.is_empty()
         && layouts.is_empty()
+        && source_hints.is_empty()
     {
         return Err(format!(
-            "{} readme capability declares no loader vocabulary, runtime steps or layouts",
+            "{} readme capability declares no loader vocabulary, runtime steps, layouts or source hints",
             path.display()
         ));
     }
@@ -3712,6 +3794,7 @@ fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
         loader_free_phrases,
         runtime_steps,
         layouts,
+        source_hints,
     });
 }
 
