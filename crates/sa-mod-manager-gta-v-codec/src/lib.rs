@@ -1,0 +1,269 @@
+//! GTA V PC save codec: runtime key derivation from the user's executable,
+//! AES-256-ECB body decryption and the plaintext title checksum.
+
+mod aes;
+
+use std::fmt;
+use std::path::Path;
+use std::sync::OnceLock;
+
+use sha2::{Digest, Sha256};
+
+pub const HEADER_SIZE: usize = 0x108;
+pub const TITLE_END: usize = 0x104;
+pub const PSIN_MAGIC: &[u8; 4] = b"PSIN";
+const EXECUTABLE_NAMES: [&str; 2] = ["GTA5.exe", "GTA5_Enhanced.exe"];
+const KEY_FINGERPRINT: [u8; 32] = [
+    0x44, 0x13, 0x24, 0xbf, 0x64, 0xf6, 0x70, 0x49,
+    0xbd, 0x09, 0xa9, 0x53, 0xf2, 0x78, 0x7b, 0x07,
+    0x97, 0xc7, 0xdd, 0xe2, 0x79, 0x3b, 0x3d, 0xaf,
+    0xe0, 0xc2, 0xb8, 0x43, 0x83, 0xee, 0x2f, 0x13,
+];
+
+/// A GTA V save codec failure with a user-readable reason.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodecError(String);
+
+impl fmt::Display for CodecError
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(&self.0);
+    }
+}
+
+impl std::error::Error for CodecError {}
+
+impl CodecError
+{
+    fn usage(message: String) -> Self
+    {
+        return Self(message);
+    }
+}
+
+pub struct GtaVCodecs
+{
+    key: OnceLock<Option<[u8; 32]>>,
+}
+
+impl Default for GtaVCodecs
+{
+    fn default() -> Self
+    {
+        return Self::new();
+    }
+}
+
+impl GtaVCodecs
+{
+    pub fn new() -> Self
+    {
+        return Self { key: OnceLock::new() };
+    }
+
+    /// Decrypt a GTA V PC save body using a key found in the user's own game
+    /// executable, returning the full save with the body in plaintext.
+    pub fn decrypt_save(
+        &self,
+        install_root: &Path,
+        bytes: &[u8],
+    ) -> Result<Vec<u8>, CodecError>
+    {
+        let header = bytes.get(..HEADER_SIZE).ok_or_else(|| {
+            CodecError::usage(format!(
+                "GTA V save is {} bytes, shorter than the {HEADER_SIZE}-byte header",
+                bytes.len()
+            ))
+        })?;
+        let stored = read_u32_be(header, TITLE_END)
+            .ok_or_else(|| CodecError::usage("GTA V save header is truncated".to_string()))?;
+        let computed = title_checksum(header)
+            .ok_or_else(|| CodecError::usage("GTA V save title cannot be read".to_string()))?;
+        if stored != computed
+        {
+            return Err(CodecError::usage(format!(
+                "GTA V save title checksum mismatch: stored {stored:#010x}, computed {computed:#010x}"
+            )));
+        }
+        let body = bytes.get(HEADER_SIZE..).ok_or_else(|| {
+            CodecError::usage("GTA V save body is missing".to_string())
+        })?;
+        if body.len().rem_euclid(16) != 0
+        {
+            return Err(CodecError::usage(format!(
+                "GTA V save body length {} is not a multiple of 16",
+                body.len()
+            )));
+        }
+        if body.get(..4) == Some(PSIN_MAGIC.as_slice())
+        {
+            return Ok(bytes.to_vec());
+        }
+        let key = match self.key.get()
+        {
+            Some(Some(key)) => *key,
+            _ => derive_save_key(install_root)?,
+        };
+        let _ = self.key.set(Some(key));
+        let round_keys = aes::expand_key(&key);
+        let mut output = bytes.to_vec();
+        let mut offset = HEADER_SIZE;
+        for chunk in body.chunks_exact(16)
+        {
+            let block = <[u8; 16]>::try_from(chunk)
+                .map_err(|_| CodecError::usage("AES block conversion failed".to_string()))?;
+            let plain = aes::decrypt_block(&round_keys, block);
+            if let Some(slot) = output.get_mut(offset..offset.saturating_add(16))
+            {
+                slot.copy_from_slice(&plain);
+            }
+            offset = offset.saturating_add(16);
+        }
+        if output.get(HEADER_SIZE..HEADER_SIZE.saturating_add(4)) != Some(PSIN_MAGIC.as_slice())
+        {
+            return Err(CodecError::usage(
+                "GTA V save did not decrypt to a PSIN header; the game executable key may not match this save"
+                    .to_string(),
+            ));
+        }
+        return Ok(output);
+    }
+}
+
+pub fn title_checksum(header: &[u8]) -> Option<u32>
+{
+    let iv = header.get(0..4)?;
+    let title = header.get(4..TITLE_END)?;
+    let reversed = [iv.get(3).copied()?, iv.get(2).copied()?, iv.get(1).copied()?, iv.get(0).copied()?];
+    let mut state = jooat_update(0, &reversed);
+    state = jooat_digest(state);
+    state = jooat_update(state, title);
+    state = jooat_digest(state);
+    return Some(state);
+}
+
+fn jooat_update(mut state: u32, bytes: &[u8]) -> u32
+{
+    for byte in bytes
+    {
+        let signed = i8::from_ne_bytes([*byte]);
+        let delta = u32::from_ne_bytes(i32::from(signed).to_ne_bytes());
+        state = state.wrapping_add(delta);
+        state = state.wrapping_add(state.wrapping_shl(10));
+        state ^= state >> 6;
+    }
+    return state;
+}
+
+fn jooat_digest(mut state: u32) -> u32
+{
+    state = state.wrapping_add(state.wrapping_shl(3));
+    state ^= state >> 11;
+    state = state.wrapping_add(state.wrapping_shl(15));
+    return state;
+}
+
+fn derive_save_key(install_root: &Path) -> Result<[u8; 32], CodecError>
+{
+    for name in EXECUTABLE_NAMES
+    {
+        let path = install_root.join(name);
+        if path.is_file()
+        {
+            return find_key_in_executable(&path);
+        }
+    }
+    return Err(CodecError::usage(format!(
+        "GTA V executable not found ({} expected under {})",
+        EXECUTABLE_NAMES.join(" or "),
+        install_root.display()
+    )));
+}
+
+fn find_key_in_executable(path: &Path) -> Result<[u8; 32], CodecError>
+{
+    let bytes = std::fs::read(path)
+        .map_err(|err| CodecError::usage(format!("read GTA V executable {}: {err}", path.display())))?;
+    let (start, end) = data_section_range(&bytes)
+        .unwrap_or((0, bytes.len()));
+    let data = bytes.get(start..end).ok_or_else(|| {
+        CodecError::usage(format!("GTA V executable {} has an invalid data section", path.display()))
+    })?;
+    for step in [4usize, 1usize]
+    {
+        let mut offset = 0usize;
+        while offset.saturating_add(32) <= data.len()
+        {
+            let Some(candidate) = data.get(offset..offset.saturating_add(32)) else
+            {
+                break;
+            };
+            if Sha256::digest(candidate).as_slice() == KEY_FINGERPRINT
+            {
+                let mut key = [0u8; 32];
+                key.copy_from_slice(candidate);
+                return Ok(key);
+            }
+            offset = offset.saturating_add(step);
+        }
+    }
+    return Err(CodecError::usage(format!(
+        "GTA V save key fingerprint was not found in {}; the executable version may be unsupported",
+        path.display()
+    )));
+}
+
+fn data_section_range(bytes: &[u8]) -> Option<(usize, usize)>
+{
+    let pe_value = read_u32_le(bytes, 0x3c)?;
+    let pe_offset = usize::try_from(pe_value).ok()?;
+    if bytes.get(pe_offset..pe_offset.checked_add(4)?) != Some(b"PE\0\0".as_slice())
+    {
+        return None;
+    }
+    let coff = pe_offset.checked_add(4)?;
+    let section_count = read_u16_le(bytes, coff.checked_add(2)?)?;
+    let sections = usize::from(section_count);
+    let optional_value = read_u16_le(bytes, coff.checked_add(16)?)?;
+    let optional_size = usize::from(optional_value);
+    let table = coff.checked_add(20)?.checked_add(optional_size)?;
+    for index in 0..sections
+    {
+        let header = table.checked_add(index.checked_mul(40)?)?;
+        let name = bytes.get(header..header.checked_add(8)?)?;
+        let trimmed = name.split(|byte| *byte == 0).next().unwrap_or(&[]);
+        if trimmed != b".data"
+        {
+            continue;
+        }
+        let size_value = read_u32_le(bytes, header.checked_add(16)?)?;
+        let size = usize::try_from(size_value).ok()?;
+        let pointer_value = read_u32_le(bytes, header.checked_add(20)?)?;
+        let pointer = usize::try_from(pointer_value).ok()?;
+        let end = pointer.checked_add(size)?;
+        if end <= bytes.len()
+        {
+            return Some((pointer, end));
+        }
+    }
+    return None;
+}
+
+fn read_u32_be(bytes: &[u8], offset: usize) -> Option<u32>
+{
+    let slice = bytes.get(offset..offset.checked_add(4)?)?;
+    return Some(u32::from_be_bytes(slice.try_into().ok()?));
+}
+
+fn read_u32_le(bytes: &[u8], offset: usize) -> Option<u32>
+{
+    let slice = bytes.get(offset..offset.checked_add(4)?)?;
+    return Some(u32::from_le_bytes(slice.try_into().ok()?));
+}
+
+fn read_u16_le(bytes: &[u8], offset: usize) -> Option<u16>
+{
+    let slice = bytes.get(offset..offset.checked_add(2)?)?;
+    return Some(u16::from_le_bytes(slice.try_into().ok()?));
+}

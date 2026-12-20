@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-gta-v-codec"
+version = "0.1.0"
+edition = "2024"
+description = "GTA V PC save codec: key derivation, AES-256-ECB body decryption and title checksum"
+
+[lints]
+workspace = true
+
+[dependencies]
+sha2 = "0.10"
