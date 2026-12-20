@@ -111,7 +111,10 @@ from configured roots, and are self-contained directories ready to move).
    categorization and package-shape top-level detection likewise match
    ModLoader/ASI/CLEO component rules from package data, and plugin-config
    sibling/mirror detection derives plugin extensions from ASI/CLEO component
-   rules and mirrored game folders from package `readme_asset_folders`. Readme
+   rules and mirrored game folders from package `readme_asset_folders`;
+   duplicate-plugin preflight classifies ASI/CLEO-script targets and ModLoader
+   folders from the same package rules, and readme ordering phrases treat
+   package-declared loader words as generic continuations. Readme
    target-to-source inference no longer carries compiled target/extension
    tables: packages declare `[[source_hint]]` rules in `readme.toml` (shared
    rules live in the `readme-runtimes` package and merge through dependencies,
