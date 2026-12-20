@@ -7,26 +7,29 @@ pub(crate) fn collect_dependency_status(game_root: &Path) -> Vec<DependencyStatu
     return dependency_status_from(game_root, dependency_catalog());
 }
 
-/// The built-in entries are San Andreas runtimes (CLEO, limit adjusters,
-/// `SkyGfx`), so another game is checked against the user catalog's own
-/// entries alone. A folder no game is detected in keeps San Andreas, as a
-/// plan does.
+/// Package-declared entries apply only to the package matching the resolved
+/// game: another game is checked against its own package entries plus the
+/// user catalog's entries. A folder no game is detected in keeps the loaded
+/// package entries as before.
 pub(super) fn dependency_status_from(game_root: &Path, catalog: Vec<Dependency>) -> Vec<DependencyStatus>
 {
     let context = crate::game::GameContext::resolve(game_root);
-    let is_sa = if context.has_resolved_game()
-    {
-        context.has_modloader_runtime()
-    }
-    else
-    {
-        true
-    };
-    let builtin: BTreeSet<String> = builtin_dependencies().into_iter().map(|dependency| dependency.id).collect();
+    let declared: BTreeSet<String> = builtin_dependencies()
+        .into_iter()
+        .map(|dependency| dependency.id)
+        .collect();
+    let allowed: BTreeSet<String> = context
+        .dependency_specs()
+        .iter()
+        .map(|spec| spec.id.clone())
+        .collect();
+    let resolved = context.has_resolved_game();
     let mut statuses = Vec::new();
     for dependency in catalog
     {
-        if !is_sa && builtin.contains(&dependency.id)
+        if resolved
+            && declared.contains(&dependency.id)
+            && !allowed.contains(&dependency.id)
         {
             continue;
         }

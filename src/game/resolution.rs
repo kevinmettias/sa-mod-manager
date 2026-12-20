@@ -758,8 +758,29 @@ impl GameContext
         return crate::game::LoadOrderStrategy::None;
     }
 
+    /// Detection-only dependency catalog entries the loaded package declares.
+    pub(crate) fn dependency_specs(
+        &self,
+    ) -> &[crate::capabilities::package_store::DependencySpec]
+    {
+        if self.install.is_some()
+        {
+            return self
+                .compiled_package()
+                .and_then(|package| package.dependencies.as_ref())
+                .map(|spec| spec.dependencies.as_slice())
+                .unwrap_or(&[]);
+        }
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.dependencies.as_ref())
+            .map(|spec| spec.dependencies.as_slice())
+            .unwrap_or(&[]);
+    }
+
     /// Runtime log tails the loaded package declares for `last-run`, when it
-    /// declares any. `None` lets the caller use the compiled adapter table.
+    /// declares any.
     pub(crate) fn runtime_logs(
         &self,
     ) -> Option<Vec<crate::capabilities::package_store::RuntimeLogSpec>>
