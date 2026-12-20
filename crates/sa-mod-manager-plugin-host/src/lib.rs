@@ -1,0 +1,691 @@
+//! Sandboxed execution of package-declared executable codec modules (contract 1.0).
+//!
+//! A module is a WebAssembly 1.0 binary exporting:
+//! - `memory`: linear memory;
+//! - `alloc(len: i32) -> i32`: allocate at least `len` bytes in `memory`;
+//! - `run(input_ptr: i32, input_len: i32) -> i64`: read a UTF-8 JSON request and
+//!   return `(output_ptr << 32) | output_len` for a UTF-8 JSON response in the
+//!   same memory.
+//!
+//! Modules may optionally import `host.read_file(path_ptr: i32, path_len: i32,
+//! out_ptr: i32, out_cap: i32) -> i32` to read a file relative to the game
+//! install root. The host validates the path stays inside that root and never
+//! exposes filesystem writes, processes or network access. Execution is
+//! fuel-limited and memory-limited.
+//!
+//! Requests carry `{contract, codec_id, operation, ...}`. Operations and their
+//! response fields:
+//! - `source_identity`: `bytes?`/none -> `{"identity": string | null}`
+//! - `map_image`: `grid?`, `name?` -> `{"image": {"width", "height", "rgba_hex"} | null}`
+//! - `decrypt_save`: `bytes_hex` -> `{"bytes_hex": string | null}`
+//! - `item_names`: `file`, `prefix` -> `{"items": [[key, name], ...] | null}`
+//! - `marker_positions`: none -> `{"positions": [[x, y], ...] | null}`
+
+//! Package-declared executable plugin host: sandboxed WebAssembly codec and
+//! host-operation modules (contract 1.0).
+
+use serde::{Deserialize, Serialize};
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use wasmi::{
+    Caller, Config, Engine, Extern, Linker, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc,
+};
+
+pub const EXTERNAL_CODEC_CONTRACT: &str = "1.0";
+pub const EXTERNAL_PLUGIN_CONTRACT: &str = "1.0";
+
+#[derive(Clone, Debug)]
+pub struct ExternalCodec
+{
+    pub codec_id: String,
+    pub module_path: PathBuf,
+    pub contract: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MapImage
+{
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PluginError
+{
+    Usage(String),
+}
+
+impl std::fmt::Display for PluginError
+{
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result
+    {
+        return match self
+        {
+            PluginError::Usage(message) => formatter.write_str(message),
+        };
+    }
+}
+
+impl std::error::Error for PluginError {}
+/// Adds a user-readable reason to a plugin sandbox failure.
+impl PluginError
+{
+    pub fn usage(message: impl Into<String>) -> Self
+    {
+        return Self::Usage(message.into());
+    }
+}
+
+/// Largest WebAssembly module file the sandbox loads.
+const MAX_MODULE_BYTES: u64 = 32 * 1024 * 1024;
+/// Largest file `host.read_file` returns to a module.
+const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
+/// Largest module linear memory.
+const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
+/// Fuel granted to one module invocation.
+const SANDBOX_FUEL: u64 = 200_000_000;
+
+const READ_FILE_NOT_FOUND: i32 = -1;
+const READ_FILE_DENIED: i32 = -2;
+const READ_FILE_TOO_LARGE: i32 = -3;
+const READ_FILE_BUFFER_TOO_SMALL: i32 = -4;
+const READ_FILE_UNAVAILABLE: i32 = -5;
+
+#[derive(Serialize)]
+struct SandboxRequest<'a>
+{
+    contract: &'a str,
+    codec_id: &'a str,
+    operation: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bytes_hex: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    prefix: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    grid: Option<[usize; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<&'a str>,
+}
+
+#[derive(Deserialize)]
+struct SourceIdentityResponse
+{
+    #[serde(default)]
+    identity: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct MapImageResponse
+{
+    #[serde(default)]
+    image: Option<MapImagePayload>,
+}
+
+#[derive(Deserialize)]
+struct MapImagePayload
+{
+    width: u32,
+    height: u32,
+    rgba_hex: String,
+}
+
+#[derive(Deserialize)]
+struct SaveBytesResponse
+{
+    #[serde(default)]
+    bytes_hex: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ItemNamesResponse
+{
+    #[serde(default)]
+    items: Option<Vec<[String; 2]>>,
+}
+
+#[derive(Deserialize)]
+struct MarkerPositionsResponse
+{
+    #[serde(default)]
+    positions: Option<Vec<[f64; 2]>>,
+}
+
+struct SandboxHost
+{
+    install_root: Option<PathBuf>,
+    limits: StoreLimits,
+}
+
+enum ReadFileError
+{
+    NotFound,
+    Denied,
+    TooLarge,
+}
+
+fn sandbox_error(codec: &ExternalCodec, message: impl std::fmt::Display) -> PluginError
+{
+    return PluginError::Usage(format!(
+        "codec `{}` sandbox: {message}",
+        codec.codec_id
+    ));
+}
+
+fn module_error(label: &str, message: impl std::fmt::Display) -> PluginError
+{
+    return PluginError::Usage(format!("{label} sandbox: {message}"));
+}
+
+fn response_error(codec: &ExternalCodec, operation: &str, error: impl std::fmt::Display) -> PluginError
+{
+    return sandbox_error(
+        codec,
+        format!("`{operation}` returned an invalid response: {error}"),
+    );
+}
+
+pub fn encode_hex(bytes: &[u8]) -> String
+{
+    let mut text = String::with_capacity(bytes.len().saturating_mul(2));
+    for byte in bytes
+    {
+        let _ = write!(&mut text, "{byte:02x}");
+    }
+    return text;
+}
+
+fn hex_value(byte: u8) -> Option<u8>
+{
+    return match byte
+    {
+        b'0'..=b'9' => byte.checked_sub(b'0'),
+        b'a'..=b'f' => byte
+            .checked_sub(b'a')
+            .and_then(|value| value.checked_add(10)),
+        b'A'..=b'F' => byte
+            .checked_sub(b'A')
+            .and_then(|value| value.checked_add(10)),
+        _ => None,
+    };
+}
+
+pub fn decode_hex(text: &str) -> Result<Vec<u8>, String>
+{
+    let bytes = text.as_bytes();
+    let (pairs, remainder) = bytes.as_chunks::<2>();
+    if !remainder.is_empty()
+    {
+        return Err("hex string has odd length".to_string());
+    }
+    let mut output = Vec::with_capacity(pairs.len());
+    for [high_byte, low_byte] in pairs
+    {
+        let high = hex_value(*high_byte).ok_or_else(|| "hex string has a non-hex digit".to_string())?;
+        let low = hex_value(*low_byte).ok_or_else(|| "hex string has a non-hex digit".to_string())?;
+        let value = high
+            .checked_mul(16)
+            .and_then(|value| value.checked_add(low))
+            .ok_or_else(|| "hex string has a non-hex digit".to_string())?;
+        output.push(value);
+    }
+    return Ok(output);
+}
+
+fn read_contained_file(install_root: Option<&Path>, relative: &str) -> Result<Vec<u8>, ReadFileError>
+{
+    let Some(root) = install_root else
+    {
+        return Err(ReadFileError::NotFound);
+    };
+    if relative.is_empty() || relative.contains('\\')
+    {
+        return Err(ReadFileError::Denied);
+    }
+    let mut has_normal = false;
+    for component in Path::new(relative).components()
+    {
+        match component
+        {
+            Component::Normal(_) => has_normal = true,
+            _ => return Err(ReadFileError::Denied),
+        }
+    }
+    if !has_normal
+    {
+        return Err(ReadFileError::Denied);
+    }
+    let canonical = root
+        .join(relative)
+        .canonicalize()
+        .map_err(|_| ReadFileError::NotFound)?;
+    if !canonical.starts_with(root)
+    {
+        return Err(ReadFileError::Denied);
+    }
+    let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    if !metadata.is_file()
+    {
+        return Err(ReadFileError::NotFound);
+    }
+    if metadata.len() > MAX_FILE_BYTES
+    {
+        return Err(ReadFileError::TooLarge);
+    }
+    let bytes = fs::read(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    if u64::try_from(bytes.len()).map_or(true, |len| len > MAX_FILE_BYTES)
+    {
+        return Err(ReadFileError::TooLarge);
+    }
+    return Ok(bytes);
+}
+
+fn host_read_file(
+    mut caller: Caller<'_, SandboxHost>,
+    path_ptr: i32,
+    path_len: i32,
+    out_ptr: i32,
+    out_cap: i32,
+) -> i32
+{
+    let Some(memory) = caller.get_export("memory").and_then(Extern::into_memory) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Ok(path_start) = usize::try_from(path_ptr) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let Ok(path_length) = usize::try_from(path_len) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let Some(path_end) = path_start.checked_add(path_length) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let relative = {
+        let Some(slice) = memory.data(&caller).get(path_start..path_end) else
+        {
+            return READ_FILE_DENIED;
+        };
+        let Ok(text) = std::str::from_utf8(slice) else
+        {
+            return READ_FILE_DENIED;
+        };
+        text.to_string()
+    };
+    let bytes = match read_contained_file(caller.data().install_root.as_deref(), &relative)
+    {
+        Ok(bytes) => bytes,
+        Err(ReadFileError::NotFound) => return READ_FILE_NOT_FOUND,
+        Err(ReadFileError::Denied) => return READ_FILE_DENIED,
+        Err(ReadFileError::TooLarge) => return READ_FILE_TOO_LARGE,
+    };
+    let Ok(out_start) = usize::try_from(out_ptr) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Ok(out_capacity) = usize::try_from(out_cap) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    if bytes.len() > out_capacity
+    {
+        return READ_FILE_BUFFER_TOO_SMALL;
+    }
+    let Some(out_end) = out_start.checked_add(bytes.len()) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Some(target) = memory.data_mut(&mut caller).get_mut(out_start..out_end) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    target.copy_from_slice(&bytes);
+    return i32::try_from(bytes.len()).unwrap_or(READ_FILE_TOO_LARGE);
+}
+
+fn execute(codec: &ExternalCodec, install_root: &Path, request: &SandboxRequest<'_>) -> Result<String, PluginError>
+{
+    let input = serde_json::to_string(request)
+        .map_err(|err| sandbox_error(codec, format!("cannot encode request: {err}")))?;
+    return execute_module(
+        &codec.module_path,
+        &codec.contract,
+        EXTERNAL_CODEC_CONTRACT,
+        &format!("codec `{}`", codec.codec_id),
+        install_root,
+        &input,
+    );
+}
+
+pub fn invoke_plugin(
+    plugin_id: &str,
+    module_path: &Path,
+    contract: &str,
+    install_root: &Path,
+    operation: &str,
+    payload: &serde_json::Value,
+) -> Result<serde_json::Value, PluginError>
+{
+    let host_contract = EXTERNAL_PLUGIN_CONTRACT;
+    let mut object = serde_json::Map::new();
+    object.insert("contract".to_string(), serde_json::Value::String(host_contract.to_string()));
+    object.insert(
+        "plugin_id".to_string(),
+        serde_json::Value::String(plugin_id.to_string()),
+    );
+    object.insert(
+        "operation".to_string(),
+        serde_json::Value::String(operation.to_string()),
+    );
+    if let Some(entries) = payload.as_object()
+    {
+        for (key, value) in entries
+        {
+            object.insert(key.clone(), value.clone());
+        }
+    }
+    let input = serde_json::to_string(&serde_json::Value::Object(object)).map_err(|err| {
+        module_error(&format!("plugin `{plugin_id}`"), format!("cannot encode request: {err}"))
+    })?;
+    let label = format!("plugin `{plugin_id}`");
+    let output = execute_module(
+        module_path,
+        contract,
+        host_contract,
+        &label,
+        install_root,
+        &input,
+    )?;
+    return serde_json::from_str(&output)
+        .map_err(|err| module_error(&label, format!("returned invalid JSON: {err}")));
+}
+
+fn execute_module(
+    module_path: &Path,
+    contract: &str,
+    expected_contract: &str,
+    label: &str,
+    install_root: &Path,
+    input: &str,
+) -> Result<String, PluginError>
+{
+    if contract != expected_contract
+    {
+        return Err(module_error(
+            label,
+            format!(
+                "module contract `{contract}` is not supported (host contract is `{expected_contract}`)"
+            ),
+        ));
+    }
+    let metadata = fs::metadata(module_path).map_err(|err| {
+        module_error(
+            label,
+            format!("cannot read module {}: {err}", module_path.display()),
+        )
+    })?;
+    if metadata.len() > MAX_MODULE_BYTES
+    {
+        return Err(module_error(label, "module file is too large"));
+    }
+    let wasm = fs::read(module_path).map_err(|err| {
+        module_error(
+            label,
+            format!("cannot read module {}: {err}", module_path.display()),
+        )
+    })?;
+    let mut config = Config::default();
+    config.consume_fuel(true);
+    config.wasm_multi_memory(false);
+    config.wasm_reference_types(false);
+    config.wasm_tail_call(false);
+    config.wasm_extended_const(false);
+    let engine = Engine::new(&config);
+    let module = Module::new(&engine, wasm.as_slice()).map_err(|err| {
+        module_error(label, format!("module failed validation: {err}"))
+    })?;
+    let limits = StoreLimitsBuilder::new()
+        .memory_size(MAX_MEMORY_BYTES)
+        .table_elements(10_000)
+        .instances(1)
+        .tables(4)
+        .memories(1)
+        .build();
+    let mut store = Store::new(
+        &engine,
+        SandboxHost {
+            install_root: install_root.canonicalize().ok(),
+            limits,
+        },
+    );
+    store.limiter(|host| &mut host.limits);
+    store
+        .set_fuel(SANDBOX_FUEL)
+        .map_err(|err| module_error(label, format!("cannot configure sandbox fuel: {err}")))?;
+    let mut linker = Linker::new(&engine);
+    linker
+        .func_wrap("host", "read_file", host_read_file)
+        .map_err(|err| module_error(label, format!("cannot define host.read_file: {err}")))?;
+    let instance = linker
+        .instantiate_and_start(&mut store, &module)
+        .map_err(|err| module_error(label, format!("instantiation failed: {err}")))?;
+    let input_len = i32::try_from(input.len())
+        .map_err(|_| module_error(label, "request is too large"))?;
+    let alloc: TypedFunc<i32, i32> = instance
+        .get_typed_func(&store, "alloc")
+        .map_err(|err| module_error(label, format!("module has no `alloc` export: {err}")))?;
+    let memory = instance
+        .get_memory(&store, "memory")
+        .ok_or_else(|| module_error(label, "module has no `memory` export"))?;
+    let input_ptr = alloc
+        .call(&mut store, input_len)
+        .map_err(|err| module_error(label, format!("`alloc` failed: {err}")))?;
+    let input_start = usize::try_from(input_ptr)
+        .map_err(|_| module_error(label, "`alloc` returned a negative pointer"))?;
+    let input_end = input_start
+        .checked_add(input.len())
+        .ok_or_else(|| module_error(label, "`alloc` returned an overflowing pointer"))?;
+    if memory.data(&store).len() > MAX_MEMORY_BYTES
+    {
+        return Err(module_error(label, "module memory exceeds the sandbox limit"));
+    }
+    let Some(target) = memory.data_mut(&mut store).get_mut(input_start..input_end) else
+    {
+        return Err(module_error(label, "`alloc` returned a buffer outside memory"));
+    };
+    target.copy_from_slice(input.as_bytes());
+    let run: TypedFunc<(i32, i32), i64> = instance
+        .get_typed_func(&store, "run")
+        .map_err(|err| module_error(label, format!("module has no `run` export: {err}")))?;
+    let packed = run
+        .call(&mut store, (input_ptr, input_len))
+        .map_err(|err| module_error(label, format!("execution failed: {err}")))?;
+    let packed_u64 = u64::from_ne_bytes(packed.to_ne_bytes());
+    let packed_bytes = packed_u64.to_be_bytes();
+    let (ptr_bytes, len_bytes) = packed_bytes.split_at(4);
+    let ptr_value = u32::from_be_bytes(
+        ptr_bytes
+            .try_into()
+            .map_err(|_| module_error(label, "`run` returned an invalid result pointer"))?,
+    );
+    let len_value = u32::from_be_bytes(
+        len_bytes
+            .try_into()
+            .map_err(|_| module_error(label, "`run` returned an invalid result length"))?,
+    );
+    let output_start = usize::try_from(ptr_value)
+        .map_err(|_| module_error(label, "`run` returned an invalid result pointer"))?;
+    let output_len = usize::try_from(len_value)
+        .map_err(|_| module_error(label, "`run` returned an invalid result length"))?;
+    if output_len > MAX_MEMORY_BYTES
+    {
+        return Err(module_error(label, "`run` returned an oversized result"));
+    }
+    let output_end = output_start
+        .checked_add(output_len)
+        .ok_or_else(|| module_error(label, "`run` returned an overflowing result"))?;
+    let output = {
+        let Some(slice) = memory.data(&store).get(output_start..output_end) else
+        {
+            return Err(module_error(label, "`run` returned a result outside memory"));
+        };
+        slice.to_vec()
+    };
+    return String::from_utf8(output).map_err(|_| module_error(label, "`run` returned non-UTF-8 JSON"));
+}
+
+fn base_request<'a>(codec: &'a ExternalCodec, operation: &'a str) -> SandboxRequest<'a>
+{
+    return SandboxRequest {
+        contract: EXTERNAL_CODEC_CONTRACT,
+        codec_id: codec.codec_id.as_str(),
+        operation,
+        bytes_hex: None,
+        file: None,
+        prefix: None,
+        grid: None,
+        name: None,
+    };
+}
+
+pub fn item_names(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    file: &str,
+    prefix: &str,
+) -> Result<Option<Vec<(String, String)>>, PluginError>
+{
+    let mut request = base_request(codec, "item_names");
+    request.file = Some(file);
+    request.prefix = Some(prefix);
+    let text = execute(codec, install_root, &request)?;
+    let response: ItemNamesResponse =
+        serde_json::from_str(&text).map_err(|err| response_error(codec, "item_names", err))?;
+    let Some(items) = response.items else
+    {
+        return Ok(None);
+    };
+    let mut names = Vec::with_capacity(items.len());
+    for pair in items
+    {
+        let [key, name] = pair;
+        names.push((key, name));
+    }
+    return Ok(Some(names));
+}
+
+pub fn source_identity(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    grid: Option<[usize; 2]>,
+    name: Option<&str>,
+) -> Result<Option<String>, PluginError>
+{
+    let mut request = base_request(codec, "source_identity");
+    request.grid = grid;
+    request.name = name;
+    let text = execute(codec, install_root, &request)?;
+    let response: SourceIdentityResponse =
+        serde_json::from_str(&text).map_err(|err| response_error(codec, "source_identity", err))?;
+    return Ok(response.identity);
+}
+
+pub fn map_image(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    grid: Option<[usize; 2]>,
+    name: Option<&str>,
+) -> Result<Option<MapImage>, PluginError>
+{
+    let mut request = base_request(codec, "map_image");
+    request.grid = grid;
+    request.name = name;
+    let text = execute(codec, install_root, &request)?;
+    let response: MapImageResponse =
+        serde_json::from_str(&text).map_err(|err| response_error(codec, "map_image", err))?;
+    let Some(payload) = response.image else
+    {
+        return Ok(None);
+    };
+    let rgba = decode_hex(&payload.rgba_hex)
+        .map_err(|err| response_error(codec, "map_image", format!("invalid rgba_hex: {err}")))?;
+    let width = usize::try_from(payload.width).map_err(|_| {
+        response_error(codec, "map_image", "image width does not fit this host")
+    })?;
+    let height = usize::try_from(payload.height).map_err(|_| {
+        response_error(codec, "map_image", "image height does not fit this host")
+    })?;
+    let expected = width
+        .checked_mul(height)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or_else(|| response_error(codec, "map_image", "image dimensions overflow"))?;
+    if rgba.len() != expected
+    {
+        return Err(response_error(
+            codec,
+            "map_image",
+            format!(
+                "rgba has {} bytes, expected {expected}",
+                rgba.len()
+            ),
+        ));
+    }
+    return Ok(Some(MapImage {
+        width: payload.width,
+        height: payload.height,
+        rgba,
+    }));
+}
+
+pub fn decrypt_save(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, PluginError>
+{
+    let mut request = base_request(codec, "decrypt_save");
+    request.bytes_hex = Some(encode_hex(bytes));
+    let text = execute(codec, install_root, &request)?;
+    let response: SaveBytesResponse =
+        serde_json::from_str(&text).map_err(|err| response_error(codec, "decrypt_save", err))?;
+    let Some(bytes_hex) = response.bytes_hex else
+    {
+        return Ok(None);
+    };
+    let decoded = decode_hex(&bytes_hex)
+        .map_err(|err| response_error(codec, "decrypt_save", format!("invalid bytes_hex: {err}")))?;
+    return Ok(Some(decoded));
+}
+
+pub fn marker_positions(
+    codec: &ExternalCodec,
+    install_root: &Path,
+) -> Result<Option<Vec<[f64; 2]>>, PluginError>
+{
+    let request = base_request(codec, "marker_positions");
+    let text = execute(codec, install_root, &request)?;
+    let response: MarkerPositionsResponse =
+        serde_json::from_str(&text).map_err(|err| response_error(codec, "marker_positions", err))?;
+    let Some(positions) = response.positions else
+    {
+        return Ok(None);
+    };
+    if positions
+        .iter()
+        .flatten()
+        .any(|value| !value.is_finite())
+    {
+        return Err(response_error(
+            codec,
+            "marker_positions",
+            "positions must be finite numbers",
+        ));
+    }
+    return Ok(Some(positions));
+}

@@ -443,7 +443,7 @@ pub(crate) struct DiagnosticsSpec
 }
 
 /// The external executable codec contract version this host understands.
-pub(crate) const EXTERNAL_CODEC_CONTRACT: &str = "1.0";
+pub(crate) use sa_mod_manager_plugin_host::EXTERNAL_CODEC_CONTRACT;
 
 /// A codec a package ships as an external module outside the host's compiled
 /// implementations. The host validates the declaration and executes the module
@@ -487,7 +487,7 @@ pub(crate) struct CodecsSpec
 
 /// The external executable plugin contract version this host understands for
 /// operations beyond codecs.
-pub(crate) const EXTERNAL_PLUGIN_CONTRACT: &str = "1.0";
+pub(crate) use sa_mod_manager_plugin_host::EXTERNAL_PLUGIN_CONTRACT;
 
 /// An executable plugin module a package declares for named host operations.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

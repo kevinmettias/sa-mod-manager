@@ -127,11 +127,13 @@ from configured roots, and are self-contained directories ready to move).
    deployment plans and other host operations are validated through the same
    contract; further host-validated operations remain open.
 6. **Repository/plugin extraction:** packages are self-contained directories
-   loadable from configured roots, and the first game-owned codec crate
+   loadable from configured roots, all game-owned codec crates
    (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,
-   `sa-mod-manager-volition-codecs`) and the architecture test forbids them
-   from depending on the app; no game is in an independent repository and the
-   strategy/doctor game-specific host code remains in this crate.
+   `sa-mod-manager-volition-codecs`) and the executable plugin sandbox host
+   (`sa-mod-manager-plugin-host`) are extracted workspace crates, and the
+   architecture test forbids them from depending on the app; no game is in an
+   independent repository and the strategy/doctor game-specific host code
+   remains in this crate.
 7. **Structural boundary enforcement:** the source scanner is test-based but
    now enforces production code after `#[cfg(test)]` items and forbids even
    naming `GameAdapterId` in production. Crate-level dependency isolation

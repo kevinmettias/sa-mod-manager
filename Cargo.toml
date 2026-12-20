@@ -6,6 +6,7 @@ members = [
     "crates/sa-mod-manager-gta-v-codec",
     "crates/sa-mod-manager-gta-sa-codec",
     "crates/sa-mod-manager-volition-codecs",
+    "crates/sa-mod-manager-plugin-host",
 ]
 resolver = "3"
 
@@ -54,7 +55,6 @@ serde_json = "1"
 sha2 = "0.10"
 toml = "0.8"
 ureq = "2"
-wasmi = { version = "2.0.6", default-features = false, features = ["std", "stable", "validate", "wat"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }
@@ -62,6 +62,7 @@ sa-mod-manager-record-log = { path = "crates/sa-mod-manager-record-log" }
 sa-mod-manager-gta-v-codec = { path = "crates/sa-mod-manager-gta-v-codec" }
 sa-mod-manager-gta-sa-codec = { path = "crates/sa-mod-manager-gta-sa-codec" }
 sa-mod-manager-volition-codecs = { path = "crates/sa-mod-manager-volition-codecs" }
+sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
 
 [dev-dependencies]
 wat = "1"
