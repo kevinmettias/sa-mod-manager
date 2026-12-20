@@ -458,6 +458,11 @@ CLEO, ModLoader or OpenIV behavior.
    package-declared `hazards.toml` evaluator in tests as well. Script-loader
    log summaries moved into the independent `sa-mod-manager-script-logs` crate;
    the core keeps a facade and the doctor consumes package-declared log names.
+   The remaining compiled parity tables in `constants.rs` (game executable and
+   launcher names, loader proxy names, compiled component/context rules and
+   CLEO suffix tables) are retired too; production readers already use loaded
+   package discovery, component and context data, and tests assert the bundled
+   package data directly.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or

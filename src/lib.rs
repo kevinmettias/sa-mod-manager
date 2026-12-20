@@ -26,8 +26,6 @@ mod prelude
     pub(crate) use crate::cli::usage_error;
     pub(crate) use crate::platform::process::Tool;
     #[cfg(test)]
-    pub(crate) use crate::constants::{builtin_component_rules, builtin_context_rules};
-    #[cfg(test)]
     pub(crate) use crate::game::GameAdapterId;
     #[cfg(test)]
     pub(crate) use crate::parsing::{detect_install_candidate, detect_install_candidate_with_rules};

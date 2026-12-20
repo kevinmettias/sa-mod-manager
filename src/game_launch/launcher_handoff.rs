@@ -64,9 +64,28 @@ pub(crate) fn quick_exit_for(program: Option<&str>) -> Duration
 #[cfg(test)]
 fn is_direct_game_program(name: &str) -> bool
 {
-    return crate::constants::direct_game_program_names()
-        .iter()
-        .any(|direct| direct.eq_ignore_ascii_case(name));
+    use crate::capabilities::package_store::{PackageOutcome, load_packages, platform_package_roots};
+    let Ok(roots) = platform_package_roots() else
+    {
+        return false;
+    };
+    let Ok(packages) = load_packages(&roots) else
+    {
+        return false;
+    };
+    for record in packages.records()
+    {
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            continue;
+        };
+        if let Some(spec) = package.launch.as_ref()
+            && spec.direct_programs.iter().any(|direct| direct.eq_ignore_ascii_case(name))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 fn quick_exit_for_install(game_root: &Path, program: Option<&str>) -> Duration

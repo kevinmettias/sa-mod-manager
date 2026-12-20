@@ -101,7 +101,9 @@ fn detect_game_root_walks_up_to_the_install_folder()
 #[test]
 fn config_rules_extend_builtins_and_classify_custom_patterns()
 {
-    let builtin_components = builtin_component_rules().len();
+    let builtin_components = resolve_settings(SettingsFile::default(), empty_environment())
+        .component_rules
+        .len();
     let file = SettingsFile {
         component_rules: vec![ComponentRuleFile {
             component: "cleo".to_string(),
@@ -208,8 +210,11 @@ fn unknown_component_key_stays_an_open_key()
         }],
         ..Default::default()
     };
+    let baseline = resolve_settings(SettingsFile::default(), empty_environment())
+        .component_rules
+        .len();
     let s = resolve_settings(file, empty_environment());
-    assert_eq!(s.component_rules.len(), builtin_component_rules().len() + 1);
+    assert_eq!(s.component_rules.len(), baseline + 1);
     let custom = s
         .component_rules
         .last()
@@ -290,13 +295,13 @@ fn example_config_round_trips_through_serde()
     };
     let text = serde_json::to_string_pretty(&example).fixture("the test fixture is created before this assertion reads it");
     let parsed: SettingsFile = serde_json::from_str(&text).fixture("the test fixture is created before this assertion reads it");
+    let baseline = resolve_settings(SettingsFile::default(), empty_environment())
+        .component_rules
+        .len();
     let resolved = resolve_settings(parsed, empty_environment());
     assert_eq!(resolved.game_root, PathBuf::from("G"));
     assert_eq!(resolved.mod_roots, vec![PathBuf::from("M")]);
-    assert_eq!(
-        resolved.component_rules.len(),
-        builtin_component_rules().len() + 1
-    );
+    assert_eq!(resolved.component_rules.len(), baseline + 1);
     // Behavioral tunables round-trip through the config too.
     assert!((resolved.readme_auto_confidence - SAMPLE_AUTO_CONFIDENCE).abs() < f32::EPSILON);
     assert!((resolved.readme_review_confidence - SAMPLE_REVIEW_CONFIDENCE).abs() < f32::EPSILON);
@@ -356,7 +361,7 @@ fn behavioral_tunables_default_and_clamp()
 }
 
 #[test]
-fn bundled_component_recognition_package_matches_compiled_component_rules()
+fn bundled_component_and_context_rules_are_declared_by_packages()
 {
     let roots = crate::capabilities::PackageRoots {
         configured: Vec::new(),
@@ -364,45 +369,32 @@ fn bundled_component_recognition_package_matches_compiled_component_rules()
         bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
     };
     let packages = crate::capabilities::load_packages(&roots).expect("load bundled packages");
-    let mut from_package = super::resolution::component_rules_from_packages(&packages);
-    let mut compiled = builtin_component_rules();
-    let summarize = |rules: &mut Vec<ComponentRule>| -> Vec<(Component, Vec<String>, Vec<String>, Vec<String>)> {
-        rules.sort_by(|left, right| {
-            left.component
-                .cmp(&right.component)
-                .then_with(|| left.contains.cmp(&right.contains))
-                .then_with(|| left.prefixes.cmp(&right.prefixes))
-                .then_with(|| left.suffixes.cmp(&right.suffixes))
-        });
-        return rules
-            .drain(..)
-            .map(|rule| (rule.component, rule.contains, rule.prefixes, rule.suffixes))
-            .collect();
-    };
-    assert_eq!(summarize(&mut from_package), summarize(&mut compiled));
-}
+    let rules = super::resolution::component_rules_from_packages(&packages);
+    let cleo = rules
+        .iter()
+        .find(|rule| rule.component == Component::CLEO)
+        .expect("CLEO component rule");
+    for suffix in [".cs", ".cs4", ".cs3"]
+    {
+        assert!(cleo.suffixes.iter().any(|known| known == suffix), "{suffix}");
+    }
+    let plugin = rules
+        .iter()
+        .find(|rule| rule.component == Component::CLEO_PLUGIN)
+        .expect("CLEO plugin component rule");
+    assert!(plugin.contains.iter().any(|known| known == "cleo_plugins"));
+    assert!(plugin.suffixes.iter().any(|known| known == ".cleo"));
+    let modloader = rules
+        .iter()
+        .find(|rule| rule.component == Component::MODLOADER)
+        .expect("ModLoader component rule");
+    assert!(modloader.contains.iter().any(|known| known == "modloader"));
 
-#[test]
-fn bundled_context_rules_package_matches_compiled_context_rules()
-{
-    let roots = crate::capabilities::PackageRoots {
-        configured: Vec::new(),
-        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
-        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
-    };
-    let packages = crate::capabilities::load_packages(&roots).expect("load bundled packages");
-    let mut from_package: Vec<(Vec<String>, String)> =
-        super::resolution::context_rules_from_packages(&packages)
-            .into_iter()
-            .map(|rule| (rule.aliases, rule.hint))
-            .collect();
-    let mut compiled: Vec<(Vec<String>, String)> = builtin_context_rules()
-        .into_iter()
-        .map(|rule| (rule.aliases, rule.hint))
-        .collect();
-    from_package.sort();
-    compiled.sort();
-    assert_eq!(from_package, compiled);
+    let context = super::resolution::context_rules_from_packages(&packages);
+    assert!(context
+        .iter()
+        .any(|rule| rule.aliases.iter().any(|alias| alias == "rosa")));
+    assert!(context.iter().any(|rule| rule.hint.contains("RoSA")));
 }
 
 #[test]

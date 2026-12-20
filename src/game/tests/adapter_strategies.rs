@@ -708,15 +708,30 @@ fn bundled_discovery_data_covers_the_compiled_executables()
     }
     declared.sort();
     declared.dedup();
-    let mut compiled: Vec<String> = crate::constants::game_executable_names()
-        .iter()
-        .map(|name| name.to_ascii_lowercase())
-        .collect();
-    compiled.sort();
-    compiled.dedup();
+    let mut expected: Vec<String> = [
+        "gta_sa.exe",
+        "gta-sa.exe",
+        "gtaiv.exe",
+        "eflc.exe",
+        "playgtaiv.exe",
+        "gta5.exe",
+        "gta5_enhanced.exe",
+        "playgtav.exe",
+        "sr2_pc.exe",
+        "sr3_pc.exe",
+        "saintsrowthethird.exe",
+        "saintsrowthethird_dx11.exe",
+        "game_launcher.exe",
+        "srttr.exe",
+    ]
+    .into_iter()
+    .map(str::to_string)
+    .collect();
+    expected.sort();
+    expected.dedup();
     assert_eq!(
-        declared, compiled,
-        "bundled discovery executables cover the compiled game executable table"
+        declared, expected,
+        "bundled discovery executables cover the expected game executables"
     );
 }
 
@@ -730,10 +745,10 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
         bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
     };
     let set = load_packages(&roots).expect("load bundled packages");
-    let compiled_launchers: Vec<(String, String)> = crate::constants::platform_launcher_programs()
-        .iter()
-        .map(|(program, folder)| (program.to_string(), folder.to_string()))
-        .collect();
+    let compiled_launchers: Vec<(String, String)> = vec![
+        ("launcher.exe".to_string(), r"\rockstar games\launcher\".to_string()),
+        ("launcherpatcher.exe".to_string(), r"\rockstar games\launcher\".to_string()),
+    ];
     let mut declared_games: Vec<String> = Vec::new();
     for adapter in [GameAdapterId::GtaIv, GameAdapterId::GtaV]
     {
@@ -771,10 +786,17 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
             adapter.as_str()
         );
     }
-    let expected_games: Vec<String> = crate::constants::platform_launcher_game_programs()
-        .iter()
-        .map(|game| game.to_ascii_lowercase())
-        .collect();
+    let expected_games: Vec<String> = [
+        "gtaiv.exe",
+        "eflc.exe",
+        "playgtaiv.exe",
+        "gta5.exe",
+        "gta5_enhanced.exe",
+        "playgtav.exe",
+    ]
+    .into_iter()
+    .map(str::to_string)
+    .collect();
     declared_games.sort();
     declared_games.dedup();
     let mut expected_sorted = expected_games.clone();

@@ -976,13 +976,35 @@ fn bundled_runtime_loader_package_matches_compiled_loader_names()
         .collect();
     declared.sort();
     declared.dedup();
-    let mut compiled: Vec<String> = crate::constants::loader_proxy_file_names()
-        .iter()
-        .map(|name| name.to_ascii_lowercase())
-        .collect();
-    compiled.sort();
-    compiled.dedup();
-    assert_eq!(declared, compiled);
+    let mut expected: Vec<String> = [
+        "modloader.asi",
+        "vorbisfile.dll",
+        "vorbishooked.dll",
+        "dinput8.dll",
+        "dinput.dll",
+        "dxwrapper.dll",
+        "dsound.dll",
+        "version.dll",
+        "winmm.dll",
+        "d3d8.dll",
+        "d3d9.dll",
+        "vulkan.dll",
+        "d3d11.dll",
+        "dxgi.dll",
+        "ddraw.dll",
+        "binkw32.dll",
+        "bink2w64.dll",
+        "msacm32.dll",
+        "mss32.dll",
+        "xliveless.dll",
+        "xlive.dll",
+    ]
+    .into_iter()
+    .map(str::to_string)
+    .collect();
+    expected.sort();
+    expected.dedup();
+    assert_eq!(declared, expected);
     fs::remove_dir_all(&scratch).expect("remove test root");
 }
 

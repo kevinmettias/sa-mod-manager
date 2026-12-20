@@ -36,7 +36,6 @@ fn every_executable_an_adapter_launches_is_protected_from_mod_copies()
         &["SaintsRowTheThird.exe", "SaintsRowTheThird_DX11.exe", "game_launcher.exe"],
         &["SRTTR.exe"],
     ];
-    let protected = crate::constants::game_executable_names();
     for (index, executables) in installs.iter().enumerate()
     {
         let root = temp_root(&format!("protected-executables-{index}"));
@@ -48,7 +47,7 @@ fn every_executable_an_adapter_launches_is_protected_from_mod_copies()
         for executable in install.variants.iter().flat_map(|variant| variant.executables.iter())
         {
             assert!(
-                protected.contains(&executable.to_ascii_lowercase().as_str()),
+                crate::constants::is_game_executable_name(executable),
                 "{executable} ({:?}) is launched by its adapter but not protected",
                 install.adapter
             );
