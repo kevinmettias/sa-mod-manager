@@ -71,13 +71,7 @@ use self::active_profile::{
     collect_launch_target_findings,
 };
 #[cfg(feature = "game-doctors")]
-use self::gta_sa_install::{
-    collect_baseline_findings,
-    collect_dependency_findings,
-    collect_infrastructure_findings,
-    collect_version_findings,
-    collect_cleo_findings,
-};
+use self::gta_sa_install::collect_gta_sa_install_findings;
 #[cfg(feature = "game-doctors")]
 use self::unmanaged_modloader_folders::collect_unmanaged_modloader_findings;
 #[cfg(feature = "game-doctors")]
@@ -228,16 +222,12 @@ fn collect_adapter_doctor_report(
             }));
         }
         let mut findings = Vec::new();
-        collect_infrastructure_findings(game_root, runtime_root, &mut findings);
-        collect_version_findings(runtime_root, &mut findings);
-        collect_cleo_findings(runtime_root, &mut findings);
+        collect_gta_sa_install_findings(game_root, runtime_root, &mut findings);
         collect_modloader_log_findings(runtime_root, &mut findings);
         let activated_profile = collect_modloader_ini_findings(game_root, runtime_root, &mut findings);
         let run = collect_run_findings(game_root, &mut findings);
         let latest_journal = run.latest_journal;
         let last_run = run.last_run;
-        collect_dependency_findings(runtime_root, &mut findings);
-        collect_baseline_findings(game_root, &mut findings);
         collect_modloader_stale_findings(game_root, &mut findings);
         collect_unmanaged_modloader_findings(game_root, runtime_root, &mut findings);
         collect_library_findings(game_root, &mut findings);

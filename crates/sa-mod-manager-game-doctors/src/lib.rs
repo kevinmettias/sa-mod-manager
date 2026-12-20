@@ -8,6 +8,7 @@ mod dump_timestamp;
 mod files;
 mod finding;
 mod gta_iv;
+mod gta_sa;
 mod gta_v;
 mod juiced_log;
 mod saints_row;
@@ -17,6 +18,10 @@ use std::path::Path;
 
 pub use self::finding::{Finding, FindingDraft, Severity};
 pub use self::gta_iv::collect_gta_iv_findings;
+pub use self::gta_sa::{
+    BaselineDrift, DependencyInput, GtaSaContext, InfrastructureCheck,
+    collect_gta_sa_findings,
+};
 pub use self::gta_v::collect_gta_v_findings;
 pub use self::saints_row::{SaintsRowContext, collect_saints_row_findings};
 

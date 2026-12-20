@@ -2712,6 +2712,8 @@ version = "0.1.0"
 name = "sa-mod-manager-game-doctors"
 version = "0.1.0"
 dependencies = [
+ "sa-mod-manager-cleo-runtime",
+ "sa-mod-manager-gta-sa-version",
  "sa-mod-manager-script-logs",
 ]
 
