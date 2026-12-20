@@ -34,6 +34,10 @@ pub(super) fn print_game_version(
 )
 {
     use super::super::game_version::detect_game_version;
+    if !context.compiled_version_detector_enabled()
+    {
+        return;
+    }
     let exe = context
         .bootstrap_executable_names()
         .into_iter()

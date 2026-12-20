@@ -406,9 +406,11 @@ restore report the missing package capability. The compiled readme
 compatibility parser and game-version detector are enabled only by
 `compiled_readme_heuristic = true` and `compiled_version_detector = true`
 (declared by the bundled `gta-sa` manifest), so external package games do not
-inherit those compiled probes unless they opt in. All these compiled
-fallbacks are enabled by package data rather than implicitly, and removing
-the package leaves only the missing-capability or neutral behavior. A selective-removal
+inherit those compiled probes unless they opt in; bootstrap executable
+version checks and the game infrastructure checklist likewise skip the
+compiled detector without that flag. All these compiled fallbacks are enabled
+by package data rather than implicitly, and removing the package leaves only
+the missing-capability or neutral behavior. A selective-removal
 smoke test keeps the other bundled packages loaded while removing `gta-sa`
 and proves save and IMG archive inspection still refuse the compiled codecs,
 so another package's presence cannot reactivate fallbacks.

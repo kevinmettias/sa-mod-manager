@@ -251,7 +251,7 @@ fn package_bootstrap_spec_runs_checks_and_large_address_aware_flags()
             missing_detail: "not large-address-aware (apply the patch)".to_string(),
         }],
     };
-    let report = collect_spec_bootstrap(&root, &spec);
+    let report = collect_spec_bootstrap(&root, &spec, true);
     assert_eq!(report.errors, 0);
     assert_eq!(
         report.warnings, 2,

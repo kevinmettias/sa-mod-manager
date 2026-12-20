@@ -47,7 +47,8 @@ pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
     {
         return finish_bootstrap_report(game_root, Vec::new());
     };
-    return collect_spec_bootstrap(game_root, &spec);
+    let compiled_version_detector = context.compiled_version_detector_enabled();
+    return collect_spec_bootstrap(game_root, &spec, compiled_version_detector);
 }
 
 /// Run the checks a package's `bootstrap.toml` declares: file/folder checks
@@ -55,6 +56,7 @@ pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
 fn collect_spec_bootstrap(
     game_root: &Path,
     spec: &crate::capabilities::package_store::BootstrapSpec,
+    compiled_version_detector: bool,
 ) -> BootstrapReport
 {
     let mut checks = Vec::new();
@@ -79,7 +81,14 @@ fn collect_spec_bootstrap(
             });
             continue;
         };
-        let version = detect_game_version(&exe);
+        let version = if compiled_version_detector
+        {
+            detect_game_version(&exe)
+        }
+        else
+        {
+            crate::prelude::GameVersion::Unreadable
+        };
         let laa = pe_large_address_aware(&exe);
         let version_ok = !executable.require_cleo_supported_version || version.is_cleo_supported();
         let laa_ok = !executable.require_laa || laa.unwrap_or(false);
