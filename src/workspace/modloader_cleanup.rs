@@ -1,14 +1,6 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-/// A managed profile folder is named `<prefix>_<profile>`; the prefix is five
-/// bytes and the path has a root plus one component.
-const MANAGED_PREFIX_BYTES: usize = 5;
-
-/// The sections ModLoader keeps under one `[Profiles.<name>]`.
-const PROFILE_SUBSECTIONS: [&str; 6] =
-    ["config", "priority", "ignorefiles", "ignoremods", "includemods", "exclusivemods"];
-
 /// Stale manager-owned `[Profiles.SAMM_*]` sections and an active profile that
 /// no longer exists. Pruning is an ini edit, so the caller journals the write.
 #[derive(Clone, Debug, Default)]
@@ -97,111 +89,14 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
                 .collect()
         })
         .unwrap_or_default();
-    // A section belongs to a live profile when it is that profile's own
-    // `[Profiles.SAMM_<name>]` or one of its subsections. Matching whole
-    // managed names keeps the dotted spelling earlier runs wrote
-    // (`SAMM_v1.2`, now `SAMM_v1~2`) from passing for a live profile.
-    let is_live = |section: &str| {
-        let section = section.to_ascii_lowercase();
-        return live
-            .iter()
-            .any(|managed| section == *managed || section.starts_with(&format!("{managed}.")));
-    };
-
-    let mut out: Vec<String> = Vec::new();
-    let mut skipping = false;
-    let mut removed: BTreeSet<String> = BTreeSet::new();
-    for line in text.lines()
+    let pruned = sa_mod_manager_modloader_ini::prune_stale_managed_profiles_text(&text, &live);
+    result.removed_profiles = pruned.removed_profiles;
+    result.reset_active_profile = pruned.reset_active_profile;
+    if let Some(rendered) = pruned.rendered
     {
-        let trimmed = line.trim();
-        if trimmed.starts_with('[') && trimmed.ends_with(']')
-        {
-            // Every header starts a new section: only a stale managed one is
-            // dropped, and dropping ends at the next header.
-            match managed_section(trimmed)
-            {
-                Some(section) if !is_live(section) =>
-                {
-                    removed.insert(managed_profile_of(section).to_string());
-                    skipping = true;
-                    continue;
-                }
-                _ => skipping = false,
-            }
-        }
-        if skipping
-        {
-            continue;
-        }
-        if let Some(profile) = managed_active_profile(trimmed)
-        {
-            if !is_live(&format!("SAMM_{profile}"))
-            {
-                out.push("Profile = Default".to_string());
-                result.reset_active_profile = true;
-                continue;
-            }
-        }
-        out.push(line.to_string());
+        result.rendered = Some(super::modloader_priority::encode_ini_as_read(&rendered, &text, encoding)?);
     }
-    if removed.is_empty() && !result.reset_active_profile
-    {
-        return Ok(result);
-    }
-    result.removed_profiles = removed.into_iter().collect();
-    let mut rendered = out.join("\n");
-    rendered.push('\n');
-    result.rendered = Some(super::modloader_priority::encode_ini_as_read(&rendered, &text, encoding)?);
     return Ok(result);
-}
-
-/// What follows `Profiles.` in a managed `[Profiles.SAMM_<name>...]` header:
-/// the profile's managed name, then a subsection such as `.Priority`.
-fn managed_section(line: &str) -> Option<&str>
-{
-    let inner = line.strip_prefix('[')?.strip_suffix(']')?;
-    let (root, rest) = inner.split_once('.')?;
-    if !root.eq_ignore_ascii_case("Profiles")
-        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        || !rest.to_ascii_lowercase().starts_with("samm_")
-    {
-        return None;
-    }
-    return Some(rest);
-}
-
-/// The managed profile name a section belongs to, for reporting: the header
-/// without the ModLoader subsection it ends in. A stale section from before
-/// dots became `~` may name a dotted profile (`SAMM_v1.2`), so only a known
-/// subsection is removed.
-fn managed_profile_of(section: &str) -> &str
-{
-    return match section.rsplit_once('.')
-    {
-        Some((profile, subsection))
-            if PROFILE_SUBSECTIONS.contains(&subsection.to_ascii_lowercase().as_str()) =>
-        {
-            profile
-        }
-        _ => section,
-    };
-}
-
-/// The profile a `Profile = samm_<name>` line activates.
-fn managed_active_profile(line: &str) -> Option<&str>
-{
-    let (key, value) = line.split_once('=')?;
-    if !key.trim().eq_ignore_ascii_case("Profile")
-    {
-        return None;
-    }
-    // ModLoader writes inline `; comments` after values.
-    let value = value.split(';').next().unwrap_or(value).trim();
-    if !value.to_ascii_lowercase().starts_with("samm_")
-    {
-        return None;
-    }
-    return Some(&value[MANAGED_PREFIX_BYTES..]);
 }
 
 #[cfg(test)]

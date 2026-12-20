@@ -8,6 +8,7 @@ mod priorities;
 mod log_summary;
 mod sandbox_paths;
 mod managed_profile;
+mod stale_profiles;
 mod folder_order;
 
 use std::collections::BTreeMap;
@@ -35,3 +36,4 @@ pub use self::managed_profile::{
     render_modloader_managed_profile,
 };
 pub use self::folder_order::{PriorityConstraint, solve_folder_order_with};
+pub use self::stale_profiles::{StaleManagedProfilePrune, prune_stale_managed_profiles_text};
