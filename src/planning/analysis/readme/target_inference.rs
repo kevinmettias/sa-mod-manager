@@ -9,11 +9,17 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
     game_context: &crate::game::GameContext,
 ) -> Option<String>
 {
-    if let Some(target) = readme_target(game_context, "gta3_img")
-        && readme_target_mentioned(game_context, &target, line)
+    if let Some(spec) = game_context.placement_spec()
     {
-        // The mod's own ModLoader folder is decided by the plan, not here.
-        return Some(target);
+        for key in &spec.readme_archive_targets
+        {
+            if let Some(target) = readme_target(game_context, key)
+                && readme_target_mentioned(game_context, &target, line)
+            {
+                // The mod's own ModLoader folder is decided by the plan, not here.
+                return Some(target);
+            }
+        }
     }
     if let Some(subfolder) = cleo_subfolder_mention(game_context, line)
     {
@@ -129,7 +135,6 @@ fn is_builtin_target_word(key: &str) -> bool
             | "scripts"
             | "script"
             | "modloader"
-            | "gta3_img"
             | "plugins"
             | "asi"
             | "bootstrap"

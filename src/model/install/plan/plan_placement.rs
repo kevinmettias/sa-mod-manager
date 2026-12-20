@@ -86,6 +86,15 @@ impl PlanPlacement
         return self.external.as_ref()?.readme_target(key);
     }
 
+    pub(crate) fn readme_archive_targets(&self) -> &[String]
+    {
+        return self
+            .external
+            .as_ref()
+            .map(|map| map.readme_archive_targets())
+            .unwrap_or(&[]);
+    }
+
     /// Whether the loaded package's placement map declares this destination key.
     pub(crate) fn has_destination(&self, key: &str) -> bool
     {

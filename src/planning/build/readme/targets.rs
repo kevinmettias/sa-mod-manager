@@ -58,8 +58,10 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
 {
     let game_root = placement.game_root();
     let archive_target = placement
-        .readme_target("gta3_img")
-        .filter(|archive| normalize_path(target).eq_ignore_ascii_case(archive));
+        .readme_archive_targets()
+        .iter()
+        .filter_map(|key| placement.readme_target(key))
+        .find(|archive| normalize_path(target).eq_ignore_ascii_case(archive));
     let target_kind = if archive_target.is_some()
     {
         TargetKind::MODLOADER

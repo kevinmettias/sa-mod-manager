@@ -219,6 +219,7 @@ fn a_package_destination_map_places_content()
         game_directories: vec!["data".to_string(), "scripts".to_string()],
         readme_asset_folders: vec!["data".to_string(), "models".to_string()],
         readme_targets: BTreeMap::new(),
+        readme_archive_targets: Vec::new(),
         keep_unknown_folders: true,
         preserve_source_trees: true,
     };

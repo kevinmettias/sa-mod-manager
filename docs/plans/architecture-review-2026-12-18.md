@@ -513,7 +513,10 @@ so another package's presence cannot reactivate fallbacks.
    component rules and loader names instead of literal CLEO/ModLoader words.
    Conflict merge semantics read the sandbox folder from the loaded package's
    `infrastructure.toml` ModLoader runtime entry instead of a compiled
-   `"modloader"` path segment.
+   `"modloader"` path segment. Readme archive-folder targets (the
+   `gta3_img`-style locations that route into a mod's loader tree) come from
+   package `placement.toml` `readme_archive_targets` instead of a compiled key
+   literal.
    Game-panel placement
    guidance and the OpenIV-scaffold flag come from package `game.toml` `[ui]`
    metadata (`placement.rs` left the allowlist). The remaining compiled

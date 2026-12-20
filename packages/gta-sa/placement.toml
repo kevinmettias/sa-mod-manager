@@ -1,5 +1,6 @@
 game_directories = ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"]
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
+readme_archive_targets = ["gta3_img"]
 root_phrases = [
     "gta folder",
     "gta directory",

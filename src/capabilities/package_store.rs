@@ -179,6 +179,9 @@ pub(crate) struct PlacementSpec
     /// Readme target destinations by canonical word (`cleo`, `modloader`,
     /// `scripts`, `plugins`, `gta3_img`).
     pub(crate) readme_targets: std::collections::BTreeMap<DestinationId, String>,
+    /// Readme target keys naming archive-folders whose contents install inside
+    /// a package loader tree (`gta3_img` in the bundled package data).
+    pub(crate) readme_archive_targets: Vec<String>,
     /// Whether an unrecognized top-level payload folder keeps its own name
     /// under the game root instead of flattening into it.
     pub(crate) keep_unknown_folders: bool,
@@ -1319,6 +1322,11 @@ impl PackageSet
             .as_ref()
             .map(|spec| spec.readme_targets.clone())
             .unwrap_or_default();
+        let mut readme_archive_targets = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.readme_archive_targets.clone())
+            .unwrap_or_default();
         let mut keep_unknown_folders = package
             .placement
             .as_ref()
@@ -1378,6 +1386,13 @@ impl PackageSet
                 {
                     readme_targets.entry(key).or_insert(target);
                 }
+                for key in dependency_placement.readme_archive_targets
+                {
+                    if !readme_archive_targets.contains(&key)
+                    {
+                        readme_archive_targets.push(key);
+                    }
+                }
                 keep_unknown_folders |= dependency_placement.keep_unknown_folders;
                 preserve_source_trees &= dependency_placement.preserve_source_trees;
             }
@@ -1391,6 +1406,7 @@ impl PackageSet
             && game_directories.is_empty()
             && readme_asset_folders.is_empty()
             && readme_targets.is_empty()
+            && readme_archive_targets.is_empty()
             && !keep_unknown_folders
         {
             return None;
@@ -1403,6 +1419,7 @@ impl PackageSet
             game_directories,
             readme_asset_folders,
             readme_targets,
+            readme_archive_targets,
             keep_unknown_folders,
             preserve_source_trees,
         });
@@ -4574,6 +4591,7 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         }
         *phrase = trimmed;
     }
+    let mut readme_archive_targets = optional_string_list(&root, "readme_archive_targets")?;
     let keep_unknown_folders = match root.get("keep_unknown_folders")
     {
         None => false,
@@ -4610,6 +4628,21 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
             readme_targets.insert(key, target.replace('\\', "/"));
         }
     }
+    for key in &mut readme_archive_targets
+    {
+        let normalized = key.to_ascii_lowercase();
+        let Ok(id) = DestinationId::parse(&normalized) else
+        {
+            return Err(format!("readme archive target `{key}` is not a valid target key"));
+        };
+        if !readme_targets.contains_key(&id)
+        {
+            return Err(format!(
+                "readme archive target `{key}` must name a declared readme target"
+            ));
+        }
+        *key = normalized;
+    }
     return Ok(PlacementSpec {
         destinations: map,
         overlay_folders,
@@ -4618,6 +4651,7 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         game_directories,
         readme_asset_folders,
         readme_targets,
+        readme_archive_targets,
         keep_unknown_folders,
         preserve_source_trees,
     });
