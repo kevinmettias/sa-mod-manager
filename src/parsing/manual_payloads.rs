@@ -32,7 +32,6 @@ pub(crate) fn collect_manual_payloads_for_context(
 ) -> Vec<ManualPayload>
 {
     let install = context.install.as_ref();
-    let compatibility_declared = context.compatibility().is_some();
     // The game's own executables are runtime, never mod content. A package that
     // ships one would otherwise lose it silently (flagged as a risk only).
     let game_executables: BTreeSet<String> = match install
@@ -151,14 +150,6 @@ pub(crate) fn collect_manual_payloads_for_context(
                     .unwrap_or_else(|| reason.to_string());
                 (tool.to_string(), reason)
             }
-            None if !context.has_compiled_adapter() && !compatibility_declared =>
-            {
-                let Some((tool, reason)) = neutral_manual_rule(&extension) else
-                {
-                    continue;
-                };
-                (tool.to_string(), reason.to_string())
-            }
             None => continue,
         };
         payloads.push(ManualPayload {
@@ -172,32 +163,6 @@ pub(crate) fn collect_manual_payloads_for_context(
     payloads.sort_by(|left, right| left.path.cmp(&right.path));
     payloads.dedup_by(|left, right| left.path.eq_ignore_ascii_case(&right.path));
     return payloads;
-}
-
-/// Tool rules that apply whatever the game is, for a root whose game does not
-/// resolve to a compiled adapter.
-pub(super) fn neutral_manual_rule(extension: &str) -> Option<(&'static str, &'static str)>
-{
-    return match extension
-    {
-        "oiv" => Some((
-            "OpenIV",
-            "OpenIV package (.oiv); apply it in OpenIV, not as loose files",
-        )),
-        "img" | "rpf" => Some((
-            "OpenIV",
-            "game archive content must be inserted with OpenIV; the manager does not edit archives",
-        )),
-        "vpp_pc" => Some((
-            "the game's own packfile tools",
-            "packfiles are replaced with the game's own tools",
-        )),
-        "vcdiff" | "xdelta" => Some((
-            "xdelta3-compatible patcher",
-            "binary patch must be applied by the game's patcher, not copied",
-        )),
-        _ => None,
-    };
 }
 
 #[cfg(test)]

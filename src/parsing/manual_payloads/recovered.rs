@@ -83,11 +83,6 @@ pub(super) fn manual_rule_for(
         {
             return ManualRule { tool: tool.to_string(), reason: reason.to_string() };
         }
-        if !context.has_compiled_adapter() && context.compatibility().is_none()
-            && let Some((tool, reason)) = super::neutral_manual_rule(extension)
-        {
-            return ManualRule { tool: tool.to_string(), reason: reason.to_string() };
-        }
     }
     return ManualRule {
         tool: "manual placement".to_string(),

@@ -111,6 +111,7 @@ fn installers_and_uninstallers_are_classified_separately()
         unix_now()
     ));
     fs::create_dir_all(&root).expect("create fixture");
+    fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
     let entries = vec![
         fixture_entry("Install.oiv"),
         fixture_entry("Uninstall.oiv"),
@@ -137,6 +138,28 @@ fn installers_and_uninstallers_are_classified_separately()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+
+#[test]
+fn an_unresolved_root_has_no_compiled_manual_tool_rules()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-unresolved-tools-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).expect("create fixture");
+    let entries = vec![
+        fixture_entry("Install.oiv"),
+        fixture_entry("update/fix.xdelta"),
+    ];
+    let payloads = collect_manual_payloads(&root, &entries, &[]);
+    assert!(
+        payloads.is_empty(),
+        "unresolved roots get no compiled tool rules: {:?}",
+        payloads.iter().map(|payload| (&payload.path, &payload.tool)).collect::<Vec<_>>()
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
 
 #[test]
 fn addon_package_archives_are_given_registration_guidance()

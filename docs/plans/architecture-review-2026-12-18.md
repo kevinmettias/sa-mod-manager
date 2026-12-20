@@ -101,7 +101,10 @@ from configured roots, and are self-contained directories ready to move).
    component-recognition package removes those behaviors instead of leaving a
    compiled fallback active; base CLEO script detection still uses the host
    first-folder/extension shape but stays inactive unless the package declares
-   the CLEO component. Compiled host implementations that
+   the CLEO component. The compiled `neutral_manual_rule` fallback was removed:
+   manual-payload tool rules come only from the resolved package (or its
+   dependencies), so an unresolved root now reports no compiled OpenIV/xdelta/
+   packfile tool rules. Compiled host implementations that
    consume this data remain for built-in detectors, readme language heuristics
    and doctor collectors; built-in codec implementations now live in their own
    workspace crates.
