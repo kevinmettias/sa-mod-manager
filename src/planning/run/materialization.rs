@@ -95,6 +95,7 @@ pub(super) fn materialize_profile_for_run_inner(
             game_root.display()
         )));
     }
+    super::deployment_plan::validate_deployment_plan(game_root, profile_name, false)?;
     let profile = read_enabled_profile(game_root, profile_name)?;
     let run_state = create_run_state(game_root, profile_name)?;
     let mut journal = create_claimed_journal(&run_state.journal_path)?;

@@ -8,7 +8,9 @@ pub(crate) use self::abandoned_runs::recover_abandoned_runs;
 pub(crate) use self::prepare::PrepareRunOptions;
 pub(crate) use self::prepare::PrepareRunReport;
 pub(crate) use self::prepare::prepare_run;
+pub(crate) use self::deployment_plan::validate_deployment_plan;
 
+mod deployment_plan;
 mod managed_launch;
 mod materialization;
 mod profile_patches;

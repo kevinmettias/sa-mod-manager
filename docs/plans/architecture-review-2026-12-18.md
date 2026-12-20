@@ -180,9 +180,14 @@ from configured roots, and are self-contained directories ready to move).
    `validate_launch` plugins can accept or reject a launch before the game
    process starts, and `validate_save_restore` plugins can accept or reject a
    snapshot restore before any live save changes (both unit-tested and
-   smoke-tested through the binary). Proposed
-   deployment plans and other host operations are validated through the same
-   contract; further host-validated operations remain open.
+   smoke-tested through the binary). Proposed deployment plans are validated
+   through the same contract too: `validate_deployment_plan` plugins receive
+   the preview plus per-file placements before a `prepare-run` materializes
+   or an environment build starts, and must return `{"accepted": bool}` (a
+   rejecting and a malformed verdict are unit-tested, and rejection through
+   the binary is smoke-tested with a third-party package plugin).
+   `propose-*` operations additionally run `validate_proposal` plugins before
+   writing a proposal. Further host-validated operations remain open.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, all game-owned codec crates
    (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,

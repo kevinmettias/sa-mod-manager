@@ -1691,6 +1691,103 @@ fn an_executable_classifier_plugin_routes_entries_through_the_binary()
 }
 
 #[test]
+fn a_deployment_plan_plugin_can_reject_a_prepare_run_through_the_binary()
+{
+    let root = temp_root("plugin-deployment-plan");
+    let game = root.join("PlanGate");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("PlanGateSeventh.exe"), b"exe").expect("write game executable");
+    let package = root.join("packages").join("plan-gate");
+    fs::create_dir_all(package.join("plugins")).expect("create package folder");
+    fs::write(
+        package.join("package.toml"),
+        "id = \"plan-gate\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"plan-gate\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"variants\", \"plugins\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"PlanGateSeventh.exe\"]\n",
+    )
+    .expect("write discovery spec");
+    fs::write(
+        package.join("variants.toml"),
+        "[[variant]]\nid = \"plan-gate-classic\"\ndisplay_name = \"Plan Gate Classic\"\nexecutables = [\"PlanGateSeventh.exe\"]\n",
+    )
+    .expect("write variants spec");
+    fs::write(
+        package.join("game.toml"),
+        "[game]\nname = \"Plan Gate Seventh\"\n",
+    )
+    .expect("write game metadata");
+    fs::write(
+        package.join("placement.toml"),
+        "[destinations]\n\"direct-managed\" = \"mods/{package}\"\n",
+    )
+    .expect("write placement spec");
+    let response = r#"{"accepted":false,"reason":"plan policy violation"}"#;
+    let plugin_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        response.replace('"', "\\\""),
+        response.len()
+    );
+    fs::write(
+        package.join("plugins").join("plan.wasm"),
+        wat::parse_str(&plugin_wat).expect("compile plan plugin"),
+    )
+    .expect("write plan plugin module");
+    fs::write(
+        package.join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.plan\"\nmodule = \"plugins/plan.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_deployment_plan\"]\n",
+    )
+    .expect("write plugin spec");
+    let packages_arg = root.join("packages").display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    let game_arg = game.display().to_string();
+    run_with_env(&root, &["init", "--game", &game_arg], &env);
+    let rejected = run_failing_with_env(
+        &root,
+        &["prepare-run", "default", "--game", &game_arg],
+        &env,
+    );
+    let rejected_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&rejected.stdout),
+        String::from_utf8_lossy(&rejected.stderr)
+    );
+    assert!(
+        rejected_text.contains("seventh.plan")
+            && rejected_text.contains("plan policy violation"),
+        "a package-declared plugin rejects the proposed deployment plan through the binary: {rejected_text}"
+    );
+    let journals = game.join(".sa-mod-manager").join("journals");
+    assert!(
+        !journals.exists()
+            || fs::read_dir(&journals)
+                .expect("read journals")
+                .filter_map(|entry| entry.ok())
+                .next()
+                .is_none(),
+        "a rejected deployment plan writes no run journal"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn a_third_party_plugin_package_enforces_all_rejection_paths()
 {
     let root = temp_root("plugin-rejection-paths");

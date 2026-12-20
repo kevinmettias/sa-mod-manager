@@ -133,5 +133,6 @@ pub(super) fn ensure_environment_preflight(game_root: &Path, profile_name: &str,
     {
         return Err(AppError::Usage(preflight.blocker_message()));
     }
+    crate::planning::validate_deployment_plan(game_root, profile_name, true)?;
     return Ok(());
 }

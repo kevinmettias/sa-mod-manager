@@ -75,6 +75,7 @@ pub(crate) use run::{
     render_profile_patch,
     winner_provided_destinations,
     render_profile_modloader_ini, ModloaderRender, PrepareRunOptions, PrepareRunReport,
+    validate_deployment_plan,
 };
 pub(crate) use run_outcome::{
     RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS, RunOutcome,
