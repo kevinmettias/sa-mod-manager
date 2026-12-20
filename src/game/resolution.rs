@@ -699,10 +699,39 @@ impl GameContext
 
     pub(crate) fn bootstrap_spec(&self) -> Option<crate::capabilities::package_store::BootstrapSpec>
     {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.bootstrap.clone();
+        }
         return self
             .external_packages
             .iter()
             .find_map(|package| package.bootstrap.clone());
+    }
+
+    /// Executable names the loaded package declares in `bootstrap.toml`.
+    pub(crate) fn bootstrap_executable_names(&self) -> Vec<String>
+    {
+        let Some(spec) = self.bootstrap_spec() else
+        {
+            return Vec::new();
+        };
+        let mut names = Vec::new();
+        for executable in &spec.executables
+        {
+            if !names.contains(&executable.path)
+            {
+                names.push(executable.path.clone());
+            }
+            for alternative in &executable.alternatives
+            {
+                if !names.contains(alternative)
+                {
+                    names.push(alternative.clone());
+                }
+            }
+        }
+        return names;
     }
 
     pub(crate) fn diagnostics_spec(&self) -> Option<crate::capabilities::package_store::DiagnosticsSpec>

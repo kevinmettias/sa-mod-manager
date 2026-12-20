@@ -10,7 +10,7 @@ pub(super) fn warn_if_configured_game_root_invalid(game_root: Option<&Path>)
     if game_executable_path(root).is_none()
     {
         log_warn!(
-            "configured game root `{}` has no gta_sa.exe/gta-sa.exe; fix SA_MOD_MANAGER_GAME_ROOT or game_root in the config, or clear it to auto-detect",
+            "configured game root `{}` has no recognizable game executable; fix SA_MOD_MANAGER_GAME_ROOT or game_root in the config, or clear it to auto-detect",
             root.display()
         );
     }

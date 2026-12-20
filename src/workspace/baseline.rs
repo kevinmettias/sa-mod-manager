@@ -94,7 +94,7 @@ pub(crate) fn create_baseline(game_root: &Path) -> Result<(PathBuf, usize), AppE
 fn baseline_paths(game_root: &Path) -> Result<Vec<PathBuf>, AppError>
 {
     let mut paths = Vec::new();
-    for name in ["gta_sa.exe", "gta-sa.exe"]
+    for name in crate::game::GameContext::resolve(game_root).bootstrap_executable_names()
     {
         let path = game_root.join(name);
         if path.is_file()

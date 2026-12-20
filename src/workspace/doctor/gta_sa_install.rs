@@ -72,18 +72,32 @@ pub(super) fn collect_infrastructure_findings(
 )
 {
     let items = inspect_infrastructure(runtime_root);
+    let context = crate::game::GameContext::resolve(runtime_root);
+    let executable_names = context.bootstrap_executable_names();
     let has_exe = items.iter().any(|item| {
-        item.present && (item.relative == "gta-sa.exe" || item.relative == "gta_sa.exe")
+        item.present
+            && (executable_names
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case(&item.relative))
+                || item.relative.to_ascii_lowercase().ends_with(".exe"))
     });
     if !has_exe
     {
+        let expected = if executable_names.is_empty()
+        {
+            "a game executable".to_string()
+        }
+        else
+        {
+            executable_names.join(" or ")
+        };
         FindingDraft::new(
             "bootstrap",
             "bootstrap.exe_missing",
             Severity::Error,
             "No GTA SA executable found",
         )
-        .detail("Expected gta_sa.exe or gta-sa.exe in the tree the profile launches.")
+        .detail(format!("Expected {expected} in the tree the profile launches."))
         .fix("Restore the clean 1.0 US executable (or Steam-verify/re-downgrade).")
         .push(findings);
     }
@@ -140,7 +154,8 @@ pub(super) fn collect_infrastructure_findings(
 
 pub(super) fn collect_version_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
-    let Some(exe) = ["gta_sa.exe", "gta-sa.exe"]
+    let Some(exe) = crate::game::GameContext::resolve(game_root)
+        .bootstrap_executable_names()
         .into_iter()
         .map(|name| game_root.join(name))
         .find(|path| path.exists())

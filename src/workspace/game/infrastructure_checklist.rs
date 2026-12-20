@@ -22,16 +22,20 @@ pub(super) fn print_game_infrastructure(
     if context.has_modloader_runtime()
     {
         println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));
-        print_game_version(game_root);
+        print_game_version(game_root, context);
     }
 }
 
 /// Report the executable version CLEO would detect, and warn if it is one CLEO
 /// cannot load. CLEO5 supports US 1.0, EU 1.0/1.01 and Steam.
-pub(super) fn print_game_version(game_root: &Path)
+pub(super) fn print_game_version(
+    game_root: &Path,
+    context: &crate::game::GameContext,
+)
 {
     use super::super::game_version::detect_game_version;
-    let exe = ["gta_sa.exe", "gta-sa.exe"]
+    let exe = context
+        .bootstrap_executable_names()
         .into_iter()
         .map(|name| game_root.join(name))
         .find(|path| path.exists());
