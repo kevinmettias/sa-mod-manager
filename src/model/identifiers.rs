@@ -283,6 +283,7 @@ impl AsRef<str> for DestinationId
 impl GameId
 {
     /// The identity of a compiled adapter.
+    #[cfg(test)]
     pub(crate) fn from_adapter(adapter: GameAdapterId) -> Self
     {
         return Self(adapter.as_str().into());

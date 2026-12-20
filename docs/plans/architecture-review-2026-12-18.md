@@ -225,7 +225,11 @@ production and test path:
    now skips `#[cfg(test)]`-annotated items (imports, functions, impls, enum
    variants and match arms) and parent-declared test-only modules instead of
    truncating a file at its first `#[cfg(test)]`, so later production code
-   stays under enforcement.
+   stays under enforcement. `GameAdapterId` itself is now `#[cfg(test)]` parity
+   data: production builds have no compiled adapter enum. Package loading asks
+   `is_compiled_adapter_game` for the open game id, missing-package/ambiguity
+   detection emits `GameId` marker values, and the compiled-adapter boundary
+   allowlist is empty—no production file may reference `GameAdapterId::`.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

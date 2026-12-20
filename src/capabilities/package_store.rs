@@ -2174,7 +2174,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     let contract = required_text(table, "contract")?.to_string();
     let game_text = required_text(table, "adapter")?;
     let game = GameId::parse(game_text)?;
-    let compiled_adapter = crate::game::adapter_for_game_id(&game).is_some();
+    let compiled_adapter = crate::game::is_compiled_adapter_game(&game);
     let capability_texts = string_list(table, "capabilities")?;
     let mut capabilities = Vec::with_capacity(capability_texts.len());
     for capability in &capability_texts

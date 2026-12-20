@@ -25,15 +25,14 @@ pub(crate) enum GameResolution
 /// count; more than one match is reported as ambiguous.
 pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolution
 {
-    let compiled = super::compiled_marker_adapters(root);
+    let compiled = super::compiled_marker_games(root);
     let mut matched_compiled: Vec<GameId> = Vec::new();
     let mut missing_compiled: Vec<GameId> = Vec::new();
-    for adapter in &compiled
+    for game in &compiled
     {
-        let game = GameId::from_adapter(*adapter);
-        if !matched_compiled.contains(&game)
+        if !matched_compiled.contains(game)
         {
-            matched_compiled.push(game);
+            matched_compiled.push(game.clone());
         }
     }
     let mut external_games: Vec<GameId> = Vec::new();
@@ -56,15 +55,18 @@ pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolut
             external_games.push(package.game.clone());
         }
     }
-    for adapter in &compiled
+    for game in &compiled
     {
-        let game = GameId::from_adapter(*adapter);
         let package_loaded = packages.records().iter().any(|record| {
-            matches!(&record.outcome, PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(*adapter)))
+            matches!(
+                &record.outcome,
+                PackageOutcome::Loaded(package)
+                    if package.compiled_adapter && package.game == *game
+            )
         });
-        if !package_loaded && !missing_compiled.contains(&game)
+        if !package_loaded && !missing_compiled.contains(game)
         {
-            missing_compiled.push(game);
+            missing_compiled.push(game.clone());
         }
     }
     if matched_compiled.len() == 1 && external_games.is_empty()

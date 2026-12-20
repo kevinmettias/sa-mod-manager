@@ -42,9 +42,7 @@ fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
 /// must not reference `GameAdapterId::` variants; they must ask the adapter
 /// strategy or package data instead. Entries leave this list as compiled
 /// behavior moves behind package composition.
-const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[
-    "game.rs",
-];
+const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[];
 
 #[test]
 fn new_production_modules_do_not_dispatch_on_compiled_game_adapters()
@@ -109,10 +107,7 @@ fn production_code_does_not_match_games_by_string_or_bridge_everywhere()
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     // Game resolution is where a known game identity is matched against the
     // compiled adapter registry; the package loader tags packages the same way.
-    let allowed_bridge = [
-        "model/identifiers.rs",
-        "game/resolution.rs",
-    ];
+    let allowed_bridge: [&str; 0] = [];
     let mut pending = vec![root.clone()];
     while let Some(directory) = pending.pop()
     {

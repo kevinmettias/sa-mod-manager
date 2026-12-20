@@ -28,6 +28,8 @@ mod prelude
     #[cfg(test)]
     pub(crate) use crate::constants::builtin_component_rules;
     #[cfg(test)]
+    pub(crate) use crate::game::GameAdapterId;
+    #[cfg(test)]
     pub(crate) use crate::workspace::scan_saves_for_adapter;
     #[cfg(test)]
     pub(crate) use crate::parsing::{detect_install_candidate, detect_install_candidate_with_rules};
@@ -38,7 +40,7 @@ mod prelude
         archive_password, clear_archive_password, set_archive_password,
     };
     pub(crate) use crate::game::{
-        GameAdapterId, GameInstall, GameVariant, SourceShape, discover_external_installs,
+        GameInstall, GameVariant, SourceShape, discover_external_installs,
         discover_install_at, discover_installs, external_component_rules_for_root,
         external_save_spec_for_root, refuse_content_for_another_game,
     };

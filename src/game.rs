@@ -44,6 +44,7 @@ pub(crate) use self::foreign_content::refuse_content_for_another_game;
 /// The game family an install belongs to. The adapter id is data; the actual
 /// strategy implementations are selected by id so components can be swapped
 /// without changing this enum.
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum GameAdapterId
@@ -56,6 +57,7 @@ pub(crate) enum GameAdapterId
     SaintsRow3Remastered,
 }
 
+#[cfg(test)]
 impl GameAdapterId
 {
     pub(crate) fn as_str(self) -> &'static str
@@ -100,51 +102,71 @@ impl GameAdapterId
     }
 }
 
+/// Whether the host has a compiled implementation for this open game id.
+pub(crate) fn is_compiled_adapter_game(game: &GameId) -> bool
+{
+    return matches!(
+        game.as_str(),
+        "gta-sa"
+            | "gta-iv"
+            | "gta-v"
+            | "saints-row-2"
+            | "saints-row-3"
+            | "saints-row-3-remastered"
+    );
+}
+
 /// The compiled adapter a package's declared game id names, when the host has
-/// one. Package loading calls this rather than dispatching on compiled
-/// adapter ids itself.
+/// one. Tests use the typed registry; production package loading asks
+/// `is_compiled_adapter_game`.
+#[cfg(test)]
 pub(crate) fn adapter_for_game_id(game: &GameId) -> Option<GameAdapterId>
 {
     return GameAdapterId::from_key(game.as_str());
 }
 
-/// Compiled adapter markers present at `root`, used to report a game whose
+fn marker_game(key: &str) -> GameId
+{
+    return GameId::parse(key).expect("compiled marker game id is valid");
+}
+
+/// Compiled executable markers present at `root`, used to report a game whose
 /// package is missing and to detect ambiguity with external packages.
-pub(crate) fn compiled_marker_adapters(root: &Path) -> Vec<GameAdapterId>
+pub(crate) fn compiled_marker_games(root: &Path) -> Vec<GameId>
 {
     if !root.is_dir()
     {
         return Vec::new();
     }
-    let mut adapters = Vec::new();
+    let mut games = Vec::new();
     if ["gta_sa.exe", "gta-sa.exe"]
         .into_iter()
         .any(|name| root.join(name).is_file())
     {
-        adapters.push(GameAdapterId::GtaSa);
+        games.push(marker_game("gta-sa"));
     }
     if root.join("GTAIV.exe").is_file()
         || root.join("GTAIV").join("GTAIV.exe").is_file()
     {
-        adapters.push(GameAdapterId::GtaIv);
+        games.push(marker_game("gta-iv"));
     }
     if root.join("GTA5.exe").is_file() || root.join("GTA5_Enhanced.exe").is_file()
     {
-        adapters.push(GameAdapterId::GtaV);
+        games.push(marker_game("gta-v"));
     }
     if root.join("SR2_pc.exe").is_file()
     {
-        adapters.push(GameAdapterId::SaintsRow2);
+        games.push(marker_game("saints-row-2"));
     }
     else if root.join("SRTTR.exe").is_file()
     {
-        adapters.push(GameAdapterId::SaintsRow3Remastered);
+        games.push(marker_game("saints-row-3-remastered"));
     }
     else if root.join("SaintsRowTheThird.exe").is_file()
     {
-        adapters.push(GameAdapterId::SaintsRow3);
+        games.push(marker_game("saints-row-3"));
     }
-    return adapters;
+    return games;
 }
 
 pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy, PlacementStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
