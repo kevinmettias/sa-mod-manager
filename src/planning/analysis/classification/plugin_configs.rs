@@ -45,14 +45,12 @@ pub(crate) fn plugin_config_stem(name: &str) -> Option<&str>
 pub(crate) fn plugin_stem(name: &str) -> Option<&str>
 {
     let (stem, extension) = name.rsplit_once('.')?;
-    return if matches!(extension, "asi" | "dll" | "cs" | "cleo")
-    {
-        Some(stem)
-    }
-    else
-    {
-        None
-    };
+    let lower_name = name.to_ascii_lowercase();
+    let is_plugin = extension.eq_ignore_ascii_case("dll")
+        || crate::parsing::component_rule_matches(&lower_name, &Component::ASI)
+        || has_cleo_script_extension(&lower_name)
+        || crate::constants::has_cleo_plugin_extension(&lower_name);
+    return is_plugin.then_some(stem);
 }
 
 pub(in crate::planning::analysis) struct GameTreeMirror
@@ -66,7 +64,10 @@ pub(in crate::planning::analysis) struct GameTreeMirror
 /// ("(settings)/2- Medium/CLEO/Urbanize/Urbanize.ini"): the copy source is the
 /// tree's own folder so `Urbanize/…` stays under CLEO. A tree folder at the
 /// package root is not a mirror (index 0).
-pub(in crate::planning::analysis) fn game_tree_mirror(path: &str) -> Option<GameTreeMirror>
+pub(in crate::planning::analysis) fn game_tree_mirror(
+    path: &str,
+    mirror_folders: &[String],
+) -> Option<GameTreeMirror>
 {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     for (index, part) in parts.iter().enumerate()
@@ -76,13 +77,25 @@ pub(in crate::planning::analysis) fn game_tree_mirror(path: &str) -> Option<Game
             continue;
         }
         let lower = part.to_ascii_lowercase();
-        let (strategy, component, include_segment) = match lower.as_str()
-        {
-            "cleo" => (TargetStrategy::MirrorCleo, Some(Component::CLEO), true),
-            "modloader" => (TargetStrategy::MirrorModLoader, None, true),
-            "data" | "models" | "text" | "anim" | "audio" => (TargetStrategy::MirrorRoot, None, false),
-            _ => continue,
-        };
+        let (strategy, component, include_segment) =
+            if crate::constants::is_cleo_folder_word(part)
+            {
+                (TargetStrategy::MirrorCleo, Some(Component::CLEO), true)
+            }
+            else if crate::constants::is_modloader_folder_word(part)
+            {
+                (TargetStrategy::MirrorModLoader, None, true)
+            }
+            else if mirror_folders
+                .iter()
+                .any(|folder| folder.eq_ignore_ascii_case(&lower))
+            {
+                (TargetStrategy::MirrorRoot, None, false)
+            }
+            else
+            {
+                continue;
+            };
         let end = if include_segment
         {
             index.saturating_add(1)
@@ -111,6 +124,7 @@ pub(in crate::planning::analysis) fn game_tree_mirror(path: &str) -> Option<Game
 pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
     roots: &mut BTreeMap<String, InstallCandidate>,
     entries: &[PackageEntry],
+    mirror_folders: &[String],
 )
 {
     let mut plugin_stems: BTreeSet<String> = BTreeSet::new();
@@ -166,7 +180,7 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
         // ("(settings)/2- Medium/CLEO/Urbanize/Urbanize.ini"). Copying the
         // leaf's parent drops the mirror path, so copy the variant root that
         // contains the tree instead; the game-tree folders keep their names.
-        let mirror = game_tree_mirror(&path);
+        let mirror = game_tree_mirror(&path, mirror_folders);
         let source_root = match &mirror
         {
             Some(mirror) => mirror.source.clone(),

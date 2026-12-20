@@ -47,6 +47,10 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
         .placement_spec()
         .map(|spec| spec.game_directories.clone())
         .unwrap_or_default();
+    let readme_asset_folders = context
+        .placement_spec()
+        .map(|spec| spec.readme_asset_folders.clone())
+        .unwrap_or_default();
     let package_components = context.component_rules();
     let package_executables = context.package_executables();
     let plugins = context
@@ -96,7 +100,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     state.readmes = readmes;
     let modloader_layout = crate::workspace::modloader_layout(&context.root);
     mark_loader_distribution(&mut roots, &report.entries, modloader_layout.as_ref());
-    mark_plugin_config_siblings(&mut roots, &report.entries);
+    mark_plugin_config_siblings(&mut roots, &report.entries, &readme_asset_folders);
     mark_named_option_folders(&report.entries, &mut state);
     mark_variant_option_groups(&report.entries, &mut state);
     mark_replace_only_delivery_hint(

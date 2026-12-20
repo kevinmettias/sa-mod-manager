@@ -109,7 +109,9 @@ from configured roots, and are self-contained directories ready to move).
    its root-folder words from the CLEO component rule instead of hardcoded
    words. COW base-folder pruning, content-viewer grouping, ASI/CLEO content
    categorization and package-shape top-level detection likewise match
-   ModLoader/ASI/CLEO component rules from package data. Readme
+   ModLoader/ASI/CLEO component rules from package data, and plugin-config
+   sibling/mirror detection derives plugin extensions from ASI/CLEO component
+   rules and mirrored game folders from package `readme_asset_folders`. Readme
    target-to-source inference no longer carries compiled target/extension
    tables: packages declare `[[source_hint]]` rules in `readme.toml` (shared
    rules live in the `readme-runtimes` package and merge through dependencies,
