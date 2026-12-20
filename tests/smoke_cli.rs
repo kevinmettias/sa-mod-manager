@@ -243,9 +243,30 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         wat::parse_str(&plugin_wat).expect("compile plugin module"),
     )
     .expect("write plugin module");
+    let conflict_response = r#"{"warnings":["seventh plugin conflict warning"]}"#;
+    let conflict_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        conflict_response.replace('"', "\\\""),
+        conflict_response.len()
+    );
+    fs::write(
+        package.join("plugins").join("conflicts.wasm"),
+        wat::parse_str(&conflict_wat).expect("compile conflict plugin module"),
+    )
+    .expect("write conflict plugin module");
     fs::write(
         package.join("plugins.toml"),
-        "[[plugin]]\nid = \"seventh.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n",
+        "[[plugin]]\nid = \"seventh.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n\n[[plugin]]\nid = \"seventh.conflicts\"\nmodule = \"plugins/conflicts.wasm\"\ncontract = \"1.0\"\noperations = [\"analyze_conflict\"]\n",
     )
     .expect("write plugin spec");
     fs::write(package.join("load-order.toml"), "[load_order]\nstrategy = \"alphabetical\"\n")
@@ -920,6 +941,13 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             .filter_map(serde_json::Value::as_str)
             .any(|warning| warning.contains("Thing.asi")),
         "two external-package mods claiming one target are reported as a conflict: {preflight}"
+    );
+    assert!(
+        warnings
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .any(|warning| warning.contains("seventh plugin conflict warning")),
+        "a package conflict-analysis plugin contributes preflight warnings: {preflight}"
     );
     run_with_env(&root, &["prepare-run", "default", "--game", &game_arg], &env);
     assert!(game.join("plugins").join("Thing.asi").is_file());
