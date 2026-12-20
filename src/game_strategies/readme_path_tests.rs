@@ -109,8 +109,19 @@ fn ordinary_prose_does_not_invent_a_path_target()
 
 fn adapter_relative(adapter: GameAdapterId, line: &str) -> Option<String>
 {
+    use crate::capabilities::package_store::{PackageRoots, load_packages};
+    use crate::game_strategies::DestinationMap;
+    let roots = PackageRoots {
+        configured: Vec::new(),
+        installed: std::path::PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = load_packages(&roots).expect("load bundled packages");
+    let package = set.resolved(adapter.as_str()).expect("bundled adapter package");
+    let placement = package.placement.as_ref().expect("package placement data");
+    let map = DestinationMap::from_spec(placement);
     let root = Path::new("C:/GameRoot");
-    return adapter
+    return map
         .readme_path_target(root, line)
         .and_then(|path| {
             path.strip_prefix(root)

@@ -436,7 +436,10 @@ CLEO, ModLoader or OpenIV behavior.
    compiled adoption-style/bootstrap/runtime-patch table, online-service and
    verified-offline-argument table, and runtime-log-name table are likewise
    retired; tests read the bundled package data directly and the completion-gate
-   test helper takes explicit package-derived posture inputs.
+   test helper takes explicit package-derived posture inputs. The compiled
+   loader-readme phrase table and compiled readme-path vocabulary on
+   `GameAdapterId` are retired too; readme names, veto/free phrases and path
+   aliases resolve only from loaded package `readme.toml`/`placement.toml` data.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or

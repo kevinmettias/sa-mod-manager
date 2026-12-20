@@ -3,11 +3,6 @@
 #[cfg(test)]
 use crate::game::GameAdapterId;
 use std::path::{Path, PathBuf};
-#[cfg(test)]
-use super::overlay::{
-    GTA_IV_OVERLAY_FOLDERS, GTA_IV_ROOT_ALIASES, GTA_V_OVERLAY_FOLDERS, GTA_V_ROOT_ALIASES,
-    SA_OVERLAY_FOLDERS, SA_ROOT_ALIASES, SAINTS_ROW_OVERLAY_FOLDERS,
-};
 
 pub(super) fn absolute_path_target(
     game_root: &Path,
@@ -80,54 +75,6 @@ pub(super) fn absolute_path_target(
         return Some(game_root.join(relative));
     }
     return None;
-}
-
-#[cfg(test)]
-impl GameAdapterId
-{
-    /// The vocabulary readmes use for this install's root folder (`GTA 5`,
-    /// `GTAV`, `Grand Theft Auto V`), so a prose line that names the game
-    /// folder resolves to the root. The mapping belongs to the adapter, not to
-    /// the generic readme parser.
-    pub(crate) fn root_aliases(self) -> &'static [&'static str]
-    {
-        return match self
-        {
-            GameAdapterId::GtaSa => &SA_ROOT_ALIASES,
-            GameAdapterId::GtaIv => &GTA_IV_ROOT_ALIASES,
-            GameAdapterId::GtaV => &GTA_V_ROOT_ALIASES,
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered =>
-            {
-                &[]
-            }
-        };
-    }
-
-    /// The game-relative destination a readme line spells out as a path, using
-    /// this adapter's overlay folders and install-name aliases. A line such as
-    /// `x:\Grand Theft Auto V\update\x64\dlcpacks` yields `update/x64/dlcpacks`;
-    /// the drive letter, install-name alias and wrapper prose around it are
-    /// ignored. Returns `None` when the line has no path-like token for this
-    /// adapter, so ordinary prose ("copy the data folder") cannot invent a
-    /// destination.
-    pub(crate) fn readme_path_target(self, game_root: &Path, line: &str) -> Option<PathBuf>
-    {
-        let (root_aliases, overlay_folders) = match self
-        {
-            GameAdapterId::GtaSa => (&SA_ROOT_ALIASES[..], &SA_OVERLAY_FOLDERS[..]),
-            GameAdapterId::GtaIv => (&GTA_IV_ROOT_ALIASES[..], &GTA_IV_OVERLAY_FOLDERS[..]),
-            GameAdapterId::GtaV => (&GTA_V_ROOT_ALIASES[..], &GTA_V_OVERLAY_FOLDERS[..]),
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered =>
-            {
-                (&[] as &[&str], &SAINTS_ROW_OVERLAY_FOLDERS[..])
-            }
-        };
-        return absolute_path_target(game_root, line, root_aliases, overlay_folders);
-    }
 }
 
 /// Whether the text before a game-name alias looks like the start of a path

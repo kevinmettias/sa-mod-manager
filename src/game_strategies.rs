@@ -12,8 +12,6 @@ mod deployment;
 mod launch;
 mod load_order;
 mod package_content;
-#[cfg(test)]
-mod loader_readme_phrases;
 mod overlay;
 mod readme_path;
 #[cfg(test)]

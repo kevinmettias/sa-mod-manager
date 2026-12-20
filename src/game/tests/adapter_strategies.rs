@@ -345,9 +345,9 @@ fn bundled_load_order_policy_matches_the_compiled_strategy()
 }
 
 #[test]
-fn bundled_placement_readme_vocabulary_matches_compiled_paths()
+fn bundled_placement_readme_paths_resolve_from_package_data()
 {
-    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
+    use crate::capabilities::package_store::{PackageRoots, load_packages};
     let roots = PackageRoots {
         configured: Vec::new(),
         installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
@@ -359,39 +359,29 @@ fn bundled_placement_readme_vocabulary_matches_compiled_paths()
         (
             GameAdapterId::GtaSa,
             "GTA San Andreas\\data\\handling.cfg",
+            "data/handling.cfg",
         ),
-        (GameAdapterId::GtaIv, "GTAIV\\common\\data\\handling.dat"),
-        (GameAdapterId::GtaV, "GTAV\\update\\x64\\dlcpacks\\pack"),
-        (GameAdapterId::SaintsRow2, "mods\\MyMod\\x.xtbl"),
-        (GameAdapterId::SaintsRow3, "mods\\MyMod\\x.xtbl"),
+        (GameAdapterId::GtaIv, "GTAIV\\common\\data\\handling.dat", "common/data/handling.dat"),
+        (GameAdapterId::GtaV, "GTAV\\update\\x64\\dlcpacks\\pack", "update/x64/dlcpacks/pack"),
+        (GameAdapterId::SaintsRow2, "mods\\MyMod\\x.xtbl", "mods/MyMod/x.xtbl"),
+        (GameAdapterId::SaintsRow3, "mods\\MyMod\\x.xtbl", "mods/MyMod/x.xtbl"),
         (
             GameAdapterId::SaintsRow3Remastered,
             "mods\\MyMod\\x.xtbl",
+            "mods/MyMod/x.xtbl",
         ),
     ];
-    for (adapter, line) in cases
+    for (adapter, line, expected) in cases
     {
-        let record = set
-            .records()
-            .iter()
-            .find(|record| {
-                matches!(
-                    &record.outcome,
-                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter))
-                )
-            })
-            .expect("bundled adapter package is loaded");
-        let resolved = set
-            .resolved(&record.id)
-            .expect("bundled adapter package resolves");
-        let placement = resolved
+        let package = set.resolved(adapter.as_str()).expect("bundled adapter package resolves");
+        let placement = package
             .placement
             .as_ref()
             .expect("bundled adapter package declares placement data");
         let map = DestinationMap::from_spec(placement);
         assert_eq!(
             map.readme_path_target(&root, line),
-            adapter.readme_path_target(&root, line),
+            Some(root.join(expected)),
             "{} readme path for `{line}`",
             adapter.as_str()
         );
@@ -461,7 +451,7 @@ fn bundled_adopt_data_matches_compiled_strategy()
 }
 
 #[test]
-fn bundled_readme_vocabulary_matches_the_compiled_loader_phrases()
+fn bundled_readme_loader_vocabulary_comes_from_package_data()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
     let roots = PackageRoots {
@@ -470,69 +460,47 @@ fn bundled_readme_vocabulary_matches_the_compiled_loader_phrases()
         bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
     };
     let set = load_packages(&roots).expect("load bundled packages");
-    for adapter in [
-        GameAdapterId::GtaSa,
-        GameAdapterId::GtaIv,
-        GameAdapterId::GtaV,
-        GameAdapterId::SaintsRow2,
-        GameAdapterId::SaintsRow3,
-        GameAdapterId::SaintsRow3Remastered,
-    ]
+    for adapter in SAMPLE_ADAPTERS
     {
-        let spec = set
+        let package = set
             .records()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter)) =>
+                PackageOutcome::Loaded(package)
+                    if package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter) =>
                 {
-                    Some(package.readme.as_ref())
+                    Some(package)
                 }
                 _ => None,
             })
             .expect("bundled adapter package");
-        let (names, veto, free) = match spec
+        let spec = package.readme.as_ref();
+        if adapter == GameAdapterId::GtaSa
         {
-            Some(spec) =>
-            {
-                (
-                    spec.loader_names.clone(),
-                    spec.loader_veto_phrases.clone(),
-                    spec.loader_free_phrases.clone(),
-                )
-            }
-            None => (Vec::new(), Vec::new(), Vec::new()),
-        };
-        assert_eq!(
-            names,
-            adapter
-                .loader_readme_names()
+            let spec = spec.expect("GTA SA package declares readme vocabulary");
+            assert!(spec.loader_names.iter().any(|name| name == "modloader"));
+            assert!(spec
+                .loader_veto_phrases
                 .iter()
-                .map(|phrase| (*phrase).to_string())
-                .collect::<Vec<_>>(),
-            "{} loader names",
-            adapter.as_str()
-        );
-        assert_eq!(
-            veto,
-            adapter
-                .placement_veto_phrases()
+                .any(|phrase| phrase == "not compatible with modloader"));
+            assert!(spec
+                .loader_free_phrases
                 .iter()
-                .map(|phrase| (*phrase).to_string())
-                .collect::<Vec<_>>(),
-            "{} loader veto phrases",
-            adapter.as_str()
-        );
-        assert_eq!(
-            free,
-            adapter
-                .loader_free_phrases()
-                .iter()
-                .map(|phrase| (*phrase).to_string())
-                .collect::<Vec<_>>(),
-            "{} loader free phrases",
-            adapter.as_str()
-        );
+                .any(|phrase| phrase == "without modloader"));
+        }
+        else
+        {
+            assert!(
+                spec.is_none_or(|spec| {
+                    spec.loader_names.is_empty()
+                        && spec.loader_veto_phrases.is_empty()
+                        && spec.loader_free_phrases.is_empty()
+                }),
+                "{} declares no loader readme vocabulary",
+                adapter.as_str()
+            );
+        }
     }
 }
 
