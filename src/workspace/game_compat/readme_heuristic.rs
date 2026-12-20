@@ -11,6 +11,7 @@ use super::{ModGameCompatibility, GameVersionRange, Path, AppError, state_direct
 /// compatible"/"do not use" (unsupported). Always `origin: "readme"`,
 /// unconfirmed, and `warn`-only, so a guess never blocks a run.
 pub(crate) fn compat_from_readme_text(
+    adapter: &str,
     name: &str,
     text: &str,
 ) -> Option<ModGameCompatibility>
@@ -18,7 +19,7 @@ pub(crate) fn compat_from_readme_text(
     let parsed = sa_mod_manager_gta_sa_readme::compat_from_readme_text(name, text)?;
     let range = |statement: sa_mod_manager_gta_sa_readme::ReadmeStatement| {
         return GameVersionRange {
-            adapter: Some("gta-sa".to_string()),
+            adapter: Some(adapter.to_string()),
             variants: statement.variants,
             label: Some(statement.label),
             ..Default::default()
@@ -60,9 +61,12 @@ pub(crate) fn apply_readme_compat_heuristic(
     {
         return Ok(());
     }
-    let detected = super::super::readme_scan::readme_documents(source_root)
-        .iter()
-        .find_map(|(name, text)| compat_from_readme_text(name, text));
+    let adapter = crate::game::GameContext::resolve(game_root).game_identity();
+    let detected = adapter.as_deref().and_then(|adapter| {
+        super::super::readme_scan::readme_documents(source_root)
+            .iter()
+            .find_map(|(name, text)| compat_from_readme_text(adapter, name, text))
+    });
     match (detected, heuristic_existing)
     {
         (Some(compatibility), _) =>

@@ -142,8 +142,9 @@ from configured roots, and are self-contained directories ready to move).
    checks, ModLoader ini/log findings and unmanaged ModLoader-folder matching
    now come from the independent `sa-mod-manager-game-doctors` crate); the
    GTA SA readme compatibility statement parser lives in the independent
-   `sa-mod-manager-gta-sa-readme` crate; built-in codec implementations live in
-   their own workspace crates.
+   `sa-mod-manager-gta-sa-readme` crate and the compatibility hint records the
+   resolved game identity as its adapter (no implicit SA adapter literal);
+   built-in codec implementations live in their own workspace crates.
 2. **`GameAdapterId` in the core:** it has been removed entirely; production
    code and tests use open game ids and fixture constants, installs and
    packages carry the open `GameId`, and whether a package drives a compiled

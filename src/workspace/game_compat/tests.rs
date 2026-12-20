@@ -112,6 +112,7 @@ fn range_limits(variants: &[&str], predicate: Option<&str>) -> GameVersionRange
 fn readme_heuristic_reads_supported_and_unsupported_versions()
 {
     let compatibility = compat_from_readme_text(
+        "gta-sa",
         "readme.txt",
         "This mod requires GTA San Andreas 1.0 US. Do not use with the Steam version.",
     )
@@ -122,7 +123,8 @@ fn readme_heuristic_reads_supported_and_unsupported_versions()
     assert!(compatibility
         .supported
         .iter()
-        .any(|range| range.variants == vec!["sa-1.0-us"]));
+        .any(|range| range.adapter.as_deref() == Some("gta-sa")
+            && range.variants == vec!["sa-1.0-us"]));
     assert!(compatibility
         .unsupported
         .iter()
@@ -138,16 +140,19 @@ fn readme_heuristic_reads_supported_and_unsupported_versions()
 fn readme_heuristic_ignores_other_software_and_games()
 {
     assert!(compat_from_readme_text(
+        "gta-sa",
         "readme.txt",
         "Requires .NET 1.0 and GTA San Andreas.",
     )
     .is_none());
     assert!(compat_from_readme_text(
+        "gta-sa",
         "readme.txt",
         "Requires GTA IV 1.0.",
     )
     .is_none());
     assert!(compat_from_readme_text(
+        "gta-sa",
         "readme.txt",
         "Place the files in the game folder.",
     )
