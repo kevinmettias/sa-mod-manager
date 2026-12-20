@@ -1,0 +1,10 @@
+[package]
+name = "sa-mod-manager-cleo-diagnostics"
+version = "0.1.0"
+edition = "2024"
+description = "Parsers for CLEO runtime artifacts: cleo.log, .cleo_config.ini and .fxt text keys"
+
+[lints]
+workspace = true
+
+[dependencies]

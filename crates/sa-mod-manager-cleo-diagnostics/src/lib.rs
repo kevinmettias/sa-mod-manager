@@ -16,7 +16,7 @@ const TIMESTAMP_BYTES: usize = 24;
 
 /// The effective plugin blacklist (lowercased filenames): the package-declared
 /// legacy set plus any names listed in the config's `PluginBlacklist` key.
-pub(crate) fn plugin_blacklist(
+pub fn plugin_blacklist(
     config_text: Option<&str>,
     package_blacklist: &[String],
 ) -> BTreeSet<String>
@@ -56,7 +56,7 @@ pub(crate) fn plugin_blacklist(
 /// Extract the GXT keys a `.fxt` file defines. Each non-comment line is
 /// `KEY value`; the key is the first whitespace-delimited token. Lines starting
 /// with `#` or `//` are comments (matching CLEO's `CTextManager` parser).
-pub(crate) fn parse_text_keys(text: &str) -> Vec<String>
+pub fn parse_text_keys(text: &str) -> Vec<String>
 {
     let mut keys = Vec::new();
     for raw in text.lines()
@@ -79,16 +79,16 @@ pub(crate) fn parse_text_keys(text: &str) -> Vec<String>
 
 /// A digest of `cleo.log`: scripts CLEO reported failing to load, plus other
 /// error/warning lines, and the total non-empty line count.
-pub(crate) struct CleoLogSummary
+pub struct CleoLogSummary
 {
-    pub(crate) failed_scripts: Vec<String>,
-    pub(crate) errors: Vec<String>,
-    pub(crate) total_lines: usize,
+    pub failed_scripts: Vec<String>,
+    pub errors: Vec<String>,
+    pub total_lines: usize,
 }
 
 impl CleoLogSummary
 {
-    pub(crate) fn is_clean(&self) -> bool
+    pub fn is_clean(&self) -> bool
     {
         return self.failed_scripts.is_empty() && self.errors.is_empty();
     }
@@ -97,7 +97,7 @@ impl CleoLogSummary
 /// Parse `cleo.log`. Lines are written as `DD/MM/YYYY HH:MM:SS.mmm <message>`; we
 /// strip the timestamp and key off the message text, tolerant of the timestamp
 /// being present or absent.
-pub(crate) fn parse_cleo_log(text: &str) -> CleoLogSummary
+pub fn parse_cleo_log(text: &str) -> CleoLogSummary
 {
     let mut failed_scripts = Vec::new();
     let mut errors = Vec::new();
@@ -172,24 +172,24 @@ fn is_error_line(line: &str) -> bool
 // CLEO's configuration file: settings worth surfacing in plain language.
 
 /// A CLEO config setting worth surfacing, with a plain-language meaning.
-pub(crate) struct CleoConfigHighlight
+pub struct CleoConfigHighlight
 {
-    pub(crate) key: String,
-    pub(crate) value: String,
-    pub(crate) note: &'static str,
+    pub key: String,
+    pub value: String,
+    pub note: &'static str,
 }
 
 /// A parsed `.cleo_config.ini`: the highlighted mod-management-relevant settings
 /// plus totals so the viewer can say how much more is in the file.
-pub(crate) struct CleoConfig
+pub struct CleoConfig
 {
-    pub(crate) highlights: Vec<CleoConfigHighlight>,
-    pub(crate) key_count: usize,
+    pub highlights: Vec<CleoConfigHighlight>,
+    pub key_count: usize,
 }
 
 /// Parse `.cleo_config.ini` (a plain `key = value ; comment` INI) and pull out
 /// the settings that affect how mods behave.
-pub(crate) fn parse_cleo_config(text: &str) -> CleoConfig
+pub fn parse_cleo_config(text: &str) -> CleoConfig
 {
     let mut highlights = Vec::new();
     let mut key_count: usize = 0;

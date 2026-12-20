@@ -124,7 +124,7 @@ fn project_local_crates_do_not_depend_on_the_application()
 /// Cases for `project_local_crates_do_not_depend_on_the_application`, declared apart from the logic that reads them.
 fn project_local_crates_do_not_depend_on_the_application_cases() -> Vec<&'static str>
 {
-    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log", "sa-mod-manager-gta-v-codec", "sa-mod-manager-gta-sa-codec", "sa-mod-manager-volition-codecs", "sa-mod-manager-plugin-host", "sa-mod-manager-builtin-codecs", "sa-mod-manager-cleo-deps", "sa-mod-manager-game-strategies",];
+    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log", "sa-mod-manager-gta-v-codec", "sa-mod-manager-gta-sa-codec", "sa-mod-manager-volition-codecs", "sa-mod-manager-plugin-host", "sa-mod-manager-builtin-codecs", "sa-mod-manager-cleo-deps", "sa-mod-manager-cleo-diagnostics", "sa-mod-manager-game-strategies",];
 }
 #[test]
 fn no_two_tests_share_a_fixture_folder_name()

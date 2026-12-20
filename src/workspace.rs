@@ -8,7 +8,6 @@ mod bootstrap_plan;
 mod compat;
 mod completion_gate;
 mod compose;
-mod cleo_diagnostics;
 mod content_identity;
 mod cow;
 mod credentials;

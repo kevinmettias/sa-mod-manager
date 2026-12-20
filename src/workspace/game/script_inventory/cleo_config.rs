@@ -1,6 +1,6 @@
 //! The mod-management-relevant settings in `CLEO/.cleo_config.ini`.
 
-use crate::workspace::cleo_diagnostics::parse_cleo_config;
+use sa_mod_manager_cleo_diagnostics::parse_cleo_config;
 use super::{Path, fs, cleo_layout};
 
 /// Surface the mod-management-relevant settings from the package-declared CLEO

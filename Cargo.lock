@@ -2643,6 +2643,7 @@ dependencies = [
  "rfd",
  "sa-mod-manager-builtin-codecs",
  "sa-mod-manager-cleo-deps",
+ "sa-mod-manager-cleo-diagnostics",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "sa-mod-manager-game-strategies",
@@ -2674,6 +2675,10 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
 ]
+
+[[package]]
+name = "sa-mod-manager-cleo-diagnostics"
+version = "0.1.0"
 
 [[package]]
 name = "sa-mod-manager-content-identity"

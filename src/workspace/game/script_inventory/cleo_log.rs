@@ -1,6 +1,6 @@
 //! Script load failures and errors CLEO recorded in `cleo.log`.
 
-use crate::workspace::cleo_diagnostics::parse_cleo_log;
+use sa_mod_manager_cleo_diagnostics::parse_cleo_log;
 use super::{Path, fs};
 
 /// Log samples and file signatures read by this part.
