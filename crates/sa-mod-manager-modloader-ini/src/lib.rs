@@ -7,6 +7,7 @@ mod priority_writer;
 mod priorities;
 mod log_summary;
 mod sandbox_paths;
+mod managed_profile;
 
 use std::collections::BTreeMap;
 
@@ -27,4 +28,8 @@ pub use self::log_summary::{MAX_LOG_LINES, MAX_MODLOADER_LOG_BYTES, ModLoaderLog
 pub use self::sandbox_paths::{
     SANDBOXED_ASSET_MIN_SEGMENTS, is_reserved_modloader_folder, is_streamed_by_name,
     modloader_folder, modloader_folder_from_target, modloader_virtual_asset,
+};
+pub use self::managed_profile::{
+    ModLoaderManagedProfileRender, modloader_managed_parent, modloader_managed_profile_name,
+    render_modloader_managed_profile,
 };

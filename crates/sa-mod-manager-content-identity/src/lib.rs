@@ -13,9 +13,11 @@ use std::io::Read;
 use std::path::Path;
 
 mod package_tree_manifest;
+mod safe_name;
 mod tree_file;
 
 pub use package_tree_manifest::PackageTreeManifest;
+pub use safe_name::{ascii_only_safe_name, safe_name};
 pub use tree_file::TreeFile;
 
 /// Read files in fixed-size chunks so a multi-gigabyte archive never lands in

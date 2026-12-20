@@ -2724,6 +2724,9 @@ dependencies = [
 [[package]]
 name = "sa-mod-manager-modloader-ini"
 version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-content-identity",
+]
 
 [[package]]
 name = "sa-mod-manager-plugin-host"

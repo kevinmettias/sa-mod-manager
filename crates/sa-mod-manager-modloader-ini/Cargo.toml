@@ -8,3 +8,4 @@ description = "ModLoader modloader.ini parsing, Folder.Config edits and priority
 workspace = true
 
 [dependencies]
+sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
