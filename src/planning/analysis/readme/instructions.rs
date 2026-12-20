@@ -7,11 +7,9 @@ pub(in crate::planning::analysis) const CONFIDENCE_PERCENT_SCALE: f32 = 100.0;
 pub(in crate::planning::analysis) fn collect_readme_instructions(report: &mut PackageReport, context: &crate::game::GameContext)
 {
     let source_candidates = package_source_candidates(report);
-    let adapter = context.adapter();
     let game_root_aliases = install_root_aliases(context);
     let line_inputs = ReadmeLineInputs {
         source_candidates: &source_candidates,
-        adapter,
         game_root_aliases: &game_root_aliases,
         game_context: context,
     };

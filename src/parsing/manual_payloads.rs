@@ -32,7 +32,6 @@ pub(crate) fn collect_manual_payloads_for_context(
 ) -> Vec<ManualPayload>
 {
     let install = context.install.as_ref();
-    let adapter = context.adapter();
     let compatibility_declared = context.compatibility().is_some();
     // The game's own executables are runtime, never mod content. A package that
     // ships one would otherwise lose it silently (flagged as a risk only).
@@ -152,7 +151,7 @@ pub(crate) fn collect_manual_payloads_for_context(
                     .unwrap_or_else(|| reason.to_string());
                 (tool.to_string(), reason)
             }
-            None if adapter.is_none() && !compatibility_declared =>
+            None if !context.has_compiled_adapter() && !compatibility_declared =>
             {
                 let Some((tool, reason)) = neutral_manual_rule(&extension) else
                 {

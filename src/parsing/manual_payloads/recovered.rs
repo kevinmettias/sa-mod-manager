@@ -1,6 +1,6 @@
 //! Package files that neither a plan operation nor a manual payload covers, recovered as manual steps with the adapter's tool rule.
 
-use super::{PackageReport, ManualPayload, InstallPlan, GameAdapterId, normalize_path, is_documentation_path, is_uninstall_path, option_group_for};
+use super::{PackageReport, ManualPayload, InstallPlan, normalize_path, is_documentation_path, is_uninstall_path, option_group_for};
 
 /// Package files that neither a plan operation nor a manual payload covers.
 /// A readme instruction that refines a coarse package root can leave the rest
@@ -13,7 +13,6 @@ pub(crate) fn recovered_manual_payloads(
 ) -> Vec<ManualPayload>
 {
     let context = crate::game::GameContext::resolve(&report.game_root);
-    let adapter = context.adapter();
     let mut covered: Vec<String> = plan
         .operations
         .iter()
@@ -41,7 +40,7 @@ pub(crate) fn recovered_manual_payloads(
         {
             continue;
         }
-        let rule = manual_rule_for(&context, adapter, &lower);
+        let rule = manual_rule_for(&context, &lower);
         recovered.push(ManualPayload {
             path,
             tool: rule.tool,
@@ -75,7 +74,6 @@ pub(super) fn is_source_path_accounted(source: &str, path: &str) -> bool
 
 pub(super) fn manual_rule_for(
     context: &crate::game::GameContext,
-    adapter: Option<GameAdapterId>,
     path_lower: &str,
 ) -> ManualRule
 {
@@ -85,7 +83,7 @@ pub(super) fn manual_rule_for(
         {
             return ManualRule { tool: tool.to_string(), reason: reason.to_string() };
         }
-        if adapter.is_none() && context.compatibility().is_none()
+        if !context.has_compiled_adapter() && context.compatibility().is_none()
             && let Some((tool, reason)) = super::neutral_manual_rule(extension)
         {
             return ManualRule { tool: tool.to_string(), reason: reason.to_string() };

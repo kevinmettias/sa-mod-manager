@@ -647,6 +647,11 @@ impl GameContext
         return !game_root.join(&addon.official_folder).join(folder).is_dir();
     }
 
+    pub(crate) fn has_compiled_adapter(&self) -> bool
+    {
+        return self.install.is_some();
+    }
+
     pub(crate) fn adapter(&self) -> Option<GameAdapterId>
     {
         return self.install.as_ref().map(|install| install.adapter);

@@ -41,7 +41,6 @@ pub(crate) fn compose_package(
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
         .collect();
     let context = GameContext::resolve(game_root);
-    let adapter = context.adapter();
     let mut files: Vec<ComposedFile> = Vec::new();
     let mut unmatched = Vec::new();
     let mut written: BTreeSet<String> = BTreeSet::new();
@@ -51,7 +50,7 @@ pub(crate) fn compose_package(
         {
             Some(family) =>
             {
-                if adapter.is_none() && context.compatibility().is_none()
+                if !context.has_compiled_adapter() && context.compatibility().is_none()
                 {
                     return Err(AppError::Usage(
                         "compose --take-family needs a detected game install (no adapter found)"

@@ -201,7 +201,9 @@ production and test path:
    readme line/loader-free/target inference, installer-name checks and
    option-group hints now accept open game identity/context inputs rather than
    compiled adapter arguments, and the stale adapter locals in their callers
-   are gone.
+   are gone. Readme line-input and manual-payload recovery paths no longer carry
+   adapter values; presence checks use the context's boolean
+   `has_compiled_adapter` instead of exposing the adapter enum.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
