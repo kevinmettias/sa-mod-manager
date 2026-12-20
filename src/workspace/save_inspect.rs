@@ -117,6 +117,24 @@ fn map_error(error: sa_mod_manager_gta_sa_save::SaveError) -> AppError
     return AppError::from(error);
 }
 
+#[cfg(feature = "gta-sa-save")]
+fn compiled_save_codec_enabled() -> bool
+{
+    return crate::capabilities::compiled_save_codec_declared();
+}
+
+#[cfg(feature = "gta-sa-save")]
+fn ensure_compiled_save_codec() -> Result<(), AppError>
+{
+    if !compiled_save_codec_enabled()
+    {
+        return Err(AppError::Usage(
+            "no loaded package enables the compiled GTA SA save codec".to_string(),
+        ));
+    }
+    return Ok(());
+}
+
 #[cfg(not(feature = "gta-sa-save"))]
 fn unsupported() -> AppError
 {
@@ -126,6 +144,7 @@ fn unsupported() -> AppError
 #[cfg(feature = "gta-sa-save")]
 pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
 {
+    ensure_compiled_save_codec()?;
     return sa_mod_manager_gta_sa_save::inspect_save_file(path).map_err(map_error);
 }
 
@@ -138,6 +157,10 @@ pub(crate) fn inspect_save_file(_path: &Path) -> Result<SaSaveInfo, AppError>
 #[cfg(feature = "gta-sa-save")]
 pub(crate) fn inspect_save_metadata(path: &Path) -> Option<SaveMetadata>
 {
+    if !compiled_save_codec_enabled()
+    {
+        return None;
+    }
     return sa_mod_manager_gta_sa_save::inspect_save_metadata(path);
 }
 
@@ -150,6 +173,7 @@ pub(crate) fn inspect_save_metadata(_path: &Path) -> Option<SaveMetadata>
 #[cfg(feature = "gta-sa-save")]
 pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError>
 {
+    ensure_compiled_save_codec()?;
     return sa_mod_manager_gta_sa_save::open_save_document(path).map_err(map_error);
 }
 

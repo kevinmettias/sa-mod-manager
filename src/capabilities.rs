@@ -9,8 +9,8 @@ pub(crate) mod save_layout;
 pub(crate) mod world_map;
 
 pub(crate) use self::package_store::{
-    PackageOutcome, PackageRecord, PackageRoots, PackageShadow, PackageSourceKind, load_packages,
-    platform_package_roots,
+    PackageOutcome, PackageRecord, PackageRoots, PackageShadow, PackageSourceKind,
+    compiled_save_codec_declared, load_packages, platform_package_roots,
 };
 pub(crate) use self::save_layout::{
     AnnotatedLayout, UsedPackage, parse_save_layout,

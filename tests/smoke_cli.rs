@@ -2137,6 +2137,31 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
         initialised_text.contains("no loaded package recognizes a declared game executable"),
         "package-less init reports the missing game package: {initialised_text}"
     );
+
+    let save_fixture = root.join("progress_fixture.b");
+    fs::copy(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("packages")
+            .join("gta-sa")
+            .join("fixtures")
+            .join("progress_fixture.b"),
+        &save_fixture,
+    )
+    .expect("copy save fixture");
+    let inspected_save = run_failing_with_env(
+        &root,
+        &["saves", "inspect", &save_fixture.display().to_string()],
+        &env,
+    );
+    let inspected_save_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&inspected_save.stdout),
+        String::from_utf8_lossy(&inspected_save.stderr)
+    );
+    assert!(
+        inspected_save_text.contains("no loaded package enables the compiled GTA SA save codec"),
+        "package-less save inspection reports the missing package capability: {inspected_save_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

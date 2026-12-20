@@ -9,7 +9,7 @@ pub(crate) const HOST_CONTRACT: &str = "1.0-draft";
 
 const PACKAGE_MANIFEST_NAME: &str = "package.toml";
 
-const KNOWN_ENVELOPE_KEYS: [&str; 7] = [
+const KNOWN_ENVELOPE_KEYS: [&str; 8] = [
     "id",
     "version",
     "contract",
@@ -17,6 +17,7 @@ const KNOWN_ENVELOPE_KEYS: [&str; 7] = [
     "capabilities",
     "depends",
     "compiled_adapter",
+    "compiled_save_codec",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -898,6 +899,8 @@ pub(crate) struct LoadedPackage
     pub(crate) game: GameId,
     /// Whether this package drives a compiled host adapter implementation.
     pub(crate) compiled_adapter: bool,
+    /// Whether this package enables a compiled host save codec fallback.
+    pub(crate) compiled_save_codec: bool,
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) readme: Option<ReadmeSpec>,
@@ -2320,6 +2323,54 @@ pub(crate) fn load_packages(roots: &PackageRoots) -> Result<PackageSet, AppError
     });
 }
 
+/// Whether any loaded package enables a compiled host save codec fallback.
+/// The declaration lives in package data (`compiled_save_codec = true`), so
+/// removing the package removes the compiled fallback rather than leaving
+/// game-specific save behavior behind. Cached by the loaded roots' metadata
+/// so repeated save lookups do not re-hash every package tree.
+pub(crate) fn compiled_save_codec_declared() -> bool
+{
+    let Ok(roots) = platform_package_roots() else
+    {
+        return false;
+    };
+    let mut signature = Vec::new();
+    for root in roots
+        .configured
+        .iter()
+        .chain([&roots.installed, &roots.bundled])
+    {
+        signature.push((
+            root.clone(),
+            std::fs::metadata(root)
+                .and_then(|metadata| metadata.modified())
+                .ok(),
+        ));
+    }
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<Option<(Vec<(PathBuf, Option<std::time::SystemTime>)>, bool)>>,
+    > = std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((known, declared)) = guard.as_ref()
+        && *known == signature
+    {
+        return *declared;
+    }
+    let declared = load_packages(&roots).is_ok_and(|packages| {
+        packages.records().iter().any(|record| {
+            matches!(
+                &record.outcome,
+                PackageOutcome::Loaded(package) if package.compiled_save_codec
+            )
+        })
+    });
+    *guard = Some((signature, declared));
+    return declared;
+}
+
 /// A loaded package version: numeric `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct PackageVersion
@@ -2752,6 +2803,18 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
             flag
         }
     };
+    let compiled_save_codec = match table.get("compiled_save_codec")
+    {
+        None => false,
+        Some(value) =>
+        {
+            let Some(flag) = value.as_bool() else
+            {
+                return Err("field `compiled_save_codec` must be a boolean".to_string());
+            };
+            flag
+        }
+    };
         let capability_texts = string_list(table, "capabilities")?;
     let mut capabilities = Vec::with_capacity(capability_texts.len());
     for capability in &capability_texts
@@ -2974,6 +3037,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         contract,
         game,
         compiled_adapter,
+        compiled_save_codec,
         capabilities,
         metadata,
         readme,

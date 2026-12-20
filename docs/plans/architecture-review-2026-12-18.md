@@ -343,8 +343,12 @@ against empty package roots and proves discovery, component/risk analysis,
 placement planning and manual-payload classification expose no compiled GTA,
 CLEO, ModLoader or OpenIV behavior; the same package-less fixture also proves
 bootstrap verification reports no checks, doctor reports no findings,
-preflight reports no blockers, and init rejects the folder by naming the
-missing game package.
+preflight reports no blockers, init rejects the folder by naming the missing
+game package, and save inspection refuses the compiled GTA SA save codec
+because no loaded package declares `compiled_save_codec = true`. The compiled
+save fallback is now enabled by package data rather than implicitly: the
+bundled `gta-sa` manifest opts in, and removing the package leaves only the
+missing-capability error.
 
 1. **Stage 0 — package availability:** embed or stage the bundled packages for
    every executable/test entry point, then add a strict test asserting a

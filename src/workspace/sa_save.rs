@@ -312,6 +312,18 @@ fn map_error(error: sa_mod_manager_gta_sa_save::SaveError) -> AppError
     return AppError::from(error);
 }
 
+#[cfg(feature = "gta-sa-save")]
+fn ensure_compiled_save_codec() -> Result<(), AppError>
+{
+    if !crate::capabilities::compiled_save_codec_declared()
+    {
+        return Err(AppError::Usage(
+            "no loaded package enables the compiled GTA SA save codec".to_string(),
+        ));
+    }
+    return Ok(());
+}
+
 #[cfg(not(feature = "gta-sa-save"))]
 fn unsupported() -> AppError
 {
@@ -321,6 +333,7 @@ fn unsupported() -> AppError
 #[cfg(feature = "gta-sa-save")]
 pub(crate) fn read_save(path: &Path) -> Result<SaSaveFile, AppError>
 {
+    ensure_compiled_save_codec()?;
     return sa_mod_manager_gta_sa_save::read_save(path).map_err(map_error);
 }
 
@@ -333,6 +346,7 @@ pub(crate) fn read_save(_path: &Path) -> Result<SaSaveFile, AppError>
 #[cfg(feature = "gta-sa-save")]
 pub(crate) fn dump_save(path: &Path) -> Result<SaSaveDump, AppError>
 {
+    ensure_compiled_save_codec()?;
     return sa_mod_manager_gta_sa_save::dump_save(path).map_err(map_error);
 }
 
@@ -360,6 +374,7 @@ pub(crate) fn preset_edits(
     name: &str,
 ) -> Result<Vec<(String, String)>, AppError>
 {
+    ensure_compiled_save_codec()?;
     return sa_mod_manager_gta_sa_save::preset_edits(save, name).map_err(map_error);
 }
 
@@ -381,6 +396,7 @@ pub(crate) fn copy_state(
     address_prefixes: &[String],
 ) -> Result<CopyReport, AppError>
 {
+    ensure_compiled_save_codec()?;
     return sa_mod_manager_gta_sa_save::copy_state(
         source_path,
         target_path,
@@ -419,6 +435,7 @@ pub(crate) fn edit_save(
     edits: &[(String, String)],
 ) -> Result<EditReport, AppError>
 {
+    ensure_compiled_save_codec()?;
     let default_backup = default_backup_directory();
     return sa_mod_manager_gta_sa_save::edit_save(
         source,
