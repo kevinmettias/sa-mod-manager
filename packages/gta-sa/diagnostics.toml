@@ -6,3 +6,11 @@ lines = 30
 [[runtime_log]]
 path = "cleo.log"
 lines = 20
+
+[[runtime_log]]
+path = "CrashInfo.log"
+lines = 30
+
+[[runtime_log]]
+path = "crashinfo.log"
+lines = 30

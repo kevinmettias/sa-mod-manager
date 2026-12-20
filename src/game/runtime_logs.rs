@@ -37,7 +37,7 @@ pub(super) const GTA_V: [RuntimeLogFile; 2] = [
     },
 ];
 
-pub(super) const SA: [RuntimeLogFile; 2] = [
+pub(super) const SA: [RuntimeLogFile; 4] = [
     RuntimeLogFile {
         path: "modloader/modloader.log",
         lines: 30,
@@ -45,6 +45,14 @@ pub(super) const SA: [RuntimeLogFile; 2] = [
     RuntimeLogFile {
         path: "cleo.log",
         lines: 20,
+    },
+    RuntimeLogFile {
+        path: "CrashInfo.log",
+        lines: 30,
+    },
+    RuntimeLogFile {
+        path: "crashinfo.log",
+        lines: 30,
     },
 ];
 

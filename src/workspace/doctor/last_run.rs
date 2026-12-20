@@ -2,9 +2,6 @@
 
 use super::{Path, AppError, collect_doctor_report, human_datetime, is_environment_session_newer, RUN_RESULT_SUCCESS, PathBuf, OsStr, fs, RunOutcome, Finding, state_directory, interrupted_install, FindingDraft, Severity, read_run_outcome_for_journal, read_capped, MAX_CONTROL_FILE_BYTES, RUN_RESULT_LAUNCH_FAILED, read_text_any_encoding_capped};
 
-/// `print_tail` shows this many trailing log lines.
-pub(super) const LOG_TAIL_LINES: usize = 30;
-
 /// Print the last run with the two log tails, without requiring the full doctor.
 pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
 {
@@ -89,15 +86,6 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
         let path = runtime_root.join(&log_path);
         let name = path.file_name().and_then(OsStr::to_str).unwrap_or(&log_path);
         print_tail(&path, name, lines);
-    }
-    for name in ["CrashInfo.log", "crashinfo.log"]
-    {
-        let path = runtime_root.join(name);
-        if path.is_file()
-        {
-            print_tail(&path, name, LOG_TAIL_LINES);
-            break;
-        }
     }
     return Ok(());
 }
