@@ -1928,5 +1928,23 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
             && !analyzed_text.contains("patcher"),
         "no compiled manual tool rules remain: {analyzed_text}"
     );
+
+    let adopted = run_with_env(
+        &root,
+        &["adopt", "--game", &game.display().to_string()],
+        &env,
+    );
+    let adopted_text = String::from_utf8_lossy(&adopted.stdout);
+    assert!(
+        adopted_text.contains("candidate folders: 0")
+            && adopted_text.contains("root ASIs (unmanaged): 0")
+            && adopted_text.contains("No loaded package recognizes this game folder"),
+        "no compiled ModLoader adoption fallback remains: {adopted_text}"
+    );
+    assert!(
+        !adopted_text.contains("modloader.asi")
+            && !adopted_text.contains("No modloader/ folder found"),
+        "the package-less adopt report has no compiled GTA inventory: {adopted_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }

@@ -132,7 +132,28 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
             spec.as_ref(),
         ));
     }
-    return collect_modloader_adopt(game_root, None);
+    return Ok(collect_unrecognized_adopt(game_root));
+}
+
+/// A folder no loaded package recognizes has no declared mod layout to adopt:
+/// report empty inventory and name the missing package capability rather than
+/// falling back to a compiled ModLoader scan.
+fn collect_unrecognized_adopt(game_root: &Path) -> AdoptReport
+{
+    return AdoptReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        profile: read_active_profile(game_root),
+        candidates: Vec::new(),
+        bootstrap: Vec::new(),
+        root_asis: Vec::new(),
+        cleo_files: 0,
+        direct_changes: Vec::new(),
+        warnings: vec![
+            "No loaded package recognizes this game folder; install or configure its game package to adopt mod folders."
+                .to_string(),
+        ],
+    };
 }
 
 /// Adopt `modloader/<name>` folders and the runtime layer around them.
