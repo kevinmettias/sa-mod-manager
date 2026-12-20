@@ -690,11 +690,20 @@ pub(crate) struct CompatRuleFixSpec
 /// Loader vocabulary a package declares in `readme.toml`: how its readmes name
 /// the loader, rule it out, or name an install without it.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
+pub(crate) struct RuntimeStepSpec
+{
+    pub(crate) label: String,
+    pub(crate) names: Vec<String>,
+    pub(crate) files: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
 pub(crate) struct ReadmeSpec
 {
     pub(crate) loader_names: Vec<String>,
     pub(crate) loader_veto_phrases: Vec<String>,
     pub(crate) loader_free_phrases: Vec<String>,
+    pub(crate) runtime_steps: Vec<RuntimeStepSpec>,
 }
 
 /// One content hazard detector a package declares for its game in
@@ -1507,11 +1516,19 @@ fn merge_readme_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loade
                 spec.loader_free_phrases.push(phrase.clone());
             }
         }
+        for step in &readme.runtime_steps
+        {
+            if !spec.runtime_steps.contains(step)
+            {
+                spec.runtime_steps.push(step.clone());
+            }
+        }
     }
     resolved.readme = (declared
         || !spec.loader_names.is_empty()
         || !spec.loader_veto_phrases.is_empty()
-        || !spec.loader_free_phrases.is_empty())
+        || !spec.loader_free_phrases.is_empty()
+        || !spec.runtime_steps.is_empty())
     .then_some(spec);
 }
 
@@ -3021,12 +3038,47 @@ fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
     let loader_names = read_spec("names")?;
     let loader_veto_phrases = read_spec("veto_phrases")?;
     let loader_free_phrases = read_spec("free_phrases")?;
+    let mut runtime_steps = Vec::new();
+    if let Some(entries) = root.get("runtime_step")
+    {
+        let Some(entries) = entries.as_array() else
+        {
+            return Err(format!("{} field `runtime_step` must be an array of tables", path.display()));
+        };
+        for entry in entries
+        {
+            let Some(step) = entry.as_table() else
+            {
+                return Err(format!("{} runtime_step entries must be tables", path.display()));
+            };
+            let label = required_text(step, "label")?.trim().to_string();
+            let names: Vec<String> = optional_string_list(step, "names")?
+                .into_iter()
+                .map(|name| name.trim().to_ascii_lowercase())
+                .filter(|name| !name.is_empty())
+                .collect();
+            let files: Vec<String> = optional_string_list(step, "files")?
+                .into_iter()
+                .map(|file| file.trim().to_string())
+                .filter(|file| !file.is_empty())
+                .collect();
+            if label.is_empty() || names.is_empty() || files.is_empty()
+            {
+                return Err(format!(
+                    "{} runtime_step needs label, names and files",
+                    path.display()
+                ));
+            }
+            runtime_steps.push(RuntimeStepSpec { label, names, files });
+        }
+    }
     if loader_names.is_empty()
         && loader_veto_phrases.is_empty()
         && loader_free_phrases.is_empty()
+        && runtime_steps.is_empty()
     {
         return Err(format!(
-            "{} readme capability declares no loader vocabulary",
+            "{} readme capability declares no loader vocabulary or runtime steps",
             path.display()
         ));
     }
@@ -3034,6 +3086,7 @@ fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
         loader_names,
         loader_veto_phrases,
         loader_free_phrases,
+        runtime_steps,
     });
 }
 

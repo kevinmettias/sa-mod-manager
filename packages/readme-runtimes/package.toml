@@ -1,0 +1,6 @@
+id = "readme-runtimes"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "readme-runtimes"
+capabilities = ["readme"]
+depends = []

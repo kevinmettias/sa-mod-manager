@@ -64,8 +64,9 @@ from configured roots, and are self-contained directories ready to move).
    strategies, placement, compatibility, saves, bootstrap, diagnostics, adopt,
    launch, hazards, loader/readme vocabulary, component rules, path context
    hints, detection-only dependency catalog, infrastructure checklist, loader
-   markers/search folders, runtime library preflight rules, runtime loader
-   names and doctor profiles. Root resolution matches every loaded package,
+   markers/search folders, runtime library preflight rules, readme runtime-step
+   vocabulary (shared `readme-runtimes` package), runtime loader names and
+   doctor profiles. Root resolution matches every loaded package,
    compiled or external, through its declared discovery spec; there is no
    compiled executable-marker fallback. Removing a compiled package removes
    its root recognition entirely, and a registered game id without its package

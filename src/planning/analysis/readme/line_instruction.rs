@@ -391,7 +391,12 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
     let mut runtime = None;
     if names_no_payload
     {
-        runtime = runtime_step_requirement(lower, target.as_deref(), &report.entries);
+        let runtime_steps = inputs
+            .game_context
+            .readme_spec()
+            .map(|spec| spec.runtime_steps.as_slice())
+            .unwrap_or(&[]);
+        runtime = runtime_step_requirement(lower, target.as_deref(), &report.entries, runtime_steps);
     }
     if let Some(runtime) = runtime
     {
@@ -400,7 +405,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
             ReadmeInstructionDraft {
                 action: ReadmeAction::Requires,
                 source: None,
-                target: Some(runtime.to_string()),
+                target: Some(runtime),
                 confidence: ConfidenceScore {
                     value: GTA3_IMG_CONFIDENCE,
                     reasons: vec!["installs a runtime the package does not ship".to_string()],

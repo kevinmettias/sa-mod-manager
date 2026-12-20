@@ -1,0 +1,31 @@
+# Shared runtime vocabulary for readme steps that install a prerequisite.
+
+[loader]
+names = []
+veto_phrases = []
+free_phrases = []
+
+[[runtime_step]]
+label = "ASI Loader"
+names = ["asi loader", "asiloader"]
+files = ["dinput8.dll", "vorbisFile.dll", "vorbisHooked.dll", "version.dll", "winmm.dll", "dsound.dll"]
+
+[[runtime_step]]
+label = "CLEO"
+names = ["cleo"]
+files = ["CLEO.asi"]
+
+[[runtime_step]]
+label = "Mod Loader"
+names = ["modloader", "mod loader"]
+files = ["modloader.asi"]
+
+[[runtime_step]]
+label = "SilentPatch"
+names = ["silentpatch", "silent patch"]
+files = ["SilentPatchSA.asi"]
+
+[[runtime_step]]
+label = "ScriptHook"
+names = ["scripthook", "script hook"]
+files = ["ScriptHookV.dll", "ScriptHook.dll"]
