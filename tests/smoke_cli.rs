@@ -183,6 +183,23 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "[[codec]]\nid = \"seventh.future\"\nmodule = \"codecs/future.wasm\"\ncontract = \"2.0\"\n",
     )
     .expect("write future codecs spec");
+    let future_plugin_package = packages.join("seventh-future-plugin");
+    fs::create_dir_all(future_plugin_package.join("plugins")).expect("create future plugin package");
+    fs::write(
+        future_plugin_package.join("package.toml"),
+        "id = \"seventh-future-plugin\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"seventh-future-plugin\"\ncapabilities = [\"plugins\"]\ndepends = []\n",
+    )
+    .expect("write future plugin package manifest");
+    fs::write(
+        future_plugin_package.join("plugins").join("future.wasm"),
+        b"\0asm\x01\0\0\0",
+    )
+    .expect("write future plugin module");
+    fs::write(
+        future_plugin_package.join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.future\"\nmodule = \"plugins/future.wasm\"\ncontract = \"2.0\"\noperations = [\"validate_proposal\"]\n",
+    )
+    .expect("write future plugin spec");
     let invalid_package = packages.join("seventh-invalid");
     fs::create_dir_all(invalid_package.join("codecs")).expect("create invalid codec package");
     fs::write(
@@ -406,6 +423,25 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             .and_then(serde_json::Value::as_str)
             .is_some_and(|reason| reason.contains("contract") && reason.contains("not supported")),
         "the rejection names the unsupported codec contract: {future_entry}"
+    );
+    let future_plugin_entry = packages_array
+        .iter()
+        .find(|entry| {
+            entry.pointer("/id").and_then(serde_json::Value::as_str)
+                == Some("seventh-future-plugin")
+        })
+        .expect("the incompatible plugin-contract package is listed");
+    assert_eq!(
+        future_plugin_entry.pointer("/status").and_then(serde_json::Value::as_str),
+        Some("rejected"),
+        "an incompatible plugin contract is rejected by package loading: {future_plugin_entry}"
+    );
+    assert!(
+        future_plugin_entry
+            .pointer("/reason")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|reason| reason.contains("plugin") && reason.contains("2.0")),
+        "the rejection names the unsupported plugin contract: {future_plugin_entry}"
     );
     let bootstrap = run_with_env(
         &root,

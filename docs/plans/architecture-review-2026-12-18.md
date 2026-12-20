@@ -106,8 +106,10 @@ from configured roots, and are self-contained directories ready to move).
 8. **Minor codec/contract points:** external modules override compiled ids;
    runtime contract-mismatch, invalid-response and rejected-operation validation
    are covered in unit and smoke tests; plugin declarations reject unsupported
-   contracts and plugin execution rejects incompatible contracts before
-   running. Further rejection coverage for plugin operations remains open as
+   contracts and plugin execution rejects incompatible contracts before running;
+   a plugin attempting a read outside the install root is refused by the host,
+   and the smoke suite rejects a package declaring an incompatible plugin
+   contract. Further rejection coverage for plugin operations remains open as
    those operations are added.
 
 ## Compiled fallback removal milestones

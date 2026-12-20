@@ -1103,6 +1103,79 @@ mod tests
     }
 
     #[test]
+    fn a_plugin_reads_only_contained_install_files()
+    {
+        let response = r#"{"accepted":true}"#;
+        let escaped_response = wat_text(response);
+        let response_length = response.len();
+        let module_wat = |relative: &str| {
+            let escaped_path = wat_text(relative);
+            return format!(
+                r#"(module
+                    (import "host" "read_file" (func $read_file (param i32 i32 i32 i32) (result i32)))
+                    (memory (export "memory") 1)
+                    (global $next (mut i32) (i32.const 4096))
+                    (func (export "alloc") (param $len i32) (result i32)
+                        (local $ptr i32)
+                        (local.set $ptr (global.get $next))
+                        (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                        (local.get $ptr))
+                    (data (i32.const 0) "{escaped_response}")
+                    (data (i32.const 256) "{escaped_path}")
+                    (func (export "run") (param i32 i32) (result i64)
+                        (if (i32.lt_s
+                                (call $read_file (i32.const 256) (i32.const {}) (i32.const 512) (i32.const 16))
+                                (i32.const 0))
+                            (then (unreachable)))
+                        (i64.const {response_length})))"#,
+                relative.len()
+            );
+        };
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-plugin-read-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create install fixture");
+        std::fs::write(root.join("data.txt"), b"sample").expect("write install fixture");
+        let plugin_for = |name: &str, relative: &str| {
+            let module_path = root.join(name);
+            std::fs::write(&module_path, module_wat(relative)).expect("write plugin module");
+            return crate::capabilities::package_store::ExternalPluginSpec {
+                id: CodecId::parse("seventh.reader").expect("valid plugin id"),
+                module: name.to_string(),
+                contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+                operations: vec!["validate_proposal".to_string()],
+                module_path,
+            };
+        };
+        let allowed = plugin_for("allowed.wasm", "data.txt");
+        let response = CodecSet::invoke_plugin(
+            &allowed,
+            &root,
+            "validate_proposal",
+            &serde_json::json!({ "proposal": {} }),
+        )
+        .expect("a contained read succeeds");
+        assert_eq!(
+            response.get("accepted").and_then(serde_json::Value::as_bool),
+            Some(true)
+        );
+        let denied = plugin_for("denied.wasm", "../outside.txt");
+        let error = CodecSet::invoke_plugin(
+            &denied,
+            &root,
+            "validate_proposal",
+            &serde_json::json!({ "proposal": {} }),
+        )
+        .expect_err("a path outside the install root is refused");
+        assert!(error.to_string().contains("execution failed"), "{error}");
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
     fn an_external_codec_without_the_contract_exports_fails_explicitly()
     {
         let module_path = sandbox_fixture("empty", "\0asm\x01\0\0\0");
