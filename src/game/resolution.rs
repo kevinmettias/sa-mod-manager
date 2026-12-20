@@ -681,6 +681,37 @@ impl GameContext
         return self.install.is_some();
     }
 
+    /// Whether the resolved package enables the compiled readme compatibility
+    /// parser.
+    pub(crate) fn compiled_readme_heuristic_enabled(&self) -> bool
+    {
+        if self.install.is_some()
+        {
+            return self
+                .compiled_package()
+                .is_some_and(|package| package.compiled_readme_heuristic);
+        }
+        return self
+            .external_packages
+            .iter()
+            .any(|package| package.compiled_readme_heuristic);
+    }
+
+    /// Whether the resolved package enables the compiled game-version detector.
+    pub(crate) fn compiled_version_detector_enabled(&self) -> bool
+    {
+        if self.install.is_some()
+        {
+            return self
+                .compiled_package()
+                .is_some_and(|package| package.compiled_version_detector);
+        }
+        return self
+            .external_packages
+            .iter()
+            .any(|package| package.compiled_version_detector);
+    }
+
     /// The external-package install at this context's root, when no compiled
     /// adapter claims it.
     pub(crate) fn external_install(&self) -> Option<ExternalInstall>

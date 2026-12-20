@@ -70,6 +70,7 @@ pub(crate) fn detect_game_version_info(
         .metadata()
         .and_then(|metadata| metadata.modloader_runtime)
         .unwrap_or(false);
+    let compiled_version_detector = context.compiled_version_detector_enabled();
     let install = context.install.ok_or_else(|| {
         AppError::Usage(format!(
             "no supported game install was detected under {}",
@@ -113,7 +114,7 @@ pub(crate) fn detect_game_version_info(
         generation: 1,
         evidence: install.evidence.clone(),
     };
-    if modloader_runtime
+    if modloader_runtime && compiled_version_detector
     {
         let version = exe_path
             .as_deref()

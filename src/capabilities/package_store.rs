@@ -9,7 +9,7 @@ pub(crate) const HOST_CONTRACT: &str = "1.0-draft";
 
 const PACKAGE_MANIFEST_NAME: &str = "package.toml";
 
-const KNOWN_ENVELOPE_KEYS: [&str; 11] = [
+const KNOWN_ENVELOPE_KEYS: [&str; 13] = [
     "id",
     "version",
     "contract",
@@ -21,6 +21,8 @@ const KNOWN_ENVELOPE_KEYS: [&str; 11] = [
     "compiled_img_archive",
     "compiled_save_recency",
     "compiled_special_k_local",
+    "compiled_readme_heuristic",
+    "compiled_version_detector",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -915,6 +917,10 @@ pub(crate) struct LoadedPackage
     pub(crate) compiled_save_recency: bool,
     /// Whether this package enables the compiled Special K local wrapper.
     pub(crate) compiled_special_k_local: bool,
+    /// Whether this package enables the compiled readme compatibility parser.
+    pub(crate) compiled_readme_heuristic: bool,
+    /// Whether this package enables the compiled game-version detector.
+    pub(crate) compiled_version_detector: bool,
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) readme: Option<ReadmeSpec>,
@@ -2937,6 +2943,30 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
             flag
         }
     };
+    let compiled_readme_heuristic = match table.get("compiled_readme_heuristic")
+    {
+        None => false,
+        Some(value) =>
+        {
+            let Some(flag) = value.as_bool() else
+            {
+                return Err("field `compiled_readme_heuristic` must be a boolean".to_string());
+            };
+            flag
+        }
+    };
+    let compiled_version_detector = match table.get("compiled_version_detector")
+    {
+        None => false,
+        Some(value) =>
+        {
+            let Some(flag) = value.as_bool() else
+            {
+                return Err("field `compiled_version_detector` must be a boolean".to_string());
+            };
+            flag
+        }
+    };
         let capability_texts = string_list(table, "capabilities")?;
     let mut capabilities = Vec::with_capacity(capability_texts.len());
     for capability in &capability_texts
@@ -3163,6 +3193,8 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         compiled_img_archive,
         compiled_save_recency,
         compiled_special_k_local,
+        compiled_readme_heuristic,
+        compiled_version_detector,
         capabilities,
         metadata,
         readme,

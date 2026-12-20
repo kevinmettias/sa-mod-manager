@@ -74,7 +74,12 @@ pub(crate) fn apply_readme_compat_heuristic(
     {
         return Ok(());
     }
-    let adapter = crate::game::GameContext::resolve(game_root).game_identity();
+    let context = crate::game::GameContext::resolve(game_root);
+    if !context.compiled_readme_heuristic_enabled()
+    {
+        return Ok(());
+    }
+    let adapter = context.game_identity();
     let detected = adapter.as_deref().and_then(|adapter| {
         super::super::readme_scan::readme_documents(source_root)
             .iter()
