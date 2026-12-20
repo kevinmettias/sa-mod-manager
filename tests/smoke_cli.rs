@@ -1501,3 +1501,90 @@ fn an_executable_plugin_cannot_read_outside_the_install_through_the_binary()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn an_executable_classifier_plugin_routes_entries_through_the_binary()
+{
+    let root = temp_root("plugin-classifier");
+    let game = root.join("ClassifierGame");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("ClassifierSeventh.exe"), b"exe").expect("write game executable");
+    let package = root.join("packages").join("seventh-classifier");
+    fs::create_dir_all(package.join("plugins")).expect("create package folder");
+    fs::write(
+        package.join("package.toml"),
+        "id = \"seventh-classifier\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"seventh-classifier\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"variants\", \"plugins\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"ClassifierSeventh.exe\"]\n",
+    )
+    .expect("write discovery spec");
+    fs::write(
+        package.join("variants.toml"),
+        "[[variant]]\nid = \"classifier-classic\"\ndisplay_name = \"Classifier Classic\"\nexecutables = [\"ClassifierSeventh.exe\"]\n",
+    )
+    .expect("write variants spec");
+    fs::write(
+        package.join("game.toml"),
+        "[game]\nname = \"Classifier Seventh\"\n",
+    )
+    .expect("write game metadata");
+    fs::write(
+        package.join("placement.toml"),
+        "[destinations]\n\"seventh-mod\" = \"custom/{package}\"\n",
+    )
+    .expect("write placement spec");
+    let response = r#"{"component":"seventh-mod"}"#;
+    let classifier_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        response.replace('"', "\\\""),
+        response.len()
+    );
+    fs::write(
+        package.join("plugins").join("classifier.wasm"),
+        wat::parse_str(&classifier_wat).expect("compile classifier plugin"),
+    )
+    .expect("write classifier plugin module");
+    fs::write(
+        package.join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.classifier\"\nmodule = \"plugins/classifier.wasm\"\ncontract = \"1.0\"\noperations = [\"classify_entry\"]\n",
+    )
+    .expect("write plugin spec");
+    let payload = root.join("classifier-mod.zip");
+    write_zip(&payload, &[("Thing.asi", b"data")]);
+    let packages_arg = root.join("packages").display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    let preview = run_with_env(
+        &root,
+        &[
+            "dry-install",
+            &payload.display().to_string(),
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let preview_text = String::from_utf8_lossy(&preview.stdout);
+    assert!(
+        preview_text.contains("custom"),
+        "the executable classifier plugin routes the entry to the package destination: {preview_text}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

@@ -91,7 +91,8 @@ from configured roots, and are self-contained directories ready to move).
    command runs `validate_proposal` plugins before writing a proposal (with a
    rejecting plugin smoke-tested through the binary). Classification also invokes
    package-declared `classify_entry` plugins before built-in detection, routing
-   the returned open `ComponentId` through the package destination map.
+   the returned open `ComponentId` through the package destination map
+   (smoke-tested through the binary with a package-declared destination).
    `analyze_conflict` plugins contribute validated warnings to preflight
    (smoke-tested through the binary alongside the rejecting proposal plugin).
    `transform_archive_entry` plugins rewrite extracted archive entries during
