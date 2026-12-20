@@ -293,6 +293,17 @@ pub(crate) struct InfrastructureLoaderSpec
     pub(crate) markers: Vec<String>,
     pub(crate) provider_files: Vec<String>,
     pub(crate) requirement: String,
+    pub(crate) search_folders: Vec<String>,
+}
+
+/// One runtime library whose ASI a deployed mod kind needs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct InfrastructureRuntimeSpec
+{
+    pub(crate) name: String,
+    pub(crate) asi: String,
+    pub(crate) folder: String,
+    pub(crate) kind: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -300,6 +311,7 @@ pub(crate) struct InfrastructureSpec
 {
     pub(crate) checks: Vec<InfrastructureCheckSpec>,
     pub(crate) loader: Option<InfrastructureLoaderSpec>,
+    pub(crate) runtimes: Vec<InfrastructureRuntimeSpec>,
 }
 
 /// One launchable variant a package declares: an edition or episode set with
@@ -1737,9 +1749,19 @@ fn merge_infrastructure_dependencies(resolved: &mut LoadedPackage, dependencies:
         {
             spec.loader = infrastructure.loader.clone();
         }
+        for runtime in &infrastructure.runtimes
+        {
+            if !spec.runtimes.contains(runtime)
+            {
+                spec.runtimes.push(runtime.clone());
+            }
+        }
     }
-    resolved.infrastructure =
-        (declared || !spec.checks.is_empty() || spec.loader.is_some()).then_some(spec);
+    resolved.infrastructure = (declared
+        || !spec.checks.is_empty()
+        || spec.loader.is_some()
+        || !spec.runtimes.is_empty())
+    .then_some(spec);
 }
 
 fn merge_variants_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
@@ -4098,13 +4120,15 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
         let markers = optional_string_list(table, "markers")?;
         let provider_files = optional_string_list(table, "provider_files")?;
         let requirement = required_text(table, "requirement")?.trim().to_string();
+        let search_folders = optional_string_list(table, "search_folders")?;
         if label.is_empty()
             || default_path.is_empty()
             || markers.is_empty()
             || requirement.is_empty()
+            || search_folders.is_empty()
         {
             return Err(format!(
-                "{} loader needs label, default, markers and requirement",
+                "{} loader needs label, default, markers, requirement and search_folders",
                 path.display()
             ));
         }
@@ -4114,17 +4138,52 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             markers,
             provider_files,
             requirement,
+            search_folders,
         })
     }
     else
     {
         None
     };
-    if checks.is_empty() && loader.is_none()
+    let mut runtimes = Vec::new();
+    if let Some(entries) = root.get("runtime")
+    {
+        let Some(entries) = entries.as_array() else
+        {
+            return Err(format!("{} field `runtime` must be an array of tables", path.display()));
+        };
+        for entry in entries
+        {
+            let Some(table) = entry.as_table() else
+            {
+                return Err(format!("{} runtime entries must be tables", path.display()));
+            };
+            let name = required_text(table, "name")?.trim().to_string();
+            let asi = required_text(table, "asi")?.trim().to_string();
+            let folder = required_text(table, "folder")?.trim().to_string();
+            let kind = required_text(table, "kind")?.trim().to_string();
+            if name.is_empty()
+                || asi.is_empty()
+                || folder.is_empty()
+                || !matches!(kind.as_str(), "modloader" | "cleo")
+            {
+                return Err(format!(
+                    "{} runtime needs name, asi, folder and kind modloader|cleo",
+                    path.display()
+                ));
+            }
+            runtimes.push(InfrastructureRuntimeSpec { name, asi, folder, kind });
+        }
+    }
+    if checks.is_empty() && loader.is_none() && runtimes.is_empty()
     {
         return Err(format!("{} declares no infrastructure checks", path.display()));
     }
-    return Ok(InfrastructureSpec { checks, loader });
+    return Ok(InfrastructureSpec {
+        checks,
+        loader,
+        runtimes,
+    });
 }
 
 fn parse_variants_spec(path: &Path) -> Result<VariantsSpec, String>

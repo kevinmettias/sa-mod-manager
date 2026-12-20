@@ -25,20 +25,32 @@ pub(super) fn push_missing_runtime_warnings(
     // A runtime the profile deploys itself (the CLEO library imported as a
     // mod) is there while the game runs, though cleanup removes it after. A
     // profile whose content cannot be indexed is reported by its own blocker.
-    let targets = super::super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();
-    for runtime in &SA_RUNTIMES
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.infrastructure_spec() else
     {
-        let installed = ASI_LOADER_FOLDERS
+        return Ok(());
+    };
+    let folders: Vec<&str> = spec
+        .loader
+        .as_ref()
+        .map(|loader| loader.search_folders.iter().map(String::as_str).collect())
+        .unwrap_or_default();
+    let targets = super::super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();
+    for runtime in &spec.runtimes
+    {
+        let installed = folders
             .iter()
-            .any(|folder| game_root.join(folder).join(runtime.asi).is_file())
-            || super::super::compat::is_deployed_by_run(&targets, &ASI_LOADER_FOLDERS, runtime.asi);
+            .any(|folder| game_root.join(folder).join(&runtime.asi).is_file())
+            || super::super::compat::is_deployed_by_run(&targets, &folders, &runtime.asi);
         if installed
         {
             continue;
         }
         let needing: Vec<&str> = deployed
             .iter()
-            .filter(|(entry, config)| (runtime.needed_by)(config, &entry.root_overrides))
+            .filter(|(entry, config)| {
+                runtime_needed(&runtime.kind, config, &entry.root_overrides)
+            })
             .map(|(entry, _)| entry.id.as_str())
             .collect();
         if needing.is_empty()
@@ -56,8 +68,25 @@ pub(super) fn push_missing_runtime_warnings(
         ));
     }
     push_missing_asi_loader_warning(outcome, game_root, &deployed, &targets);
-    push_inherited_modloader_skip_warning(outcome, game_root, profile_name, &deployed);
+    if context.has_modloader_runtime()
+    {
+        push_inherited_modloader_skip_warning(outcome, game_root, profile_name, &deployed);
+    }
     return Ok(());
+}
+
+fn runtime_needed(
+    kind: &str,
+    config: &ModConfigJson,
+    overrides: &BTreeMap<String, ProfileRootOverride>,
+) -> bool
+{
+    return match kind
+    {
+        "modloader" => is_modloader_mod(config, overrides),
+        "cleo" => is_cleo_mod(config, overrides),
+        _ => false,
+    };
 }
 
 /// Every `.asi`, ModLoader's and CLEO's included, loads only through an ASI
@@ -70,7 +99,13 @@ pub(super) fn push_missing_asi_loader_warning(
     targets: &BTreeSet<String>,
 )
 {
-    if super::super::infrastructure::installed_asi_loader(game_root).is_some()
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.infrastructure_spec() else
+    {
+        return;
+    };
+    if spec.loader.is_none()
+        || super::super::infrastructure::installed_asi_loader(game_root).is_some()
     {
         return;
     }
@@ -80,12 +115,14 @@ pub(super) fn push_missing_asi_loader_warning(
         .map(|target| target.rsplit('/').next().unwrap_or(target).to_string())
         .take(EVIDENCE_LIMIT)
         .collect();
-    for runtime in &SA_RUNTIMES
+    for runtime in &spec.runtimes
     {
-        let needed = deployed.iter().any(|(entry, config)| (runtime.needed_by)(config, &entry.root_overrides));
+        let needed = deployed
+            .iter()
+            .any(|(entry, config)| runtime_needed(&runtime.kind, config, &entry.root_overrides));
         if needed
         {
-            needing.push(runtime.name.to_string());
+            needing.push(runtime.name.clone());
         }
     }
     if needing.is_empty()
@@ -161,22 +198,9 @@ pub(super) fn push_inherited_modloader_skip_warning(
     ));
 }
 
-/// A San Andreas runtime library some mods need, and which of a mod's roots
-/// need it.
-pub(super) struct SaRuntime
-{
-    pub(super) name: &'static str,
-    pub(super) asi: &'static str,
-    pub(super) folder: &'static str,
-    pub(super) needed_by: fn(&ModConfigJson, &BTreeMap<String, ProfileRootOverride>) -> bool,
-}
-
-pub(super) const SA_RUNTIMES: [SaRuntime; 2] = [
-    SaRuntime { name: "ModLoader", asi: "modloader.asi", folder: "modloader", needed_by: is_modloader_mod },
-    SaRuntime { name: "CLEO", asi: "CLEO.asi", folder: "CLEO", needed_by: is_cleo_mod },
-];
-
-/// Where an ASI loader loads a runtime ASI from, relative to the game root.
+/// Where an ASI loader loads plugins from, relative to the game root. Used by
+/// duplicate-plugin detection; runtime presence warnings read the package's
+/// declared loader search folders.
 pub(super) const ASI_LOADER_FOLDERS: [&str; 3] = ["", "scripts", "plugins"];
 
 pub(super) fn is_modloader_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootOverride>) -> bool
