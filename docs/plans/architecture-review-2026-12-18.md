@@ -97,7 +97,8 @@ from configured roots, and are self-contained directories ready to move).
    turn and verifies discovery loses exactly that game rather than retaining
    compiled detection; another smoke test removes the shared
    `component-recognition` package and verifies package-independent detectors
-   no longer classify ASI, CLEO plugin/script or ModLoader tree entries.
+   no longer classify ASI, CLEO plugin/script or ModLoader tree entries,
+   including the unmanaged root-ASI adoption inventory.
    Built-in game-directory detection now reads `game_directories` from the
    loaded package's `placement.toml` (declared for GTA SA, IV and V); without
    a loaded package there is no compiled game-directory vocabulary. ModLoader

@@ -93,7 +93,8 @@ fn collect_adopt_folders(
         for entry in entries.filter_map(|entry| entry.ok())
         {
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.to_ascii_lowercase().ends_with(".asi")
+            let lower = name.to_ascii_lowercase();
+            if crate::parsing::component_rule_matches(&lower, &crate::prelude::Component::ASI)
             {
                 root_asis.push(name);
             }

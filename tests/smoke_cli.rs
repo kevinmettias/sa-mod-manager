@@ -2170,6 +2170,8 @@ fn removing_component_recognition_package_drops_compiled_component_detection()
     let game = root.join("ComponentGta");
     fs::create_dir_all(&game).expect("create game folder");
     fs::write(game.join("gta_sa.exe"), b"exe").expect("write game executable");
+    fs::create_dir_all(game.join("modloader")).expect("create loader folder");
+    fs::write(game.join("RootThing.asi"), b"asi").expect("write root ASI fixture");
     let payload = root.join("payload.zip");
     write_zip(
         &payload,
@@ -2202,6 +2204,17 @@ fn removing_component_recognition_package_drops_compiled_component_detection()
         analyzed_text.contains("component_paths:\n  none")
             && analyzed_text.contains("install candidates:\n  none detected"),
         "removing component-recognition removes all component detection instead of leaving compiled detectors: {analyzed_text}"
+    );
+    let adopted = run_with_env(
+        &root,
+        &["adopt", "--game", &game.display().to_string()],
+        &env,
+    );
+    let adopted_text = String::from_utf8_lossy(&adopted.stdout);
+    assert!(
+        adopted_text.contains("root ASIs (unmanaged): 0")
+            && !adopted_text.contains("RootThing.asi"),
+        "root ASI inventory follows component rules instead of a compiled extension: {adopted_text}"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
