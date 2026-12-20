@@ -63,7 +63,10 @@ from configured roots, and are self-contained directories ready to move).
 1. **Compiled fallback policies:** bundled packages now own discovery, variants,
    strategies, placement, compatibility, saves, bootstrap, diagnostics, adopt,
    launch, hazards, loader/readme vocabulary, component rules, runtime loader
-   names and doctor profiles. Removing a compiled package reports
+   names and doctor profiles. Root resolution matches every loaded package,
+   compiled or external, through its declared discovery spec, so a loaded
+   compiled package controls recognition; compiled executable markers remain
+   only for missing-package reporting. Removing a compiled package reports
    `MissingAdapter` (smoke-tested through the binary). The remaining compiled
    pieces are host implementations that consume this data (codecs, doctor
    collectors, target-kind processing), not policy fallbacks used when a

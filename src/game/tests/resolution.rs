@@ -193,3 +193,42 @@ fn a_compiled_and_external_match_is_ambiguous()
     }
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_loaded_compiled_package_resolves_through_its_declared_discovery()
+{
+    let root = resolution_root("compiled-discovery");
+    let game = root.join("gta");
+    fs::create_dir_all(&game).expect("create game root");
+    fs::write(game.join("GTAIV.exe"), b"exe").expect("write compiled marker");
+    let configured = root.join("configured").join("gta-iv");
+    fs::create_dir_all(&configured).expect("create package directory");
+    fs::write(
+        configured.join("package.toml"),
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        configured.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"CustomIv.exe\"]\n",
+    )
+    .expect("write discovery spec");
+    let packages = load_packages(&PackageRoots {
+        configured: vec![root.join("configured")],
+        installed: root.join("installed"),
+        bundled: root.join("bundled"),
+    })
+    .expect("load packages");
+    assert_eq!(
+        resolve_game_at(&game, &packages),
+        GameResolution::Unknown,
+        "a loaded compiled package's discovery spec overrides compiled markers"
+    );
+    fs::write(game.join("CustomIv.exe"), b"exe").expect("write declared executable");
+    assert_eq!(
+        resolve_game_at(&game, &packages),
+        GameResolution::Resolved(GameId::from_adapter(GameAdapterId::GtaIv)),
+        "the package-declared executable resolves its game"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
