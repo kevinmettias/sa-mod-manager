@@ -10,4 +10,5 @@ workspace = true
 [dependencies]
 sa-mod-manager-cleo-runtime = { path = "../sa-mod-manager-cleo-runtime" }
 sa-mod-manager-gta-sa-version = { path = "../sa-mod-manager-gta-sa-version" }
+sa-mod-manager-modloader-ini = { path = "../sa-mod-manager-modloader-ini" }
 sa-mod-manager-script-logs = { path = "../sa-mod-manager-script-logs" }

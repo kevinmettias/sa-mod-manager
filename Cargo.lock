@@ -2714,6 +2714,7 @@ version = "0.1.0"
 dependencies = [
  "sa-mod-manager-cleo-runtime",
  "sa-mod-manager-gta-sa-version",
+ "sa-mod-manager-modloader-ini",
  "sa-mod-manager-script-logs",
 ]
 

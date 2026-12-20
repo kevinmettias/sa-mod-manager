@@ -11,6 +11,8 @@ mod gta_iv;
 mod gta_sa;
 mod gta_v;
 mod juiced_log;
+mod modloader_ini;
+mod modloader_log;
 mod saints_row;
 mod script_log;
 
@@ -23,6 +25,14 @@ pub use self::gta_sa::{
     collect_gta_sa_findings,
 };
 pub use self::gta_v::collect_gta_v_findings;
+pub use self::modloader_ini::{
+    ModloaderIniContext, StalePruneInput, collect_modloader_ini_findings,
+    collect_modloader_stale_findings,
+};
+pub use self::modloader_log::{
+    LOG_FINDING_LIMIT, LogClassification, LogLineRole, classify_log_line,
+    collect_modloader_log_findings,
+};
 pub use self::saints_row::{SaintsRowContext, collect_saints_row_findings};
 
 /// Inputs a package-driven host resolves before running a compiled game doctor.
