@@ -31,6 +31,7 @@ pub(crate) use self::import::{propose_import_operation, AuthorizedImportQuery, r
 pub(crate) use self::patch::{propose_patch_operation, require_authorized_patch, apply_patch_operation};
 use self::patch::{profile_document_digest, patch_plan_digest};
 pub(crate) use self::deploy::{propose_deploy_operation, require_authorized_deploy};
+// validate_install_plan_with_plugins is exported through workspace.rs
 pub(crate) use self::execution::{begin_operation_execution, ExecutionRecord, finish_operation_execution};
 pub(crate) use self::verification::{VerificationRecord, record_operation_verification};
 
@@ -227,6 +228,68 @@ pub(super) fn validate_proposed_operation(
         }
     }
     return Ok(());
+}
+
+/// Let package-declared executable plugins validate a direct permanent-install
+/// plan before any file is copied.
+pub(crate) fn validate_install_plan_with_plugins(
+    game_root: &Path,
+    plan: &InstallPlan,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    if !spec
+        .plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_proposal"))
+    {
+        return Ok(());
+    }
+    let operations: Vec<serde_json::Value> = plan
+        .operations
+        .iter()
+        .map(|operation| {
+            serde_json::json!({
+                "source_root": operation.source_root,
+                "target_kind": operation.target_kind.to_string(),
+                "target_root": operation.target_root.display().to_string(),
+                "file_count": operation.file_count,
+                "total_bytes": operation.total_bytes,
+                "optional": operation.optional,
+            })
+        })
+        .collect();
+    let digest_source = serde_json::to_string(&operations)
+        .map_err(|err| AppError::Tool(format!("serialize install plan digest: {err}")))?;
+    let plan_digest = crate::workspace::sha256_bytes(digest_source.as_bytes());
+    let authorization = authorization_digest(AuthorizationTarget {
+        kind: "install-permanent",
+        target: "deployment-package",
+        profile: &plan.profile,
+        target_id: &plan.package_id,
+        target_digest: &plan_digest,
+    })?;
+    let proposal = OperationProposal {
+        plan_digest,
+        authorization_digest: authorization,
+        items: vec![OperationProposalItem {
+            mod_id: plan.package_id.clone(),
+            from_version: None,
+            to_version: "verified-package".to_string(),
+            source_kind: "install".to_string(),
+            include: true,
+            dependency_of: Vec::new(),
+            download_sha256: None,
+            compatibility: None,
+        }],
+        skipped: plan.skipped_options.clone(),
+        items_requiring_archive: Vec::new(),
+    };
+    return validate_proposed_operation(game_root, &proposal);
 }
 
 fn phase_name(

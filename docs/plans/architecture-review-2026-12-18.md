@@ -384,8 +384,11 @@ from configured roots, and are self-contained directories ready to move).
    `launch-check` command before spawning the game, so it also honors
    package-declared launch plugins. Save-set revision materialization now runs the same package-declared
    `validate_save_restore` plugin validation as snapshot restore before any
-   live save file is touched. Further rejection coverage for plugin operations
-   remains open as those operations are added.
+   live save file is touched. Direct `install --permanent` now runs the
+   package-declared `validate_proposal` plugin validation before applying its
+   install plan, closing the bypass around `operation propose-deploy`.
+   Further rejection coverage for plugin operations remains open as those
+   operations are added.
 
 ## Compiled fallback removal milestones
 

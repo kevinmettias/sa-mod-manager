@@ -176,7 +176,7 @@ pub(crate) use compat::{
     patch_template_for_target, pick_effective_winner, profile_winner_map,
     protected_target_kind, protected_target_kind_for_context, is_documentation_target, is_config_conflict_target,
 };
-pub(crate) use content_identity::{hash_tree, sha256_file};
+pub(crate) use content_identity::{hash_tree, sha256_bytes, sha256_file};
 pub(crate) use declared_dependencies::{
     DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
     DECLARED_STATUS_VERSION_MISMATCH,
@@ -299,6 +299,7 @@ pub(crate) use update_apply::{
 pub(crate) use operation::{
     apply_patch_operation, authorize_operation, begin_operation_execution,
     finish_operation_execution, list_operations, propose_deploy_operation,
+    validate_install_plan_with_plugins,
     ExecutionRecord, VerificationRecord,
     propose_import_operation, propose_patch_operation, propose_rollback_operation,
     propose_update_operation, read_operation, record_operation_verification,

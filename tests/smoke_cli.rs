@@ -1942,6 +1942,28 @@ fn a_third_party_plugin_package_enforces_all_rejection_paths()
             && proposed_text.contains("policy violation"),
         "a third-party plugin rejects an invalid proposed operation: {proposed_text}"
     );
+    let direct_install = run_failing_with_env(
+        &root,
+        &[
+            "install",
+            &payload.display().to_string(),
+            "--permanent",
+            "--force",
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let direct_install_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&direct_install.stdout),
+        String::from_utf8_lossy(&direct_install.stderr)
+    );
+    assert!(
+        direct_install_text.contains("rejection.validator")
+            && direct_install_text.contains("policy violation"),
+        "a third-party plugin rejects a direct permanent install through the binary: {direct_install_text}"
+    );
     let imported = run_failing_with_env(
         &root,
         &[

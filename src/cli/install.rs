@@ -158,6 +158,7 @@ pub(super) fn handle_install_command(arguments: Vec<String>) -> Result<(), AppEr
     else
     {
         let plan = build_install_plan(&report, &options);
+        crate::workspace::validate_install_plan_with_plugins(&options.game_root, &plan)?;
         (report, plan, None)
     };
     sort_operations_for_apply(&mut plan);
