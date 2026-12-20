@@ -5,8 +5,6 @@ use crate::prelude::{
     has_extension_equal_to, list_matching, load_profile_for_edit, read_profile_json, state_directory,
     write_profile_json,
 };
-#[cfg(test)]
-use crate::prelude::GameAdapterId;
 use crate::game::GameContext;
 use std::path::Path;
 
@@ -334,7 +332,7 @@ impl OnlineServices
 #[cfg(test)]
 pub(crate) fn resolve_offline_arguments(
     profile_name: &str,
-    adapter: GameAdapterId,
+    game_name: &str,
     services: OnlineServices,
     verified_arguments: &[&str],
 ) -> Result<Vec<String>, AppError>
@@ -345,7 +343,7 @@ pub(crate) fn resolve_offline_arguments(
         .collect();
     return resolve_offline_arguments_named(
         profile_name,
-        adapter.display_name(),
+        game_name,
         services,
         &arguments,
     );

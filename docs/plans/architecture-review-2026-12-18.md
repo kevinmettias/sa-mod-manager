@@ -462,7 +462,11 @@ CLEO, ModLoader or OpenIV behavior.
    launcher names, loader proxy names, compiled component/context rules and
    CLEO suffix tables) are retired too; production readers already use loaded
    package discovery, component and context data, and tests assert the bundled
-   package data directly.
+   package data directly. The remaining cfg-test adapter bridges in
+   production modules are removed as well: detection test helpers accept open
+   game ids, `GameId::from_adapter` and compiled-adapter strategy/package
+   lookups are gone, and `GameAdapterId` is confined to `game.rs` and test
+   fixtures as parity data.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or

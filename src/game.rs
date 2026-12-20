@@ -18,18 +18,13 @@ pub(crate) use self::resolution::{
     external_save_spec_for_root, game_root_is_recognized, game_root_is_recognized_with_packages, ensure_unambiguous_root,
     resolve_game_at, resolve_game_id,
 };
-#[cfg(test)]
-pub(crate) use self::resolution::{
-    adapter_uses_sa_compatibility_catalog, adopt_spec_for_adapter, compatibility_spec_for_adapter,
-    saves_spec_for_adapter, strategy_ids_for_adapter,
-};
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
 pub(crate) use self::unknown_folder_placement::SourceShape;
 pub(crate) use self::foreign_content::refuse_content_for_another_game;
 
-/// The game family an install belongs to. The adapter id is data; the actual
-/// strategy implementations are selected by id so components can be swapped
-/// without changing this enum.
+/// Test-only parity fixture for bundled package ids and display names.
+/// Production resolves open `GameId` values and reads every policy from loaded
+/// packages; no production module may reference this type.
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -59,19 +54,9 @@ impl GameAdapterId
         };
     }
 
-    /// The adapter a recorded `as_str` key names.
-    pub(crate) fn from_key(key: &str) -> Option<Self>
+    pub(crate) fn game_id(self) -> GameId
     {
-        return match key
-        {
-            "gta-sa" => Some(GameAdapterId::GtaSa),
-            "gta-iv" => Some(GameAdapterId::GtaIv),
-            "gta-v" => Some(GameAdapterId::GtaV),
-            "saints-row-2" => Some(GameAdapterId::SaintsRow2),
-            "saints-row-3" => Some(GameAdapterId::SaintsRow3),
-            "saints-row-3-remastered" => Some(GameAdapterId::SaintsRow3Remastered),
-            _ => None,
-        };
+        return GameId::parse(self.as_str()).expect("compiled adapter game id is valid");
     }
 
     pub(crate) fn display_name(self) -> &'static str
@@ -86,16 +71,6 @@ impl GameAdapterId
             GameAdapterId::SaintsRow3Remastered => "Saints Row: The Third Remastered",
         };
     }
-}
-
-/// The compiled adapter a package's declared game id names, when the host has
-/// one, for tests that compare package behavior against the typed parity
-/// registry. Production package loading reads `compiled_adapter` from the
-/// package manifest instead of a compiled game-id table.
-#[cfg(test)]
-pub(crate) fn adapter_for_game_id(game: &GameId) -> Option<GameAdapterId>
-{
-    return GameAdapterId::from_key(game.as_str());
 }
 
 pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy};

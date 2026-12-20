@@ -43,34 +43,51 @@ pub(super) fn component_declared(component: &Component) -> bool
 }
 
 #[cfg(test)]
+fn package_for_game(game_id: &str) -> Option<crate::capabilities::package_store::LoadedPackage>
+{
+    let roots = crate::capabilities::platform_package_roots().ok()?;
+    let packages = crate::capabilities::load_packages(&roots).ok()?;
+    let game = GameId::parse(game_id).ok()?;
+    for record in packages.records()
+    {
+        let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            continue;
+        };
+        if package.game == game
+        {
+            return packages.resolved(&record.id);
+        }
+    }
+    return None;
+}
+
+#[cfg(test)]
 pub(crate) fn detect_install_candidate(
     path: &str,
     size: u64,
-    adapter: Option<GameAdapterId>,
+    game_id: Option<&str>,
 ) -> Option<InstallCandidate>
 {
-    return detect_install_candidate_with_rules(path, size, adapter, None);
+    return detect_install_candidate_with_rules(path, size, game_id, None);
 }
 
 #[cfg(test)]
 pub(crate) fn detect_install_candidate_with_rules(
     path: &str,
     size: u64,
-    adapter: Option<GameAdapterId>,
+    game_id: Option<&str>,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
 ) -> Option<InstallCandidate>
 {
-    let package_compatibility = if compatibility.is_none()
-    {
-        adapter.and_then(crate::game::compatibility_spec_for_adapter)
-    }
-    else
-    {
-        None
-    };
-    let compatibility = compatibility.or(package_compatibility.as_ref());
-    let uses_modloader_runtime = adapter
-        .is_some_and(crate::game::adapter_uses_sa_compatibility_catalog);
+    let package = game_id.and_then(package_for_game);
+    let compatibility = compatibility
+        .or_else(|| package.as_ref().and_then(|package| package.compatibility.as_ref()));
+    let uses_modloader_runtime = package
+        .as_ref()
+        .and_then(|package| package.metadata.as_ref())
+        .and_then(|metadata| metadata.modloader_runtime)
+        .unwrap_or(false);
     return detect_install_candidate_with_context(
         path,
         size,

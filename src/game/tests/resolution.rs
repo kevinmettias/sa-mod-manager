@@ -76,7 +76,7 @@ fn a_compiled_install_resolves_to_its_adapter()
     let bundled = packages_with_bundled(&root);
     assert_eq!(
         resolve_game_at(&game, &bundled),
-        GameResolution::Resolved(GameId::from_adapter(GameAdapterId::GtaIv)),
+        GameResolution::Resolved(GameId::parse("gta-iv").expect("game id")),
         "the bundled adapter package resolves its compiled install"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
@@ -112,18 +112,18 @@ fn an_external_package_discovery_match_resolves_as_its_game()
     );
     assert_eq!(
         resolve_game_id(
-            &GameId::from_adapter(GameAdapterId::GtaSa),
+            &GameId::parse("gta-sa").expect("game id"),
             &empty_packages(&empty_root)
         ),
-        GameResolution::MissingAdapter(GameId::from_adapter(GameAdapterId::GtaSa)),
+        GameResolution::MissingAdapter(GameId::parse("gta-sa").expect("game id")),
         "a compiled game id without its package is missing its adapter"
     );
     assert_eq!(
         resolve_game_id(
-            &GameId::from_adapter(GameAdapterId::GtaSa),
+            &GameId::parse("gta-sa").expect("game id"),
             &packages_with_bundled(&empty_root)
         ),
-        GameResolution::Resolved(GameId::from_adapter(GameAdapterId::GtaSa))
+        GameResolution::Resolved(GameId::parse("gta-sa").expect("game id"))
     );
     fs::remove_dir_all(&root).expect("remove fixture");
     fs::remove_dir_all(&empty_root).expect("remove fixture");
@@ -201,7 +201,7 @@ fn a_compiled_and_external_match_is_ambiguous()
     {
         GameResolution::Ambiguous(games) =>
         {
-            assert!(games.contains(&GameId::from_adapter(GameAdapterId::GtaIv)), "{games:?}");
+            assert!(games.contains(&GameId::parse("gta-iv").expect("game id")), "{games:?}");
             assert!(
                 games.contains(&GameId::parse("the-seventh-game").expect("valid game id")),
                 "{games:?}"
@@ -245,7 +245,7 @@ fn a_loaded_compiled_package_resolves_through_its_declared_discovery()
     fs::write(game.join("CustomIv.exe"), b"exe").expect("write declared executable");
     assert_eq!(
         resolve_game_at(&game, &packages),
-        GameResolution::Resolved(GameId::from_adapter(GameAdapterId::GtaIv)),
+        GameResolution::Resolved(GameId::parse("gta-iv").expect("game id")),
         "the package-declared executable resolves its game"
     );
     fs::remove_dir_all(&root).expect("remove fixture");

@@ -107,7 +107,7 @@ fn online_launch_with_mods_requires_acknowledgement()
 fn single_player_refuses_when_no_offline_launch_is_verified()
 {
     let error =
-        resolve_offline_arguments("p", GameAdapterId::GtaIv, OnlineServices::Present, &[])
+        resolve_offline_arguments("p", "GTA IV / EFLC", OnlineServices::Present, &[])
             .expect_err("an unverified offline launch is refused");
     let message = error.to_string();
     assert!(message.contains("single-player"), "{message}");
@@ -118,7 +118,7 @@ fn single_player_refuses_when_no_offline_launch_is_verified()
 fn single_player_uses_the_verified_arguments()
 {
     let arguments =
-        resolve_offline_arguments("p", GameAdapterId::GtaV, OnlineServices::Present, &["-scofflineonly"])
+        resolve_offline_arguments("p", "GTA V", OnlineServices::Present, &["-scofflineonly"])
             .fixture("verified offline arguments");
     assert_eq!(arguments, vec!["-scofflineonly".to_string()]);
 }
@@ -127,7 +127,7 @@ fn single_player_uses_the_verified_arguments()
 fn games_without_online_services_need_no_arguments()
 {
     let arguments =
-        resolve_offline_arguments("p", GameAdapterId::GtaSa, OnlineServices::Absent, &[]).fixture("allowed");
+        resolve_offline_arguments("p", "GTA San Andreas", OnlineServices::Absent, &[]).fixture("allowed");
     assert!(arguments.is_empty(), "{arguments:?}");
 }
 

@@ -8,7 +8,7 @@ fn gta_iv_top_level_data_is_not_a_game_tree()
     // SA treats a top-level data/ folder as game content; GTA IV's game
     // trees start with common/pc/update, so Data/ there is tool data.
     assert!(
-        detect_install_candidate("Data/bin/ClonksCodingLib.dll", 1, Some(GameAdapterId::GtaIv))
+        detect_install_candidate("Data/bin/ClonksCodingLib.dll", 1, Some("gta-iv"))
             .is_none(),
         "a top-level Data folder is not a GTA IV game tree"
     );
@@ -19,7 +19,7 @@ fn gta_iv_top_level_data_is_not_a_game_tree()
     let nested = detect_install_candidate(
         "update/common/data/hud.dat",
         1,
-        Some(GameAdapterId::GtaIv),
+        Some("gta-iv"),
     )
     .expect("a nested game tree still routes");
     assert_eq!(nested.source_root, "update/common");
@@ -30,7 +30,7 @@ fn gta_iv_update_overlay_files_are_copies_not_openiv_steps()
 {
     // Fusion Fix ships its own archives under update/ and its overloader
     // loads them as they are, so they are copies into that tree.
-    let iv = Some(GameAdapterId::GtaIv);
+    let iv = Some("gta-iv");
     let archive = detect_install_candidate(
         "update/GTAIV.EFLC.FusionFix/IV/GTAIV.FusionFix.img",
         1,
@@ -56,7 +56,7 @@ fn gta_iv_update_overlay_files_are_copies_not_openiv_steps()
         "an archive outside update/ is still an OpenIV step"
     );
     assert!(
-        detect_install_candidate("update/x.img", 1, Some(GameAdapterId::GtaV)).is_none(),
+        detect_install_candidate("update/x.img", 1, Some("gta-v")).is_none(),
         "GTA V's update/ loads no loose files"
     );
 }
@@ -67,18 +67,18 @@ fn loose_override_detection_is_adapter_scoped()
     // Legacy Saints Row 3 loads these loose; SR2 uses Mods/ and Remastered
     // has no evidence, so the seam stays empty for them.
     assert!(
-        detect_install_candidate("Mod/items.xtbl", 1, Some(GameAdapterId::SaintsRow3))
+        detect_install_candidate("Mod/items.xtbl", 1, Some("saints-row-3"))
             .is_some()
     );
     assert!(
-        detect_install_candidate("Mod/items.xtbl", 1, Some(GameAdapterId::SaintsRow2))
+        detect_install_candidate("Mod/items.xtbl", 1, Some("saints-row-2"))
             .is_none()
     );
     assert!(
         detect_install_candidate(
             "Mod/items.xtbl",
             1,
-            Some(GameAdapterId::SaintsRow3Remastered)
+            Some("saints-row-3-remastered")
         )
         .is_none()
     );
@@ -96,5 +96,5 @@ fn loose_loader_data_files_follow_resolved_modloader_runtime()
         "a game without ModLoader runtime does not treat it as loader data"
     );
     assert!(detect_install_candidate("handling.cfg", 1, None).is_none());
-    assert!(detect_install_candidate("handling.cfg", 1, Some(GameAdapterId::GtaSa)).is_some());
+    assert!(detect_install_candidate("handling.cfg", 1, Some("gta-sa")).is_some());
 }

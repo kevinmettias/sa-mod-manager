@@ -1,7 +1,5 @@
 //! Readme path strategy: turning a path a readme spells out into a game-relative destination.
 
-#[cfg(test)]
-use crate::game::GameAdapterId;
 use std::path::{Path, PathBuf};
 
 pub(super) fn absolute_path_target(

@@ -82,8 +82,7 @@ macro_rules! open_identifier
 }
 
 open_identifier!(
-    /// A game identity, stable across installations and releases. The compiled
-    /// `GameAdapterId` is an optional adapter for it, not the identity itself.
+    /// A game identity, stable across installations and releases.
     GameId,
     "game id"
 );
@@ -277,15 +276,5 @@ impl AsRef<str> for DestinationId
     fn as_ref(&self) -> &str
     {
         return &self.0;
-    }
-}
-
-impl GameId
-{
-    /// The identity of a compiled adapter.
-    #[cfg(test)]
-    pub(crate) fn from_adapter(adapter: GameAdapterId) -> Self
-    {
-        return Self(adapter.as_str().into());
     }
 }

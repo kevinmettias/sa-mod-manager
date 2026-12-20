@@ -2,8 +2,6 @@
 //! Resolving an install root to a game: a compiled adapter, an external package's game, an ambiguity, or nothing.
 
 use super::GameId;
-#[cfg(test)]
-use super::GameAdapterId;
 use crate::capabilities::package_store::{PackageOutcome, PackageSet};
 use crate::prelude::{CodecId, Path, PathBuf, Serialize, fs};
 
@@ -964,74 +962,6 @@ fn load_package_for_game(
         }
     }
     return None;
-}
-
-#[cfg(test)]
-fn load_package_for_adapter(
-    adapter: GameAdapterId,
-) -> Option<crate::capabilities::package_store::LoadedPackage>
-{
-    let package_roots = crate::capabilities::platform_package_roots().ok()?;
-    let packages = crate::capabilities::load_packages(&package_roots).ok()?;
-    for record in packages.records()
-    {
-        let PackageOutcome::Loaded(package) = &record.outcome else
-        {
-            continue;
-        };
-        if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter))
-        {
-            return packages.resolved(&record.id);
-        }
-    }
-    return None;
-}
-
-/// Strategy implementation ids the loaded package selects for a compiled
-/// adapter.
-#[cfg(test)]
-pub(crate) fn strategy_ids_for_adapter(
-    adapter: GameAdapterId,
-) -> Option<crate::capabilities::package_store::StrategyIds>
-{
-    return load_package_for_adapter(adapter)?.metadata?.strategies;
-}
-
-/// The compatibility/content rules a loaded package declares for a compiled
-/// adapter.
-#[cfg(test)]
-pub(crate) fn compatibility_spec_for_adapter(
-    adapter: GameAdapterId,
-) -> Option<crate::capabilities::package_store::CompatibilitySpec>
-{
-    return load_package_for_adapter(adapter)?.compatibility;
-}
-
-/// The adopt policy a loaded package declares for a compiled adapter.
-#[cfg(test)]
-pub(crate) fn adopt_spec_for_adapter(
-    adapter: GameAdapterId,
-) -> Option<crate::capabilities::package_store::AdoptSpec>
-{
-    return load_package_for_adapter(adapter)?.adopt;
-}
-
-/// Whether the package for a compiled adapter declares the SA compatibility
-/// catalog's runtime mechanics.
-#[cfg(test)]
-pub(crate) fn adapter_uses_sa_compatibility_catalog(adapter: GameAdapterId) -> bool
-{
-    return load_package_for_adapter(adapter)
-        .and_then(|package| package.metadata)
-        .and_then(|metadata| metadata.modloader_runtime)
-        .unwrap_or(false);
-}
-
-/// The saves policy a loaded package declares for a compiled adapter.
-#[cfg(test)]
-pub(crate) fn saves_spec_for_adapter(adapter: GameAdapterId) -> Option<crate::prelude::SaveSpec>
-{
-    return load_package_for_adapter(adapter)?.saves;
 }
 
 /// Whether `root` is a game install this manager can recognize: a compiled

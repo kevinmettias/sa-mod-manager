@@ -1,8 +1,6 @@
 //! The discovered install model: an install, its launchable variants and the strategy ids each variant selects.
 
 use super::{Serialize, GameId};
-#[cfg(test)]
-use super::GameAdapterId;
 
 /// Strategy ids selected for a variant. Ids are intentionally strings at this
 /// boundary: the registry resolves them to implementations, and profiles can
@@ -56,38 +54,6 @@ impl StrategySelection
             saves: ids.saves.clone(),
             bootstrap: ids.bootstrap.clone(),
         };
-    }
-
-    /// The strategy ids the loaded package selects for this adapter's
-    /// variants. With no package loaded, every id is empty rather than a
-    /// compiled fallback.
-    #[cfg(test)]
-    pub(crate) fn for_adapter(adapter: GameAdapterId) -> Self
-    {
-        let Some(ids) = crate::game::strategy_ids_for_adapter(adapter) else
-        {
-            return Self::empty();
-        };
-        return Self {
-            placement: ids.placement,
-            deployment: ids.deployment,
-            load_order: ids.load_order,
-            conflict: ids.conflict,
-            launch: ids.launch,
-            saves: ids.saves,
-            bootstrap: ids.bootstrap,
-        };
-    }
-}
-
-#[cfg(test)]
-impl GameAdapterId
-{
-    /// The strategy selection this adapter's variants report and execution
-    /// resolves. Variants of one adapter select the same strategies today.
-    pub(crate) fn strategy_selection(self) -> StrategySelection
-    {
-        return StrategySelection::for_adapter(self);
     }
 }
 

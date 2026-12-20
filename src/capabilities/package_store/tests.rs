@@ -123,14 +123,14 @@ fn package_store_lists_sorted_and_installed_overrides_bundled()
         vec![CapabilityId::parse("progress").expect("a valid capability id")]
     );
     assert_eq!(
-        set.find(&GameId::from_adapter(GameAdapterId::GtaSa)).map(|record| record.id.as_str()),
+        set.find(&GameAdapterId::GtaSa.game_id()).map(|record| record.id.as_str()),
         Some("alpha")
     );
     assert_eq!(
-        set.find(&GameId::from_adapter(GameAdapterId::GtaIv)).map(|record| record.id.as_str()),
+        set.find(&GameAdapterId::GtaIv.game_id()).map(|record| record.id.as_str()),
         Some("zeta")
     );
-    assert!(set.find(&GameId::from_adapter(GameAdapterId::GtaV)).is_none());
+    assert!(set.find(&GameAdapterId::GtaV.game_id()).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -293,7 +293,7 @@ fn package_store_loads_an_external_game_package_without_a_compiled_adapter()
     assert_eq!(external.game.as_str(), "the-seventh-game");
     assert_eq!(external.is_compiled_adapter(), false, "no compiled adapter is silently borrowed");
     assert!(set.find_by_game(&external.game).is_some());
-    assert!(set.find(&GameId::from_adapter(GameAdapterId::GtaSa)).is_none());
+    assert!(set.find(&GameAdapterId::GtaSa.game_id()).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -1017,7 +1017,7 @@ fn package_store_returns_an_empty_set_when_roots_are_missing()
     let set = load_packages(&roots).expect("load packages");
 
     assert_eq!(set.records().len(), 0);
-    assert!(set.find(&GameId::from_adapter(GameAdapterId::GtaSa)).is_none());
+    assert!(set.find(&GameAdapterId::GtaSa.game_id()).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
 }
 

@@ -1,10 +1,6 @@
-//! Adapter strategies: per-game behavior behind `GameAdapterId` so policy
-//! code asks the adapter instead of matching game ids. Target placement and
-//! panel guidance, package-content layouts, loader readme phrases, overlay
-//! recognition, readme path resolution, save locations/scans/snapshots and
-//! loader merge semantics live here; detection vocabulary, adoption,
-//! bootstrap checks, runtime logs, content hazards and GTA V DLC guidance are
-//! on `GameAdapterId` in `game.rs`.
+//! Strategy helpers fed by loaded package data: re-exported strategy ids,
+//! destination maps, overlay recognition, readme path resolution and loader
+//! merge semantics.
 
 mod placement;
 mod conflict;

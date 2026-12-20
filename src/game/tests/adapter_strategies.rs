@@ -409,7 +409,7 @@ fn bundled_adopt_data_matches_compiled_strategy()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter)) =>
+                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == adapter.game_id()) =>
                 {
                     package.adopt.as_ref()
                 }
@@ -447,7 +447,7 @@ fn bundled_readme_loader_vocabulary_comes_from_package_data()
             .find_map(|record| match &record.outcome
             {
                 PackageOutcome::Loaded(package)
-                    if package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter) =>
+                    if package.is_compiled_adapter() && package.game == adapter.game_id() =>
                 {
                     Some(package)
                 }
@@ -507,7 +507,7 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter)) =>
+                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == adapter.game_id()) =>
                 {
                     Some(package)
                 }
@@ -758,7 +758,7 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
             .find(|record| {
                 matches!(
                     &record.outcome,
-                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter))
+                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == adapter.game_id())
                 )
             })
             .expect("bundled adapter package is loaded");
@@ -848,7 +848,7 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter)) =>
+                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == adapter.game_id()) =>
                 {
                     package.metadata.as_ref()
                 }
@@ -921,7 +921,7 @@ fn bundled_bootstrap_data_declares_each_saints_row_layout()
             .find_map(|record| match &record.outcome
             {
                 PackageOutcome::Loaded(package)
-                    if package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter) =>
+                    if package.is_compiled_adapter() && package.game == adapter.game_id() =>
                 {
                     package.bootstrap.clone()
                 }
