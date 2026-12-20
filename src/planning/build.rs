@@ -37,7 +37,9 @@ use self::option_payloads::{
     DecomposedChild, decomposed_destination, decomposed_option_sources, is_options_payload_variants,
     option_paths_under,
 };
-pub(crate) use self::readme::{PACKAGE_GTA3_IMG_TARGET, ReadmeCopyInstallRoot, readme_copy_install_root};
+#[cfg(test)]
+pub(crate) use self::readme::PACKAGE_GTA3_IMG_TARGET;
+pub(crate) use self::readme::{ReadmeCopyInstallRoot, readme_copy_install_root};
 use self::readme::{PlanReadmeContext, add_readme_operations};
 use self::option_overlays::{order_overlay_operations, retarget_option_overlays};
 use self::cleo_plugin_placement::{CleoPluginPlacement, place_cleo_plugins_for_runtime};

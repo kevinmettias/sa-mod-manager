@@ -59,8 +59,8 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
     let game_root = placement.game_root();
     let archive_target = placement
         .readme_target("gta3_img")
-        .is_some_and(|archive| normalize_path(target).eq_ignore_ascii_case(archive));
-    let target_kind = if archive_target
+        .filter(|archive| normalize_path(target).eq_ignore_ascii_case(archive));
+    let target_kind = if archive_target.is_some()
     {
         TargetKind::ModLoader
     }
@@ -68,9 +68,10 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
     {
         readme_target_kind(target)
     };
-    let target_root = if archive_target
+    let target_root = if let Some(archive) = archive_target
     {
-        target_root_for(placement, &target_kind, package_id).join("gta3.img")
+        let archive_name = archive.rsplit('/').next().unwrap_or(archive);
+        target_root_for(placement, &target_kind, package_id).join(archive_name)
     }
     else if is_canonical_readme_target(target)
     {
@@ -94,10 +95,6 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
 /// they resolve through the adapter's placement strategy.
 pub(in crate::planning::build) fn is_canonical_readme_target(target: &str) -> bool
 {
-    if is_package_gta3_img_target(target)
-    {
-        return true;
-    }
     return matches!(
         normalize_path(target).to_ascii_lowercase().as_str(),
         "cleo"
@@ -162,22 +159,13 @@ pub(in crate::planning::build) struct OverlayReadmeTarget<'a>
 }
 
 /// A readme target meaning "the gta3.img folder inside this mod's own
-/// ModLoader folder". Analysis cannot name that folder (it may be reading a
-/// library copy, and the mod's id is decided at plan time), so the plan
-/// resolves the token like the other canonical target words.
+/// ModLoader folder", used by tests that check the GTA SA package's declared
+/// `gta3_img` target. Production resolution reads the package placement data.
+#[cfg(test)]
 pub(crate) const PACKAGE_GTA3_IMG_TARGET: &str = "modloader/gta3.img";
-
-pub(in crate::planning::build) fn is_package_gta3_img_target(target: &str) -> bool
-{
-    return normalize_path(target).eq_ignore_ascii_case(PACKAGE_GTA3_IMG_TARGET);
-}
 
 pub(in crate::planning::build) fn readme_target_kind(target: &str) -> TargetKind
 {
-    if is_package_gta3_img_target(target)
-    {
-        return TargetKind::ModLoader;
-    }
     return match normalize_path(target).to_ascii_lowercase().as_str()
     {
         "cleo" => TargetKind::Cleo,

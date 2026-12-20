@@ -18,7 +18,9 @@ pub(super) use self::rescued_files::{
     PlannedTarget, ResidualReadmeRequest, plugin_configs_left_by_refinement, remainder_game_directory_operations,
     residual_readme_operations, runtime_files_left_by_refinement,
 };
-pub(crate) use self::targets::{PACKAGE_GTA3_IMG_TARGET, ReadmeCopyInstallRoot, readme_copy_install_root};
+#[cfg(test)]
+pub(crate) use self::targets::PACKAGE_GTA3_IMG_TARGET;
+pub(crate) use self::targets::{ReadmeCopyInstallRoot, readme_copy_install_root};
 pub(super) use self::targets::{readme_target_kind, resolve_readme_target};
 
 pub(super) struct PlanReadmeContext<'a>

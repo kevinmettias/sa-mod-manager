@@ -28,8 +28,10 @@ pub(crate) use analysis::{
     AnalyzeOptions, analyze_package, analyze_package_with_options, detected_option_sources,
 };
 pub(crate) use apply::apply_install_plan_with_overrides;
+#[cfg(test)]
+pub(crate) use build::PACKAGE_GTA3_IMG_TARGET;
 pub(crate) use build::{
-    PACKAGE_GTA3_IMG_TARGET, ReadmeCopyInstallRoot, build_install_plan,
+    ReadmeCopyInstallRoot, build_install_plan,
     build_install_plan_with_id, readme_copy_install_root, sort_operations_for_apply,
 };
 pub(crate) use content::{
