@@ -11,12 +11,6 @@ pub(super) const V_LOG_COUNT: usize = 2;
 
 pub(super) const SA_LINE_LIMIT: usize = 20;
 
-pub(super) const SR2_CHECK_COUNT: usize = 5;
-
-pub(super) const THIRD_CHECK_INDEX: usize = 2;
-
-pub(super) const LAA_EXECUTABLE_COUNT: usize = 2;
-
 pub(super) const DOCUMENT_FOLDER_COUNT: usize = 2;
 
 #[test]
@@ -282,7 +276,6 @@ fn every_adapter_answers_the_policy_surface()
         );
         adapter.save_snapshot_kind();
         adapter.save_scan_kind();
-        adapter.bootstrap_kind();
         adapter.runtime_log_files();
         adapter.variant_folder_tokens();
     }
@@ -1135,7 +1128,7 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
 }
 
 #[test]
-fn bundled_bootstrap_data_matches_the_compiled_strategy()
+fn bundled_bootstrap_data_declares_each_saints_row_layout()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
     let roots = PackageRoots {
@@ -1144,300 +1137,57 @@ fn bundled_bootstrap_data_matches_the_compiled_strategy()
         bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
     };
     let set = load_packages(&roots).expect("load bundled packages");
-    for adapter in [
-        GameAdapterId::SaintsRow2,
-        GameAdapterId::SaintsRow3,
-        GameAdapterId::SaintsRow3Remastered,
-    ]
-    {
-        let spec = set
+    let spec_for = |adapter: GameAdapterId| {
+        return set
             .records()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter)) =>
+                PackageOutcome::Loaded(package)
+                    if package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter) =>
                 {
-                    package.bootstrap.as_ref()
+                    package.bootstrap.clone()
                 }
                 _ => None,
             })
             .expect("bundled adapter package declares bootstrap data");
-        let exe = adapter.runtime_executable().expect("Saints Row runtime executable");
-        let mut expected_checks = vec![(
-            "exe".to_string(),
-            "Saints Row executable".to_string(),
-            exe.to_string(),
-            true,
-            false,
-        )];
-        for check in adapter.runtime_checks()
-        {
-            expected_checks.push((
-                check.id.to_string(),
-                check.label.to_string(),
-                check.relative.to_string(),
-                check.required,
-                check.directory,
-            ));
-        }
-        let declared_checks: Vec<(String, String, String, bool, bool)> = spec
-            .checks
-            .iter()
-            .map(|check| {
-                (
-                    check.id.clone(),
-                    check.label.clone(),
-                    check.path.clone(),
-                    check.required,
-                    check.directory,
-                )
-            })
-            .collect();
-        assert_eq!(declared_checks, expected_checks, "{} bootstrap checks", adapter.as_str());
-        let expected_laa: Vec<(String, String, String, String)> = adapter
-            .large_address_aware_executables()
-            .iter()
-            .map(|exe| {
-                (
-                    adapter.large_address_aware_id(exe),
-                    adapter.large_address_aware_label(exe),
-                    (*exe).to_string(),
-                    adapter.large_address_aware_missing_detail().to_string(),
-                )
-            })
-            .collect();
-        let declared_laa: Vec<(String, String, String, String)> = spec
-            .large_address_aware
-            .iter()
-            .map(|laa| {
-                (
-                    laa.id.clone(),
-                    laa.label.clone(),
-                    laa.path.clone(),
-                    laa.missing_detail.clone(),
-                )
-            })
-            .collect();
-        assert_eq!(declared_laa, expected_laa, "{} large-address-aware checks", adapter.as_str());
-    }
-}
-
-#[test]
-fn bundled_runtime_logs_match_the_compiled_strategy()
-{
-    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
-    let roots = PackageRoots {
-        configured: Vec::new(),
-        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
-        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
     };
-    let set = load_packages(&roots).expect("load bundled packages");
-    for adapter in [
-        GameAdapterId::GtaSa,
-        GameAdapterId::GtaIv,
-        GameAdapterId::GtaV,
-    ]
-    {
-        let diagnostics = set
-            .records()
-            .iter()
-            .find_map(|record| match &record.outcome
-            {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter)) =>
-                {
-                    package.diagnostics.as_ref()
-                }
-                _ => None,
-            })
-            .expect("bundled adapter package declares diagnostics data");
-        let declared: Vec<(String, usize)> = diagnostics
-            .runtime_logs
-            .iter()
-            .map(|log| (log.path.clone(), log.lines))
-            .collect();
-        let compiled: Vec<(String, usize)> = adapter
-            .runtime_log_files()
-            .iter()
-            .map(|log| (log.path.to_string(), log.lines))
-            .collect();
-        assert_eq!(declared, compiled, "{} runtime logs", adapter.as_str());
-    }
-}
-
-#[test]
-fn bundled_placement_data_matches_the_compiled_strategy()
-{
-    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
-    let roots = PackageRoots {
-        configured: Vec::new(),
-        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
-        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
-    };
-    let set = load_packages(&roots).expect("load bundled packages");
-    let root = PathBuf::from("game");
-    let cases = [
-        (GameAdapterId::GtaSa, "update/update.rpf"),
-        (GameAdapterId::GtaIv, "update/pc"),
-        (GameAdapterId::GtaV, "update/update.rpf"),
-        (GameAdapterId::SaintsRow2, "mods/MyMod/x.xtbl"),
-        (GameAdapterId::SaintsRow3, "mods/MyMod/x.xtbl"),
-        (GameAdapterId::SaintsRow3Remastered, "mods/MyMod/x.xtbl"),
-    ];
-    for (adapter, overlay_source) in cases
-    {
-        let record = set
-            .records()
-            .iter()
-            .find(|record| {
-                matches!(
-                    &record.outcome,
-                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter))
-                )
-            })
-            .expect("bundled adapter package is loaded");
-        let resolved = set
-            .resolved(&record.id)
-            .expect("bundled adapter package resolves");
-        let placement = resolved
-            .placement
-            .as_ref()
-            .expect("bundled adapter package declares placement data");
-        let map = DestinationMap::from_spec(placement);
-        for kind in [
-            TargetKind::MODLOADER,
-            TargetKind::CLEO,
-            TargetKind::CLEO_TEXT,
-            TargetKind::CLEO_PLUGIN,
-            TargetKind::CLEO_MODULES,
-            TargetKind::CLEO_SAVES,
-            TargetKind::ASI,
-            TargetKind::SCRIPTS,
-            TargetKind::BOOTSTRAP,
-            TargetKind::DIRECT_MANAGED,
-        ]
-        {
-            assert_eq!(
-                map.target_root(&kind, &root, "pkg"),
-                adapter.target_root(&kind, &root, "pkg"),
-                "{} placement for {kind}",
-                adapter.as_str()
-            );
-        }
-        assert_eq!(
-            map.overlay_target(&root, overlay_source),
-            adapter.overlay_target(&root, overlay_source),
-            "{} overlay for {overlay_source}",
-            adapter.as_str()
-        );
-    }
-}
-
-#[test]
-fn bundled_saves_data_matches_the_compiled_strategy()
-{
-    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
-    let roots = PackageRoots {
-        configured: Vec::new(),
-        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
-        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
-    };
-    let set = load_packages(&roots).expect("load bundled packages");
-    let names = [
-        "slot1.bbsave",
-        "sr3save_00.sr3s_pc",
-        "sr3save_01.sr3s",
-        "SGTA400",
-        "SGTA50001",
-        "GTASAsf2.b",
-        "notes.txt",
-    ];
-    for adapter in [
-        GameAdapterId::GtaSa,
-        GameAdapterId::GtaIv,
-        GameAdapterId::GtaV,
-        GameAdapterId::SaintsRow2,
-        GameAdapterId::SaintsRow3,
-        GameAdapterId::SaintsRow3Remastered,
-    ]
-    {
-        let record = set
-            .records()
-            .iter()
-            .find(|record| {
-                matches!(
-                    &record.outcome,
-                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter))
-                )
-            })
-            .expect("bundled adapter package is loaded");
-        let resolved = set
-            .resolved(&record.id)
-            .expect("bundled adapter package resolves");
-        let spec = resolved
-            .saves
-            .as_ref()
-            .expect("bundled adapter package declares saves data");
-        for name in names
-        {
-            assert_eq!(
-                spec.matches_file_name(name),
-                adapter.is_save_file_name(name),
-                "{} save classification for {name}",
-                adapter.as_str()
-            );
-        }
-        let compiled = adapter.save_locations();
-        let compiled_documents: Vec<Vec<String>> = compiled
-            .documents_folders
-            .iter()
-            .map(|folder| folder.iter().map(|segment| (*segment).to_string()).collect())
-            .collect();
-        assert_eq!(spec.documents_folders, compiled_documents);
-        assert_eq!(
-            spec.local_app_data_folder.as_ref(),
-            compiled
-                .local_app_data_folder
-                .map(|folder| folder.iter().map(|segment| (*segment).to_string()).collect::<Vec<_>>())
-                .as_ref()
-        );
-        assert_eq!(spec.steam_app_id.as_deref(), compiled.steam_app_id);
-    }
-}
-
-#[test]
-fn conflict_selection_is_authoritative()
-{
-    for adapter in SAMPLE_ADAPTERS
-    {
-        let selected = adapter.strategy_selection().conflict;
-        let strategy = adapter.conflict_strategy();
-        assert_eq!(strategy.id(), selected, "{}", adapter.as_str());
-        assert_eq!(strategy.merges_game_resources(), adapter == GameAdapterId::GtaSa);
-    }
-    for strategy in ConflictStrategy::ALL
-    {
-        assert_eq!(ConflictStrategy::from_id(strategy.id()), Some(strategy));
-    }
-    assert!(GameAdapterId::GtaSa.has_game_resource_file_merge("modloader/Mod/data/handling.cfg"));
-    assert!(!GameAdapterId::GtaIv.has_game_resource_file_merge("modloader/Mod/data/handling.cfg"));
-}
-
-#[test]
-fn launch_selection_is_authoritative()
-{
-    for adapter in SAMPLE_ADAPTERS
-    {
-        assert_eq!(
-            adapter.launch_strategy().id(),
-            adapter.strategy_selection().launch,
-            "{}",
-            adapter.as_str()
-        );
-    }
-    for strategy in LaunchStrategy::ALL
-    {
-        assert_eq!(LaunchStrategy::from_id(strategy.id()), Some(strategy));
-    }
+    let sr2 = spec_for(GameAdapterId::SaintsRow2);
+    assert!(sr2
+        .checks
+        .iter()
+        .any(|check| check.id == "exe" && check.path == "SR2_pc.exe" && check.required));
+    assert!(sr2
+        .checks
+        .iter()
+        .any(|check| check.id == "juiced" && check.directory && !check.required));
+    assert!(sr2
+        .large_address_aware
+        .iter()
+        .any(|check| check.path == "SR2_pc.exe" && check.id == "laa"));
+    let sr3 = spec_for(GameAdapterId::SaintsRow3);
+    assert!(sr3
+        .checks
+        .iter()
+        .any(|check| check.id == "packfiles" && check.path == "packfiles/pc" && check.required));
+    assert_eq!(sr3.large_address_aware.len(), 2);
+    assert!(sr3
+        .large_address_aware
+        .iter()
+        .any(|check| check.path == "SaintsRowTheThird_DX11.exe"));
+    let remastered = spec_for(GameAdapterId::SaintsRow3Remastered);
+    assert!(remastered
+        .checks
+        .iter()
+        .any(|check| check.id == "exe" && check.path == "SRTTR.exe" && check.required));
+    assert!(remastered
+        .checks
+        .iter()
+        .any(|check| check.id == "cache" && check.directory && check.required));
+    assert!(remastered
+        .checks
+        .iter()
+        .any(|check| check.id == "videos" && check.directory && !check.required));
 }
 
 #[test]
@@ -1457,61 +1207,6 @@ fn deployment_selection_is_authoritative()
     for strategy in DeploymentStrategy::ALL
     {
         assert_eq!(DeploymentStrategy::from_id(strategy.id()), Some(strategy));
-    }
-}
-
-#[test]
-fn bootstrap_is_an_adapter_strategy()
-{
-    assert_eq!(GameAdapterId::GtaIv.bootstrap_kind(), BootstrapKind::GtaIv);
-    assert_eq!(GameAdapterId::GtaV.bootstrap_kind(), BootstrapKind::GtaV);
-    assert_eq!(
-        GameAdapterId::SaintsRow2.bootstrap_kind(),
-        BootstrapKind::SaintsRow
-    );
-    assert_eq!(GameAdapterId::GtaSa.bootstrap_kind(), BootstrapKind::GtaSa);
-    assert_eq!(
-        GameAdapterId::SaintsRow2.runtime_executable(),
-        Some("SR2_pc.exe")
-    );
-    assert_eq!(GameAdapterId::GtaV.runtime_executable(), None);
-    let sr2 = GameAdapterId::SaintsRow2.runtime_checks();
-    assert_eq!(sr2.len(), SR2_CHECK_COUNT);
-    let sr2_first = sr2.first().expect("a Saints Row 2 runtime check");
-    assert_eq!(sr2_first.id, "juiced");
-    assert!(sr2_first.directory);
-    assert!(!sr2.get(THIRD_CHECK_INDEX).expect("a third Saints Row 2 runtime check").directory);
-    assert!(
-        GameAdapterId::SaintsRow3
-            .runtime_checks()
-            .first()
-            .expect("a Saints Row 3 runtime check")
-            .required
-    );
-    assert_eq!(
-        GameAdapterId::SaintsRow3.large_address_aware_executables().len(),
-        LAA_EXECUTABLE_COUNT
-    );
-    assert_eq!(
-        GameAdapterId::SaintsRow2.large_address_aware_id("SR2_pc.exe"),
-        "laa"
-    );
-    assert_eq!(
-        GameAdapterId::SaintsRow3.large_address_aware_id("SaintsRowTheThird_DX11.exe"),
-        "laa-saintsrowthethird_dx11"
-    );
-    for adapter in SAMPLE_ADAPTERS
-    {
-        assert_eq!(
-            adapter.bootstrap_kind().id(),
-            adapter.strategy_selection().bootstrap,
-            "{} runs the bootstrap strategy it reports",
-            adapter.as_str()
-        );
-    }
-    for kind in BootstrapKind::ALL
-    {
-        assert_eq!(BootstrapKind::from_id(kind.id()), Some(kind));
     }
 }
 

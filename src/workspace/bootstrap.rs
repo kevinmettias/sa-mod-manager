@@ -2,27 +2,11 @@ use crate::prelude::*;
 
 mod pe_header;
 mod component_checks;
-#[cfg(test)]
-mod gta_iv;
-#[cfg(test)]
-mod gta_v;
-#[cfg(test)]
-mod saints_row;
 
 pub(crate) use self::pe_header::pe_large_address_aware;
 use self::component_checks::CheckSpec;
-#[cfg(test)]
-use self::component_checks::check_executable;
-#[cfg(test)]
-use self::component_checks::check_essentials;
 use self::component_checks::check_file;
 use self::component_checks::check_dir;
-#[cfg(test)]
-use self::gta_iv::collect_gta_iv_bootstrap;
-#[cfg(test)]
-use self::gta_v::collect_gta_v_bootstrap;
-#[cfg(test)]
-use self::saints_row::collect_saints_row_bootstrap;
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct BootstrapCheck
@@ -64,65 +48,6 @@ pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
         return finish_bootstrap_report(game_root, Vec::new());
     };
     return collect_spec_bootstrap(game_root, &spec);
-}
-
-/// The compiled GTA SA bootstrap checks, retained only as the parity oracle
-/// for the bundled `bootstrap.toml` data.
-#[cfg(test)]
-fn collect_gta_sa_bootstrap(game_root: &Path) -> BootstrapReport
-{
-    let mut checks = Vec::new();
-    check_executable(game_root, &mut checks);
-    check_file(game_root, CheckSpec {
-            id: "silent-asi",
-            label: "Silent ASI loader",
-            relative: "vorbisFile.dll",
-            required: true,
-        }, &mut checks);
-    check_file(game_root, CheckSpec {
-            id: "modloader-asi",
-            label: "ModLoader ASI",
-            relative: "modloader.asi",
-            required: true,
-        }, &mut checks);
-    check_dir(game_root, CheckSpec {
-            id: "modloader",
-            label: "ModLoader folder",
-            relative: "modloader",
-            required: true,
-        }, &mut checks);
-    check_file(game_root, CheckSpec {
-            id: "cleo-asi",
-            label: "CLEO ASI",
-            relative: "CLEO.asi",
-            required: true,
-        }, &mut checks);
-    check_dir(game_root, CheckSpec {
-            id: "cleo",
-            label: "CLEO folder",
-            relative: "CLEO",
-            required: true,
-        }, &mut checks);
-    check_file(game_root, CheckSpec {
-            id: "ola-asi",
-            label: "Open Limit Adjuster ASI",
-            relative: "modloader/Open Limit Adjuster/III.VC.SA.LimitAdjuster.asi",
-            required: false,
-        }, &mut checks);
-    check_file(game_root, CheckSpec {
-            id: "crashinfo",
-            label: "CrashInfo",
-            relative: "CrashInfo.SA.asi",
-            required: false,
-        }, &mut checks);
-    check_file(game_root, CheckSpec {
-            id: "nodep",
-            label: "NoDEP",
-            relative: "_noDEP.asi",
-            required: false,
-        }, &mut checks);
-    check_essentials(game_root, &mut checks);
-    return finish_bootstrap_report(game_root, checks);
 }
 
 /// Run the checks a package's `bootstrap.toml` declares: file/folder checks

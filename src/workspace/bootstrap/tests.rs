@@ -120,7 +120,7 @@ fn gta_iv_fusionfix_is_required_only_for_complete_edition()
 }
 
 #[test]
-fn bundled_gta_iv_v_bootstrap_data_matches_compiled_collectors()
+fn bundled_gta_iv_v_bootstrap_data_declares_expected_checks()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
     let roots = PackageRoots {
@@ -129,81 +129,41 @@ fn bundled_gta_iv_v_bootstrap_data_matches_compiled_collectors()
         bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
     };
     let set = load_packages(&roots).expect("load bundled packages");
-    let scratch = env::temp_dir().join(format!(
-        "sa-mod-manager-bootstrap-parity-{}-{}",
-        std::process::id(),
-        unix_now()
-    ));
-    let iv = scratch.join("iv");
-    let v = scratch.join("v");
-    fs::create_dir_all(iv.join("update")).expect("create IV fixture");
-    fs::write(iv.join("GTAIV.exe"), b"exe").expect("write IV exe");
-    fs::write(iv.join("update").join("update.txt"), "Complete Edition").expect("write update marker");
-    fs::write(iv.join("dinput8.dll"), b"dll").expect("write IV loader");
-    fs::create_dir_all(iv.join("common")).expect("create common");
-    fs::create_dir_all(iv.join("pc")).expect("create pc");
-    fs::create_dir_all(v.join("update")).expect("create V update");
-    fs::create_dir_all(v.join("x64")).expect("create V x64");
-    fs::create_dir_all(v.join("scripts")).expect("create V scripts");
-    fs::write(v.join("GTA5.exe"), b"exe").expect("write V legacy exe");
-    fs::write(v.join("GTA5_Enhanced.exe"), b"exe").expect("write V enhanced exe");
-    fs::write(v.join("version.dll"), b"dll").expect("write V loader");
-    let cases = [
-        (
-            crate::prelude::GameAdapterId::GtaIv,
-            iv.as_path(),
-            super::collect_gta_iv_bootstrap as fn(&Path) -> BootstrapReport,
-        ),
-        (
-            crate::prelude::GameAdapterId::GtaV,
-            v.as_path(),
-            super::collect_gta_v_bootstrap as fn(&Path) -> BootstrapReport,
-        ),
-    ];
-    for (adapter, root, compiled_collector) in cases
-    {
-        let spec = set
+    let spec_for = |game_id: &str| {
+        return set
             .records()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter)) =>
+                PackageOutcome::Loaded(package)
+                    if package.is_compiled_adapter() && package.game.as_str() == game_id =>
                 {
-                    package.bootstrap.as_ref()
+                    package.bootstrap.clone()
                 }
                 _ => None,
             })
             .expect("bundled adapter package declares bootstrap data");
-        let compiled = compiled_collector(root);
-        let from_spec = collect_spec_bootstrap(root, spec);
-        let summarize = |report: &BootstrapReport| -> Vec<(String, String, String, bool, bool, bool)> {
-            return report
-                .checks
-                .iter()
-                .map(|check| {
-                    (
-                        check.id.clone(),
-                        check.label.clone(),
-                        check.path.clone(),
-                        check.required,
-                        check.present,
-                        check.ok,
-                    )
-                })
-                .collect();
-        };
-        assert_eq!(
-            summarize(&from_spec),
-            summarize(&compiled),
-            "{} bootstrap checks",
-            adapter.as_str()
-        );
-    }
-    fs::remove_dir_all(&scratch).expect("remove test root");
+    };
+    let iv = spec_for("gta-iv");
+    assert!(iv.checks.iter().any(|check| check.id == "gtaiv-exe" && check.required));
+    let fusionfix = iv
+        .checks
+        .iter()
+        .find(|check| check.id == "fusionfix")
+        .expect("FusionFix check");
+    assert!(fusionfix.required);
+    assert_eq!(fusionfix.required_when_path.as_deref(), Some("update/update.txt"));
+    assert_eq!(fusionfix.required_when_contains.as_deref(), Some("complete edition"));
+    let v = spec_for("gta-v");
+    assert!(v.checks.iter().any(|check| check.id == "exe" && check.required));
+    assert!(v
+        .checks
+        .iter()
+        .any(|check| check.id == "x64" && check.directory && check.required));
 }
 
 #[test]
-fn bundled_gta_sa_bootstrap_data_matches_compiled_collector()
+fn bundled_gta_sa_bootstrap_data_declares_expected_checks()
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
     let roots = PackageRoots {
@@ -218,53 +178,30 @@ fn bundled_gta_sa_bootstrap_data_matches_compiled_collector()
         .find_map(|record| match &record.outcome
         {
             PackageOutcome::Loaded(package)
-                if (package.is_compiled_adapter() && package.game == GameId::from_adapter(crate::prelude::GameAdapterId::GtaSa)) =>
+                if package.is_compiled_adapter() && package.game.as_str() == "gta-sa" =>
             {
-                package.bootstrap.as_ref()
+                package.bootstrap.clone()
             }
             _ => None,
         })
         .expect("bundled GTA SA package declares bootstrap data");
-    let scratch = env::temp_dir().join(format!(
-        "sa-mod-manager-bootstrap-sa-parity-{}-{}",
-        std::process::id(),
-        unix_now()
-    ));
-    let empty = scratch.join("empty");
-    fs::create_dir_all(&empty).expect("create empty fixture");
-    let populated = scratch.join("populated");
-    fs::create_dir_all(populated.join("modloader").join("_ESSENTIALS").join("SilentPatch"))
-        .expect("create essentials fixture");
-    fs::create_dir_all(populated.join("CLEO")).expect("create CLEO fixture");
-    fs::write(populated.join("gta_sa.exe"), b"exe").expect("write exe");
-    fs::write(populated.join("vorbisFile.dll"), b"dll").expect("write loader");
-    for root in [empty.as_path(), populated.as_path()]
+    let executable = spec
+        .executables
+        .iter()
+        .find(|executable| executable.id == "exe")
+        .expect("GTA SA executable check");
+    assert!(executable.require_laa && executable.require_cleo_supported_version);
+    for id in ["silent-asi", "modloader-asi", "modloader", "cleo-asi", "cleo"]
     {
-        let compiled = super::collect_gta_sa_bootstrap(root);
-        let from_spec = collect_spec_bootstrap(root, spec);
-        let summarize =
-            |report: &BootstrapReport| -> Vec<(String, String, String, bool, bool, bool, String)> {
-                return report
-                    .checks
-                    .iter()
-                    .map(|check| {
-                        (
-                            check.id.clone(),
-                            check.label.clone(),
-                            check.path.clone(),
-                            check.required,
-                            check.present,
-                            check.ok,
-                            check.detail.clone(),
-                        )
-                    })
-                    .collect();
-            };
-        assert_eq!(summarize(&from_spec), summarize(&compiled));
-        assert_eq!(from_spec.errors, compiled.errors);
-        assert_eq!(from_spec.warnings, compiled.warnings);
+        assert!(
+            spec.checks.iter().any(|check| check.id == id && check.required),
+            "{id} is a required GTA SA check"
+        );
     }
-    fs::remove_dir_all(&scratch).expect("remove test root");
+    assert!(spec
+        .checks
+        .iter()
+        .any(|check| check.id.starts_with("essentials-") && !check.required));
 }
 
 #[test]

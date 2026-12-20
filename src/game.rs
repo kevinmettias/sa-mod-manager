@@ -11,8 +11,6 @@ mod content_guidance;
 #[cfg(test)]
 mod runtime_logs;
 #[cfg(test)]
-mod bootstrap_checks;
-#[cfg(test)]
 mod adoption;
 mod unknown_folder_placement;
 mod foreign_content;
@@ -34,8 +32,6 @@ pub(crate) use self::resolution::{
     saves_spec_for_adapter, strategy_ids_for_adapter,
 };
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
-#[cfg(test)]
-pub(crate) use self::bootstrap_checks::BootstrapKind;
 #[cfg(test)]
 pub(crate) use self::adoption::AdoptStyle;
 pub(crate) use self::unknown_folder_placement::SourceShape;

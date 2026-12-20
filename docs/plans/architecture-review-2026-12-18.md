@@ -429,7 +429,10 @@ CLEO, ModLoader or OpenIV behavior.
    and tie-breaking logic. Adoption no longer has an unresolved-root ModLoader
    fallback: a game folder no loaded package recognizes yields an empty report
    that names the missing package capability instead of scanning `modloader/`
-   and root ASIs.
+   and root ASIs. The compiled bootstrap strategy tables and collectors are
+   retired: bootstrap checks, executable/LAA entries and Saints Row layouts come
+   only from loaded packages' `bootstrap.toml`, with tests asserting the bundled
+   package data directly instead of comparing it against compiled oracles.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or
