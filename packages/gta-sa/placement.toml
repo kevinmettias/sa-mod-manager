@@ -1,5 +1,17 @@
 game_directories = ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"]
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
+root_phrases = [
+    "gta folder",
+    "gta directory",
+    "gta sa folder",
+    "gta sa directory",
+    "gta san andreas folder",
+    "gta san andreas directory",
+    "folder where gta sa exe",
+    "directory where gta sa exe",
+    "folder with gta sa exe",
+    "gta sa exe",
+]
 
 [readme_targets]
 cleo = "CLEO"

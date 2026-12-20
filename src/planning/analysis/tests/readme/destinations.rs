@@ -62,6 +62,7 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
 fn readme_normalizes_weird_formatting_and_fuzzy_root_targets()
 {
     let root = test_root("readme_weird_formatting");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write game executable");
     let package = root.join("root-asi.zip");
     write_zip_package(
         &package,

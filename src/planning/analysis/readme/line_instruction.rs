@@ -449,6 +449,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
         line: &evidence_context,
         install_verb,
         install_section,
+        game_root_aliases: inputs.game_root_aliases,
     });
     // Deletion guidance is not a copy destination; keep it out of auto.
     if ["delete", "remove", "apagar", "borrar", "eliminar"].iter().any(|word| lower.contains(word))

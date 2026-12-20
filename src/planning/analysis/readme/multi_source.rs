@@ -63,7 +63,9 @@ pub(in crate::planning::analysis) fn readme_multi_folder_instructions(
             continue;
         }
         let words = name_words(&quoted.to_ascii_lowercase());
-        if words == "cleo" || words == "modloader"
+        if crate::constants::is_cleo_folder_word(&words)
+            || crate::constants::is_modloader_folder_word(&words)
+            || inputs.game_context.readme_loader_named(&words)
         {
             push_named_folder(&mut items, words);
             continue;
@@ -139,6 +141,7 @@ pub(in crate::planning::analysis) fn readme_multi_folder_instructions(
             line: &local_context,
             install_verb: true,
             install_section: false,
+            game_root_aliases: inputs.game_root_aliases,
         });
         let readme_instruction_value = readme_instruction(
             &instruction_context,

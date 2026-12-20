@@ -451,7 +451,13 @@ and removing the package leaves only the missing-capability error.
    are test-only parity oracles, and UI runtime checks read package metadata
    (`has_modloader_runtime`). Loader readme phrases come only from package
    `readme.toml` (the compiled phrase table is a test-only parity oracle and
-   `loader_readme_phrases.rs` left the allowlist). Game-panel placement
+   `loader_readme_phrases.rs` left the allowlist). Install-root readme phrases
+   ("gta sa exe", "gta folder", ...) now come only from package
+   `placement.toml` `root_phrases` merged into `install_root_aliases`; the
+   compiled GTA phrase fallback is gone, copy-confidence wording checks use
+   the resolved aliases, and quoted multi-source folder words read package
+   component rules and loader names instead of literal CLEO/ModLoader words.
+   Game-panel placement
    guidance and the OpenIV-scaffold flag come from package `game.toml` `[ui]`
    metadata (`placement.rs` left the allowlist). The remaining compiled
    adapter tables (adoption, bootstrap checks, online services, runtime logs,

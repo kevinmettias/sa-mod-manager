@@ -166,6 +166,8 @@ pub(crate) struct PlacementSpec
     pub(crate) overlay_folders: Vec<String>,
     /// Wrapper folder names that name the game itself and are stripped.
     pub(crate) root_aliases: Vec<String>,
+    /// Readme phrases that name the install folder for this package.
+    pub(crate) root_phrases: Vec<String>,
     /// Game-folder names readme placement treats as game directories beside
     /// the readme's named folders.
     pub(crate) game_directories: Vec<String>,
@@ -1291,6 +1293,11 @@ impl PackageSet
             .as_ref()
             .map(|spec| spec.root_aliases.clone())
             .unwrap_or_default();
+        let mut root_phrases = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.root_phrases.clone())
+            .unwrap_or_default();
         let mut game_directories = package
             .placement
             .as_ref()
@@ -1340,6 +1347,13 @@ impl PackageSet
                         root_aliases.push(alias);
                     }
                 }
+                for phrase in dependency_placement.root_phrases
+                {
+                    if !root_phrases.contains(&phrase)
+                    {
+                        root_phrases.push(phrase);
+                    }
+                }
                 for folder in dependency_placement.game_directories
                 {
                     if !game_directories.contains(&folder)
@@ -1367,6 +1381,7 @@ impl PackageSet
             && destinations.is_empty()
             && overlay_folders.is_empty()
             && root_aliases.is_empty()
+            && root_phrases.is_empty()
             && game_directories.is_empty()
             && readme_asset_folders.is_empty()
             && readme_targets.is_empty()
@@ -1378,6 +1393,7 @@ impl PackageSet
             destinations,
             overlay_folders,
             root_aliases,
+            root_phrases,
             game_directories,
             readme_asset_folders,
             readme_targets,
@@ -4500,6 +4516,16 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         }
         None => (Vec::new(), Vec::new()),
     };
+    let mut root_phrases = optional_string_list(&root, "root_phrases")?;
+    for phrase in &mut root_phrases
+    {
+        let trimmed = phrase.trim().to_ascii_lowercase();
+        if trimmed.is_empty()
+        {
+            return Err("root phrase must not be empty".to_string());
+        }
+        *phrase = trimmed;
+    }
     let keep_unknown_folders = match root.get("keep_unknown_folders")
     {
         None => false,
@@ -4540,6 +4566,7 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         destinations: map,
         overlay_folders,
         root_aliases,
+        root_phrases,
         game_directories,
         readme_asset_folders,
         readme_targets,

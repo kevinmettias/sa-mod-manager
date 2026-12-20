@@ -1,6 +1,6 @@
 //! Turns a parsed line into a scored instruction: drafts, confidence scores and review-only offers.
 
-use super::{ReadmeDocument, ReadmeAction, ReadmeInstruction, has_game_root_mention, has_cleo_mention, has_modloader_mention};
+use super::{ReadmeDocument, ReadmeAction, ReadmeInstruction, has_install_folder_name, has_cleo_mention, has_modloader_mention};
 
 pub(in crate::planning::analysis) const COPY_SCORE_BASE: f32 = 0.35;
 
@@ -47,6 +47,7 @@ pub(in crate::planning::analysis) struct CopyInstructionScoreInput<'a>
     pub(in crate::planning::analysis) line: &'a str,
     pub(in crate::planning::analysis) install_verb: bool,
     pub(in crate::planning::analysis) install_section: bool,
+    pub(in crate::planning::analysis) game_root_aliases: &'a [String],
 }
 
 /// An instruction kept for human review: it names something the parser cannot
@@ -113,7 +114,9 @@ pub(in crate::planning::analysis) fn copy_instruction_score(input: CopyInstructi
         reasons.push("inside install/manual section".to_string());
     }
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if has_game_root_mention(input.line) || has_cleo_mention(input.line) || has_modloader_mention(input.line)
+    if has_install_folder_name(input.line, input.game_root_aliases)
+        || has_cleo_mention(input.line)
+        || has_modloader_mention(input.line)
     {
         confidence += COPY_SCORE_CONTEXT_BONUS;
         reasons.push("target wording is explicit".to_string());

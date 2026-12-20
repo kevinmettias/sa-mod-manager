@@ -39,6 +39,16 @@ pub(in crate::planning::analysis) fn install_root_aliases(context: &GameContext)
         .placement_spec()
         .map(|spec| spec.root_aliases.clone())
         .unwrap_or_default();
+    if let Some(spec) = context.placement_spec()
+    {
+        for phrase in &spec.root_phrases
+        {
+            if !aliases.contains(phrase)
+            {
+                aliases.push(phrase.clone());
+            }
+        }
+    }
     let display_name: Option<String> = context
         .install
         .as_ref()
@@ -97,17 +107,7 @@ pub(in crate::planning::analysis) fn has_game_root_mention(line: &str) -> bool
         || line.contains("installation directory")
         || line.contains("game folder")
         || line.contains("game directory")
-        || line.contains("gta folder")
-        || line.contains("gta directory")
-        || line.contains("gta sa folder")
-        || line.contains("gta sa directory")
-        || line.contains("gta san andreas folder")
-        || line.contains("gta san andreas directory")
         || line.contains("folder with the game")
-        || line.contains("folder where gta sa exe")
-        || line.contains("directory where gta sa exe")
-        || line.contains("folder with gta sa exe")
-        || line.contains("gta sa exe")
         || line.contains("carpeta del juego")
         || line.contains("directorio del juego")
         || line.contains("pasta do jogo")
