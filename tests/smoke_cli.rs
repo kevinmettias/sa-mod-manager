@@ -2162,6 +2162,23 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
         inspected_save_text.contains("no loaded package enables the compiled GTA SA save codec"),
         "package-less save inspection reports the missing package capability: {inspected_save_text}"
     );
+    let archive_fixture = root.join("gta3.img");
+    fs::write(&archive_fixture, b"VER2").expect("write archive fixture");
+    let inspected_archive = run_failing_with_env(
+        &root,
+        &["asset", "inspect", &archive_fixture.display().to_string()],
+        &env,
+    );
+    let inspected_archive_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&inspected_archive.stdout),
+        String::from_utf8_lossy(&inspected_archive.stderr)
+    );
+    assert!(
+        inspected_archive_text
+            .contains("no loaded package enables the compiled GTA SA IMG archive codec"),
+        "package-less asset inspection reports the missing package capability: {inspected_archive_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

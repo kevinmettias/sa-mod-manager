@@ -105,6 +105,18 @@ fn map_error(error: sa_mod_manager_gta_sa_img::ImgError) -> AppError
     return AppError::from(error);
 }
 
+#[cfg(feature = "game-support")]
+fn ensure_compiled_img_archive() -> Result<(), AppError>
+{
+    if !crate::capabilities::compiled_img_archive_declared()
+    {
+        return Err(AppError::Usage(
+            "no loaded package enables the compiled GTA SA IMG archive codec".to_string(),
+        ));
+    }
+    return Ok(());
+}
+
 #[cfg(not(feature = "game-support"))]
 fn unsupported() -> AppError
 {
@@ -118,6 +130,7 @@ pub(crate) fn inspect_img_archive(
     filter: Option<&str>,
 ) -> Result<ImgInfo, AppError>
 {
+    ensure_compiled_img_archive()?;
     return sa_mod_manager_gta_sa_img::inspect_img_archive(path, limit, filter)
         .map_err(map_error);
 }
@@ -139,6 +152,7 @@ pub(crate) fn extract_img_entry(
     output: &Path,
 ) -> Result<ImgEntryReport, AppError>
 {
+    ensure_compiled_img_archive()?;
     return sa_mod_manager_gta_sa_img::extract_img_entry(source, entry_name, output)
         .map_err(map_error);
 }
@@ -161,6 +175,7 @@ pub(crate) fn replace_img_entry(
     output: &Path,
 ) -> Result<ImgTransformReport, AppError>
 {
+    ensure_compiled_img_archive()?;
     return sa_mod_manager_gta_sa_img::replace_img_entry(source, entry_name, payload, output)
         .map_err(map_error);
 }
@@ -183,6 +198,7 @@ pub(crate) fn remove_img_entry(
     output: &Path,
 ) -> Result<ImgRemoveReport, AppError>
 {
+    ensure_compiled_img_archive()?;
     return sa_mod_manager_gta_sa_img::remove_img_entry(source, entry_name, output)
         .map_err(map_error);
 }
@@ -200,6 +216,7 @@ pub(crate) fn remove_img_entry(
 #[cfg(feature = "game-support")]
 pub(crate) fn verify_img_archive(path: &Path) -> Result<ImgVerification, AppError>
 {
+    ensure_compiled_img_archive()?;
     return sa_mod_manager_gta_sa_img::verify_img_archive(path).map_err(map_error);
 }
 

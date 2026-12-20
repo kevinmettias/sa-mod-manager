@@ -9,7 +9,7 @@ pub(crate) const HOST_CONTRACT: &str = "1.0-draft";
 
 const PACKAGE_MANIFEST_NAME: &str = "package.toml";
 
-const KNOWN_ENVELOPE_KEYS: [&str; 8] = [
+const KNOWN_ENVELOPE_KEYS: [&str; 9] = [
     "id",
     "version",
     "contract",
@@ -18,6 +18,7 @@ const KNOWN_ENVELOPE_KEYS: [&str; 8] = [
     "depends",
     "compiled_adapter",
     "compiled_save_codec",
+    "compiled_img_archive",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -901,6 +902,8 @@ pub(crate) struct LoadedPackage
     pub(crate) compiled_adapter: bool,
     /// Whether this package enables a compiled host save codec fallback.
     pub(crate) compiled_save_codec: bool,
+    /// Whether this package enables a compiled host IMG archive codec fallback.
+    pub(crate) compiled_img_archive: bool,
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) readme: Option<ReadmeSpec>,
@@ -2323,16 +2326,24 @@ pub(crate) fn load_packages(roots: &PackageRoots) -> Result<PackageSet, AppError
     });
 }
 
-/// Whether any loaded package enables a compiled host save codec fallback.
-/// The declaration lives in package data (`compiled_save_codec = true`), so
-/// removing the package removes the compiled fallback rather than leaving
-/// game-specific save behavior behind. Cached by the loaded roots' metadata
-/// so repeated save lookups do not re-hash every package tree.
-pub(crate) fn compiled_save_codec_declared() -> bool
+/// Compiled host codecs a loaded package opt in to. The declarations live in
+/// package data (`compiled_save_codec = true`, `compiled_img_archive = true`),
+/// so removing the package removes the compiled fallback rather than leaving
+/// game-specific save or archive behavior behind.
+#[derive(Clone, Copy, Default)]
+struct CompiledFallbackFlags
+{
+    save_codec: bool,
+    img_archive: bool,
+}
+
+/// Declared compiled fallback flags for the current package roots, cached by
+/// the roots' metadata so repeated lookups do not re-hash every package tree.
+fn compiled_fallback_flags() -> CompiledFallbackFlags
 {
     let Ok(roots) = platform_package_roots() else
     {
-        return false;
+        return CompiledFallbackFlags::default();
     };
     let mut signature = Vec::new();
     for root in roots
@@ -2348,27 +2359,47 @@ pub(crate) fn compiled_save_codec_declared() -> bool
         ));
     }
     static CACHE: std::sync::OnceLock<
-        std::sync::Mutex<Option<(Vec<(PathBuf, Option<std::time::SystemTime>)>, bool)>>,
+        std::sync::Mutex<
+            Option<(Vec<(PathBuf, Option<std::time::SystemTime>)>, CompiledFallbackFlags)>,
+        >,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
     let mut guard = cache
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some((known, declared)) = guard.as_ref()
+    if let Some((known, flags)) = guard.as_ref()
         && *known == signature
     {
-        return *declared;
+        return *flags;
     }
-    let declared = load_packages(&roots).is_ok_and(|packages| {
-        packages.records().iter().any(|record| {
-            matches!(
-                &record.outcome,
-                PackageOutcome::Loaded(package) if package.compiled_save_codec
-            )
-        })
-    });
-    *guard = Some((signature, declared));
-    return declared;
+    let mut flags = CompiledFallbackFlags::default();
+    if let Ok(packages) = load_packages(&roots)
+    {
+        for record in packages.records()
+        {
+            let PackageOutcome::Loaded(package) = &record.outcome else
+            {
+                continue;
+            };
+            flags.save_codec = flags.save_codec || package.compiled_save_codec;
+            flags.img_archive = flags.img_archive || package.compiled_img_archive;
+        }
+    }
+    *guard = Some((signature, flags));
+    return flags;
+}
+
+/// Whether any loaded package enables a compiled host save codec fallback.
+pub(crate) fn compiled_save_codec_declared() -> bool
+{
+    return compiled_fallback_flags().save_codec;
+}
+
+/// Whether any loaded package enables a compiled host IMG archive codec
+/// fallback.
+pub(crate) fn compiled_img_archive_declared() -> bool
+{
+    return compiled_fallback_flags().img_archive;
 }
 
 /// A loaded package version: numeric `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`.
@@ -2815,6 +2846,18 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
             flag
         }
     };
+    let compiled_img_archive = match table.get("compiled_img_archive")
+    {
+        None => false,
+        Some(value) =>
+        {
+            let Some(flag) = value.as_bool() else
+            {
+                return Err("field `compiled_img_archive` must be a boolean".to_string());
+            };
+            flag
+        }
+    };
         let capability_texts = string_list(table, "capabilities")?;
     let mut capabilities = Vec::with_capacity(capability_texts.len());
     for capability in &capability_texts
@@ -3038,6 +3081,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         game,
         compiled_adapter,
         compiled_save_codec,
+        compiled_img_archive,
         capabilities,
         metadata,
         readme,
