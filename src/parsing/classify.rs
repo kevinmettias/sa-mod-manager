@@ -17,7 +17,7 @@ fn insert_component_for_rule(
 {
     if is_component_rule_match(lower, rule)
     {
-        component_paths.insert(rule.component);
+        component_paths.insert(rule.component.clone());
     }
 }
 

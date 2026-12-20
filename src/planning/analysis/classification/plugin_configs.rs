@@ -184,7 +184,7 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
         {
             Some(mirror) =>
             {
-                component_paths.extend(mirror.component);
+                component_paths.extend(mirror.component.clone());
             }
             None if !cleo_config =>
             {

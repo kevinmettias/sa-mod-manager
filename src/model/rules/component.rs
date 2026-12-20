@@ -1,8 +1,10 @@
 use crate::prelude::*;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub(crate) enum Component
 {
+    /// A package-defined open component id from `components.toml`.
+    Custom(ComponentId),
     ModLoader,
     ModLoaderContent,
     Cleo,
@@ -44,6 +46,7 @@ impl fmt::Display for Component
             Component::Text => write!(f, "text/GXT"),
             Component::Anim => write!(f, "animation"),
             Component::Audio => write!(f, "audio"),
+            Component::Custom(id) => write!(f, "{id}"),
         };
     }
 }

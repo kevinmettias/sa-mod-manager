@@ -400,6 +400,44 @@ fn bundled_context_rules_package_matches_compiled_context_rules()
     assert_eq!(from_package, compiled);
 }
 
+#[test]
+fn package_component_rules_keep_open_component_ids()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-open-component-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    let package = root.join("packages").join("open-rules");
+    fs::create_dir_all(&package).expect("create package directory");
+    fs::write(
+        package.join("package.toml"),
+        "id = \"open-rules\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"open-rules\"\ncapabilities = [\"components\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        package.join("components.toml"),
+        "[[component]]\nid = \"seventh-route\"\nsuffixes = [\".sev\"]\n",
+    )
+    .expect("write component rule");
+    let packages = crate::capabilities::load_packages(&crate::capabilities::PackageRoots {
+        configured: vec![root.join("packages")],
+        installed: root.join("installed"),
+        bundled: root.join("bundled"),
+    })
+    .expect("load packages");
+    let rules = super::resolution::component_rules_from_packages(&packages);
+    assert_eq!(rules.len(), 1);
+    assert_eq!(
+        rules[0].component,
+        Component::Custom(crate::prelude::ComponentId::parse("seventh-route").expect("id"))
+    );
+    let mut paths = BTreeSet::new();
+    super::super::parsing::classify_component("pack.thing.sev", &mut paths);
+    assert!(paths.is_empty(), "the settings singleton is not this temp registry");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 fn empty_environment() -> EnvironmentOverrides
 {
     return EnvironmentOverrides {
