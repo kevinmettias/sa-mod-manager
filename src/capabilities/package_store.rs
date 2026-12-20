@@ -312,6 +312,7 @@ pub(crate) struct InfrastructureSpec
     pub(crate) checks: Vec<InfrastructureCheckSpec>,
     pub(crate) loader: Option<InfrastructureLoaderSpec>,
     pub(crate) runtimes: Vec<InfrastructureRuntimeSpec>,
+    pub(crate) script_hooks: Vec<String>,
 }
 
 /// One launchable variant a package declares: an edition or episode set with
@@ -1773,11 +1774,19 @@ fn merge_infrastructure_dependencies(resolved: &mut LoadedPackage, dependencies:
                 spec.runtimes.push(runtime.clone());
             }
         }
+        for hook in &infrastructure.script_hooks
+        {
+            if !spec.script_hooks.contains(hook)
+            {
+                spec.script_hooks.push(hook.clone());
+            }
+        }
     }
     resolved.infrastructure = (declared
         || !spec.checks.is_empty()
         || spec.loader.is_some()
-        || !spec.runtimes.is_empty())
+        || !spec.runtimes.is_empty()
+        || !spec.script_hooks.is_empty())
     .then_some(spec);
 }
 
@@ -4228,7 +4237,15 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             runtimes.push(InfrastructureRuntimeSpec { name, asi, folder, kind });
         }
     }
-    if checks.is_empty() && loader.is_none() && runtimes.is_empty()
+    let script_hooks: Vec<String> = optional_string_list(&root, "script_hooks")?
+        .into_iter()
+        .map(|hook| hook.trim().to_string())
+        .filter(|hook| !hook.is_empty())
+        .collect();
+    if checks.is_empty()
+        && loader.is_none()
+        && runtimes.is_empty()
+        && script_hooks.is_empty()
     {
         return Err(format!("{} declares no infrastructure checks", path.display()));
     }
@@ -4236,6 +4253,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
         checks,
         loader,
         runtimes,
+        script_hooks,
     });
 }
 

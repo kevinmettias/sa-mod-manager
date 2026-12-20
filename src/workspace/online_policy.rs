@@ -403,27 +403,35 @@ fn deployed_content(game_root: &Path) -> Vec<String>
     return content;
 }
 
-/// The script hook a GTA V game loads its script mods through.
-const SCRIPT_HOOK_V: &str = "ScriptHookV.dll";
-/// The folders an ASI loader loads `.asi` plugins from, beside the game
-/// folder itself (the Ultimate ASI Loader searches `scripts` and `plugins`).
-const ASI_SEARCH_FOLDERS: [&str; 3] = ["", "scripts", "plugins"];
-
 /// Files in the game folder that load code into the game, wherever they came
-/// from: an ASI loader, the script hook and every `.asi` where a loader looks
-/// for one. Most modded games had them copied in by hand before any manager;
-/// the baseline tracks none of them. A loader can take names (`dxgi.dll`) a
-/// list of loaders does not hold, so the plugins it loads count on their own.
+/// from: an ASI loader, the package-declared script hooks and every `.asi`
+/// where a loader looks for one. Most modded games had them copied in by hand
+/// before any manager; the baseline tracks none of them. A loader can take
+/// names (`dxgi.dll`) a list of loaders does not hold, so the plugins it loads
+/// count on their own.
 fn code_loading_files(game_root: &Path) -> Vec<String>
 {
+    let context = crate::game::GameContext::resolve(game_root);
     let mut files: Vec<String> = super::infrastructure::installed_asi_loader(game_root)
         .into_iter()
         .collect();
-    if game_root.join(SCRIPT_HOOK_V).is_file()
+    let Some(spec) = context.infrastructure_spec() else
     {
-        files.push(SCRIPT_HOOK_V.to_string());
+        return files;
+    };
+    for hook in &spec.script_hooks
+    {
+        if game_root.join(hook).is_file()
+        {
+            files.push(hook.clone());
+        }
     }
-    for folder in ASI_SEARCH_FOLDERS
+    let search_folders: Vec<&str> = spec
+        .loader
+        .as_ref()
+        .map(|loader| loader.search_folders.iter().map(String::as_str).collect())
+        .unwrap_or_default();
+    for folder in search_folders
     {
         let scripts = list_matching(&game_root.join(folder), |path| has_extension_equal_to(path, "asi")).unwrap_or_default();
         files.extend(scripts.iter().filter_map(|path| path.strip_prefix(game_root).ok()).map(|relative| relative.to_string_lossy().replace('\\', "/")));

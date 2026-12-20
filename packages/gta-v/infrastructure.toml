@@ -1,0 +1,2 @@
+# Script hooks that load script mods into a GTA V install.
+script_hooks = ["ScriptHookV.dll"]
