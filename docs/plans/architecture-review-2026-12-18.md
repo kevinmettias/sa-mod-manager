@@ -181,7 +181,7 @@ from configured roots, and are self-contained directories ready to move).
    crate (`sa-mod-manager-cleo-deps`), the CLEO log/config/FXT parsers
    (`sa-mod-manager-cleo-diagnostics`), the CLEO runtime detection, inventory
    and health crate (`sa-mod-manager-cleo-runtime`), the ModLoader ini,
-   priority, log, managed-profile and sandbox-path config crate
+   priority, log, managed-profile, folder-ordering and sandbox-path config crate
    (`sa-mod-manager-modloader-ini`), the shared safe-name helpers in
    `sa-mod-manager-content-identity`, the executable plugin
    sandbox host (`sa-mod-manager-plugin-host`), and the conflict/deployment/launch/load-order
