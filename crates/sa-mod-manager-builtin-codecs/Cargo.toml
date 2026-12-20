@@ -1,0 +1,15 @@
+[package]
+name = "sa-mod-manager-builtin-codecs"
+version = "0.1.0"
+edition = "2024"
+description = "Official codec implementations exposed through the package executable plugin contract"
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-gta-sa-codec = { path = "../sa-mod-manager-gta-sa-codec" }
+sa-mod-manager-gta-v-codec = { path = "../sa-mod-manager-gta-v-codec" }
+sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }
+sa-mod-manager-plugin-host = { path = "../sa-mod-manager-plugin-host" }
+serde_json = "1"

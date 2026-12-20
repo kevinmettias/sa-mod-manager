@@ -43,6 +43,18 @@ pub struct ExternalCodec
     pub contract: String,
 }
 
+/// A host-compiled plugin that speaks the same JSON operation contract as a
+/// sandboxed WebAssembly plugin module, with the host enforcing its contract
+/// version and request/response validation.
+pub trait NativePlugin
+{
+    fn invoke(
+        &self,
+        request: &serde_json::Value,
+        install_root: &Path,
+    ) -> Result<serde_json::Value, PluginError>;
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MapImage
 {
@@ -554,19 +566,37 @@ fn base_request<'a>(codec: &'a ExternalCodec, operation: &'a str) -> SandboxRequ
     };
 }
 
-pub fn item_names(
+fn execute_native(
+    plugin: &dyn NativePlugin,
     codec: &ExternalCodec,
     install_root: &Path,
-    file: &str,
-    prefix: &str,
+    request: &SandboxRequest<'_>,
+) -> Result<String, PluginError>
+{
+    if codec.contract != EXTERNAL_CODEC_CONTRACT
+    {
+        return Err(sandbox_error(
+            codec,
+            format!(
+                "module contract `{}` is not supported (host contract is `{EXTERNAL_CODEC_CONTRACT}`)",
+                codec.contract
+            ),
+        ));
+    }
+    let payload = serde_json::to_value(request)
+        .map_err(|err| sandbox_error(codec, format!("cannot encode request: {err}")))?;
+    let response = plugin.invoke(&payload, install_root)?;
+    return serde_json::to_string(&response)
+        .map_err(|err| sandbox_error(codec, format!("cannot encode response: {err}")));
+}
+
+fn parse_item_names(
+    codec: &ExternalCodec,
+    text: &str,
 ) -> Result<Option<Vec<(String, String)>>, PluginError>
 {
-    let mut request = base_request(codec, "item_names");
-    request.file = Some(file);
-    request.prefix = Some(prefix);
-    let text = execute(codec, install_root, &request)?;
     let response: ItemNamesResponse =
-        serde_json::from_str(&text).map_err(|err| response_error(codec, "item_names", err))?;
+        serde_json::from_str(text).map_err(|err| response_error(codec, "item_names", err))?;
     let Some(items) = response.items else
     {
         return Ok(None);
@@ -580,35 +610,23 @@ pub fn item_names(
     return Ok(Some(names));
 }
 
-pub fn source_identity(
+fn parse_source_identity(
     codec: &ExternalCodec,
-    install_root: &Path,
-    grid: Option<[usize; 2]>,
-    name: Option<&str>,
+    text: &str,
 ) -> Result<Option<String>, PluginError>
 {
-    let mut request = base_request(codec, "source_identity");
-    request.grid = grid;
-    request.name = name;
-    let text = execute(codec, install_root, &request)?;
     let response: SourceIdentityResponse =
-        serde_json::from_str(&text).map_err(|err| response_error(codec, "source_identity", err))?;
+        serde_json::from_str(text).map_err(|err| response_error(codec, "source_identity", err))?;
     return Ok(response.identity);
 }
 
-pub fn map_image(
+fn parse_map_image(
     codec: &ExternalCodec,
-    install_root: &Path,
-    grid: Option<[usize; 2]>,
-    name: Option<&str>,
+    text: &str,
 ) -> Result<Option<MapImage>, PluginError>
 {
-    let mut request = base_request(codec, "map_image");
-    request.grid = grid;
-    request.name = name;
-    let text = execute(codec, install_root, &request)?;
     let response: MapImageResponse =
-        serde_json::from_str(&text).map_err(|err| response_error(codec, "map_image", err))?;
+        serde_json::from_str(text).map_err(|err| response_error(codec, "map_image", err))?;
     let Some(payload) = response.image else
     {
         return Ok(None);
@@ -643,17 +661,13 @@ pub fn map_image(
     }));
 }
 
-pub fn decrypt_save(
+fn parse_decrypt_save(
     codec: &ExternalCodec,
-    install_root: &Path,
-    bytes: &[u8],
+    text: &str,
 ) -> Result<Option<Vec<u8>>, PluginError>
 {
-    let mut request = base_request(codec, "decrypt_save");
-    request.bytes_hex = Some(encode_hex(bytes));
-    let text = execute(codec, install_root, &request)?;
     let response: SaveBytesResponse =
-        serde_json::from_str(&text).map_err(|err| response_error(codec, "decrypt_save", err))?;
+        serde_json::from_str(text).map_err(|err| response_error(codec, "decrypt_save", err))?;
     let Some(bytes_hex) = response.bytes_hex else
     {
         return Ok(None);
@@ -663,15 +677,13 @@ pub fn decrypt_save(
     return Ok(Some(decoded));
 }
 
-pub fn marker_positions(
+fn parse_marker_positions(
     codec: &ExternalCodec,
-    install_root: &Path,
+    text: &str,
 ) -> Result<Option<Vec<[f64; 2]>>, PluginError>
 {
-    let request = base_request(codec, "marker_positions");
-    let text = execute(codec, install_root, &request)?;
     let response: MarkerPositionsResponse =
-        serde_json::from_str(&text).map_err(|err| response_error(codec, "marker_positions", err))?;
+        serde_json::from_str(text).map_err(|err| response_error(codec, "marker_positions", err))?;
     let Some(positions) = response.positions else
     {
         return Ok(None);
@@ -688,4 +700,219 @@ pub fn marker_positions(
         ));
     }
     return Ok(Some(positions));
+}
+
+pub fn item_names(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    file: &str,
+    prefix: &str,
+) -> Result<Option<Vec<(String, String)>>, PluginError>
+{
+    let mut request = base_request(codec, "item_names");
+    request.file = Some(file);
+    request.prefix = Some(prefix);
+    let text = execute(codec, install_root, &request)?;
+    return parse_item_names(codec, &text);
+}
+
+pub fn native_item_names(
+    plugin: &dyn NativePlugin,
+    codec: &ExternalCodec,
+    install_root: &Path,
+    file: &str,
+    prefix: &str,
+) -> Result<Option<Vec<(String, String)>>, PluginError>
+{
+    let mut request = base_request(codec, "item_names");
+    request.file = Some(file);
+    request.prefix = Some(prefix);
+    let text = execute_native(plugin, codec, install_root, &request)?;
+    return parse_item_names(codec, &text);
+}
+
+pub fn source_identity(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    grid: Option<[usize; 2]>,
+    name: Option<&str>,
+) -> Result<Option<String>, PluginError>
+{
+    let mut request = base_request(codec, "source_identity");
+    request.grid = grid;
+    request.name = name;
+    let text = execute(codec, install_root, &request)?;
+    return parse_source_identity(codec, &text);
+}
+
+pub fn native_source_identity(
+    plugin: &dyn NativePlugin,
+    codec: &ExternalCodec,
+    install_root: &Path,
+    grid: Option<[usize; 2]>,
+    name: Option<&str>,
+) -> Result<Option<String>, PluginError>
+{
+    let mut request = base_request(codec, "source_identity");
+    request.grid = grid;
+    request.name = name;
+    let text = execute_native(plugin, codec, install_root, &request)?;
+    return parse_source_identity(codec, &text);
+}
+
+pub fn map_image(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    grid: Option<[usize; 2]>,
+    name: Option<&str>,
+) -> Result<Option<MapImage>, PluginError>
+{
+    let mut request = base_request(codec, "map_image");
+    request.grid = grid;
+    request.name = name;
+    let text = execute(codec, install_root, &request)?;
+    return parse_map_image(codec, &text);
+}
+
+pub fn native_map_image(
+    plugin: &dyn NativePlugin,
+    codec: &ExternalCodec,
+    install_root: &Path,
+    grid: Option<[usize; 2]>,
+    name: Option<&str>,
+) -> Result<Option<MapImage>, PluginError>
+{
+    let mut request = base_request(codec, "map_image");
+    request.grid = grid;
+    request.name = name;
+    let text = execute_native(plugin, codec, install_root, &request)?;
+    return parse_map_image(codec, &text);
+}
+
+pub fn decrypt_save(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, PluginError>
+{
+    let mut request = base_request(codec, "decrypt_save");
+    request.bytes_hex = Some(encode_hex(bytes));
+    let text = execute(codec, install_root, &request)?;
+    return parse_decrypt_save(codec, &text);
+}
+
+pub fn native_decrypt_save(
+    plugin: &dyn NativePlugin,
+    codec: &ExternalCodec,
+    install_root: &Path,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, PluginError>
+{
+    let mut request = base_request(codec, "decrypt_save");
+    request.bytes_hex = Some(encode_hex(bytes));
+    let text = execute_native(plugin, codec, install_root, &request)?;
+    return parse_decrypt_save(codec, &text);
+}
+
+pub fn marker_positions(
+    codec: &ExternalCodec,
+    install_root: &Path,
+) -> Result<Option<Vec<[f64; 2]>>, PluginError>
+{
+    let request = base_request(codec, "marker_positions");
+    let text = execute(codec, install_root, &request)?;
+    return parse_marker_positions(codec, &text);
+}
+
+pub fn native_marker_positions(
+    plugin: &dyn NativePlugin,
+    codec: &ExternalCodec,
+    install_root: &Path,
+) -> Result<Option<Vec<[f64; 2]>>, PluginError>
+{
+    let request = base_request(codec, "marker_positions");
+    let text = execute_native(plugin, codec, install_root, &request)?;
+    return parse_marker_positions(codec, &text);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    struct FixedPlugin
+    {
+        response: serde_json::Value,
+    }
+
+    impl NativePlugin for FixedPlugin
+    {
+        fn invoke(
+            &self,
+            request: &serde_json::Value,
+            _install_root: &Path,
+        ) -> Result<serde_json::Value, PluginError>
+        {
+            assert_eq!(
+                request.get("operation").and_then(serde_json::Value::as_str),
+                Some("item_names")
+            );
+            return Ok(self.response.clone());
+        }
+    }
+
+    fn codec(contract: &str) -> ExternalCodec
+    {
+        return ExternalCodec {
+            codec_id: "seventh.items".to_string(),
+            module_path: PathBuf::new(),
+            contract: contract.to_string(),
+        };
+    }
+
+    #[test]
+    fn a_native_plugin_uses_the_codec_contract_and_response_validation()
+    {
+        let plugin = FixedPlugin {
+            response: serde_json::json!({ "items": [["key", "Name"]] }),
+        };
+        let names = native_item_names(
+            &plugin,
+            &codec(EXTERNAL_CODEC_CONTRACT),
+            Path::new("."),
+            "items.dat",
+            "prefix",
+        )
+        .expect("native response passes the shared parser");
+        assert_eq!(
+            names,
+            Some(vec![("key".to_string(), "Name".to_string())])
+        );
+
+        let error = native_item_names(
+            &plugin,
+            &codec("2.0"),
+            Path::new("."),
+            "items.dat",
+            "prefix",
+        )
+        .expect_err("native plugins enforce the same contract version");
+        assert!(
+            error.to_string().contains("not supported") && error.to_string().contains("2.0"),
+            "{error}"
+        );
+
+        let bad = FixedPlugin {
+            response: serde_json::json!({ "items": "not pairs" }),
+        };
+        let error = native_item_names(
+            &bad,
+            &codec(EXTERNAL_CODEC_CONTRACT),
+            Path::new("."),
+            "items.dat",
+            "prefix",
+        )
+        .expect_err("native responses pass the same validation");
+        assert!(error.to_string().contains("invalid response"), "{error}");
+    }
 }

@@ -106,11 +106,17 @@ from configured roots, and are self-contained directories ready to move).
    the historical compiled San Andreas fallback.
 3. **Built-in codecs:** which built-ins are active is package-declared through
    `codecs.toml` (`[[builtin]]`), with a parity test against the compiled
-   implementations. All compiled built-in codec implementations now live in
-   workspace crates (`sa-mod-manager-gta-v-codec`,
-   `sa-mod-manager-gta-sa-codec`, `sa-mod-manager-volition-codecs`) behind
-   thin host wrappers; official codecs still do not ship as sandboxed modules
-   through the external plugin contract.
+   implementations. All built-in codec implementations live in workspace
+   crates (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,
+   `sa-mod-manager-volition-codecs`) and are exposed by
+   `sa-mod-manager-builtin-codecs` as `NativePlugin` implementations of the
+   same JSON operation contract (`source_identity`, `map_image`,
+   `decrypt_save`, `item_names`, `marker_positions`) the sandboxed external
+   codec modules use. The plugin host enforces the same contract version,
+   request encoding and response validation for native and sandboxed codecs,
+   and core has no direct dependency on the game codec crates or their
+   wrapper types; official codecs remain host-compiled rather than shipping
+   as WebAssembly modules.
 4. **`TargetKind` / `Component` enums:** package component rules are matched
    before compiled detection, so a package can claim any path (including ones
    built-in detectors recognise) with an open `ComponentId` and route it
@@ -144,16 +150,21 @@ from configured roots, and are self-contained directories ready to move).
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, all game-owned codec crates
    (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,
-   `sa-mod-manager-volition-codecs`), the executable plugin sandbox host
+   `sa-mod-manager-volition-codecs`), the builtin plugin binder
+   (`sa-mod-manager-builtin-codecs`), the executable plugin sandbox host
    (`sa-mod-manager-plugin-host`), and the conflict/deployment/launch/load-order
    strategy crate (`sa-mod-manager-game-strategies`) are extracted workspace
    crates, and the architecture test forbids them from depending on the app;
-   no game is in an independent repository and the remaining doctor and
-   readme-analysis host code stays in this crate.
+   core no longer depends directly on the game codec crates or contains their
+   wrapper types. No game is in an independent repository and the remaining
+   doctor and readme-analysis host code stays in this crate.
 7. **Structural boundary enforcement:** the source scanner is test-based but
    now enforces production code after `#[cfg(test)]` items and forbids even
-   naming `GameAdapterId` in production. Crate-level dependency isolation
-   remains open.
+   naming `GameAdapterId` in production. The architecture test includes the
+   new builtin codec crate in the independent-crate guard. Crate-level
+   dependency isolation of core from game adapters/packages remains open
+   because the builtin codec binder and strategy crate are still workspace
+   dependencies of core.
 8. **Minor codec/contract points:** external modules override compiled ids
    (unit-tested and smoke-tested through the binary using a bundled builtin id);
    runtime contract-mismatch, invalid-response and rejected-operation validation

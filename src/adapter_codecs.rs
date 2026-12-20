@@ -3,11 +3,13 @@
 //! this registry value at startup and passes it to the generic engines. There
 //! is no global or static lookup.
 
-pub(crate) mod gta_sa;
 mod sandbox;
-pub(crate) mod gta_v;
-pub(crate) mod saints_row_2;
-pub(crate) mod saints_row_3;
+#[cfg(test)]
+mod gta_v;
+#[cfg(test)]
+mod saints_row_2;
+#[cfg(test)]
+mod saints_row_3;
 
 use crate::capabilities::world_map::MapImage;
 use crate::prelude::{AppError, CodecId, Path, PathBuf};
@@ -71,94 +73,28 @@ pub(crate) trait MarkerProvider
     ) -> Result<Option<Vec<[f64; 2]>>, AppError>;
 }
 
-struct GtaSaRadarCodec
+/// Host-compiled official codec invoked through the same JSON plugin contract
+/// and host validation as a sandboxed package codec module.
+struct BuiltinPluginCodec
 {
-    family: gta_sa::GtaSaCodecs,
+    plugin: Box<dyn sa_mod_manager_plugin_host::NativePlugin>,
 }
 
-impl SourceIdentityCodec for GtaSaRadarCodec
+impl BuiltinPluginCodec
 {
-    fn source_identity(
-        &self,
-        _codec_id: &str,
-        install_root: &Path,
-        grid: Option<[usize; 2]>,
-        _name: Option<&str>,
-    ) -> Result<Option<String>, AppError>
+    fn new(implementation: &str) -> Result<Self, String>
     {
-        return self.family.radar_source_identity(install_root, grid);
+        let Some(metadata) = sa_mod_manager_builtin_codecs::lookup(implementation) else
+        {
+            return Err(format!("unknown built-in codec implementation `{implementation}`"));
+        };
+        return Ok(Self {
+            plugin: metadata.plugin(),
+        });
     }
 }
 
-impl MapDecoder for GtaSaRadarCodec
-{
-    fn map_image(
-        &self,
-        _codec_id: &str,
-        install_root: &Path,
-        grid: Option<[usize; 2]>,
-        _name: Option<&str>,
-    ) -> Result<Option<MapImage>, AppError>
-    {
-        return self.family.radar_image(install_root, grid);
-    }
-}
-
-struct GtaSaPositionsCodec
-{
-    family: gta_sa::GtaSaCodecs,
-}
-
-impl SourceIdentityCodec for GtaSaPositionsCodec
-{
-    fn source_identity(
-        &self,
-        _codec_id: &str,
-        install_root: &Path,
-        _grid: Option<[usize; 2]>,
-        _name: Option<&str>,
-    ) -> Result<Option<String>, AppError>
-    {
-        return self.family.position_source_identity(install_root);
-    }
-}
-
-impl MarkerProvider for GtaSaPositionsCodec
-{
-    fn marker_positions(
-        &self,
-        codec_id: &str,
-        install_root: &Path,
-    ) -> Result<Option<Vec<[f64; 2]>>, AppError>
-    {
-        return self.family.marker_positions(codec_id, install_root);
-    }
-}
-
-struct GtaVSaveCodec
-{
-    family: gta_v::GtaVCodecs,
-}
-
-impl SaveDecoder for GtaVSaveCodec
-{
-    fn decrypt_save(
-        &self,
-        _codec_id: &str,
-        install_root: &Path,
-        bytes: &[u8],
-    ) -> Result<Option<Vec<u8>>, AppError>
-    {
-        return self.family.decrypt_save(install_root, bytes).map(Some);
-    }
-}
-
-struct SaintsRow2CtsCodec
-{
-    family: saints_row_2::SaintsRow2Codecs,
-}
-
-impl ItemNamesCodec for SaintsRow2CtsCodec
+impl ItemNamesCodec for BuiltinPluginCodec
 {
     fn item_names(
         &self,
@@ -168,50 +104,75 @@ impl ItemNamesCodec for SaintsRow2CtsCodec
         prefix: &str,
     ) -> Result<Option<Vec<(String, String)>>, AppError>
     {
-        return self.family.item_names(codec_id, install_root, file, prefix);
+        return sandbox::native_item_names(
+            self.plugin.as_ref(),
+            codec_id,
+            install_root,
+            file,
+            prefix,
+        );
     }
 }
 
-impl SourceIdentityCodec for SaintsRow2CtsCodec
+impl SourceIdentityCodec for BuiltinPluginCodec
 {
     fn source_identity(
         &self,
-        _codec_id: &str,
+        codec_id: &str,
         install_root: &Path,
-        _grid: Option<[usize; 2]>,
-        _name: Option<&str>,
+        grid: Option<[usize; 2]>,
+        name: Option<&str>,
     ) -> Result<Option<String>, AppError>
     {
-        return self
-            .family
-            .file_source_identity(install_root, "cds_sr2_city.cts")
-            .map(Some);
+        return sandbox::native_source_identity(
+            self.plugin.as_ref(),
+            codec_id,
+            install_root,
+            grid,
+            name,
+        );
     }
 }
 
-struct SaintsRow2CdsCodec
+impl MapDecoder for BuiltinPluginCodec
 {
-    family: saints_row_2::SaintsRow2Codecs,
-}
-
-impl SourceIdentityCodec for SaintsRow2CdsCodec
-{
-    fn source_identity(
+    fn map_image(
         &self,
-        _codec_id: &str,
+        codec_id: &str,
         install_root: &Path,
-        _grid: Option<[usize; 2]>,
-        _name: Option<&str>,
-    ) -> Result<Option<String>, AppError>
+        grid: Option<[usize; 2]>,
+        name: Option<&str>,
+    ) -> Result<Option<MapImage>, AppError>
     {
-        return self
-            .family
-            .file_source_identity(install_root, "cds_sr2_city.cts")
-            .map(Some);
+        return sandbox::native_map_image(
+            self.plugin.as_ref(),
+            codec_id,
+            install_root,
+            grid,
+            name,
+        );
     }
 }
 
-impl MarkerProvider for SaintsRow2CdsCodec
+impl SaveDecoder for BuiltinPluginCodec
+{
+    fn decrypt_save(
+        &self,
+        codec_id: &str,
+        install_root: &Path,
+        bytes: &[u8],
+    ) -> Result<Option<Vec<u8>>, AppError>
+    {
+        return sandbox::native_decrypt_save(
+            self.plugin.as_ref(),
+            codec_id,
+            install_root,
+            bytes,
+        );
+    }
+}
+
+impl MarkerProvider for BuiltinPluginCodec
 {
     fn marker_positions(
         &self,
@@ -219,73 +180,11 @@ impl MarkerProvider for SaintsRow2CdsCodec
         install_root: &Path,
     ) -> Result<Option<Vec<[f64; 2]>>, AppError>
     {
-        return self.family.marker_positions(codec_id, install_root);
-    }
-}
-
-struct SaintsRow2PegCodec
-{
-    family: saints_row_2::SaintsRow2Codecs,
-}
-
-impl SourceIdentityCodec for SaintsRow2PegCodec
-{
-    fn source_identity(
-        &self,
-        _codec_id: &str,
-        install_root: &Path,
-        _grid: Option<[usize; 2]>,
-        name: Option<&str>,
-    ) -> Result<Option<String>, AppError>
-    {
-        return self.family.texture_source_identity(install_root, name).map(Some);
-    }
-}
-
-impl MapDecoder for SaintsRow2PegCodec
-{
-    fn map_image(
-        &self,
-        _codec_id: &str,
-        install_root: &Path,
-        _grid: Option<[usize; 2]>,
-        name: Option<&str>,
-    ) -> Result<Option<MapImage>, AppError>
-    {
-        return self.family.map_image(install_root, name);
-    }
-}
-
-struct SaintsRow3VbmCodec
-{
-    family: saints_row_3::SaintsRow3Codecs,
-}
-
-impl SourceIdentityCodec for SaintsRow3VbmCodec
-{
-    fn source_identity(
-        &self,
-        _codec_id: &str,
-        install_root: &Path,
-        _grid: Option<[usize; 2]>,
-        name: Option<&str>,
-    ) -> Result<Option<String>, AppError>
-    {
-        return self.family.texture_source_identity(install_root, name).map(Some);
-    }
-}
-
-impl MapDecoder for SaintsRow3VbmCodec
-{
-    fn map_image(
-        &self,
-        _codec_id: &str,
-        install_root: &Path,
-        _grid: Option<[usize; 2]>,
-        name: Option<&str>,
-    ) -> Result<Option<MapImage>, AppError>
-    {
-        return self.family.map_image(install_root, name);
+        return sandbox::native_marker_positions(
+            self.plugin.as_ref(),
+            codec_id,
+            install_root,
+        );
     }
 }
 
@@ -509,121 +408,110 @@ fn register_declared_builtin(
 ) -> Result<(), String>
 {
     use crate::capabilities::package_store::BuiltinCodecSpec;
-    let BuiltinCodecSpec::Exact { id, implementation } = spec
-    else
+    use sa_mod_manager_builtin_codecs::BuiltinCapability;
+    let (id, namespace, suffix, implementation, family) = match spec
     {
-        let BuiltinCodecSpec::Family { namespace, suffix, implementation } = spec else
+        BuiltinCodecSpec::Exact { id, implementation } =>
         {
-            unreachable!();
-        };
-        return match implementation.as_str()
+            (Some(id), None, None, implementation, false)
+        }
+        BuiltinCodecSpec::Family { namespace, suffix, implementation } =>
         {
-            "gta-sa.positions" =>
+            (None, Some(namespace), Some(suffix), implementation, true)
+        }
+    };
+    let Some(metadata) = sa_mod_manager_builtin_codecs::lookup(implementation) else
+    {
+        return Err(format!("unknown built-in codec implementation `{implementation}`"));
+    };
+    if metadata.family != family
+    {
+        return Err(format!(
+            "built-in codec implementation `{implementation}` has the wrong registration scope"
+        ));
+    }
+    for capability in metadata.capabilities
+    {
+        match capability
+        {
+            BuiltinCapability::ItemNames =>
             {
-                registry.register_source_identity_pattern(
-                    namespace,
-                    suffix,
-                    Box::new(GtaSaPositionsCodec {
-                        family: gta_sa::GtaSaCodecs::new(),
-                    }),
+                let Some(id) = id else
+                {
+                    return Err(format!(
+                        "built-in codec implementation `{implementation}` cannot register item names as a family"
+                    ));
+                };
+                registry.register_item_names(
+                    id.as_str(),
+                    Box::new(BuiltinPluginCodec::new(implementation)?),
                 )?;
-                registry.register_marker_pattern(
-                    namespace,
-                    suffix,
-                    Box::new(GtaSaPositionsCodec {
-                        family: gta_sa::GtaSaCodecs::new(),
-                    }),
-                )
             }
-            other => Err(format!("unknown built-in codec implementation `{other}`")),
-        };
-    };
-    let id = id.as_str();
-    return match implementation.as_str()
-    {
-        "gta-sa.radar-tiles" =>
-        {
-            registry.register_source_identity(
-                id,
-                Box::new(GtaSaRadarCodec {
-                    family: gta_sa::GtaSaCodecs::new(),
-                }),
-            )?;
-            registry.register_map_decoder(
-                id,
-                Box::new(GtaSaRadarCodec {
-                    family: gta_sa::GtaSaCodecs::new(),
-                }),
-            )
+            BuiltinCapability::SourceIdentity =>
+            {
+                if let Some(id) = id
+                {
+                    registry.register_source_identity(
+                        id.as_str(),
+                        Box::new(BuiltinPluginCodec::new(implementation)?),
+                    )?;
+                }
+                else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
+                {
+                    registry.register_source_identity_pattern(
+                        namespace,
+                        suffix,
+                        Box::new(BuiltinPluginCodec::new(implementation)?),
+                    )?;
+                }
+            }
+            BuiltinCapability::MapImage =>
+            {
+                let Some(id) = id else
+                {
+                    return Err(format!(
+                        "built-in codec implementation `{implementation}` cannot register map images as a family"
+                    ));
+                };
+                registry.register_map_decoder(
+                    id.as_str(),
+                    Box::new(BuiltinPluginCodec::new(implementation)?),
+                )?;
+            }
+            BuiltinCapability::DecryptSave =>
+            {
+                let Some(id) = id else
+                {
+                    return Err(format!(
+                        "built-in codec implementation `{implementation}` cannot register save decryption as a family"
+                    ));
+                };
+                registry.register_save_decoder(
+                    id.as_str(),
+                    Box::new(BuiltinPluginCodec::new(implementation)?),
+                )?;
+            }
+            BuiltinCapability::MarkerPositions =>
+            {
+                if let Some(id) = id
+                {
+                    registry.register_marker_provider(
+                        id.as_str(),
+                        Box::new(BuiltinPluginCodec::new(implementation)?),
+                    )?;
+                }
+                else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
+                {
+                    registry.register_marker_pattern(
+                        namespace,
+                        suffix,
+                        Box::new(BuiltinPluginCodec::new(implementation)?),
+                    )?;
+                }
+            }
         }
-        "gta-v.save" => registry.register_save_decoder(
-            id,
-            Box::new(GtaVSaveCodec {
-                family: gta_v::GtaVCodecs::new(),
-            }),
-        ),
-        "saints-row-2.cts-navpoints" =>
-        {
-            registry.register_item_names(
-                id,
-                Box::new(SaintsRow2CtsCodec {
-                    family: saints_row_2::SaintsRow2Codecs::new(),
-                }),
-            )?;
-            registry.register_source_identity(
-                id,
-                Box::new(SaintsRow2CtsCodec {
-                    family: saints_row_2::SaintsRow2Codecs::new(),
-                }),
-            )
-        }
-        "saints-row-2.cds-positions" =>
-        {
-            registry.register_source_identity(
-                id,
-                Box::new(SaintsRow2CdsCodec {
-                    family: saints_row_2::SaintsRow2Codecs::new(),
-                }),
-            )?;
-            registry.register_marker_provider(
-                id,
-                Box::new(SaintsRow2CdsCodec {
-                    family: saints_row_2::SaintsRow2Codecs::new(),
-                }),
-            )
-        }
-        "saints-row-2.peg-pc" =>
-        {
-            registry.register_source_identity(
-                id,
-                Box::new(SaintsRow2PegCodec {
-                    family: saints_row_2::SaintsRow2Codecs::new(),
-                }),
-            )?;
-            registry.register_map_decoder(
-                id,
-                Box::new(SaintsRow2PegCodec {
-                    family: saints_row_2::SaintsRow2Codecs::new(),
-                }),
-            )
-        }
-        "saints-row-3.vbm-pc" =>
-        {
-            registry.register_source_identity(
-                id,
-                Box::new(SaintsRow3VbmCodec {
-                    family: saints_row_3::SaintsRow3Codecs::new(),
-                }),
-            )?;
-            registry.register_map_decoder(
-                id,
-                Box::new(SaintsRow3VbmCodec {
-                    family: saints_row_3::SaintsRow3Codecs::new(),
-                }),
-            )
-        }
-        other => Err(format!("unknown built-in codec implementation `{other}`")),
-    };
+    }
+    return Ok(());
 }
 
 /// Built-in codec declarations from all loaded packages, cached while the
@@ -1347,27 +1235,21 @@ mod tests
         let error = registry
             .register_save_decoder(
                 "gta-v.save",
-                Box::new(GtaVSaveCodec {
-                    family: gta_v::GtaVCodecs::new(),
-                }),
+                Box::new(BuiltinPluginCodec::new("gta-v.save").expect("builtin codec")),
             )
             .expect_err("duplicate exact registration is rejected");
         assert!(error.contains("registered twice"), "{error}");
         let error = registry
             .register_save_decoder(
                 "Not A Codec Id",
-                Box::new(GtaVSaveCodec {
-                    family: gta_v::GtaVCodecs::new(),
-                }),
+                Box::new(BuiltinPluginCodec::new("gta-v.save").expect("builtin codec")),
             )
             .expect_err("malformed codec id is rejected");
         assert!(error.contains("codec id"), "{error}");
         let error = registry
             .register_source_identity(
                 "gta-sa.foo-positions",
-                Box::new(GtaSaPositionsCodec {
-                    family: gta_sa::GtaSaCodecs::new(),
-                }),
+                Box::new(BuiltinPluginCodec::new("gta-sa.positions").expect("builtin codec")),
             )
             .expect_err("exact id overlapping a pattern family is rejected");
         assert!(error.contains("family"), "{error}");
@@ -1375,9 +1257,7 @@ mod tests
             .register_marker_pattern(
                 "gta-sa",
                 "-positions",
-                Box::new(GtaSaPositionsCodec {
-                    family: gta_sa::GtaSaCodecs::new(),
-                }),
+                Box::new(BuiltinPluginCodec::new("gta-sa.positions").expect("builtin codec")),
             )
             .expect_err("duplicate pattern is rejected");
         assert!(error.contains("registered twice"), "{error}");

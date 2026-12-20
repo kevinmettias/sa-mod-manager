@@ -2641,14 +2641,12 @@ dependencies = [
  "eframe",
  "image",
  "rfd",
+ "sa-mod-manager-builtin-codecs",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "sa-mod-manager-game-strategies",
- "sa-mod-manager-gta-sa-codec",
- "sa-mod-manager-gta-v-codec",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
- "sa-mod-manager-volition-codecs",
  "serde",
  "serde_json",
  "sha2",
@@ -2656,6 +2654,17 @@ dependencies = [
  "ureq",
  "wat",
  "zip",
+]
+
+[[package]]
+name = "sa-mod-manager-builtin-codecs"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-gta-sa-codec",
+ "sa-mod-manager-gta-v-codec",
+ "sa-mod-manager-plugin-host",
+ "sa-mod-manager-volition-codecs",
+ "serde_json",
 ]
 
 [[package]]

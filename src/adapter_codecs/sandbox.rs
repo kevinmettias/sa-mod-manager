@@ -107,3 +107,77 @@ pub(crate) fn marker_positions(
     let codec = host_codec(codec);
     return host::marker_positions(&codec, install_root).map_err(map_error);
 }
+
+fn native_codec(codec_id: &str) -> host::ExternalCodec
+{
+    return host::ExternalCodec {
+        codec_id: codec_id.to_string(),
+        module_path: std::path::PathBuf::new(),
+        contract: crate::capabilities::package_store::EXTERNAL_CODEC_CONTRACT.to_string(),
+    };
+}
+
+pub(crate) fn native_item_names(
+    plugin: &dyn host::NativePlugin,
+    codec_id: &str,
+    install_root: &Path,
+    file: &str,
+    prefix: &str,
+) -> Result<Option<Vec<(String, String)>>, AppError>
+{
+    let codec = native_codec(codec_id);
+    return host::native_item_names(plugin, &codec, install_root, file, prefix).map_err(map_error);
+}
+
+pub(crate) fn native_source_identity(
+    plugin: &dyn host::NativePlugin,
+    codec_id: &str,
+    install_root: &Path,
+    grid: Option<[usize; 2]>,
+    name: Option<&str>,
+) -> Result<Option<String>, AppError>
+{
+    let codec = native_codec(codec_id);
+    return host::native_source_identity(plugin, &codec, install_root, grid, name).map_err(map_error);
+}
+
+pub(crate) fn native_map_image(
+    plugin: &dyn host::NativePlugin,
+    codec_id: &str,
+    install_root: &Path,
+    grid: Option<[usize; 2]>,
+    name: Option<&str>,
+) -> Result<Option<MapImage>, AppError>
+{
+    let codec = native_codec(codec_id);
+    return host::native_map_image(plugin, &codec, install_root, grid, name)
+        .map(|image| {
+            image.map(|image| MapImage {
+                width: image.width,
+                height: image.height,
+                rgba: image.rgba,
+            })
+        })
+        .map_err(map_error);
+}
+
+pub(crate) fn native_decrypt_save(
+    plugin: &dyn host::NativePlugin,
+    codec_id: &str,
+    install_root: &Path,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, AppError>
+{
+    let codec = native_codec(codec_id);
+    return host::native_decrypt_save(plugin, &codec, install_root, bytes).map_err(map_error);
+}
+
+pub(crate) fn native_marker_positions(
+    plugin: &dyn host::NativePlugin,
+    codec_id: &str,
+    install_root: &Path,
+) -> Result<Option<Vec<[f64; 2]>>, AppError>
+{
+    let codec = native_codec(codec_id);
+    return host::native_marker_positions(plugin, &codec, install_root).map_err(map_error);
+}
