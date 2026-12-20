@@ -95,7 +95,12 @@ from configured roots, and are self-contained directories ready to move).
    reports `MissingAdapter` (both smoke-tested through the binary), and a
    package-removal matrix smoke test removes each bundled adapter package in
    turn and verifies discovery loses exactly that game rather than retaining
-   compiled detection. Content
+   compiled detection; another smoke test removes the shared
+   `component-recognition` package and verifies package-independent detectors
+   no longer classify ASI, CLEO plugin/script or ModLoader tree entries.
+   Built-in game-directory detection now reads `game_directories` from the
+   loaded package's `placement.toml` (declared for GTA SA, IV and V); without
+   a loaded package there is no compiled game-directory vocabulary. Content
    analysis risks are package-driven too: executable replacement uses the
    resolved packages' discovery executables and package `compatibility.toml`
    `[[content.risk]]` rules (shared OpenIV assembly/IMG archive and binary
@@ -171,9 +176,10 @@ from configured roots, and are self-contained directories ready to move).
    package's `placement.toml` (`[readme_targets]` or `[destinations]`) resolve
    through that package's destination map as custom kinds too (smoke-tested
    through the external-package binary fixture). Built-in placement/runtime decisions read
-   package data, while built-in detector/classification logic still produces
-   the built-in `Component` and `TargetKind` vocabularies for paths no package
-   rule claims.
+   package data, including `game_directories` for built-in game-tree detection;
+   built-in detector/classification logic still produces the built-in
+   `Component` and `TargetKind` vocabularies for paths no package rule claims
+   (and component recognition itself is package-driven).
 5. **General executable plugin contract:** packages can declare executable
    `plugins.toml` modules and named operations beyond codecs; the sandbox
    invokes them with generic JSON requests and every `operation propose-*`

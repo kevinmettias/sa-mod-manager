@@ -13,8 +13,12 @@ fn gta_iv_top_level_data_is_not_a_game_tree()
         "a top-level Data folder is not a GTA IV game tree"
     );
     assert!(
-        detect_install_candidate("Data/bin/ClonksCodingLib.dll", 1, None).is_some(),
-        "SA keeps the historical top-level data/ rule"
+        detect_install_candidate("Data/bin/ClonksCodingLib.dll", 1, Some("gta-sa")).is_some(),
+        "the GTA SA package declares top-level data/ as a game directory"
+    );
+    assert!(
+        detect_install_candidate("Data/bin/ClonksCodingLib.dll", 1, None).is_none(),
+        "without a loaded package no compiled game-directory vocabulary remains"
     );
     let nested = detect_install_candidate(
         "update/common/data/hud.dat",
@@ -88,11 +92,11 @@ fn loose_override_detection_is_adapter_scoped()
 #[test]
 fn loose_loader_data_files_follow_resolved_modloader_runtime()
 {
-    let candidate = detect_install_candidate_with_context("handling.cfg", 1, None, true)
+    let candidate = detect_install_candidate_with_context("handling.cfg", 1, None, true, &[])
         .expect("a game with ModLoader runtime metadata reads handling.cfg by name");
     assert_eq!(candidate.target_strategy, TargetStrategy::ModLoader.label());
     assert!(
-        detect_install_candidate_with_context("handling.cfg", 1, None, false).is_none(),
+        detect_install_candidate_with_context("handling.cfg", 1, None, false, &[]).is_none(),
         "a game without ModLoader runtime does not treat it as loader data"
     );
     assert!(detect_install_candidate("handling.cfg", 1, None).is_none());

@@ -2154,3 +2154,54 @@ fn removing_each_bundled_adapter_package_removes_its_game_recognition()
     }
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn removing_component_recognition_package_drops_compiled_component_detection()
+{
+    let root = temp_root("no-component-rules");
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let packages = root.join("packages");
+    copy_directory_tree(&source, &packages);
+    fs::rename(
+        packages.join("component-recognition"),
+        root.join("held-component-recognition"),
+    )
+    .expect("remove component recognition package");
+    let game = root.join("ComponentGta");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("gta_sa.exe"), b"exe").expect("write game executable");
+    let payload = root.join("payload.zip");
+    write_zip(
+        &payload,
+        &[
+            ("Thing.asi", b"asi"),
+            ("script.cs", b"cs"),
+            ("plugin.cleo", b"cleo"),
+            ("modloader/Thing.txt", b"txt"),
+        ],
+    );
+    let packages_arg = packages.display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    let analyzed = run_with_env(
+        &root,
+        &[
+            "analyze",
+            &payload.display().to_string(),
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let analyzed_text = String::from_utf8_lossy(&analyzed.stdout);
+    assert!(
+        analyzed_text.contains("component_paths:\n  none")
+            && analyzed_text.contains("install candidates:\n  none detected"),
+        "removing component-recognition removes all component detection instead of leaving compiled detectors: {analyzed_text}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

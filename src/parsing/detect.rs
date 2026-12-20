@@ -88,11 +88,17 @@ pub(crate) fn detect_install_candidate_with_rules(
         .and_then(|package| package.metadata.as_ref())
         .and_then(|metadata| metadata.modloader_runtime)
         .unwrap_or(false);
+    let package_directories = package
+        .as_ref()
+        .and_then(|package| package.placement.as_ref())
+        .map(|placement| placement.game_directories.clone())
+        .unwrap_or_default();
     return detect_install_candidate_with_context(
         path,
         size,
         compatibility,
         uses_modloader_runtime,
+        &package_directories,
     );
 }
 
@@ -101,6 +107,7 @@ pub(crate) fn detect_install_candidate_with_context(
     size: u64,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     uses_modloader_runtime: bool,
+    game_directories: &[String],
 ) -> Option<InstallCandidate>
 {
     let lower = path.to_ascii_lowercase();
@@ -119,6 +126,7 @@ pub(crate) fn detect_install_candidate_with_context(
         size,
         compatibility,
         uses_modloader_runtime,
+        game_directories,
     };
     // The runtime layer is checked first: `modloader.asi` is the loader an ASI
     // loader must find at the game root, not content for the `modloader/` tree

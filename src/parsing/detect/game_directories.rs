@@ -6,7 +6,7 @@ use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, Candidate
 pub(super) fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     let parts = detection.parts;
-    if has_known_game_directory(parts, detection.compatibility)
+    if has_known_game_directory(parts, detection.compatibility, detection.game_directories)
     {
         let notes = BTreeSet::new();
         let path = detection.path;
@@ -16,6 +16,7 @@ pub(super) fn detect_game_directory_candidate(detection: &CandidateDetection) ->
         let source_root = root_before_known_game_directory(
             path,
             detection.compatibility,
+            detection.game_directories,
         );
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
@@ -37,6 +38,7 @@ pub(super) fn detect_game_directory_candidate(detection: &CandidateDetection) ->
 pub(super) fn has_known_game_directory(
     parts: &[&str],
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
+    game_directories: &[String],
 ) -> bool
 {
     if loose_game_folder_start(parts, compatibility).is_some()
@@ -49,11 +51,16 @@ pub(super) fn has_known_game_directory(
         {
             return false;
         }
-        matches!(
-            *part,
-            "data" | "models" | "text" | "anim" | "audio" | "movies" | "scripts" | "txd"
-        )
+        is_declared_game_directory(part, game_directories)
     });
+}
+
+fn is_declared_game_directory(part: &str, game_directories: &[String]) -> bool
+{
+    let lower = part.to_ascii_lowercase();
+    return game_directories
+        .iter()
+        .any(|folder| folder.eq_ignore_ascii_case(&lower));
 }
 
 fn game_directories_below_root_only(
@@ -74,6 +81,7 @@ fn loose_overlay_folder<'a>(
 pub(super) fn root_before_known_game_directory(
     path: &str,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
+    game_directories: &[String],
 ) -> String
 {
     let gta_iv_or_v = game_directories_below_root_only(compatibility);
@@ -93,10 +101,7 @@ pub(super) fn root_before_known_game_directory(
         {
             continue;
         }
-        if matches!(
-            lower.as_str(),
-            "data" | "models" | "text" | "anim" | "audio" | "movies" | "scripts" | "txd"
-        )
+        if is_declared_game_directory(&lower, game_directories)
         {
             if idx == 0
             {

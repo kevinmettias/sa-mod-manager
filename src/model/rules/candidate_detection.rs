@@ -11,6 +11,8 @@ pub(crate) struct CandidateDetection<'a>
     /// override, tool-step and game-directory detection when present.
     pub(crate) compatibility: Option<&'a crate::capabilities::package_store::CompatibilitySpec>,
     /// Whether the resolved game uses ModLoader runtime mechanics, from its
-    /// loaded package metadata or compiled adapter fallback.
+    /// loaded package metadata.
     pub(crate) uses_modloader_runtime: bool,
+    /// Game-folder names the loaded package's placement map declares.
+    pub(crate) game_directories: &'a [String],
 }

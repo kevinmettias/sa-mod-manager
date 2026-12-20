@@ -14,6 +14,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     game_root: &std::path::Path,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     uses_modloader_runtime: bool,
+    game_directories: &[String],
     package_executables: &[String],
 )
 {
@@ -56,6 +57,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
             path: &path,
             compatibility,
             uses_modloader_runtime,
+            game_directories,
         },
         roots,
         state,
@@ -128,6 +130,7 @@ pub(in crate::planning::analysis) struct CandidateView<'a>
     pub(in crate::planning::analysis) path: &'a str,
     pub(in crate::planning::analysis) compatibility: Option<&'a crate::capabilities::package_store::CompatibilitySpec>,
     pub(in crate::planning::analysis) uses_modloader_runtime: bool,
+    pub(in crate::planning::analysis) game_directories: &'a [String],
 }
 
 pub(in crate::planning::analysis) fn classify_install_candidate(
@@ -142,6 +145,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         path,
         compatibility,
         uses_modloader_runtime,
+        game_directories,
     } = candidate;
     // Example/template/docs folders carry reference material, not payload; a
     // readme root or detector must not install them.
@@ -241,7 +245,13 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
     }
 
     if let Some(candidate) =
-        detect_install_candidate_with_context(path, entry.size, compatibility, uses_modloader_runtime)
+        detect_install_candidate_with_context(
+            path,
+            entry.size,
+            compatibility,
+            uses_modloader_runtime,
+            game_directories,
+        )
     {
         merge_install_candidate(roots, candidate);
         return;
@@ -328,6 +338,7 @@ mod tests
             std::path::Path::new("."),
             None,
             false,
+            &[],
             &[],
         );
         let candidate = roots.values().next().expect("a classified candidate");

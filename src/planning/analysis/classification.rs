@@ -43,6 +43,10 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     // Placement overrides that are adapter-specific: scripts/ () for GTA IV/V and
     // Mods/ trees for Saints Row.
     let uses_modloader_runtime = context.has_modloader_runtime();
+    let game_directories = context
+        .placement_spec()
+        .map(|spec| spec.game_directories.clone())
+        .unwrap_or_default();
     let package_components = context.component_rules();
     let package_executables = context.package_executables();
     let plugins = context
@@ -75,6 +79,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
             &context.root,
             context.compatibility(),
             uses_modloader_runtime,
+            &game_directories,
             &package_executables,
         );
     }
