@@ -91,7 +91,11 @@ from configured roots, and are self-contained directories ready to move).
    the returned open `ComponentId` through the package destination map.
    `analyze_conflict` plugins contribute validated warnings to preflight
    (smoke-tested through the binary alongside the rejecting proposal plugin).
-   Archive operations and further host-validated operations remain open.
+   `transform_archive_entry` plugins rewrite extracted archive entries during
+   import staging (unit-tested for rewrite and invalid-hex rejection, and
+   smoke-tested as a pass-through plugin on the external package). Proposed
+   deployment plans are validated through the same contract; further
+   host-validated operations remain open.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, but no game has moved to an independent
    repository and compiled game-specific host code is still in this crate.

@@ -142,7 +142,7 @@ fn response_error(codec: &ExternalCodec, operation: &str, error: impl std::fmt::
     );
 }
 
-fn encode_hex(bytes: &[u8]) -> String
+pub(crate) fn encode_hex(bytes: &[u8]) -> String
 {
     let mut text = String::with_capacity(bytes.len().saturating_mul(2));
     for byte in bytes
@@ -167,7 +167,7 @@ fn hex_value(byte: u8) -> Option<u8>
     };
 }
 
-fn decode_hex(text: &str) -> Result<Vec<u8>, String>
+pub(crate) fn decode_hex(text: &str) -> Result<Vec<u8>, String>
 {
     let bytes = text.as_bytes();
     let (pairs, remainder) = bytes.as_chunks::<2>();

@@ -781,6 +781,16 @@ impl CodecSet
     }
 
     /// Declare a codec a loaded package ships as a sandboxed module.
+    pub(crate) fn encode_plugin_hex(bytes: &[u8]) -> String
+    {
+        return sandbox::encode_hex(bytes);
+    }
+
+    pub(crate) fn decode_plugin_hex(text: &str) -> Result<Vec<u8>, String>
+    {
+        return sandbox::decode_hex(text);
+    }
+
     pub(crate) fn invoke_plugin(
         plugin: &crate::capabilities::package_store::ExternalPluginSpec,
         install_root: &Path,

@@ -1,6 +1,75 @@
 //! Stage a package's files beside a mod's library source and swap them in, keeping the previous source and control files until the import commits.
 
-use super::{ensure_no_reparse_points, log_warn, Path, PathBuf, AppError, fs, copy_tree_contents, extract_archive_to_directory, safe_name, unix_now, ErrorContext, write_bytes_atomic};
+use super::{ensure_no_reparse_points, log_warn, Path, PathBuf, AppError, fs, copy_tree_contents, extract_archive_to_directory, safe_name, unix_now, ErrorContext, write_bytes_atomic, collect_files_recursive};
+
+pub(super) fn transform_source_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    source_root: &Path,
+) -> Result<(), AppError>
+{
+    let Some(files) = collect_files_recursive(source_root).ok() else
+    {
+        return Ok(());
+    };
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "transform_archive_entry")
+        {
+            continue;
+        }
+        for file in &files
+        {
+            let bytes = fs::read(file)?;
+            let relative = file
+                .strip_prefix(source_root)
+                .map_or_else(
+                    |_| file.display().to_string(),
+                    |relative| relative.to_string_lossy().replace('\\', "/"),
+                );
+            let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+                plugin,
+                game_root,
+                "transform_archive_entry",
+                &serde_json::json!({
+                    "entry": relative,
+                    "bytes_hex": crate::adapter_codecs::CodecSet::encode_plugin_hex(&bytes),
+                }),
+            )?;
+            let Some(value) = response.get("bytes_hex") else
+            {
+                continue;
+            };
+            if value.is_null()
+            {
+                continue;
+            }
+            let Some(text) = value.as_str() else
+            {
+                return Err(AppError::Usage(format!(
+                    "plugin `{}` returned invalid bytes_hex for `{relative}`",
+                    plugin.id
+                )));
+            };
+            let transformed = crate::adapter_codecs::CodecSet::decode_plugin_hex(text).map_err(
+                |err| {
+                    AppError::Usage(format!(
+                        "plugin `{}` returned invalid bytes_hex for `{relative}`: {err}",
+                        plugin.id
+                    ))
+                },
+            )?;
+            if transformed != bytes
+            {
+                write_bytes_atomic(file, &transformed)?;
+            }
+        }
+    }
+    return Ok(());
+}
 
 pub(super) const MAX_IMPORT_STAGING_COLLISIONS: usize = 1000;
 
@@ -8,6 +77,7 @@ pub(super) fn stage_import_source(
     package: &Path,
     library_root: &Path,
     package_id: &str,
+    game_root: &Path,
 ) -> Result<PathBuf, AppError>
 {
     // A folder reaching outside itself through a link is refused, as a run
@@ -22,7 +92,14 @@ pub(super) fn stage_import_source(
     let import_result = if package.is_dir() {
         copy_tree_contents(package, &staged_source)
     } else {
-        extract_archive_to_directory(package, &staged_source)
+        extract_archive_to_directory(package, &staged_source).and_then(|()| {
+            let context = crate::game::GameContext::resolve(game_root);
+            let plugins = context
+                .plugins_spec()
+                .map(|spec| spec.plugins.as_slice())
+                .unwrap_or(&[]);
+            transform_source_with_plugins(plugins, game_root, &staged_source)
+        })
     };
 
     if let Err(err) = import_result.and_then(|()| crate::parsing::strip_os_metadata(&staged_source))
@@ -215,4 +292,82 @@ pub(super) fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
         fs::remove_dir_all(path)?;
     }
     return Ok(());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn response_wat(response: &str) -> String
+    {
+        let escaped = response.replace('\\', "\\\\").replace('"', "\\\"");
+        let length = response.len();
+        return format!(
+            r#"(module
+                (memory (export "memory") 1)
+                (global $next (mut i32) (i32.const 4096))
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $next))
+                    (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                    (local.get $ptr))
+                (data (i32.const 0) "{escaped}")
+                (func (export "run") (param i32 i32) (result i64)
+                    (i64.const {length})))"#
+        );
+    }
+
+    fn plugin_fixture(name: &str, response: &str) -> (PathBuf, crate::capabilities::package_store::ExternalPluginSpec)
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-archive-plugin-{name}-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture root");
+        let module_path = root.join("transform.wasm");
+        std::fs::write(&module_path, response_wat(response)).expect("write plugin");
+        let plugin = crate::capabilities::package_store::ExternalPluginSpec {
+            id: crate::model::CodecId::parse("seventh.archive").expect("valid id"),
+            module: "transform.wasm".to_string(),
+            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            operations: vec!["transform_archive_entry".to_string()],
+            module_path,
+        };
+        return (root, plugin);
+    }
+
+    #[test]
+    fn an_archive_transform_plugin_rewrites_staged_entries()
+    {
+        let (root, plugin) = plugin_fixture(
+            "rewrite",
+            r#"{"bytes_hex":"48454c4c4f"}"#,
+        );
+        let source = root.join("source");
+        std::fs::create_dir_all(source.join("nested")).expect("create source");
+        std::fs::write(source.join("nested").join("entry.bin"), b"hello").expect("write entry");
+        transform_source_with_plugins(&[plugin], &root, &source).expect("plugin transforms entry");
+        let rewritten = std::fs::read(source.join("nested").join("entry.bin")).expect("read entry");
+        assert_eq!(rewritten, b"HELLO");
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
+    fn an_archive_transform_plugin_with_invalid_hex_is_refused()
+    {
+        let (root, plugin) = plugin_fixture("invalid", r#"{"bytes_hex":"not-hex"}"#);
+        let source = root.join("source");
+        std::fs::create_dir_all(&source).expect("create source");
+        std::fs::write(source.join("entry.bin"), b"hello").expect("write entry");
+        let error = transform_source_with_plugins(&[plugin], &root, &source)
+            .expect_err("invalid hex must be rejected");
+        assert!(error.to_string().contains("invalid bytes_hex"), "{error}");
+        let unchanged = std::fs::read(source.join("entry.bin")).expect("read entry");
+        assert_eq!(unchanged, b"hello");
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
 }

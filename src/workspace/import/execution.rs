@@ -56,7 +56,7 @@ pub(super) fn import_package_with_options_as_inner(
     let source_root = library_root.join("source");
     fs::create_dir_all(&library_root)?;
 
-    let staged_source = match stage_import_source(package, &library_root, &package_id)
+    let staged_source = match stage_import_source(package, &library_root, &package_id, &options.game_root)
     {
         Ok(staged) => staged,
         Err(err) =>
