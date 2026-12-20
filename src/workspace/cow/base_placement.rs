@@ -107,7 +107,7 @@ pub(super) fn is_skipping_base_modloader(relative: &Path) -> bool
     let Some(first) = parts.next() else {
         return false;
     };
-    if !first.as_os_str().to_string_lossy().eq_ignore_ascii_case("modloader")
+    if !crate::constants::is_modloader_folder_word(&first.as_os_str().to_string_lossy())
     {
         return false;
     }

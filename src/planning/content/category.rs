@@ -1,6 +1,7 @@
 //! The San Andreas content categories and how a materialized target is sorted into one.
 
 use super::{is_cleo_script, is_cleo_plugin};
+use crate::prelude::Component;
 
 pub(super) const CONTENT_CATEGORY_COUNT: usize = 11;
 
@@ -135,7 +136,9 @@ pub(super) fn categorize_content_target(target: ContentCategoryTarget<'_>) -> Co
     // `.asi`/`.cleo`/`.cs`, which ModLoader's std.asi loads straight from the mod
     // folder — so a self-contained mod stays grouped under its sandbox in the
     // viewer instead of scattering into the CLEO/ASI tabs.
-    if has_segment_needle(SegmentNeedle { lower: &lower, needle: "modloader" })
+    if lower
+        .split('/')
+        .any(crate::constants::is_modloader_folder_word)
     {
         return ContentCategory::ModLoader;
     }
@@ -162,12 +165,14 @@ pub(super) struct ContentCategoryTarget<'a>
 
 pub(super) fn categorize_by_path(lower: &str) -> ContentCategory
 {
-    return if lower.ends_with(".asi")
+    return if crate::parsing::component_rule_matches(lower, &Component::ASI)
     {
         ContentCategory::Asi
     }
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    else if is_cleo_script(lower) || is_cleo_plugin(lower) || lower.ends_with(".fxt")
+    else if is_cleo_script(lower)
+        || is_cleo_plugin(lower)
+        || crate::parsing::component_rule_matches(lower, &Component::CLEO_TEXT)
     {
         // CLEO scripts (.cs/.cs4/.cs3), plugins (.cleo) and text (.fxt) all belong
         // to the CLEO subsystem viewer.
