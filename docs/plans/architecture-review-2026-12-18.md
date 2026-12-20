@@ -6,6 +6,42 @@ closed enum that determines behavior, and the strategy selection it reports is
 mostly descriptive. This page records what changed against the review's
 priority list and what remains.
 
+## Status summary — 2026-12-20
+
+- **Compiled fallbacks:** package data now drives discovery, placement, saves,
+  bootstrap, diagnostics, launch, hazards, readme vocabulary and component
+  rules; package-less behavior reports missing capability. Additional compiled
+  fallbacks are now package-declared: `compiled_save_codec` (GTA SA save),
+  `compiled_img_archive` (GTA SA IMG), `compiled_save_recency` (GTA IV save
+  ordering) and `compiled_special_k_local` (Special K local wrapper). Removing
+  `gta-sa` while other packages remain loaded is smoke-tested to remove save and
+  IMG support.
+- **`GameAdapterId`:** removed entirely; open game ids and package metadata are
+  the only game identity. Strategy ids are open package data and the extracted
+  strategy crate is optional in the core build.
+- **Built-in codecs:** implementations live in independent codec/builtin crates,
+  run through the same JSON plugin contract with host validation, and external
+  modules override compiled ids. Package `codecs.toml` declarations are the
+  source of active built-ins; the core test helper no longer hardcodes them.
+- **`TargetKind` / `Component`:** open keyed types with associated built-in
+  constants and package/custom ids and destinations.
+- **General plugin contract:** codec operations plus host-validated
+  `validate_proposal`, `validate_deployment_plan`, `validate_launch`,
+  `validate_save_restore`, `classify_entry`, `analyze_conflict` and
+  `transform_archive_entry`; validation now covers managed and VFS launches and
+  save-set materialization as well as snapshot restore.
+- **Extraction:** game/tool-specific crates are optional dependencies bound to
+  default Cargo features, and the core builds with `--no-default-features`;
+  adapter package data directories are self-contained but still live in this
+  repository rather than separate repositories.
+- **Boundary enforcement:** compile-time feature boundaries plus architecture
+  tests enforce optional `dep:` bindings and forbid non-generic unconditional
+  workspace dependencies.
+- **Contract/rejection coverage:** combined third-party plugin smoke fixture
+  covers incompatible contract at load, invalid proposal/plan verdicts,
+  unauthorized file access, runtime contract-export incompatibility and launch
+  validation through the binary.
+
 ## Landed
 
 | Priority | Item | State | Evidence |
