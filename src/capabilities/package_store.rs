@@ -20,7 +20,7 @@ const KNOWN_ENVELOPE_KEYS: [&str; 13] = [
     "compiled_save_codec",
     "compiled_img_archive",
     "compiled_save_recency",
-    "compiled_special_k_local",
+    "compiled_special_k",
     "compiled_readme_heuristic",
     "compiled_version_detector",
 ];
@@ -916,7 +916,7 @@ pub(crate) struct LoadedPackage
     /// Whether this package enables compiled save recency tie-break parsing.
     pub(crate) compiled_save_recency: bool,
     /// Whether this package enables the compiled Special K local wrapper.
-    pub(crate) compiled_special_k_local: bool,
+    pub(crate) compiled_special_k: bool,
     /// Whether this package enables the compiled readme compatibility parser.
     pub(crate) compiled_readme_heuristic: bool,
     /// Whether this package enables the compiled game-version detector.
@@ -2381,7 +2381,7 @@ struct CompiledFallbackFlags
     save_codec: bool,
     img_archive: bool,
     save_recency: bool,
-    special_k_local: bool,
+    special_k: bool,
 }
 
 /// Declared compiled fallback flags for the current package roots, cached by
@@ -2431,7 +2431,7 @@ fn compiled_fallback_flags() -> CompiledFallbackFlags
             flags.save_codec = flags.save_codec || package.compiled_save_codec;
             flags.img_archive = flags.img_archive || package.compiled_img_archive;
             flags.save_recency = flags.save_recency || package.compiled_save_recency;
-            flags.special_k_local = flags.special_k_local || package.compiled_special_k_local;
+            flags.special_k = flags.special_k || package.compiled_special_k;
         }
     }
     *guard = Some((signature, flags));
@@ -2458,9 +2458,9 @@ pub(crate) fn compiled_save_recency_declared() -> bool
 }
 
 /// Whether any loaded package enables the compiled Special K local wrapper.
-pub(crate) fn compiled_special_k_local_declared() -> bool
+pub(crate) fn compiled_special_k_declared() -> bool
 {
-    return compiled_fallback_flags().special_k_local;
+    return compiled_fallback_flags().special_k;
 }
 
 /// A loaded package version: numeric `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`.
@@ -2900,7 +2900,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     let compiled_save_codec = optional_bool_flag(table, "compiled_save_codec")?;
     let compiled_img_archive = optional_bool_flag(table, "compiled_img_archive")?;
     let compiled_save_recency = optional_bool_flag(table, "compiled_save_recency")?;
-    let compiled_special_k_local = optional_bool_flag(table, "compiled_special_k_local")?;
+    let compiled_special_k = optional_bool_flag(table, "compiled_special_k")?;
     let compiled_readme_heuristic = optional_bool_flag(table, "compiled_readme_heuristic")?;
     let compiled_version_detector = optional_bool_flag(table, "compiled_version_detector")?;
     let capability_texts = string_list(table, "capabilities")?;
@@ -3128,7 +3128,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         compiled_save_codec,
         compiled_img_archive,
         compiled_save_recency,
-        compiled_special_k_local,
+        compiled_special_k,
         compiled_readme_heuristic,
         compiled_version_detector,
         capabilities,

@@ -225,7 +225,7 @@ fn compiled_fallback_flags_live_in_package_manifests()
         "compiled_save_codec",
         "compiled_img_archive",
         "compiled_save_recency",
-        "compiled_special_k_local",
+        "compiled_special_k",
         "compiled_readme_heuristic",
         "compiled_version_detector",
     ];
@@ -249,7 +249,7 @@ fn compiled_fallback_flags_live_in_package_manifests()
         {
             let expected = match (package.as_str(), flag)
             {
-                ("gta-sa", "compiled_save_codec" | "compiled_img_archive" | "compiled_special_k_local"
+                ("gta-sa", "compiled_save_codec" | "compiled_img_archive" | "compiled_special_k"
                     | "compiled_readme_heuristic" | "compiled_version_detector") => true,
                 ("gta-iv", "compiled_save_recency") => true,
                 _ => false,

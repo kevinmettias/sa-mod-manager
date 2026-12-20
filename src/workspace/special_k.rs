@@ -141,8 +141,24 @@ pub(crate) fn steam_instance_names(
 }
 
 #[cfg(feature = "special-k")]
+fn ensure_special_k() -> Result<(), AppError>
+{
+    if !crate::capabilities::compiled_special_k_declared()
+    {
+        return Err(AppError::Usage(
+            "no loaded package enables the compiled Special K support".to_string(),
+        ));
+    }
+    return Ok(());
+}
+
+#[cfg(feature = "special-k")]
 pub(crate) fn default_special_k_roots() -> Vec<PathBuf>
 {
+    if !crate::capabilities::compiled_special_k_declared()
+    {
+        return Vec::new();
+    }
     return sa_mod_manager_special_k::default_special_k_roots();
 }
 
@@ -152,6 +168,7 @@ pub(crate) fn collect_special_k_status(
     instances: &[SteamInstanceNames],
 ) -> Result<SpecialKStatus, AppError>
 {
+    ensure_special_k()?;
     return sa_mod_manager_special_k::collect_special_k_status(special_k_root, instances)
         .map_err(map_error);
 }
@@ -162,6 +179,7 @@ pub(crate) fn collect_special_k_logs(
     instances: &[SteamInstanceNames],
 ) -> Result<Vec<SpecialKGameLogs>, AppError>
 {
+    ensure_special_k()?;
     return sa_mod_manager_special_k::collect_special_k_logs(special_k_root, instances)
         .map_err(map_error);
 }
@@ -189,6 +207,10 @@ pub(crate) fn render_special_k_logs(games: &[SpecialKGameLogs]) -> String
 #[cfg(feature = "special-k")]
 pub(crate) fn special_k_session_note(game_root: &Path, launched_unix: u64) -> Option<String>
 {
+    if !crate::capabilities::compiled_special_k_declared()
+    {
+        return None;
+    }
     let steam = super::collect_steam_status(&[(String::from("launch"), game_root.to_path_buf())]);
     let instances = steam_instance_names(&steam);
     return default_special_k_roots()

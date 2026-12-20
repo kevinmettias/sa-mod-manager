@@ -13,7 +13,7 @@ priority list and what remains.
   rules; package-less behavior reports missing capability. Additional compiled
   fallbacks are now package-declared: `compiled_save_codec` (GTA SA save),
   `compiled_img_archive` (GTA SA IMG), `compiled_save_recency` (GTA IV save
-  ordering) and `compiled_special_k_local` (Special K local wrapper). Removing
+  ordering) and `compiled_special_k` (Special K status/logs and local wrapper). Removing
   `gta-sa` while other packages remain loaded is smoke-tested to remove save and
   IMG support.
 - **`GameAdapterId`:** removed entirely; open game ids and package metadata are
@@ -51,7 +51,7 @@ priority list and what remains.
 | P1 | Open game and capability identifiers | Done | `GameId`, `PackageId`, `VariantId`, `CapabilityId` and `CodecId` in `src/model/identifiers.rs`; `LoadedPackage` carries the open `game` and a package-declared `compiled_adapter` flag (`GameId::known_adapter` and the `ALL_ADAPTERS` constant are removed); `GameAdapterId` has been removed entirely (tests use open game-id fixture constants); no source or test references remain, and a regression test keeps game-id string comparisons and compiled-adapter bridging out of production. |
 | P1 | Package-driven discovery and variants | Done for external packages | `discovery.toml` (executables, nested roots, loaders) and `variants.toml`; `GameResolution { Resolved(GameId), Ambiguous, MissingAdapter, Unknown }` resolves both compiled and external package games to open game ids, with `MissingAdapter` for a known game whose package/adapter is absent; `games` lists external installs with their `game.toml` display names; external executables resolve and actually launch through `prepare-run --launch` (smoke-tested with a real executable), `game version` reports the external package's game id, variant and display name, and manual-payload analysis classifies a shipped external-package executable from the resolved package's discovery/variants, and the desktop UI's game descriptor, left game-setup summary, install registration and header variant selector recognize external-package installs with their variants. |
 | P1 | Replace implicit SA defaults | Done at the review's six sites | Compatibility catalog, manual payloads, readme installer rules, save-root discovery, unplanned-payload checks and launch executable resolution no longer assume SA for an unresolved root; planning resolves `PlanPlacement` once (compiled adapter, package map, historical fallback); a root matching more than one game is refused by CLI commands (`ensure_unambiguous_root`) instead of silently choosing the first adapter, while `games` still lists it. |
-| P2 | Externalize executable, folder and classification data | Done | Bundled and external packages declare discovery executables/loaders, placement destinations and readme vocabulary, component rules, compatibility/content rules, hazards, saves, launch, bootstrap, diagnostics, adoption and runtime infrastructure. Loaded package data is the only source for those engines; compiled fallbacks were removed or explicitly package-gated (`compiled_save_codec`, `compiled_img_archive`, `compiled_save_recency`, `compiled_special_k_local`, `compiled_readme_heuristic`, `compiled_version_detector`). |
+| P2 | Externalize executable, folder and classification data | Done | Bundled and external packages declare discovery executables/loaders, placement destinations and readme vocabulary, component rules, compatibility/content rules, hazards, saves, launch, bootstrap, diagnostics, adoption and runtime infrastructure. Loaded package data is the only source for those engines; compiled fallbacks were removed or explicitly package-gated (`compiled_save_codec`, `compiled_img_archive`, `compiled_save_recency`, `compiled_special_k`, `compiled_readme_heuristic`, `compiled_version_detector`). |
 | P2 | Generalize components and destinations | Done | `Component` and `TargetKind` are open keyed types with associated built-in constants; package `ComponentId` rules and custom `DestinationMap` destinations flow through planning, readme routing, classification and execution. |
 | P2 | Remove human-readable strings from execution | Done | Typed `TargetStrategy` on `InstallCandidate`; execution never reads `target_strategy` labels. |
 | P2 | Resolve strategies once per operation | Done for planning and analysis | `PlanPlacement` resolves placement once per build; `GameContext` resolves the install and external packages once per operation for analysis, bootstrap, doctor, inspection, launch, adoption and save policy. |
@@ -411,10 +411,11 @@ refuses the compiled GTA SA IMG archive codec because no loaded package
 declares `compiled_img_archive = true`. Compiled GTA IV save recency parsing
 is likewise enabled only by `compiled_save_recency = true` (declared by the
 bundled `gta-iv` manifest), so without it save times keep their recorded order
-and no GTA IV save headers are decoded. The compiled Special K local-wrapper
-support is likewise enabled only by `compiled_special_k_local = true` (declared
-by the bundled `gta-sa` manifest); without it install/remove/status/launch
-restore report the missing package capability. The compiled readme
+and no GTA IV save headers are decoded. The compiled Special K support and
+local wrapper are likewise enabled only by `compiled_special_k = true`
+(declared by the bundled `gta-sa` manifest); without it status/logs,
+session notes and install/remove/status/launch restore report the missing
+package capability or stay neutral. The compiled readme
 compatibility parser and game-version detector are enabled only by
 `compiled_readme_heuristic = true` and `compiled_version_detector = true`
 (declared by the bundled `gta-sa` manifest), so external package games do not

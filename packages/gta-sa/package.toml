@@ -6,7 +6,7 @@ capabilities = ["readme", "deployment", "conflicts", "load-order", "compatibilit
 compiled_adapter = true
 compiled_save_codec = true
 compiled_img_archive = true
-compiled_special_k_local = true
+compiled_special_k = true
 compiled_readme_heuristic = true
 compiled_version_detector = true
 depends = ["patch-payloads >= 0.1.0", "openiv-payloads >= 0.1.0", "runtime-loaders >= 0.1.0", "readme-runtimes >= 0.1.0"]

@@ -2280,6 +2280,29 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
             .contains("no loaded package enables the compiled Special K local wrapper"),
         "package-less Special K local status reports the missing package capability: {special_k_local_text}"
     );
+    let special_k_root = root.join("special-k");
+    fs::create_dir_all(&special_k_root).expect("create Special K fixture root");
+    let special_k_status = run_failing_with_env(
+        &root,
+        &[
+            "sk",
+            "status",
+            "--root",
+            &special_k_root.display().to_string(),
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let special_k_status_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&special_k_status.stdout),
+        String::from_utf8_lossy(&special_k_status.stderr)
+    );
+    assert!(
+        special_k_status_text.contains("no loaded package enables the compiled Special K support"),
+        "package-less Special K status reports the missing package capability: {special_k_status_text}"
+    );
     let modloader_prune = run_failing_with_env(
         &root,
         &["modloader", "prune", "--dry-run", "--game", &game.display().to_string()],

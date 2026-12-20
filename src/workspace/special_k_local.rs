@@ -120,7 +120,7 @@ mod enabled
 
     fn ensure_special_k_local() -> Result<(), AppError>
     {
-        if !crate::capabilities::compiled_special_k_local_declared()
+        if !crate::capabilities::compiled_special_k_declared()
         {
             return Err(AppError::Usage(
                 "no loaded package enables the compiled Special K local wrapper".to_string(),

@@ -11,7 +11,7 @@ pub(crate) mod world_map;
 pub(crate) use self::package_store::{
     PackageOutcome, PackageRecord, PackageRoots, PackageShadow, PackageSourceKind,
     compiled_img_archive_declared, compiled_save_codec_declared,
-    compiled_save_recency_declared, compiled_special_k_local_declared, load_packages,
+    compiled_save_recency_declared, compiled_special_k_declared, load_packages,
     platform_package_roots,
 };
 pub(crate) use self::save_layout::{
