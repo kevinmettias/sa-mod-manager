@@ -35,6 +35,9 @@ struct CleoLayout
     plugins: PathBuf,
     modules: PathBuf,
     asi_names: Vec<String>,
+    cleo5_markers: Vec<String>,
+    cleo5_plugin_prefix: Option<String>,
+    cleo5_plugin_extension: Option<String>,
 }
 
 fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
@@ -51,10 +54,16 @@ fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
             .map(|(_, folder)| folder.clone());
     };
     let folder = game_root.join(&runtime.folder);
+    let (Some(plugins_folder), Some(modules_folder)) =
+        (runtime.plugins_folder.as_deref(), runtime.modules_folder.as_deref())
+    else
+    {
+        return None;
+    };
     let plugins = destination("cleo_plugins")
-        .map_or_else(|| folder.join("cleo_plugins"), |value| game_root.join(value));
+        .map_or_else(|| folder.join(plugins_folder), |value| game_root.join(value));
     let modules = destination("cleo_modules")
-        .map_or_else(|| folder.join("cleo_modules"), |value| game_root.join(value));
+        .map_or_else(|| folder.join(modules_folder), |value| game_root.join(value));
     let mut asi_names = vec![runtime.asi.clone()];
     let lower = runtime.asi.to_ascii_lowercase();
     if !asi_names.contains(&lower)
@@ -66,6 +75,9 @@ fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
         plugins,
         modules,
         asi_names,
+        cleo5_markers: runtime.cleo5_markers.clone(),
+        cleo5_plugin_prefix: runtime.cleo5_plugin_prefix.clone(),
+        cleo5_plugin_extension: runtime.cleo5_plugin_extension.clone(),
     });
 }
 
@@ -88,14 +100,24 @@ pub(crate) fn detect_cleo_runtime(game_root: &Path) -> CleoRuntime
     {
         return CleoRuntime::Absent;
     }
-    // CLEO5-only markers: the config file, a bundled `SA.*.cleo` plugin in its
-    // plugin folder, the opcode_bytes DB. The folder alone is no marker: the
-    // manager once put CLEO 4's own plugins there too.
-    let has_cleo5_config = layout.folder.join(".cleo_config.ini").exists();
-    let has_cleo5_plugin_folder = has_bundled_cleo5_plugin(&layout.plugins);
-    let has_cleo5_opcode_db = layout.folder.join(".config").join("sa.json").exists();
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if has_cleo5_config || has_cleo5_plugin_folder || has_cleo5_opcode_db
+    // CLEO5-only markers come from the package's infrastructure data: marker
+    // files, a bundled plugin in its plugin folder. The folder alone is no
+    // marker: the manager once put CLEO 4's own plugins there too.
+    let has_marker = layout
+        .cleo5_markers
+        .iter()
+        .any(|marker| layout.folder.join(marker).exists());
+    let has_cleo5_plugin_folder = match (
+        layout.cleo5_plugin_prefix.as_deref(),
+        layout.cleo5_plugin_extension.as_deref(),
+    )
+    {
+        (Some(prefix), Some(extension)) => {
+            has_bundled_cleo5_plugin(&layout.plugins, prefix, extension)
+        }
+        _ => false,
+    };
+    if has_marker || has_cleo5_plugin_folder
     {
         return CleoRuntime::Cleo5;
     }
@@ -108,16 +130,21 @@ pub(crate) fn detect_cleo_runtime(game_root: &Path) -> CleoRuntime
     return CleoRuntime::Present;
 }
 
-/// Whether a plugin folder holds one of the plugins CLEO 5 ships (`SA.*.cleo`).
-pub(super) fn has_bundled_cleo5_plugin(folder: &Path) -> bool
+/// Whether a plugin folder holds one of the bundled plugins a package's
+/// `cleo5_plugin_prefix`/`cleo5_plugin_extension` declares.
+pub(super) fn has_bundled_cleo5_plugin(folder: &Path, prefix: &str, extension: &str) -> bool
 {
     let Ok(entries) = fs::read_dir(folder) else
     {
         return false;
     };
+    let prefix = prefix.to_ascii_lowercase();
     return entries.flatten().any(|entry| {
         let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-        return name.starts_with("sa.") && Path::new(&name).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("cleo"));
+        return name.starts_with(prefix.as_str())
+            && Path::new(&name)
+                .extension()
+                .is_some_and(|value| value.eq_ignore_ascii_case(extension));
     });
 }
 

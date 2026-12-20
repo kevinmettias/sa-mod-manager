@@ -318,6 +318,18 @@ pub(crate) struct InfrastructureRuntimeSpec
     pub(crate) asi: String,
     pub(crate) folder: String,
     pub(crate) kind: String,
+    /// CLEO plugin folder relative to `folder` when no placement destination
+    /// overrides it.
+    pub(crate) plugins_folder: Option<String>,
+    /// CLEO modules folder relative to `folder` when no placement destination
+    /// overrides it.
+    pub(crate) modules_folder: Option<String>,
+    /// Files relative to `folder` whose presence marks a CLEO5 install.
+    pub(crate) cleo5_markers: Vec<String>,
+    /// Bundled CLEO5 plugin file-name prefix.
+    pub(crate) cleo5_plugin_prefix: Option<String>,
+    /// Bundled CLEO5 plugin file extension (without dot).
+    pub(crate) cleo5_plugin_extension: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -4894,7 +4906,72 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                     path.display()
                 ));
             }
-            runtimes.push(InfrastructureRuntimeSpec { name, asi, folder, kind });
+            let optional_rel = |key: &str| -> Result<Option<String>, String> {
+                let Some(value) = table.get(key) else
+                {
+                    return Ok(None);
+                };
+                let Some(text) = value.as_str() else
+                {
+                    return Err(format!(
+                        "{} runtime `{name}` field `{key}` must be a string",
+                        path.display()
+                    ));
+                };
+                let trimmed = text.trim();
+                if trimmed.is_empty()
+                {
+                    return Err(format!(
+                        "{} runtime `{name}` field `{key}` must not be empty",
+                        path.display()
+                    ));
+                }
+                validate_relative_destination(&format!("runtime {name} {key}"), trimmed)?;
+                return Ok(Some(trimmed.to_string()));
+            };
+            let plugins_folder = optional_rel("plugins_folder")?;
+            let modules_folder = optional_rel("modules_folder")?;
+            if kind == "cleo" && (plugins_folder.is_none() || modules_folder.is_none())
+            {
+                return Err(format!(
+                    "{} CLEO runtime `{name}` needs plugins_folder and modules_folder",
+                    path.display()
+                ));
+            }
+            let mut cleo5_markers = Vec::new();
+            for marker in optional_string_list(table, "cleo5_markers")?
+            {
+                let trimmed = marker.trim();
+                if trimmed.is_empty()
+                {
+                    return Err(format!(
+                        "{} runtime `{name}` cleo5_markers has an empty marker",
+                        path.display()
+                    ));
+                }
+                validate_relative_destination(&format!("runtime {name} marker"), trimmed)?;
+                cleo5_markers.push(trimmed.to_string());
+            }
+            let cleo5_plugin_prefix = optional_rel("cleo5_plugin_prefix")?;
+            let cleo5_plugin_extension = optional_rel("cleo5_plugin_extension")?;
+            if cleo5_plugin_prefix.is_some() != cleo5_plugin_extension.is_some()
+            {
+                return Err(format!(
+                    "{} runtime `{name}` needs both cleo5_plugin_prefix and cleo5_plugin_extension",
+                    path.display()
+                ));
+            }
+            runtimes.push(InfrastructureRuntimeSpec {
+                name,
+                asi,
+                folder,
+                kind,
+                plugins_folder,
+                modules_folder,
+                cleo5_markers,
+                cleo5_plugin_prefix,
+                cleo5_plugin_extension,
+            });
         }
     }
     let script_hooks: Vec<String> = optional_string_list(&root, "script_hooks")?
