@@ -49,12 +49,98 @@ pub(crate) fn launch_game_executable_with_launcher(
             game_root.display()
         ))
     })?;
+    validate_launch(game_root, &executable, variant, launcher, args)?;
     let child = Command::new(&executable)
         .current_dir(game_root)
         .args(args)
         .envs(env)
         .spawn()?;
     return Ok(child);
+}
+
+/// Let package-declared executable plugins validate a launch before the game
+/// process starts.
+fn validate_launch(
+    game_root: &Path,
+    executable: &Path,
+    variant: Option<&str>,
+    launcher: Option<&str>,
+    args: &[String],
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_launch_with_plugins(
+        &spec.plugins,
+        game_root,
+        executable,
+        variant,
+        launcher,
+        args,
+    );
+}
+
+fn validate_launch_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    executable: &Path,
+    variant: Option<&str>,
+    launcher: Option<&str>,
+    args: &[String],
+) -> Result<(), AppError>
+{
+    let executable_name = executable
+        .strip_prefix(game_root)
+        .unwrap_or(executable)
+        .display()
+        .to_string()
+        .replace('\\', "/");
+    let payload = serde_json::json!({
+        "executable": executable_name,
+        "variant": variant,
+        "launcher": launcher,
+        "args": args,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_launch")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_launch",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid launch verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the launch: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
 }
 
 /// Minimal, dependency-free FFI to `kernel32` for process liveness and the
@@ -66,3 +152,5 @@ mod winproc;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod launch_plugin_tests;

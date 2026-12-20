@@ -1171,9 +1171,36 @@ fn an_external_package_game_can_be_launched_through_its_package()
     fs::create_dir_all(&package).expect("create package folder");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"launch\", \"variants\"]\ndepends = []\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"launch\", \"variants\", \"plugins\"]\ndepends = []\n",
     )
     .expect("write package manifest");
+    fs::create_dir_all(package.join("plugins")).expect("create launch plugin folder");
+    let launch_plugin_response = r#"{"accepted":true,"reason":"ok"}"#;
+    let launch_plugin_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        launch_plugin_response.replace('"', "\\\""),
+        launch_plugin_response.len()
+    );
+    fs::write(
+        package.join("plugins").join("launch.wasm"),
+        wat::parse_str(&launch_plugin_wat).expect("compile launch plugin"),
+    )
+    .expect("write launch plugin module");
+    fs::write(
+        package.join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.launch\"\nmodule = \"plugins/launch.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_launch\"]\n",
+    )
+    .expect("write launch plugin spec");
     fs::write(
         package.join("discovery.toml"),
         "[discovery]\nexecutables = [\"Seventh.exe\"]\nloaders = [\"SeventhProxy.dll\"]\n",

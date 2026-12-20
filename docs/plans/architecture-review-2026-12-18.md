@@ -112,9 +112,11 @@ from configured roots, and are self-contained directories ready to move).
    (smoke-tested through the binary alongside the rejecting proposal plugin).
    `transform_archive_entry` plugins rewrite extracted archive entries during
    import staging (unit-tested for rewrite and invalid-hex rejection, and
-   smoke-tested as a pass-through plugin on the external package). Proposed
-   deployment plans are validated through the same contract; further
-   host-validated operations remain open.
+   smoke-tested as a pass-through plugin on the external package), and
+   `validate_launch` plugins can accept or reject a launch before the game
+   process starts (unit-tested and smoke-tested through the binary). Proposed
+   deployment plans and other host operations are validated through the same
+   contract; further host-validated operations remain open.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, and the first game-owned codec crate
    (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,
