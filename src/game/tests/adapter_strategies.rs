@@ -3,14 +3,6 @@
 use super::*;
 
 /// Fixture values: the adapter tables under judgment are what these name.
-pub(super) const IV_LOG_COUNT: usize = 3;
-
-pub(super) const IV_LINE_LIMIT: usize = 30;
-
-pub(super) const V_LOG_COUNT: usize = 2;
-
-pub(super) const SA_LINE_LIMIT: usize = 20;
-
 pub(super) const DOCUMENT_FOLDER_COUNT: usize = 2;
 
 #[test]
@@ -276,31 +268,8 @@ fn every_adapter_answers_the_policy_surface()
         );
         adapter.save_snapshot_kind();
         adapter.save_scan_kind();
-        adapter.runtime_log_files();
         adapter.variant_folder_tokens();
     }
-}
-
-#[test]
-fn runtime_logs_are_an_adapter_strategy()
-{
-    let iv = GameAdapterId::GtaIv.runtime_log_files();
-    assert_eq!(iv.len(), IV_LOG_COUNT);
-    let iv_first = iv.first().expect("a GTA IV runtime log");
-    assert_eq!(iv_first.path, "ScriptHook.log");
-    assert_eq!(iv_first.lines, IV_LINE_LIMIT);
-    let v = GameAdapterId::GtaV.runtime_log_files();
-    assert_eq!(v.len(), V_LOG_COUNT);
-    assert_eq!(v.first().expect("a GTA V runtime log").path, "ScriptHookV.log");
-    let sa = GameAdapterId::GtaSa.runtime_log_files();
-    assert_eq!(sa.first().expect("a San Andreas runtime log").path, "modloader/modloader.log");
-    let sa_second = sa.get(1).expect("a second San Andreas runtime log");
-    assert_eq!(sa_second.path, "cleo.log");
-    assert_eq!(sa_second.lines, SA_LINE_LIMIT);
-    assert!(
-        GameAdapterId::SaintsRow2.runtime_log_files().is_empty(),
-        "Saints Row has no dedicated runtime log and must not inherit San Andreas's"
-    );
 }
 
 #[test]
@@ -480,46 +449,12 @@ fn bundled_adopt_data_matches_compiled_strategy()
             .expect("bundled adapter package declares adopt data");
         assert_eq!(spec.style, style, "{} adopt style", adapter.as_str());
         assert_eq!(spec.folders, folders, "{} adopt folders", adapter.as_str());
-        let declared_bootstrap: Vec<(String, String)> = spec
-            .bootstrap
-            .iter()
-            .map(|item| (item.label.clone(), item.path.clone()))
-            .collect();
-        let compiled_bootstrap: Vec<(String, String)> = adapter
-            .adopt_bootstrap_items()
-            .iter()
-            .map(|(label, path)| ((*label).to_string(), (*path).to_string()))
-            .collect();
-        assert_eq!(
-            declared_bootstrap,
-            compiled_bootstrap,
-            "{} adopt bootstrap items",
-            adapter.as_str()
-        );
         if adapter == GameAdapterId::SaintsRow2
         {
             assert_eq!(spec.runtime_patch_names, vec!["juiced".to_string()]);
             assert_eq!(
                 spec.runtime_patch_prefixes,
                 vec!["juiced -".to_string(), "juiced-".to_string()]
-            );
-        }
-        for name in ["JUICED", "JUICED - Patch 1.9", "juiced-1", "MyMod"]
-        {
-            let lower = name.to_ascii_lowercase();
-            let declared_patch = spec
-                .runtime_patch_names
-                .iter()
-                .any(|known| known == &lower)
-                || spec
-                    .runtime_patch_prefixes
-                    .iter()
-                    .any(|prefix| lower.starts_with(prefix));
-            assert_eq!(
-                declared_patch,
-                adapter.is_runtime_patch_folder(name),
-                "{} runtime patch folder {name}",
-                adapter.as_str()
             );
         }
     }
@@ -1084,26 +1019,28 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
         assert_eq!(metadata.nexus.as_deref(), Some(nexus), "{} nexus domain", adapter.as_str());
         assert_eq!(metadata.vortex.as_deref(), Some(vortex), "{} vortex bucket", adapter.as_str());
         assert_eq!(
-            metadata
-                .modloader_runtime
-                .unwrap_or_else(|| adapter.has_sa_runtime_mechanics()),
-            adapter.has_sa_runtime_mechanics(),
+            metadata.modloader_runtime.unwrap_or(false),
+            adapter == GameAdapterId::GtaSa,
             "{} modloader runtime mechanics",
             adapter.as_str()
         );
         assert_eq!(
             metadata.online_services,
-            Some(adapter.has_online_services()),
+            Some(adapter != GameAdapterId::GtaSa),
             "{} online services",
             adapter.as_str()
         );
+        let expected_offline = if adapter == GameAdapterId::GtaV
+        {
+            vec!["-scofflineonly".to_string()]
+        }
+        else
+        {
+            Vec::new()
+        };
         assert_eq!(
             metadata.offline_launch_args,
-            adapter
-                .verified_offline_launch_arguments()
-                .iter()
-                .map(|argument| (*argument).to_string())
-                .collect::<Vec<_>>(),
+            expected_offline,
             "{} verified offline launch arguments",
             adapter.as_str()
         );
@@ -1208,38 +1145,6 @@ fn deployment_selection_is_authoritative()
     {
         assert_eq!(DeploymentStrategy::from_id(strategy.id()), Some(strategy));
     }
-}
-
-#[test]
-fn adoption_is_an_adapter_strategy()
-{
-    assert_eq!(
-        GameAdapterId::GtaIv.adopt_style(),
-        AdoptStyle::Loose(&["plugins", "scripts"])
-    );
-    assert_eq!(
-        GameAdapterId::GtaV.adopt_style(),
-        AdoptStyle::Loose(&["mods", "scripts", "lml", "plugins"])
-    );
-    assert_eq!(
-        GameAdapterId::SaintsRow2.adopt_style(),
-        AdoptStyle::SaintsRow
-    );
-    assert_eq!(GameAdapterId::GtaSa.adopt_style(), AdoptStyle::ModLoader);
-    assert_eq!(
-        GameAdapterId::GtaIv.adopt_bootstrap_items().first(),
-        Some(&("GTAIV.exe", "GTAIV.exe"))
-    );
-    assert!(GameAdapterId::GtaSa.adopt_bootstrap_items().is_empty());
-    assert!(GameAdapterId::GtaV.has_adopt_identity_roots());
-    assert!(GameAdapterId::SaintsRow2.has_adopt_identity_roots());
-    // SR3 adopts the same `Mods/<name>` folders as SR2; it has no ModLoader.
-    assert!(GameAdapterId::SaintsRow3.has_adopt_identity_roots());
-    assert!(GameAdapterId::SaintsRow3Remastered.has_adopt_identity_roots());
-    assert!(!GameAdapterId::GtaSa.has_adopt_identity_roots());
-    assert!(GameAdapterId::SaintsRow2.is_runtime_patch_folder("JUICED - Patch 1.9"));
-    assert!(!GameAdapterId::SaintsRow2.is_runtime_patch_folder("MyMod"));
-    assert!(!GameAdapterId::SaintsRow3.is_runtime_patch_folder("JUICED - Patch 1.9"));
 }
 
 #[test]

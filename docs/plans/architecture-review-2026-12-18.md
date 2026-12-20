@@ -432,7 +432,11 @@ CLEO, ModLoader or OpenIV behavior.
    and root ASIs. The compiled bootstrap strategy tables and collectors are
    retired: bootstrap checks, executable/LAA entries and Saints Row layouts come
    only from loaded packages' `bootstrap.toml`, with tests asserting the bundled
-   package data directly instead of comparing it against compiled oracles.
+   package data directly instead of comparing it against compiled oracles. The
+   compiled adoption-style/bootstrap/runtime-patch table, online-service and
+   verified-offline-argument table, and runtime-log-name table are likewise
+   retired; tests read the bundled package data directly and the completion-gate
+   test helper takes explicit package-derived posture inputs.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or

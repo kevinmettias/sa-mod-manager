@@ -89,20 +89,21 @@ pub(super) fn collect_online_item(
 /// not. An undeclared policy on an online-capable game is not safe to assume.
 #[cfg(test)]
 pub(super) fn online_policy_item(
-    adapter: crate::prelude::GameAdapterId,
+    game_name: &str,
+    has_online_services: bool,
+    offline_arguments: &[&str],
     policy: crate::prelude::OnlinePolicy,
     readiness: crate::prelude::OnlineReadiness,
     profile_name: &str,
 ) -> OnlinePolicyStatus
 {
-    let arguments: Vec<String> = adapter
-        .verified_offline_launch_arguments()
+    let arguments: Vec<String> = offline_arguments
         .iter()
         .map(|argument| (*argument).to_string())
         .collect();
     return online_policy_item_for_game(
-        adapter.display_name(),
-        adapter.has_online_services(),
+        game_name,
+        has_online_services,
         &arguments,
         policy,
         readiness,

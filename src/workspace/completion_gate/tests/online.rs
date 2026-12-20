@@ -46,9 +46,11 @@ fn online_with_mods_is_attention_until_acknowledged()
 #[test]
 fn the_online_item_refuses_to_assume_an_undeclared_policy()
 {
-    use crate::prelude::{GameAdapterId, OnlinePolicy, OnlineReadiness};
+    use crate::prelude::{OnlinePolicy, OnlineReadiness};
     let online = online_policy_item(
-        GameAdapterId::GtaV,
+        "GTA V",
+        true,
+        &["-scofflineonly"],
         OnlinePolicy::Unspecified,
         OnlineReadiness::Unknown,
         "p",
@@ -58,7 +60,9 @@ fn the_online_item_refuses_to_assume_an_undeclared_policy()
     assert_eq!(status, GateStatus::Attention);
     assert!(detail.contains("profile-online p"), "{detail}");
     let online = online_policy_item(
-        GameAdapterId::GtaV,
+        "GTA V",
+        true,
+        &["-scofflineonly"],
         OnlinePolicy::SinglePlayer,
         OnlineReadiness::AuthorizedOffline,
         "p",
@@ -68,7 +72,9 @@ fn the_online_item_refuses_to_assume_an_undeclared_policy()
     assert_eq!(status, GateStatus::Ok);
     assert!(detail.contains("-scofflineonly"), "{detail}");
     let online = online_policy_item(
-        GameAdapterId::GtaIv,
+        "GTA IV / EFLC",
+        true,
+        &[],
         OnlinePolicy::SinglePlayer,
         OnlineReadiness::Unknown,
         "p",
@@ -78,7 +84,9 @@ fn the_online_item_refuses_to_assume_an_undeclared_policy()
     assert_eq!(status, GateStatus::Attention);
     assert!(detail.contains("refused"), "{detail}");
     let online = online_policy_item(
-        GameAdapterId::GtaSa,
+        "GTA San Andreas",
+        false,
+        &[],
         OnlinePolicy::Unspecified,
         OnlineReadiness::Unknown,
         "p",
@@ -86,7 +94,9 @@ fn the_online_item_refuses_to_assume_an_undeclared_policy()
     let status = online.status;
     assert_eq!(status, GateStatus::Ok, "San Andreas has no online services");
     let online = online_policy_item(
-        GameAdapterId::GtaV,
+        "GTA V",
+        true,
+        &["-scofflineonly"],
         OnlinePolicy::Online,
         OnlineReadiness::Unknown,
         "p",
@@ -96,7 +106,9 @@ fn the_online_item_refuses_to_assume_an_undeclared_policy()
     assert_eq!(status, GateStatus::Attention);
     assert!(detail.contains("unknown"), "{detail}");
     let online = online_policy_item(
-        GameAdapterId::GtaV,
+        "GTA V",
+        true,
+        &["-scofflineonly"],
         OnlinePolicy::Online,
         OnlineReadiness::VerifiedClean,
         "p",
@@ -104,7 +116,9 @@ fn the_online_item_refuses_to_assume_an_undeclared_policy()
     let status = online.status;
     assert_eq!(status, GateStatus::Ok);
     let online = online_policy_item(
-        GameAdapterId::GtaV,
+        "GTA V",
+        true,
+        &["-scofflineonly"],
         OnlinePolicy::Online,
         OnlineReadiness::RiskAcknowledged,
         "p",

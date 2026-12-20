@@ -1,17 +1,11 @@
 use crate::prelude::*;
 
 #[cfg(test)]
-mod online_services;
-#[cfg(test)]
 mod package_content;
 mod install;
 mod discovery;
 mod catalog_policy;
 mod content_guidance;
-#[cfg(test)]
-mod runtime_logs;
-#[cfg(test)]
-mod adoption;
 mod unknown_folder_placement;
 mod foreign_content;
 mod resolution;
@@ -32,8 +26,6 @@ pub(crate) use self::resolution::{
     saves_spec_for_adapter, strategy_ids_for_adapter,
 };
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
-#[cfg(test)]
-pub(crate) use self::adoption::AdoptStyle;
 pub(crate) use self::unknown_folder_placement::SourceShape;
 pub(crate) use self::foreign_content::refuse_content_for_another_game;
 
