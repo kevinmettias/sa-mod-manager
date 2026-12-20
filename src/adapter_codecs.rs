@@ -1044,6 +1044,26 @@ mod tests
     }
 
     #[test]
+    fn a_plugin_with_an_incompatible_contract_is_refused_at_runtime()
+    {
+        let plugin = crate::capabilities::package_store::ExternalPluginSpec {
+            id: CodecId::parse("seventh.validator").expect("valid plugin id"),
+            module: "plugins/validator.wasm".to_string(),
+            contract: "2.0".to_string(),
+            operations: vec!["validate_proposal".to_string()],
+            module_path: PathBuf::from("missing.wasm"),
+        };
+        let error = CodecSet::invoke_plugin(
+            &plugin,
+            Path::new("."),
+            "validate_proposal",
+            &serde_json::json!({}),
+        )
+        .expect_err("an incompatible plugin contract is refused before execution");
+        assert!(error.to_string().contains("not supported") && error.to_string().contains("2.0"), "{error}");
+    }
+
+    #[test]
     fn a_package_declared_plugin_operation_runs_in_the_sandbox()
     {
         let module_path = sandbox_fixture(

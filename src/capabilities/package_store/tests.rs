@@ -673,6 +673,21 @@ fn package_store_parses_declared_plugin_modules()
         "[[plugin]]\nid = \"seventh.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n",
     )
     .expect("write plugin manifest");
+    write_package(
+        &roots.bundled,
+        "future-plugin",
+        &format!(
+            "id = \"future-plugin\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"future-plugin\"\ncapabilities = [\"plugins\"]\n"
+        ),
+    );
+    let future_dir = roots.bundled.join("future-plugin").join("plugins");
+    fs::create_dir_all(&future_dir).expect("create future plugin directory");
+    fs::write(future_dir.join("future.wasm"), b"\0asm\x01\0\0\0").expect("write plugin module");
+    fs::write(
+        roots.bundled.join("future-plugin").join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.future\"\nmodule = \"plugins/future.wasm\"\ncontract = \"2.0\"\noperations = [\"validate_proposal\"]\n",
+    )
+    .expect("write future plugin manifest");
     let set = load_packages(&roots).expect("load packages");
     let plugins = loaded_record(&set, "validator")
         .plugins
@@ -683,6 +698,16 @@ fn package_store_parses_declared_plugin_modules()
     assert_eq!(plugin.contract, EXTERNAL_PLUGIN_CONTRACT);
     assert_eq!(plugin.operations, vec!["validate_proposal".to_string()]);
     assert!(plugin.module_path.is_file());
+    match &set
+        .records()
+        .iter()
+        .find(|record| record.id == "future-plugin")
+        .expect("future-plugin record")
+        .outcome
+    {
+        PackageOutcome::Rejected { reason } => assert!(reason.contains("2.0"), "{reason}"),
+        other => panic!("expected rejection, got {other:?}"),
+    }
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
