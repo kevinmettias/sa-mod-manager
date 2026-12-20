@@ -139,7 +139,7 @@ from configured roots, and are self-contained directories ready to move).
    are covered in unit and smoke tests; plugin declarations reject unsupported
    contracts and plugin execution rejects incompatible contracts before running,
    and malformed plugin verdicts are refused by the launch and restore host
-   operations;
+   operations (and smoke-tested through the binary);
    a plugin attempting a read outside the install root is refused by the host
    and smoke-tested through the binary, and the smoke suite rejects a package
    declaring an incompatible plugin contract. Further rejection coverage for plugin operations remains open as

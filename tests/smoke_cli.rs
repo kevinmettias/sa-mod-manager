@@ -1617,9 +1617,30 @@ fn an_executable_classifier_plugin_routes_entries_through_the_binary()
         wat::parse_str(&classifier_wat).expect("compile classifier plugin"),
     )
     .expect("write classifier plugin module");
+    let invalid_response = r#"{"accepted":"yes"}"#;
+    let invalid_verdict_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        invalid_response.replace('"', "\\\""),
+        invalid_response.len()
+    );
+    fs::write(
+        package.join("plugins").join("invalid-verdict.wasm"),
+        wat::parse_str(&invalid_verdict_wat).expect("compile invalid verdict plugin"),
+    )
+    .expect("write invalid verdict plugin module");
     fs::write(
         package.join("plugins.toml"),
-        "[[plugin]]\nid = \"seventh.classifier\"\nmodule = \"plugins/classifier.wasm\"\ncontract = \"1.0\"\noperations = [\"classify_entry\"]\n",
+        "[[plugin]]\nid = \"seventh.classifier\"\nmodule = \"plugins/classifier.wasm\"\ncontract = \"1.0\"\noperations = [\"classify_entry\"]\n\n[[plugin]]\nid = \"seventh.invalid\"\nmodule = \"plugins/invalid-verdict.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n",
     )
     .expect("write plugin spec");
     let payload = root.join("classifier-mod.zip");
@@ -1645,6 +1666,26 @@ fn an_executable_classifier_plugin_routes_entries_through_the_binary()
     assert!(
         preview_text.contains("custom"),
         "the executable classifier plugin routes the entry to the package destination: {preview_text}"
+    );
+    let invalid_verdict = run_failing_with_env(
+        &root,
+        &[
+            "operation",
+            "propose-deploy",
+            &payload.display().to_string(),
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let invalid_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&invalid_verdict.stdout),
+        String::from_utf8_lossy(&invalid_verdict.stderr)
+    );
+    assert!(
+        invalid_text.contains("seventh.invalid") && invalid_text.contains("invalid proposal verdict"),
+        "a plugin returning a malformed proposal verdict is refused through the binary: {invalid_text}"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
