@@ -33,6 +33,10 @@ mergeable_files = [
     "default.dat",
 ]
 override_only_loader_data = ["timecyc.dat", "popcycle.dat"]
+[content.baseline]
+data = ["cfg", "dat", "ide", "ipl", "zon"]
+models = ["img"]
+text = ["gxt"]
 
 [[content.asset_family]]
 family = "texture"

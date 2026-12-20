@@ -102,49 +102,27 @@ fn baseline_paths(game_root: &Path) -> Result<Vec<PathBuf>, AppError>
             paths.push(path);
         }
     }
-    let data = game_root.join("data");
-    if data.is_dir()
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(compatibility) = context.compatibility()
     {
-        for file in collect_files_recursive(&data)?
+        for (folder, extensions) in &compatibility.content.baseline_folders
         {
-            let extension = file
-                .extension()
-                .and_then(OsStr::to_str)
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if matches!(extension.as_str(), "cfg" | "dat" | "ide" | "ipl" | "zon")
+            let directory = game_root.join(folder);
+            if !directory.is_dir()
             {
-                paths.push(file);
+                continue;
             }
-        }
-    }
-    let models = game_root.join("models");
-    if models.is_dir()
-    {
-        for file in collect_files_recursive(&models)?
-        {
-            if file
-                .extension()
-                .and_then(OsStr::to_str)
-                .map(|extension| extension.eq_ignore_ascii_case("img"))
-                .unwrap_or(false)
+            for file in collect_files_recursive(&directory)?
             {
-                paths.push(file);
-            }
-        }
-    }
-    let text = game_root.join("text");
-    if text.is_dir()
-    {
-        for file in collect_files_recursive(&text)?
-        {
-            if file
-                .extension()
-                .and_then(OsStr::to_str)
-                .map(|extension| extension.eq_ignore_ascii_case("gxt"))
-                .unwrap_or(false)
-            {
-                paths.push(file);
+                let extension = file
+                    .extension()
+                    .and_then(OsStr::to_str)
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                if extensions.iter().any(|known| known == &extension)
+                {
+                    paths.push(file);
+                }
             }
         }
     }

@@ -657,6 +657,9 @@ pub(crate) struct ContentRulesSpec
     pub(crate) mergeable_suffixes: Vec<String>,
     /// Loader data files read by name without record merging.
     pub(crate) override_only_loader_data: Vec<String>,
+    /// Game-relative folders mapped to the extensions (no leading dot) a
+    /// vanilla baseline tracks inside them.
+    pub(crate) baseline_folders: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 /// Content compatibility and manual-step rules a package declares in
@@ -3027,6 +3030,53 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             validate_discovery_name("override-only loader data file", &name)?;
             override_only_loader_data.push(name.to_ascii_lowercase());
         }
+        let mut baseline_folders = std::collections::BTreeMap::new();
+        if let Some(value) = table.get("baseline")
+        {
+            let Some(baseline) = value.as_table() else
+            {
+                return Err(format!("{} field `content.baseline` must be a table", path.display()));
+            };
+            for (folder, extensions) in baseline
+            {
+                validate_folder_name("baseline folder", folder)?;
+                let Some(extensions) = extensions.as_array() else
+                {
+                    return Err(format!(
+                        "{} content.baseline `{folder}` must be an array of extensions",
+                        path.display()
+                    ));
+                };
+                let mut normalized = Vec::new();
+                for extension in extensions
+                {
+                    let Some(extension) = extension.as_str() else
+                    {
+                        return Err(format!(
+                            "{} content.baseline `{folder}` extensions must be strings",
+                            path.display()
+                        ));
+                    };
+                    let lower = extension.trim_start_matches('.').to_ascii_lowercase();
+                    if lower.is_empty()
+                        || lower.len() > 24
+                        || !lower.chars().all(|character| {
+                            character.is_ascii_alphanumeric() || character == '_' || character == '-'
+                        })
+                    {
+                        return Err(format!(
+                            "{} content baseline extension `{extension}` is not a file extension",
+                            path.display()
+                        ));
+                    }
+                    if !normalized.contains(&lower)
+                    {
+                        normalized.push(lower);
+                    }
+                }
+                baseline_folders.insert(folder.clone(), normalized);
+            }
+        }
         let mut asset_families = Vec::new();
         if let Some(entries) = table.get("asset_family")
         {
@@ -3102,6 +3152,7 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             mergeable_files,
             mergeable_suffixes,
             override_only_loader_data,
+            baseline_folders,
         }
     }
     else
