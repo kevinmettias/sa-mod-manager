@@ -85,21 +85,32 @@ const SAINTS_ROW_3_VBM: BuiltinImplementation = BuiltinImplementation {
     factory: || Box::new(SaintsRow3Vbm),
 };
 
+const IMPLEMENTATIONS: &[&BuiltinImplementation] = &[
+    &GTA_SA_RADAR_TILES,
+    &GTA_SA_POSITIONS,
+    &GTA_V_SAVE,
+    &SAINTS_ROW_2_CTS,
+    &SAINTS_ROW_2_CDS,
+    &SAINTS_ROW_2_PEG,
+    &SAINTS_ROW_3_VBM,
+];
+
+/// Every built-in implementation this crate provides. Package data decides
+/// which of them register and under which codec ids; this list is the parity
+/// oracle for that declaration.
+pub fn implementations() -> &'static [&'static BuiltinImplementation]
+{
+    return IMPLEMENTATIONS;
+}
+
 /// Looks up a package-declared built-in codec implementation by its
 /// `codecs.toml` implementation name.
 pub fn lookup(name: &str) -> Option<&'static BuiltinImplementation>
 {
-    return match name
-    {
-        "gta-sa.radar-tiles" => Some(&GTA_SA_RADAR_TILES),
-        "gta-sa.positions" => Some(&GTA_SA_POSITIONS),
-        "gta-v.save" => Some(&GTA_V_SAVE),
-        "saints-row-2.cts-navpoints" => Some(&SAINTS_ROW_2_CTS),
-        "saints-row-2.cds-positions" => Some(&SAINTS_ROW_2_CDS),
-        "saints-row-2.peg-pc" => Some(&SAINTS_ROW_2_PEG),
-        "saints-row-3.vbm-pc" => Some(&SAINTS_ROW_3_VBM),
-        _ => None,
-    };
+    return IMPLEMENTATIONS
+        .iter()
+        .copied()
+        .find(|implementation| implementation.name == name);
 }
 
 fn request_error(codec_id: &str, message: impl AsRef<str>) -> PluginError

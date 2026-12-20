@@ -185,8 +185,11 @@ from configured roots, and are self-contained directories ready to move).
    without a `load-order.toml` gets the neutral no-policy ordering rather than
    the historical compiled San Andreas fallback.
 3. **Built-in codecs:** which built-ins are active is package-declared through
-   `codecs.toml` (`[[builtin]]`), with a parity test against the compiled
-   implementations. All built-in codec implementations live in workspace
+   `codecs.toml` (`[[builtin]]`); the core test helper no longer carries a
+   compiled declaration list, and the parity test instead checks every bundled
+   package declaration against `sa-mod-manager-builtin-codecs::implementations()`
+   (and every implementation against the declarations). All built-in codec
+   implementations live in workspace
    crates (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,
    `sa-mod-manager-volition-codecs`) and are exposed by
    `sa-mod-manager-builtin-codecs` as `NativePlugin` implementations of the

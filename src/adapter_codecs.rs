@@ -590,47 +590,9 @@ fn package_builtin_codecs()
 }
 
 #[cfg(test)]
-fn compiled_builtin_declarations()
--> Vec<crate::capabilities::package_store::BuiltinCodecSpec>
+fn register_package_builtin_codecs(registry: &mut CodecRegistry) -> Result<(), String>
 {
-    use crate::capabilities::package_store::BuiltinCodecSpec;
-    return vec![
-        BuiltinCodecSpec::Exact {
-            id: CodecId::parse("gta-sa.radar-tiles").expect("codec id"),
-            implementation: "gta-sa.radar-tiles".to_string(),
-        },
-        BuiltinCodecSpec::Family {
-            namespace: "gta-sa".to_string(),
-            suffix: "-positions".to_string(),
-            implementation: "gta-sa.positions".to_string(),
-        },
-        BuiltinCodecSpec::Exact {
-            id: CodecId::parse("gta-v.save").expect("codec id"),
-            implementation: "gta-v.save".to_string(),
-        },
-        BuiltinCodecSpec::Exact {
-            id: CodecId::parse("saints-row-2.cts-navpoints").expect("codec id"),
-            implementation: "saints-row-2.cts-navpoints".to_string(),
-        },
-        BuiltinCodecSpec::Exact {
-            id: CodecId::parse("saints-row-2.cds-positions").expect("codec id"),
-            implementation: "saints-row-2.cds-positions".to_string(),
-        },
-        BuiltinCodecSpec::Exact {
-            id: CodecId::parse("saints-row-2.peg-pc").expect("codec id"),
-            implementation: "saints-row-2.peg-pc".to_string(),
-        },
-        BuiltinCodecSpec::Exact {
-            id: CodecId::parse("saints-row-3.vbm-pc").expect("codec id"),
-            implementation: "saints-row-3.vbm-pc".to_string(),
-        },
-    ];
-}
-
-#[cfg(test)]
-fn register_builtin_codecs(registry: &mut CodecRegistry) -> Result<(), String>
-{
-    for declaration in &compiled_builtin_declarations()
+    for declaration in &package_builtin_codecs()
     {
         register_declared_builtin(registry, declaration)?;
     }
@@ -1220,22 +1182,38 @@ mod tests
     }
 
     #[test]
-    fn bundled_packages_declare_the_compiled_builtin_codecs()
+    fn bundled_packages_declare_the_available_builtin_codecs()
     {
+        use crate::capabilities::package_store::BuiltinCodecSpec;
         let declared = package_builtin_codecs();
-        let compiled = compiled_builtin_declarations();
-        for expected in &compiled
-        {
-            assert!(
-                declared.contains(expected),
-                "bundled package data declares built-in codec {expected:?}: {declared:?}"
-            );
-        }
         for declaration in &declared
         {
+            let implementation = match declaration
+            {
+                BuiltinCodecSpec::Exact { implementation, .. }
+                | BuiltinCodecSpec::Family { implementation, .. } => implementation,
+            };
+            let metadata = sa_mod_manager_builtin_codecs::lookup(implementation)
+                .unwrap_or_else(|| panic!("package built-in codec {declaration:?} has no implementation"));
+            assert_eq!(
+                metadata.family,
+                matches!(declaration, BuiltinCodecSpec::Family { .. }),
+                "package built-in codec {declaration:?} declares the implementation's scope"
+            );
+        }
+        for implementation in sa_mod_manager_builtin_codecs::implementations()
+        {
             assert!(
-                compiled.contains(declaration),
-                "package built-in codec {declaration:?} has a compiled implementation"
+                declared.iter().any(|declaration| {
+                    let name = match declaration
+                    {
+                        BuiltinCodecSpec::Exact { implementation, .. }
+                        | BuiltinCodecSpec::Family { implementation, .. } => implementation,
+                    };
+                    name == implementation.name
+                }),
+                "bundled package data declares built-in codec implementation `{}`",
+                implementation.name
             );
         }
     }
@@ -1244,7 +1222,7 @@ mod tests
     fn invalid_and_duplicate_codec_registrations_are_rejected()
     {
         let mut registry = CodecRegistry::new();
-        register_builtin_codecs(&mut registry).expect("built-in codecs register");
+        register_package_builtin_codecs(&mut registry).expect("built-in codecs register");
         let error = registry
             .register_save_decoder(
                 "gta-v.save",
