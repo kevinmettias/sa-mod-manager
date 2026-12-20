@@ -1,3 +1,2 @@
-//! Compatibility facade for the extracted script-log summary crate.
-
-pub(crate) use sa_mod_manager_script_logs::collect_script_log_summary as collect_scripthook_log_summary;
+//! Retired facade: the script-loader log summary now feeds the extracted
+//! `sa-mod-manager-game-doctors` crate directly.

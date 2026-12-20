@@ -124,13 +124,14 @@ from configured roots, and are self-contained directories ready to move).
    legacy GTA SA bootstrap executable/essentials collectors are `#[cfg(test)]`
    parity data only. Compiled
    host implementations that consume this data remain for built-in detectors,
-   readme language heuristics and doctor collectors; built-in codec
-   implementations now live in their own workspace crates.
-2. **`GameAdapterId` in the core:** it is now `#[cfg(test)]` parity data only.
-   Production code has zero references to the type; installs and packages carry
-   the open `GameId`, and whether a package drives a compiled host adapter is
-   package-declared (`compiled_adapter = true`) instead of matched against a
-   compiled game-id table.
+   readme language heuristics and some doctor collectors (GTA IV and GTA V
+   doctor findings now come from the independent `sa-mod-manager-game-doctors`
+   crate); built-in codec implementations live in their own workspace crates.
+2. **`GameAdapterId` in the core:** it has been removed entirely; production
+   code and tests use open game ids and fixture constants, installs and
+   packages carry the open `GameId`, and whether a package drives a compiled
+   host adapter is package-declared (`compiled_adapter = true`) instead of
+   matched against a compiled game-id table.
    Compiled placement/overlay/readme-path strategy tables, the per-game
    placement strategy enum and the compiled save-strategy table are likewise
    `#[cfg(test)]` parity data; production placement and saves go through
@@ -200,23 +201,30 @@ from configured roots, and are self-contained directories ready to move).
    (`sa-mod-manager-modloader-ini`), the GTA SA executable version detector
    (`sa-mod-manager-gta-sa-version`), the shared safe-name helpers in
    `sa-mod-manager-content-identity`, the executable plugin
-   sandbox host (`sa-mod-manager-plugin-host`), and the conflict/deployment/launch/load-order
-   strategy crate (`sa-mod-manager-game-strategies`) are extracted workspace
-   crates, and the architecture test forbids them from depending on the app;
-   core no longer depends directly on the game codec crates or contains their
-   wrapper types. No game is in an independent repository and the remaining
-   doctor and readme-analysis host code stays in this crate.
+   sandbox host (`sa-mod-manager-plugin-host`), the conflict/deployment/launch/load-order
+   strategy crate (`sa-mod-manager-game-strategies`), and the game doctor
+   findings crate (`sa-mod-manager-game-doctors`, covering GTA IV and GTA V;
+   core supplies package-resolved runtime log names and provider hints and maps
+   its plain findings into the report) are extracted workspace crates, and the
+   architecture test forbids them from depending on the app. Core no longer
+   depends directly on the game codec crates, the script-logs crate (consumed
+   by the game-doctors crate), or contains their wrapper types; the
+   `game-doctors` Cargo feature now binds the optional game-doctor crate, so
+   `--no-default-features` excludes GTA IV/V doctor inspection too. No game is
+   in an independent repository and the remaining GTA SA/Saints Row doctor
+   profiles plus readme-analysis host code stay in this crate.
 7. **Structural boundary enforcement:** the source scanner is test-based but
    now enforces production code after `#[cfg(test)]` items and forbids even
    naming `GameAdapterId` in production. The architecture test includes the
    new builtin codec crate in the independent-crate guard. The `builtin-codecs`
    Cargo feature makes the official codec crate optional at the manifest level,
-   and the default `game-doctors` feature gates the compiled game-specific
-   doctor profile modules (`gta-iv`, `gta-v`, `saints-row`, ModLoader/CLEO
-   doctor collectors); `cargo check --lib --no-default-features` and
-   `cargo check --bin sa-mod-manager --no-default-features` build core without
-   the official codec crates or compiled game doctor collectors. Full
-   dependency isolation of core from remaining game adapter host code and the
+   and the default `game-doctors` feature gates the optional game-doctor crate
+   (GTA IV/V findings) and the compiled game-specific doctor profile modules
+   (`saints-row`, ModLoader/CLEO doctor collectors); `cargo check --lib
+   --no-default-features` and `cargo check --bin sa-mod-manager
+   --no-default-features` build core without the official codec crates,
+   script-logs crate or compiled game doctor collectors. Full dependency
+   isolation of core from remaining game adapter host code and the
    unconditional strategy crate remains open.
 8. **Minor codec/contract points:** external modules override compiled ids
    (unit-tested and smoke-tested through the binary using a bundled builtin id);

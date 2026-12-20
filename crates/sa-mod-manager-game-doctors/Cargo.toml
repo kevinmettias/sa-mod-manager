@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-game-doctors"
+version = "0.1.0"
+edition = "2024"
+description = "Game-specific doctor findings for Rockstar game installs"
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-script-logs = { path = "../sa-mod-manager-script-logs" }

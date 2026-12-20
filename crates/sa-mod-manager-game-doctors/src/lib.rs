@@ -1,0 +1,46 @@
+//! Game-specific doctor findings for GTA IV and GTA V installs.
+//!
+//! The host supplies package-resolved runtime log names and a provider hint
+//! callback; this crate owns the compiled game-install inspection and returns
+//! plain findings the manager appends to its report.
+
+mod files;
+mod finding;
+mod gta_iv;
+mod gta_v;
+mod script_log;
+
+use std::path::Path;
+
+pub use self::finding::{Finding, FindingDraft, Severity};
+pub use self::gta_iv::collect_gta_iv_findings;
+pub use self::gta_v::collect_gta_v_findings;
+
+/// Inputs a package-driven host resolves before running a compiled game doctor.
+pub struct DoctorContext<'a>
+{
+    pub game_root: &'a Path,
+    /// Runtime log names from the loaded package's diagnostics data.
+    pub runtime_logs: &'a [String],
+    /// Hint naming imported mods that provide a missing runtime file, when any
+    /// imported mod contains one of the requested file names.
+    pub provider_hint: &'a dyn Fn(&[&str]) -> Option<String>,
+}
+
+impl DoctorContext<'_>
+{
+    pub(crate) fn detail_with_provider_hint(&self, base: &str, names: &[&str]) -> String
+    {
+        return match (self.provider_hint)(names)
+        {
+            Some(hint) =>
+            {
+                let mut detail = base.to_string();
+                detail.push(' ');
+                detail.push_str(&hint);
+                detail
+            }
+            None => base.to_string(),
+        };
+    }
+}

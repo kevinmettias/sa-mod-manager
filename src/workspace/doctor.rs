@@ -63,8 +63,6 @@ use self::saints_row::collect_saints_row_doctor;
 use self::gta_v::collect_gta_v_doctor;
 #[cfg(feature = "game-doctors")]
 use self::gta_iv::collect_gta_iv_doctor;
-#[cfg(feature = "game-doctors")]
-use self::script_hook_log::collect_scripthook_log_findings;
 use self::library::collect_library_findings;
 use self::active_profile::{
     collect_profile_source_findings,
@@ -141,6 +139,47 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     // adapter's findings; recompute the summary so it counts them too.
     report.summary = summarize_findings(&report.findings);
     return Ok(report);
+}
+
+/// Mapping from extracted game-doctor findings onto the manager's report type.
+#[cfg(feature = "game-doctors")]
+pub(super) fn map_game_doctor_findings(
+    raw: Vec<sa_mod_manager_game_doctors::Finding>,
+) -> Vec<Finding>
+{
+    return raw
+        .into_iter()
+        .map(|finding| {
+            let severity = match finding.severity
+            {
+                sa_mod_manager_game_doctors::Severity::Info => Severity::Info,
+                sa_mod_manager_game_doctors::Severity::Warning => Severity::Warning,
+                sa_mod_manager_game_doctors::Severity::Error => Severity::Error,
+            };
+            Finding {
+                id: finding.id,
+                severity,
+                category: finding.category,
+                title: finding.title,
+                detail: finding.detail,
+                evidence: finding.evidence,
+                suppressed: finding.suppressed,
+                suggested_fix: finding.suggested_fix,
+            }
+        })
+        .collect();
+}
+
+/// Hint naming imported mods that provide a missing runtime file, when any do.
+#[cfg(feature = "game-doctors")]
+pub(super) fn imported_provider_hint(game_root: &Path, names: &[&str]) -> Option<String>
+{
+    let providers = library_bootstrap_providers(game_root, names);
+    if providers.is_empty()
+    {
+        return None;
+    }
+    return Some(provider_hint(game_root, &providers));
 }
 
 fn collect_adapter_doctor_report(

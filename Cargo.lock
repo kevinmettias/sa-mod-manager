@@ -2647,6 +2647,7 @@ dependencies = [
  "sa-mod-manager-cleo-runtime",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
+ "sa-mod-manager-game-doctors",
  "sa-mod-manager-game-strategies",
  "sa-mod-manager-gta-iv-save",
  "sa-mod-manager-gta-sa-img",
@@ -2655,7 +2656,6 @@ dependencies = [
  "sa-mod-manager-modloader-ini",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
- "sa-mod-manager-script-logs",
  "serde",
  "serde_json",
  "sha2",
@@ -2706,6 +2706,13 @@ dependencies = [
 [[package]]
 name = "sa-mod-manager-file-system"
 version = "0.1.0"
+
+[[package]]
+name = "sa-mod-manager-game-doctors"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-script-logs",
+]
 
 [[package]]
 name = "sa-mod-manager-game-strategies"
