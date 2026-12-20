@@ -1,4 +1,5 @@
 game_directories = ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"]
+readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 
 [destinations]
 "modloader" = "modloader/{modloader_package}"

@@ -71,6 +71,16 @@ impl PlanPlacement
             .unwrap_or(&[]);
     }
 
+    /// Asset folder names readme lines may mention.
+    pub(crate) fn readme_asset_folders(&self) -> &[String]
+    {
+        return self
+            .external
+            .as_ref()
+            .map(|map| map.readme_asset_folders())
+            .unwrap_or(&[]);
+    }
+
     pub(crate) fn target_root(&self, kind: &TargetKind, package_id: &str) -> PathBuf
     {
         if let Some(map) = &self.external

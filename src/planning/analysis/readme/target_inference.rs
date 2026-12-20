@@ -26,25 +26,16 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
     {
         return Some("modloader".to_string());
     }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "data" })
+    let asset_folders: &[String] = game_context
+        .placement_spec()
+        .map(|spec| spec.readme_asset_folders.as_slice())
+        .unwrap_or(&[]);
+    for folder in asset_folders
     {
-        return Some("data".to_string());
-    }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "models" })
-    {
-        return Some("models".to_string());
-    }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "text" })
-    {
-        return Some("text".to_string());
-    }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "anim" })
-    {
-        return Some("anim".to_string());
-    }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "audio" })
-    {
-        return Some("audio".to_string());
+        if has_game_asset_folder_mention(GameAssetFolderMention { line, folder })
+        {
+            return Some(folder.clone());
+        }
     }
     if has_scripts_folder_mention(line)
     {
@@ -59,10 +50,9 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
         if let Some(source) = source
         {
             let source_name = file_name(&source.to_ascii_lowercase()).to_string();
-            if matches!(
-                source_name.as_str(),
-                "cleo" | "data" | "models" | "text" | "anim" | "audio" | "modloader"
-            )
+            if asset_folders.contains(&source_name)
+                || source_name == "cleo"
+                || game_context.readme_loader_named(&source_name)
             {
                 return Some(source_name);
             }
@@ -91,13 +81,22 @@ pub(in crate::planning::analysis) struct GameAssetFolderMention<'a>
 /// The game asset folders a line names as sources. A line naming several
 /// ("models,anim,data folders") is one sentence with several sources and must
 /// not be reduced to a single source/target pair.
-pub(in crate::planning::analysis) fn asset_folders_named_in_line(line: &str) -> Vec<&'static str>
+pub(in crate::planning::analysis) fn asset_folders_named_in_line(
+    game_context: &crate::game::GameContext,
+    line: &str,
+) -> Vec<String>
 {
-    return ["models", "data", "text", "anim", "audio"]
-        .into_iter()
+    let Some(spec) = game_context.placement_spec() else
+    {
+        return Vec::new();
+    };
+    return spec
+        .readme_asset_folders
+        .iter()
         .filter(|folder| {
             has_game_asset_folder_mention(GameAssetFolderMention { line, folder })
         })
+        .cloned()
         .collect();
 }
 

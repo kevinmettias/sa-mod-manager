@@ -166,6 +166,9 @@ pub(crate) struct PlacementSpec
     /// Game-folder names readme placement treats as game directories beside
     /// the readme's named folders.
     pub(crate) game_directories: Vec<String>,
+    /// Game asset folders a readme line may name as copy destinations or
+    /// sources ("data", "models", ...).
+    pub(crate) readme_asset_folders: Vec<String>,
     /// Whether an unrecognized top-level payload folder keeps its own name
     /// under the game root instead of flattening into it.
     pub(crate) keep_unknown_folders: bool,
@@ -1166,6 +1169,11 @@ impl PackageSet
             .as_ref()
             .map(|spec| spec.game_directories.clone())
             .unwrap_or_default();
+        let mut readme_asset_folders = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.readme_asset_folders.clone())
+            .unwrap_or_default();
         let mut keep_unknown_folders = package
             .placement
             .as_ref()
@@ -1207,6 +1215,13 @@ impl PackageSet
                         game_directories.push(folder);
                     }
                 }
+                for folder in dependency_placement.readme_asset_folders
+                {
+                    if !readme_asset_folders.contains(&folder)
+                    {
+                        readme_asset_folders.push(folder);
+                    }
+                }
                 keep_unknown_folders |= dependency_placement.keep_unknown_folders;
                 preserve_source_trees &= dependency_placement.preserve_source_trees;
             }
@@ -1217,6 +1232,7 @@ impl PackageSet
             && overlay_folders.is_empty()
             && root_aliases.is_empty()
             && game_directories.is_empty()
+            && readme_asset_folders.is_empty()
             && !keep_unknown_folders
         {
             return None;
@@ -1226,6 +1242,7 @@ impl PackageSet
             overlay_folders,
             root_aliases,
             game_directories,
+            readme_asset_folders,
             keep_unknown_folders,
             preserve_source_trees,
         });
@@ -3738,11 +3755,17 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
     {
         validate_folder_name("game directory", folder)?;
     }
+    let readme_asset_folders = optional_string_list(&root, "readme_asset_folders")?;
+    for folder in &readme_asset_folders
+    {
+        validate_folder_name("readme asset folder", folder)?;
+    }
     return Ok(PlacementSpec {
         destinations: map,
         overlay_folders,
         root_aliases,
         game_directories,
+        readme_asset_folders,
         keep_unknown_folders,
         preserve_source_trees,
     });

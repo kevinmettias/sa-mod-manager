@@ -47,9 +47,9 @@ pub(in crate::planning::analysis) fn readme_multi_folder_instructions(
     let mut candidates = inputs.source_candidates.to_vec();
     push_package_folders(&mut candidates, entries);
     let mut items: Vec<MultiSource> = Vec::new();
-    for folder in asset_folders_named_in_line(lower)
+    for folder in asset_folders_named_in_line(inputs.game_context, lower)
     {
-        push_named_folder(&mut items, folder.to_string());
+        push_named_folder(&mut items, folder);
     }
     // A cumulative "and" list can also name arbitrary paths: "Place Menyoo.asi
     // and menyooStuff (and any other important-looking files) in the GTA V

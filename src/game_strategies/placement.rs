@@ -247,6 +247,7 @@ pub(crate) struct DestinationMap
     overlay_folders: Vec<String>,
     root_aliases: Vec<String>,
     game_directories: Vec<String>,
+    readme_asset_folders: Vec<String>,
     keep_unknown_folders: bool,
     preserve_source_trees: bool,
 }
@@ -260,6 +261,7 @@ impl DestinationMap
             overlay_folders: spec.overlay_folders.clone(),
             root_aliases: spec.root_aliases.clone(),
             game_directories: spec.game_directories.clone(),
+            readme_asset_folders: spec.readme_asset_folders.clone(),
             keep_unknown_folders: spec.keep_unknown_folders,
             preserve_source_trees: spec.preserve_source_trees,
         };
@@ -268,6 +270,11 @@ impl DestinationMap
     pub(crate) fn game_directories(&self) -> &[String]
     {
         return &self.game_directories;
+    }
+
+    pub(crate) fn readme_asset_folders(&self) -> &[String]
+    {
+        return &self.readme_asset_folders;
     }
 
     /// Whether a package source already carries a game-tree prefix this

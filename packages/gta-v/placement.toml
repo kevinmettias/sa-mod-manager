@@ -1,3 +1,4 @@
+readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 keep_unknown_folders = true
 
 [destinations]

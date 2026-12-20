@@ -220,7 +220,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
     // expanded by `readme_multi_folder_instructions` before this function is
     // called. If that expansion could not resolve every named folder, keep the
     // line for review with no source or target rather than guessing one.
-    let listed_folders = asset_folders_named_in_line(lower);
+    let listed_folders = asset_folders_named_in_line(inputs.game_context, lower);
     if listed_folders.len() >= MATCH_MIN_FOLDERS
     {
         return Some(readme_instruction(
