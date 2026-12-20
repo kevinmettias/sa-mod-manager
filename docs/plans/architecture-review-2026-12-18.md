@@ -219,9 +219,10 @@ production and test path:
    production resolution path finds packages by that open id rather than a
    compiled adapter enum. Resolved save policies likewise carry the open
    `GameId` (compiled or external package) as their label instead of a compiled
-   adapter. `LoadedPackage` now carries a `compiled_adapter` boolean rather than
-   a compiled adapter enum value, and the package store has no production
-   reference to `GameAdapterId` at all. The boundary test's production scanner
+   adapter. `LoadedPackage` stores only the open `GameId`; whether the host has
+   a compiled adapter for it is derived through `is_compiled_adapter()` rather
+   than stored as compiled adapter data, and the package store has no
+   production reference to `GameAdapterId` at all. The boundary test's production scanner
    now skips `#[cfg(test)]`-annotated items (imports, functions, impls, enum
    variants and match arms) and parent-declared test-only modules instead of
    truncating a file at its first `#[cfg(test)]`, so later production code

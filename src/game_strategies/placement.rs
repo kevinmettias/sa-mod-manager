@@ -360,7 +360,7 @@ pub(crate) fn destination_map_for_root(
         {
             continue;
         };
-        if package.compiled_adapter
+        if package.is_compiled_adapter()
         {
             continue;
         }

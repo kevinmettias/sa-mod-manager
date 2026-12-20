@@ -85,7 +85,7 @@ pub(crate) fn matching_installs_with_packages(
         {
             continue;
         };
-        if !package.compiled_adapter
+        if !package.is_compiled_adapter()
         {
             continue;
         }

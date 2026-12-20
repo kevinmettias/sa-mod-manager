@@ -285,7 +285,7 @@ fn package_store_loads_an_external_game_package_without_a_compiled_adapter()
 
     let external = loaded_record(&set, "seventh-game");
     assert_eq!(external.game.as_str(), "the-seventh-game");
-    assert_eq!(external.compiled_adapter, false, "no compiled adapter is silently borrowed");
+    assert_eq!(external.is_compiled_adapter(), false, "no compiled adapter is silently borrowed");
     assert!(set.find_by_game(&external.game).is_some());
     assert!(set.find(&GameId::from_adapter(GameAdapterId::GtaSa)).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
@@ -672,7 +672,7 @@ fn bundled_repository_packages_load_with_their_adopt_policy()
         {
             panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
         };
-        if package.compiled_adapter
+        if package.is_compiled_adapter()
         {
             game_packages += 1;
             assert!(package.adopt.is_some(), "{} declares an adopt policy", record.id);
@@ -832,7 +832,7 @@ fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges(
         {
             panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
         };
-        if !package.compiled_adapter
+        if !package.is_compiled_adapter()
         {
             assert!(
                 package
@@ -883,7 +883,7 @@ fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges(
                 panic!("dependency `{}` did not load", tokens[0]);
             };
             assert!(
-                !target_package.compiled_adapter,
+                !target_package.is_compiled_adapter(),
                 "package `{}` depends on game package `{}`; game packages may depend only on shared engine/developer packages",
                 record.id,
                 tokens[0]
@@ -1025,7 +1025,7 @@ fn bundled_packages_load_from_a_configured_root_without_the_bundled_root()
         {
             panic!("{} failed to load from a configured root: {:?}", record.id, record.outcome);
         };
-        if package.compiled_adapter
+        if package.is_compiled_adapter()
         {
             adapter_packages = adapter_packages.saturating_add(1);
         }

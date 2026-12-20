@@ -649,10 +649,6 @@ pub(crate) struct LoadedPackage
     pub(crate) contract: String,
     /// The open game identity the package declares.
     pub(crate) game: GameId,
-    /// Whether the host has a compiled adapter for `game`. False is a loaded
-    /// package for a game with no compiled adapter yet: the package is valid
-    /// data, its game is merely not runnable here.
-    pub(crate) compiled_adapter: bool,
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) readme: Option<ReadmeSpec>,
@@ -673,6 +669,17 @@ pub(crate) struct LoadedPackage
     pub(crate) launch: Option<LaunchSpec>,
     pub(crate) depends: Vec<String>,
     pub(crate) content_identity: String,
+}
+
+impl LoadedPackage
+{
+    /// Whether the host has a compiled adapter for this package's open game
+    /// id. False means the package is valid data for a game with no compiled
+    /// adapter yet: it is merely not runnable here.
+    pub(crate) fn is_compiled_adapter(&self) -> bool
+    {
+        return crate::game::is_compiled_adapter_game(&self.game);
+    }
 }
 
 /// How a package candidate loaded.
@@ -723,7 +730,7 @@ impl PackageSet
             {
                 continue;
             };
-            if package.compiled_adapter && package.game == *game
+            if package.is_compiled_adapter() && package.game == *game
             {
                 return Some(record);
             }
@@ -2174,8 +2181,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     let contract = required_text(table, "contract")?.to_string();
     let game_text = required_text(table, "adapter")?;
     let game = GameId::parse(game_text)?;
-    let compiled_adapter = crate::game::is_compiled_adapter_game(&game);
-    let capability_texts = string_list(table, "capabilities")?;
+        let capability_texts = string_list(table, "capabilities")?;
     let mut capabilities = Vec::with_capacity(capability_texts.len());
     for capability in &capability_texts
     {
@@ -2352,7 +2358,6 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         version,
         contract,
         game,
-        compiled_adapter,
         capabilities,
         metadata,
         readme,

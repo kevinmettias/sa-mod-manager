@@ -167,7 +167,7 @@ fn bundled_gta_iv_v_bootstrap_data_matches_compiled_collectors()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.compiled_adapter && package.game == GameId::from_adapter(adapter)) =>
+                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter)) =>
                 {
                     package.bootstrap.as_ref()
                 }
@@ -218,7 +218,7 @@ fn bundled_gta_sa_bootstrap_data_matches_compiled_collector()
         .find_map(|record| match &record.outcome
         {
             PackageOutcome::Loaded(package)
-                if (package.compiled_adapter && package.game == GameId::from_adapter(crate::prelude::GameAdapterId::GtaSa)) =>
+                if (package.is_compiled_adapter() && package.game == GameId::from_adapter(crate::prelude::GameAdapterId::GtaSa)) =>
             {
                 package.bootstrap.as_ref()
             }
