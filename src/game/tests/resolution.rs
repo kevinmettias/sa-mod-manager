@@ -183,7 +183,7 @@ fn a_compiled_and_external_match_is_ambiguous()
     fs::create_dir_all(&compiled_package).expect("create compiled package directory");
     fs::write(
         compiled_package.join("package.toml"),
-        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncompiled_adapter = true\ncapabilities = [\"discovery\"]\ndepends = []\n",
     )
     .expect("write compiled package manifest");
     fs::write(
@@ -223,7 +223,7 @@ fn a_loaded_compiled_package_resolves_through_its_declared_discovery()
     fs::create_dir_all(&configured).expect("create package directory");
     fs::write(
         configured.join("package.toml"),
-        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncompiled_adapter = true\ncapabilities = [\"discovery\"]\ndepends = []\n",
     )
     .expect("write package manifest");
     fs::write(

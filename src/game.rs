@@ -102,23 +102,10 @@ impl GameAdapterId
     }
 }
 
-/// Whether the host has a compiled implementation for this open game id.
-pub(crate) fn is_compiled_adapter_game(game: &GameId) -> bool
-{
-    return matches!(
-        game.as_str(),
-        "gta-sa"
-            | "gta-iv"
-            | "gta-v"
-            | "saints-row-2"
-            | "saints-row-3"
-            | "saints-row-3-remastered"
-    );
-}
-
 /// The compiled adapter a package's declared game id names, when the host has
-/// one. Tests use the typed registry; production package loading asks
-/// `is_compiled_adapter_game`.
+/// one, for tests that compare package behavior against the typed parity
+/// registry. Production package loading reads `compiled_adapter` from the
+/// package manifest instead of a compiled game-id table.
 #[cfg(test)]
 pub(crate) fn adapter_for_game_id(game: &GameId) -> Option<GameAdapterId>
 {

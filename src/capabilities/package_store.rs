@@ -9,13 +9,14 @@ pub(crate) const HOST_CONTRACT: &str = "1.0-draft";
 
 const PACKAGE_MANIFEST_NAME: &str = "package.toml";
 
-const KNOWN_ENVELOPE_KEYS: [&str; 6] = [
+const KNOWN_ENVELOPE_KEYS: [&str; 7] = [
     "id",
     "version",
     "contract",
     "adapter",
     "capabilities",
     "depends",
+    "compiled_adapter",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -798,6 +799,8 @@ pub(crate) struct LoadedPackage
     pub(crate) contract: String,
     /// The open game identity the package declares.
     pub(crate) game: GameId,
+    /// Whether this package drives a compiled host adapter implementation.
+    pub(crate) compiled_adapter: bool,
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) readme: Option<ReadmeSpec>,
@@ -831,7 +834,7 @@ impl LoadedPackage
     /// adapter yet: it is merely not runnable here.
     pub(crate) fn is_compiled_adapter(&self) -> bool
     {
-        return crate::game::is_compiled_adapter_game(&self.game);
+        return self.compiled_adapter;
     }
 }
 
@@ -2556,6 +2559,18 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     let contract = required_text(table, "contract")?.to_string();
     let game_text = required_text(table, "adapter")?;
     let game = GameId::parse(game_text)?;
+    let compiled_adapter = match table.get("compiled_adapter")
+    {
+        None => false,
+        Some(value) =>
+        {
+            let Some(flag) = value.as_bool() else
+            {
+                return Err("field `compiled_adapter` must be a boolean".to_string());
+            };
+            flag
+        }
+    };
         let capability_texts = string_list(table, "capabilities")?;
     let mut capabilities = Vec::with_capacity(capability_texts.len());
     for capability in &capability_texts
@@ -2777,6 +2792,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         version,
         contract,
         game,
+        compiled_adapter,
         capabilities,
         metadata,
         readme,

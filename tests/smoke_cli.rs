@@ -1342,7 +1342,7 @@ fn a_root_matched_by_a_compiled_adapter_and_external_package_is_reported_ambiguo
     fs::create_dir_all(&compiled_package).expect("create compiled package folder");
     fs::write(
         compiled_package.join("package.toml"),
-        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncompiled_adapter = true\ncapabilities = [\"discovery\"]\ndepends = []\n",
     )
     .expect("write compiled package manifest");
     fs::write(
@@ -1402,7 +1402,7 @@ fn a_compiled_game_without_its_package_reports_missing_adapter()
     fs::create_dir_all(&package).expect("create package folder");
     fs::write(
         package.join("package.toml"),
-        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\", \"variants\", \"game\"]\ndepends = []\n",
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncompiled_adapter = true\ncapabilities = [\"discovery\", \"variants\", \"game\"]\ndepends = []\n",
     )
     .expect("write package manifest");
     fs::write(

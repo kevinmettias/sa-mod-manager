@@ -88,7 +88,9 @@ from configured roots, and are self-contained directories ready to move).
    implementations now live in their own workspace crates.
 2. **`GameAdapterId` in the core:** it is now `#[cfg(test)]` parity data only.
    Production code has zero references to the type; installs and packages carry
-   the open `GameId`, and package loading asks `is_compiled_adapter_game`.
+   the open `GameId`, and whether a package drives a compiled host adapter is
+   package-declared (`compiled_adapter = true`) instead of matched against a
+   compiled game-id table.
    Compiled placement/overlay/readme-path strategy tables, the per-game
    placement strategy enum and the compiled save-strategy table are likewise
    `#[cfg(test)]` parity data; production placement and saves go through

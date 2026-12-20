@@ -94,10 +94,16 @@ fn package_store_lists_sorted_and_installed_overrides_bundled()
     let roots = roots_under(&root);
     let first_adapter = GameAdapterId::GtaSa.as_str();
     let second_adapter = GameAdapterId::GtaIv.as_str();
-    write_manifest_package(&roots.bundled, "alpha", first_adapter, HOST_CONTRACT);
-    write_manifest_package(&roots.bundled, "zeta", first_adapter, HOST_CONTRACT);
+    let compiled = |id: &str, adapter: &str| {
+        manifest_text(id, adapter, HOST_CONTRACT).replace(
+            "capabilities = [\"save-layout\"]",
+            "capabilities = [\"save-layout\"]\ncompiled_adapter = true",
+        )
+    };
+    write_package(&roots.bundled, "alpha", &compiled("alpha", first_adapter));
+    write_package(&roots.bundled, "zeta", &compiled("zeta", first_adapter));
     let replacement = format!(
-        "id = \"zeta\"\nversion = \"9.0.0\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{second_adapter}\"\ncapabilities = [\"progress\"]\n"
+        "id = \"zeta\"\nversion = \"9.0.0\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{second_adapter}\"\ncompiled_adapter = true\ncapabilities = [\"progress\"]\n"
     );
     write_package(&roots.installed, "zeta", &replacement);
 
