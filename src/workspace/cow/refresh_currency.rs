@@ -2,9 +2,6 @@
 
 use super::{Path, CowManifest, AppError, environment_status, state_directory, safe_name, read_profile_json, collect_run_plan_including_runtime, environment_root, BTreeMap, relative_string, entry_key, CowEntry, sha256_file, BTreeSet, PathBuf, base_relative_key, is_skipping_base_modloader};
 
-/// The manager's own runtime file, re-rendered by every refresh.
-pub(super) const ENVIRONMENT_INI_KEY: &str = "modloader/modloader.ini";
-
 /// What a refresh makes of a built environment: the `ModLoader` folders it
 /// holds that the profile no longer places, which the refreshed ini switches
 /// off, and why the environment still needs a rebuild, if it does.
@@ -58,7 +55,20 @@ pub(super) fn refresh_currency(game_root: &Path, profile_name: &str, manifest: &
     {
         return Ok(RefreshCurrency::stale(reason));
     }
-    let ignore_folders = match leftover_modloader_folders(&planned, &recorded)
+    let runtime_ini_key = crate::workspace::modloader_layout(game_root)
+        .and_then(|layout| layout.config_file)
+        .map(|path| {
+            return path
+                .strip_prefix(game_root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+        });
+    let ignore_folders = match leftover_modloader_folders(
+        &planned,
+        &recorded,
+        runtime_ini_key.as_deref(),
+    )
     {
         Ok(folders) => folders,
         Err(reason) => return Ok(RefreshCurrency::stale(reason)),
@@ -151,6 +161,7 @@ pub(super) fn first_unbuilt_placement(
 pub(super) fn leftover_modloader_folders(
     planned: &BTreeMap<String, PlannedFile<'_>>,
     recorded: &BTreeMap<String, &CowEntry>,
+    runtime_ini_key: Option<&str>,
 ) -> Result<Vec<String>, String>
 {
     let used: BTreeSet<String> = planned
@@ -161,7 +172,7 @@ pub(super) fn leftover_modloader_folders(
     let mut folders: BTreeMap<String, String> = BTreeMap::new();
     let leftovers = recorded
         .iter()
-        .filter(|(key, entry)| is_unplaced_mod_file(key, entry, planned));
+        .filter(|(key, entry)| is_unplaced_mod_file(key, entry, planned, runtime_ini_key));
     for (_, entry) in leftovers
     {
         let owner = entry
@@ -201,9 +212,15 @@ pub(super) fn modloader_folder_of(path: &str) -> Option<&str>
 
 /// Whether a file the environment holds is a copy the profile no longer
 /// places, rather than the manager's own ini or a file never copied.
-pub(super) fn is_unplaced_mod_file(key: &str, entry: &CowEntry, planned: &BTreeMap<String, PlannedFile<'_>>) -> bool
+pub(super) fn is_unplaced_mod_file(
+    key: &str,
+    entry: &CowEntry,
+    planned: &BTreeMap<String, PlannedFile<'_>>,
+    runtime_ini_key: Option<&str>,
+) -> bool
 {
-    let is_copied = entry.kind == "overlay" && key != ENVIRONMENT_INI_KEY;
+    let is_runtime_ini = runtime_ini_key.is_some_and(|ini| key.eq_ignore_ascii_case(ini));
+    let is_copied = entry.kind == "overlay" && !is_runtime_ini;
     return is_copied && !planned.contains_key(key);
 }
 

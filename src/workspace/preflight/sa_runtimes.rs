@@ -199,8 +199,18 @@ pub(super) fn push_inherited_modloader_skip_warning(
     {
         // The entries to remove, as written: a pattern can name several folders.
         let entries = rules.ignores_naming(&skipped);
+        let ini_display = crate::workspace::modloader_layout(game_root)
+            .and_then(|layout| layout.config_file)
+            .map(|path| {
+                return path
+                    .strip_prefix(game_root)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+            })
+            .unwrap_or_else(|| "the ModLoader config".to_string());
         format!(
-            "lists them under [Profiles.{parent}.IgnoreMods] as `{}`, and an inherited ignore cannot be undone; remove those entries from modloader/modloader.ini to load them",
+            "lists them under [Profiles.{parent}.IgnoreMods] as `{}`, and an inherited ignore cannot be undone; remove those entries from {ini_display} to load them",
             entries.join("`, `")
         )
     };

@@ -528,6 +528,8 @@ so another package's presence cannot reactivate fallbacks.
    and detection notes, the readme archive-target confidence name, the
    install guard symbol name, readme insight wording and content-category
    descriptions, plus game-specific local variable names in detection code.
+   Environment refresh and preflight skip warnings derive the ModLoader config
+   path from package-declared layout instead of a hardcoded `modloader/modloader.ini`.
    Conflict merge semantics read the sandbox folder from the loaded package's
    `infrastructure.toml` ModLoader runtime entry instead of a compiled
    `"modloader"` path segment. Readme archive-folder targets (the
