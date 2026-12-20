@@ -387,10 +387,9 @@ from configured roots, and are self-contained directories ready to move).
 
 ## Compiled fallback removal milestones
 
-Compiled fallbacks remain deliberately during migration so the host still runs
-when the staged `packages/` directory is absent. Removal proceeds in stages,
-with no stage deleting a fallback before its package data loads in every
-production and test path. A package-removal smoke gate
+Compiled game policies were removed or made explicit package manifest
+opt-ins so the host still runs cleanly when the staged `packages/` directory
+is absent. A package-removal smoke gate
 (`removing_all_packages_leaves_no_compiled_gta_behavior`) runs the binary
 against empty package roots and proves discovery, component/risk analysis,
 placement planning and manual-payload classification expose no compiled GTA,
@@ -434,11 +433,10 @@ so another package's presence cannot reactivate fallbacks.
    requires the compiled adapter's package (registered-instance and launch
    recognition), and tests assert both missing-package and bundled-package
    states; `GameContext::has_resolved_game` also requires the loaded compiled
-   package. The remaining direct compiled discovery helpers are the next Stage
-   0 gate.
-2. **Stage 1 — data fallbacks:** remove compiled discovery, launch, runtime
-   loader-name, save-rule and component-recognition fallbacks once stage 0
-   passes. Readme loader names/veto/free phrases now come only from the loaded
+   package. The direct compiled discovery helpers were then removed as well.
+2. **Stage 1 — data fallbacks (removed):** compiled discovery, launch, runtime
+   loader-name, save-rule and component-recognition fallbacks were removed as
+   stage 0 passed. Readme loader names/veto/free phrases now come only from the loaded
    package's `readme.toml` (the compiled phrase module is test-only parity
    data), including no implicit ModLoader vocabulary for an unresolved folder. Component recognition rules now come only from loaded packages'
    `components.toml` (`builtin_component_rules` is test-only parity data), and
@@ -680,12 +678,16 @@ so another package's presence cannot reactivate fallbacks.
    open keyed type: `Component::from_key` canonicalizes built-in spellings and
    keeps any other valid component id from package `components.toml` rules or
    user configuration, including custom labels falling back to the key.
-3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
-   deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
-4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
-   compatibility methods and dispatch as the strategy allowlist empties, and
-   move official codec registration onto the plugin contract.
+3. **Stage 2 — policy fallbacks (removed):** compiled placement, conflict,
+   deployment, load-order, hazard, bootstrap and diagnostic fallbacks were
+   removed or made package-declared compiled fallbacks (save/IMG codecs,
+   save recency, Special K local wrapper, readme heuristic, version detector).
+4. **Stage 3 — compiled adapter and codec cleanup (done for the host):**
+   `GameAdapterId` and its compatibility methods and dispatch were deleted;
+   official codecs register through the same JSON plugin contract and package
+   `codecs.toml` declarations. Adapter packages remain in this repository
+   pending independent repositories, and official codecs remain host-compiled
+   native plugins rather than WebAssembly modules.
 
-The production-wide `GameAdapterId::` allowlist test is the regression gate:
-no new production file may add compiled-adapter dispatch while these stages
-are in progress.
+The production-wide `GameAdapterId::` allowlist test remains as a tripwire:
+no new production file may reintroduce compiled-adapter dispatch.
