@@ -118,7 +118,9 @@ from configured roots, and are self-contained directories ready to move).
    package metadata (`ui.openiv_extensions`) as well; export requires it and
    `is_oiv_file_content` no longer carries a compiled extension table. The compiled save strategy kinds and their
    scan/snapshot/location tables are test-only parity data excluded from
-   production builds (`game_strategies::saves` is `#[cfg(test)]`). Compiled
+   production builds (`game_strategies::saves` is `#[cfg(test)]`), and the
+   legacy GTA SA bootstrap executable/essentials collectors are `#[cfg(test)]`
+   parity data only. Compiled
    host implementations that consume this data remain for built-in detectors,
    readme language heuristics and doctor collectors; built-in codec
    implementations now live in their own workspace crates.

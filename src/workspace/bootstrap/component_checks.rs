@@ -11,6 +11,7 @@ pub(super) struct CheckSpec<'a>
     pub(super) required: bool,
 }
 
+#[cfg(test)]
 pub(super) fn check_executable(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
 {
     let exe = ["gta_sa.exe", "gta-sa.exe"]
@@ -51,6 +52,7 @@ pub(super) fn check_executable(game_root: &Path, checks: &mut Vec<BootstrapCheck
     });
 }
 
+#[cfg(test)]
 pub(super) const ESSENTIALS: [(&str, &str); 6] = [
     ("essentials-silentpatch", "SilentPatch"),
     ("essentials-widescreen-fix", "Widescreen Fix by ThirteenAG"),
@@ -60,6 +62,7 @@ pub(super) const ESSENTIALS: [(&str, &str); 6] = [
     ("essentials-rundll32-fix", "RunDLL32 Fix"),
 ];
 
+#[cfg(test)]
 pub(super) fn check_essentials(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
 {
     let root = game_root.join("modloader").join("_ESSENTIALS");

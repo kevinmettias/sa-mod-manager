@@ -11,7 +11,9 @@ mod saints_row;
 
 pub(crate) use self::pe_header::pe_large_address_aware;
 use self::component_checks::CheckSpec;
+#[cfg(test)]
 use self::component_checks::check_executable;
+#[cfg(test)]
 use self::component_checks::check_essentials;
 use self::component_checks::check_file;
 use self::component_checks::check_dir;
