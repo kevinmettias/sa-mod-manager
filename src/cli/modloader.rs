@@ -46,7 +46,7 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
     let prune = prune_stale_managed_profiles(&game_root)?;
     if prune.removed_profiles.is_empty() && !prune.reset_active_profile
     {
-        println!("modloader.ini has no stale managed profiles");
+        println!("ModLoader config has no stale managed profiles");
         return Ok(());
     }
     for profile in &prune.removed_profiles
@@ -60,7 +60,7 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
     let Some(run_lock) = run_lock
     else
     {
-        println!("dry run: modloader.ini not changed");
+        println!("dry run: ModLoader config not changed");
         return Ok(());
     };
     let content = prune
