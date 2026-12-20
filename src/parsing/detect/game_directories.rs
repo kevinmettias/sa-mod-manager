@@ -45,9 +45,9 @@ pub(super) fn has_known_game_directory(
     {
         return true;
     }
-    let gta_iv_or_v = game_directories_below_root_only(compatibility);
+    let directories_below_root_only = game_directories_below_root_only(compatibility);
     return parts.iter().enumerate().any(|(index, part)| {
-        if gta_iv_or_v && index == 0
+        if directories_below_root_only && index == 0
         {
             return false;
         }
@@ -84,7 +84,7 @@ pub(super) fn root_before_known_game_directory(
     game_directories: &[String],
 ) -> String
 {
-    let gta_iv_or_v = game_directories_below_root_only(compatibility);
+    let directories_below_root_only = game_directories_below_root_only(compatibility);
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     // A loose game folder (GTA IV's `pc/textures`) keeps the tree it starts:
     // the source runs through its first folder, which the game's overlay maps.
@@ -97,7 +97,7 @@ pub(super) fn root_before_known_game_directory(
     for (idx, part) in parts.iter().enumerate()
     {
         let lower = part.to_ascii_lowercase();
-        if gta_iv_or_v && idx == 0
+        if directories_below_root_only && idx == 0
         {
             continue;
         }

@@ -99,11 +99,11 @@ impl ContentCategory
             ContentCategory::Audio => "Audio streams and SFX packs.",
             ContentCategory::Data =>
             {
-                "Direct data files (handling.cfg, gta.dat, *.ide, *.ipl). The most conflict-prone \
+                "Direct data files (config tables, IDE/IPL definitions). The most conflict-prone \
                  category — merges are often needed here."
             }
-            ContentCategory::Script => "Mission/script files (main.scm).",
-            ContentCategory::Other => "Files that did not match a known San Andreas category.",
+            ContentCategory::Script => "Mission/script files.",
+            ContentCategory::Other => "Files that did not match a known content category.",
         };
     }
 

@@ -192,12 +192,12 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         return;
     }
 
-    let gta_scripts = compatibility
+    let package_scripts_root = compatibility
         .is_some_and(|compatibility| compatibility.content.scripts_folder_root);
     // One scripts root, regardless of file type, so the whole folder lands in
     // scripts/ instead of being classified as ModLoader content; under a
     // release wrapper folder too.
-    if gta_scripts && let Some(source_root) = scripts_source_root(path)
+    if package_scripts_root && let Some(source_root) = scripts_source_root(path)
     {
         let mut component_paths = BTreeSet::new();
         component_paths.insert(Component::SCRIPTS);
@@ -219,11 +219,11 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         );
         return;
     }
-    let saints_row = compatibility
+    let package_mods_root = compatibility
         .is_some_and(|compatibility| compatibility.content.mods_folder_mod_root);
     // SR2's Juiced patch loads each Mods/<mod> as one mod; keep that root so
     // a package's Mods tree is preserved, under a release wrapper folder too.
-    if saints_row && let Some(source_root) = mods_source_root(path)
+    if package_mods_root && let Some(source_root) = mods_source_root(path)
     {
         let mut notes = BTreeSet::new();
         notes.insert("package mods load from Mods/<mod>".to_string());
