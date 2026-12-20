@@ -12,6 +12,7 @@ fn doctor_reports_another_managed_modloader_profile_left_active()
     ));
     let state = state_directory(&root);
     fs::create_dir_all(&state).expect("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
     fs::create_dir_all(root.join("modloader")).expect("create fixture");
     fs::write(state.join("active-profile"), b"stress-test").expect("write fixture");
     fs::write(

@@ -171,7 +171,8 @@ fn collect_modloader_adopt(
         .map_or(0, |folder| count_files(&game_root.join(folder)));
     let direct_changes = direct_changes(game_root, spec);
     let mut warnings = Vec::new();
-    if !game_root.join("modloader").is_dir()
+    if !crate::workspace::modloader_layout(game_root)
+        .is_some_and(|layout| layout.folder.is_dir())
     {
         warnings.push("No modloader/ folder found; nothing to adopt there.".to_string());
     }

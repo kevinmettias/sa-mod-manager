@@ -11,6 +11,8 @@ fn matched_unmanaged_folders_are_not_advertised_as_adoptable()
         std::process::id(),
         unix_now()
     ));
+    fs::create_dir_all(&root).expect("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
     fs::create_dir_all(root.join("modloader").join("Immersive Weapons Pack"))
         .expect("create fixture");
     fs::create_dir_all(root.join("modloader").join("Mystery Mod"))
@@ -64,6 +66,8 @@ fn identity_root_override_marks_the_live_folder_managed()
         std::process::id(),
         unix_now()
     ));
+    fs::create_dir_all(&root).expect("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
     fs::create_dir_all(root.join("modloader").join("Immersive Weapons Pack"))
         .expect("create fixture");
     let dir = state_directory(&root)

@@ -61,6 +61,7 @@ fn a_ui_launch_activates_the_managed_modloader_profile_the_run_wrote()
     // makes ModLoader use it. `prepare-run --launch` passed it, the UI's
     // Play never did, so ModLoader ran the user's own profile instead.
     let game_root = test_root("ui_launch_modprof");
+    fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     fs::create_dir_all(game_root.join("modloader")).fixture("create fixture");
     fs::write(
         game_root.join("modloader").join("modloader.ini"),

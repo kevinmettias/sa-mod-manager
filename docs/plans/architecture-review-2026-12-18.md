@@ -76,7 +76,9 @@ from configured roots, and are self-contained directories ready to move).
    folder matching from the package runtime entry, package loader markers in the
    missing-loader warning), adoption inventory paths/folders/runtime files/warnings
    and `mods-tree` root folders, package baseline folder/extension rules,
-   package bootstrap executable names, CLEO runtime folder/ASI/subfolder layout
+   package bootstrap executable names, ModLoader folder/config/log layout across
+   readers, priority writes, doctor/overwrite checks and environment activation,
+   CLEO runtime folder/ASI/subfolder layout
    (plugins, modules, text, saves, config file, opcode database and log file), CLEO5
    marker files, bundled-plugin prefix/extension, bundled plugin checklist,
    legacy plugin blacklist, highlighted config-key notes and script-extension

@@ -9,7 +9,11 @@ pub(super) fn modloader_candidates(
     ignored_folders: &[String],
 ) -> Result<Vec<AdoptCandidate>, AppError>
 {
-    let root = game_root.join("modloader");
+    let Some(layout) = crate::workspace::modloader_layout(game_root) else
+    {
+        return Ok(Vec::new());
+    };
+    let root = layout.folder;
     let entries = fs::read_dir(&root)
         .with_context(|| format!("read {}", root.display()))?;
     let mut candidates = Vec::new();

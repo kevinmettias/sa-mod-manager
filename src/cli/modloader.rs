@@ -66,7 +66,14 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
     let content = prune
         .rendered
         .ok_or_else(|| AppError::Tool("prune produced no content".to_string()))?;
-    let ini = game_root.join("modloader").join("modloader.ini");
+    let Some(ini) =
+        crate::workspace::modloader_layout(&game_root).and_then(|layout| layout.config_file)
+    else
+    {
+        return Err(AppError::Usage(
+            "ModLoader runtime is not declared by the loaded game package".to_string(),
+        ));
+    };
     let journal = rewrite_game_file_journaled(
         &run_lock,
         GameFileRewrite {

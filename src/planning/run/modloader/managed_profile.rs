@@ -29,7 +29,14 @@ pub(in crate::planning::run) fn write_modloader_priorities_for_run(
     journal: &mut fs::File,
 ) -> Result<(), AppError>
 {
-    let ini_path = context.game_root.join("modloader").join("modloader.ini");
+    let Some(layout) = crate::workspace::modloader_layout(context.game_root) else
+    {
+        return Ok(());
+    };
+    let Some(ini_path) = layout.config_file.clone() else
+    {
+        return Ok(());
+    };
     // The user's ini may be in their code page or UTF-16, with CRLF lines. It
     // is edited in place and written back the same way; one that cannot be
     // read is left alone, never replaced by a fresh file.
@@ -66,7 +73,7 @@ pub(in crate::planning::run) fn write_modloader_priorities_for_run(
     // enabled mod is actively using.
     let mut ignore_folders =
         undeployed_modloader_folders(context.game_root, context.profile_name, &folders.priorities)?;
-    let deployed_folders = deployed_modloader_folders(&context.game_root.join("modloader"));
+    let deployed_folders = deployed_modloader_folders(&layout.folder);
     let overrides =
         read_modloader_overrides(&state_directory(context.game_root), context.profile_name);
     apply_folder_overrides(&mut folders, &overrides, &mut ignore_folders);
@@ -88,7 +95,7 @@ pub(in crate::planning::run) fn write_modloader_priorities_for_run(
     // lists only mean something where ModLoader is installed). A profile whose
     // ModLoader mods are all disabled still needs its IgnoreMods written.
     let ignore_files_apply =
-        !ignore_files.is_empty() && context.game_root.join("modloader").is_dir();
+        !ignore_files.is_empty() && layout.folder.is_dir();
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if folder_priorities.is_empty()
         && ignore_folders.is_empty()

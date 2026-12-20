@@ -68,6 +68,7 @@ fn test_root(name: &str) -> PathBuf
     ));
     remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("the test fixture is created before this assertion reads it");
     fs::create_dir_all(root.join(".sa-mod-manager").join("journals")).fixture("the test fixture is created before this assertion reads it");
     fs::create_dir_all(root.join(".sa-mod-manager").join("backups")).fixture("the test fixture is created before this assertion reads it");
     return root;

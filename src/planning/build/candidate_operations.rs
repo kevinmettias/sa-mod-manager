@@ -176,7 +176,11 @@ pub(super) fn push_plan_operation(
     {
         // The loader distribution's own tree installs into the game's loader
         // folder; sandboxing it would hide its plugins from the loader.
-        context.options.game_root.join("modloader")
+        let Some(layout) = crate::workspace::modloader_layout(&context.options.game_root) else
+        {
+            return;
+        };
+        layout.folder
     }
     else if candidate.target == TargetStrategy::EngineFolder
     {

@@ -95,7 +95,12 @@ impl SanAndreasModUi
             let Some(content) = prune.rendered else {
                 return Ok(None);
             };
-            let ini = game_root.join("modloader").join("modloader.ini");
+            let Some(ini) = crate::workspace::modloader_layout(&game_root)
+                .and_then(|layout| layout.config_file)
+            else
+            {
+                return Ok(None);
+            };
             let journal = rewrite_game_file_journaled(
                 &run_lock,
                 GameFileRewrite {

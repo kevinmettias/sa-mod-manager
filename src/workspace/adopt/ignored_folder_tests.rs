@@ -16,6 +16,8 @@ fn a_folder_modloader_skips_is_adopted_switched_off()
         std::process::id(),
         unix_now()
     ));
+    fs::create_dir_all(&game_root).fixture("create fixture");
+    fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     for folder in ["Cars", "Old Skins", "Zeroed"]
     {
         fs::create_dir_all(game_root.join("modloader").join(folder)).fixture("create fixture");

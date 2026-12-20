@@ -10,6 +10,8 @@ fn a_matched_live_folder_becomes_a_profile_identity_root()
         std::process::id(),
         unix_now()
     ));
+    fs::create_dir_all(&game_root).fixture("create fixture");
+    fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     let live = game_root.join("modloader").join("Weapons Pack");
     fs::create_dir_all(&live).fixture("create fixture");
     fs::write(live.join("file.dff"), b"x").fixture("write fixture");

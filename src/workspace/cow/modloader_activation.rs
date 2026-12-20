@@ -17,7 +17,22 @@ pub(super) fn activate_environment_modloader(
         game_root,
         profile_name,
     } = *environment;
-    let ini = root.join("modloader").join("modloader.ini");
+    let Some(layout) = crate::workspace::modloader_layout(game_root) else
+    {
+        return Ok(None);
+    };
+    let (Ok(folder_rel), Some(config_rel)) = (
+        layout.folder.strip_prefix(game_root),
+        layout
+            .config_file
+            .as_deref()
+            .and_then(|path| path.strip_prefix(game_root).ok()),
+    ) else
+    {
+        return Ok(None);
+    };
+    let modloader_folder = root.join(folder_rel);
+    let ini = root.join(config_rel);
     // A clean base has no ModLoader directory at all. The profile overlay can
     // bring the loader and its folders, so render the profile into a fresh ini
     // instead of silently leaving ModLoader on its Default profile (which would
@@ -66,7 +81,7 @@ pub(super) fn activate_environment_modloader(
             entries: &profile.mods,
             folder_overrides: &folder_overrides,
             ignore_files: &ignore_files,
-            modloader_root: &root.join("modloader"),
+            modloader_root: &modloader_folder,
         },
     )?
         }
@@ -86,7 +101,7 @@ pub(super) fn activate_environment_modloader(
     let metadata = fs::metadata(&ini)
         .with_context(|| format!("read metadata {}", ini.display()))?;
     return Ok(Some(CowEntry {
-        path: "modloader/modloader.ini".to_string(),
+        path: config_rel.to_string_lossy().replace('\\', "/"),
         kind: "overlay".to_string(),
         bytes: metadata.len(),
         modified_unix: modified_unix(&metadata),

@@ -32,7 +32,10 @@ pub(super) fn collect_unmanaged_modloader_findings(
     findings: &mut Vec<Finding>,
 )
 {
-    let modloader = runtime_root.join("modloader");
+    let Some(modloader) = crate::workspace::modloader_layout(runtime_root).map(|layout| layout.folder) else
+    {
+        return;
+    };
     let Ok(entries) = fs::read_dir(&modloader) else {
         return;
     };

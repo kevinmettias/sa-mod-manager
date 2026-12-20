@@ -10,7 +10,7 @@ pub(crate) use sa_mod_manager_modloader_ini::{
 /// only as UTF-8, such a file read as empty.
 pub(crate) fn read_modloader_ini(game_root: &Path) -> Option<String>
 {
-    let path = game_root.join("modloader").join("modloader.ini");
+    let path = crate::workspace::modloader_layout(game_root)?.config_file?;
     return read_text_any_encoding_capped(&path, MAX_CONTROL_FILE_BYTES)
         .ok()
         .map(|(text, _encoding)| text);

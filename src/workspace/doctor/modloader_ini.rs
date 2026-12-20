@@ -35,12 +35,22 @@ pub(super) fn collect_modloader_ini_findings(
     findings: &mut Vec<Finding>,
 ) -> Option<String>
 {
-    let ini_path = runtime_root.join("modloader").join("modloader.ini");
+    let Some(layout) = crate::workspace::modloader_layout(runtime_root) else
+    {
+        return None;
+    };
+    let Some(ini_path) = layout.config_file.clone() else
+    {
+        return None;
+    };
     let text = read_text_any_encoding_capped(&ini_path, MAX_CONTROL_FILE_BYTES)
         .ok()
         .map(|(text, _encoding)| text);
     let Some(text) = text else {
-        if runtime_root.join("modloader.asi").exists()
+        if layout
+            .asi_names
+            .iter()
+            .any(|name| runtime_root.join(name).exists())
         {
             FindingDraft::new(
                 "modloader",
@@ -128,7 +138,7 @@ pub(super) fn collect_modloader_ini_findings(
     }
     // A priority entry can outlive a disabled mod's folder; only a deployed
     // folder means ModLoader may actually load Storyline Improvement.
-    let storyline_present = fs::read_dir(runtime_root.join("modloader"))
+    let storyline_present = fs::read_dir(&layout.folder)
         .ok()
         .is_some_and(|entries| {
             entries.flatten().any(|entry| {

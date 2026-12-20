@@ -51,17 +51,20 @@ pub(crate) fn apply_safe_doctor_fixes(
     };
     if let Some(content) = prune.rendered
     {
-        let ini = game_root.join("modloader").join("modloader.ini");
-        let journal = crate::planning::rewrite_game_file_journaled(
-            run_lock,
-            crate::planning::GameFileRewrite {
-                game_root,
-                path: &ini,
-                content: &content,
-                description: "modloader-prune",
-            },
-        )?;
-        fixes.prune_journal = Some(journal);
+        if let Some(ini) =
+            crate::workspace::modloader_layout(game_root).and_then(|layout| layout.config_file)
+        {
+            let journal = crate::planning::rewrite_game_file_journaled(
+                run_lock,
+                crate::planning::GameFileRewrite {
+                    game_root,
+                    path: &ini,
+                    content: &content,
+                    description: "modloader-prune",
+                },
+            )?;
+            fixes.prune_journal = Some(journal);
+        }
     }
     fixes.fixed = super::apply_compat_fixes(game_root, profile)?;
     return Ok(fixes);
@@ -70,7 +73,12 @@ pub(crate) fn apply_safe_doctor_fixes(
 pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<ModloaderPrune, AppError>
 {
     let mut result = ModloaderPrune::default();
-    let ini_path = game_root.join("modloader").join("modloader.ini");
+    let Some(ini_path) =
+        crate::workspace::modloader_layout(game_root).and_then(|layout| layout.config_file)
+    else
+    {
+        return Ok(result);
+    };
     // ModLoader writes the file in the system code page; read only as UTF-8,
     // a Cyrillic folder name hid every stale profile and the ini read clean.
     let Ok((text, encoding)) = read_text_any_encoding_capped(&ini_path, MAX_CONTROL_FILE_BYTES) else {
@@ -210,6 +218,8 @@ mod tests
             unix_now()
         ));
         let ini = root.join("modloader").join("modloader.ini");
+        fs::create_dir_all(&root).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         fs::create_dir_all(ini.parent().fixture("parent")).fixture("create fixture");
         fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
         fs::write(state_directory(&root).join("profiles").join("keep.json"), "{}")
@@ -326,6 +336,8 @@ mod tests
             unix_now()
         ));
         let ini = root.join("modloader").join("modloader.ini");
+        fs::create_dir_all(&root).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         fs::create_dir_all(ini.parent().fixture("parent")).fixture("create fixture");
         fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
         for profile in profiles

@@ -43,6 +43,8 @@ fn a_code_page_modloader_log_is_still_read()
         std::process::id(),
         unix_now()
     ));
+    fs::create_dir_all(&root).fixture("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     let modloader = root.join("modloader");
     fs::create_dir_all(&modloader).fixture("create fixture");
     let mut log: Vec<u8> = b"Using data from \"modloader/".to_vec();

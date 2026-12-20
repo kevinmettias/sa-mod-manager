@@ -138,8 +138,10 @@ pub(crate) fn rollback_journal_with_options(
     let rollback = parse_rollback_journal(&content, game_root)?;
     let mut skipped = KeptDestinations::default();
     if options.keep_modloader_ini
+        && let Some(config_file) =
+            crate::workspace::modloader_layout(game_root).and_then(|layout| layout.config_file)
     {
-        skipped.keep(&game_root.join("modloader").join("modloader.ini"));
+        skipped.keep(&config_file);
     }
 
     // A destination whose bytes differ from what this transaction wrote is

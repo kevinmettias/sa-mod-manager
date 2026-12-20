@@ -15,6 +15,8 @@ fn a_folder_name_never_claims_another_mods_identity()
         std::process::id(),
         unix_now()
     ));
+    fs::create_dir_all(&game_root).fixture("create fixture");
+    fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     for folder in a_folder_name_never_claims_another_mods_identity_cases()
     {
         fs::create_dir_all(game_root.join("modloader").join(folder)).fixture("create fixture");
@@ -83,6 +85,8 @@ fn a_mod_owning_two_live_folders_is_adopted_once()
         std::process::id(),
         unix_now()
     ));
+    fs::create_dir_all(&game_root).fixture("create fixture");
+    fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     for folder in a_mod_owning_two_live_folders_is_adopted_once_cases()
     {
         fs::create_dir_all(game_root.join("modloader").join(folder)).fixture("create fixture");

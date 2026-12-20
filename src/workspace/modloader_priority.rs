@@ -43,7 +43,11 @@ pub(crate) fn profile_modloader_priorities(
     profile_name: &str,
 ) -> Option<crate::planning::ModLoaderPriorities>
 {
-    let modloader = game_root.join("modloader");
+    let Some(layout) = crate::workspace::modloader_layout(game_root) else
+    {
+        return None;
+    };
+    let modloader = layout.folder;
     let existing = crate::planning::read_modloader_ini(game_root).unwrap_or_default();
     let state = state_directory(game_root);
     let profile_path = state.join("profiles").join(format!("{}.json", safe_name(profile_name)));
@@ -269,7 +273,12 @@ pub(crate) fn apply_modloader_priorities(
     overrides: &BTreeMap<String, i32>,
 ) -> Result<(), AppError>
 {
-    let path = game_root.join("modloader").join("modloader.ini");
+    let Some(path) = crate::workspace::modloader_layout(game_root).and_then(|layout| layout.config_file) else
+    {
+        return Err(AppError::Usage(
+            "ModLoader runtime is not declared by the loaded game package".to_string(),
+        ));
+    };
     let (existing, encoding) = read_text_any_encoding_capped(&path, MAX_CONTROL_FILE_BYTES).map_err(|err| {
         AppError::Usage(format!(
             "modloader.ini not found at {} — install/run ModLoader first",

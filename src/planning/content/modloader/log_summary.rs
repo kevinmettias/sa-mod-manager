@@ -8,7 +8,7 @@ pub(crate) use sa_mod_manager_modloader_ini::{
 /// Read and summarize `<game_root>/modloader/modloader.log`, if present.
 pub(crate) fn read_modloader_log(game_root: &Path) -> Option<ModLoaderLogSummary>
 {
-    let path = game_root.join("modloader").join("modloader.log");
+    let path = crate::workspace::modloader_layout(game_root)?.log?;
     // ModLoader writes the log in the system code page, with each mod folder's
     // name in it; read only as UTF-8, one Cyrillic name hid every error.
     let (text, _encoding) = read_text_any_encoding_capped(&path, MAX_MODLOADER_LOG_BYTES).ok()?;

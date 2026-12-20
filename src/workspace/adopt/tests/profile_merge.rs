@@ -10,6 +10,8 @@ fn apply_creates_a_profile_without_copying_files()
         std::process::id(),
         unix_now()
     ));
+    fs::create_dir_all(&game_root).fixture("create fixture");
+    fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     for folder in apply_creates_a_profile_without_copying_files_cases()
     {
         fs::create_dir_all(game_root.join("modloader").join(folder))

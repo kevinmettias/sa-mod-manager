@@ -48,7 +48,8 @@ pub(super) fn pin_reach(game_root: &Path, profile_name: &str, folder: &str, prio
         }
     }
     if priority <= 0
-        && let Ok(entries) = fs::read_dir(game_root.join("modloader"))
+        && let Some(layout) = crate::workspace::modloader_layout(game_root)
+        && let Ok(entries) = fs::read_dir(layout.folder)
     {
         for entry in entries.flatten().filter(|entry| entry.path().is_dir())
         {

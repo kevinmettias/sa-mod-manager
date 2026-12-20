@@ -10,6 +10,8 @@ fn adopts_modloader_folders_without_copying()
         std::process::id(),
         unix_now()
     ));
+    fs::create_dir_all(&game_root).fixture("the test fixture is created before this assertion reads it");
+    fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("the test fixture is created before this assertion reads it");
     fs::create_dir_all(game_root.join("modloader").join("KnownMod"))
         .fixture("the test fixture is created before this assertion reads it");
     fs::create_dir_all(game_root.join("modloader").join("UnknownMod"))

@@ -17,6 +17,8 @@ fn modloader_prune_waits_for_a_live_run()
         unix_now()
     ));
     let ini = root.join("modloader").join("modloader.ini");
+    fs::create_dir_all(&root).fixture("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     fs::create_dir_all(ini.parent().fixture("parent")).fixture("create fixture");
     fs::create_dir_all(state_directory(&root).join("profiles")).fixture("create fixture");
     let original = "[Folder.Config]\nProfile = Default\n[Profiles.SAMM_gone.Priority]\nA = 1\n";
