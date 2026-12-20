@@ -1,0 +1,65 @@
+# Detection-only San Andreas runtime dependencies. No download URLs are baked
+# in; a source must come from the user dependency catalog.
+
+[[dependency]]
+id = "cleo-plus"
+name = "CLEO+ (SA)"
+files = ["CLEO.asi"]
+folders = ["CLEO"]
+optional = false
+required_by = ["most CLEO script mods"]
+notes = "CLEO runtime and its script folder"
+
+[[dependency]]
+id = "open-limit-adjuster"
+name = "Open Limit Adjuster"
+files = ["OpenLimitAdjuster.asi", "III.VC.SA.LimitAdjuster.asi", "$fastman92limitAdjuster.asi"]
+folders = []
+optional = false
+required_by = ["large texture/model packs (RoSA, HD packs)"]
+notes = ""
+
+[[dependency]]
+id = "pedfuncs"
+name = "PedFuncs"
+files = ["PedFuncs.asi"]
+folders = []
+optional = false
+required_by = ["ESRGAN Original Peds Vary"]
+notes = "Required by upgraded ped models"
+
+[[dependency]]
+id = "earshot"
+name = "EarShot / OpenAL"
+files = ["EarShot.asi", "OpenAL32.dll"]
+folders = []
+optional = true
+required_by = ["EarShot weapon audio"]
+notes = "Root-level ASI plus OpenAL runtime"
+
+[[dependency]]
+id = "skygfx"
+name = "SkyGfx"
+files = ["skygfx.asi"]
+folders = []
+optional = true
+required_by = ["graphics/ENB-style presets"]
+notes = ""
+
+[[dependency]]
+id = "essentials"
+name = "Essentials pack"
+files = []
+folders = ["modloader/_ESSENTIALS", "_ESSENTIALS"]
+optional = false
+required_by = ["many SA mod sets"]
+notes = ""
+
+[[dependency]]
+id = "rosa-evolved"
+name = "RoSA Project Evolved"
+files = []
+folders = ["modloader/RoSA Project Evolved"]
+optional = true
+required_by = ["RoSA-adapted fixes and textures"]
+notes = ""
