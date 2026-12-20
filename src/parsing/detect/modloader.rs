@@ -1,10 +1,15 @@
 //! ModLoader trees, at the package root or below wrapper folders, and the ModLoader runtime ASI.
 use crate::prelude::TargetStrategy;
 
-use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, DETECTION_OFFSET};
+use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, DETECTION_OFFSET, component_declared};
 
 pub(super) fn detect_modloader_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    if !component_declared(&Component::ModLoader)
+        && !component_declared(&Component::ModLoaderContent)
+    {
+        return None;
+    }
     // The ModLoader tree can sit under wrapper folders ("To copy to game
     // folder", an author folder, a locale folder). Find the overlay wherever it
     // starts so its contents are not flattened or nested twice.

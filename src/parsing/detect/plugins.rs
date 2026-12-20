@@ -1,7 +1,7 @@
 //! Loader proxy DLLs, ASI plugins, ScriptHookDotNet scripts and the plugin configs that sit beside them.
 use crate::prelude::TargetStrategy;
 
-use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, component_root};
+use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, component_root, component_declared};
 
 /// A loader or proxy DLL shipped at the package root is the runtime layer, not
 /// mod content. Surfacing it as its own candidate (target strategy "game root"
@@ -36,6 +36,10 @@ pub(super) fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> O
 
 pub(super) fn detect_asi_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    if !component_declared(&Component::Asi)
+    {
+        return None;
+    }
     let lower = detection.lower;
     if lower.ends_with(".asi")
     {
@@ -68,6 +72,10 @@ pub(super) fn detect_asi_candidate(detection: &CandidateDetection) -> Option<Ins
 /// the plan can route them there.
 pub(super) fn detect_scripts_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    if !component_declared(&Component::Scripts)
+    {
+        return None;
+    }
     if !detection.lower.ends_with(".net.dll")
     {
         return None;

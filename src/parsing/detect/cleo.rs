@@ -1,10 +1,14 @@
 //! CLEO scripts and the CLEO plugin, module, save and text folders.
 use crate::prelude::TargetStrategy;
 
-use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, component_root, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root, has_cleo_script_extension};
+use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, component_root, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root, has_cleo_script_extension, component_declared};
 
 pub(super) fn detect_cleo_plugin_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    if !component_declared(&Component::CleoPlugin)
+    {
+        return None;
+    }
     let lower = detection.lower;
     let parts = detection.parts;
     if lower.ends_with(".cleo") || parts.contains(&"cleo_plugins")
@@ -32,6 +36,10 @@ pub(super) fn detect_cleo_plugin_candidate(detection: &CandidateDetection) -> Op
 
 pub(super) fn detect_cleo_modules_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    if !component_declared(&Component::CleoModules)
+    {
+        return None;
+    }
     let parts = detection.parts;
     if parts.contains(&"cleo_modules")
     {
@@ -59,6 +67,10 @@ pub(super) fn detect_cleo_modules_candidate(detection: &CandidateDetection) -> O
 
 pub(super) fn detect_cleo_saves_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    if !component_declared(&Component::CleoSaves)
+    {
+        return None;
+    }
     let parts = detection.parts;
     if parts.contains(&"cleo_saves")
     {
@@ -85,6 +97,10 @@ pub(super) fn detect_cleo_saves_candidate(detection: &CandidateDetection) -> Opt
 
 pub(super) fn detect_cleo_text_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    if !component_declared(&Component::CleoText)
+    {
+        return None;
+    }
     let lower = detection.lower;
     let parts = detection.parts;
     if lower.ends_with(".fxt") || parts.contains(&"cleo_text")
@@ -110,6 +126,10 @@ pub(super) fn detect_cleo_text_candidate(detection: &CandidateDetection) -> Opti
 
 pub(super) fn detect_cleo_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    if !component_declared(&Component::Cleo)
+    {
+        return None;
+    }
     let lower = detection.lower;
     let parts = detection.parts;
     if parts.first() == Some(&"cleo") || has_cleo_script_extension(lower)
