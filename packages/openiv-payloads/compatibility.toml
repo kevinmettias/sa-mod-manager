@@ -12,3 +12,13 @@ reason = "OpenIV package (.oiv); apply it in OpenIV, not as loose files"
 [tool_steps]
 installer_extensions = ["oiv"]
 tool_step_extensions = ["oiv"]
+
+[[content.risk]]
+id = "openiv-assembly"
+names = ["assembly.xml"]
+message = "contains an OpenIV assembly (apply the .oiv in OpenIV, not as loose files)"
+
+[[content.risk]]
+id = "img-archive"
+suffixes = [".img"]
+message = "contains full IMG archive replacement"

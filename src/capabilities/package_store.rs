@@ -635,6 +635,29 @@ pub(crate) struct AssetFamilySpec
     pub(crate) extensions: Vec<String>,
 }
 
+/// A content risk rule a package declares in `compatibility.toml`'s
+/// `[[content.risk]]`: an entry name, suffix or substring that warrants a
+/// warning in an analyzed package.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct RiskRuleSpec
+{
+    pub(crate) id: String,
+    pub(crate) names: Vec<String>,
+    pub(crate) suffixes: Vec<String>,
+    pub(crate) contains: Vec<String>,
+    pub(crate) message: String,
+}
+
+impl RiskRuleSpec
+{
+    pub(crate) fn matches(&self, lower_path: &str, file_name: &str) -> bool
+    {
+        return self.names.iter().any(|name| name == file_name)
+            || self.suffixes.iter().any(|suffix| lower_path.ends_with(suffix.as_str()))
+            || self.contains.iter().any(|fragment| lower_path.contains(fragment.as_str()));
+    }
+}
+
 /// Content-rule data a package declares in `compatibility.toml`'s `[content]`
 /// table: how the game loads loose overrides, whose folders overlay it,
 /// which folder names select a game edition and which extensions form an asset
@@ -665,6 +688,8 @@ pub(crate) struct ContentRulesSpec
     /// Game-relative folders mapped to the extensions (no leading dot) a
     /// vanilla baseline tracks inside them.
     pub(crate) baseline_folders: std::collections::BTreeMap<String, Vec<String>>,
+    /// Package-declared content risk rules applied during package analysis.
+    pub(crate) risk_rules: Vec<RiskRuleSpec>,
 }
 
 /// Content compatibility and manual-step rules a package declares in
@@ -1379,6 +1404,17 @@ impl PackageSet
                         spec.compatibility_rules.push(rule);
                     }
                 }
+                for rule in dependency_spec.content.risk_rules
+                {
+                    if !spec
+                        .content
+                        .risk_rules
+                        .iter()
+                        .any(|known| known.id == rule.id)
+                    {
+                        spec.content.risk_rules.push(rule);
+                    }
+                }
             }
             visiting.remove(&dependency);
         }
@@ -1387,6 +1423,7 @@ impl PackageSet
             && spec.installer_package_extensions.is_empty()
             && spec.tool_step_extensions.is_empty()
             && spec.content.asset_families.is_empty()
+            && spec.content.risk_rules.is_empty()
             && spec.compatibility_rules.is_empty()
         {
             return None;
@@ -3154,6 +3191,83 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
                 asset_families.push(AssetFamilySpec { family, extensions });
             }
         }
+        let mut risk_rules = Vec::new();
+        if let Some(entries) = table.get("risk")
+        {
+            let Some(entries) = entries.as_array() else
+            {
+                return Err(format!(
+                    "{} field `content.risk` must be an array of tables",
+                    path.display()
+                ));
+            };
+            let mut seen_ids: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+            for entry in entries
+            {
+                let Some(entry) = entry.as_table() else
+                {
+                    return Err(format!(
+                        "{} content.risk entries must be tables",
+                        path.display()
+                    ));
+                };
+                let id = required_text(entry, "id")?.trim().to_string();
+                if id.is_empty()
+                    || !id
+                        .chars()
+                        .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+                {
+                    return Err(format!(
+                        "{} content risk `{id}` is not a short identifier",
+                        path.display()
+                    ));
+                }
+                if !seen_ids.insert(id.clone())
+                {
+                    return Err(format!(
+                        "{} content risk `{id}` is declared twice",
+                        path.display()
+                    ));
+                }
+                let message = required_text(entry, "message")?.trim().to_string();
+                if message.is_empty()
+                {
+                    return Err(format!(
+                        "{} content risk `{id}` must declare a message",
+                        path.display()
+                    ));
+                }
+                let names: Vec<String> = optional_string_list(entry, "names")?
+                    .into_iter()
+                    .map(|name| name.trim().to_ascii_lowercase())
+                    .filter(|name| !name.is_empty())
+                    .collect();
+                let suffixes: Vec<String> = optional_string_list(entry, "suffixes")?
+                    .into_iter()
+                    .map(|suffix| suffix.trim().to_ascii_lowercase())
+                    .filter(|suffix| !suffix.is_empty())
+                    .collect();
+                let contains: Vec<String> = optional_string_list(entry, "contains")?
+                    .into_iter()
+                    .map(|fragment| fragment.trim().to_ascii_lowercase())
+                    .filter(|fragment| !fragment.is_empty())
+                    .collect();
+                if names.is_empty() && suffixes.is_empty() && contains.is_empty()
+                {
+                    return Err(format!(
+                        "{} content risk `{id}` must declare names, suffixes or contains",
+                        path.display()
+                    ));
+                }
+                risk_rules.push(RiskRuleSpec {
+                    id,
+                    names,
+                    suffixes,
+                    contains,
+                    message,
+                });
+            }
+        }
         ContentRulesSpec {
             loose_overlay_folder,
             loose_game_folders,
@@ -3173,6 +3287,7 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             mergeable_suffixes,
             override_only_loader_data,
             baseline_folders,
+            risk_rules,
         }
     }
     else

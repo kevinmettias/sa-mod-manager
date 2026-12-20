@@ -44,6 +44,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     // Mods/ trees for Saints Row.
     let uses_modloader_runtime = context.has_modloader_runtime();
     let package_components = context.component_rules();
+    let package_executables = context.package_executables();
     let plugins = context
         .plugins_spec()
         .map(|spec| spec.plugins.as_slice())
@@ -74,6 +75,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
             &context.root,
             context.compatibility(),
             uses_modloader_runtime,
+            &package_executables,
         );
     }
     // Instruction documents found by content go first: they are the documents

@@ -6,3 +6,8 @@ reason = "binary patch must be applied by the game's patcher, not copied"
 
 [tool_steps]
 tool_step_extensions = ["vcdiff", "xdelta"]
+
+[[content.risk]]
+id = "binary-patch"
+suffixes = [".vcdiff", ".xdelta"]
+message = "contains binary patches (apply them with the game's own patcher, not by copying)"

@@ -33,6 +33,12 @@ mergeable_files = [
     "default.dat",
 ]
 override_only_loader_data = ["timecyc.dat", "popcycle.dat"]
+
+[[content.risk]]
+id = "mission-script"
+suffixes = ["main.scm", "script.img"]
+message = "contains mission script replacement; profile conflicts are likely"
+
 [content.baseline]
 data = ["cfg", "dat", "ide", "ipl", "zon"]
 models = ["img"]

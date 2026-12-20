@@ -103,7 +103,12 @@ fn insert_context_hint(hints: &mut BTreeSet<String>, hint: &str)
     hints.insert(context_hint);
 }
 
-pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
+pub(crate) fn classify_risk(
+    lower: &str,
+    risks: &mut BTreeSet<String>,
+    compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
+    package_executables: &[String],
+)
 {
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if lower.ends_with(".exe")
@@ -114,40 +119,28 @@ pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
         let risk = "contains executable installer/script files".to_string();
         risks.insert(risk);
     }
-    if lower.contains("gta_sa.exe") || lower.contains("gta-sa.exe")
+    let file_name = lower.rsplit('/').next().unwrap_or(lower);
+    if package_executables
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(file_name))
     {
         let risk = "contains game executable replacement".to_string();
         risks.insert(risk);
     }
-    if lower.ends_with("main.scm") || lower.ends_with("script.img")
-    {
-        let risk = "contains mission script replacement; profile conflicts are likely".to_string();
-        risks.insert(risk);
-    }
-    if lower.ends_with(".img")
-    {
-        let risk = "contains full IMG archive replacement".to_string();
-        risks.insert(risk);
-    }
-    let file_name = lower.rsplit('/').next().unwrap_or(lower);
     if crate::constants::is_loader_proxy_file_name(file_name)
     {
         let risk = "contains loader/proxy runtime files".to_string();
         risks.insert(risk);
     }
-    if lower == "assembly.xml" || lower.ends_with("/assembly.xml")
+    if let Some(compatibility) = compatibility
     {
-        let risk =
-            "contains an OpenIV assembly (apply the .oiv in OpenIV, not as loose files)"
-                .to_string();
-        risks.insert(risk);
-    }
-    if lower.ends_with(".vcdiff") || lower.ends_with(".xdelta")
-    {
-        let risk =
-            "contains binary patches (apply them with the game's own patcher, not by copying)"
-                .to_string();
-        risks.insert(risk);
+        for rule in &compatibility.content.risk_rules
+        {
+            if rule.matches(lower, file_name)
+            {
+                risks.insert(rule.message.clone());
+            }
+        }
     }
 }
 
@@ -156,6 +149,49 @@ mod tests
 {
     use super::*;
     use crate::model::Component;
+
+    #[test]
+    fn risk_rules_come_from_the_resolved_package()
+    {
+        let mut empty_compatibility = crate::capabilities::package_store::CompatibilitySpec::default();
+        let mut risks = BTreeSet::new();
+        classify_risk("mods/gta_sa.exe", &mut risks, Some(&empty_compatibility), &[]);
+        assert!(
+            !risks.contains("contains game executable replacement"),
+            "no package executable means no executable-replacement risk: {risks:?}"
+        );
+
+        let executable_names = vec!["gta_sa.exe".to_string()];
+        classify_risk(
+            "mods/gta_sa.exe",
+            &mut risks,
+            Some(&empty_compatibility),
+            &executable_names,
+        );
+        assert!(
+            risks.contains("contains game executable replacement"),
+            "a package-declared executable produces the replacement risk: {risks:?}"
+        );
+
+        empty_compatibility
+            .content
+            .risk_rules
+            .push(crate::capabilities::package_store::RiskRuleSpec {
+                id: "mission-script".to_string(),
+                names: Vec::new(),
+                suffixes: vec!["main.scm".to_string()],
+                contains: Vec::new(),
+                message: "mission script risk".to_string(),
+            });
+        let mut risks = BTreeSet::new();
+        classify_risk(
+            "mods/main.scm",
+            &mut risks,
+            Some(&empty_compatibility),
+            &executable_names,
+        );
+        assert!(risks.contains("mission script risk"), "{risks:?}");
+    }
 
     #[test]
     fn a_component_name_inside_a_longer_word_does_not_match()

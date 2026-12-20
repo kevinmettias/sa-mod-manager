@@ -14,6 +14,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     game_root: &std::path::Path,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     uses_modloader_runtime: bool,
+    package_executables: &[String],
 )
 {
     let path = normalize_path(&entry.path);
@@ -28,7 +29,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
 
     classify_component(&lower, &mut state.component_paths);
     classify_context(&lower, &mut state.context_hints);
-    classify_risk(&lower, &mut state.risks);
+    classify_risk(&lower, &mut state.risks, compatibility, package_executables);
     if let Some(component) = classify_with_plugins(plugins, game_root, &path, entry.size, entry.is_dir)
     {
         let mut notes = BTreeSet::new();
@@ -327,6 +328,7 @@ mod tests
             std::path::Path::new("."),
             None,
             false,
+            &[],
         );
         let candidate = roots.values().next().expect("a classified candidate");
         assert_eq!(candidate.target_strategy, TargetStrategy::PackageComponent.label());
