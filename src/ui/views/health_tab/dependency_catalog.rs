@@ -1,4 +1,4 @@
-//! The SA dependency catalog's present/missing rows and the two-click fetch confirmation.
+//! The package-dependency catalog's present/missing rows and the two-click fetch confirmation.
 
 use eframe::egui;
 use super::super::super::san_andreas_mod_ui::SanAndreasModUi;
@@ -7,17 +7,16 @@ use super::{collect_dependency_status, DependencyStatus, fetch_dependency, Depen
 impl SanAndreasModUi
 {
 
-    /// The SA dependency catalog's present/missing rows.
+    /// The dependency catalog's present/missing rows.
     pub(in crate::ui::views) fn dependency_catalog_panel(&mut self, ui: &mut egui::Ui)
     {
-        let context = crate::game::GameContext::resolve(&self.game_root());
-        let is_sa = context.has_modloader_runtime();
-        if !is_sa
+        let statuses = collect_dependency_status(&self.game_root());
+        if statuses.is_empty()
         {
-            ui.weak("The dependency catalog covers GTA SA only.");
+            ui.weak("No package-declared or user-configured dependencies.");
             return;
         }
-        for status in collect_dependency_status(&self.game_root())
+        for status in statuses
         {
             self.dependency_row_ui(ui, &status);
         }
