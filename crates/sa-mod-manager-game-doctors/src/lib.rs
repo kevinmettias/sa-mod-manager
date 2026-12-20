@@ -4,10 +4,13 @@
 //! callback; this crate owns the compiled game-install inspection and returns
 //! plain findings the manager appends to its report.
 
+mod dump_timestamp;
 mod files;
 mod finding;
 mod gta_iv;
 mod gta_v;
+mod juiced_log;
+mod saints_row;
 mod script_log;
 
 use std::path::Path;
@@ -15,6 +18,7 @@ use std::path::Path;
 pub use self::finding::{Finding, FindingDraft, Severity};
 pub use self::gta_iv::collect_gta_iv_findings;
 pub use self::gta_v::collect_gta_v_findings;
+pub use self::saints_row::{SaintsRowContext, collect_saints_row_findings};
 
 /// Inputs a package-driven host resolves before running a compiled game doctor.
 pub struct DoctorContext<'a>
