@@ -2053,6 +2053,60 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
             && !adopted_text.contains("No modloader/ folder found"),
         "the package-less adopt report has no compiled GTA inventory: {adopted_text}"
     );
+
+    let bootstrapped = run_with_env(
+        &root,
+        &["bootstrap", "verify", "--game", &game.display().to_string(), "--json"],
+        &env,
+    );
+    let bootstrapped: serde_json::Value =
+        serde_json::from_slice(&bootstrapped.stdout).expect("parse bootstrap json");
+    assert_eq!(
+        bootstrapped.pointer("/checks").and_then(serde_json::Value::as_array).map(Vec::len),
+        Some(0),
+        "no compiled bootstrap checks remain without packages: {bootstrapped}"
+    );
+
+    let doctor = run_with_env(
+        &root,
+        &["doctor", "--game", &game.display().to_string()],
+        &env,
+    );
+    let doctor_text = String::from_utf8_lossy(&doctor.stdout);
+    assert!(
+        doctor_text.contains("summary: 0 error(s), 0 warning(s), 0 info(s)"),
+        "no compiled doctor findings remain without packages: {doctor_text}"
+    );
+    assert!(
+        !doctor_text.contains("CLEO") && !doctor_text.contains("modloader"),
+        "the package-less doctor has no compiled GTA findings: {doctor_text}"
+    );
+
+    let preflight = run_with_env(
+        &root,
+        &["preflight", "default", "--game", &game.display().to_string()],
+        &env,
+    );
+    let preflight_text = String::from_utf8_lossy(&preflight.stdout);
+    assert!(
+        preflight_text.contains("blockers: none"),
+        "no compiled preflight blockers remain without packages: {preflight_text}"
+    );
+
+    let initialised = run_failing_with_env(
+        &root,
+        &["init", "--game", &game.display().to_string()],
+        &env,
+    );
+    let initialised_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&initialised.stdout),
+        String::from_utf8_lossy(&initialised.stderr)
+    );
+    assert!(
+        initialised_text.contains("no loaded package recognizes a declared game executable"),
+        "package-less init reports the missing game package: {initialised_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

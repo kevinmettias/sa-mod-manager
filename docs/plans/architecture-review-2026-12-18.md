@@ -324,7 +324,10 @@ production and test path. A package-removal smoke gate
 (`removing_all_packages_leaves_no_compiled_gta_behavior`) runs the binary
 against empty package roots and proves discovery, component/risk analysis,
 placement planning and manual-payload classification expose no compiled GTA,
-CLEO, ModLoader or OpenIV behavior.
+CLEO, ModLoader or OpenIV behavior; the same package-less fixture also proves
+bootstrap verification reports no checks, doctor reports no findings,
+preflight reports no blockers, and init rejects the folder by naming the
+missing game package.
 
 1. **Stage 0 — package availability:** embed or stage the bundled packages for
    every executable/test entry point, then add a strict test asserting a
