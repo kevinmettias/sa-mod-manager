@@ -296,11 +296,15 @@ from configured roots, and are self-contained directories ready to move).
    no readme heuristic, and no GTA IV save-recency tie-break), while the default
    `game-doctors` feature gates the optional game-doctor crate
    (GTA IV/V/Saints Row findings, GTA SA install checks and ModLoader doctor
-   findings) and the package/workspace wiring that feeds it, and the default
-   `special-k` feature makes the Special K crate optional; `cargo check --lib
-   --no-default-features` and `cargo check --bin sa-mod-manager
-   --no-default-features` build core without the official codec crates,
-   script-logs crate, compiled game doctor collectors or Special K crate.
+   findings) and the package/workspace wiring that feeds it, the default
+   `special-k` feature makes the Special K crate optional, and the default
+   `cleo-runtime` feature makes the CLEO runtime crate (with its transitive
+   CLEO dependency and diagnostics crates) optional — without it the generic
+   core has no CLEO layout, reports no CLEO runtime, no CLEO diagnostics and
+   refuses the script inventory; `cargo check --lib --no-default-features` and
+   `cargo check --bin sa-mod-manager --no-default-features` build core without
+   the official codec crates, script-logs crate, compiled game doctor
+   collectors, Special K crate or CLEO runtime crate.
    Full dependency isolation of core from remaining game adapter host code and
    the unconditional strategy crate remains open.
 8. **Minor codec/contract points:** external modules override compiled ids
