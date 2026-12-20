@@ -1,3 +1,30 @@
 //! Launch strategy id and policy flags re-exported from the strategies crate.
 
+#[cfg(feature = "game-strategies")]
 pub(crate) use sa_mod_manager_game_strategies::LaunchStrategy;
+
+#[cfg(not(feature = "game-strategies"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LaunchStrategy
+{
+    Exe,
+}
+
+#[cfg(not(feature = "game-strategies"))]
+impl LaunchStrategy
+{
+    pub(crate) const ALL: [LaunchStrategy; 1] = [LaunchStrategy::Exe];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            LaunchStrategy::Exe => "exe",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|strategy| strategy.id() == id);
+    }
+}

@@ -307,9 +307,11 @@ from configured roots, and are self-contained directories ready to move).
    --lib --no-default-features` and `cargo check --bin sa-mod-manager
    --no-default-features` build core without the official codec crates,
    script-logs crate, compiled game doctor collectors, Special K crate, CLEO
-   runtime crate or ModLoader INI crate.
-   Full dependency isolation of core from remaining game adapter host code and
-   the unconditional strategy crate remains open.
+   runtime crate, ModLoader INI crate or strategy-identifier crate (the
+   default `game-strategies` feature makes that crate optional, with core
+   keeping the same open strategy ids when it is off).
+   Full dependency isolation of core from remaining game adapter host code
+   (the GTA SA save codec crate) and game-specific modules remains open.
 8. **Minor codec/contract points:** external modules override compiled ids
    (unit-tested and smoke-tested through the binary using a bundled builtin id);
    runtime contract-mismatch, invalid-response and rejected-operation validation
