@@ -1012,6 +1012,50 @@ pub(crate) fn game_root_is_recognized_with_packages(root: &Path, packages: &Pack
     return !external_packages_for_root(root).is_empty();
 }
 
+/// Shared readme runtime vocabulary declared by loaded non-game packages.
+/// Used when no game package resolves for a folder, so generic runtime step
+/// names still work without a compiled adapter table.
+pub(crate) fn shared_readme_runtime_steps(
+) -> &'static [crate::capabilities::package_store::RuntimeStepSpec]
+{
+    static STEPS: std::sync::OnceLock<Vec<crate::capabilities::package_store::RuntimeStepSpec>> =
+        std::sync::OnceLock::new();
+    return STEPS.get_or_init(|| {
+        let mut steps = Vec::new();
+        let Ok(roots) = crate::capabilities::platform_package_roots() else
+        {
+            return steps;
+        };
+        let Ok(packages) = crate::capabilities::load_packages(&roots) else
+        {
+            return steps;
+        };
+        for record in packages.records()
+        {
+            let PackageOutcome::Loaded(package) = &record.outcome else
+            {
+                continue;
+            };
+            if package.discovery.is_some() || package.is_compiled_adapter()
+            {
+                continue;
+            }
+            let Some(readme) = &package.readme else
+            {
+                continue;
+            };
+            for step in &readme.runtime_steps
+            {
+                if !steps.contains(step)
+                {
+                    steps.push(step.clone());
+                }
+            }
+        }
+        return steps;
+    });
+}
+
 /// The external-package install at `root`, when no compiled adapter claims it.
 pub(crate) fn external_install_for_root(root: &Path) -> Option<ExternalInstall>
 {

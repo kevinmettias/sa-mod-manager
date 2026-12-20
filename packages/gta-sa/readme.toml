@@ -39,3 +39,8 @@ free_phrases = [
     "без mod loader",
     "без модлоадер",
 ]
+
+[[runtime_step]]
+label = "GTA SA 1.0 executable"
+names = ["1 0 exe", "original exe", "hoodlum exe", "us 1 0"]
+files = ["gta_sa.exe", "gta-sa.exe"]

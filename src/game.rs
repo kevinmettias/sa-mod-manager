@@ -21,7 +21,7 @@ mod resolution;
 pub(crate) use self::install::{GameInstall, GameVariant, StrategySelection};
 pub(crate) use self::discovery::{discover_install_at, discover_installs, install_root_for};
 pub(crate) use self::resolution::{
-    ExternalInstall, ExternalVariant, GameContext, GameResolution,
+    ExternalInstall, ExternalVariant, GameContext, GameResolution, shared_readme_runtime_steps,
     discover_external_installs,
     external_bootstrap_spec_for_root, external_component_rules_for_root,
     external_diagnostics_spec_for_root, external_install_for_root,

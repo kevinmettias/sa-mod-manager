@@ -1,6 +1,6 @@
 //! Requirement and incompatibility statements in a readme line, and the conflict instructions they imply.
 
-use super::{ReadmeInstructionContext, ReadmeInstruction, ReadmeAction, CLEO_TEXT_CONFIDENCE, has_cleo_mention, has_modloader_mention};
+use super::{ReadmeInstructionContext, ReadmeInstruction, ReadmeAction, CLEO_TEXT_CONFIDENCE};
 
 /// A list item under a paragraph that declares incompatibilities. The item
 /// names the thing, the paragraph states the rule, so the evidence carries
@@ -31,35 +31,23 @@ pub(in crate::planning::analysis) fn inherited_conflict_instruction(
 
 pub(in crate::planning::analysis) const MATCH_WINDOW_BEFORE_CHARS: usize = 80;
 
-pub(in crate::planning::analysis) fn requirement_target_from_line(line: &str, raw: &str) -> Option<String>
+pub(in crate::planning::analysis) fn requirement_target_from_line(
+    line: &str,
+    raw: &str,
+    game_context: &crate::game::GameContext,
+) -> Option<String>
 {
-    if has_cleo_mention(line)
+    let steps = match game_context.readme_spec()
     {
-        return Some("CLEO".to_string());
-    }
-    if has_modloader_mention(line)
+        Some(spec) => spec.runtime_steps.as_slice(),
+        None => crate::game::shared_readme_runtime_steps(),
+    };
+    for step in steps
     {
-        return Some("Mod Loader".to_string());
-    }
-    if line.contains("asi loader") || line.contains("asiloader")
-    {
-        return Some("ASI Loader".to_string());
-    }
-    if line.contains("scripthook") || line.contains("script hook")
-    {
-        return Some("ScriptHook".to_string());
-    }
-    if line.contains("silentpatch") || line.contains("silent patch")
-    {
-        return Some("SilentPatch".to_string());
-    }
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if line.contains("1 0 exe")
-        || line.contains("original exe")
-        || line.contains("hoodlum exe")
-        || line.contains("us 1 0")
-    {
-        return Some("GTA SA 1.0 executable".to_string());
+        if step.names.iter().any(|name| line.contains(name.as_str()))
+        {
+            return Some(step.label.clone());
+        }
     }
     if let Some(target) = crate::planning::readme_prose::clean_game_requirement(line)
     {

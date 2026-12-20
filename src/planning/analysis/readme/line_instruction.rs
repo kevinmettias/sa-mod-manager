@@ -198,7 +198,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
             ReadmeInstructionDraft {
                 action: ReadmeAction::Requires,
                 source: None,
-                target: requirement_target_from_line(&evidence_context, trimmed),
+                target: requirement_target_from_line(&evidence_context, trimmed, inputs.game_context),
                 confidence: ConfidenceScore {
                     value: GTA3_IMG_CONFIDENCE,
                     reasons: vec!["requirement wording".to_string()],
