@@ -69,7 +69,8 @@ from configured roots, and are self-contained directories ready to move).
    hints, detection-only dependency catalog (filtered by the resolved game's
    package rather than ModLoader-runtime metadata), infrastructure checklist, loader
    markers/search folders, runtime library preflight rules (including target
-   folder matching from the package runtime entry), adoption inventory
+   folder matching from the package runtime entry, package loader markers in the
+   missing-loader warning), adoption inventory
    paths/folders/runtime files, readme runtime-step vocabulary (shared `readme-runtimes` package), package script hooks and
    loader search folders for online-safety checks, runtime loader names and
    doctor profiles. Root resolution matches every loaded package,

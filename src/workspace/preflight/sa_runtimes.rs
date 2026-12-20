@@ -104,8 +104,11 @@ pub(super) fn push_missing_asi_loader_warning(
     {
         return;
     };
-    if spec.loader.is_none()
-        || super::super::infrastructure::installed_asi_loader(game_root).is_some()
+    let Some(loader) = spec.loader.as_ref() else
+    {
+        return;
+    };
+    if super::super::infrastructure::installed_asi_loader(game_root).is_some()
     {
         return;
     }
@@ -130,9 +133,18 @@ pub(super) fn push_missing_asi_loader_warning(
         return;
     }
     let verb = if needing.len() == 1 { "needs" } else { "need" };
+    let markers = if loader.markers.is_empty()
+    {
+        loader.default_path.clone()
+    }
+    else
+    {
+        loader.markers.join(", ")
+    };
     outcome.warnings.push(format!(
-        "{} {verb} an ASI loader, but there is no ASI loader in this game (Silent's keeps the game's vorbisFile.dll as vorbisHooked.dll; the Ultimate ASI Loader is a proxy such as dinput8.dll): no .asi loads until one is installed",
-        needing.join(", ")
+        "{} {verb} an ASI loader, but there is no ASI loader in this game (looked for {}): no .asi loads until one is installed",
+        needing.join(", "),
+        markers
     ));
 }
 
