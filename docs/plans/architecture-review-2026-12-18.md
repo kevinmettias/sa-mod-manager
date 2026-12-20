@@ -229,7 +229,9 @@ production and test path:
    data: production builds have no compiled adapter enum. Package loading asks
    `is_compiled_adapter_game` for the open game id, missing-package/ambiguity
    detection emits `GameId` marker values, and the compiled-adapter boundary
-   allowlist is empty—no production file may reference `GameAdapterId::`.
+   allowlist is empty—no production file may reference `GameAdapterId::` or
+   even name the `GameAdapterId` type in production code (comments and string
+   literals excluded).
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

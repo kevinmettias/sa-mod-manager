@@ -81,9 +81,10 @@ fn new_production_modules_do_not_dispatch_on_compiled_game_adapters()
                 .unwrap_or(&path)
                 .to_string_lossy()
                 .replace('\\', "/");
-            if production_source(&text)
+            if (production_source(&text)
                 .lines()
                 .any(|line| line.contains("GameAdapterId::"))
+                || production_code_source(&text).contains("GameAdapterId"))
                 && !COMPILED_ADAPTER_DISPATCH_FILES.contains(&relative.as_str())
             {
                 offenders.push(relative);
@@ -287,8 +288,20 @@ fn is_cfg_test_module(root: &std::path::Path, path: &std::path::Path) -> bool
 
 /// The production source of one file, omitting items annotated
 /// `#[cfg(test)]` while keeping the rest of the file (and its line numbers).
-#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 fn production_source(text: &str) -> String
+{
+    return scan_production(text, true);
+}
+
+/// Production code with comments and string literals removed, for scanning
+/// type and identifier references that cannot hide inside comments or text.
+fn production_code_source(text: &str) -> String
+{
+    return scan_production(text, false);
+}
+
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn scan_production(text: &str, keep_lexemes: bool) -> String
 {
     const CFG_TEST: &str = "#[cfg(test)]";
     let chars: Vec<char> = text.chars().collect();
@@ -298,7 +311,20 @@ fn production_source(text: &str) -> String
     {
         if let Some(end) = skip_lexeme(&chars, index)
         {
-            production.extend(chars[index..end].iter());
+            if keep_lexemes
+            {
+                production.extend(chars[index..end].iter());
+            }
+            else
+            {
+                for character in &chars[index..end]
+                {
+                    if *character == '\n'
+                    {
+                        production.push('\n');
+                    }
+                }
+            }
             index = end;
             continue;
         }
