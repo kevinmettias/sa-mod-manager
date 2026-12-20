@@ -1,27 +1,102 @@
+//! Host adapter for the extracted Special K local-wrapper crate.
+
 use crate::prelude::*;
+use sa_mod_manager_special_k::LocalEnvironmentHost;
 
-mod overlay_install;
-mod enable_marker;
-mod tuned_config;
-
-use self::overlay_install::{install_overlays, resolve_special_k_root};
-use self::enable_marker::{is_local_enabled, set_local_marker, LocalMarker};
-use self::tuned_config::{SPECIAL_K_SA_INI, ConfigPolicy, utf16le_with_bom};
+pub(crate) use sa_mod_manager_special_k::{
+    LOCAL_CONFIG, LOCAL_OWNER, LOCAL_PROXY, SPECIAL_K_32, SpecialKLocalStatus,
+};
 #[cfg(test)]
-use self::tuned_config::{UTF16_CODE_UNIT_BYTES, UTF16_LE_BOM};
+use sa_mod_manager_special_k::UTF16_LE_BOM;
+/// One UTF-16 code unit is two bytes.
+#[cfg(test)]
+const UTF16_CODE_UNIT_BYTES: usize = 2;
 
-use sa_mod_manager_special_k::{LOCAL_CONFIG, LOCAL_OWNER, LOCAL_PROXY, SPECIAL_K_32};
+struct CoreHost;
 
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct SpecialKLocalStatus
+impl LocalEnvironmentHost for CoreHost
 {
-    pub(crate) profile: String,
-    pub(crate) enabled: bool,
-    pub(crate) environment_root: Option<String>,
-    pub(crate) source: Option<String>,
-    pub(crate) proxy: Option<String>,
-    pub(crate) config: Option<String>,
-    pub(crate) installed: bool,
+    fn ensure_environment_profile(&self, game_root: &Path, profile_name: &str) -> Result<(), String>
+    {
+        let profile = load_profile_for_edit(game_root, profile_name)
+            .map_err(|error| error.to_string())?;
+        if profile_deployment(&profile) != DeploymentMode::Environment
+        {
+            return Err(
+                "the local Special K wrapper is installed into an environment; set this profile to environment mode first"
+                    .to_string(),
+            );
+        }
+        return Ok(());
+    }
+
+    fn environment_root(&self, game_root: &Path, profile_name: &str) -> PathBuf
+    {
+        return super::cow::environment_root(game_root, profile_name);
+    }
+
+    fn state_directory(&self, game_root: &Path) -> PathBuf
+    {
+        return state_directory(game_root);
+    }
+
+    fn overlay_entry(
+        &self,
+        game_root: &Path,
+        profile_name: &str,
+        relative_path: &str,
+    ) -> Option<sa_mod_manager_special_k::OverlayEntryInfo>
+    {
+        return super::cow::environment_overlay_entry(game_root, profile_name, relative_path)
+            .map(|entry| sa_mod_manager_special_k::OverlayEntryInfo {
+                path: entry.path,
+                sha256: entry.sha256,
+                mod_id: entry.mod_id,
+            });
+    }
+
+    fn write_overlay(
+        &self,
+        game_root: &Path,
+        profile_name: &str,
+        relative_path: &str,
+        bytes: &[u8],
+        mod_id: &str,
+    ) -> Result<(), String>
+    {
+        return super::cow::write_environment_overlay(super::cow::EnvironmentOverlay {
+            game_root,
+            profile_name,
+            relative_path,
+            bytes,
+            mod_id,
+        })
+        .map(|_entry| ())
+        .map_err(|error| error.to_string());
+    }
+
+    fn remove_overlay(
+        &self,
+        game_root: &Path,
+        profile_name: &str,
+        relative_path: &str,
+        mod_id: &str,
+    ) -> Result<(), String>
+    {
+        return super::cow::remove_environment_overlay(
+            game_root,
+            profile_name,
+            relative_path,
+            mod_id,
+        )
+        .map(|_removed| ())
+        .map_err(|error| error.to_string());
+    }
+}
+
+fn map_error(error: sa_mod_manager_special_k::SpecialKError) -> AppError
+{
+    return AppError::Usage(error.to_string());
 }
 
 /// Turn the local wrapper on for a profile: install the proxy and config, then
@@ -32,15 +107,13 @@ pub(crate) fn install_special_k_local(
     special_k_root: Option<&Path>,
 ) -> Result<SpecialKLocalStatus, AppError>
 {
-    let mut status = install_overlays(
+    return sa_mod_manager_special_k::install_special_k_local(
+        &CoreHost,
         game_root,
         profile_name,
         special_k_root,
-        ConfigPolicy::Replace,
-    )?;
-    set_local_marker(game_root, profile_name, LocalMarker::Present)?;
-    status.enabled = true;
-    return Ok(status);
+    )
+    .map_err(map_error);
 }
 
 /// Turn the local wrapper off and remove the files the manager installed.
@@ -49,18 +122,8 @@ pub(crate) fn remove_special_k_local(
     profile_name: &str,
 ) -> Result<SpecialKLocalStatus, AppError>
 {
-    super::cow::remove_environment_overlay(game_root, profile_name, LOCAL_PROXY, LOCAL_OWNER)?;
-    // Older builds wrote the config as SpecialK.ini; remove that manager-owned
-    // entry when it is present.
-    super::cow::remove_environment_overlay(game_root, profile_name, "SpecialK.ini", LOCAL_OWNER)?;
-    let config_path = super::cow::environment_root(game_root, profile_name).join(LOCAL_CONFIG);
-    if config_path.is_file()
-    {
-        fs::remove_file(&config_path)
-            .with_context(|| format!("remove {}", config_path.display()))?;
-    }
-    set_local_marker(game_root, profile_name, LocalMarker::Absent)?;
-    return special_k_local_status(game_root, profile_name, None);
+    return sa_mod_manager_special_k::remove_special_k_local(&CoreHost, game_root, profile_name)
+        .map_err(map_error);
 }
 
 /// The status shown by `sk local status`.
@@ -70,39 +133,13 @@ pub(crate) fn special_k_local_status(
     special_k_root: Option<&Path>,
 ) -> Result<SpecialKLocalStatus, AppError>
 {
-    let environment_root = super::cow::environment_root(game_root, profile_name);
-    let environment_root = if environment_root.is_dir()
-    {
-        Some(environment_root.display().to_string())
-    }
-    else
-    {
-        None
-    };
-    let source = resolve_special_k_root(special_k_root)
-        .ok()
-        .map(|root| root.join(SPECIAL_K_32))
-        .filter(|path| path.is_file())
-        .map(|path| path.display().to_string());
-    let proxy = super::cow::environment_overlay_entry(game_root, profile_name, LOCAL_PROXY)
-        .map(|entry| entry.path);
-    // The config is deliberately not a manifest entry: Special K rewrites it
-    // with hook caches, and verification treats a non-executable file as a
-    // non-blocking unexpected file.
-    let config = super::cow::environment_root(game_root, profile_name)
-        .join(LOCAL_CONFIG)
-        .is_file()
-        .then(|| LOCAL_CONFIG.to_string());
-    let installed = proxy.is_some() && config.is_some();
-    return Ok(SpecialKLocalStatus {
-        profile: profile_name.to_string(),
-        enabled: is_local_enabled(game_root, profile_name),
-        environment_root,
-        source,
-        proxy,
-        config,
-        installed,
-    });
+    return sa_mod_manager_special_k::special_k_local_status(
+        &CoreHost,
+        game_root,
+        profile_name,
+        special_k_root,
+    )
+    .map_err(map_error);
 }
 
 /// Called before an environment launch. An enabled profile whose environment
@@ -113,12 +150,8 @@ pub(crate) fn ensure_for_launch(
     profile_name: &str,
 ) -> Result<(), AppError>
 {
-    if !is_local_enabled(game_root, profile_name)
-    {
-        return Ok(());
-    }
-    install_overlays(game_root, profile_name, None, ConfigPolicy::KeepExisting)?;
-    return Ok(());
+    return sa_mod_manager_special_k::ensure_for_launch(&CoreHost, game_root, profile_name)
+        .map_err(map_error);
 }
 
 #[cfg(test)]

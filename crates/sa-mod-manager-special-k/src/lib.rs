@@ -3,6 +3,7 @@
 
 mod entry_lists;
 mod game_logs;
+mod local;
 mod local_config;
 mod profile_lookup;
 mod session_injection;
@@ -12,6 +13,10 @@ mod text_report;
 use std::path::PathBuf;
 
 pub use self::game_logs::{SpecialKGameLogs, SpecialKLogFile, collect_special_k_logs};
+pub use self::local::{
+    LocalEnvironmentHost, OverlayEntryInfo, SpecialKLocalStatus, ensure_for_launch,
+    install_special_k_local, remove_special_k_local, special_k_local_status,
+};
 pub use self::local_config::{
     ConfigPolicy, LOCAL_CONFIG, LOCAL_OWNER, LOCAL_PROXY, SPECIAL_K_32, SPECIAL_K_SA_INI,
     UTF16_LE_BOM, utf16le_with_bom,

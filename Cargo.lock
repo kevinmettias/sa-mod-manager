@@ -2804,7 +2804,10 @@ dependencies = [
 name = "sa-mod-manager-special-k"
 version = "0.1.0"
 dependencies = [
+ "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
