@@ -304,9 +304,30 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         wat::parse_str(&transform_wat).expect("compile transform plugin module"),
     )
     .expect("write transform plugin module");
+    let restore_response = r#"{"accepted":true,"reason":"ok"}"#;
+    let restore_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        restore_response.replace('"', "\\\""),
+        restore_response.len()
+    );
+    fs::write(
+        package.join("plugins").join("restore.wasm"),
+        wat::parse_str(&restore_wat).expect("compile restore plugin module"),
+    )
+    .expect("write restore plugin module");
     fs::write(
         package.join("plugins.toml"),
-        "[[plugin]]\nid = \"seventh.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n\n[[plugin]]\nid = \"seventh.conflicts\"\nmodule = \"plugins/conflicts.wasm\"\ncontract = \"1.0\"\noperations = [\"analyze_conflict\"]\n\n[[plugin]]\nid = \"seventh.archive\"\nmodule = \"plugins/transform.wasm\"\ncontract = \"1.0\"\noperations = [\"transform_archive_entry\"]\n",
+        "[[plugin]]\nid = \"seventh.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n\n[[plugin]]\nid = \"seventh.conflicts\"\nmodule = \"plugins/conflicts.wasm\"\ncontract = \"1.0\"\noperations = [\"analyze_conflict\"]\n\n[[plugin]]\nid = \"seventh.archive\"\nmodule = \"plugins/transform.wasm\"\ncontract = \"1.0\"\noperations = [\"transform_archive_entry\"]\n\n[[plugin]]\nid = \"seventh.restore\"\nmodule = \"plugins/restore.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_save_restore\"]\n",
     )
     .expect("write plugin spec");
     fs::write(package.join("load-order.toml"), "[load_order]\nstrategy = \"alphabetical\"\n")

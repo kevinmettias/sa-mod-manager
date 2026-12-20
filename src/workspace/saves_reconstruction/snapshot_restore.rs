@@ -8,6 +8,94 @@ use crate::prelude::{
 };
 use super::{provenance_path, append_jsonl};
 
+/// Let package-declared executable plugins validate a snapshot restore before
+/// the safety snapshot or any live save is touched.
+fn validate_save_restore(
+    game_root: &Path,
+    snapshot: &SaveSnapshot,
+    save_root: &Path,
+    force: bool,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_save_restore_with_plugins(
+        &spec.plugins,
+        game_root,
+        snapshot,
+        save_root,
+        force,
+    );
+}
+
+fn validate_save_restore_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    snapshot: &SaveSnapshot,
+    save_root: &Path,
+    force: bool,
+) -> Result<(), AppError>
+{
+    let files: Vec<serde_json::Value> = snapshot
+        .files
+        .iter()
+        .map(|file| {
+            serde_json::json!({
+                "name": file.name,
+                "bytes": file.bytes,
+                "sha256": file.sha256,
+            })
+        })
+        .collect();
+    let payload = serde_json::json!({
+        "snapshot": snapshot.id,
+        "profile": snapshot.profile,
+        "force": force,
+        "save_root": save_root.display().to_string(),
+        "files": files,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_save_restore")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_save_restore",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid restore verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the save restore: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
 /// Result of restoring one snapshot.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaveRestoreResult
@@ -103,6 +191,8 @@ pub(crate) fn restore_save_snapshot(
         }
     }
 
+    validate_save_restore(game_root, &snapshot, save_root, force)?;
+
     // Keep a safety copy of whatever is live right now before overwriting it.
     // Its retention prune must not remove the snapshot being restored.
     let safety = snapshot_saves_keeping(SnapshotRequest {
@@ -177,4 +267,83 @@ pub(crate) fn restore_save_snapshot(
         restored,
         safety_snapshot: safety,
     });
+}
+
+#[cfg(test)]
+mod plugin_tests
+{
+    use super::*;
+    use crate::workspace::saves::SaveSnapshot;
+
+    fn restore_plugin(name: &str, response: &str) -> (std::path::PathBuf, crate::capabilities::package_store::ExternalPluginSpec)
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-restore-plugin-{name}-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture root");
+        let escaped = response.replace('"', "\\\"");
+        let wat = format!(
+            r#"(module
+                (memory (export "memory") 1)
+                (global $next (mut i32) (i32.const 4096))
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $next))
+                    (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                    (local.get $ptr))
+                (data (i32.const 0) "{escaped}")
+                (func (export "run") (param i32 i32) (result i64)
+                    (i64.const {})))"#,
+            response.len()
+        );
+        let module_path = root.join("restore.wasm");
+        std::fs::write(&module_path, wat::parse_str(&wat).expect("compile plugin")).expect("write plugin");
+        let plugin = crate::capabilities::package_store::ExternalPluginSpec {
+            id: crate::prelude::CodecId::parse("seventh.restore").expect("valid plugin id"),
+            module: "restore.wasm".to_string(),
+            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            operations: vec!["validate_save_restore".to_string()],
+            module_path,
+        };
+        return (root, plugin);
+    }
+
+    fn sample_snapshot() -> SaveSnapshot
+    {
+        return SaveSnapshot {
+            version: 1,
+            id: "snap-1".to_string(),
+            created_unix: 1,
+            profile: "default".to_string(),
+            reason: "test".to_string(),
+            directory: "backups/snap-1".to_string(),
+            files: Vec::new(),
+            total_bytes: 0,
+            save_root: None,
+        };
+    }
+
+    #[test]
+    fn a_restore_plugin_can_reject_a_snapshot_restore()
+    {
+        let (root, plugin) = restore_plugin("reject", r#"{"accepted":false,"reason":"keep live saves"}"#);
+        let error = validate_save_restore_with_plugins(
+            &[plugin],
+            &root,
+            &sample_snapshot(),
+            &root.join("saves"),
+            false,
+        )
+        .expect_err("a rejecting plugin refuses the restore");
+        let message = error.to_string();
+        assert!(
+            message.contains("seventh.restore") && message.contains("keep live saves"),
+            "{message}"
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
 }

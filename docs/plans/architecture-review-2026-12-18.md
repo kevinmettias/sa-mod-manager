@@ -114,7 +114,9 @@ from configured roots, and are self-contained directories ready to move).
    import staging (unit-tested for rewrite and invalid-hex rejection, and
    smoke-tested as a pass-through plugin on the external package), and
    `validate_launch` plugins can accept or reject a launch before the game
-   process starts (unit-tested and smoke-tested through the binary). Proposed
+   process starts, and `validate_save_restore` plugins can accept or reject a
+   snapshot restore before any live save changes (both unit-tested and
+   smoke-tested through the binary). Proposed
    deployment plans and other host operations are validated through the same
    contract; further host-validated operations remain open.
 6. **Repository/plugin extraction:** packages are self-contained directories
