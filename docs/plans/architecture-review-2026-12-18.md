@@ -48,7 +48,7 @@ priority list and what remains.
 |---|---|---|---|
 | P0 | Consolidate save classification and protection | Done | `SaveScanKind::matches_file_name` / `slot_for` is the single compiled predicate; `GameContext::is_save_file_name` prefers the loaded package's `saves.toml` spec so external games use the same classification. Scanning, snapshots, package classification, copy protection, conflict protection, manual payloads and session capture ask it. Saints Row 3 `.sr3s` is recognized everywhere. |
 | P0 | Make strategy selection authoritative | Done | `StrategySelection::for_adapter` is the single reported table; placement, saves, bootstrap, conflict, launch, deployment and load order resolve typed strategies and execute them. Every bundled package additionally declares its load-order policy in `load-order.toml`, deployment policy in `deployment.toml` and conflict policy in `conflicts.toml`, which map onto the same typed strategies and drive execution (materialization validation, conflict merge semantics) when loaded. |
-| P1 | Open game and capability identifiers | Done | `GameId`, `PackageId`, `VariantId`, `CapabilityId` and `CodecId` in `src/model/identifiers.rs`; `LoadedPackage` carries the open `game` and a package-declared `compiled_adapter` flag (`GameId::known_adapter` and the `ALL_ADAPTERS` constant are removed); `GameAdapterId` has been removed entirely (tests use open game-id fixture constants), and a production-wide scan forbids even naming the enum, so no module can reintroduce compiled-adapter coupling. |
+| P1 | Open game and capability identifiers | Done | `GameId`, `PackageId`, `VariantId`, `CapabilityId` and `CodecId` in `src/model/identifiers.rs`; `LoadedPackage` carries the open `game` and a package-declared `compiled_adapter` flag (`GameId::known_adapter` and the `ALL_ADAPTERS` constant are removed); `GameAdapterId` has been removed entirely (tests use open game-id fixture constants); no source or test references remain, and a regression test keeps game-id string comparisons and compiled-adapter bridging out of production. |
 | P1 | Package-driven discovery and variants | Done for external packages | `discovery.toml` (executables, nested roots, loaders) and `variants.toml`; `GameResolution { Resolved(GameId), Ambiguous, MissingAdapter, Unknown }` resolves both compiled and external package games to open game ids, with `MissingAdapter` for a known game whose package/adapter is absent; `games` lists external installs with their `game.toml` display names; external executables resolve and actually launch through `prepare-run --launch` (smoke-tested with a real executable), `game version` reports the external package's game id, variant and display name, and manual-payload analysis classifies a shipped external-package executable from the resolved package's discovery/variants, and the desktop UI's game descriptor, left game-setup summary, install registration and header variant selector recognize external-package installs with their variants. |
 | P1 | Replace implicit SA defaults | Done at the review's six sites | Compatibility catalog, manual payloads, readme installer rules, save-root discovery, unplanned-payload checks and launch executable resolution no longer assume SA for an unresolved root; planning resolves `PlanPlacement` once (compiled adapter, package map, historical fallback); a root matching more than one game is refused by CLI commands (`ensure_unambiguous_root`) instead of silently choosing the first adapter, while `games` still lists it. |
 | P2 | Externalize executable, folder and classification data | Done | Bundled and external packages declare discovery executables/loaders, placement destinations and readme vocabulary, component rules, compatibility/content rules, hazards, saves, launch, bootstrap, diagnostics, adoption and runtime infrastructure. Loaded package data is the only source for those engines; compiled fallbacks were removed or explicitly package-gated (`compiled_save_codec`, `compiled_img_archive`, `compiled_save_recency`, `compiled_special_k_local`, `compiled_readme_heuristic`, `compiled_version_detector`). |
@@ -320,9 +320,10 @@ from configured roots, and are self-contained directories ready to move).
    inspection or local-wrapper crate.
    No game is in an independent repository, and the readme-analysis host code,
    built-in detector/classifier logic and package data stay in this crate.
-7. **Structural boundary enforcement:** the source scanner is test-based but
-   now enforces production code after `#[cfg(test)]` items and forbids even
-   naming `GameAdapterId` in production. The architecture test includes the
+7. **Structural boundary enforcement:** compile-time Cargo feature boundaries
+   plus manifest architecture tests enforce optional game/tool crates, and the
+   production source scan keeps game-id string matching out of core. The
+   architecture test includes the
    new builtin codec crate in the independent-crate guard. The `builtin-codecs`
    Cargo feature makes the official codec crate optional at the manifest level,
    and the default `game-support` feature makes the GTA SA IMG archive
@@ -600,19 +601,14 @@ so another package's presence cannot reactivate fallbacks.
    `GameId` (compiled or external package) as their label instead of a compiled
    adapter. `LoadedPackage` stores the open `GameId` and the package-declared
    boolean `compiled_adapter` from `package.toml` (read through
-   `is_compiled_adapter()`, with no compiled game-id match), and the package store has no
-   production reference to `GameAdapterId` at all. The boundary test's production scanner
-   now skips `#[cfg(test)]`-annotated items (imports, functions, impls, enum
-   variants and match arms) and parent-declared test-only modules instead of
-   truncating a file at its first `#[cfg(test)]`, so later production code
-   stays under enforcement. `GameAdapterId` itself has been deleted entirely:
-   production builds have no compiled adapter enum, and tests use open
-   game-id fixture constants (`ADAPTER_SA`, `ADAPTER_IV`, …) rather than a
-   closed variant list. Missing-package/ambiguity
-   detection emits `GameId` marker values, and the compiled-adapter boundary
-   allowlist is empty—no production file may reference `GameAdapterId::` or
-   even name the `GameAdapterId` type in production code (comments and string
-   literals excluded). ModLoader loader-distribution detection now reads the
+   `is_compiled_adapter()`, with no compiled game-id match). The deleted
+   compiled adapter enum has no references left in source or tests: production
+   builds have no compiled adapter enum, and tests use open game-id fixture
+   constants (`ADAPTER_SA`, `ADAPTER_IV`, …) rather than a closed variant list.
+   Missing-package/ambiguity
+   detection emits `GameId` marker values. The remaining regression test
+   checks that production code never compares game identity strings directly.
+   ModLoader loader-distribution detection now reads the
    package-resolved `ModloaderLayout` (`folder`, `asi_names`,
    `infrastructure_files`) rather than compiled ModLoader folder/ASI names;
    without a package-declared ModLoader runtime, entries are not classified as
@@ -670,11 +666,10 @@ so another package's presence cannot reactivate fallbacks.
    package data directly. The remaining cfg-test adapter bridges in
    production modules are removed as well: detection test helpers accept open
    game ids, `GameId::from_adapter` and compiled-adapter strategy/package
-   lookups are gone, and the test-only `GameAdapterId` enum and
+   lookups are gone, and the test-only compiled adapter enum and
    `adapter_for_game_id` were removed as well; adapter fixtures now use open
-   `&str` game-id constants from `test_support`, and the remaining
-   `GameAdapterId` mentions are only in `strategy_boundary_tests.rs` as the
-   regression detector's own sample source.
+   `&str` game-id constants from `test_support`, and the last test-source
+   references to the old enum were removed from `strategy_boundary_tests.rs`.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or
@@ -694,5 +689,6 @@ so another package's presence cannot reactivate fallbacks.
    pending independent repositories, and official codecs remain host-compiled
    native plugins rather than WebAssembly modules.
 
-The production-wide `GameAdapterId::` allowlist test remains as a tripwire:
-no new production file may reintroduce compiled-adapter dispatch.
+The remaining boundary regression test keeps game-identity string comparisons
+and the compiled-adapter bridge out of production code; the manifest
+architecture test enforces the compile-time feature boundary.

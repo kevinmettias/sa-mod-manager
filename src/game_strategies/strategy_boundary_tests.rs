@@ -1,103 +1,4 @@
-//! Tests that policy modules ask the adapter strategy instead of matching game ids.
-
-/// Policy modules that run for every adapter must ask the strategy instead
-/// of matching game ids. Adapter-scoped modules (the per-game doctor
-/// collectors, UI wording and tests) are exempt because they are already
-/// inside one game's implementation.
-///
-/// Each entry is a module root under `src/`; the scan covers the root file
-/// and every submodule file in the folder of the same name.
-const STRATEGY_CONSUMERS: &[&str] = &[
-    "workspace/compat.rs",
-    "workspace/preflight.rs",
-    "workspace/adopt.rs",
-    "workspace/bootstrap.rs",
-    "workspace/load_order.rs",
-    "parsing/detect.rs",
-    "planning/run.rs",
-    "cli.rs",
-    "ui/views.rs",
-    "ui/actions.rs",
-];
-
-#[test]
-fn policy_modules_ask_the_adapter_instead_of_matching_game_ids()
-{
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for relative in STRATEGY_CONSUMERS
-    {
-        let source = read_module_tree(&root.join(relative));
-        let offending: Vec<&str> = source
-            .lines()
-            .filter(|line| line.contains("GameAdapterId::"))
-            .collect();
-        assert!(
-            offending.is_empty(),
-            "{relative} matches game ids directly; ask the GameAdapterId strategy instead: {offending:?}"
-        );
-    }
-}
-
-/// Production files that still carry compiled adapter dispatch. New files
-/// must not reference `GameAdapterId::` variants; they must ask the adapter
-/// strategy or package data instead. Entries leave this list as compiled
-/// behavior moves behind package composition.
-const COMPILED_ADAPTER_DISPATCH_FILES: &[&str] = &[];
-
-#[test]
-fn new_production_modules_do_not_dispatch_on_compiled_game_adapters()
-{
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut pending = vec![root.clone()];
-    let mut offenders: Vec<String> = Vec::new();
-    while let Some(directory) = pending.pop()
-    {
-        let Ok(entries) = std::fs::read_dir(&directory) else
-        {
-            continue;
-        };
-        for entry in entries.flatten()
-        {
-            let path = entry.path();
-            if is_test_only(&path) || is_cfg_test_module(&root, &path)
-            {
-                continue;
-            }
-            if path.is_dir()
-            {
-                pending.push(path);
-                continue;
-            }
-            if path.extension().is_none_or(|extension| extension != "rs")
-            {
-                continue;
-            }
-            let Ok(text) = std::fs::read_to_string(&path) else
-            {
-                continue;
-            };
-            let relative = path
-                .strip_prefix(&root)
-                .unwrap_or(&path)
-                .to_string_lossy()
-                .replace('\\', "/");
-            if (production_source(&text)
-                .lines()
-                .any(|line| line.contains("GameAdapterId::"))
-                || production_code_source(&text).contains("GameAdapterId"))
-                && !COMPILED_ADAPTER_DISPATCH_FILES.contains(&relative.as_str())
-            {
-                offenders.push(relative);
-            }
-        }
-    }
-    offenders.sort();
-    assert!(
-        offenders.is_empty(),
-        "production files reference compiled GameAdapterId variants outside the adapter allowlist; \
-         use strategy/package data or add an explicit migration entry with justification: {offenders:?}"
-    );
-}
+//! Regression checks that game identity stays open and package-driven.
 
 /// Production code outside the adapter packages must not compare a game
 /// identity to a literal string or bridge a `GameId` back to a compiled
@@ -170,47 +71,6 @@ fn production_code_does_not_match_games_by_string_or_bridge_everywhere()
     }
 }
 
-/// The production source of a module: its root file and every submodule
-/// file beneath the folder of the same name, each read up to its first
-/// `#[cfg(test)]`. Test-only files are skipped. A missing root fails the
-/// test, so a moved module cannot pass by being read as empty.
-fn read_module_tree(root_file: &std::path::Path) -> String
-{
-    let root_text = std::fs::read_to_string(root_file)
-        .unwrap_or_else(|error| panic!("read policy module {}: {error}", root_file.display()));
-    let mut combined = production_source(&root_text);
-    let mut pending = vec![root_file.with_extension("")];
-    while let Some(directory) = pending.pop()
-    {
-        let Ok(entries) = std::fs::read_dir(&directory)
-        else
-        {
-            continue;
-        };
-        let mut paths: Vec<std::path::PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
-        paths.sort();
-        for path in paths
-        {
-            if is_test_only(&path)
-            {
-                continue;
-            }
-            if path.is_dir()
-            {
-                pending.push(path);
-                continue;
-            }
-            if path.extension().is_some_and(|extension| extension == "rs")
-            {
-                let text = std::fs::read_to_string(&path)
-                    .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-                combined.push_str(&production_source(&text));
-            }
-        }
-    }
-    return combined;
-}
-
 /// A file or folder that holds only tests: `tests`, `tests.rs` or `*_tests.rs`.
 fn is_test_only(path: &std::path::Path) -> bool
 {
@@ -221,11 +81,10 @@ fn is_test_only(path: &std::path::Path) -> bool
 #[test]
 fn production_source_omits_cfg_test_items_and_keeps_the_rest()
 {
-    let sample = "use crate::prelude::*;\n#[cfg(test)]\nuse crate::game::GameAdapterId;\n#[cfg(test)]\nimpl GameAdapterId\n{\n    fn test_only() { let text = \"}\"; }\n}\nfn production() -> Option<GameAdapterId> { None }\n";
+    let sample = "use crate::prelude::*;\n#[cfg(test)]\nuse crate::game::BannedToken;\n#[cfg(test)]\nimpl BannedToken\n{\n    fn test_only() { let text = \"}\"; }\n}\nfn production() -> Option<BannedToken> { None }\n";
     let production = production_source(sample);
-    assert!(!production.contains("GameAdapterId::"));
     assert!(!production.contains("test_only"));
-    assert!(production.contains("fn production() -> Option<GameAdapterId>"));
+    assert!(production.contains("fn production() -> Option<BannedToken> { None }"));
     assert_eq!(production.lines().count(), sample.lines().count());
 }
 
@@ -290,18 +149,11 @@ fn is_cfg_test_module(root: &std::path::Path, path: &std::path::Path) -> bool
 /// `#[cfg(test)]` while keeping the rest of the file (and its line numbers).
 fn production_source(text: &str) -> String
 {
-    return scan_production(text, true);
-}
-
-/// Production code with comments and string literals removed, for scanning
-/// type and identifier references that cannot hide inside comments or text.
-fn production_code_source(text: &str) -> String
-{
-    return scan_production(text, false);
+    return scan_production(text);
 }
 
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
-fn scan_production(text: &str, keep_lexemes: bool) -> String
+fn scan_production(text: &str) -> String
 {
     const CFG_TEST: &str = "#[cfg(test)]";
     let chars: Vec<char> = text.chars().collect();
@@ -311,20 +163,7 @@ fn scan_production(text: &str, keep_lexemes: bool) -> String
     {
         if let Some(end) = skip_lexeme(&chars, index)
         {
-            if keep_lexemes
-            {
-                production.extend(chars[index..end].iter());
-            }
-            else
-            {
-                for character in &chars[index..end]
-                {
-                    if *character == '\n'
-                    {
-                        production.push('\n');
-                    }
-                }
-            }
+            production.extend(chars[index..end].iter());
             index = end;
             continue;
         }
