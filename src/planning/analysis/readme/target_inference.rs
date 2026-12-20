@@ -14,9 +14,9 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
         // The mod's own ModLoader folder is decided by the plan, not here.
         return Some(crate::planning::PACKAGE_GTA3_IMG_TARGET.to_string());
     }
-    if let Some(subfolder) = cleo_subfolder_mention(line)
+    if let Some(subfolder) = cleo_subfolder_mention(game_context, line)
     {
-        return Some(subfolder.to_string());
+        return Some(subfolder);
     }
     if has_cleo_mention(line)
     {

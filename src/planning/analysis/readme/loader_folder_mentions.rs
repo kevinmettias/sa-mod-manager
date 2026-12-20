@@ -3,21 +3,35 @@
 use super::{has_line_token, LineNeedle};
 
 /// The CLEO subfolder a line names as a folder ("your `cleo_plugins` folder",
-/// read as "cleo plugins folder" once normalized): CLEO 5 loads plugins,
-/// text, modules and saves each from its own folder, so a readme naming one
-/// means it, not CLEO/ itself. "The CLEO plugins" alone names files.
-pub(in crate::planning::analysis) fn cleo_subfolder_mention(line: &str) -> Option<&'static str>
+/// read as "cleo plugins folder" once normalized), using the destination keys
+/// the loaded package declares under `cleo_*`. CLEO 5 loads plugins, text,
+/// modules and saves each from its own folder, so a readme naming one means
+/// it, not CLEO/ itself. "The CLEO plugins" alone names files.
+pub(in crate::planning::analysis) fn cleo_subfolder_mention(
+    context: &crate::game::GameContext,
+    line: &str,
+) -> Option<String>
 {
-    return CLEO_SUBFOLDERS.iter().copied().find(|folder| {
-        let spaced = folder.replace('_', " ");
-        return [*folder, spaced.as_str()].iter().any(|name| {
-            let phrases = [format!("{name} folder"), format!("{name} directory"), format!("folder {name}"), format!("/{name}")];
-            return phrases.iter().any(|phrase| line.contains(phrase.as_str()));
-        });
-    });
+    let placement = context.placement_spec()?;
+    return placement
+        .destinations
+        .keys()
+        .map(|key| key.as_str())
+        .filter(|key| key.starts_with("cleo_") && *key != "cleo")
+        .find(|folder| {
+            let spaced = folder.replace('_', " ");
+            return [*folder, spaced.as_str()].iter().any(|name| {
+                let phrases = [
+                    format!("{name} folder"),
+                    format!("{name} directory"),
+                    format!("folder {name}"),
+                    format!("/{name}"),
+                ];
+                return phrases.iter().any(|phrase| line.contains(phrase.as_str()));
+            });
+        })
+        .map(str::to_string);
 }
-
-pub(in crate::planning::analysis) const CLEO_SUBFOLDERS: [&str; 4] = ["cleo_plugins", "cleo_text", "cleo_modules", "cleo_saves"];
 
 pub(in crate::planning::analysis) fn has_cleo_mention(line: &str) -> bool
 {
