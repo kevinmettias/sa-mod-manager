@@ -2218,3 +2218,63 @@ fn removing_component_recognition_package_drops_compiled_component_detection()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn removing_shared_policy_packages_reports_missing_dependencies()
+{
+    let root = temp_root("shared-package-removal");
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let packages = root.join("packages");
+    copy_directory_tree(&source, &packages);
+    let games_root = root.join("games");
+    let game = games_root.join("SharedGta");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("gta_sa.exe"), b"exe").expect("write game executable");
+    let packages_arg = packages.display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    let games_arg = games_root.display().to_string();
+    let full = run_with_env(&root, &["games", "--roots", &games_arg, "--json"], &env);
+    let full: serde_json::Value = serde_json::from_slice(&full.stdout).expect("parse games json");
+    assert_eq!(full.as_array().map(Vec::len), Some(1), "{full}");
+    for shared in ["runtime-loaders", "readme-runtimes"] {
+        let held = root.join(format!("held-{shared}"));
+        fs::rename(packages.join(shared), &held).expect("remove shared policy package");
+        let listing = run_with_env(&root, &["packages", "--json"], &env);
+        let listing: serde_json::Value =
+            serde_json::from_slice(&listing.stdout).expect("parse packages json");
+        let adapter = listing
+            .as_array()
+            .and_then(|entries| {
+                entries
+                    .iter()
+                    .find(|entry| entry.pointer("/id").and_then(serde_json::Value::as_str) == Some("gta-sa"))
+            })
+            .expect("gta-sa package listed");
+        assert_eq!(
+            adapter.pointer("/status").and_then(serde_json::Value::as_str),
+            Some("rejected"),
+            "removing `{shared}` rejects its dependent adapter package: {adapter}"
+        );
+        assert!(
+            adapter
+                .pointer("/reason")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|reason| reason.contains(shared)),
+            "the rejection names the missing shared dependency: {adapter}"
+        );
+        let games = run_with_env(&root, &["games", "--roots", &games_arg, "--json"], &env);
+        let games: serde_json::Value = serde_json::from_slice(&games.stdout).expect("parse games json");
+        assert_eq!(
+            games.as_array().map(Vec::len),
+            Some(0),
+            "without `{shared}` no compiled adapter discovers its game: {games}"
+        );
+        fs::rename(&held, packages.join(shared)).expect("restore shared policy package");
+    }
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
