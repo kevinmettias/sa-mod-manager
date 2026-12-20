@@ -2,7 +2,7 @@
 
 use super::*;
 use super::script_inventory::{
-    BUNDLED_CLEO5_PLUGINS, SAMPLE_SRTTR_FILE, bundled_plugin_status, cleo_script_version,
+    SAMPLE_SRTTR_FILE, bundled_plugin_status, cleo_script_version,
     is_cleo_module, is_pe_image,
 };
 
@@ -69,7 +69,11 @@ fn cleo_script_version_maps_extension_to_runtime()
 fn bundled_plugin_status_marks_installed_and_missing()
 {
     let installed = BTreeSet::from(["sa.inifiles".to_string(), "sa.audio".to_string()]);
-    let status = bundled_plugin_status(&installed);
+    let bundled: Vec<String> = ["SA.Audio", "SA.IniFiles", "SA.Text"]
+        .iter()
+        .map(|name| name.to_string())
+        .collect();
+    let status = bundled_plugin_status(&installed, &bundled);
     let present: BTreeSet<&str> = status
         .iter()
         .filter(|(_, ok)| *ok)
@@ -77,7 +81,7 @@ fn bundled_plugin_status_marks_installed_and_missing()
         .collect();
     assert_eq!(present, BTreeSet::from(["SA.Audio", "SA.IniFiles"]));
     // Every bundled plugin is accounted for, present or not.
-    assert_eq!(status.len(), BUNDLED_CLEO5_PLUGINS.len());
+    assert_eq!(status.len(), bundled.len());
     assert!(status.iter().any(|(name, ok)| *name == "SA.Text" && !ok));
 }
 

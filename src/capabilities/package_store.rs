@@ -342,6 +342,8 @@ pub(crate) struct InfrastructureRuntimeSpec
     /// Runtime save-data folder relative to `folder` when no placement
     /// destination overrides it.
     pub(crate) saves_folder: Option<String>,
+    /// Plugin names the runtime ships, listed by the inventory checklist.
+    pub(crate) bundled_plugins: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -4993,6 +4995,26 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             let opcode_database = optional_rel("opcode_database")?;
             let text_folder = optional_rel("text_folder")?;
             let saves_folder = optional_rel("saves_folder")?;
+            let mut bundled_plugins = Vec::new();
+            for plugin in optional_string_list(table, "bundled_plugins")?
+            {
+                let trimmed = plugin.trim();
+                if trimmed.is_empty()
+                    || trimmed.contains('/')
+                    || trimmed.contains('\\')
+                {
+                    return Err(format!(
+                        "{} runtime `{name}` bundled_plugins entry `{plugin}` must be a plugin name",
+                        path.display()
+                    ));
+                }
+                if !bundled_plugins
+                    .iter()
+                    .any(|known: &String| known.eq_ignore_ascii_case(trimmed))
+                {
+                    bundled_plugins.push(trimmed.to_string());
+                }
+            }
             runtimes.push(InfrastructureRuntimeSpec {
                 name,
                 asi,
@@ -5008,6 +5030,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                 opcode_database,
                 text_folder,
                 saves_folder,
+                bundled_plugins,
             });
         }
     }

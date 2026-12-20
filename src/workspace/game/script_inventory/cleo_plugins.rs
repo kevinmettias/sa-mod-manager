@@ -49,23 +49,12 @@ pub(in crate::workspace::game) fn print_cleo_plugins(game_root: &Path, cleo_plug
     }
 }
 
-/// The plugin modules bundled with CLEO5. Scripts frequently depend on one of
-/// these (e.g. a script calling INI opcodes needs `SA.IniFiles`), so showing
-/// which are installed is the practical stand-in for a per-script dependency
-/// graph — the compiled bytecode references plugin opcodes by number, not name,
-/// so a true graph would need a disassembler plus the `sa.json` opcode_bytes table.
-pub(in crate::workspace::game) const BUNDLED_CLEO5_PLUGINS: [&str; 9] = [
-    "SA.Audio",
-    "SA.DebugUtils",
-    "SA.FileSystemOperations",
-    "SA.GameEntities",
-    "SA.IniFiles",
-    "SA.Input",
-    "SA.Math",
-    "SA.MemoryOperations",
-    "SA.Text",
-];
-
+/// The plugin modules the package declares the runtime ships. Scripts
+/// frequently depend on one of these (e.g. a script calling INI opcodes needs
+/// `SA.IniFiles`), so showing which are installed is the practical stand-in
+/// for a per-script dependency graph — the compiled bytecode references plugin
+/// opcodes by number, not name, so a true graph would need a disassembler plus
+/// the `sa.json` opcode_bytes table.
 pub(in crate::workspace::game) fn print_cleo_bundled_plugin_checklist(game_root: &Path, cleo_plugins: &[PathBuf])
 {
     // The bundled set is a CLEO5 concept; the checklist is noise on CLEO4/none.
@@ -73,23 +62,35 @@ pub(in crate::workspace::game) fn print_cleo_bundled_plugin_checklist(game_root:
     {
         return;
     }
+    let Some(layout) = cleo_layout(game_root) else
+    {
+        return;
+    };
     let installed: BTreeSet<String> = cleo_plugins
         .iter()
         .map(|path| plugin_stem_lower(path))
         .collect();
     println!("CLEO5 bundled plugins:");
-    for (name, present) in bundled_plugin_status(&installed)
+    for (name, present) in bundled_plugin_status(&installed, &layout.bundled_plugins)
     {
         println!("  [{}] {name}", if present { "x" } else { " " });
     }
 }
 
-/// For each bundled CLEO5 plugin, whether a matching module is installed. Keyed
-/// on the lowercased file stem (`SA.Audio.cleo` → `sa.audio`).
-pub(in crate::workspace::game) fn bundled_plugin_status(installed_stems: &BTreeSet<String>) -> Vec<(&'static str, bool)>
+/// For each packaged bundled plugin, whether a matching module is installed.
+/// Keyed on the lowercased file stem (`SA.Audio.cleo` → `sa.audio`).
+pub(in crate::workspace::game) fn bundled_plugin_status<'a>(
+    installed_stems: &BTreeSet<String>,
+    bundled: &'a [String],
+) -> Vec<(&'a str, bool)>
 {
-    return BUNDLED_CLEO5_PLUGINS
+    return bundled
         .iter()
-        .map(|name| (*name, installed_stems.contains(&name.to_ascii_lowercase())))
+        .map(|name| {
+            (
+                name.as_str(),
+                installed_stems.contains(&name.to_ascii_lowercase()),
+            )
+        })
         .collect();
 }

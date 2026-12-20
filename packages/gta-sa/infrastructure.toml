@@ -73,3 +73,14 @@ config_file = ".cleo_config.ini"
 opcode_database = ".config/sa.json"
 text_folder = "cleo_text"
 saves_folder = "cleo_saves"
+bundled_plugins = [
+    "SA.Audio",
+    "SA.DebugUtils",
+    "SA.FileSystemOperations",
+    "SA.GameEntities",
+    "SA.IniFiles",
+    "SA.Input",
+    "SA.Math",
+    "SA.MemoryOperations",
+    "SA.Text",
+]

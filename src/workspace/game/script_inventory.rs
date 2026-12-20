@@ -27,7 +27,7 @@ pub(super) use self::cleo_log::print_cleo_log_diagnostics;
 #[cfg(test)]
 pub(super) use self::cleo_scripts::cleo_script_version;
 #[cfg(test)]
-pub(super) use self::cleo_plugins::{BUNDLED_CLEO5_PLUGINS, bundled_plugin_status};
+pub(super) use self::cleo_plugins::bundled_plugin_status;
 #[cfg(test)]
 pub(super) use self::cleo_modules::{SAMPLE_SRTTR_FILE, is_cleo_module};
 #[cfg(test)]
