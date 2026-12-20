@@ -104,7 +104,9 @@ from configured roots, and are self-contained directories ready to move).
    tree and runtime-ASI recognition derive their segment words from the loaded
    package's ModLoader component rule, and plain CLEO script detection derives
    its root-folder words from the CLEO component rule instead of hardcoded
-   words. Content
+   words. Engine inspection's loader-file inventory is likewise built from the
+   loaded packages' discovery loaders, infrastructure loader/runtime/script
+   hooks and hazard-declared loaders instead of a compiled loader-name list. Content
    analysis risks are package-driven too: executable replacement uses the
    resolved packages' discovery executables and package `compatibility.toml`
    `[[content.risk]]` rules (shared OpenIV assembly/IMG archive and binary

@@ -76,8 +76,8 @@ pub(crate) fn inspect_engine(game_root: &Path) -> Result<EngineReport, AppError>
     let file_bytes = bytes.len() as u64;
     let image = inspect_pe(&bytes, &executable, file_bytes)?;
     let context = crate::game::GameContext::resolve(game_root);
-    let mut renderer_files = Vec::new();
-    let mut loader_files = Vec::new();
+    let mut renderer_files: Vec<String> = Vec::new();
+    let mut loader_files: Vec<String> = Vec::new();
     for name in RENDERER_FILES
     {
         if game_root.join(name).is_file()
@@ -85,14 +85,7 @@ pub(crate) fn inspect_engine(game_root: &Path) -> Result<EngineReport, AppError>
             renderer_files.push((*name).to_string());
         }
     }
-    for name in LOADER_FILES
-    {
-        if game_root.join(name).is_file()
-        {
-            loader_files.push((*name).to_string());
-        }
-    }
-    for name in context.package_loaders()
+    for name in runtime_loader_names(&context)
     {
         let lower = name.to_ascii_lowercase();
         if game_root.join(&name).is_file()
@@ -250,14 +243,65 @@ const RENDERER_FILES: &[&str] = &[
     "ReShade.ini",
 ];
 
-const LOADER_FILES: &[&str] = &[
-    "dinput8.dll",
-    "vorbisFile.dll",
-    "modloader.asi",
-    "CLEO.asi",
-    "ScriptHookV.dll",
-    "ScriptHook.dll",
-];
+/// Runtime loader/proxy names from the loaded packages: discovery loaders,
+/// infrastructure loader/runtime hooks and hazard-declared loaders.
+fn runtime_loader_names(context: &crate::game::GameContext) -> Vec<String>
+{
+    let mut names: Vec<String> = Vec::new();
+    let mut add = |name: &str| {
+        let name = name.trim();
+        if name.is_empty()
+        {
+            return;
+        }
+        if !names.iter().any(|known| known.eq_ignore_ascii_case(name))
+        {
+            names.push(name.to_string());
+        }
+    };
+    for name in context.package_loaders()
+    {
+        add(&name);
+    }
+    if let Some(spec) = context.infrastructure_spec()
+    {
+        if let Some(loader) = &spec.loader
+        {
+            add(&loader.default_path);
+            for marker in &loader.markers
+            {
+                add(marker);
+            }
+            for provider in &loader.provider_files
+            {
+                add(provider);
+            }
+        }
+        for runtime in &spec.runtimes
+        {
+            add(&runtime.asi);
+        }
+        for hook in &spec.script_hooks
+        {
+            add(hook);
+        }
+    }
+    if let Some(spec) = context.hazards_spec()
+    {
+        for rule in &spec.rules
+        {
+            for loader in &rule.loaders
+            {
+                add(loader);
+            }
+            for loader in &rule.when_loaders_present
+            {
+                add(loader);
+            }
+        }
+    }
+    return names;
+}
 
 fn subsystem_name(subsystem: u16) -> String
 {
