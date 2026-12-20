@@ -299,7 +299,7 @@ mod prelude
         import_mod_id, import_package_with_options, import_package_with_options_as,
         import_package_with_options_as_preserving_capture, preview_import,
         preview_import_operation,
-        init_state, inspect_game, inspect_infrastructure, ASI_LOADER_LABEL, infrastructure_provider_files,
+        init_state, inspect_game, inspect_infrastructure, infrastructure_provider_files,
         infrastructure_requirement, list_profiles, load_instances,
         discovery_roots,
         mark_instance_used,

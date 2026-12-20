@@ -418,7 +418,6 @@ fn code_loading_files(game_root: &Path) -> Vec<String>
 {
     let mut files: Vec<String> = super::infrastructure::installed_asi_loader(game_root)
         .into_iter()
-        .map(str::to_string)
         .collect();
     if game_root.join(SCRIPT_HOOK_V).is_file()
     {

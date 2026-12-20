@@ -275,6 +275,33 @@ pub(crate) struct DependenciesSpec
     pub(crate) dependencies: Vec<DependencySpec>,
 }
 
+/// One runtime-layer presence check a package declares in `infrastructure.toml`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct InfrastructureCheckSpec
+{
+    pub(crate) label: String,
+    pub(crate) path: String,
+}
+
+/// The optional ASI-loader check: any installed marker proves the loader is
+/// present, otherwise the checklist reports the default file as missing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct InfrastructureLoaderSpec
+{
+    pub(crate) label: String,
+    pub(crate) default_path: String,
+    pub(crate) markers: Vec<String>,
+    pub(crate) provider_files: Vec<String>,
+    pub(crate) requirement: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct InfrastructureSpec
+{
+    pub(crate) checks: Vec<InfrastructureCheckSpec>,
+    pub(crate) loader: Option<InfrastructureLoaderSpec>,
+}
+
 /// One launchable variant a package declares: an edition or episode set with
 /// its own executable names.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -719,6 +746,7 @@ pub(crate) struct LoadedPackage
     pub(crate) components: Option<ComponentsSpec>,
     pub(crate) context_rules: Option<ContextRulesSpec>,
     pub(crate) dependencies: Option<DependenciesSpec>,
+    pub(crate) infrastructure: Option<InfrastructureSpec>,
     pub(crate) variants: Option<VariantsSpec>,
     pub(crate) bootstrap: Option<BootstrapSpec>,
     pub(crate) diagnostics: Option<DiagnosticsSpec>,
@@ -873,6 +901,7 @@ impl PackageSet
         merge_components_dependencies(&mut resolved, &dependencies);
         merge_context_rules_dependencies(&mut resolved, &dependencies);
         merge_dependencies_dependencies(&mut resolved, &dependencies);
+        merge_infrastructure_dependencies(&mut resolved, &dependencies);
         merge_variants_dependencies(&mut resolved, &dependencies);
         merge_codecs_dependencies(&mut resolved, &dependencies);
         merge_plugins_dependencies(&mut resolved, &dependencies);
@@ -1687,6 +1716,32 @@ fn merge_dependencies_dependencies(resolved: &mut LoadedPackage, dependencies: &
         (declared || !spec.dependencies.is_empty()).then_some(spec);
 }
 
+fn merge_infrastructure_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.infrastructure.is_some();
+    let mut spec = resolved.infrastructure.take().unwrap_or_default();
+    for dependency in dependencies
+    {
+        let Some(infrastructure) = &dependency.infrastructure else
+        {
+            continue;
+        };
+        for check in &infrastructure.checks
+        {
+            if !spec.checks.contains(check)
+            {
+                spec.checks.push(check.clone());
+            }
+        }
+        if spec.loader.is_none()
+        {
+            spec.loader = infrastructure.loader.clone();
+        }
+    }
+    resolved.infrastructure =
+        (declared || !spec.checks.is_empty() || spec.loader.is_some()).then_some(spec);
+}
+
 fn merge_variants_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
 {
     let declared = resolved.variants.is_some();
@@ -2452,6 +2507,18 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let infrastructure = if capabilities
+        .iter()
+        .any(|capability| capability.as_str() == "infrastructure")
+    {
+        Some(parse_infrastructure_spec(
+            &location.directory.join("infrastructure.toml"),
+        )?)
+    }
+    else
+    {
+        None
+    };
     let variants = if capabilities.iter().any(|capability| capability.as_str() == "variants")
     {
         Some(parse_variants_spec(&location.directory.join("variants.toml"))?)
@@ -2536,6 +2603,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         components,
         context_rules,
         dependencies,
+        infrastructure,
         variants,
         bootstrap,
         diagnostics,
@@ -3991,6 +4059,72 @@ fn parse_dependencies_spec(path: &Path) -> Result<DependenciesSpec, String>
         return Err(format!("{} declares no dependencies", path.display()));
     }
     return Ok(DependenciesSpec { dependencies });
+}
+
+fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let mut checks = Vec::new();
+    if let Some(entries) = root.get("check")
+    {
+        let Some(entries) = entries.as_array() else
+        {
+            return Err(format!("{} field `check` must be an array of tables", path.display()));
+        };
+        for entry in entries
+        {
+            let Some(table) = entry.as_table() else
+            {
+                return Err(format!("{} check entries must be tables", path.display()));
+            };
+            let label = required_text(table, "label")?.trim().to_string();
+            let item_path = required_text(table, "path")?.trim().to_string();
+            if label.is_empty() || item_path.is_empty()
+            {
+                return Err(format!("{} check label and path must not be empty", path.display()));
+            }
+            validate_relative_destination("infrastructure check", &item_path)?;
+            checks.push(InfrastructureCheckSpec { label, path: item_path });
+        }
+    }
+    let loader = if let Some(value) = root.get("loader")
+    {
+        let Some(table) = value.as_table() else
+        {
+            return Err(format!("{} field `loader` must be a table", path.display()));
+        };
+        let label = required_text(table, "label")?.trim().to_string();
+        let default_path = required_text(table, "default")?.trim().to_string();
+        let markers = optional_string_list(table, "markers")?;
+        let provider_files = optional_string_list(table, "provider_files")?;
+        let requirement = required_text(table, "requirement")?.trim().to_string();
+        if label.is_empty()
+            || default_path.is_empty()
+            || markers.is_empty()
+            || requirement.is_empty()
+        {
+            return Err(format!(
+                "{} loader needs label, default, markers and requirement",
+                path.display()
+            ));
+        }
+        Some(InfrastructureLoaderSpec {
+            label,
+            default_path,
+            markers,
+            provider_files,
+            requirement,
+        })
+    }
+    else
+    {
+        None
+    };
+    if checks.is_empty() && loader.is_none()
+    {
+        return Err(format!("{} declares no infrastructure checks", path.display()));
+    }
+    return Ok(InfrastructureSpec { checks, loader });
 }
 
 fn parse_variants_spec(path: &Path) -> Result<VariantsSpec, String>

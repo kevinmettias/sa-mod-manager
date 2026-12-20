@@ -212,7 +212,7 @@ pub(crate) use game_version::{GameVersion, detect_game_version};
 pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, GcReport, run_gc, run_gc_with};
 pub(crate) use gta_iv_logs::collect_scripthook_log_summary;
 pub(crate) use infrastructure::{
-    ASI_LOADER_LABEL, infrastructure_provider_files, infrastructure_requirement, inspect_infrastructure,
+    infrastructure_provider_files, infrastructure_requirement, inspect_infrastructure,
 };
 pub(crate) use import::{
     ImportRequest, OptionSelection, RootRefresh,

@@ -1,91 +1,19 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-/// One presence check for the GTA SA runtime layer, shared by the `game`
-/// command, the doctor and the UI status panel so the checklist cannot drift.
+/// One presence check for the package-declared runtime layer, shared by the
+/// `game` command, the doctor and the UI status panel so the checklist cannot
+/// drift.
 #[derive(Clone, Debug)]
 pub(crate) struct InfrastructureItem
 {
     pub(crate) label: String,
     pub(crate) relative: String,
     pub(crate) present: bool,
-}
-
-struct InfrastructureCheck
-{
-    label: &'static str,
-    relative: &'static str,
-}
-
-/// The checklist label of the ASI loader item.
-pub(crate) const ASI_LOADER_LABEL: &str = "ASI loader DLL";
-
-/// The file Silent's ASI loader installs, under which the loader is reported
-/// when none is installed.
-pub(crate) const SILENT_ASI_LOADER_FILE: &str = "vorbisFile.dll";
-
-/// Files whose presence shows an ASI loader is installed. Silent's ASI loader
-/// replaces vorbisFile.dll and keeps the game's own library as
-/// vorbisHooked.dll; the Ultimate ASI Loader goes by one of these proxy names.
-/// vorbisFile.dll itself is in every install and proves nothing.
-pub(crate) const ASI_LOADER_MARKERS: [&str; 9] = [
-    "vorbisHooked.dll",
-    "dinput8.dll",
-    "dsound.dll",
-    "version.dll",
-    "winmm.dll",
-    "ddraw.dll",
-    "d3d8.dll",
-    "d3d9.dll",
-    "msacm32.dll",
-];
-
-const BUILTIN_CHECKS: [InfrastructureCheck; 6] = [
-    InfrastructureCheck {
-        label: "Steam executable",
-        relative: "gta-sa.exe",
-    },
-    InfrastructureCheck {
-        label: "Classic executable",
-        relative: "gta_sa.exe",
-    },
-    InfrastructureCheck {
-        label: "Mod Loader ASI",
-        relative: "modloader.asi",
-    },
-    InfrastructureCheck {
-        label: "Mod Loader folder",
-        relative: "modloader",
-    },
-    InfrastructureCheck {
-        label: "CLEO ASI",
-        relative: "CLEO.asi",
-    },
-    InfrastructureCheck {
-        label: "CLEO folder",
-        relative: "CLEO",
-    },
-];
-
-/// The built-in runtime checklist plus any user-configured extra checks.
-pub(crate) fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
-{
-    let mut items: Vec<InfrastructureItem> = BUILTIN_CHECKS
-        .iter()
-        .map(|check| infrastructure_item(game_root, check.label, check.relative))
-        .collect();
-    let loader = installed_asi_loader(game_root);
-    items.push(InfrastructureItem {
-        label: ASI_LOADER_LABEL.to_string(),
-        relative: loader.unwrap_or(SILENT_ASI_LOADER_FILE).to_string(),
-        present: loader.is_some(),
-    });
-    for (label, relative) in crate::settings::extra_infrastructure_checks()
-    {
-        let infrastructure_item_value = infrastructure_item(game_root, label, relative);
-        items.push(infrastructure_item_value);
-    }
-    return items;
+    pub(crate) is_loader: bool,
+    pub(crate) provider_files: Vec<String>,
+    pub(crate) requirement: Option<String>,
+    pub(crate) from_settings: bool,
 }
 
 fn infrastructure_item(
@@ -98,37 +26,82 @@ fn infrastructure_item(
         label: label.to_string(),
         relative: relative.to_string(),
         present: game_root.join(relative).exists(),
+        is_loader: false,
+        provider_files: Vec::new(),
+        requirement: None,
+        from_settings: false,
     };
 }
 
-/// The files an imported package can provide a checklist item with: its own,
-/// and for the ASI loader the files a loader package ships (Silent's loader
-/// keeps the game's library as vorbisHooked.dll; the Ultimate ASI Loader is
-/// usually dinput8.dll).
-pub(crate) fn infrastructure_provider_files(item: &InfrastructureItem) -> Vec<&str>
+/// The runtime checklist declared by the loaded package plus any
+/// user-configured extra checks.
+pub(crate) fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
 {
-    let mut files = vec![item.relative.as_str()];
-    if item.label == ASI_LOADER_LABEL
+    let context = crate::game::GameContext::resolve(game_root);
+    let mut items = Vec::new();
+    if let Some(spec) = context.infrastructure_spec()
     {
-        files.extend(["vorbisHooked.dll", "dinput8.dll"]);
+        for check in &spec.checks
+        {
+            items.push(infrastructure_item(game_root, &check.label, &check.path));
+        }
+        if let Some(loader) = &spec.loader
+        {
+            let installed = loader
+                .markers
+                .iter()
+                .find(|name| game_root.join(name).is_file());
+            let relative = installed.map_or(loader.default_path.as_str(), String::as_str);
+            items.push(InfrastructureItem {
+                label: loader.label.clone(),
+                relative: relative.to_string(),
+                present: installed.is_some(),
+                is_loader: true,
+                provider_files: loader.provider_files.clone(),
+                requirement: Some(loader.requirement.clone()),
+                from_settings: false,
+            });
+        }
     }
+    for (label, relative) in crate::settings::extra_infrastructure_checks()
+    {
+        let mut item = infrastructure_item(game_root, label, relative);
+        item.from_settings = true;
+        items.push(item);
+    }
+    return items;
+}
+
+/// The files an imported package can provide a checklist item with: its own,
+/// and for the loader the package-declared provider files.
+pub(crate) fn infrastructure_provider_files(item: &InfrastructureItem) -> Vec<String>
+{
+    let mut files = vec![item.relative.clone()];
+    files.extend(item.provider_files.iter().cloned());
     return files;
 }
 
 /// Why the runtime layer needs a checklist item that is missing.
 pub(crate) fn infrastructure_requirement(item: &InfrastructureItem) -> String
 {
-    if item.label == ASI_LOADER_LABEL
+    if let Some(requirement) = &item.requirement
     {
-        return "An ASI loader is required by the runtime layer (vorbisFile.dll keeping the game's own as vorbisHooked.dll, or dinput8.dll); without one no .asi loads.".to_string();
+        return requirement.clone();
     }
     return format!("{} is required by the runtime layer.", item.relative);
 }
 
-/// The ASI loader file in the game folder, if one is installed.
-pub(crate) fn installed_asi_loader(game_root: &Path) -> Option<&'static str>
+/// The ASI loader file in the game folder, if the package declares a loader
+/// and one of its marker files is installed.
+pub(crate) fn installed_asi_loader(game_root: &Path) -> Option<String>
 {
-    return ASI_LOADER_MARKERS.iter().copied().find(|name| game_root.join(name).is_file());
+    let context = crate::game::GameContext::resolve(game_root);
+    let loader = context.infrastructure_spec()?.loader.as_ref()?;
+    return loader
+        .markers
+        .iter()
+        .find(|name| game_root.join(name).is_file())
+        .cloned();
 }
 
 #[cfg(test)]
@@ -182,7 +155,7 @@ mod tests
         let loader_present = |root: &Path| {
             return inspect_infrastructure(root)
                 .iter()
-                .any(|item| item.label == ASI_LOADER_LABEL && item.present);
+                .any(|item| item.is_loader && item.present);
         };
         assert!(!loader_present(&root), "the game's own vorbisFile.dll loads no .asi");
 

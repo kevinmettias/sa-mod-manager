@@ -342,6 +342,21 @@ impl GameContext
             .find_map(|package| package.plugins.as_ref());
     }
 
+    /// Runtime-layer infrastructure checklist declared by the loaded package.
+    pub(crate) fn infrastructure_spec(
+        &self,
+    ) -> Option<&crate::capabilities::package_store::InfrastructureSpec>
+    {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.infrastructure.as_ref();
+        }
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.infrastructure.as_ref());
+    }
+
     /// Placement data the loaded package declares, for the compiled adapter's
     /// package or a matching external package.
     pub(crate) fn placement_spec(

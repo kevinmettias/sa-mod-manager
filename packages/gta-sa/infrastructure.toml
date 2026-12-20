@@ -1,0 +1,42 @@
+# Runtime-layer presence checklist for a GTA San Andreas install.
+
+[[check]]
+label = "Steam executable"
+path = "gta-sa.exe"
+
+[[check]]
+label = "Classic executable"
+path = "gta_sa.exe"
+
+[[check]]
+label = "Mod Loader ASI"
+path = "modloader.asi"
+
+[[check]]
+label = "Mod Loader folder"
+path = "modloader"
+
+[[check]]
+label = "CLEO ASI"
+path = "CLEO.asi"
+
+[[check]]
+label = "CLEO folder"
+path = "CLEO"
+
+[loader]
+label = "ASI loader DLL"
+default = "vorbisFile.dll"
+markers = [
+    "vorbisHooked.dll",
+    "dinput8.dll",
+    "dsound.dll",
+    "version.dll",
+    "winmm.dll",
+    "ddraw.dll",
+    "d3d8.dll",
+    "d3d9.dll",
+    "msacm32.dll",
+]
+provider_files = ["vorbisHooked.dll", "dinput8.dll"]
+requirement = "An ASI loader is required by the runtime layer (vorbisFile.dll keeping the game's own as vorbisHooked.dll, or dinput8.dll); without one no .asi loads."

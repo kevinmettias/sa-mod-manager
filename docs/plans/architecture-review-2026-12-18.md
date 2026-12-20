@@ -63,8 +63,8 @@ from configured roots, and are self-contained directories ready to move).
 1. **Compiled fallback policies:** bundled packages now own discovery, variants,
    strategies, placement, compatibility, saves, bootstrap, diagnostics, adopt,
    launch, hazards, loader/readme vocabulary, component rules, path context
-   hints, detection-only dependency catalog, runtime loader names and doctor
-   profiles. Root resolution matches every loaded package,
+   hints, detection-only dependency catalog, infrastructure checklist and
+   loader markers, runtime loader names and doctor profiles. Root resolution matches every loaded package,
    compiled or external, through its declared discovery spec; there is no
    compiled executable-marker fallback. Removing a compiled package removes
    its root recognition entirely, and a registered game id without its package

@@ -1,11 +1,8 @@
 //! GTA San Andreas install checks: loader infrastructure, game version, CLEO, the vanilla baseline and catalog dependencies.
 
-use super::{Path, Finding, FindingDraft, Severity, inspect_infrastructure, ASI_LOADER_LABEL, infrastructure_provider_files, library_bootstrap_providers, infrastructure_requirement, provider_hint, detect_game_version, detect_cleo_runtime, CleoRuntime, collect_cleo_diagnostics};
+use super::{Path, Finding, FindingDraft, Severity, inspect_infrastructure, infrastructure_provider_files, library_bootstrap_providers, infrastructure_requirement, provider_hint, detect_game_version, detect_cleo_runtime, CleoRuntime, collect_cleo_diagnostics};
 
 pub(super) const CHANGED_SAMPLE_LIMIT: usize = 8;
-
-/// The built-in infrastructure checks precede any configured extras.
-pub(super) const BUILTIN_INFRASTRUCTURE_CHECKS: usize = 7;
 
 /// Report vanilla game files that no longer match the user's baseline.
 pub(super) fn collect_baseline_findings(game_root: &Path, findings: &mut Vec<Finding>)
@@ -90,25 +87,18 @@ pub(super) fn collect_infrastructure_findings(
         .fix("Restore the clean 1.0 US executable (or Steam-verify/re-downgrade).")
         .push(findings);
     }
-    // The ASI loader is matched by its label: the installed loader file names it.
-    for (key, severity, title) in [
-        ("modloader.asi", Severity::Error, "ModLoader ASI is missing"),
-        ("modloader", Severity::Error, "ModLoader folder is missing"),
-        ("CLEO.asi", Severity::Warning, "CLEO ASI is missing"),
-        ("CLEO", Severity::Warning, "CLEO folder is missing"),
-        (ASI_LOADER_LABEL, Severity::Warning, "No ASI loader is installed"),
-    ]
-    {
-        let Some(item) = items.iter().find(|item| item.relative == key || item.label == key) else {
-            continue;
-        };
+    let mut push_missing = |item: &super::super::infrastructure::InfrastructureItem,
+                            severity: Severity,
+                            title: &str,
+                            findings: &mut Vec<Finding>| {
         if item.present
         {
-            continue;
+            return;
         }
         let relative = item.relative.as_str();
         let wanted = infrastructure_provider_files(item);
-        let providers = library_bootstrap_providers(game_root, &wanted);
+        let wanted_refs: Vec<&str> = wanted.iter().map(String::as_str).collect();
+        let providers = library_bootstrap_providers(game_root, &wanted_refs);
         let mut detail = infrastructure_requirement(item);
         if !providers.is_empty()
         {
@@ -118,8 +108,24 @@ pub(super) fn collect_infrastructure_findings(
             .detail(detail)
             .evidence(vec![runtime_root.join(relative).display().to_string()])
             .push(findings);
+    };
+    for (key, severity, title) in [
+        ("modloader.asi", Severity::Error, "ModLoader ASI is missing"),
+        ("modloader", Severity::Error, "ModLoader folder is missing"),
+        ("CLEO.asi", Severity::Warning, "CLEO ASI is missing"),
+        ("CLEO", Severity::Warning, "CLEO folder is missing"),
+    ]
+    {
+        let Some(item) = items.iter().find(|item| item.relative == key) else {
+            continue;
+        };
+        push_missing(item, severity, title, findings);
     }
-    for item in items.iter().skip(BUILTIN_INFRASTRUCTURE_CHECKS).filter(|item| !item.present)
+    if let Some(item) = items.iter().find(|item| item.is_loader)
+    {
+        push_missing(item, Severity::Warning, "No ASI loader is installed", findings);
+    }
+    for item in items.iter().filter(|item| item.from_settings && !item.present)
     {
         FindingDraft::new(
             "bootstrap",
