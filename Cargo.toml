@@ -17,6 +17,10 @@ name = "sa-mod-manager"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+default = ["builtin-codecs"]
+builtin-codecs = ["dep:sa-mod-manager-builtin-codecs"]
+
 [workspace.lints.clippy]
 # House style, enforced by the lint gate: functions exit with explicit
 # `return expr;`, and control flow keeps Allman braces and guard-clause nesting
@@ -61,7 +65,7 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }
 sa-mod-manager-record-log = { path = "crates/sa-mod-manager-record-log" }
-sa-mod-manager-builtin-codecs = { path = "crates/sa-mod-manager-builtin-codecs" }
+sa-mod-manager-builtin-codecs = { path = "crates/sa-mod-manager-builtin-codecs", optional = true }
 sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
 sa-mod-manager-game-strategies = { path = "crates/sa-mod-manager-game-strategies" }
 

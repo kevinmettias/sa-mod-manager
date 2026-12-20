@@ -4,11 +4,11 @@
 //! is no global or static lookup.
 
 mod sandbox;
-#[cfg(test)]
+#[cfg(all(test, feature = "builtin-codecs"))]
 mod gta_v;
-#[cfg(test)]
+#[cfg(all(test, feature = "builtin-codecs"))]
 mod saints_row_2;
-#[cfg(test)]
+#[cfg(all(test, feature = "builtin-codecs"))]
 mod saints_row_3;
 
 use crate::capabilities::world_map::MapImage;
@@ -80,6 +80,7 @@ struct BuiltinPluginCodec
     plugin: Box<dyn sa_mod_manager_plugin_host::NativePlugin>,
 }
 
+#[cfg(feature = "builtin-codecs")]
 impl BuiltinPluginCodec
 {
     fn new(implementation: &str) -> Result<Self, String>
@@ -408,110 +409,122 @@ fn register_declared_builtin(
 ) -> Result<(), String>
 {
     use crate::capabilities::package_store::BuiltinCodecSpec;
-    use sa_mod_manager_builtin_codecs::BuiltinCapability;
-    let (id, namespace, suffix, implementation, family) = match spec
+    let implementation = match spec
     {
-        BuiltinCodecSpec::Exact { id, implementation } =>
-        {
-            (Some(id), None, None, implementation, false)
-        }
-        BuiltinCodecSpec::Family { namespace, suffix, implementation } =>
-        {
-            (None, Some(namespace), Some(suffix), implementation, true)
-        }
+        BuiltinCodecSpec::Exact { implementation, .. } => implementation,
+        BuiltinCodecSpec::Family { implementation, .. } => implementation,
     };
-    let Some(metadata) = sa_mod_manager_builtin_codecs::lookup(implementation) else
+    #[cfg(not(feature = "builtin-codecs"))]
     {
-        return Err(format!("unknown built-in codec implementation `{implementation}`"));
-    };
-    if metadata.family != family
-    {
+        let _ = registry;
         return Err(format!(
-            "built-in codec implementation `{implementation}` has the wrong registration scope"
+            "built-in codec implementation `{implementation}` is not available in this build"
         ));
     }
-    for capability in metadata.capabilities
+    #[cfg(feature = "builtin-codecs")]
     {
-        match capability
+        use sa_mod_manager_builtin_codecs::BuiltinCapability;
+        let (id, namespace, suffix, family) = match spec
         {
-            BuiltinCapability::ItemNames =>
+            BuiltinCodecSpec::Exact { id, .. } => (Some(id), None, None, false),
+            BuiltinCodecSpec::Family { namespace, suffix, .. } =>
             {
-                let Some(id) = id else
-                {
-                    return Err(format!(
-                        "built-in codec implementation `{implementation}` cannot register item names as a family"
-                    ));
-                };
-                registry.register_item_names(
-                    id.as_str(),
-                    Box::new(BuiltinPluginCodec::new(implementation)?),
-                )?;
+                (None, Some(namespace), Some(suffix), true)
             }
-            BuiltinCapability::SourceIdentity =>
+        };
+        let Some(metadata) = sa_mod_manager_builtin_codecs::lookup(implementation) else
+        {
+            return Err(format!("unknown built-in codec implementation `{implementation}`"));
+        };
+        if metadata.family != family
+        {
+            return Err(format!(
+                "built-in codec implementation `{implementation}` has the wrong registration scope"
+            ));
+        }
+        for capability in metadata.capabilities
+        {
+            match capability
             {
-                if let Some(id) = id
+                BuiltinCapability::ItemNames =>
                 {
-                    registry.register_source_identity(
+                    let Some(id) = id else
+                    {
+                        return Err(format!(
+                            "built-in codec implementation `{implementation}` cannot register item names as a family"
+                        ));
+                    };
+                    registry.register_item_names(
                         id.as_str(),
                         Box::new(BuiltinPluginCodec::new(implementation)?),
                     )?;
                 }
-                else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
+                BuiltinCapability::SourceIdentity =>
                 {
-                    registry.register_source_identity_pattern(
-                        namespace,
-                        suffix,
-                        Box::new(BuiltinPluginCodec::new(implementation)?),
-                    )?;
+                    if let Some(id) = id
+                    {
+                        registry.register_source_identity(
+                            id.as_str(),
+                            Box::new(BuiltinPluginCodec::new(implementation)?),
+                        )?;
+                    }
+                    else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
+                    {
+                        registry.register_source_identity_pattern(
+                            namespace,
+                            suffix,
+                            Box::new(BuiltinPluginCodec::new(implementation)?),
+                        )?;
+                    }
                 }
-            }
-            BuiltinCapability::MapImage =>
-            {
-                let Some(id) = id else
+                BuiltinCapability::MapImage =>
                 {
-                    return Err(format!(
-                        "built-in codec implementation `{implementation}` cannot register map images as a family"
-                    ));
-                };
-                registry.register_map_decoder(
-                    id.as_str(),
-                    Box::new(BuiltinPluginCodec::new(implementation)?),
-                )?;
-            }
-            BuiltinCapability::DecryptSave =>
-            {
-                let Some(id) = id else
-                {
-                    return Err(format!(
-                        "built-in codec implementation `{implementation}` cannot register save decryption as a family"
-                    ));
-                };
-                registry.register_save_decoder(
-                    id.as_str(),
-                    Box::new(BuiltinPluginCodec::new(implementation)?),
-                )?;
-            }
-            BuiltinCapability::MarkerPositions =>
-            {
-                if let Some(id) = id
-                {
-                    registry.register_marker_provider(
+                    let Some(id) = id else
+                    {
+                        return Err(format!(
+                            "built-in codec implementation `{implementation}` cannot register map images as a family"
+                        ));
+                    };
+                    registry.register_map_decoder(
                         id.as_str(),
                         Box::new(BuiltinPluginCodec::new(implementation)?),
                     )?;
                 }
-                else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
+                BuiltinCapability::DecryptSave =>
                 {
-                    registry.register_marker_pattern(
-                        namespace,
-                        suffix,
+                    let Some(id) = id else
+                    {
+                        return Err(format!(
+                            "built-in codec implementation `{implementation}` cannot register save decryption as a family"
+                        ));
+                    };
+                    registry.register_save_decoder(
+                        id.as_str(),
                         Box::new(BuiltinPluginCodec::new(implementation)?),
                     )?;
+                }
+                BuiltinCapability::MarkerPositions =>
+                {
+                    if let Some(id) = id
+                    {
+                        registry.register_marker_provider(
+                            id.as_str(),
+                            Box::new(BuiltinPluginCodec::new(implementation)?),
+                        )?;
+                    }
+                    else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
+                    {
+                        registry.register_marker_pattern(
+                            namespace,
+                            suffix,
+                            Box::new(BuiltinPluginCodec::new(implementation)?),
+                        )?;
+                    }
                 }
             }
         }
+        return Ok(());
     }
-    return Ok(());
 }
 
 /// Built-in codec declarations from all loaded packages, cached while the
@@ -851,7 +864,7 @@ impl CodecSet
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "builtin-codecs"))]
 mod tests
 {
     use super::*;

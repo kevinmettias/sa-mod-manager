@@ -128,7 +128,10 @@ from configured roots, and are self-contained directories ready to move).
    request encoding and response validation for native and sandboxed codecs,
    and core has no direct dependency on the game codec crates or their
    wrapper types; official codecs remain host-compiled rather than shipping
-   as WebAssembly modules.
+   as WebAssembly modules. The `builtin-codecs` Cargo feature is on by default
+   and binds the builtin codec crate; `--no-default-features` builds the core
+   library and binary without the official codec crates (external sandboxed
+   codecs remain available, while package-declared builtins report unavailable).
 4. **`TargetKind` / `Component` enums:** package component rules are matched
    before compiled detection, so a package can claim any path (including ones
    built-in detectors recognise) with an open `ComponentId` and route it
@@ -173,10 +176,13 @@ from configured roots, and are self-contained directories ready to move).
 7. **Structural boundary enforcement:** the source scanner is test-based but
    now enforces production code after `#[cfg(test)]` items and forbids even
    naming `GameAdapterId` in production. The architecture test includes the
-   new builtin codec crate in the independent-crate guard. Crate-level
-   dependency isolation of core from game adapters/packages remains open
-   because the builtin codec binder and strategy crate are still workspace
-   dependencies of core.
+   new builtin codec crate in the independent-crate guard. The `builtin-codecs`
+   Cargo feature makes the official codec crate optional at the manifest level:
+   `cargo check --lib --no-default-features` and
+   `cargo check --bin sa-mod-manager --no-default-features` build core without
+   the game codec crates. Full dependency isolation of core from remaining
+   game adapter/doctor host code and the unconditional strategy crate remains
+   open.
 8. **Minor codec/contract points:** external modules override compiled ids
    (unit-tested and smoke-tested through the binary using a bundled builtin id);
    runtime contract-mismatch, invalid-response and rejected-operation validation
