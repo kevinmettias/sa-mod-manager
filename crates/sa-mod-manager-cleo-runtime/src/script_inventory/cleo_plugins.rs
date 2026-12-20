@@ -1,13 +1,17 @@
 //! The installed `.cleo` plugin modules: where they sit, which CLEO5 blacklists, and which bundled CLEO5 plugins are present.
 
-use super::{Path, PathBuf, blacklisted_plugin_paths, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower, cleo_layout};
+use crate::{
+    CleoLayout, CleoRuntime, blacklisted_plugin_paths, detect_cleo_runtime, plugin_stem_lower,
+};
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 /// Warn about installed `.cleo` plugins that CLEO5 blacklists — the superseded
 /// legacy CLEO4 modules, plus any names in the config's `PluginBlacklist`. These
 /// are present on disk but will not be loaded.
-pub(in crate::workspace::game) fn print_cleo_blacklisted_plugins(game_root: &Path, cleo_plugins: &[PathBuf])
+pub(super) fn print_cleo_blacklisted_plugins(layout: Option<&CleoLayout>, cleo_plugins: &[PathBuf])
 {
-    let blocked = blacklisted_plugin_paths(game_root, cleo_plugins);
+    let blocked = blacklisted_plugin_paths(layout, cleo_plugins);
     if blocked.is_empty()
     {
         return;
@@ -22,14 +26,14 @@ pub(in crate::workspace::game) fn print_cleo_blacklisted_plugins(game_root: &Pat
     }
 }
 
-pub(in crate::workspace::game) fn print_cleo_plugins(game_root: &Path, cleo_plugins: &[PathBuf])
+pub(super) fn print_cleo_plugins(layout: Option<&CleoLayout>, cleo_plugins: &[PathBuf])
 {
     println!("CLEO plugins   : {}", cleo_plugins.len());
-    let Some(layout) = cleo_layout(game_root) else
+    let Some(layout) = layout else
     {
         return;
     };
-    let cleo_plugins_dir = layout.plugins;
+    let cleo_plugins_dir = &layout.plugins;
     for path in cleo_plugins
     {
         println!("  {}", path.display());
@@ -41,7 +45,7 @@ pub(in crate::workspace::game) fn print_cleo_plugins(game_root: &Path, cleo_plug
         .iter()
         .filter(|path| path.parent() != Some(cleo_plugins_dir.as_path()))
         .count();
-    if loose > 0 && detect_cleo_runtime(game_root) == CleoRuntime::Cleo5
+    if loose > 0 && detect_cleo_runtime(Some(layout)) == CleoRuntime::Cleo5
     {
         println!(
             "  NOTE: {loose} .cleo plugin(s) sit in CLEO/ (legacy location); CLEO5 prefers CLEO/cleo_plugins/"
@@ -55,17 +59,17 @@ pub(in crate::workspace::game) fn print_cleo_plugins(game_root: &Path, cleo_plug
 /// for a per-script dependency graph — the compiled bytecode references plugin
 /// opcodes by number, not name, so a true graph would need a disassembler plus
 /// the `sa.json` opcode_bytes table.
-pub(in crate::workspace::game) fn print_cleo_bundled_plugin_checklist(game_root: &Path, cleo_plugins: &[PathBuf])
+pub(super) fn print_cleo_bundled_plugin_checklist(layout: Option<&CleoLayout>, cleo_plugins: &[PathBuf])
 {
-    // The bundled set is a CLEO5 concept; the checklist is noise on CLEO4/none.
-    if detect_cleo_runtime(game_root) != CleoRuntime::Cleo5
-    {
-        return;
-    }
-    let Some(layout) = cleo_layout(game_root) else
+    let Some(layout) = layout else
     {
         return;
     };
+    // The bundled set is a CLEO5 concept; the checklist is noise on CLEO4/none.
+    if detect_cleo_runtime(Some(layout)) != CleoRuntime::Cleo5
+    {
+        return;
+    }
     let installed: BTreeSet<String> = cleo_plugins
         .iter()
         .map(|path| plugin_stem_lower(path))
@@ -79,7 +83,7 @@ pub(in crate::workspace::game) fn print_cleo_bundled_plugin_checklist(game_root:
 
 /// For each packaged bundled plugin, whether a matching module is installed.
 /// Keyed on the lowercased file stem (`SA.Audio.cleo` → `sa.audio`).
-pub(in crate::workspace::game) fn bundled_plugin_status<'a>(
+pub fn bundled_plugin_status<'a>(
     installed_stems: &BTreeSet<String>,
     bundled: &'a [String],
 ) -> Vec<(&'a str, bool)>

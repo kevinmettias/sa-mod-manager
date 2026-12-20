@@ -1,14 +1,15 @@
 //! Scripts and plugins whose bytes contradict their extension, found by the PE image magic.
 
-use super::{PathBuf, Path, fs};
+use std::fs;
+use std::path::{Path, PathBuf};
 
-pub(in crate::workspace::game) const SHORT_MAGIC_BYTES: usize = 2;
+pub(super) const SHORT_MAGIC_BYTES: usize = 2;
 
 /// Warn about files whose bytes contradict their extension: `.cleo` plugins and
 /// `.asi` plugins must be DLLs (PE image, `MZ` magic); compiled `.cs` scripts are
 /// SCM bytecode and must not be. A `.cs` that is really a DLL, or a `.cleo` that
 /// is empty/corrupt, will silently fail to load — this surfaces it up front.
-pub(in crate::workspace::game) fn print_cleo_content_validation(cleo_scripts: &[PathBuf], cleo_plugins: &[PathBuf])
+pub(super) fn print_cleo_content_validation(cleo_scripts: &[PathBuf], cleo_plugins: &[PathBuf])
 {
     let mut problems = Vec::new();
     for script in cleo_scripts
@@ -44,7 +45,7 @@ pub(in crate::workspace::game) fn print_cleo_content_validation(cleo_scripts: &[
 
 /// Whether a file begins with the PE/DLL magic `MZ`. CLEO plugins (`.cleo`) and
 /// ASI plugins are DLLs; compiled CLEO scripts (`.cs`/`.cs4`/`.cs3`) are not.
-pub(in crate::workspace::game) fn is_pe_image(path: &Path) -> bool
+pub fn is_pe_image(path: &Path) -> bool
 {
     use std::io::Read;
     let Ok(mut file) = fs::File::open(path) else {

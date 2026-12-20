@@ -52,6 +52,7 @@ pub(super) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
         asi_names.push(lower);
     }
     return Some(CleoLayout {
+        game_root: game_root.to_path_buf(),
         folder,
         plugins,
         modules,
@@ -73,11 +74,11 @@ pub(super) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
 pub(crate) fn detect_cleo_runtime(game_root: &Path) -> CleoRuntime
 {
     let layout = cleo_layout(game_root);
-    return sa_mod_manager_cleo_runtime::detect_cleo_runtime(layout.as_ref(), game_root);
+    return sa_mod_manager_cleo_runtime::detect_cleo_runtime(layout.as_ref());
 }
 
 pub(crate) fn is_legacy_cleo_runtime(game_root: &Path) -> bool
 {
     let layout = cleo_layout(game_root);
-    return sa_mod_manager_cleo_runtime::is_legacy_cleo_runtime(layout.as_ref(), game_root);
+    return sa_mod_manager_cleo_runtime::is_legacy_cleo_runtime(layout.as_ref());
 }

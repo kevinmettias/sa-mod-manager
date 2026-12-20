@@ -9,9 +9,12 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod script_inventory;
+
 /// Package- and placement-resolved CLEO paths and runtime metadata.
 pub struct CleoLayout
 {
+    pub game_root: PathBuf,
     pub folder: PathBuf,
     pub plugins: PathBuf,
     pub modules: PathBuf,
@@ -56,21 +59,21 @@ impl fmt::Display for CleoRuntime
     }
 }
 
-fn has_any_asi(layout: &CleoLayout, game_root: &Path) -> bool
+fn has_any_asi(layout: &CleoLayout) -> bool
 {
     return layout
         .asi_names
         .iter()
-        .any(|name| game_root.join(name).exists());
+        .any(|name| layout.game_root.join(name).exists());
 }
 
-pub fn detect_cleo_runtime(layout: Option<&CleoLayout>, game_root: &Path) -> CleoRuntime
+pub fn detect_cleo_runtime(layout: Option<&CleoLayout>) -> CleoRuntime
 {
     let Some(layout) = layout else
     {
         return CleoRuntime::Absent;
     };
-    let installed = layout.folder.is_dir() || has_any_asi(layout, game_root);
+    let installed = layout.folder.is_dir() || has_any_asi(layout);
     if !installed
     {
         return CleoRuntime::Absent;
@@ -128,18 +131,18 @@ pub fn has_bundled_cleo5_plugin(folder: &Path, prefix: &str, extension: &str) ->
 /// a CLEO runtime (its `CLEO.asi`) with none of CLEO 5's markers. CLEO 5 keeps
 /// plugins in `CLEO/cleo_plugins` and still reads `CLEO/` as its legacy
 /// location; a `CLEO/` folder without `CLEO.asi` is only a mod's scripts.
-pub fn is_legacy_cleo_runtime(layout: Option<&CleoLayout>, game_root: &Path) -> bool
+pub fn is_legacy_cleo_runtime(layout: Option<&CleoLayout>) -> bool
 {
     let Some(layout) = layout else
     {
         return false;
     };
-    let has_cleo_asi = has_any_asi(layout, game_root);
-    let runtime = detect_cleo_runtime(Some(layout), game_root);
+    let has_cleo_asi = has_any_asi(layout);
+    let runtime = detect_cleo_runtime(Some(layout));
     return runtime == CleoRuntime::Cleo4 || (has_cleo_asi && runtime == CleoRuntime::Present);
 }
 
-fn list_matching<Predicate>(dir: &Path, predicate: Predicate) -> Vec<PathBuf>
+pub(crate) fn list_matching<Predicate>(dir: &Path, predicate: Predicate) -> Vec<PathBuf>
 where
     Predicate: Fn(&Path) -> bool,
 {
@@ -164,7 +167,44 @@ where
     return matches;
 }
 
-fn has_extension_equal_to(path: &Path, extension: &str) -> bool
+pub(crate) fn collect_files_recursive(root: &Path) -> Vec<PathBuf>
+{
+    let mut files = Vec::new();
+    if root.is_file()
+    {
+        files.push(root.to_path_buf());
+        return files;
+    }
+    collect_files_recursive_inner(root, &mut files);
+    files.sort();
+    return files;
+}
+
+fn collect_files_recursive_inner(dir: &Path, files: &mut Vec<PathBuf>)
+{
+    let Ok(entries) = fs::read_dir(dir) else
+    {
+        return;
+    };
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        let Ok(metadata) = entry.metadata() else
+        {
+            continue;
+        };
+        if metadata.is_dir()
+        {
+            collect_files_recursive_inner(&path, files);
+        }
+        else if metadata.is_file()
+        {
+            files.push(path);
+        }
+    }
+}
+
+pub(crate) fn has_extension_equal_to(path: &Path, extension: &str) -> bool
 {
     return path
         .extension()
@@ -261,10 +301,7 @@ impl CleoDiagnostics
 
 /// Gather the CLEO diagnostics for an installed game folder: blacklisted
 /// plugins, FXT text-key conflicts, and per-script missing-plugin issues.
-pub fn collect_cleo_diagnostics(
-    layout: Option<&CleoLayout>,
-    game_root: &Path,
-) -> CleoDiagnostics
+pub fn collect_cleo_diagnostics(layout: Option<&CleoLayout>) -> CleoDiagnostics
 {
     let plugins = collect_cleo_plugins(layout);
     let blacklisted_plugins = blacklisted_plugin_paths(layout, &plugins)
@@ -274,19 +311,19 @@ pub fn collect_cleo_diagnostics(
     return CleoDiagnostics {
         blacklisted_plugins,
         fxt_conflicts: collect_text_key_conflicts(layout),
-        script_issues: collect_script_issues(layout, game_root),
+        script_issues: collect_script_issues(layout),
     };
 }
 
 /// Per-script issues (missing bundled plugins, elevated capabilities), keyed off
 /// the installed `sa.json` opcode_bytes DB. Empty when not CLEO5 or the DB is absent.
-pub fn collect_script_issues(layout: Option<&CleoLayout>, game_root: &Path) -> Vec<CleoScriptIssue>
+pub fn collect_script_issues(layout: Option<&CleoLayout>) -> Vec<CleoScriptIssue>
 {
     let Some(layout) = layout else
     {
         return Vec::new();
     };
-    if detect_cleo_runtime(Some(layout), game_root) != CleoRuntime::Cleo5
+    if detect_cleo_runtime(Some(layout)) != CleoRuntime::Cleo5
     {
         return Vec::new();
     }

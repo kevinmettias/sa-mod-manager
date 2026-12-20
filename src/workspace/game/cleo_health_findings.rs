@@ -8,7 +8,7 @@ pub(crate) use sa_mod_manager_cleo_runtime::{CleoDiagnostics, CleoScriptIssue, T
 pub(crate) fn collect_cleo_diagnostics(game_root: &Path) -> CleoDiagnostics
 {
     let layout = cleo_layout(game_root);
-    return sa_mod_manager_cleo_runtime::collect_cleo_diagnostics(layout.as_ref(), game_root);
+    return sa_mod_manager_cleo_runtime::collect_cleo_diagnostics(layout.as_ref());
 }
 
 /// The installed `.cleo` plugins CLEO5 blacklists.

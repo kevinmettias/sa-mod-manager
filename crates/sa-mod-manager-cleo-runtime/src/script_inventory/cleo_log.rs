@@ -1,19 +1,22 @@
-//! Script load failures and errors CLEO recorded in `cleo.log`.
+//! Script load failures and errors CLEO recorded in its runtime log.
 
+use crate::CleoLayout;
 use sa_mod_manager_cleo_diagnostics::parse_cleo_log;
-use super::{Path, fs, cleo_layout};
+use std::fs;
 
 /// Log samples and file signatures read by this part.
-pub(in crate::workspace::game) const ERROR_SAMPLE_LIMIT: usize = 10;
+pub(super) const ERROR_SAMPLE_LIMIT: usize = 10;
 
 /// Surface script load failures and errors CLEO recorded in its
 /// package-declared runtime log.
-pub(in crate::workspace::game) fn print_cleo_log_diagnostics(game_root: &Path)
+pub(super) fn print_cleo_log_diagnostics(layout: Option<&CleoLayout>)
 {
-    let Some(path) = cleo_layout(game_root).and_then(|layout| layout.log) else {
+    let Some(path) = layout.and_then(|layout| layout.log.as_deref()) else
+    {
         return;
     };
-    let Ok(text) = fs::read_to_string(&path) else {
+    let Ok(text) = fs::read_to_string(path) else
+    {
         return;
     };
     let label = path

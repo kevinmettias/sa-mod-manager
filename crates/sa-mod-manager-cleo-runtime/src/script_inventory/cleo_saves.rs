@@ -1,12 +1,12 @@
-//! The `CLEO/cleo_saves/` runtime save data.
+//! The CLEO runtime save-data folder.
 
-use super::{Path, list_matching, cleo_layout};
+use crate::{CleoLayout, list_matching};
 
 /// Inventory of the package-declared CLEO saves folder — runtime-generated
 /// per-script save data, not mod content. Only printed when the folder exists.
-pub(in crate::workspace::game) fn print_cleo_saves(game_root: &Path)
+pub(super) fn print_cleo_saves(layout: Option<&CleoLayout>)
 {
-    let Some(dir) = cleo_layout(game_root).and_then(|layout| layout.saves) else
+    let Some(dir) = layout.and_then(|layout| layout.saves.as_deref()) else
     {
         return;
     };
@@ -14,7 +14,7 @@ pub(in crate::workspace::game) fn print_cleo_saves(game_root: &Path)
     {
         return;
     }
-    let files = list_matching(&dir, |_| true).unwrap_or_default();
+    let files = list_matching(dir, |_| true);
     println!(
         "CLEO saves     : {} (runtime user data, not mod content)",
         files.len()

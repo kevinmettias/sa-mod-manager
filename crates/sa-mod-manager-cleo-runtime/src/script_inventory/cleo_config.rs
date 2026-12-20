@@ -1,16 +1,19 @@
-//! The mod-management-relevant settings in `CLEO/.cleo_config.ini`.
+//! The mod-management-relevant settings in the CLEO config file.
 
+use crate::CleoLayout;
 use sa_mod_manager_cleo_diagnostics::parse_cleo_config;
-use super::{Path, fs, cleo_layout};
+use std::fs;
 
 /// Surface the mod-management-relevant settings from the package-declared CLEO
 /// config file.
-pub(in crate::workspace::game) fn print_cleo_config(game_root: &Path)
+pub(super) fn print_cleo_config(layout: Option<&CleoLayout>)
 {
-    let Some(path) = cleo_layout(game_root).and_then(|layout| layout.config_file) else {
+    let Some(path) = layout.and_then(|layout| layout.config_file.as_deref()) else
+    {
         return;
     };
-    let Ok(text) = fs::read_to_string(&path) else {
+    let Ok(text) = fs::read_to_string(path) else
+    {
         return;
     };
     let config = parse_cleo_config(&text);

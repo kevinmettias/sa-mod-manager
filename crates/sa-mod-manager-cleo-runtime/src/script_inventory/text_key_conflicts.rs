@@ -1,13 +1,13 @@
-//! GXT text keys defined by more than one `.fxt` file in `cleo_text/`.
+//! GXT text keys defined by more than one `.fxt` file in the CLEO text folder.
 
-use super::{Path, collect_text_key_conflicts};
+use crate::{CleoLayout, collect_text_key_conflicts};
 
-/// Detect GXT text keys defined by more than one `.fxt` file in `cleo_text/`.
+/// Detect GXT text keys defined by more than one `.fxt` file.
 /// Because duplicate keys resolve last-loaded-wins, two mods defining the same
 /// key is a real (file-name-invisible) conflict.
-pub(in crate::workspace::game) fn print_text_key_conflicts(game_root: &Path)
+pub(super) fn print_text_key_conflicts(layout: Option<&CleoLayout>)
 {
-    let conflicts = collect_text_key_conflicts(game_root);
+    let conflicts = collect_text_key_conflicts(layout);
     if conflicts.is_empty()
     {
         return;
