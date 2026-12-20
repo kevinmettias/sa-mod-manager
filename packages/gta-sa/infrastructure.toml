@@ -52,12 +52,14 @@ name = "ModLoader"
 asi = "modloader.asi"
 folder = "modloader"
 kind = "modloader"
+infrastructure_files = ["modloader.asi", "modloader.log", "modloader.ini"]
 
 [[runtime]]
 name = "CLEO"
 asi = "CLEO.asi"
 folder = "CLEO"
 kind = "cleo"
+infrastructure_files = ["cleo.asi", "cleo.log", "cleo.ini"]
 plugins_folder = "cleo_plugins"
 modules_folder = "cleo_modules"
 cleo5_markers = [".cleo_config.ini", ".config/sa.json"]

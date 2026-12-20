@@ -1,33 +1,36 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-/// ModLoader / CLEO internals and loader stubs that live in these folders but are
-/// not "unmanaged content" — they belong to the loaders themselves.
-const INFRASTRUCTURE_FILES: [&str; 6] = [
-    "modloader.ini",
-    "modloader.log",
-    "modloader.asi",
-    "cleo.asi",
-    "cleo.log",
-    "cleo.ini",
-];
-
-/// Files sitting in the game folder's mod areas (`modloader/`, `cleo/`) that no
+/// Files sitting in the game folder's package-declared runtime areas that no
 /// enabled mod in the current profile provides — MO2's "overwrite": content
 /// installed by hand or left behind by a tool, which the manager does not touch.
 ///
 /// `owned` is the set of materialized target paths from the content index
-/// (forward-slash, relative to the game root). Only `modloader/` and `cleo/` are
-/// scanned because they do not exist in a vanilla install, so anything there that
-/// is neither owned nor loader infrastructure is genuinely unmanaged; `data/` and
-/// friends are skipped since they mix with vanilla files.
+/// (forward-slash, relative to the game root). Runtime folders and their
+/// infrastructure files come from the loaded package's infrastructure data.
 pub(crate) fn collect_overwrite_files(game_root: &Path, owned: &BTreeSet<String>) -> Vec<String>
 {
-    // The game folder is case-insensitive: an owned target and the file on
-    // disk are one file whatever their spelling.
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.infrastructure_spec() else
+    {
+        return Vec::new();
+    };
     let owned: BTreeSet<String> = owned.iter().map(|target| target.to_lowercase()).collect();
+    let mut folders: Vec<String> = Vec::new();
+    let mut infrastructure_files: BTreeSet<String> = BTreeSet::new();
+    for runtime in &spec.runtimes
+    {
+        if !folders.contains(&runtime.folder)
+        {
+            folders.push(runtime.folder.clone());
+        }
+        for file in &runtime.infrastructure_files
+        {
+            infrastructure_files.insert(file.to_ascii_lowercase());
+        }
+    }
     let mut result = Vec::new();
-    for folder in ["modloader", "cleo"]
+    for folder in folders
     {
         let root = game_root.join(folder);
         if !root.is_dir()
@@ -43,7 +46,7 @@ pub(crate) fn collect_overwrite_files(game_root: &Path, owned: &BTreeSet<String>
                 continue;
             };
             let relative = relative.to_string_lossy().replace('\\', "/");
-            // ModLoader/CLEO keep internals in dot-folders (.data, .profiles); skip.
+            // Runtime internals live in dot-folders (.data, .profiles); skip.
             if relative.split('/').any(|segment| segment.starts_with('.'))
             {
                 continue;
@@ -53,7 +56,7 @@ pub(crate) fn collect_overwrite_files(game_root: &Path, owned: &BTreeSet<String>
                 .next()
                 .unwrap_or(&relative)
                 .to_ascii_lowercase();
-            if INFRASTRUCTURE_FILES.contains(&base.as_str())
+            if infrastructure_files.contains(&base)
             {
                 continue;
             }
@@ -82,6 +85,8 @@ mod tests
             std::process::id(),
             unix_now()
         ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
         // Unmanaged: present in modloader/ but not owned.
         write_file(
             &root.join("modloader").join("HandInstalled").join("left.dff"),
@@ -113,6 +118,8 @@ mod tests
             std::process::id(),
             unix_now()
         ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
         write_file(&root.join("modloader").join("skygfx").join("Shader.fx"), "x");
         let mut owned = BTreeSet::new();
         owned.insert("modloader/SkyGfx/shader.fx".to_string());

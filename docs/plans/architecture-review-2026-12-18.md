@@ -67,7 +67,9 @@ from configured roots, and are self-contained directories ready to move).
    script and plugin extensions and ASI-loader/proxy names, ModLoader mergeable
    and override-only data files), path context
    hints, detection-only dependency catalog (filtered by the resolved game's
-   package rather than ModLoader-runtime metadata), infrastructure checklist, loader
+   package rather than ModLoader-runtime metadata), infrastructure checklist,
+   runtime scan folders and runtime-owned infrastructure file names for
+   unmanaged-overwrite reports, loader
    markers/search folders, doctor missing-check severities/titles and GTA SA
    CrashInfo log tails in diagnostics,
    runtime library preflight rules (including target

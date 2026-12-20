@@ -346,6 +346,8 @@ pub(crate) struct InfrastructureRuntimeSpec
     pub(crate) bundled_plugins: Vec<String>,
     /// Runtime log file relative to `folder`.
     pub(crate) log_file: Option<String>,
+    /// Runtime-owned files skipped from unmanaged overwrite reports.
+    pub(crate) infrastructure_files: Vec<String>,
     /// Config keys whose values the runtime viewer highlights, with
     /// plain-language notes keyed by config key.
     pub(crate) config_highlights: std::collections::BTreeMap<String, String>,
@@ -5044,6 +5046,22 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             let text_folder = optional_rel("text_folder")?;
             let saves_folder = optional_rel("saves_folder")?;
             let log_file = optional_rel("log_file")?;
+            let mut infrastructure_files = Vec::new();
+            for file in optional_string_list(table, "infrastructure_files")?
+            {
+                let lower = file.trim().to_ascii_lowercase();
+                if lower.is_empty() || lower.contains('/') || lower.contains('\\')
+                {
+                    return Err(format!(
+                        "{} runtime `{name}` infrastructure_files entry `{file}` must be a file name",
+                        path.display()
+                    ));
+                }
+                if !infrastructure_files.contains(&lower)
+                {
+                    infrastructure_files.push(lower);
+                }
+            }
             let mut config_highlights = std::collections::BTreeMap::new();
             if let Some(value) = table.get("config_highlights")
             {
@@ -5171,6 +5189,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                 saves_folder,
                 bundled_plugins,
                 log_file,
+                infrastructure_files,
                 config_highlights,
                 script_version_labels,
                 script_version_default,
