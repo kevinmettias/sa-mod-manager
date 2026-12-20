@@ -7,7 +7,7 @@ use super::{Path, AppError};
 /// Refuses to scaffold manager state or copy files into a directory no loaded
 /// package recognizes as a game install, so a mistyped `--game <path>` or UI
 /// game-folder field cannot write into an unrelated directory.
-pub(crate) fn ensure_gta_install(game_root: &Path) -> Result<(), AppError>
+pub(crate) fn ensure_supported_install(game_root: &Path) -> Result<(), AppError>
 {
     if crate::game::game_root_is_recognized(game_root)
     {

@@ -14,7 +14,7 @@ pub(crate) fn apply_install_plan_with_overrides(
     preflight_overrides: &[String],
 ) -> Result<(), AppError>
 {
-    ensure_gta_install(&plan.game_root)?;
+    ensure_supported_install(&plan.game_root)?;
     if plan.operations.is_empty()
     {
         return Err(usage_error("install plan has no operations"));

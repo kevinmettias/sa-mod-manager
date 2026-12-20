@@ -194,7 +194,7 @@ fn settings() -> &'static Settings
         let file = read_config_file();
         // Only an *explicitly* configured (env/config) game root is validated here:
         // a wrong path is worth flagging early, while an auto-detected or fallback
-        // root is a best guess that later `ensure_gta_install` checks will catch.
+        // root is a best guess that later `ensure_supported_install` checks will catch.
         let explicit_game_root = env
             .game_root
             .clone()

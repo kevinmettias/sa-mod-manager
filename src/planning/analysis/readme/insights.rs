@@ -95,7 +95,7 @@ pub(in crate::planning::analysis) fn add_rule_pack_insights(report: &PackageRepo
         let insight = readme_insight!(
             ReadmeInsightKind::Rule,
             "deterministic parser rules".to_string(),
-            "used command verbs, fuzzy GTA SA targets, package contents, and confidence thresholds"
+            "used command verbs, fuzzy install-root targets, package contents, and confidence thresholds"
                 .to_string(),
             ReadmeInsightMeta {
                 source_readme: "parser rules",

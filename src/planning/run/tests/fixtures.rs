@@ -142,7 +142,7 @@ pub(super) fn test_root(name: &str) -> PathBuf
     remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
     // Materialization now requires a real-looking GTA install; give the
-    // temp root the executable ensure_gta_install checks for.
+    // temp root the executable ensure_supported_install checks for.
     fs::write(root.join("gta_sa.exe"), b"").fixture("the test fixture is created before this assertion reads it");
     return root;
 }

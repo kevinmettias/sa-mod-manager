@@ -1,6 +1,6 @@
 //! Analyze a package into the plan an import would persist, refusing installer payloads, `OpenIV` packages, standalone tools and documentation-only packages.
 
-use super::{PackageReport, InstallPlan, Path, CommandOptions, OptionSelection, AppError, ensure_gta_install, analyze_package, detected_option_sources, safe_name, package_id, build_install_plan_with_id, PackageEntry, BTreeSet, normalize_path, OsStr};
+use super::{PackageReport, InstallPlan, Path, CommandOptions, OptionSelection, AppError, ensure_supported_install, analyze_package, detected_option_sources, safe_name, package_id, build_install_plan_with_id, PackageEntry, BTreeSet, normalize_path, OsStr};
 
 /// The analysis and plan an import would use, produced without writing to the
 /// library, a profile or the game. A package that carries archives is unpacked
@@ -31,7 +31,7 @@ pub(super) fn prepare_import_with_id(
     id_override: Option<&str>,
 ) -> Result<PreparedImport, AppError>
 {
-    ensure_gta_install(&options.game_root)?;
+    ensure_supported_install(&options.game_root)?;
     // Analyze what the import deploys: the content of an archive the package
     // carries, so a preview and the plan an operation authorizes describe the
     // files a deployment copies rather than one opaque archive.

@@ -1,10 +1,10 @@
 use super::*;
 
 #[test]
-fn ensure_gta_install_rejects_directory_without_executable()
+fn ensure_supported_install_rejects_directory_without_executable()
 {
     let root = temporary_root("ensure_gta_missing");
-    let err = ensure_gta_install(&root).unwrap_err().to_string();
+    let err = ensure_supported_install(&root).unwrap_err().to_string();
     assert!(err.contains("does not look like a supported game install"));
     fs::remove_dir_all(&root)
         .expect("the test fixture is created before this assertion reads it");
@@ -12,22 +12,22 @@ fn ensure_gta_install_rejects_directory_without_executable()
 
 
 #[test]
-fn ensure_gta_install_accepts_either_executable_name()
+fn ensure_supported_install_accepts_either_executable_name()
 {
-    for exe in ensure_gta_install_accepts_either_executable_name_cases()
+    for exe in ensure_supported_install_accepts_either_executable_name_cases()
     {
         let root = temporary_root(&format!("ensure_gta_{exe}"));
         fs::write(root.join(exe), b"")
             .expect("the test fixture is created before this assertion reads it");
-        assert!(ensure_gta_install(&root).is_ok());
+        assert!(ensure_supported_install(&root).is_ok());
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
 }
 
 
-/// Cases for `ensure_gta_install_accepts_either_executable_name`, declared apart from the logic that reads them.
-fn ensure_gta_install_accepts_either_executable_name_cases() -> Vec<&'static str>
+/// Cases for `ensure_supported_install_accepts_either_executable_name`, declared apart from the logic that reads them.
+fn ensure_supported_install_accepts_either_executable_name_cases() -> Vec<&'static str>
 {
     return vec!["gta_sa.exe", "gta-sa.exe"];
 }

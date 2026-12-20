@@ -515,7 +515,8 @@ so another package's presence cannot reactivate fallbacks.
    install-candidate script/Mods-root notes are package-driven and
    game-neutral too. Dead compiled GTA V add-on guidance helpers were removed,
    along with remaining hardcoded game wording in dependency, save-discovery
-   and detection notes and the readme archive-target confidence name.
+   and detection notes, the readme archive-target confidence name, the
+   install guard symbol name, and readme insight wording.
    Conflict merge semantics read the sandbox folder from the loaded package's
    `infrastructure.toml` ModLoader runtime entry instead of a compiled
    `"modloader"` path segment. Readme archive-folder targets (the

@@ -8,7 +8,7 @@ mod external_tool;
 mod launcher_exit;
 mod hang_capture;
 
-pub(crate) use self::install_guard::ensure_gta_install;
+pub(crate) use self::install_guard::ensure_supported_install;
 pub(crate) use self::executable_resolution::{game_executable_path, game_executable_path_for_launch, game_executable_path_for_variant};
 pub(crate) use self::process_identity::{is_program_running_as, program_image_name, program_start_ticks, current_program_start_ticks};
 pub(crate) use self::launcher_handoff::{wait_for_handed_off_game, running_install_programs, handoff_grace, is_ended_quickly, is_crash_exit};

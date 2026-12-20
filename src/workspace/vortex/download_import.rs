@@ -1,7 +1,7 @@
 //! Imports selected Vortex downloads into a managed game root and reports each outcome.
 
 use super::{
-    Serialize, Path, AppError, vortex_downloads_root, ensure_gta_install, vortex_game_for_root,
+    Serialize, Path, AppError, vortex_downloads_root, ensure_supported_install, vortex_game_for_root,
     VortexDownload, list_vortex_downloads_from, ExtensionFilter, is_vortex_game_match,
     acquire_run_lock, normalize_path, package_id, state_directory, CommandOptions, BTreeSet,
     PathBuf, import_package_with_options, OptionSelection, RootRefresh, fs, read_mod_config_json,
@@ -75,7 +75,7 @@ pub(super) fn import_vortex_downloads_from(
     options: &VortexImportOptions,
 ) -> Result<VortexImportReport, AppError>
 {
-    ensure_gta_install(game_root)?;
+    ensure_supported_install(game_root)?;
     let mapped_game = vortex_game_for_root(game_root);
     let wanted_game = options
         .vortex_game

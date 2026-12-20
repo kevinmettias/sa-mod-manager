@@ -43,7 +43,7 @@ mod prelude
         external_save_spec_for_root, refuse_content_for_another_game,
     };
     pub(crate) use crate::game_launch::{
-        ensure_gta_install, game_executable_path, game_executable_path_for_launch,
+        ensure_supported_install, game_executable_path, game_executable_path_for_launch,
         game_executable_path_for_variant,
         launch_external_tool_from_arguments, launch_game_executable_with_launcher, GameLaunch,
     };
