@@ -163,6 +163,76 @@ fn package_runtime_names() -> &'static (Vec<String>, Vec<String>)
     });
 }
 
+type PackageMergeRules = (Vec<String>, Vec<String>, Vec<String>);
+
+fn package_merge_rules() -> &'static PackageMergeRules
+{
+    static RULES: std::sync::OnceLock<PackageMergeRules> = std::sync::OnceLock::new();
+    return RULES.get_or_init(|| {
+        let mut mergeable_files = Vec::new();
+        let mut mergeable_suffixes = Vec::new();
+        let mut override_only = Vec::new();
+        let Ok(roots) = crate::capabilities::platform_package_roots() else
+        {
+            return (mergeable_files, mergeable_suffixes, override_only);
+        };
+        let Ok(packages) = crate::capabilities::load_packages(&roots) else
+        {
+            return (mergeable_files, mergeable_suffixes, override_only);
+        };
+        for record in packages.records()
+        {
+            let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
+            {
+                continue;
+            };
+            let Some(compatibility) = &package.compatibility else
+            {
+                continue;
+            };
+            for name in &compatibility.content.mergeable_files
+            {
+                if !mergeable_files.contains(name)
+                {
+                    mergeable_files.push(name.clone());
+                }
+            }
+            for suffix in &compatibility.content.mergeable_suffixes
+            {
+                if !mergeable_suffixes.contains(suffix)
+                {
+                    mergeable_suffixes.push(suffix.clone());
+                }
+            }
+            for name in &compatibility.content.override_only_loader_data
+            {
+                if !override_only.contains(name)
+                {
+                    override_only.push(name.clone());
+                }
+            }
+        }
+        return (mergeable_files, mergeable_suffixes, override_only);
+    });
+}
+
+/// Whether a lowercased resource file name is merged by record inside a
+/// ModLoader-style mod folder, per the loaded package's compatibility rules.
+pub(crate) fn is_package_mergeable_resource_file(name: &str) -> bool
+{
+    let (files, suffixes, _) = package_merge_rules();
+    return files.iter().any(|known| known == name)
+        || suffixes.iter().any(|suffix| name.ends_with(suffix.as_str()));
+}
+
+/// Whether a lowercased loader data file name is read by name from a mod
+/// folder without record merging, per the loaded package's rules.
+pub(crate) fn is_package_override_only_loader_data(name: &str) -> bool
+{
+    let (_, _, override_only) = package_merge_rules();
+    return override_only.iter().any(|known| known == name);
+}
+
 /// Whether `name` is a loader/proxy file name a loaded package declares.
 /// Compared case-insensitively.
 pub(crate) fn is_loader_proxy_file_name(name: &str) -> bool

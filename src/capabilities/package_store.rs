@@ -643,6 +643,12 @@ pub(crate) struct ContentRulesSpec
     pub(crate) user_data_suffixes: Vec<String>,
     pub(crate) user_data_names: Vec<String>,
     pub(crate) user_data_prefixes: Vec<String>,
+    /// File names the game's ModLoader-style data mergers combine by record.
+    pub(crate) mergeable_files: Vec<String>,
+    /// File suffixes (for example `.ide`) merged by record in ModLoader folders.
+    pub(crate) mergeable_suffixes: Vec<String>,
+    /// Loader data files read by name without record merging.
+    pub(crate) override_only_loader_data: Vec<String>,
 }
 
 /// Content compatibility and manual-step rules a package declares in
@@ -2934,6 +2940,31 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             }
             user_data_prefixes.push(prefix.to_ascii_lowercase());
         }
+        let mut mergeable_files = Vec::new();
+        for name in optional_string_list(table, "mergeable_files")?
+        {
+            validate_discovery_name("mergeable resource file", &name)?;
+            mergeable_files.push(name.to_ascii_lowercase());
+        }
+        let mut mergeable_suffixes = Vec::new();
+        for suffix in optional_string_list(table, "mergeable_suffixes")?
+        {
+            let lower = suffix.to_ascii_lowercase();
+            if !lower.starts_with('.') || lower.len() < 2 || lower.contains('/') || lower.contains('\\')
+            {
+                return Err(format!(
+                    "{} content mergeable_suffix `{suffix}` must be a file suffix like `.ide`",
+                    path.display()
+                ));
+            }
+            mergeable_suffixes.push(lower);
+        }
+        let mut override_only_loader_data = Vec::new();
+        for name in optional_string_list(table, "override_only_loader_data")?
+        {
+            validate_discovery_name("override-only loader data file", &name)?;
+            override_only_loader_data.push(name.to_ascii_lowercase());
+        }
         let mut asset_families = Vec::new();
         if let Some(entries) = table.get("asset_family")
         {
@@ -3006,6 +3037,9 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             user_data_suffixes,
             user_data_names,
             user_data_prefixes,
+            mergeable_files,
+            mergeable_suffixes,
+            override_only_loader_data,
         }
     }
     else

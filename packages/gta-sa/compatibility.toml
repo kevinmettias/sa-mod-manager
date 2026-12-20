@@ -4,6 +4,35 @@ modloader_overlay_folders = ["models", "data", "text", "anim", "audio"]
 user_data_suffixes = [".set"]
 user_data_names = ["cinfo.bin", "adjustable.cfg", "stream.ini"]
 user_data_prefixes = ["fastman92limitadjuster"]
+mergeable_suffixes = [".ide"]
+mergeable_files = [
+    "handling.cfg",
+    "carcols.dat",
+    "carmods.dat",
+    "weapon.dat",
+    "water.dat",
+    "plants.dat",
+    "melee.dat",
+    "object.dat",
+    "surface.dat",
+    "surfinfo.dat",
+    "surfaud.dat",
+    "particle.cfg",
+    "procobj.dat",
+    "stream.ini",
+    "ped.dat",
+    "pedstats.dat",
+    "statdisp.dat",
+    "shopping.dat",
+    "cargrp.dat",
+    "pedgrp.dat",
+    "ar_stats.dat",
+    "animgrp.dat",
+    "fistfite.dat",
+    "gta.dat",
+    "default.dat",
+]
+override_only_loader_data = ["timecyc.dat", "popcycle.dat"]
 
 [[content.asset_family]]
 family = "texture"

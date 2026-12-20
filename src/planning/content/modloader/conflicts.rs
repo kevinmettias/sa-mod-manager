@@ -43,39 +43,12 @@ impl ModLoaderConflict
     }
 }
 
-pub(in crate::planning::content) const MERGEABLE: &[&str] = &[
-    "handling.cfg",
-    "carcols.dat",
-    "carmods.dat",
-    "weapon.dat",
-    "water.dat",
-    "plants.dat",
-    "melee.dat",
-    "object.dat",
-    "surface.dat",
-    "surfinfo.dat",
-    "surfaud.dat",
-    "particle.cfg",
-    "procobj.dat",
-    "stream.ini",
-    "ped.dat",
-    "pedstats.dat",
-    "statdisp.dat",
-    "shopping.dat",
-    "cargrp.dat",
-    "pedgrp.dat",
-    "ar_stats.dat",
-    "animgrp.dat",
-    "fistfite.dat",
-    "gta.dat",
-    "default.dat",
-];
-
 /// Whether a file is one ModLoader's std.data merges line-by-line, so two mods
 /// providing it only collide on entries sharing a key rather than the whole file.
-/// An allowlist taken from the std.data trait registrations (AddMerger); anything
-/// not listed — including override-only data like timecyc/popcycle/fonts/clothes
-/// and all `.ipl`/`.zon` — is treated as winner-take-all.
+/// The loaded package's `compatibility.toml` declares the merged file names and
+/// suffixes; anything not listed — including override-only data like
+/// timecyc/popcycle/fonts/clothes and all `.ipl`/`.zon` — is treated as
+/// winner-take-all.
 pub(crate) fn is_mergeable_game_resource_file(target: &str) -> bool
 {
     let name = target
@@ -83,12 +56,7 @@ pub(crate) fn is_mergeable_game_resource_file(target: &str) -> bool
         .next()
         .unwrap_or(target)
         .to_ascii_lowercase();
-    // Every IDE is merged by model id.
-    if name.ends_with(".ide")
-    {
-        return true;
-    }
-    return MERGEABLE.contains(&name.as_str());
+    return crate::constants::is_package_mergeable_resource_file(&name);
 }
 
 /// One folder contending for a shared ModLoader asset, with the priority
