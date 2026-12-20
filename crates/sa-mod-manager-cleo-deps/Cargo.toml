@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-cleo-deps"
+version = "0.1.0"
+edition = "2024"
+description = "CLEO SCM bytecode dependency analysis: opcode database, plugin ranges and elevated capabilities"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = "1"

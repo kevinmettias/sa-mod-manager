@@ -15,20 +15,20 @@
 // recognize, it stops and marks the disassembly incomplete rather than guessing
 // — so a reported dependency is always one actually reached in clean bytecode.
 
-use crate::prelude::*;
+use std::collections::BTreeSet;
 
 mod opcode_database;
 mod bytecode_walk;
 mod plugin_ranges;
 mod elevated_capabilities;
 
-pub(crate) use self::opcode_database::{ScriptOpcodeDatabase, load_opcode_db};
+pub use self::opcode_database::{ScriptOpcodeDatabase, load_opcode_db};
 use self::bytecode_walk::should_collect_opcodes;
 use self::plugin_ranges::{extension_for_opcode, plugin_file_for_extension};
 use self::elevated_capabilities::capability_for_opcode;
 
 /// Analyze one script's bytecode against the opcode_bytes database.
-pub(crate) fn analyze_script(bytes: &[u8], db: &ScriptOpcodeDatabase) -> ScriptDeps
+pub fn analyze_script(bytes: &[u8], db: &ScriptOpcodeDatabase) -> ScriptDeps
 {
     let mut used = BTreeSet::new();
     let complete = should_collect_opcodes(bytes, db, &mut used);
@@ -69,17 +69,17 @@ pub(crate) fn analyze_script(bytes: &[u8], db: &ScriptOpcodeDatabase) -> ScriptD
 /// What a script needs: the bundled plugin files it depends on, any plugin
 /// extensions with no known bundled file, the elevated capabilities it exercises,
 /// and whether the walk finished cleanly.
-pub(crate) struct ScriptDeps
+pub struct ScriptDeps
 {
     /// Required bundled plugin files, by stem (e.g. `SA.IniFiles`).
-    pub(crate) plugins: BTreeSet<String>,
+    pub plugins: BTreeSet<String>,
     /// Plugin extensions used but not mapped to a known file (e.g. `ImGUI`).
-    pub(crate) unmapped_extensions: BTreeSet<String>,
+    pub unmapped_extensions: BTreeSet<String>,
     /// Elevated capabilities the script uses (memory access, DLL loading, file
     /// I/O) — a trust hint when reviewing an unknown script.
-    pub(crate) capabilities: BTreeSet<&'static str>,
+    pub capabilities: BTreeSet<&'static str>,
     /// False if disassembly stopped early; `plugins` may then be incomplete.
-    pub(crate) complete: bool,
+    pub complete: bool,
 }
 
 #[cfg(test)]

@@ -8,6 +8,7 @@ members = [
     "crates/sa-mod-manager-volition-codecs",
     "crates/sa-mod-manager-plugin-host",
     "crates/sa-mod-manager-builtin-codecs",
+    "crates/sa-mod-manager-cleo-deps",
     "crates/sa-mod-manager-game-strategies",
 ]
 resolver = "3"
@@ -66,6 +67,7 @@ sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identi
 sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }
 sa-mod-manager-record-log = { path = "crates/sa-mod-manager-record-log" }
 sa-mod-manager-builtin-codecs = { path = "crates/sa-mod-manager-builtin-codecs", optional = true }
+sa-mod-manager-cleo-deps = { path = "crates/sa-mod-manager-cleo-deps" }
 sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
 sa-mod-manager-game-strategies = { path = "crates/sa-mod-manager-game-strategies" }
 

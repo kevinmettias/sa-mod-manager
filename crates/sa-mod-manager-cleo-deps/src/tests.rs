@@ -2,7 +2,7 @@ use super::{ScriptOpcodeDatabase, analyze_script};
 use super::bytecode_walk::{PARAM_TYPE_INT32, PARAM_TYPE_VARIABLE_STRING};
 use super::elevated_capabilities::LEGACY_MEMORY_READ_OPCODE;
 use super::plugin_ranges::{AUDIO_FIRST_OPCODE, CLEO_CORE_FIRST_OPCODE, IMGUI_FIRST_OPCODE, INI_FILES_FIRST_OPCODE, INPUT_FIRST_OPCODE, MATH_FIRST_OPCODE, MEMORY_OPERATIONS_FIRST_OPCODE, SPHERE_FIRST_OPCODE, TEXT_FIRST_OPCODE, extension_for_opcode};
-use crate::prelude::*;
+use std::collections::BTreeSet;
 const BEFORE_PLUGIN_BLOCK_OPCODE: u16 = 0x1FFF;
 const CLEO_CORE_LAST_TEST_OPCODE: u16 = 0x207F;
 const AUDIO_RANGE_TEST_OPCODE: u16 = 0x2599;

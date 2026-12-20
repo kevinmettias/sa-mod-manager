@@ -176,7 +176,8 @@ from configured roots, and are self-contained directories ready to move).
    loadable from configured roots, all game-owned codec crates
    (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,
    `sa-mod-manager-volition-codecs`), the builtin plugin binder
-   (`sa-mod-manager-builtin-codecs`), the executable plugin sandbox host
+   (`sa-mod-manager-builtin-codecs`), the CLEO bytecode dependency analysis
+   crate (`sa-mod-manager-cleo-deps`), the executable plugin sandbox host
    (`sa-mod-manager-plugin-host`), and the conflict/deployment/launch/load-order
    strategy crate (`sa-mod-manager-game-strategies`) are extracted workspace
    crates, and the architecture test forbids them from depending on the app;

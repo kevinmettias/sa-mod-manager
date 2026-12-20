@@ -1,6 +1,6 @@
 //! Per-script plugin dependencies, read by disassembling each script against the `sa.json` opcode database.
 
-use super::super::super::cleo_deps::{analyze_script, load_opcode_db};
+use sa_mod_manager_cleo_deps::{analyze_script, load_opcode_db};
 use super::{Path, PathBuf, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower, fs, cleo_layout};
 
 /// Per-script plugin dependency analysis: disassemble each CLEO script and, using
@@ -66,7 +66,7 @@ pub(in crate::workspace::game) fn print_cleo_script_dependencies(game_root: &Pat
 
 pub(in crate::workspace::game) fn print_one_script_dependencies(
     script: &Path,
-    deps: &super::super::super::cleo_deps::ScriptDeps,
+    deps: &sa_mod_manager_cleo_deps::ScriptDeps,
     missing: &[&String],
 )
 {

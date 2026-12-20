@@ -5,7 +5,6 @@ mod baseline;
 mod bootstrap;
 mod bootstrap_install;
 mod bootstrap_plan;
-mod cleo_deps;
 mod compat;
 mod completion_gate;
 mod compose;

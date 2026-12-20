@@ -1,6 +1,6 @@
 //! The CLEO health findings for an installed game folder (blacklisted plugins, text key conflicts, per-script issues), gathered once for the UI.
 
-use super::super::cleo_deps::{analyze_script, load_opcode_db};
+use sa_mod_manager_cleo_deps::{analyze_script, load_opcode_db};
 use crate::workspace::cleo_diagnostics::{parse_text_keys, plugin_blacklist};
 use super::{Path, collect_cleo_plugins, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower, collect_cleo_scripts, fs, PathBuf, list_matching, has_extension_equal_to, BTreeMap, cleo_runtime::cleo_layout};
 

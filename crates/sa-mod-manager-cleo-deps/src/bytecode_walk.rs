@@ -1,7 +1,8 @@
 //! Walks SCM bytecode opcode by opcode, skipping each parameter's data by its type byte and stopping at anything it cannot size.
 
 use super::opcode_database::OPCODE_NOT_FLAG_MASK;
-use super::{BTreeSet, ScriptOpcodeDatabase};
+use super::ScriptOpcodeDatabase;
+use std::collections::BTreeSet;
 
 pub(super) const OPCODE_BYTE_WIDTH: usize = 2;
 

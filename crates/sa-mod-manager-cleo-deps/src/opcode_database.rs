@@ -1,6 +1,26 @@
 //! The SCM opcode database parsed from CLEO's `sa.json`: each masked opcode id's parameter signature.
 
-use super::{Path, read_capped, MAX_CONTROL_FILE_BYTES, BTreeMap};
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::Read;
+use std::path::Path;
+
+const MAX_DATABASE_BYTES: u64 = 4 * 1024 * 1024;
+
+fn read_capped_text(path: &Path) -> Option<String>
+{
+    let file = File::open(path).ok()?;
+    let mut bytes = Vec::new();
+    file.take(MAX_DATABASE_BYTES.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() as u64 > MAX_DATABASE_BYTES
+    {
+        return None;
+    }
+    let text = String::from_utf8(bytes).ok()?;
+    return Some(text.strip_prefix('\u{feff}').unwrap_or(&text).to_string());
+}
 
 pub(super) const OPCODE_ID_RADIX: u32 = 16;
 
@@ -9,9 +29,9 @@ pub(super) const OPCODE_NOT_FLAG_MASK: u16 = 0x7FFF;
 /// Load and parse the opcode_bytes database from `CLEO/.config/sa.json`. Tolerant of
 /// unknown fields and shapes: any entry missing an id/params is simply skipped.
 /// Returns `None` if the file is absent or not valid JSON.
-pub(crate) fn load_opcode_db(sa_json_path: &Path) -> Option<ScriptOpcodeDatabase>
+pub fn load_opcode_db(sa_json_path: &Path) -> Option<ScriptOpcodeDatabase>
 {
-    let text = read_capped(sa_json_path, MAX_CONTROL_FILE_BYTES).ok()?;
+    let text = read_capped_text(sa_json_path)?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     let mut opcodes = BTreeMap::new();
     for extension in value.get("extensions")?.as_array()?
@@ -58,7 +78,7 @@ pub(super) struct OpcodeSignature
 }
 
 /// The SCM opcode_bytes database, parsed from `sa.json`: masked opcode_bytes id → signature.
-pub(crate) struct ScriptOpcodeDatabase
+pub struct ScriptOpcodeDatabase
 {
     pub(super) opcodes: BTreeMap<u16, OpcodeSignature>,
 }
