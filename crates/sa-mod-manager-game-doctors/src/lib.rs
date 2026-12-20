@@ -15,6 +15,7 @@ mod modloader_ini;
 mod modloader_log;
 mod saints_row;
 mod script_log;
+mod unmanaged_modloader;
 
 use std::path::Path;
 
@@ -34,6 +35,9 @@ pub use self::modloader_log::{
     collect_modloader_log_findings,
 };
 pub use self::saints_row::{SaintsRowContext, collect_saints_row_findings};
+pub use self::unmanaged_modloader::{
+    ModTargetInput, UnmanagedModloaderContext, collect_unmanaged_modloader_findings,
+};
 
 /// Inputs a package-driven host resolves before running a compiled game doctor.
 pub struct DoctorContext<'a>
