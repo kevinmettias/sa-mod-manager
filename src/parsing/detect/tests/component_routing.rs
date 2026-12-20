@@ -13,7 +13,7 @@ fn cleo5_script_and_compat_scripts_route_to_cleo()
     {
         assert_eq!(
             component_paths(path),
-            BTreeSet::from([Component::Cleo]),
+            BTreeSet::from([Component::CLEO]),
             "{path} should be a CLEO script"
         );
     }
@@ -72,7 +72,7 @@ fn a_cleo_config_beside_its_script_joins_the_cleo_root()
     {
         panic!("one CLEO root, not a folder plus a config root: {} found", cleo.len());
     };
-    assert!(cleo_root.component_paths.contains(&Component::Cleo));
+    assert!(cleo_root.component_paths.contains(&Component::CLEO));
     assert!(
         cleo_root
             .file_paths
@@ -164,17 +164,17 @@ fn cleo_modules_and_saves_route_to_their_own_components()
 {
     let modules = component_paths("cleo/cleo_modules/shared.txt");
     assert!(
-        modules.contains(&Component::CleoModules),
+        modules.contains(&Component::CLEO_MODULES),
         "cleo_modules file should be a CLEO module, got {modules:?}"
     );
-    assert!(!modules.contains(&Component::Cleo));
+    assert!(!modules.contains(&Component::CLEO));
 
     let saves = component_paths("cleo/cleo_saves/slot1.sav");
     assert!(
-        saves.contains(&Component::CleoSaves),
+        saves.contains(&Component::CLEO_SAVES),
         "cleo_saves file should be CLEO save data, got {saves:?}"
     );
-    assert!(!saves.contains(&Component::Cleo));
+    assert!(!saves.contains(&Component::CLEO));
 }
 
 #[test]
@@ -185,11 +185,11 @@ fn cleo_plugin_routes_to_plugin_component_not_script()
     {
         let found = component_paths(path);
         assert!(
-            found.contains(&Component::CleoPlugin),
+            found.contains(&Component::CLEO_PLUGIN),
             "{path} should be a CLEO plugin, got {found:?}"
         );
         assert!(
-            !found.contains(&Component::Cleo),
+            !found.contains(&Component::CLEO),
             "{path} must not also be a plain CLEO script"
         );
     }
@@ -208,7 +208,7 @@ fn text_key_and_cleo_text_folder_route_to_cleo_text()
     {
         assert_eq!(
             component_paths(path),
-            BTreeSet::from([Component::CleoText]),
+            BTreeSet::from([Component::CLEO_TEXT]),
             "{path} should be CLEO text"
         );
     }
@@ -234,7 +234,7 @@ fn modloader_tree_is_found_below_wrapper_folders()
         "Author Pack/To copy to game folder/modloader/My Mod"
     );
     assert_eq!(candidate.target_strategy, "modloader content");
-    assert!(candidate.component_paths.contains(&Component::ModLoaderContent));
+    assert!(candidate.component_paths.contains(&Component::MODLOADER_CONTENT));
 }
 
 #[test]

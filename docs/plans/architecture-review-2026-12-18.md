@@ -427,7 +427,10 @@ CLEO, ModLoader or OpenIV behavior.
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or
    ordered. Built-in planning logic compares keys against those constants
-   rather than matching exhaustive variants.
+   rather than matching exhaustive variants. `Component` likewise became an
+   open keyed type: `Component::from_key` canonicalizes built-in spellings and
+   keeps any other valid component id from package `components.toml` rules or
+   user configuration, including custom labels falling back to the key.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

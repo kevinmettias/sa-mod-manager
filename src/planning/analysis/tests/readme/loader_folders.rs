@@ -303,7 +303,7 @@ fn a_modloader_folder_phrase_still_names_the_tree()
     assert!(
         report.install_candidates.iter().any(|candidate| candidate
             .component_paths
-            .contains(&Component::ModLoaderContent)),
+            .contains(&Component::MODLOADER_CONTENT)),
         "the phrased folder is ModLoader content"
     );
     assert!(

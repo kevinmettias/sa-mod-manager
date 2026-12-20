@@ -57,11 +57,11 @@ fn modloader_kind_follows_the_resolved_runtime()
 
 /// CLEO components and the folder under `/game` each one routes to.
 const SAMPLE_CLEO_TARGETS: [(Component, &str); 5] = [
-    (Component::Cleo, "CLEO"),
-    (Component::CleoText, "CLEO/cleo_text"),
-    (Component::CleoPlugin, "CLEO/cleo_plugins"),
-    (Component::CleoModules, "CLEO/cleo_modules"),
-    (Component::CleoSaves, "CLEO/cleo_saves"),
+    (Component::CLEO, "CLEO"),
+    (Component::CLEO_TEXT, "CLEO/cleo_text"),
+    (Component::CLEO_PLUGIN, "CLEO/cleo_plugins"),
+    (Component::CLEO_MODULES, "CLEO/cleo_modules"),
+    (Component::CLEO_SAVES, "CLEO/cleo_saves"),
 ];
 
 #[test]
@@ -109,7 +109,7 @@ fn an_option_variant_is_retargeted_onto_the_modloader_tree_it_variants()
 #[test]
 fn a_package_component_keeps_its_open_target_kind()
 {
-    let mut candidate = candidate_with(Component::Asi);
+    let mut candidate = candidate_with(Component::ASI);
     candidate.component_paths.clear();
     candidate.package_component =
         Some(crate::prelude::ComponentId::parse("seventh-route").expect("component id"));
@@ -224,7 +224,7 @@ fn gta_iv_targets_route_plugins_scripts_and_overlays()
     // ScriptHookDotNet scripts are classified as script-folder content.
     let mut components = BTreeSet::new();
     classify_component("MyScript.net.dll", &mut components);
-    assert!(components.contains(&Component::Scripts));
+    assert!(components.contains(&Component::SCRIPTS));
 
     fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
 }
@@ -319,15 +319,15 @@ fn option_detection_matches_path_segments_not_file_names()
 #[test]
 fn payloads_with_runtime_files_are_bootstrap_roots()
 {
-    let mut loader = candidate_with(Component::Asi);
+    let mut loader = candidate_with(Component::ASI);
     loader.file_paths = vec!["bin/dinput8.dll".to_string()];
     assert_eq!(target_kind(&loader), TargetKind::BOOTSTRAP);
 
-    let mut executable = candidate_with(Component::Asi);
+    let mut executable = candidate_with(Component::ASI);
     executable.file_paths = vec!["GTA5.exe".to_string()];
     assert_eq!(target_kind(&executable), TargetKind::BOOTSTRAP);
 
-    let ordinary = candidate_with(Component::Asi);
+    let ordinary = candidate_with(Component::ASI);
     assert_eq!(target_kind(&ordinary), TargetKind::ASI);
 }
 
@@ -343,7 +343,7 @@ fn unnamed_gta_payload_folders_keep_their_name_under_the_game_root()
     fs::write(root.join("GTA5.exe"), b"exe")
         .expect("the test fixture is created before this assertion reads it");
     let placement = PlanPlacement::resolve(&root);
-    let mut folder = candidate_with(Component::ModLoaderContent);
+    let mut folder = candidate_with(Component::MODLOADER_CONTENT);
     folder.source_root = "menyooStuff".to_string();
     folder.file_paths = vec!["menyooStuff/config.xml".to_string()];
     assert_eq!(
@@ -351,7 +351,7 @@ fn unnamed_gta_payload_folders_keep_their_name_under_the_game_root()
         Some(root.join("menyooStuff"))
     );
 
-    let mut file = candidate_with(Component::Asi);
+    let mut file = candidate_with(Component::ASI);
     file.source_root = "plugin.asi".to_string();
     file.file_paths = vec!["plugin.asi".to_string()];
     assert_eq!(

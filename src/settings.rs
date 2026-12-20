@@ -47,7 +47,7 @@ pub(crate) use self::detection_rules::{
     extra_infrastructure_checks, configured_dependency_catalog, configured_compat_rules, component_rules,
     context_rules,
 };
-use self::detection_rules::{component_from_key, component_rule_from_file, context_rule_from_file};
+use self::detection_rules::{component_rule_from_file, context_rule_from_file};
 pub(crate) use self::config_file::{manager_config_directory, config_file_path, update_user_config};
 use self::config_file::read_config_file;
 use self::config_schema::{

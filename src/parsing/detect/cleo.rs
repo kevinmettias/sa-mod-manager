@@ -6,13 +6,13 @@ use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, component
 pub(super) fn detect_cleo_plugin_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     let lower = detection.lower;
-    if component_rule_matches(lower, &Component::CleoPlugin)
+    if component_rule_matches(lower, &Component::CLEO_PLUGIN)
     {
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::CleoPlugin);
+        component_paths.insert(Component::CLEO_PLUGIN);
         let note = "CLEO5 plugin module; loads from CLEO/cleo_plugins".to_string();
         notes.insert(note);
         let source_root = component_root(path);
@@ -31,13 +31,13 @@ pub(super) fn detect_cleo_plugin_candidate(detection: &CandidateDetection) -> Op
 
 pub(super) fn detect_cleo_modules_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if component_rule_matches(detection.lower, &Component::CleoModules)
+    if component_rule_matches(detection.lower, &Component::CLEO_MODULES)
     {
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::CleoModules);
+        component_paths.insert(Component::CLEO_MODULES);
         let note =
             "CLEO script module; loads from CLEO/cleo_modules (the modules: path)".to_string();
         notes.insert(note);
@@ -57,13 +57,13 @@ pub(super) fn detect_cleo_modules_candidate(detection: &CandidateDetection) -> O
 
 pub(super) fn detect_cleo_saves_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if component_rule_matches(detection.lower, &Component::CleoSaves)
+    if component_rule_matches(detection.lower, &Component::CLEO_SAVES)
     {
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::CleoSaves);
+        component_paths.insert(Component::CLEO_SAVES);
         let note = "CLEO save data is runtime-generated user data; shipping it in a mod can overwrite the player's own saves".to_string();
         notes.insert(note);
         let source_root = component_root(path);
@@ -83,13 +83,13 @@ pub(super) fn detect_cleo_saves_candidate(detection: &CandidateDetection) -> Opt
 pub(super) fn detect_cleo_text_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     let lower = detection.lower;
-    if component_rule_matches(lower, &Component::CleoText)
+    if component_rule_matches(lower, &Component::CLEO_TEXT)
     {
         let notes = BTreeSet::new();
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
-        component_paths.insert(Component::CleoText);
+        component_paths.insert(Component::CLEO_TEXT);
         let source_root = top_install_root(path);
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
@@ -106,7 +106,7 @@ pub(super) fn detect_cleo_text_candidate(detection: &CandidateDetection) -> Opti
 
 pub(super) fn detect_cleo_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !component_declared(&Component::Cleo)
+    if !component_declared(&Component::CLEO)
     {
         return None;
     }
@@ -118,7 +118,7 @@ pub(super) fn detect_cleo_candidate(detection: &CandidateDetection) -> Option<In
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
-        component_paths.insert(Component::Cleo);
+        component_paths.insert(Component::CLEO);
         let source_root = component_root(path);
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(

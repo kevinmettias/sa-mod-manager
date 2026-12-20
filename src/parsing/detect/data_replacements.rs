@@ -18,7 +18,7 @@ pub(super) fn detect_archive_file_candidate(detection: &CandidateDetection) -> O
         return None;
     }
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::ImgReplacement);
+    component_paths.insert(Component::IMG_REPLACEMENT);
     let mut notes = BTreeSet::new();
     notes.insert(
         "Wholesale archive replacement; requires review and is backed up before the run"
@@ -58,7 +58,7 @@ pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<Ins
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::ImgReplacement);
+        component_paths.insert(Component::IMG_REPLACEMENT);
         // Mod Loader's std.stream injects loose DFF/TXD from the mod folder into
         // the correct archive automatically, so the default is the sandbox root;
         // a `gta3.img/` subfolder is only needed to pin a specific archive.
@@ -92,7 +92,7 @@ pub(super) fn detect_loader_data_candidate(detection: &CandidateDetection) -> Op
         return None;
     }
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::ModLoaderContent);
+    component_paths.insert(Component::MODLOADER_CONTENT);
     let mut notes = BTreeSet::new();
     notes.insert("Loose data file; ModLoader's std.data reads it by name from the mod folder".to_string());
     let metadata = CandidateMetadata { component_paths, notes };
@@ -120,7 +120,7 @@ pub(super) fn detect_script_candidate(detection: &CandidateDetection) -> Option<
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::ScriptData);
+        component_paths.insert(Component::SCRIPT_DATA);
         let note = "Main script replacements conflict heavily with mission/story mods".to_string();
         notes.insert(note);
         let source_root = top_install_root(path);

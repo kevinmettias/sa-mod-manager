@@ -221,7 +221,7 @@ mod tests
     fn cleo_rule() -> ComponentRule
     {
         return ComponentRule {
-            component: Component::Cleo,
+            component: Component::CLEO,
             contains: vec!["cleo".to_string()],
             prefixes: Vec::new(),
             suffixes: Vec::new(),

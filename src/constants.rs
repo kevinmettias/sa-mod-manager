@@ -18,7 +18,7 @@ pub(crate) fn cleo_script_extensions() -> Vec<String>
     let mut extensions = Vec::new();
     for rule in crate::settings::component_rules()
     {
-        if rule.component != Component::Cleo
+        if rule.component != Component::CLEO
         {
             continue;
         }
@@ -43,14 +43,14 @@ pub(crate) fn cleo_script_extensions() -> Vec<String>
 /// so `discs` is not a hit.
 pub(crate) fn has_cleo_script_extension(lower: &str) -> bool
 {
-    return has_component_extension(Component::Cleo, lower);
+    return has_component_extension(Component::CLEO, lower);
 }
 
 /// Whether a lowercased path ends in a package-declared CLEO plugin module
 /// extension (for example `.cleo`).
 pub(crate) fn has_cleo_plugin_extension(lower: &str) -> bool
 {
-    return has_component_extension(Component::CleoPlugin, lower);
+    return has_component_extension(Component::CLEO_PLUGIN, lower);
 }
 
 fn has_component_extension(component: Component, lower: &str) -> bool
@@ -330,7 +330,7 @@ pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>
 {
     return vec![
         ComponentRule {
-            component: Component::ModLoader,
+            component: Component::MODLOADER,
             contains: string_list(&["modloader"]),
             prefixes: string_list(&[]),
             suffixes: string_list(&[]),
@@ -338,40 +338,40 @@ pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>
         ComponentRule {
             // CLEO5 plugin modules load from CLEO/cleo_plugins/, so they must be
             // routed there rather than dropped in the CLEO script folder.
-            component: Component::CleoPlugin,
+            component: Component::CLEO_PLUGIN,
             contains: string_list(&["cleo_plugins"]),
             prefixes: string_list(&[]),
             suffixes: string_list(&[".cleo"]),
         },
         ComponentRule {
-            component: Component::CleoText,
+            component: Component::CLEO_TEXT,
             contains: string_list(&["cleo_text"]),
             prefixes: string_list(&[]),
             suffixes: string_list(&[".fxt"]),
         },
         ComponentRule {
             // Shared script modules reached via the `modules:` path prefix.
-            component: Component::CleoModules,
+            component: Component::CLEO_MODULES,
             contains: string_list(&["cleo_modules"]),
             prefixes: string_list(&[]),
             suffixes: string_list(&[]),
         },
         ComponentRule {
             // Runtime-generated per-script save data; a mod shipping it is unusual.
-            component: Component::CleoSaves,
+            component: Component::CLEO_SAVES,
             contains: string_list(&["cleo_saves"]),
             prefixes: string_list(&[]),
             suffixes: string_list(&[]),
         },
         ComponentRule {
             // .cs = CLEO5, .cs4 = CLEO4 compat mode, .cs3 = CLEO3 compat mode.
-            component: Component::Cleo,
+            component: Component::CLEO,
             contains: string_list(&["cleo"]),
             prefixes: string_list(&[]),
             suffixes: cleo_script_suffixes(),
         },
         ComponentRule {
-            component: Component::Asi,
+            component: Component::ASI,
             contains: string_list(&[]),
             prefixes: string_list(&[]),
             suffixes: string_list(&[".asi"]),
@@ -379,43 +379,43 @@ pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>
         ComponentRule {
             // GTA IV ScriptHookDotNet scripts (`MyScript.net.dll`) load from the
             // game's scripts/ folder, not from beside the executable.
-            component: Component::Scripts,
+            component: Component::SCRIPTS,
             contains: string_list(&[]),
             prefixes: string_list(&[]),
             suffixes: string_list(&[".net.dll"]),
         },
         ComponentRule {
-            component: Component::ImgReplacement,
+            component: Component::IMG_REPLACEMENT,
             contains: string_list(&["gta3.img"]),
             prefixes: string_list(&[]),
             suffixes: string_list(&[".dff", ".txd"]),
         },
         ComponentRule {
-            component: Component::Data,
+            component: Component::DATA,
             contains: string_list(&["/data/"]),
             prefixes: string_list(&["data/"]),
             suffixes: string_list(&[]),
         },
         ComponentRule {
-            component: Component::Models,
+            component: Component::MODELS,
             contains: string_list(&["/models/"]),
             prefixes: string_list(&["models/"]),
             suffixes: string_list(&[]),
         },
         ComponentRule {
-            component: Component::Text,
+            component: Component::TEXT,
             contains: string_list(&["/text/"]),
             prefixes: string_list(&["text/"]),
             suffixes: string_list(&[".gxt"]),
         },
         ComponentRule {
-            component: Component::Anim,
+            component: Component::ANIM,
             contains: string_list(&["/anim/"]),
             prefixes: string_list(&["anim/"]),
             suffixes: string_list(&[]),
         },
         ComponentRule {
-            component: Component::Audio,
+            component: Component::AUDIO,
             contains: string_list(&["/audio/"]),
             prefixes: string_list(&["audio/"]),
             suffixes: string_list(&[]),

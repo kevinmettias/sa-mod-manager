@@ -17,7 +17,7 @@ pub(super) fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> O
         return None;
     }
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::Asi);
+    component_paths.insert(Component::ASI);
     let mut notes = BTreeSet::new();
     notes.insert(
         "Loader/proxy runtime file is part of the game runtime; install it only as an explicit bootstrap step"
@@ -37,13 +37,13 @@ pub(super) fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> O
 pub(super) fn detect_asi_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     let lower = detection.lower;
-    if component_rule_matches(lower, &Component::Asi)
+    if component_rule_matches(lower, &Component::ASI)
     {
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::Asi);
+        component_paths.insert(Component::ASI);
         // Mod Loader's std.asi loads .asi/.cleo/.dll (and CLEO scripts) straight
         // from a mod folder, so an ASI can live in the game root beside a loader,
         // or self-contained inside a modloader/<mod> sandbox.
@@ -68,12 +68,12 @@ pub(super) fn detect_asi_candidate(detection: &CandidateDetection) -> Option<Ins
 /// the plan can route them there.
 pub(super) fn detect_scripts_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !component_rule_matches(detection.lower, &Component::Scripts)
+    if !component_rule_matches(detection.lower, &Component::SCRIPTS)
     {
         return None;
     }
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::Scripts);
+    component_paths.insert(Component::SCRIPTS);
     let mut notes = BTreeSet::new();
     notes.insert(
         "ScriptHookDotNet script (.net.dll) loads from the scripts/ folder".to_string(),
@@ -100,7 +100,7 @@ pub(super) fn detect_plugin_config_candidate(detection: &CandidateDetection) -> 
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::Asi);
+        component_paths.insert(Component::ASI);
         let note = "Config file should stay beside its matching ASI/plugin".to_string();
         notes.insert(note);
         let source_root = component_root(path);

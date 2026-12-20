@@ -22,40 +22,40 @@ pub(super) fn target_kind(candidate: &InstallCandidate) -> TargetKind
         return TargetKind::custom(id);
     }
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    return if candidate.component_paths.contains(&Component::ModLoader)
+    return if candidate.component_paths.contains(&Component::MODLOADER)
         || candidate.target.is_game_root()
         || is_bootstrap_payload_candidate(candidate)
     {
         TargetKind::BOOTSTRAP
     }
-    else if candidate.component_paths.contains(&Component::CleoPlugin)
+    else if candidate.component_paths.contains(&Component::CLEO_PLUGIN)
     {
         TargetKind::CLEO_PLUGIN
     }
-    else if candidate.component_paths.contains(&Component::CleoModules)
+    else if candidate.component_paths.contains(&Component::CLEO_MODULES)
     {
         TargetKind::CLEO_MODULES
     }
-    else if candidate.component_paths.contains(&Component::CleoSaves)
+    else if candidate.component_paths.contains(&Component::CLEO_SAVES)
     {
         TargetKind::CLEO_SAVES
     }
-    else if candidate.component_paths.contains(&Component::CleoText)
+    else if candidate.component_paths.contains(&Component::CLEO_TEXT)
     {
         TargetKind::CLEO_TEXT
     }
-    else if candidate.component_paths.contains(&Component::Cleo)
+    else if candidate.component_paths.contains(&Component::CLEO)
     {
         TargetKind::CLEO
     }
-    else if candidate.component_paths.contains(&Component::Scripts)
+    else if candidate.component_paths.contains(&Component::SCRIPTS)
     {
         TargetKind::SCRIPTS
     }
-    else if candidate.component_paths.contains(&Component::Asi)
+    else if candidate.component_paths.contains(&Component::ASI)
     {
         TargetKind::ASI
-    } else if candidate.component_paths.contains(&Component::ModLoaderContent)
+    } else if candidate.component_paths.contains(&Component::MODLOADER_CONTENT)
         || candidate.target.mentions_modloader()
     {
         TargetKind::MODLOADER

@@ -38,7 +38,7 @@ fn a_readme_that_rejects_modloader_places_the_payload_in_the_game_tree()
         .find(|candidate| candidate.source_root == ".")
         .expect("the payload is one game-tree root");
     assert!(
-        whole_package.component_paths.contains(&Component::Asi),
+        whole_package.component_paths.contains(&Component::ASI),
         "the absorbed ASI evidence is kept: {:?}",
         whole_package.component_paths
     );

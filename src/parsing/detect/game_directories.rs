@@ -12,7 +12,7 @@ pub(super) fn detect_game_directory_candidate(detection: &CandidateDetection) ->
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
-        component_paths.insert(Component::ModLoaderContent);
+        component_paths.insert(Component::MODLOADER_CONTENT);
         let source_root = root_before_known_game_directory(
             path,
             detection.compatibility,

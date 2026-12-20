@@ -5,8 +5,8 @@ use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, Candidate
 
 pub(super) fn detect_modloader_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !component_rule_matches(detection.lower, &Component::ModLoader)
-        && !component_rule_matches(detection.lower, &Component::ModLoaderContent)
+    if !component_rule_matches(detection.lower, &Component::MODLOADER)
+        && !component_rule_matches(detection.lower, &Component::MODLOADER_CONTENT)
     {
         return None;
     }
@@ -45,7 +45,7 @@ pub(super) fn is_modloader_segment(part: &str) -> bool
 pub(super) fn modloader_content_candidate(detection: &CandidateDetection) -> InstallCandidate
 {
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::ModLoaderContent);
+    component_paths.insert(Component::MODLOADER_CONTENT);
     let notes = BTreeSet::new();
     let source_root = modloader_content_source_root(detection);
     let metadata = CandidateMetadata { component_paths, notes };
@@ -79,7 +79,7 @@ pub(super) fn nested_modloader_content_candidate(
 ) -> InstallCandidate
 {
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::ModLoaderContent);
+    component_paths.insert(Component::MODLOADER_CONTENT);
     let notes = BTreeSet::new();
     // Keep the mod folder immediately under `modloader` when there is one; the
     // planner prefixes its own package folder, so the mod lands as
@@ -101,7 +101,7 @@ pub(super) fn nested_modloader_content_candidate(
 pub(super) fn modloader_runtime_candidate(detection: &CandidateDetection) -> InstallCandidate
 {
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::ModLoader);
+    component_paths.insert(Component::MODLOADER);
     let notes = BTreeSet::new();
     // The runtime candidate is the .asi file itself, even inside a wrapper
     // folder; copying the wrapper to the game root would move unrelated files.

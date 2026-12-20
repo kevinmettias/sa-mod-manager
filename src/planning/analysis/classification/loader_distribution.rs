@@ -82,7 +82,7 @@ pub(in crate::planning::analysis) fn mark_loader_distribution(
             package_component: None,
             file_count: files.len(),
             total_bytes: files.iter().map(|entry| entry.size).sum(),
-            component_paths: BTreeSet::from([Component::ModLoader]),
+            component_paths: BTreeSet::from([Component::MODLOADER]),
             notes: BTreeSet::from([note]),
             file_paths: files.iter().map(|entry| normalize_path(&entry.path)).collect(),
         },

@@ -196,7 +196,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
     if gta_scripts && let Some(source_root) = scripts_source_root(path)
     {
         let mut component_paths = BTreeSet::new();
-        component_paths.insert(Component::Scripts);
+        component_paths.insert(Component::SCRIPTS);
         let mut notes = BTreeSet::new();
         notes.insert("GTA scripts load from the scripts/ folder".to_string());
         merge_install_candidate(

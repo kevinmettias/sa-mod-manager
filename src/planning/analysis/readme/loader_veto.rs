@@ -40,7 +40,7 @@ pub(in crate::planning::analysis) fn apply_readme_placement_vetoes(report: &mut 
         }
         candidate.target = TargetStrategy::ReadmeVeto;
         candidate.target_strategy = candidate.target.label().to_string();
-        candidate.component_paths.remove(&Component::ModLoaderContent);
+        candidate.component_paths.remove(&Component::MODLOADER_CONTENT);
         if has_whole_package_root && candidate.source_root != "."
         {
             // The whole-package root mirrored into the game tree already

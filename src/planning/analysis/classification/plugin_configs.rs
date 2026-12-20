@@ -78,7 +78,7 @@ pub(in crate::planning::analysis) fn game_tree_mirror(path: &str) -> Option<Game
         let lower = part.to_ascii_lowercase();
         let (strategy, component, include_segment) = match lower.as_str()
         {
-            "cleo" => (TargetStrategy::MirrorCleo, Some(Component::Cleo), true),
+            "cleo" => (TargetStrategy::MirrorCleo, Some(Component::CLEO), true),
             "modloader" => (TargetStrategy::MirrorModLoader, None, true),
             "data" | "models" | "text" | "anim" | "audio" => (TargetStrategy::MirrorRoot, None, false),
             _ => continue,
@@ -188,11 +188,11 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
             }
             None if !cleo_config =>
             {
-                component_paths.insert(Component::Asi);
+                component_paths.insert(Component::ASI);
             }
             None =>
             {
-                component_paths.insert(Component::Cleo);
+                component_paths.insert(Component::CLEO);
             }
         }
         let mut notes = BTreeSet::new();

@@ -70,7 +70,7 @@ pub(in crate::planning::analysis) fn apply_readme_placement_instructions(report:
     {
         candidate.target = TargetStrategy::ReadmePlacement;
         candidate.target_strategy = candidate.target.label().to_string();
-        candidate.component_paths.remove(&Component::ModLoaderContent);
+        candidate.component_paths.remove(&Component::MODLOADER_CONTENT);
         let source_path = normalize_path(&candidate.source_root);
         candidate.file_paths = report
             .entries

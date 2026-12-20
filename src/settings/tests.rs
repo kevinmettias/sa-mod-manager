@@ -120,7 +120,7 @@ fn config_rules_extend_builtins_and_classify_custom_patterns()
     assert_eq!(s.component_rules.len(), builtin_components + 1);
     // The appended rule classifies a pattern the built-ins would miss.
     let custom = s.component_rules.last().fixture("the test fixture is created before this assertion reads it");
-    assert_eq!(custom.component, Component::Cleo);
+    assert_eq!(custom.component, Component::CLEO);
     assert!(custom.suffixes.iter().any(|suffix| suffix == ".cs4"));
     assert!(s.context_rules.iter().any(|rule| rule.hint == "custom"));
 }
@@ -197,7 +197,7 @@ fn update_check_settings_default_and_normalize()
 }
 
 #[test]
-fn unknown_component_key_is_dropped()
+fn unknown_component_key_stays_an_open_key()
 {
     let file = SettingsFile {
         component_rules: vec![ComponentRuleFile {
@@ -209,7 +209,12 @@ fn unknown_component_key_is_dropped()
         ..Default::default()
     };
     let s = resolve_settings(file, empty_environment());
-    assert_eq!(s.component_rules.len(), builtin_component_rules().len());
+    assert_eq!(s.component_rules.len(), builtin_component_rules().len() + 1);
+    let custom = s
+        .component_rules
+        .last()
+        .expect("the configured open component rule");
+    assert_eq!(custom.component.key(), "not-a-component");
 }
 
 #[test]
@@ -430,7 +435,7 @@ fn package_component_rules_keep_open_component_ids()
     assert_eq!(rules.len(), 1);
     assert_eq!(
         rules[0].component,
-        Component::Custom(crate::prelude::ComponentId::parse("seventh-route").expect("id"))
+        Component::custom(crate::prelude::ComponentId::parse("seventh-route").expect("id"))
     );
     let mut paths = BTreeSet::new();
     super::super::parsing::classify_component("pack.thing.sev", &mut paths);

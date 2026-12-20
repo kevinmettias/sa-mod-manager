@@ -1,6 +1,6 @@
 //! Resolving the effective settings from environment, config file and compiled-in defaults.
 
-use super::{SettingsFile, EnvironmentOverrides, Settings, PathBuf, resolved_default_game_root, component_rule_from_file, component_from_key, context_rule_from_file, DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS, DEFAULT_MODLOADER_ORDER_PREFIX, SaveBackupMode, DEFAULT_SAVE_RETENTION, UPDATE_CHECK_MAX_INTERVAL_MINUTES, DEFAULT_STATE_BACKUP_KEEP, MAX_STATE_BACKUP_KEEP, MAX_ENVIRONMENT_TRASH_KEEP, safe_name, SavePolicyDefaults, UpdateCheckDefaults};
+use super::{SettingsFile, EnvironmentOverrides, Settings, PathBuf, resolved_default_game_root, component_rule_from_file, context_rule_from_file, DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS, DEFAULT_MODLOADER_ORDER_PREFIX, SaveBackupMode, DEFAULT_SAVE_RETENTION, UPDATE_CHECK_MAX_INTERVAL_MINUTES, DEFAULT_STATE_BACKUP_KEEP, MAX_STATE_BACKUP_KEEP, MAX_ENVIRONMENT_TRASH_KEEP, safe_name, SavePolicyDefaults, UpdateCheckDefaults};
 use crate::prelude::{Component, ComponentRule, ContextRule};
 
 /// Component recognition rules declared by loaded packages' `components.toml`,
@@ -27,17 +27,9 @@ pub(super) fn component_rules_from_packages(
         };
         for rule in &components.rules
         {
-            let component = match component_from_key(rule.id.as_str())
+            let Some(component) = Component::from_key(rule.id.as_str()) else
             {
-                Some(component) => component,
-                None =>
-                {
-                    let Ok(id) = crate::prelude::ComponentId::parse(rule.id.as_str()) else
-                    {
-                        continue;
-                    };
-                    Component::Custom(id)
-                }
+                continue;
             };
             rules.push(ComponentRule {
                 component,

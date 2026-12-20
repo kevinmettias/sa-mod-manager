@@ -24,7 +24,7 @@ fn gta_iv_scripts_folder_is_one_scripts_root()
         .iter()
         .find(|candidate| candidate.source_root == "scripts")
         .expect("scripts root");
-    assert!(scripts.component_paths.contains(&Component::Scripts));
+    assert!(scripts.component_paths.contains(&Component::SCRIPTS));
     // No conflicting root: scripts/ must not also be classified as ModLoader
     // content, which would copy the folder into plugins/.
     assert!(!report
