@@ -755,7 +755,7 @@ impl GameContext
         {
             return crate::game::LoadOrderStrategy::from_package_strategy(&spec.strategy);
         }
-        return crate::game::LoadOrderStrategy::ModLoaderPriority;
+        return crate::game::LoadOrderStrategy::None;
     }
 
     /// Runtime log tails the loaded package declares for `last-run`, when it

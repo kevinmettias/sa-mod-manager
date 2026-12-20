@@ -50,8 +50,8 @@ impl LoadOrderStrategy
         return match strategy
         {
             "alphabetical" => LoadOrderStrategy::AsiAlpha,
-            "none" => LoadOrderStrategy::None,
-            _ => LoadOrderStrategy::ModLoaderPriority,
+            "profile" => LoadOrderStrategy::ModLoaderPriority,
+            _ => LoadOrderStrategy::None,
         };
     }
 }
