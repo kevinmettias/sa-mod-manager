@@ -57,6 +57,18 @@ fn validate_save_restore_with_plugins(
         "save_root": save_root.display().to_string(),
         "files": files,
     });
+    return validate_save_write_with_plugins(plugins, game_root, "save restore", &payload);
+}
+
+/// Run package-declared `validate_save_restore` plugins over one save-write
+/// payload before live save files are touched.
+pub(crate) fn validate_save_write_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    action: &str,
+    payload: &serde_json::Value,
+) -> Result<(), AppError>
+{
     for plugin in plugins
     {
         if !plugin
@@ -70,14 +82,22 @@ fn validate_save_restore_with_plugins(
             plugin,
             game_root,
             "validate_save_restore",
-            &payload,
+            payload,
         )?;
+        let verdict_action = if action == "save restore"
+        {
+            "restore"
+        }
+        else
+        {
+            action
+        };
         let accepted = response
             .get("accepted")
             .and_then(serde_json::Value::as_bool)
             .ok_or_else(|| {
                 AppError::Usage(format!(
-                    "plugin `{}` returned an invalid restore verdict",
+                    "plugin `{}` returned an invalid {verdict_action} verdict",
                     plugin.id
                 ))
             })?;
@@ -88,7 +108,7 @@ fn validate_save_restore_with_plugins(
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or("no reason given");
             return Err(AppError::Usage(format!(
-                "plugin `{}` rejected the save restore: {reason}",
+                "plugin `{}` rejected the {action}: {reason}",
                 plugin.id
             )));
         }

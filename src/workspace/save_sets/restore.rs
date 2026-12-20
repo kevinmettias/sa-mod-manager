@@ -231,6 +231,49 @@ pub(crate) fn materialize_revision(
             .map(|manifest| (index, manifest))
             .ok_or_else(|| AppError::Usage(format!("revision `{revision_id}` has no root {index}")));
     };
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(spec) = context.plugins_spec()
+    {
+        let roots_json: Vec<serde_json::Value> = roots
+            .iter()
+            .map(|root| {
+                serde_json::json!({
+                    "path": root.path.display().to_string(),
+                    "label": root.label,
+                })
+            })
+            .collect();
+        let files_json: Vec<serde_json::Value> = revision
+            .roots
+            .iter()
+            .flat_map(|manifest| manifest.files.iter())
+            .map(|file| {
+                serde_json::json!({
+                    "name": file.path,
+                    "bytes": file.bytes,
+                    "sha256": file.sha256,
+                })
+            })
+            .collect();
+        let payload = serde_json::json!({
+            "snapshot": revision_id,
+            "set": name,
+            "revision": revision_id,
+            "reason": revision.reason,
+            "save_root": roots
+                .first()
+                .map(|root| root.path.display().to_string())
+                .unwrap_or_default(),
+            "roots": roots_json,
+            "files": files_json,
+        });
+        super::super::saves_reconstruction::validate_save_write_with_plugins(
+            &spec.plugins,
+            game_root,
+            "save materialization",
+            &payload,
+        )?;
+    }
     let mut restored = 0usize;
     for (position, root) in roots.iter().enumerate()
     {

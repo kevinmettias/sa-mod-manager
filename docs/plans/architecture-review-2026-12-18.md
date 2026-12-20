@@ -338,8 +338,10 @@ from configured roots, and are self-contained directories ready to move).
    launch path now run the same package-declared `validate_launch` plugin
    validation as the direct/environment launch paths, so third-party launch
    validation cannot be bypassed by choosing a managed run or VFS mounts.
-   Further rejection coverage for plugin operations remains open as those
-   operations are added.
+   Save-set revision materialization now runs the same package-declared
+   `validate_save_restore` plugin validation as snapshot restore before any
+   live save file is touched. Further rejection coverage for plugin operations
+   remains open as those operations are added.
 
 ## Compiled fallback removal milestones
 

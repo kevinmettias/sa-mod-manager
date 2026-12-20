@@ -8,7 +8,9 @@ mod snapshot_candidates;
 pub(crate) use self::profile_lookup::{SaveProfileRecord, profile_for_save};
 pub(crate) use self::archive_ranking::{SaveReconstruction, reconstruct_save};
 pub(crate) use self::snapshot_listing::{SaveSnapshotSummary, list_save_snapshots};
-pub(crate) use self::snapshot_restore::restore_save_snapshot;
+pub(crate) use self::snapshot_restore::{
+    restore_save_snapshot, validate_save_write_with_plugins,
+};
 pub(crate) use self::provenance_log::{
     append_jsonl, provenance_path, record_current_saves, restore_history, save_history,
 };
