@@ -10,6 +10,7 @@ use super::{ModGameCompatibility, GameVersionRange, Path, AppError, state_direct
 /// mentions paired with "requires"/"works with" (supported) or "not
 /// compatible"/"do not use" (unsupported). Always `origin: "readme"`,
 /// unconfirmed, and `warn`-only, so a guess never blocks a run.
+#[cfg(feature = "game-support")]
 pub(crate) fn compat_from_readme_text(
     adapter: &str,
     name: &str,
@@ -36,9 +37,21 @@ pub(crate) fn compat_from_readme_text(
     });
 }
 
+/// A generic core build has no GTA SA readme parser.
+#[cfg(not(feature = "game-support"))]
+pub(crate) fn compat_from_readme_text(
+    _adapter: &str,
+    _name: &str,
+    _text: &str,
+) -> Option<ModGameCompatibility>
+{
+    return None;
+}
+
 /// Fill `game_compatibility` from readme prose after an import, unless the user
 /// (or a catalog) supplied an explicit, confirmed value. A stale unconfirmed
 /// readme guess is replaced or cleared on re-import.
+#[cfg(feature = "game-support")]
 pub(crate) fn apply_readme_compat_heuristic(
     game_root: &Path,
     mod_id: &str,
@@ -79,5 +92,15 @@ pub(crate) fn apply_readme_compat_heuristic(
         }
         (None, false) => {}
     }
+    return Ok(());
+}
+
+#[cfg(not(feature = "game-support"))]
+pub(crate) fn apply_readme_compat_heuristic(
+    _game_root: &Path,
+    _mod_id: &str,
+    _source_root: &Path,
+) -> Result<(), AppError>
+{
     return Ok(());
 }
