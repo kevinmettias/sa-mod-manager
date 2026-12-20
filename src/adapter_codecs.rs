@@ -1018,6 +1018,22 @@ mod tests
     }
 
     #[test]
+    fn an_external_codec_with_an_incompatible_contract_is_refused_at_runtime()
+    {
+        let codec = ExternalCodec {
+            codec_id: CodecId::parse("seventh.save").expect("valid codec id"),
+            module_path: PathBuf::from("missing.wasm"),
+            contract: "2.0".to_string(),
+        };
+        let error = sandbox::decrypt_save(&codec, Path::new("."), b"save")
+            .expect_err("an incompatible contract is refused before execution");
+        assert!(
+            error.to_string().contains("not supported") && error.to_string().contains("2.0"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn an_external_codec_without_the_contract_exports_fails_explicitly()
     {
         let module_path = sandbox_fixture("empty", "\0asm\x01\0\0\0");

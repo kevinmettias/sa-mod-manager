@@ -183,6 +183,44 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "[[codec]]\nid = \"seventh.future\"\nmodule = \"codecs/future.wasm\"\ncontract = \"2.0\"\n",
     )
     .expect("write future codecs spec");
+    let invalid_package = packages.join("seventh-invalid");
+    fs::create_dir_all(invalid_package.join("codecs")).expect("create invalid codec package");
+    fs::write(
+        invalid_package.join("package.toml"),
+        "id = \"seventh-invalid\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"seventh-invalid\"\ncapabilities = [\"codecs\", \"save-layout\"]\ndepends = []\n",
+    )
+    .expect("write invalid package manifest");
+    let invalid_response = r#"{"bytes_hex":"zz"}"#;
+    let invalid_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        invalid_response.replace('"', "\\\""),
+        invalid_response.len()
+    );
+    fs::write(
+        invalid_package.join("codecs").join("invalid.wasm"),
+        wat::parse_str(&invalid_wat).expect("compile invalid codec module"),
+    )
+    .expect("write invalid codec module");
+    fs::write(
+        invalid_package.join("codecs.toml"),
+        "[[codec]]\nid = \"seventh.invalid\"\nmodule = \"codecs/invalid.wasm\"\ncontract = \"1.0\"\n",
+    )
+    .expect("write invalid codecs spec");
+    fs::write(
+        invalid_package.join("save-layout.toml"),
+        "[[format]]\nid = \"invalid\"\nmatch = { name_glob = \"invalid_*.sv7\" }\ndecode = \"seventh.invalid\"\nendian = \"little\"\n\n[[format.field]]\npath = \"body.magic\"\nat = 0x0\ntype = \"ascii\"\nlength = 5\n",
+    )
+    .expect("write invalid save-layout spec");
     fs::write(package.join("load-order.toml"), "[load_order]\nstrategy = \"alphabetical\"\n")
         .expect("write load-order spec");
     fs::write(
@@ -645,6 +683,22 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     assert!(
         denied_text.contains("sandbox") || denied_text.contains("execution failed"),
         "a codec module reading outside the install root is refused: {denied_text}"
+    );
+    let invalid_save = root.join("invalid_01.sv7");
+    fs::write(&invalid_save, b"save").expect("write invalid save fixture");
+    let invalid = run_failing_with_env(
+        &root,
+        &["saves", "layout", &invalid_save.display().to_string()],
+        &env,
+    );
+    let invalid_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&invalid.stdout),
+        String::from_utf8_lossy(&invalid.stderr)
+    );
+    assert!(
+        invalid_text.contains("invalid response") && invalid_text.contains("bytes_hex"),
+        "a codec module returning an invalid response is refused: {invalid_text}"
     );
     let payload = root.join("seventh-mod.zip");
     write_zip(
