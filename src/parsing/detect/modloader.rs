@@ -21,7 +21,8 @@ pub(super) fn detect_modloader_candidate(detection: &CandidateDetection) -> Opti
         }
         return Some(nested_modloader_content_candidate(detection, index));
     }
-    if detection.lower.ends_with(".asi") && detection.lower.contains("modloader")
+    if detection.lower.ends_with(".asi")
+        && component_rule_matches(detection.lower, &Component::MODLOADER)
     {
         return Some(modloader_runtime_candidate(detection));
     }
@@ -29,17 +30,40 @@ pub(super) fn detect_modloader_candidate(detection: &CandidateDetection) -> Opti
 }
 
 /// A folder naming the ModLoader tree may be phrased (`to modloader`, `put in
-/// Mod Loader`), not only be the bare word. A whole-token match keeps unrelated
-/// names such as `ModLoaderAlternative` from being mistaken for the tree.
+/// Mod Loader`), not only be the bare word. The words come from the loaded
+/// package's component rule; a whole-token match keeps unrelated names such
+/// as `ModLoaderAlternative` from being mistaken for the tree.
 pub(super) fn is_modloader_segment(part: &str) -> bool
 {
-    if part == "modloader"
+    let words = modloader_segment_words();
+    return words.iter().any(|word| {
+        part == word
+            || part
+                .split(|character: char| !character.is_ascii_alphanumeric())
+                .any(|token| token == word.as_str())
+    });
+}
+
+fn modloader_segment_words() -> Vec<String>
+{
+    let mut words = Vec::new();
+    for rule in crate::settings::component_rules()
     {
-        return true;
+        if rule.component != Component::MODLOADER
+            && rule.component != Component::MODLOADER_CONTENT
+        {
+            continue;
+        }
+        for contained in &rule.contains
+        {
+            let word = contained.trim_matches('/').to_ascii_lowercase();
+            if !word.is_empty() && !word.contains('/') && !words.contains(&word)
+            {
+                words.push(word);
+            }
+        }
     }
-    return part
-        .split(|character: char| !character.is_ascii_alphanumeric())
-        .any(|token| token == "modloader");
+    return words;
 }
 
 pub(super) fn modloader_content_candidate(detection: &CandidateDetection) -> InstallCandidate
