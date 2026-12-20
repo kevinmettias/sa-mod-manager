@@ -14,6 +14,10 @@ pub(super) fn run_vanilla(configuration: &Configuration, resolved: &ResolvedComm
     {
         return fail(Some(configuration), &message);
     }
+    if let Err(message) = validate_launch_policy(configuration, resolved)
+    {
+        return fail(Some(configuration), &message);
+    }
     let _job = JobGuard::new().ok();
     let mut command = Command::new(&resolved.executable);
     command
@@ -51,6 +55,41 @@ pub(super) fn run_vanilla(configuration: &Configuration, resolved: &ResolvedComm
             fail(Some(configuration), &format!("the game process could not be waited for: {error}"))
         }
     };
+}
+
+/// Ask the manager to run package-declared launch validation before starting
+/// the unmodded game, so the shim cannot bypass a package launch policy.
+fn validate_launch_policy(
+    configuration: &Configuration,
+    resolved: &ResolvedCommand,
+) -> Result<(), String>
+{
+    let mut command = Command::new(&configuration.manager);
+    command
+        .arg("launch-check")
+        .arg("--game")
+        .arg(&configuration.game_root)
+        .arg("--executable")
+        .arg(&resolved.executable)
+        .arg("--");
+    command
+        .args(&resolved.arguments)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW);
+    let output = command
+        .output()
+        .map_err(|error| format!("could not start the manager to validate the launch: {error}"))?;
+    append_log(&format!("launch-check exited with {}", output.status.code().unwrap_or(1)));
+    if output.status.success()
+    {
+        return Ok(());
+    }
+    return Err(format!(
+        "the launch was refused by a package launch policy\n\n{}",
+        launch_error_text(&String::from_utf8_lossy(&output.stderr))
+    ));
 }
 
 /// Run the manager's `recover` for the game: it rolls back the runs left

@@ -111,6 +111,7 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  environment delete <profile> --yes [--json]   Move the environment to trash",
     "  environment mode <profile> [native|environment|vfs] [--json]   Show or set how the profile launches",
     "  launch-active [--game path] [--dry-run] [--json]   Launch the active profile through its deployment mode (environment, native journaled run, or VFS); used by the Steam launch shim",
+    "  launch-check --game path --executable path [--variant id] [--launcher name] [-- game args]   Validate a launch through package-declared launch plugins; used by the Steam launch shim before its unmodded launch",
     "  launch-dialog choose --name <game> [--profile <name>] [--run-pending] | error --name <game> --title <text>   The Steam launch shim's windows in the manager's style: `choose` prints last-profile, manager or no-mods; `error` shows the message read from stdin with Copy all and Open log folder",
     "  backup create|list|verify <id>|restore <id>|prune [--game path] [--global] [--orphans] [--reason text] [--keep N] [--yes] [--json]   Verified control-state snapshots (profiles, mod configs, settings, registries); restore requires --yes; prune --orphans removes stores for missing game roots",
     "  vfs status [--json]              Report whether the optional USVFS provider is installed, ABI-compatible and capable of mounting/launching",

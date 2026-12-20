@@ -2019,6 +2019,31 @@ fn a_third_party_plugin_package_enforces_all_rejection_paths()
                 || incompatible_text.contains("export")),
         "a third-party plugin missing the runtime contract exports is refused through the binary: {incompatible_text}"
     );
+    let launch_check = run_failing_with_env(
+        &root,
+        &[
+            "launch-check",
+            "--game",
+            &game.display().to_string(),
+            "--executable",
+            &game.join("RejectionSeventh.exe").display().to_string(),
+            "--",
+            "-windowed",
+        ],
+        &env,
+    );
+    let launch_check_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&launch_check.stdout),
+        String::from_utf8_lossy(&launch_check.stderr)
+    );
+    assert!(
+        launch_check_text.contains("rejection.incompatible")
+            && (launch_check_text.contains("sandbox")
+                || launch_check_text.contains("contract")
+                || launch_check_text.contains("export")),
+        "the shim launch-check refuses the same package launch policy through the binary: {launch_check_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

@@ -373,8 +373,10 @@ from configured roots, and are self-contained directories ready to move).
    lifecycle. The managed `prepare-run --launch` path and the VFS provider
    launch path now run the same package-declared `validate_launch` plugin
    validation as the direct/environment launch paths, so third-party launch
-   validation cannot be bypassed by choosing a managed run or VFS mounts.
-   Save-set revision materialization now runs the same package-declared
+   validation cannot be bypassed by choosing a managed run or VFS mounts. The
+   Steam shim's unmodded `No mods` launch now invokes the manager's
+   `launch-check` command before spawning the game, so it also honors
+   package-declared launch plugins. Save-set revision materialization now runs the same package-declared
    `validate_save_restore` plugin validation as snapshot restore before any
    live save file is touched. Further rejection coverage for plugin operations
    remains open as those operations are added.
