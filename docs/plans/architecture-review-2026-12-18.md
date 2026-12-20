@@ -313,6 +313,10 @@ from configured roots, and are self-contained directories ready to move).
    `gta-sa-save` feature makes the GTA SA save codec crate optional (without it
    save inspection/editing report the capability unavailable and metadata
    lookup returns none).
+   The architecture suite (`tests/architecture.rs`) now gates the manifest
+   boundary itself: every game/tool-specific workspace dependency must be
+   optional and bound to a `dep:` feature, and only the generic
+   identity/filesystem/record-log/plugin-host crates may remain unconditional.
    Full dependency isolation of core from remaining game-specific modules in
    the core source tree remains open.
 8. **Minor codec/contract points:** external modules override compiled ids

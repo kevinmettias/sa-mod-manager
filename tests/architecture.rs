@@ -121,6 +121,101 @@ fn project_local_crates_do_not_depend_on_the_application()
 }
 
 
+/// Workspace crates the core may depend on unconditionally: generic engines and
+/// primitives that name no game, tool or official codec.
+const GENERIC_WORKSPACE_DEPENDENCIES: [&str; 4] = [
+    "sa-mod-manager-content-identity",
+    "sa-mod-manager-file-system",
+    "sa-mod-manager-record-log",
+    "sa-mod-manager-plugin-host",
+];
+
+/// Game/tool-specific workspace crates bound to an opt-out Cargo feature. The
+/// manifest itself is the boundary: a generic core build can leave every one
+/// of these out, so the core source must stay compilable without them.
+#[test]
+fn game_specific_host_crates_are_optional_and_feature_bound()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let manifest_text = fs::read_to_string(root.join("Cargo.toml")).expect("read Cargo.toml");
+    let manifest: toml::Table = toml::from_str(&manifest_text).expect("parse Cargo.toml");
+    let dependencies = manifest
+        .get("dependencies")
+        .and_then(toml::Value::as_table)
+        .expect("dependencies table");
+    let features = manifest
+        .get("features")
+        .and_then(toml::Value::as_table)
+        .expect("features table");
+    let default = features
+        .get("default")
+        .and_then(toml::Value::as_array)
+        .expect("default feature list");
+    let mut feature_dep_names: Vec<&str> = Vec::new();
+    for (_name, value) in features
+    {
+        let Some(entries) = value.as_array() else
+        {
+            continue;
+        };
+        for entry in entries
+        {
+            if let Some(dep) = entry.as_str().and_then(|text| text.strip_prefix("dep:"))
+            {
+                feature_dep_names.push(dep);
+            }
+        }
+    }
+    for (crate_name, dependency) in dependencies
+    {
+        let path = dependency
+            .get("path")
+            .and_then(toml::Value::as_str)
+            .unwrap_or("");
+        if path != format!("crates/{crate_name}")
+        {
+            continue;
+        }
+        let optional = dependency
+            .get("optional")
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(false);
+        if optional
+        {
+            assert!(
+                feature_dep_names.contains(&crate_name.as_str()),
+                "{crate_name} is optional but no feature binds `dep:{crate_name}`"
+            );
+        }
+        else
+        {
+            assert!(
+                GENERIC_WORKSPACE_DEPENDENCIES.contains(&crate_name.as_str()),
+                "{crate_name} is a game/tool-specific workspace crate but is an unconditional dependency"
+            );
+        }
+    }
+    for expected in [
+        "builtin-codecs",
+        "cleo-runtime",
+        "game-doctors",
+        "game-strategies",
+        "game-support",
+        "gta-sa-save",
+        "modloader-ini",
+        "special-k",
+    ]
+    {
+        assert!(
+            default
+                .iter()
+                .filter_map(toml::Value::as_str)
+                .any(|feature| feature == expected),
+            "default features enable `{expected}`"
+        );
+    }
+}
+
 /// Cases for `project_local_crates_do_not_depend_on_the_application`, declared apart from the logic that reads them.
 fn project_local_crates_do_not_depend_on_the_application_cases() -> Vec<&'static str>
 {
