@@ -77,13 +77,6 @@ pub(super) fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<Pa
 }
 
 #[cfg(test)]
-pub(super) const SA_OVERLAY_FOLDERS: [&str; 7] =
-    ["modloader", "cleo", "data", "models", "text", "anim", "audio"];
-
-#[cfg(test)]
-pub(super) const SA_ROOT_ALIASES: [&str; 3] = ["gta san andreas", "gta sa", "san andreas"];
-
-#[cfg(test)]
 pub(super) const SAINTS_ROW_OVERLAY_FOLDERS: [&str; 3] = ["mods", "packfiles", "cache"];
 
 /// Find the first path segment that names an overlay folder or a root alias.

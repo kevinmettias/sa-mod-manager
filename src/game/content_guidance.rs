@@ -1,8 +1,5 @@
 //! Adapter-owned content guidance: which hazard checks apply to an install and how GTA V add-on DLC packs must be registered.
 
-#[cfg(test)]
-use super::{GameAdapterId, Path};
-
 /// Path-part counts used to find a folder two or three levels up.
 pub(super) const TWO_PARTS: usize = 2;
 
@@ -14,38 +11,6 @@ pub(super) fn addon_package_reason(path: &str) -> Option<String>
     return Some(format!(
         "add-on DLC folder `{folder}`: copy it under mods/update/x64/dlcpacks/ (or insert `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to dlclist.xml with OpenIV"
     ));
-}
-
-/// Adapter-owned content guidance that is not a catalog rule: GTA V add-on DLC
-/// packages need registration in `dlclist.xml`, which other adapters have no
-/// concept of.
-#[cfg(test)]
-impl GameAdapterId
-{
-    pub(crate) fn add_on_pack_registration_reason(self, path: &str) -> Option<String>
-    {
-        if !matches!(self, GameAdapterId::GtaV)
-        {
-            return None;
-        }
-        return addon_package_reason(path);
-    }
-
-    /// Whether `path` is an add-on pack the game loads only once `dlclist.xml`
-    /// lists it. Copying its `dlc.rpf` into place does not list it, so that
-    /// stays a manual step. A pack the install already ships under the name
-    /// replaces an official pack, which the list names already.
-    pub(crate) fn needs_pack_listing(self, game_root: &Path, path: &str) -> bool
-    {
-        if !matches!(self, GameAdapterId::GtaV)
-        {
-            return false;
-        }
-        let Some(folder) = addon_package_folder(path) else {
-            return false;
-        };
-        return !game_root.join(GTA_V_OFFICIAL_PACKS).join(folder).is_dir();
-    }
 }
 
 /// Where a GTA V install keeps its official DLC packs.

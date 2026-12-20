@@ -2,21 +2,54 @@
 
 use super::*;
 
+fn bundled_packages() -> crate::capabilities::package_store::PackageSet
+{
+    let roots = crate::capabilities::package_store::PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    return crate::capabilities::package_store::load_packages(&roots)
+        .expect("load bundled packages");
+}
+
+fn bundled_package(
+    set: &crate::capabilities::package_store::PackageSet,
+    adapter: GameAdapterId,
+) -> crate::capabilities::package_store::LoadedPackage
+{
+    return set
+        .resolved(adapter.as_str())
+        .expect("bundled adapter package resolves");
+}
+
 /// Fixture values: the adapter tables under judgment are what these name.
 pub(super) const DOCUMENT_FOLDER_COUNT: usize = 2;
 
 #[test]
 fn asset_families_are_evidence_scoped_per_adapter()
 {
-    assert_eq!(GameAdapterId::GtaSa.asset_family("TXD"), Some("texture"));
-    assert_eq!(GameAdapterId::GtaSa.asset_family("dff"), Some("model"));
-    assert_eq!(GameAdapterId::GtaIv.asset_family("wtd"), Some("texture"));
-    assert_eq!(GameAdapterId::GtaIv.asset_family("wdr"), Some("model"));
-    assert_eq!(GameAdapterId::GtaV.asset_family("ytd"), Some("texture"));
-    assert_eq!(GameAdapterId::GtaV.asset_family("ydr"), Some("model"));
-    assert_eq!(GameAdapterId::GtaSa.asset_family("ini"), None);
-    assert_eq!(GameAdapterId::SaintsRow2.asset_family("txd"), None);
-    assert_eq!(GameAdapterId::SaintsRow3.asset_family("xtbl"), None);
+    let set = bundled_packages();
+    let family = |adapter: GameAdapterId, extension: &str| -> Option<String> {
+        let package = bundled_package(&set, adapter);
+        let spec = package.compatibility.as_ref().expect("compatibility data");
+        let lower = extension.to_ascii_lowercase();
+        return spec
+            .content
+            .asset_families
+            .iter()
+            .find(|family| family.extensions.iter().any(|known| known == &lower))
+            .map(|family| family.family.clone());
+    };
+    assert_eq!(family(GameAdapterId::GtaSa, "TXD").as_deref(), Some("texture"));
+    assert_eq!(family(GameAdapterId::GtaSa, "dff").as_deref(), Some("model"));
+    assert_eq!(family(GameAdapterId::GtaIv, "wtd").as_deref(), Some("texture"));
+    assert_eq!(family(GameAdapterId::GtaIv, "wdr").as_deref(), Some("model"));
+    assert_eq!(family(GameAdapterId::GtaV, "ytd").as_deref(), Some("texture"));
+    assert_eq!(family(GameAdapterId::GtaV, "ydr").as_deref(), Some("model"));
+    assert_eq!(family(GameAdapterId::GtaSa, "ini"), None);
+    assert_eq!(family(GameAdapterId::SaintsRow2, "txd"), None);
+    assert_eq!(family(GameAdapterId::SaintsRow3, "xtbl"), None);
 }
 
 #[test]
@@ -233,20 +266,6 @@ fn overlay_recognition_is_an_adapter_strategy()
 }
 
 #[test]
-fn package_content_rules_are_adapter_strategies()
-{
-    assert!(GameAdapterId::GtaIv.has_scripts_folder());
-    assert!(GameAdapterId::GtaV.has_scripts_folder());
-    assert!(!GameAdapterId::GtaSa.has_scripts_folder());
-    assert!(GameAdapterId::SaintsRow3.is_mods_folder_mod_root());
-    assert!(!GameAdapterId::GtaV.is_mods_folder_mod_root());
-    assert!(GameAdapterId::GtaV.has_add_on_delivery_support());
-    assert!(!GameAdapterId::GtaIv.has_add_on_delivery_support());
-    assert!(GameAdapterId::GtaSa.has_sa_runtime_mechanics());
-    assert!(!GameAdapterId::SaintsRow2.has_sa_runtime_mechanics());
-}
-
-#[test]
 fn every_adapter_answers_the_policy_surface()
 {
     for adapter in SAMPLE_ADAPTERS
@@ -268,7 +287,6 @@ fn every_adapter_answers_the_policy_surface()
         );
         adapter.save_snapshot_kind();
         adapter.save_scan_kind();
-        adapter.variant_folder_tokens();
     }
 }
 
@@ -568,260 +586,133 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
 }
 
 #[test]
-fn bundled_compatibility_data_matches_the_compiled_manual_and_addon_rules()
+fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
 {
-    use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
-    let roots = PackageRoots {
-        configured: Vec::new(),
-        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
-        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    let set = bundled_packages();
+    let compatibility = |adapter: GameAdapterId| {
+        return bundled_package(&set, adapter)
+            .compatibility
+            .expect("bundled adapter package declares compatibility data");
     };
-    let set = load_packages(&roots).expect("load bundled packages");
-    let extensions = [
-        "img", "rpf", "wtd", "wad", "dff", "txd", "dat", "wdr", "wft", "wbn", "ydr", "yft",
-        "ydd", "ymap", "oiv", "vcdiff", "xdelta", "txt", "asi",
-    ];
-    let scratch = env::temp_dir().join(format!(
-        "sa-mod-manager-compatibility-{}-{}",
-        std::process::id(),
-        unix_now()
-    ));
-    fs::create_dir_all(&scratch).expect("create test root");
+    let manual_tool = |spec: &crate::capabilities::package_store::CompatibilitySpec,
+                       extension: &str| -> Option<String> {
+        return spec
+            .manual_payloads
+            .iter()
+            .find(|rule| rule.extensions.iter().any(|known| known == extension))
+            .map(|rule| rule.tool.clone());
+    };
+    for adapter in [GameAdapterId::GtaSa, GameAdapterId::GtaIv, GameAdapterId::GtaV]
+    {
+        let spec = compatibility(adapter);
+        assert_eq!(manual_tool(&spec, "img").as_deref(), Some("OpenIV"), "{} img", adapter.as_str());
+        assert_eq!(manual_tool(&spec, "oiv").as_deref(), Some("OpenIV"), "{} oiv", adapter.as_str());
+        assert_eq!(
+            manual_tool(&spec, "vcdiff").as_deref(),
+            Some("xdelta3-compatible patcher"),
+            "{} vcdiff",
+            adapter.as_str()
+        );
+        assert!(spec
+            .installer_package_extensions
+            .iter()
+            .any(|extension| extension == "oiv"));
+        for extension in ["oiv", "vcdiff", "xdelta"]
+        {
+            assert!(
+                spec.tool_step_extensions.iter().any(|known| known == extension),
+                "{} tool step .{extension}",
+                adapter.as_str()
+            );
+        }
+    }
     for adapter in [
-        GameAdapterId::GtaSa,
-        GameAdapterId::GtaIv,
-        GameAdapterId::GtaV,
         GameAdapterId::SaintsRow2,
         GameAdapterId::SaintsRow3,
         GameAdapterId::SaintsRow3Remastered,
     ]
     {
-        let record = set
-            .records()
+        let spec = compatibility(adapter);
+        assert_eq!(
+            manual_tool(&spec, "vcdiff").as_deref(),
+            Some("xdelta3-compatible patcher"),
+            "{} vcdiff",
+            adapter.as_str()
+        );
+        assert_eq!(manual_tool(&spec, "img"), None);
+        assert!(!spec
+            .installer_package_extensions
             .iter()
-            .find(|record| {
-                matches!(
-                    &record.outcome,
-                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter))
-                )
-            })
-            .expect("bundled adapter package is loaded");
-        let resolved = set
-            .resolved(&record.id)
-            .expect("bundled adapter package resolves");
-        let spec = resolved
-            .compatibility
-            .as_ref()
-            .expect("bundled adapter package declares compatibility data");
-        for extension in extensions
-        {
-            let declared = spec
-                .manual_payloads
-                .iter()
-                .find(|rule| rule.extensions.iter().any(|known| known == extension))
-                .map(|rule| (rule.tool.as_str(), rule.reason.as_str()));
-            let compiled = adapter.manual_payload_rule(extension);
-            assert_eq!(
-                declared,
-                compiled,
-                "{} manual payload rule for .{extension}",
-                adapter.as_str()
-            );
-            let declared_installer = spec
-                .installer_package_extensions
-                .iter()
-                .any(|known| known == extension);
-            assert_eq!(
-                declared_installer,
-                adapter.is_installer_package_extension(extension),
-                "{} installer package rule for .{extension}",
-                adapter.as_str()
-            );
-            let declared_tool_step = spec
-                .tool_step_extensions
-                .iter()
-                .any(|known| known == extension);
-            assert_eq!(
-                declared_tool_step,
-                adapter.is_tool_step_extension(extension),
-                "{} tool step rule for .{extension}",
-                adapter.as_str()
-            );
-            assert_eq!(
-                spec.content.loose_extensions.iter().any(|known| known == extension),
-                adapter.loose_content_extensions().contains(&extension),
-                "{} loose content extension `{extension}`",
-                adapter.as_str()
-            );
-        }
-        assert_eq!(
-            spec.content.loose_overlay_folder.as_deref(),
-            adapter.loose_overlay_folder(),
-            "{} loose overlay folder",
-            adapter.as_str()
-        );
-        let compiled_loose_folders: Vec<String> = adapter
-            .loose_game_folders()
-            .iter()
-            .map(|folder| (*folder).to_string())
-            .collect();
-        assert_eq!(
-            spec.content.loose_game_folders,
-            compiled_loose_folders,
-            "{} loose game folders",
-            adapter.as_str()
-        );
-        assert_eq!(
-            spec.content.game_directories_below_root_only,
-            adapter.is_game_directories_below_root_only(),
-            "{} game directories below root only",
-            adapter.as_str()
-        );
-        assert_eq!(
-            spec.content.scripts_folder_root,
-            adapter.has_scripts_folder(),
-            "{} scripts folder root",
-            adapter.as_str()
-        );
-        assert_eq!(
-            spec.content.mods_folder_mod_root,
-            adapter.is_mods_folder_mod_root(),
-            "{} Mods folder mod root",
-            adapter.as_str()
-        );
-        assert_eq!(
-            spec.content.add_on_delivery_support,
-            adapter.has_add_on_delivery_support(),
-            "{} add-on delivery support",
-            adapter.as_str()
-        );
-        assert_eq!(
-            spec.content.is_64_bit,
-            adapter.is_64_bit_game(),
-            "{} 64-bit game",
-            adapter.as_str()
-        );
-        let compiled_variants: Vec<String> = adapter
-            .variant_folder_tokens()
-            .iter()
-            .map(|token| (*token).to_string())
-            .collect();
-        assert_eq!(
-            spec.content.variant_folders,
-            compiled_variants,
-            "{} variant folders",
-            adapter.as_str()
-        );
-        for extension in [
-            "txd", "dff", "wtd", "ytd", "wdd", "wdr", "ydr", "yft", "txt", "xtbl",
-        ]
-        {
-            let declared_family = spec
-                .content
-                .asset_families
-                .iter()
-                .find(|family| family.extensions.iter().any(|known| known == extension))
-                .map(|family| family.family.as_str());
-            assert_eq!(
-                declared_family,
-                adapter.asset_family(extension),
-                "{} asset family for .{extension}",
-                adapter.as_str()
-            );
-        }
-        for target in [
-            "models/car.dff",
-            "data/handling.cfg",
-            "text/american.gxt",
-            "anim/anim.img",
-            "audio/x.wav",
-            "scripts/main.asi",
-            "CLEO/x.cs",
-            "modloader/x.asi",
-        ]
-        {
-            let first = target.split('/').next().unwrap_or_default().to_ascii_lowercase();
-            let declared_overlay = spec
-                .content
-                .modloader_overlay_folders
-                .iter()
-                .any(|folder| folder == &first);
-            assert_eq!(
-                declared_overlay,
-                adapter.is_modloader_overlay_target(target),
-                "{} modloader overlay target {target}",
-                adapter.as_str()
-            );
-        }
-        let saves_record = set
-            .records()
-            .iter()
-            .find(|record| {
-                matches!(
-                    &record.outcome,
-                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == GameId::from_adapter(adapter))
-                )
-            })
-            .expect("bundled adapter package is loaded");
-        let resolved_saves = set
-            .resolved(&saves_record.id)
-            .expect("bundled adapter package resolves");
-        let package_saves = resolved_saves.saves.as_ref();
-        for name in [
-            "gta_sa.set",
-            "cinfo.bin",
-            "adjustable.cfg",
-            "stream.ini",
-            "fastman92limitadjuster.asi",
-            "notes.txt",
-            "GTASAsf2.b",
-            "SGTA400",
-            "sr3save_01.sr3s",
-            "slot1.bbsave",
-        ]
-        {
-            let lower = name.to_ascii_lowercase();
-            let declared_user_data = spec
-                .content
-                .user_data_suffixes
-                .iter()
-                .any(|suffix| lower.ends_with(suffix))
-                || spec.content.user_data_names.iter().any(|known| known == &lower)
-                || spec
-                    .content
-                    .user_data_prefixes
-                    .iter()
-                    .any(|prefix| lower.starts_with(prefix))
-                || package_saves.is_some_and(|saves| saves.matches_file_name(name));
-            assert_eq!(
-                declared_user_data,
-                adapter.is_user_data_file_name(name),
-                "{} user data classification for {name}",
-                adapter.as_str()
-            );
-        }
-        let compiled_addon = adapter.add_on_pack_registration_reason("MyPack/dlc.rpf").is_some();
-        assert_eq!(
-            spec.addon_packs.is_some(),
-            compiled_addon,
-            "{} add-on pack registration",
-            adapter.as_str()
-        );
-        if let Some(addon) = &spec.addon_packs
-        {
-            let absent = adapter.needs_pack_listing(&scratch, "MyPack/dlc.rpf");
-            let declared_absent = !scratch.join(&addon.official_folder).join("MyPack").is_dir();
-            assert_eq!(declared_absent, absent);
-            let pack = scratch.join(&addon.official_folder).join("MyPack");
-            fs::create_dir_all(&pack).expect("create pack fixture");
-            let present = adapter.needs_pack_listing(&scratch, "MyPack/dlc.rpf");
-            let declared_present = !scratch.join(&addon.official_folder).join("MyPack").is_dir();
-            assert_eq!(declared_present, present);
-            assert!(!present, "an official pack needs no listing");
-            fs::remove_dir_all(&pack).expect("remove pack fixture");
-        }
+            .any(|extension| extension == "oiv"));
+        assert!(spec.tool_step_extensions.iter().any(|known| known == "vcdiff"));
+        assert!(!spec.tool_step_extensions.iter().any(|known| known == "oiv"));
     }
-    fs::remove_dir_all(&scratch).expect("remove test root");
+
+    let sa = compatibility(GameAdapterId::GtaSa);
+    assert_eq!(
+        sa.content.modloader_overlay_folders,
+        vec!["models", "data", "text", "anim", "audio"]
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(sa.content.loose_overlay_folder, None);
+    assert!(sa.content.loose_game_folders.is_empty());
+    assert!(!sa.content.game_directories_below_root_only);
+    assert!(!sa.content.scripts_folder_root);
+    assert!(!sa.content.mods_folder_mod_root);
+    assert!(!sa.content.add_on_delivery_support);
+    assert!(!sa.content.is_64_bit);
+    assert!(sa.content.variant_folders.is_empty());
+    assert!(sa.content.loose_extensions.is_empty());
+
+    let iv = compatibility(GameAdapterId::GtaIv);
+    assert_eq!(iv.content.loose_overlay_folder.as_deref(), Some("update"));
+    assert_eq!(iv.content.loose_game_folders, vec!["pc/textures".to_string()]);
+    assert!(iv.content.game_directories_below_root_only);
+    assert!(iv.content.scripts_folder_root);
+    assert_eq!(
+        iv.content.variant_folders,
+        vec!["iv", "eflc", "tbogt", "tlad"]
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    );
+
+    let v = compatibility(GameAdapterId::GtaV);
+    assert_eq!(v.content.loose_overlay_folder.as_deref(), Some("lml"));
+    assert!(v.content.loose_game_folders.is_empty());
+    assert!(v.content.game_directories_below_root_only);
+    assert!(v.content.scripts_folder_root);
+    assert!(v.content.add_on_delivery_support);
+    assert!(v.content.is_64_bit);
+    assert_eq!(
+        v.content.variant_folders,
+        vec!["legacy", "enhanced"]
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    );
+
+    let sr2 = compatibility(GameAdapterId::SaintsRow2);
+    assert!(sr2.content.mods_folder_mod_root);
+    assert!(sr2.content.loose_extensions.is_empty());
+    assert!(sr2.addon_packs.is_none());
+    let sr3 = compatibility(GameAdapterId::SaintsRow3);
+    assert!(sr3.content.mods_folder_mod_root);
+    assert_eq!(
+        sr3.content.loose_extensions,
+        vec!["xtbl", "str2_pc", "asm_pc", "crc"]
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    );
+    let remastered = compatibility(GameAdapterId::SaintsRow3Remastered);
+    assert!(remastered.content.mods_folder_mod_root);
+    assert!(remastered.content.is_64_bit);
+
+    let addon = v.addon_packs.as_ref().expect("GTA V add-on pack data");
+    assert_eq!(addon.official_folder, "update/x64/dlcpacks");
 }
 
 #[test]
@@ -1239,13 +1130,4 @@ fn save_locations_and_scans_are_adapter_strategies()
         GameAdapterId::GtaSa.save_snapshot_kind(),
         SaveSnapshotKind::Generic
     );
-}
-
-#[test]
-fn sa_vocabulary_rule_is_an_adapter_strategy()
-{
-    assert!(!GameAdapterId::GtaSa.is_game_directories_below_root_only());
-    assert!(!GameAdapterId::SaintsRow2.is_game_directories_below_root_only());
-    assert!(GameAdapterId::GtaIv.is_game_directories_below_root_only());
-    assert!(GameAdapterId::GtaV.is_game_directories_below_root_only());
 }

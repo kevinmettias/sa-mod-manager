@@ -440,6 +440,10 @@ CLEO, ModLoader or OpenIV behavior.
    loader-readme phrase table and compiled readme-path vocabulary on
    `GameAdapterId` are retired too; readme names, veto/free phrases and path
    aliases resolve only from loaded package `readme.toml`/`placement.toml` data.
+   Compiled package-content policy tables (manual payloads, tool steps, loose
+   folders/extensions, content flags, asset families and GTA V add-on guidance)
+   are retired as well; only the save/user-data file-name predicates remain
+   until the saves strategy cleanup removes them.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or
