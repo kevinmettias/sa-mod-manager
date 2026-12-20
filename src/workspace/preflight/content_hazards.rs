@@ -2,9 +2,9 @@
 
 use super::{PreflightOutcome, Path, AppError, check_profile_compat, push_missing_runtime_warnings, push_duplicate_plugin_warnings, command_word};
 
-/// Dispatch package-declared content hazard rules when the resolved game
-/// declares them, else the SA compatibility catalog for the legacy SA
-/// install path until its package declares equivalent hazard rules.
+/// Dispatch package-declared content hazard rules and semantic compatibility
+/// catalog rules for the resolved game, plus package-driven runtime and
+/// duplicate-loader warnings.
 pub(super) fn push_content_hazards(
     outcome: &mut PreflightOutcome,
     game_root: &Path,
@@ -14,19 +14,15 @@ pub(super) fn push_content_hazards(
     let context = crate::game::GameContext::resolve(game_root);
     if let Some(spec) = context.hazards_spec()
     {
-        return push_spec_hazards(outcome, game_root, profile_name, spec);
+        push_spec_hazards(outcome, game_root, profile_name, spec)?;
     }
-    let Some(install) = context.install.as_ref() else
+    if !context.has_resolved_game()
     {
         return Ok(());
-    };
-    if context
-        .metadata()
-        .and_then(|metadata| metadata.modloader_runtime)
-        .unwrap_or(false)
-    {
-        return push_sa_catalog_hazards(outcome, game_root, profile_name);
     }
+    push_catalog_hazards(outcome, game_root, profile_name)?;
+    push_missing_runtime_warnings(outcome, game_root, profile_name)?;
+    push_duplicate_plugin_warnings(outcome, game_root, profile_name);
     return Ok(());
 }
 
@@ -48,9 +44,9 @@ pub(super) fn push_spec_hazards(
     return Ok(());
 }
 
-/// Semantic SA rules are advisory data; error-level findings block a run so a
-/// known-bad combination cannot be materialized silently.
-pub(super) fn push_sa_catalog_hazards(
+/// Semantic compatibility rules are advisory data; error-level findings block
+/// a run so a known-bad combination cannot be materialized silently.
+pub(super) fn push_catalog_hazards(
     outcome: &mut PreflightOutcome,
     game_root: &Path,
     profile_name: &str,
@@ -66,8 +62,6 @@ pub(super) fn push_sa_catalog_hazards(
             _ => {}
         }
     }
-    push_missing_runtime_warnings(outcome, game_root, profile_name)?;
-    push_duplicate_plugin_warnings(outcome, game_root, profile_name);
     return Ok(());
 }
 
